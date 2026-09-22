@@ -9,7 +9,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { MinimapStair, MinimapTrap } from '../../../lib/dungeon/turn-system';
+import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../../lib/dungeon/turn-system';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import type { MinimapReveal } from '../../../config/item-registry';
 import { minimapRevealsFor } from '../../../config/item-registry';
@@ -27,6 +27,7 @@ const BLINK_MS = 450;
  * transparent background — only explored WALLS draw, as white outlines.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
  * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
+ * hollow yellow diamond = a teammate lying down (doc 10 §5),
  * blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
  *
@@ -155,6 +156,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const stairs = this.store.minimapStairs();
             const items = this.store.minimapItems();
             const traps = this.store.minimapTraps();
+            const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
             const reveals = this.reveals();
             const blinded = this.blinded();
@@ -163,8 +165,8 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (!canvas) return;
 
             this.render(
-                canvas, entities, exploredTiles, terrainData, stairs, items, traps, blink, reveals,
-                blinded,
+                canvas, entities, exploredTiles, terrainData, stairs, items, traps, downed,
+                blink, reveals, blinded,
             );
         });
     }
@@ -185,6 +187,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
         traps: MinimapTrap[],
+        downed: readonly DownedTeammate[],
         blink: boolean,
         reveals: readonly MinimapReveal[],
         blinded: boolean,
@@ -322,6 +325,33 @@ export class DungeonMinimapComponent implements OnDestroy {
             ctx.lineTo(cx + armPx, cy + armPx);
             ctx.moveTo(cx + armPx, cy - armPx);
             ctx.lineTo(cx - armPx, cy + armPx);
+            ctx.stroke();
+        }
+
+        // A teammate lying down (doc 10 §5): a HOLLOW diamond in the ally
+        // colour — the dot they were, opened up. Third distinct shape on the
+        // map, so "somebody is down here" survives greyscale, and the same
+        // yellow because they are still your teammate and not a hazard.
+        //
+        // Deliberately NOT routed through `shows()` or `exploredSet`, which
+        // makes this the one marker that can appear on ground you have never
+        // walked. That is the whole point of the notice the owner asked for:
+        // where your friend fell is PARTY knowledge (the rail already shows
+        // their floor, the host ordered the faint for everyone), not a floor
+        // discovery you have to earn — and a marker you cannot see is no use
+        // for walking to a body.
+        ctx.strokeStyle = '#ffdd33';
+        ctx.lineWidth = 1.5;
+        const armDown = PIXELS_PER_TILE * 0.42;
+        for (const body of downed) {
+            const cx = body.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            const cy = body.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - armDown);
+            ctx.lineTo(cx + armDown, cy);
+            ctx.lineTo(cx, cy + armDown);
+            ctx.lineTo(cx - armDown, cy);
+            ctx.closePath();
             ctx.stroke();
         }
 

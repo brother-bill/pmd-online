@@ -854,14 +854,31 @@ export class TurnEngine implements TurnEngineContext {
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
-                // targetId: the party member the bag's picker chose, or
-                // undefined for the items that have no per-Pokémon target
-                await this.itemHandler.useItem(
-                    playerAction.itemKey,
-                    this.playerAdapter,
-                    this,
-                    playerAction.targetId,
-                );
+                // The bag's one target picker answers WHO, in two flavours the
+                // engine has to keep apart: a local party member rides
+                // `targetId` into the effect executor, a fallen teammate
+                // rides `targetPeerId` out to their own client.
+                if (playerAction.targetPeerId) {
+                    // Aimed at a fallen teammate (doc 10 §5): the seed acts
+                    // on somebody else's client, so it never goes through
+                    // `useItem`'s effect executor — but it costs the turn
+                    // like every other use, which is what this branch being
+                    // INSIDE the useItem arm buys.
+                    this.itemHandler.useReviveOnTeammate(
+                        playerAction.itemKey,
+                        playerAction.targetPeerId,
+                        this,
+                    );
+                } else {
+                    // targetId: the party member the picker chose, or
+                    // undefined for the items that have no per-Pokémon target
+                    await this.itemHandler.useItem(
+                        playerAction.itemKey,
+                        this.playerAdapter,
+                        this,
+                        playerAction.targetId,
+                    );
+                }
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
@@ -4136,6 +4153,26 @@ export class TurnEngine implements TurnEngineContext {
     async debugThrowItem(itemKey: string, direction?: Direction8): Promise<boolean> {
         if (direction) this.playerAdapter.direction = direction;
         return this.itemHandler.throwItem(itemKey, this.playerAdapter, this);
+    }
+
+    /**
+     * Probe/debug: go down HERE, through the real faint path — what
+     * `mp-two-clients.mjs --revive` needs to put a body on the floor for its
+     * teammate to find (doc 10 §5).
+     *
+     * Deliberately the real `handlePlayerDown`, not an `hp = 0` poke: the
+     * Reviver-Seed intercept, taking the body off the grid and the spectator
+     * branch are exactly what the co-op revive is built on top of, and a
+     * probe that skipped them would be testing a state the game cannot
+     * actually reach. Reports whether we are in fact down (a bag with a seed
+     * in it stands straight back up, which is the honest answer).
+     */
+    async debugDownSelf(): Promise<boolean> {
+        if (this.playerAdapter.stats.hp <= 0) return true;
+        this.playerAdapter.stats.hp = 0;
+        await this.handlePlayerDown();
+        this.store.syncEntities(this.snapshotEntities());
+        return this.playerAdapter.stats.hp <= 0;
     }
 
     /** MP: a teammate's thrown supportive item lands on OUR player (doc 06 §3.6). */

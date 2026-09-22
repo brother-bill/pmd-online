@@ -396,6 +396,12 @@ export class DungeonScene extends BaseScene {
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
     private fallenHinted = new Set<string>();
+    /**
+     * Seeds spent on a revive the host has not answered yet: body peer id →
+     * the item key to put back if it refuses (doc 10 §5). Cleared by
+     * `peerRevived` (it worked) or `reviveRejected` (refund).
+     */
+    private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
     private sparResultDialog?: DialogRef<SparResultDialogComponent>;
@@ -1165,6 +1171,11 @@ export class DungeonScene extends BaseScene {
         }
         if (this.floorSync.isCatchingUp()) return;
         this.reconcileGhosts();
+        // The down markers track the bodies from here (doc 10 §5): the notice
+        // publishes them the instant the faint is ordered, and this keeps the
+        // list honest afterwards — a revive, a disconnect, or a body whose
+        // last reported tile arrives a sample late.
+        this.publishDownedTeammates();
         this.reconcileReplicatedEnemies();
         this.reassertPendingDefeats();
         // Our own KO rides the same back-stop as our enemy kills: the host
@@ -1335,14 +1346,125 @@ export class DungeonScene extends BaseScene {
             }
             return;
         }
-        this.revivesSent.add(fallen.peerId);
         this.dungeonTurnStore.removeFromInventory(seedKey, 1);
-        this.floorSync.reviveTeammate(fallen.peerId);
         const seedName = seedKey === 'max_reviver_seed' ? 'Max Reviver Seed' : 'Reviver Seed';
         this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
             item: seedName,
             name: fallen.name,
         });
+        this.sendTeammateRevive(fallen.peerId, seedKey);
+    }
+
+    /**
+     * Ask the host to stand a teammate back up, and REMEMBER that we paid for
+     * it (doc 10 §5). The seed is already out of the bag by the time this runs
+     * — whichever of the three ways it left (stepping onto the body, the bag's
+     * picker, a throw onto the tile) — so this is the one place that knows a
+     * refund is owed until the host answers.
+     *
+     * The ledger is keyed by the BODY, not by the seed: two seeds cannot be
+     * in flight for the same teammate (`revivesSent` is the same set the
+     * step-on path has always used), so one entry per peer is exactly right.
+     */
+    private sendTeammateRevive(peerId: string, seedKey: string): void {
+        this.revivesSent.add(peerId);
+        this.pendingRevives.set(peerId, seedKey);
+        this.floorSync.reviveTeammate(peerId);
+    }
+
+    /**
+     * A revive we paid for is not going to happen — put the seed back
+     * (owner's Q3 answer, doc 39): the host refused it (`reviveRejected`,
+     * nobody down under that id), or we could see locally that there was
+     * nothing to aim at.
+     *
+     * Only a REFUSAL refunds. A revive the host never answers at all leaves
+     * the seed spent for now — doc 39's seq/ack/resend is what turns a lost
+     * intent into a delivered one, and refunding on a local timer instead
+     * would hand the seed back to a player whose late `peerRevived` then
+     * lands, which is a duplicated item and the worse of the two bugs.
+     */
+    private refundRevive(peerId: string): void {
+        const seedKey = this.pendingRevives.get(peerId);
+        if (!seedKey) return;
+        this.pendingRevives.delete(peerId);
+        this.revivesSent.delete(peerId);
+        this.putSeedBack(peerId, seedKey);
+    }
+
+    /**
+     * The one place a spent revive seed goes back in the bag, and says so.
+     * Separate from the ledger above because a spend we refuse LOCALLY (see
+     * the PEER_REVIVE_REQUEST listener) must not touch an entry that belongs
+     * to an intent still waiting on the host.
+     */
+    private putSeedBack(peerId: string, seedKey: string): void {
+        const name =
+            this.session.peers().find(p => p.peerId === peerId)?.name ?? A_TEAMMATE;
+        const item = ITEM_CONFIGS[seedKey]?.name ?? seedKey;
+        // A bag that filled up while the seed was in flight can refuse it
+        // back. Say so rather than dropping it into nothing.
+        const key = this.dungeonTurnStore.addToInventory(seedKey, 1)
+            ? 'dungeon.log.party.revive-refunded'
+            : 'dungeon.log.party.revive-refund-full';
+        this.dungeonTurnStore.addMessage(key, { item, name });
+    }
+
+    /**
+     * The teammate-down notice (owner, 2026-09-21: "team mate is down
+     * notice"). Nothing used to tell the party a player had fallen —
+     * `onPeerFainted` had no subscriber at all — so the owner died out of
+     * their friend's sight and was never asked to help.
+     *
+     * Three surfaces, one event: the keyed log line, a held HUD banner, and
+     * the minimap marker (published from the presence tick, which also keeps
+     * it on the tile the body is actually on). The party rail's chip rides
+     * the shared `downed` list directly.
+     *
+     * Co-op only. An arena KO is doc 25's narration — the rail says "is out"
+     * on the seat line there, and "your teammate is down!" is the wrong thing
+     * to say about an opponent you just knocked over.
+     */
+    private announceTeammateDown(peerId: string): void {
+        if (peerId === this.session.selfId) return; // our own KO has its own line
+        if (this.floorSync.match()) return;
+        const peerName = this.session.peers().find(p => p.peerId === peerId)?.name;
+        const floor = this.dungeonTurnStore.floorNumber();
+        // The log line takes a NESTED LogLine for the unknown case (doc 30
+        // §1.7); the banner is resolved by an Angular overlay that takes flat
+        // params only, so the nameless case is its own key rather than a
+        // pre-translated word smuggled in as one.
+        this.dungeonTurnStore.addMessage('dungeon.log.party.peer-down', {
+            name: peerName ?? A_TEAMMATE,
+            floor,
+        });
+        this.dungeonTurnStore.showFloorBanner(
+            peerName ? 'story.party.peer-down-banner' : 'story.party.peer-down-banner-unnamed',
+            peerName ? { name: peerName, floor } : { floor },
+        );
+        this.publishDownedTeammates();
+    }
+
+    /**
+     * Publish this floor's fallen teammates for the HUD (doc 10 §5): the
+     * minimap marker and the bag's revive picker both read the store.
+     *
+     * Host-ordered `downed` decides WHO (presence alone shows hp<=0 a beat
+     * early, and a seed spent on that beat is refused); presence decides
+     * WHERE, because the tile a body lies on is its owner's last reported
+     * position and nothing else in shared state carries it.
+     */
+    private publishDownedTeammates(): void {
+        if (!this.session.isActive() || !this.floorSync.isSyncing()) {
+            this.dungeonTurnStore.setDownedTeammates([]);
+            return;
+        }
+        this.dungeonTurnStore.setDownedTeammates(
+            this.session
+                .peersOnFloor(this.dungeonTurnStore.floorNumber())
+                .filter(p => this.floorSync.isDownedShared(p.peerId))
+                .map(p => ({ peerId: p.peerId, name: p.name, x: p.x, y: p.y })),
+        );
     }
 
     /** Fallen side: cancel the defeat and rejoin the floor at 50% HP (§5). */
@@ -2632,6 +2754,18 @@ export class DungeonScene extends BaseScene {
             this.turnEngine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
+            // Somebody is down (doc 10 §5) — tell the party, mark the body.
+            this.floorSync.onPeerFainted = peerId => this.announceTeammateDown(peerId);
+            // They are up. Close the ledger only when it was OUR seed that
+            // did it: two teammates can race to the same body, and the loser
+            // still has a `reviveRejected` coming that owes them a refund —
+            // clearing on anybody's revive would swallow it and the seed with
+            // it.
+            this.floorSync.onPeerRevived = (peerId, byPeerId) => {
+                if (byPeerId === this.session.selfId) this.pendingRevives.delete(peerId);
+                this.publishDownedTeammates();
+            };
+            this.floorSync.onReviveRejected = peerId => this.refundRevive(peerId);
             // Thrown supportive items (doc 06 §3.6): the target owner
             // applies the real effect; everyone else just narrates
             this.floorSync.onPeerItemApplied = (targetPeerId, byPeerId, itemKey) => {
@@ -2897,6 +3031,10 @@ export class DungeonScene extends BaseScene {
             this.waitingAtStairs = false; // fresh floor = live combatant again
             this.revivesSent.clear();
             this.fallenHinted.clear();
+            // A seed still in flight when the floor changed bought a revive
+            // the stairs would have given for free — nothing to refund on a
+            // floor that no longer exists.
+            this.pendingRevives.clear();
         }
 
         // A parked hostile floor rebuilds its keeper and pursuit too. Wait
@@ -4045,6 +4183,30 @@ export class DungeonScene extends BaseScene {
             if (!this.session.isActive()) return;
             const peerId = data.peerEntityId.replace(/^peer-/, '');
             this.floorSync.reportItemHitPeer(peerId, data.itemKey);
+        });
+
+        this.onBus(AppEvents.PEER_REVIVE_REQUEST, data => {
+            // A Reviver Seed was spent on a fallen teammate from the bag's
+            // picker or thrown onto their tile (doc 10 §5). The item handler
+            // took it out of the bag and said so in the log; the intent and
+            // the refund are ours, because only the scene can reach the host.
+            //
+            // The local pre-checks below refuse the ones the host would: a
+            // body that is already up (or never was, on our copy of the
+            // shared state), a seed we have already spent on this body, and
+            // OUR OWN KO — a downed player takes no actions, and the host
+            // drops their intents rather than answering them, so a spend
+            // there would never get its refusal event back.
+            if (
+                !this.session.isActive() ||
+                !this.floorSync.isDownedShared(data.peerId) ||
+                this.floorSync.isSelfDowned() ||
+                this.revivesSent.has(data.peerId)
+            ) {
+                this.putSeedBack(data.peerId, data.itemKey);
+                return;
+            }
+            this.sendTeammateRevive(data.peerId, data.itemKey);
         });
 
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {

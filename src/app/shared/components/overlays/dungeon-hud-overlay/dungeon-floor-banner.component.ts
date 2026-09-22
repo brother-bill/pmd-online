@@ -105,8 +105,15 @@ export class DungeonFloorBannerComponent {
     private readonly trans = inject(TranslationService);
 
     /** The banner currently held on screen (null once it has timed out). */
-    protected readonly shown = signal<{ key: string; seq: number } | null>(null);
-    protected readonly text = computed(() => this.t(this.shown()?.key));
+    protected readonly shown = signal<{
+        key: string;
+        params?: Record<string, string | number>;
+        seq: number;
+    } | null>(null);
+    protected readonly text = computed(() => {
+        const banner = this.shown();
+        return this.t(banner?.key, banner?.params);
+    });
     /**
      * The region's name, and ONLY for the wind warnings.
      *
@@ -140,9 +147,9 @@ export class DungeonFloorBannerComponent {
         inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     }
 
-    private t(key: string | undefined): string {
+    private t(key: string | undefined, params?: Record<string, string | number>): string {
         if (!key) return '';
-        const value = this.trans.instant(key);
+        const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 }

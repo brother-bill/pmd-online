@@ -28,7 +28,12 @@ import {
     translateLine,
 } from '../../../lib/dungeon/turn-system';
 import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
-import { itemNeedsPartyTarget, partyTargetRows } from '../../../lib/items/item-target';
+import {
+    downedTargetRows,
+    itemNeedsPartyTarget,
+    itemRevivesTeammate,
+    partyTargetRows,
+} from '../../../lib/items/item-target';
 import type { PartyTargetMember, PartyTargetRow } from '../../../lib/items/item-target';
 import { megaEligibility } from '../../../lib/pokemon-data';
 import { canLearnMove, canLinkAt } from '../../../lib/dungeon/progression';
@@ -54,10 +59,17 @@ type MenuState =
     | 'item-action'
     | 'give-target'
     /**
-     * Who the item is used ON (owner, 2026-09-21): one row per living party
-     * member, carrying the one fact this item makes relevant. Only reached
-     * for items that HAVE a per-Pokémon target and only when there is more
-     * than one member to choose between — see `useSelectedItem`.
+     * Who the item is used ON (owner, 2026-09-21). ONE picker, two lists,
+     * because there are exactly two answers to "who?" and no item asks both:
+     *
+     * - our own living party members, one row each, carrying the fact this
+     *   item makes relevant — for items that HAVE a per-Pokémon target, and
+     *   only when there is more than one member to choose between;
+     * - the teammates the host has DOWN on this floor, for a reviving item
+     *   (doc 10 §5) — that row spends the seed on somebody else's client.
+     *
+     * See `useSelectedItem` for which list opens, and `useTargets` for how
+     * one row type serves both.
      */
     | 'use-target'
     /** Party roster: one row per ally, showing its standing order. */
@@ -329,9 +341,11 @@ const PAD_ACTIONS = {
             </button>
             }
             } @case ('use-target') {
-            <div class="menu-title">
-                {{ t('story.bag.target.title', { item: getItemName(pendingItemKey()) }) }}
-            </div>
+            <!-- Body rows are never greyed out and never range-gated (doc 10
+                 §5, owner 2026-09-21 — "use and choose a teammate"): their
+                 fact carries WHERE the teammate fell and how far that is,
+                 which is information, not a refusal. -->
+            <div class="menu-title">{{ useTargetTitle() }}</div>
             @for (row of useTargets(); track row.id; let i = $index) {
             <button
                 class="menu-item item-entry"
@@ -539,6 +553,13 @@ export class DungeonGroundMenuComponent {
             const item = this.inventoryItems()[idx];
             return item ? describeItem(item.itemKey) : '';
         }
+        if (state === 'use-target' && this.pendingItemRevives()) {
+            // The body list says "no range requirement" out loud, because the
+            // seed reaching across the floor is the surprising part.
+            return this.t('story.party.revive.hint', {
+                item: this.getItemName(this.pendingItemKey()),
+            });
+        }
         if (state === 'item-action' || state === 'give-target' || state === 'use-target') {
             return describeItem(this.pendingItemKey());
         }
@@ -555,6 +576,17 @@ export class DungeonGroundMenuComponent {
         }
         return '';
     });
+
+    /**
+     * Does the pending item bring a fallen teammate back (doc 10 §5)?
+     *
+     * Asked of the REGISTRY effect, not of the two seed ids: a third reviving
+     * item would otherwise be usable from the bag everywhere except on the
+     * one thing it is for.
+     */
+    protected readonly pendingItemRevives = computed(() =>
+        itemRevivesTeammate(getItemDef(this.pendingItemKey())),
+    );
 
     /** Give targets: the leader + living allies, with what they hold now. */
     protected readonly giveTargets = computed(() => {
@@ -634,15 +666,51 @@ export class DungeonGroundMenuComponent {
      */
     protected tmProbe: Promise<void> = Promise.resolve();
 
-    /** The picker's rows for the item whose action menu is open. */
+    /**
+     * The picker's rows for the item whose action menu is open — ONE list,
+     * chosen by what the item does (doc 10 §5 merged into the target picker,
+     * 2026-09-22).
+     *
+     * A reviving item answers "who?" with the bodies the host has down; every
+     * other targeted item answers it with our own living party. The two are
+     * mutually exclusive by construction (`itemRevivesTeammate` is the one
+     * effect kind `itemNeedsPartyTarget` refuses), so this is a choice of
+     * list and never a merge — and everything downstream, from the cursor to
+     * the pad confirm to `useOnTarget`, sees one row type either way.
+     */
     protected readonly useTargets = computed<PartyTargetRow[]>(() => {
         const def = getItemDef(this.pendingItemKey());
         if (!def) return [];
+        if (itemRevivesTeammate(def)) {
+            return downedTargetRows(
+                this.store.downedTeammates(),
+                this.store.floorNumber(),
+                this.store.playerEntity()?.position,
+            );
+        }
         return partyTargetRows(def, this.targetMembers(), this.tmLearnable());
     });
 
-    /** "Pikachu (you)" — the leader is marked, as it is in the give list. */
+    /** Whose list is open: "Use X on…" for the party, "Revive…" for a body. */
+    protected readonly useTargetTitle = computed(() =>
+        this.pendingItemRevives()
+            ? this.t('story.party.revive.title')
+            : this.t('story.bag.target.title', {
+                  item: this.getItemName(this.pendingItemKey()),
+              }),
+    );
+
+    /**
+     * "Pikachu (you)" — the leader is marked, as it is in the give list — and
+     * "💀 Charmander" for a fallen teammate, which is the one row whose target
+     * is not standing. The skull is decoration; `targetAriaLabel` leaves it
+     * out, because the row's fact already says where they fell.
+     */
     protected targetName(row: PartyTargetRow): string {
+        return row.peerId ? `💀 ${row.name}` : this.plainTargetName(row);
+    }
+
+    private plainTargetName(row: PartyTargetRow): string {
         return row.isLeader ? `${row.name} ${this.t('story.bag.target.you')}` : row.name;
     }
 
@@ -653,7 +721,7 @@ export class DungeonGroundMenuComponent {
 
     /** Name and fact in one string — a reader gets what the two columns say. */
     protected targetAriaLabel(row: PartyTargetRow): string {
-        return `${this.targetName(row)}, ${this.targetFact(row)}`;
+        return `${this.plainTargetName(row)}, ${this.targetFact(row)}`;
     }
 
     private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
@@ -1123,19 +1191,33 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * Use — and for the items that HAVE a per-Pokémon target, ask who first
-     * (owner, 2026-09-21).
+     * Use — and for the items that HAVE a target, ask who first (owner,
+     * 2026-09-21; the revive list folded in 2026-09-22).
      *
-     * The picker is skipped when there is only one member to pick, which is
-     * every solo run: a one-row menu is not a choice, and Use is the most
-     * pressed action in the game. With a partner along it costs exactly one
-     * extra confirm, because the leader is row 0 and `pushMenu` lands the
-     * cursor there.
+     * Two reasons to open the one picker, and the thresholds differ because
+     * the lists mean different things:
+     *
+     * - a per-Pokémon item with more than ONE member to pick. Skipped at one
+     *   row, which is every solo run: a one-row menu is not a choice, and Use
+     *   is the most pressed action in the game. With a partner along it costs
+     *   exactly one extra confirm, because the leader is row 0 and `pushMenu`
+     *   lands the cursor there.
+     * - a reviving item with ANY teammate down (doc 10 §5). No skip at one
+     *   row: the seed's ordinary meaning is "keep it for my own KO", so
+     *   spending it on somebody else is always a deliberate pick. With nobody
+     *   down it stays the old refusal line ("it activates when a team member
+     *   faints"), which is the honest answer in solo and on a floor where
+     *   everyone is standing.
      */
     protected useSelectedItem(): void {
         if (!this.itemActions().includes('Use')) return;
         const def = getItemDef(this.pendingItemKey());
-        if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
+        if (def && this.pendingItemRevives()) {
+            if (this.useTargets().length > 0) {
+                this.openUseTargets(null);
+                return;
+            }
+        } else if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
             this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
             return;
         }
@@ -1168,6 +1250,12 @@ export class DungeonGroundMenuComponent {
      * costing a turn — the same idiom `giveToTarget` uses for a stuck holder,
      * and the reason is the row's OWN fact, so the line a player reads in the
      * log is the line they read in the menu.
+     *
+     * The one place the two row flavours part ways: a body rides
+     * `targetPeerId` and is spent host-ordered on its owner's client (doc 10
+     * §5), a party member rides `targetId` into the engine's effect executor.
+     * Body rows are never `disabled`, so the refusal above is the party
+     * list's alone.
      */
     protected useOnTarget(targetId: string): void {
         const row = this.useTargets().find(candidate => candidate.id === targetId);
@@ -1185,7 +1273,7 @@ export class DungeonGroundMenuComponent {
         this.actionService.submitAction({
             type: 'useItem',
             itemKey: this.pendingItemKey(),
-            targetId,
+            ...(row.peerId ? { targetPeerId: row.peerId } : { targetId }),
         });
         this.closeMenu();
     }

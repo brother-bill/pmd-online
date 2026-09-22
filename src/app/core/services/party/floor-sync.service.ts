@@ -69,6 +69,13 @@ export interface RoundPeerStatus {
     inDanger: boolean;
     /** The round is gated on this player (in danger, or they acted). */
     engaged: boolean;
+    /**
+     * This player is DOWN — host-ordered (doc 10 §5), like every other field
+     * here. Carried on the round status rather than asked per row so the
+     * party rail's chip is driven by a SIGNAL: `isDownedShared` reads a plain
+     * field that no change detection can see move.
+     */
+    downed: boolean;
     /** Sparring team id (doc 25 §4); absent in co-op and for spectators. */
     team?: string;
 }
@@ -430,6 +437,19 @@ export class FloorSyncService {
     onSwapped?: (at: GridPos) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
+    /**
+     * ANY player stood back up, us included (§5). The reviver closes its
+     * pending-seed ledger off this, so it also fires for a body somebody
+     * ELSE got to first — which is exactly the case a self-only callback
+     * cannot see, and the one where our own seed is still owed a verdict.
+     */
+    onPeerRevived?: (peerId: string, byPeerId: string) => void;
+    /**
+     * OUR revive was refused (nobody down under that id — they already stood
+     * up, or presence ran ahead of the host). The seed is already spent, so
+     * this is the refund signal; the twin of `onClaimRejected`.
+     */
+    onReviveRejected?: (targetPeerId: string) => void;
     /**
      * A teammate's KO was ordered first — remove the enemy from our sim,
      * and take our cut of the EXP if we were in that fight. `participants`
@@ -1476,8 +1496,20 @@ export class FloorSyncService {
             this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
         }
 
-        if (event.body.kind === 'peerRevived' && event.body.peerId === this.session.selfId) {
-            this.onRevived?.(event.body.byPeerId);
+        if (event.body.kind === 'peerRevived') {
+            if (event.body.peerId === this.session.selfId) {
+                this.onRevived?.(event.body.byPeerId);
+            }
+            this.onPeerRevived?.(event.body.peerId, event.body.byPeerId);
+        }
+
+        // Our seed bought nothing — refund it (the host's reason is always
+        // "there is nobody down under that id", so there is none to carry).
+        if (
+            event.body.kind === 'reviveRejected' &&
+            event.body.byPeerId === this.session.selfId
+        ) {
+            this.onReviveRejected?.(event.body.peerId);
         }
 
         if (event.body.kind === 'shopTurnedHostile') {
@@ -1859,6 +1891,7 @@ export class FloorSyncService {
                 lastAction: this.lastActions.get(p.peerId) ?? null,
                 inDanger: danger.has(p.peerId),
                 engaged: engagedNow.has(p.peerId),
+                downed: this.isDownedShared(p.peerId),
                 team: this.state?.teams?.[p.peerId],
             })),
         );

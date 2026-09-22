@@ -640,9 +640,21 @@ export class FloorHost {
      * there is someone down to stand back up, and orders it once. The
      * revived client re-places its own body (nearest free tile if the one it
      * fell on is taken now) and reports the result as an ordinary move.
+     *
+     * A refusal is ORDERED TOO (`reviveRejected`), not silence: the seed is
+     * already out of the reviver's bag by the time this runs, so the loser of
+     * a race to the same body — or anyone who aimed at a teammate the host
+     * never had down — has to hear about it to get the seed back. Same rule
+     * the item-claim race learned (see `itemClaimRejected`).
      */
     revivePeer(state: FloorSimState, peerId: string, by: string): FloorEvent[] {
-        if (!isDowned(state, peerId)) return [];
+        // A body cannot hand out seeds. `reviveTeammate` is deliberately not
+        // an ACTION intent (being revived is somebody else's intent, and a
+        // downed player's own actions are dropped), so this is the one place
+        // that rule reaches the reviver side of it.
+        if (!isDowned(state, peerId) || isDowned(state, by)) {
+            return [this.emit({ kind: 'reviveRejected', peerId, byPeerId: by })];
+        }
         return [this.emit({ kind: 'peerRevived', peerId, byPeerId: by })];
     }
 

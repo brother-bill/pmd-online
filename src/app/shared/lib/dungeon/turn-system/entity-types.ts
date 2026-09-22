@@ -176,6 +176,16 @@ export interface EntityAction {
      */
     targetId?: string;
     /**
+     * useItem: the MP teammate this use is aimed at (doc 10 §5) — set by the
+     * bag's target picker when the row picked is a fallen teammate, where a
+     * Reviver Seed is spent on a chosen body instead of on the user. A peer
+     * id, not an entity id: a downed teammate has no grid mirror to name (the
+     * scene drops it the moment the host orders the faint), which is the
+     * whole reason this field is not `targetId`. The two are never both set —
+     * one picker, and a row is one flavour or the other.
+     */
+    targetPeerId?: string;
+    /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
      * intent and never counted as the player's own action.
