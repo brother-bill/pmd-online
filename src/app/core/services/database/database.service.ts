@@ -608,7 +608,15 @@ export class DatabaseService {
                     // slept in your own bed). Absent = never slept, which is
                     // what every save that predates the bed means — identity
                     // again.
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+                    // v3 added optional `shopRefreshes` (doc 08 §3.1). Absent =
+                    // no refresh taken today — identity once more. This one
+                    // was missed when the feature shipped and cost a day of
+                    // rejected writes; see the schema comment.
+                    migrationStrategies: {
+                        1: (d: unknown) => d,
+                        2: (d: unknown) => d,
+                        3: (d: unknown) => d,
+                    },
                 },
                 pmdBag: {
                     schema: pmdBagSchema,
