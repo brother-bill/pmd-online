@@ -196,6 +196,11 @@ export async function requirePlayerPos(
     }
 }
 
+/** The active scene's key — a walk's own map, and what a leg is pinned to. */
+function currentScene(page: Page): Promise<string | null> {
+    return page.evaluate(() => (window as unknown as TestApiWindow).__pmdTestApi.currentScene());
+}
+
 /** Who owns the arrow keys — `__pmdTestApi.walkerInput()`. */
 interface WalkerInput {
     inputLocked: boolean;
@@ -274,6 +279,20 @@ export async function walkTo(
     const trail: string[] = [];
     const start = await requirePlayerPos(page, label);
     /**
+     * The map this leg is walking on.
+     *
+     * A leg that walks its target into an exit rect hands the next burst a
+     * DIFFERENT map, at that map's arrival spawn, and every number the loop
+     * is steering on becomes nonsense: measured here, a leg aiming at
+     * (524,620) overshot into the square's south road and went on pressing
+     * toward (524,620) on the Landing, from (252,12). Nothing downstream can
+     * tell that apart from a blocked route — and the old helper could not
+     * even get that far, because `playerPos()` is null while the new scene
+     * stages and it called that "no walker". So the leg holds the scene it
+     * started on and says so.
+     */
+    const onMap = await currentScene(page);
+    /**
      * The closest this leg has ever been, and how many bursts have failed to
      * improve on it. This pair IS the bound — see the header.
      */
@@ -298,6 +317,8 @@ export async function walkTo(
     for (let step = 0; step < BURST_CEILING; step++) {
         const at = await requirePlayerPos(page, label);
         trail.push(`(${at.x},${at.y})`);
+        const here = await currentScene(page);
+        if (here !== onMap) await give(`the walk left ${onMap} for ${here}`, at);
         const dx = target.x - at.x;
         const dy = target.y - at.y;
         const away = Math.hypot(dx, dy);
@@ -338,9 +359,24 @@ export async function walkTo(
         // milliseconds: the cap is there to keep the loop closed, and "two
         // tiles" is that, where "220ms" is two tiles on a healthy clock and
         // six pixels on a runner in slow motion.
+        //
+        // The distance it is aimed at is the NEAREST AXIS's, not the radial
+        // one, and that is the whole difference between a walk that converges
+        // and a walk that thrashes. Both keys are held for the whole burst,
+        // so a burst aimed at a 320px diagonal walks the axis that only had
+        // 10px left 300px past its target — measured on this box, a leg that
+        // wanted (524,620) from (534,300) arrived at (440,392) in ONE burst
+        // and wedged in the hedge row, and another oscillated 504↔542 across
+        // its own x until it ran out of bursts. Committing only as far as the
+        // first axis to be satisfied keeps every burst inside the geometry
+        // the loop has actually looked at.
+        const toFirstAxis = Math.min(
+            Math.abs(dx) > 3 ? Math.abs(dx) : Infinity,
+            Math.abs(dy) > 3 ? Math.abs(dy) : Infinity,
+        );
         const burst = Math.min(
             MAX_BURST_MS,
-            Math.max(MIN_BURST_MS, Math.min(away, MAX_BURST_PX) / pxPerMs),
+            Math.max(MIN_BURST_MS, Math.min(toFirstAxis, MAX_BURST_PX) / pxPerMs),
         );
         const from = at;
         try {
@@ -352,7 +388,12 @@ export async function walkTo(
         }
         await page.waitForTimeout(50);
         const to = await requirePlayerPos(page, label);
-        const moved = Math.hypot(to.x - from.x, to.y - from.y);
+        // Per AXIS (chebyshev), not radial: the walker's body takes a
+        // velocity on each axis, so a diagonal burst covers `moved` on BOTH
+        // of them and its hypotenuse is √2 times what either key achieved.
+        // Rating the walker off the hypotenuse tells the next burst it is
+        // 40% faster than it is, which is the other half of the overshoot.
+        const moved = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
         // Only learn from a burst that actually moved: a burst spent against a
         // collider would teach the walk that it is infinitely slow.
         if (moved > 4) pxPerMs = moved / burst;
