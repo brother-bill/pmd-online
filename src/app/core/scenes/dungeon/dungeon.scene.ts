@@ -41,6 +41,7 @@ import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-she
 import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
 import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -807,10 +808,12 @@ export class DungeonScene extends BaseScene {
             driver,
         );
 
-        // Camera
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        // Camera. `followDungeonLeader` carries the follow parameters AND the
+        // screen-pixel scroll grid — read camera-pixel-grid.ts before adding
+        // a `startFollow` of your own here (a raw one silently puts the
+        // camera back on the world-pixel grid, which is the walk judder).
+        this.followLeader();
         this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
-        this.cameras.main.roundPixels = true;
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
@@ -3420,6 +3423,22 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Point the camera at the current leader — the ONE way this scene does
+     * it, on every path that builds a new `DungeonPlayer` (floor entry, floor
+     * advance, boss arena, a new dungeon, and the two in `DungeonPlayer`
+     * itself: a leader switch's `swapVisual` and a warp landing).
+     *
+     * A bare `startFollow` is what this replaces: it re-arms Phaser's
+     * world-pixel scroll floor and drops the screen-pixel grid this camera
+     * needs (camera-pixel-grid.ts — that is the ally/leader walk judder, with
+     * the per-frame measurements). No-ops before the player exists.
+     */
+    private followLeader(): void {
+        if (!this.player?.sprite) return;
+        followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
      * Say why the zoom did nothing.
      *
      * An input that is silently dropped is indistinguishable from a bug, and
@@ -4309,8 +4328,8 @@ export class DungeonScene extends BaseScene {
      * around it. This is the dungeon's counterpart to the hub's
      * `refreshLeaderSprite`, and the three invariants a leader change has to
      * leave behind all fall out of it: the new `DungeonPlayer` IS the input
-     * target, `startFollow` re-points the camera at its sprite (the old one
-     * is destroyed), and `initTurnSystem` re-syncs the entity snapshot the
+     * target, `followLeader()` re-points the camera at its sprite (the old
+     * one is destroyed), and `initTurnSystem` re-syncs the entity snapshot the
      * HUD reads.
      *
      * `at` moves the rebuilt leader to another tile — a leader SWITCH takes
@@ -4396,7 +4415,7 @@ export class DungeonScene extends BaseScene {
             driver,
         );
         this.currentPokemonId = pokemonId;
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system with new player
         await this.initTurnSystem(startX, startY, !midRun);
@@ -7234,7 +7253,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
@@ -7390,7 +7409,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         await this.initTurnSystem(spawn.x, spawn.y, false);
     }
@@ -8449,7 +8468,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system with new dungeon
         await this.initTurnSystem(spawnX, spawnY);

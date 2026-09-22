@@ -16,7 +16,9 @@ describe('DungeonPlayer appearance on visual replacement', () => {
             sprite: old, shadow,
             animationDriver: { getAccessories: () => ['ribbon-hat', 'gold-pendant'] },
             currentDirection: 'up-left',
-            scene: { cameras: { main: { startFollow: vi.fn() } } },
+            // `preRender` too: re-following the camera also installs the
+            // screen-pixel scroll grid, which wraps it (camera-pixel-grid.ts).
+            scene: { cameras: { main: { startFollow: vi.fn(), preRender: vi.fn() } } },
         }) as unknown as DungeonPlayer;
         player.swapVisual(driver as unknown as IDungeonAnimationDriver);
         expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(['ribbon-hat', 'gold-pendant']);
