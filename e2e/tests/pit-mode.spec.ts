@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * The Pit (endless mode, pit-config): entered from the Dungeon Gate once
@@ -10,29 +9,13 @@ import { APP_URL } from '../helpers/app-url';
  * the next registry dungeon every 5 floors.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('the pit (endless mode)', () => {
     test('level-5 copies descend, segments cycle, real progression untouched', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: a LEVELED leader (the pit must not see or touch this),
@@ -158,7 +141,7 @@ test.describe('the pit (endless mode)', () => {
 
         // Abandon via reload: the pit has NO quicksave, so the run is gone —
         // and the real roster must be byte-identical to what went in
-        await waitForTestApi(page);
+        await openApp(page);
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return {

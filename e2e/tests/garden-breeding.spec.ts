@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Flowers that breed (design doc 31 §2.1, ticket D4).
@@ -37,27 +37,11 @@ import { APP_URL } from '../helpers/app-url';
 /** Nights the spec will sleep through waiting for one pair to breed. */
 const MAX_NIGHTS = 40;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('objects/Flowers_Town_3.Flip.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Quiz → square → a cabin (tier 0 has no grid to place on) → the plot. */
 async function standOnThePlot(page: Page): Promise<void> {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     await page.getByRole('option', { name: /^play$/i }).click();
     await page.waitForFunction(
@@ -141,7 +125,7 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // faster booting shortens.
         test.slow();
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         const planted = await plantAPair(page);
         expect(planted.roomId, 'the yard room was not found').toBe('yard');
@@ -297,7 +281,7 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // full boot inside one test.
         test.slow();
         await standOnThePlot(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         // A flower and no can: the verb exists, and says what is missing.
         const refusal = await page.evaluate(async () => {

@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Act 1 story systems (doc 15): the awakening cold open plays on the first
@@ -9,29 +8,13 @@ import { APP_URL } from '../helpers/app-url';
  * story/progression/levels on demand.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 test.describe('act 1 awakening scene', () => {
     test('plays on first hub entry, records the Anthony answer, marks the beat', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: quiz + partner pick done (the awakening trigger state)
@@ -79,7 +62,7 @@ test.describe('act 1 awakening scene', () => {
 
 test.describe('f3 debug menu', () => {
     test('toggles with F3 and resets story + progression', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
 
         // Arrange some state to reset
         await page.evaluate(async () => {

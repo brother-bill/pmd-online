@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import type { Tile } from '../helpers/dungeon-turn';
-import { APP_URL } from '../helpers/app-url';
+import { DUNGEON_ASSETS, assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Ally tactics through the real chain (doc 30 §1.5): the ground menu's
@@ -62,11 +62,6 @@ interface AllyRow {
     tactic: string;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 /**
  * Probes the DUNGEON's own assets, not the hub's.
@@ -77,24 +72,6 @@ async function waitForTestApi(page: Page): Promise<void> {
  * starts — which reads as a 3-minute timeout on the first `waitForFunction`
  * rather than as a skip. Ask for what this spec actually needs.
  */
-async function dungeonAssetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const api = (window as any).__pmdTestApi;
-            const urls = [
-                api.assetUrl('feature/hub-world/5327.png'),
-                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.png'),
-                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.json'),
-            ];
-            const res = await Promise.all(
-                urls.map((u: string) => fetch(u, { method: 'HEAD' })),
-            );
-            return res.every((r: Response) => r.ok);
-        } catch {
-            return false;
-        }
-    });
-}
 
 /**
  * How far the leader walks off before the hold is read. Four puts it well
@@ -261,9 +238,9 @@ test.describe('ally tactics move the ally, not just a flag', () => {
     test('"Wait there" roots the partner; "Let\'s go together" brings it back', async ({
         page,
     }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(
-            !(await dungeonAssetsReachable(page)),
+            !(await assetsReachable(page, DUNGEON_ASSETS)),
             'dungeon tileset unreachable on this box — no floor to walk',
         );
 
@@ -406,7 +383,7 @@ test.describe('ally tactics move the ally, not just a flag', () => {
     });
 
     test('setAllyTactic rejects an order that does not exist', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         const accepted = await page.evaluate(() =>
             (window as any).__pmdTestApi.setAllyTactic('roster-x', 'sit-and-spin'),
         );
@@ -414,7 +391,7 @@ test.describe('ally tactics move the ally, not just a flag', () => {
     });
 
     test('the leader switch is refused with no run to lead', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         // Same refusal string the menu greys the Switch row out on.
         const refusal = await page.evaluate(() =>
             (window as any).__pmdTestApi.switchLeader('roster-x'),

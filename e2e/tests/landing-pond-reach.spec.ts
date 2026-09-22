@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Whiscash Pond is reachable ON FOOT (doc 08 / doc 27 / doc 32 §6 H3).
@@ -40,23 +40,7 @@ import { APP_URL } from '../helpers/app-url';
 /** Walk-up interaction radius, mirroring HubWorldScene's STATION_RADIUS. */
 const STATION_RADIUS = 56;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/south.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** The Landing's live station points and the prompt it resolved this frame. */
 function districtStations(page: Page): Promise<{
@@ -169,8 +153,8 @@ test.describe('Whiscash Pond is walkable to (doc 27 / doc 32 §6 H3)', () => {
         // software — and still inside the suite's 90s default, because every
         // walk in here is bounded and fails inside 20s with its trail
         // (`helpers/walk.ts`). What is left to wait for is staging.
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/south.png'])), 'game asset CDN unreachable here');
         await enterHub(page);
         await goToTheLanding(page);
 

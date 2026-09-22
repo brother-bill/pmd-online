@@ -30,7 +30,7 @@ import {
  *   test.describe.configure({ mode: 'serial' });
  *   test.describe('…', () => {
  *       test('…', async ({ game }) => {
- *           game.skipWithoutAssets();
+ *           await game.skipWithoutAssets();
  *           await enterSquare(game.page);   // no-op-ish: already there
  *       });
  *   });
@@ -64,8 +64,12 @@ export interface GameFixture {
     /**
      * `test.skip` unless the asset CDN is reachable — the canvas suite's
      * standard guard, in one place instead of forty-five.
+     *
+     * With no argument it reuses the worker's single hub-sheet probe. A spec
+     * that loads something else (a district map, a flower sheet, the dungeon
+     * atlas) names it, and pays one round of HEAD requests for the answer.
      */
-    skipWithoutAssets(): void;
+    skipWithoutAssets(paths?: readonly string[]): Promise<void>;
     /**
      * Re-run the per-test reset mid-test, with different boot options — for a
      * test that needs a second starter, a different set of spent beats, or a
@@ -129,7 +133,6 @@ async function resetOrReboot(game: WorkerGame, opts: ResetOptions): Promise<void
         await resetTo(game.page, opts);
         return;
     } catch (cause) {
-        // eslint-disable-next-line no-console
         console.warn(`[fixtures] reset failed, re-booting the shared page: ${cause}`);
     }
     await game.page.context().close();
@@ -156,8 +159,11 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             const game: WorkerGame = {
                 page,
                 assetsOk,
-                skipWithoutAssets() {
-                    test.skip(!this.assetsOk, 'game asset CDN unreachable here');
+                async skipWithoutAssets(paths?: readonly string[]) {
+                    const ok = paths
+                        ? this.assetsOk && (await assetsReachable(this.page, paths))
+                        : this.assetsOk;
+                    test.skip(!ok, 'game asset CDN unreachable here');
                 },
                 async reset(options?: ResetOptions) {
                     await resetOrReboot(this, options ?? {});

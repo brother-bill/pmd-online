@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Beams in play (design doc 30 §3.3, ticket A5), driven through the real
@@ -36,23 +36,7 @@ const SHEETLESS_ELECTRIC = 'Thunder Shock';
 /** A `beam`-animation move: the shaft draws whether or not a sheet exists. */
 const BEAM_MOVE = 'Ice Beam';
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Quiz → hub → Tiny Woods → B1F staged, with a live player entity. */
 async function enterDungeon(page: Page): Promise<void> {
@@ -92,7 +76,7 @@ async function beamsInLog(page: Page): Promise<{ key: string; column?: boolean }
 
 test.describe('doc 30 §3.3 beams', () => {
     test('an Electric move with no sheet draws the Lightning beam', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
         await atPlayerPhase(page);
@@ -132,7 +116,7 @@ test.describe('doc 30 §3.3 beams', () => {
     });
 
     test('a beam move casts its shaft from the attacker', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
         await atPlayerPhase(page);
@@ -159,7 +143,7 @@ test.describe('doc 30 §3.3 beams', () => {
     });
 
     test('a floor advance plays a white arrival column', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
         await enterDungeon(page);
         await atPlayerPhase(page);

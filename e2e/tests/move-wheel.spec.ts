@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { APP_URL } from '../helpers/app-url';
+import { assetsReachable } from '../helpers/boot';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -52,19 +53,6 @@ async function openWheel(page: Page): Promise<void> {
     }).toPass({ timeout: 45_000 });
 }
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const res = await fetch(
-                (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png'),
-                { method: 'HEAD' },
-            );
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Rendered rects of the four spokes, in real screen pixels. */
 async function spokeRects(page: Page) {

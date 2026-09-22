@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Floor-advance input regression (stairs bug): after the stairs teardown →
@@ -18,23 +18,7 @@ import { APP_URL } from '../helpers/app-url';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
     return page.evaluate(() => {
@@ -79,7 +63,7 @@ async function expectPlayerCanMove(page: Page): Promise<void> {
 
 test.describe('floor advance keeps player input alive', () => {
     test('stairs → floor 2: dungeon stays active and the player can move', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: skip the quiz so Play routes straight to the hub

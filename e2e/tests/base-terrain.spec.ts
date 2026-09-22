@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -46,23 +46,7 @@ interface BaseReport {
     yard: { origin: { x: number; y: number }; w: number; h: number; blocked: number; placed: number };
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/district/forest.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function playerPos(page: Page): Promise<{ x: number; y: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.playerPos());
@@ -126,8 +110,8 @@ async function openPlot(page: Page): Promise<void> {
 
 test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () => {
     test('pick the forest, walk to the door, and put something in the yard', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/forest.png'])), 'game asset CDN unreachable here');
 
         await reachHub(page);
 
@@ -254,8 +238,8 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
     });
 
     test('visiting a base on another camp puts you on THEIR ground', async ({ page }) => {
-        await waitForTestApi(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+        await openApp(page);
+        test.skip(!(await assetsReachable(page, ['feature/district/forest.png'])), 'game asset CDN unreachable here');
 
         await reachHub(page);
         await page.evaluate(async () => {

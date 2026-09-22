@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import { SECONDARY_TERRAIN_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
-import { APP_URL } from '../helpers/app-url';
+import { DUNGEON_ASSETS, assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Secondary terrain, end to end (doc 30 §1.3).
@@ -70,33 +70,12 @@ const SECONDARY = 1;
  */
 const MAX_WALK_TURNS = 30;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
 /**
  * Probes the DUNGEON's own assets, not just the hub's (ally-tactics' rule): a
  * box can reach the hub png and still 404 the Tiny Woods atlas, and when it
  * does the run never starts — which reads as a timeout rather than a skip.
  */
-async function dungeonAssetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const api = (window as any).__pmdTestApi;
-            const urls = [
-                api.assetUrl('feature/hub-world/5327.png'),
-                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.png'),
-                api.assetUrl('tilesets/TinyWoods/dungeon-atlas.json'),
-            ];
-            const res = await Promise.all(urls.map((u: string) => fetch(u, { method: 'HEAD' })));
-            return res.every((r: Response) => r.ok);
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Every secondary tile on the floor, with the engine's verdict on each. */
 async function waterTiles(page: Page): Promise<TileReport[]> {
@@ -195,9 +174,9 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
         // Over the 90s default: real asset loads (tileset + sprites), plus a
         // walk across a floor that is bounded by progress, not by seconds.
         test.slow();
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(
-            !(await dungeonAssetsReachable(page)),
+            !(await assetsReachable(page, DUNGEON_ASSETS)),
             'dungeon tileset unreachable on this box — no floor to wade into',
         );
 

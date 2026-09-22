@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { APP_URL } from '../helpers/app-url';
+import { assetsReachable } from '../helpers/boot';
 
 /**
  * Mobile dialog fit (portrait + landscape).
@@ -34,19 +35,6 @@ async function bootToHub(page: Page): Promise<void> {
     await page.waitForTimeout(1500);
 }
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const res = await fetch(
-                (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png'),
-                { method: 'HEAD' },
-            );
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** Rendered rect of the open dialog frame, in real screen pixels. */
 async function frameRect(page: Page) {

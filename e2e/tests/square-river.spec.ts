@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /** The square's water changes shimmer frames at a fixed position and keeps the bridge above it. */
 
@@ -36,23 +36,7 @@ const RIVER_BOUNDS = { x: 47, y: 1, w: 225, h: 702 };
 const WATER_DEPTH = 2;
 const PATCH_DEPTH = 3;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 /** The river layer and the bridge slice re-laid over it. */
 async function riverSprites(page: Page): Promise<SpriteSnap[]> {
@@ -70,7 +54,7 @@ test.describe('the square river (W6)', () => {
     test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
     test('the water runs, under the bridge and over nothing else', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         await page.evaluate(() =>

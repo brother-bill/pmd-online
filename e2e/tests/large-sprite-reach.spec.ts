@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * A LARGE Pokémon can walk up to Kecleon (fleet/job-1029).
@@ -48,23 +48,7 @@ const ALCOVE = { x: 293, y: 272 };
  */
 const BIG_FRAME_PX = 64;
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 function hubStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
@@ -118,7 +102,7 @@ async function leanInto(page: Page, key: string, label: string): Promise<{ x: nu
 test.describe('a large leader in the square (fleet/job-1029)', () => {
     test('Articuno walks up to Kecleon and his body stays under his feet', async ({ page }) => {
         test.setTimeout(150_000);
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // The biggest thing that can lead a team, rather than a starter: the

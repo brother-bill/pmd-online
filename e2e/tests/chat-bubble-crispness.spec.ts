@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Chat bubbles: crisp, and there at all when you are alone (W7a).
@@ -77,28 +77,10 @@ interface BubbleReadout {
     metrics: BubbleMetrics | null;
 }
 
-async function waitForTestApi(page: Page): Promise<void> {
-    // waitUntil: 'load', never 'networkidle' — Trystero keeps P2P/WebSocket
-    // connections open indefinitely, so 'networkidle' never resolves here.
-    await page.goto(APP_URL, { waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15_000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 async function enterSquare(page: Page): Promise<void> {
-    await waitForTestApi(page);
+    await openApp(page);
     await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));
     // Hub ENTRY cutscenes own the input while they run and would eat the
     // keyboard shortcuts under test; spend them first (hub-station-reach's
@@ -191,7 +173,7 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
         page,
     }) => {
         await page.setViewportSize(VIEWPORT);
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
         await enterSquare(page);
 

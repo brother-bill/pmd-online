@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { APP_URL } from '../helpers/app-url';
+import { assetsReachable, openApp } from '../helpers/boot';
 
 /**
  * Walking out alive brings the bag home AS a bag (doc 06 / 2026-07-28).
@@ -13,30 +13,14 @@ import { APP_URL } from '../helpers/app-url';
  * Requires the game asset CDN; skips itself when unreachable.
  */
 
-async function waitForTestApi(page: Page): Promise<void> {
-    await page.goto(APP_URL);
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, { timeout: 15000 });
-}
 
-async function assetsReachable(page: Page): Promise<boolean> {
-    return page.evaluate(async () => {
-        try {
-            const url = (window as any).__pmdTestApi.assetUrl('feature/hub-world/5327.png');
-            const res = await fetch(url, { method: 'HEAD' });
-            return res.ok;
-        } catch {
-            return false;
-        }
-    });
-}
 
 const bagOf = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.getBag() as Promise<any[]>);
 
 test.describe('expedition loot comes home to the bag', () => {
     test('items carried in are back in the bag after a live exit', async ({ page }) => {
-        await waitForTestApi(page);
+        await openApp(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         await page.evaluate(async () => {
