@@ -88,7 +88,6 @@ function overlaps(
 
 test.describe('move wheel layout', () => {
     test('spokes sit in four directions without overlapping', async ({ page }) => {
-        test.setTimeout(120_000);
         await enterDungeon(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -117,7 +116,6 @@ test.describe('move wheel layout', () => {
     });
 
     test('fills the screen and stays on it at phone size', async ({ page }) => {
-        test.setTimeout(120_000);
         await page.setViewportSize({ width: 390, height: 844 });
         await enterDungeon(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
@@ -279,7 +277,10 @@ async function measureWheel(
 
 test.describe('move wheel size', () => {
     test('fills the game screen and magnifies its text with the setting', async ({ browser }) => {
-        test.setTimeout(300_000);
+        // Over the 90s default, and structurally so: `measureWheel` opens a
+        // fresh context per magnification preference, so this test boots the
+        // app once for every entry in PROBE_PREFS.
+        test.slow();
 
         const passes: Record<number, WheelMeasurement> = {};
         for (const pref of PROBE_PREFS) {
@@ -426,7 +427,6 @@ test.describe('move wheel on touch', () => {
     test.use({ hasTouch: true, isMobile: true });
 
     test('tapping the L pill then a spoke casts that move', async ({ page }) => {
-        test.setTimeout(150_000);
         await page.setViewportSize({ width: 390, height: 844 });
         await enterDungeon(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
@@ -475,7 +475,6 @@ test.describe('move wheel on touch', () => {
     });
 
     test('tapping outside the spokes cancels without casting', async ({ page }) => {
-        test.setTimeout(150_000);
         await page.setViewportSize({ width: 390, height: 844 });
         await enterDungeon(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');

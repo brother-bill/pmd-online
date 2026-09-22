@@ -39,7 +39,6 @@ test.describe('personality quiz through the real scenes', () => {
     test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // real asset loads + 10 typed-out questions
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

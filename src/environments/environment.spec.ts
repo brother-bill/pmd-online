@@ -1,0 +1,27 @@
+import { describe, it, expect } from 'vitest';
+import { environment as dev } from './environment';
+import { environment as prod } from './environment.prod';
+import { environment as e2e } from './environment.e2e';
+
+/**
+ * `debugHooks` opens `__pmdTestApi` and the F3 menu on a build where
+ * `isDevMode()` is false. That is exactly what the e2e build wants and
+ * exactly what a shipped build must not have, and the difference between
+ * the two is one boolean in a file nobody reads twice — so it is pinned
+ * here rather than trusted.
+ */
+describe('environments', () => {
+    it('only the e2e build carries the debug hooks', () => {
+        expect(e2e.debugHooks).toBe(true);
+        expect(prod.debugHooks).toBe(false);
+        // Dev does not need the flag: isDevMode() already opens those gates.
+        expect(dev.debugHooks).toBe(false);
+    });
+
+    it('the e2e build skips the password gate and keeps the real CDN', () => {
+        // `password-gate.ts` returns early when production is false; a gate
+        // in front of the suite would fail every spec at the first goto.
+        expect(e2e.production).toBe(false);
+        expect(e2e.assetBaseUrl).toBe(prod.assetBaseUrl);
+    });
+});

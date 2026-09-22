@@ -140,10 +140,10 @@ async function leanInto(
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
     test('each Kecleon answers from his own side of the stall', async ({ page }) => {
         // The square's painting and the leader's sheet off the CDN, on a
-        // runner that renders in software. Every walk below is bounded and
-        // fails inside 20s with its trail (`helpers/walk.ts`), so what is left
-        // to wait for is staging.
-        test.setTimeout(150_000);
+        // runner that renders in software — and still inside the suite's 90s
+        // default, because every walk below is bounded and fails inside 20s
+        // with its trail (`helpers/walk.ts`). What is left to wait for is
+        // staging.
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
@@ -231,7 +231,6 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
     });
 
     test('the Team Register is back on the east road, and walkable to', async ({ page }) => {
-        test.setTimeout(150_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

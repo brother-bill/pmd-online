@@ -29,7 +29,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('team alakazam hub cutscene', () => {
     test('plays once after the first clear and sets its story flag', async ({ page }) => {
-        test.setTimeout(180_000); // three actor sprite loads + portrait warm
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

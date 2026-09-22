@@ -31,7 +31,6 @@ async function assetsReachable(page: Page): Promise<boolean> {
 
 test.describe('room-wide moves warn before they catch the team', () => {
     test('the ground menu tags Surf and confirms when a teammate is in range', async ({ page }) => {
-        test.setTimeout(180_000);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

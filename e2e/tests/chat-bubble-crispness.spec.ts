@@ -190,7 +190,6 @@ test.describe('chat bubbles — alone in the square, and crisp', () => {
     test('a solo line floats over your Pokemon, pixel-exact at zoom 4 and 3', async ({
         page,
     }) => {
-        test.setTimeout(240_000);
         await page.setViewportSize(VIEWPORT);
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable — canvas test skipped');
