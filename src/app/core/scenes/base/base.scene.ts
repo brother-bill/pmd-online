@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { inject } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
-import type { Scenes } from '../../../shared/enums/scenes';
+import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 import { EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
