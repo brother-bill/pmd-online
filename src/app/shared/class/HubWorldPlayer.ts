@@ -109,6 +109,15 @@ export class HubWorldPlayer {
         this.bindSprite();
 
         // Setup update loop
+        // The feet box is re-fit in PRE-update, and that ordering is the
+        // point: Phaser's UpdateList advances animations on 'preupdate' (so
+        // the frame — and its size — changes there), and Arcade's world steps
+        // on 'update'. Fitting during 'update' would leave the body on the
+        // previous frame's offset for the step after every animation change,
+        // which next to a wall is a real separation and a visible shove.
+        // Both listeners are registered after the scene's own, so each runs
+        // second within its phase.
+        this.lifetime.listen(this.scene.events, 'preupdate', () => this.fitBody());
         this.lifetime.listen(this.scene.events, 'update', () => this.update());
         // Shadow syncs in POST-update: Arcade writes the body's final
         // position to the sprite after the update phase, so copying during
@@ -197,10 +206,6 @@ export class HubWorldPlayer {
             return;
         }
         if (!this.sprite.body) return;
-        // Before anything reads the body: a frame change (an attack's wider
-        // frame, or the atlas simply having arrived) moves where Arcade puts
-        // it, and a cutscene animates through the locked branch below too.
-        this.fitBody();
 
         if (this.inputLocked || this.isUiCaptured?.()) {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
