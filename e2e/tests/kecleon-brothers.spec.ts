@@ -153,11 +153,6 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         // pressing into a cutscene stands still exactly like one pressing into
         // a wall (the pit spec, #606).
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&
@@ -234,11 +229,6 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await game.skipWithoutAssets();
 
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
-            { timeout: 60_000 },
-        );
         await page.waitForFunction(
             () =>
                 !!(window as any).__pmdTestApi.playerPos() &&
