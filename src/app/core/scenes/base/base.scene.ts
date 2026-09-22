@@ -191,9 +191,21 @@ export class BaseScene extends Scene {
      * `restart()` rather than a transition, because the target is this scene:
      * Phaser fires SHUTDOWN (so `handleShutdown` runs the normal teardown)
      * and then `init`/`preload`/`create` again.
+     *
+     * Resolves on that CREATE, and the caller must await it. `currentScene()`
+     * does NOT change across a restart, so a caller that polled the scene key
+     * would be told the square was ready while it was being torn down — which
+     * is how a rebuild produced a blank page and `enterDungeon` launching a
+     * run into a scene that no longer had a `launchRun` to call. `create()`
+     * returning is not the end of the story either (`onCreate` is async and
+     * the leader's sheet is a CDN fetch), so the caller still waits for the
+     * walker afterwards; this is the part only Phaser can report.
      */
-    rebuildDebugScene(): void {
-        this.scene.restart();
+    rebuildDebugScene(): Promise<void> {
+        return new Promise<void>(resolve => {
+            this.events.once(Phaser.Scenes.Events.CREATE, () => resolve());
+            this.scene.restart();
+        });
     }
 
     /** Transition to an already-registered scene key. */

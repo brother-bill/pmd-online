@@ -78,9 +78,17 @@ export async function leaderTile(page: Page): Promise<Tile> {
  * bound is a retry budget; what the caller counts is turns taken.
  */
 export async function takeTurn(page: Page, act: () => Promise<void>): Promise<boolean> {
-    const before = await page.evaluate(
-        () => (window as any).__pmdTestApi.dungeonState().turnNumber,
-    );
+    const state = await page.evaluate(() => {
+        const s = (window as any).__pmdTestApi.dungeonState();
+        return { turn: s.turnNumber, active: s.dungeonActive };
+    });
+    // Asked BEFORE the prompt wait, not after it times out. A caller walking
+    // a fixed number of steps — `confusion` takes twenty — keeps calling this
+    // after the leader has been finished off by something wild, and paying
+    // the re-prompt budget for each of the remaining steps put a 90-second
+    // test over its budget on a run that had ended at step four.
+    if (!state.active) return false;
+    const before = state.turn;
     for (let attempt = 0; attempt < PRESS_ATTEMPTS; attempt++) {
         // The first attempt may be waiting for the floor to finish opening;
         // every later one is waiting for a round to resolve, which is orders
