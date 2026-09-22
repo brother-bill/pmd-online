@@ -2750,6 +2750,9 @@
                 "tm-cannot": "{{move}}は おぼえられない",
                 "tm-checking": "{{move}}を かくにんちゅう…",
                 "refused": "{{name}}：{{reason}}。"
+            },
+            "restore": {
+                "title": "どの わざを かいふくする？"
             }
         },
         "shop": {
@@ -3373,6 +3376,8 @@
                 "pp-all": "{{name}} drank the {{item}}! All PP restored!",
                 "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
                 "pp-full": "All moves have full PP!",
+                "pp-move-full": "{{move}} already has full PP!",
+                "pp-move-gone": "{{name}} doesn't know {{move}} anymore!",
                 "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
                 "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
                 "warped": "{{name}} was warped away!",

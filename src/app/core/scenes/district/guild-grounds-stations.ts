@@ -356,7 +356,15 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     bgm: NORTH_BGM,
     presence: 'north',
     spawnDefault: { x: 160, y: 656 },
-    spawnFacings: { hub: 'up', west: 'right', north: 'down' },
+    spawnFacings: {
+        hub: 'up',
+        west: 'right',
+        north: 'down',
+        // Coming back OUT of a door: face away from it, down the lawn, which
+        // is the way the player was looking when they walked in.
+        [Scenes.Club]: 'down',
+        [Scenes.PersonalityQuiz]: 'down',
+    },
     spawns: {
         // Up the square's north road → in at the carved south opening.
         hub: 'spawn-south',
@@ -365,6 +373,29 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // later district only has to add the exit.
         west: 'entrance_west',
         north: 'entrance_north',
+        // The two rooms this map has doors into. Both hand back with
+        // `{ from: <their scene key> }` — `ClubScene.leave()` and the quiz's
+        // `returnTo` — and without these rows both landed on `spawnDefault`,
+        // which is the south edge of the map: a player who left the stadium
+        // on the west lawn was walked all the way back from the gate, and a
+        // tent retake ended in the square's road mouth. The anchor names are
+        // the square's idiom (see `spawnFallbacks`): a name for a re-cut of
+        // `north.json` to honour, and the point below until it does.
+        [Scenes.Club]: 'stadium-door',
+        [Scenes.PersonalityQuiz]: 'quiz-tent',
+    },
+    spawnFallbacks: {
+        // Out of the marquee and onto the grass in front of it: 32px south
+        // of Bellossom's post, in the light its lamps spill on the threshold
+        // (`club-marquee.ts`, `poolDy`/`poolHeight`), inside the 56px
+        // walk-up radius so the door still offers itself, and clear of the
+        // arch's own footprint so the y-sort draws the player IN FRONT of it
+        // rather than fading them out behind it (`standsBehindMarquee`).
+        [Scenes.Club]: { x: 76, y: 544 },
+        // Out of the tent and onto the lawn below it: 28px south of
+        // Wobbuffet's post, facing away, close enough that the `[E]` prompt
+        // is right there for a second retake.
+        [Scenes.PersonalityQuiz]: { x: 352, y: 248 },
     },
     exits: {
         /**

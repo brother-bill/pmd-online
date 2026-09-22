@@ -100,6 +100,16 @@ export class LandingScene extends DistrictScene {
         return super.isUiCaptured() || this.chat.inputCaptured() || this.fishing.active();
     }
 
+    /**
+     * …and a line in the water vetoes the Tab menu for the same reason: the
+     * minigame's overlay is up and owns the keys. The pond lives on THIS map
+     * (it moved out of the square), so this is the one town scene where the
+     * menu could otherwise open over a cast.
+     */
+    protected override hubMenuAllowed(): boolean {
+        return super.hubMenuAllowed() && !this.fishing.active();
+    }
+
     protected override async onDistrictCreate(): Promise<void> {
         // The pond keeps the Gate it had in the square (doc 27 §1), re-read
         // per visit: the unlock scene below can open it mid-walk.

@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { BALANCE } from '../../../config/balance.config';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
@@ -13,6 +14,7 @@ import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamep
 import { KeyTapLatch } from '../../input/key-tap-latch';
 import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
 import { gridWalkSpeedPxPerSec } from '../grid-walk';
+import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
 
 interface MovementInput {
     dx: number;
@@ -606,8 +608,13 @@ export class DungeonPlayer {
                 if (this.animationDriver) {
                     this.animationDriver.setIdle(this.currentDirection as Direction8);
                 }
-                // Same follow params as the scene's setupCamera
-                this.scene.cameras.main.startFollow(this.sprite, true, 0.1, 0.1);
+                // Same follow helper the scene uses — params and the
+                // screen-pixel scroll grid both (camera-pixel-grid.ts).
+                followDungeonLeader(
+                    this.scene.cameras.main,
+                    this.sprite,
+                    BALANCE.dungeonCameraLerp,
+                );
                 this.warpFlight = undefined;
                 this.isWarping = false;
             }
@@ -655,7 +662,7 @@ export class DungeonPlayer {
         driver.ensureAnimations();
         driver.setIdle(this.currentDirection as Direction8);
         this.sprite.on('animationcomplete', this.onAnimationComplete, this);
-        this.scene.cameras.main.startFollow(this.sprite, true, 0.1, 0.1);
+        followDungeonLeader(this.scene.cameras.main, this.sprite, BALANCE.dungeonCameraLerp);
 
         old?.destroy();
         oldShadow?.destroy();

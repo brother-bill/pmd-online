@@ -1040,12 +1040,20 @@ export class CombatResolver {
         return next < level ? -1 : 1;
     }
 
-    /** Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host). */
+    /**
+     * Apply pre-clamped PMD stat-stage deltas (replicated from a peer/host).
+     *
+     * Returns what it ACTUALLY applied — the clamp at 0/20 and the travel
+     * speed floor/ceiling both mean the asked-for delta and the landed one
+     * differ, and a caller that has to put the change on the wire (a trap
+     * report, doc 30 §1.2) has to send the landed one or the receiving copy
+     * drifts by the difference.
+     */
     static applyStatStageDeltas(
         target: DungeonEntity,
         deltas: Record<string, number>,
         messages: LogLine[],
-    ): void {
+    ): Record<string, number> {
         const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
             // Speed replicates as a LEVEL step, not a 0–20 stage (see
@@ -1072,6 +1080,7 @@ export class CombatResolver {
         // A replicated change is still a change the player should SEE — the
         // arrows pop on a peer's screen too (doc 30 §3.1).
         if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        return applied;
     }
 
     /**

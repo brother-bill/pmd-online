@@ -91,11 +91,18 @@ export interface DistrictDescriptor {
     /**
      * Arrival `from` → where to land when the map ships no such point.
      *
-     * The painted districts never need this: their anchors are ON the map.
      * The square needs all of it — its tilemap has no "Stations" layer at
      * all (see `stationsOnMap`), so each road home would otherwise drop the
      * player on the one `spawnDefault` instead of at the mouth of the road
      * they just walked down.
+     *
+     * A painted district needs it for the one kind of arrival its map has no
+     * word for: coming back out of a DOOR. Their "Stations" layers ship the
+     * interactables — the point a keeper stands on — and the spot a player is
+     * put down on beside one is a different thing that no converter emits.
+     * The Guild Grounds' stadium and quiz tent are both that (see
+     * `NORTH_DESCRIPTOR`), and both name an anchor as well, so a later re-cut
+     * of `north.json` that does ship the point takes over from the row here.
      */
     spawnFallbacks?: Record<string, MapPoint>;
     /**

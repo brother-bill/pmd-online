@@ -6,6 +6,7 @@ import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-r
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
+import { Scenes } from '../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import {
     PIER_DECK,
@@ -226,6 +227,34 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         expect(spawns.length).toBeGreaterThanOrEqual(4);
         for (const spawn of spawns) {
             expect(() => mapReach(FIXTURE, spawn), spawn.name).not.toThrow();
+        }
+    });
+
+    it.each([
+        ['stadium', Scenes.Club],
+        ['quiz', Scenes.PersonalityQuiz],
+    ] as const)('puts a player leaving %s down on ground, beside the door', (anchor, from) => {
+        // The two doors on this map lead into ROOMS, not onto roads, so their
+        // arrivals come off `spawnFallbacks` rather than a marker the map
+        // ships (`district-descriptor.ts`). A typed coordinate is exactly what
+        // `station-reach.ts` exists to stop being taken on trust: a point
+        // inside the tree line or the marquee's own footprint would drop the
+        // player into scenery and let Arcade shove them out sideways.
+        const back = NORTH_DESCRIPTOR.spawnFallbacks![from];
+        const door = marker(anchor);
+        for (const body of BODIES) {
+            const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
+            expect(
+                reach.standable(back),
+                `leaving ${anchor} at (${back.x},${back.y}) puts a ${body.id} ` +
+                    `(${body.frame[0]}×${body.frame[1]}px frame) somewhere it cannot stand`,
+            ).toBe(true);
+            // …and standing there, the door is still offered: the walk-up
+            // prompt is how a player gets back IN.
+            expect(
+                Math.hypot(back.x - door.x, back.y - door.y),
+                `${anchor} is out of prompt range from where leaving it lands`,
+            ).toBeLessThan(STATION_RADIUS);
         }
     });
 });

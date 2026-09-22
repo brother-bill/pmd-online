@@ -41,6 +41,7 @@ import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-she
 import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
 import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -88,7 +89,7 @@ import type {
     SwitchCandidate,
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
-import type { ReplicatedHit } from '../../../shared/lib/multiplayer/protocol';
+import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
 import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
@@ -154,6 +155,7 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
+import type { ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import {
     PIT_BOSS_INTERVAL,
@@ -807,10 +809,12 @@ export class DungeonScene extends BaseScene {
             driver,
         );
 
-        // Camera
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        // Camera. `followDungeonLeader` carries the follow parameters AND the
+        // screen-pixel scroll grid — read camera-pixel-grid.ts before adding
+        // a `startFollow` of your own here (a raw one silently puts the
+        // camera back on the world-pixel grid, which is the walk judder).
+        this.followLeader();
         this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
-        this.cameras.main.roundPixels = true;
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
@@ -2901,6 +2905,14 @@ export class DungeonScene extends BaseScene {
             // joiner, or a heal after a desync. Make our floor say what the
             // shared one says — no more, no less.
             this.floorSync.onFloorItemsSynced = ledger => this.reconcileFloorItems(ledger);
+            // Traps (doc 30 §1.2). Our own sim resolves one → report it; a
+            // teammate's → make our floor agree. Without this half the floor
+            // disagreed about which traps were visible, and — the part a
+            // player walks into — about which were still there at all.
+            this.turnEngine.onTrapResolved = report =>
+                this.reportResolvedTrap(report, 'sprung');
+            this.floorSync.onTrapResolved = trap => this.applyReplicatedTrap(trap);
+            this.floorSync.onFloorTrapsSynced = ledger => this.reconcileFloorTraps(ledger);
             this.floorSync.onEnemyReinforced = spawn =>
                 this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
@@ -3457,6 +3469,22 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Point the camera at the current leader — the ONE way this scene does
+     * it, on every path that builds a new `DungeonPlayer` (floor entry, floor
+     * advance, boss arena, a new dungeon, and the two in `DungeonPlayer`
+     * itself: a leader switch's `swapVisual` and a warp landing).
+     *
+     * A bare `startFollow` is what this replaces: it re-arms Phaser's
+     * world-pixel scroll floor and drops the screen-pixel grid this camera
+     * needs (camera-pixel-grid.ts — that is the ally/leader walk judder, with
+     * the per-frame measurements). No-ops before the player exists.
+     */
+    private followLeader(): void {
+        if (!this.player?.sprite) return;
+        followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
      * Say why the zoom did nothing.
      *
      * An input that is silently dropped is indistinguishable from a bug, and
@@ -3684,13 +3712,29 @@ export class DungeonScene extends BaseScene {
         // A trap SEEN but not sprung (Trap Seer, Trap Avoider, a floater)
         // draws exactly like a sprung one. Until 2026-09-14 only the sprung
         // ones drew, so the skill revealed an invisible, inert tile.
+        //
+        // The fail-to-trigger outcome travels in a party (doc 30 §1.2): a
+        // trap only half the party can see is a trap only half the party can
+        // route around. `TRAP_TRIGGERED` deliberately does NOT report here —
+        // it fires before the effect resolves, so the sprung report rides
+        // the engine's `onTrapResolved` and carries the outcome with it.
         this.onBus(AppEvents.TRAP_REVEALED, data => {
             this.drawTrap(data.x, data.y, data.trapType);
+            this.reportResolvedTrap(
+                { at: { x: data.x, y: data.y }, trapType: data.trapType },
+                'revealed',
+            );
         });
 
         // Trap Buster smashed one: the tile is empty now, so the sprite goes.
+        // The one outcome that takes a trap OFF the floor, which makes it the
+        // one a teammate can physically walk into if it doesn't travel.
         this.onBus(AppEvents.TRAP_DESTROYED, data => {
             this.objectManager?.removeObject(data.x, data.y);
+            this.reportResolvedTrap(
+                { at: { x: data.x, y: data.y }, trapType: data.trapType },
+                'smashed',
+            );
         });
 
         // Floor items eaten by the Pokémon trap: re-render, and in a party
@@ -4346,8 +4390,8 @@ export class DungeonScene extends BaseScene {
      * around it. This is the dungeon's counterpart to the hub's
      * `refreshLeaderSprite`, and the three invariants a leader change has to
      * leave behind all fall out of it: the new `DungeonPlayer` IS the input
-     * target, `startFollow` re-points the camera at its sprite (the old one
-     * is destroyed), and `initTurnSystem` re-syncs the entity snapshot the
+     * target, `followLeader()` re-points the camera at its sprite (the old
+     * one is destroyed), and `initTurnSystem` re-syncs the entity snapshot the
      * HUD reads.
      *
      * `at` moves the rebuilt leader to another tile — a leader SWITCH takes
@@ -4433,7 +4477,7 @@ export class DungeonScene extends BaseScene {
             driver,
         );
         this.currentPokemonId = pokemonId;
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system with new player
         await this.initTurnSystem(startX, startY, !midRun);
@@ -4944,6 +4988,100 @@ export class DungeonScene extends BaseScene {
         // thickening trap and invisible to the floor teardown's `clear()`.
         if (this.objectManager?.hasObjectAt(x, y)) return;
         this.objectManager?.createObjectFromConfig(x, y, trapObjectKey(trapType));
+    }
+
+    /**
+     * MP (doc 30 §1.2): tell the floor what a trap just did here.
+     *
+     * Solo is a no-op, and so is a trap we are REPLAYING — `applyReplicatedTrap`
+     * reveals and clears tiles directly rather than through the EventBus, so
+     * a teammate's trap can never bounce back out as a report of our own.
+     *
+     * The resolved status/stage effect only travels for a SHARED target: an
+     * enemy is one board with many copies, so a debuff that lands on the
+     * host's copy has to land on every other. A player's is theirs alone
+     * (doc 10 §2.1 bucket 2) — their own client is the one that resolved it,
+     * and presence carries the HP half — so nothing about it goes on the
+     * wire beyond who it happened to.
+     */
+    private reportResolvedTrap(
+        report: {
+            at: GridPosition;
+            trapType: string;
+            entityId?: string;
+            status?: string[];
+            boosts?: Record<string, number>;
+        },
+        outcome: TrapOutcome,
+    ): void {
+        if (!this.session.isActive()) return;
+        const entityId = report.entityId;
+        const sharedEnemy = entityId !== undefined && isReplicatedEnemyId(entityId);
+        this.floorSync.reportTrap({
+            at: { x: report.at.x, y: report.at.y },
+            trapType: report.trapType,
+            outcome,
+            targetPeerId: entityId === 'player' ? this.session.selfId : undefined,
+            targetEnemyId: sharedEnemy ? entityId : undefined,
+            status: sharedEnemy ? report.status : undefined,
+            boosts: sharedEnemy ? report.boosts : undefined,
+        });
+    }
+
+    /**
+     * A teammate's floor resolved a trap — make ours agree (doc 30 §1.2).
+     *
+     * Three things happen, in the order a player reads them: the tile
+     * becomes known (so it draws, joins the minimap, and Trap Avoider routes
+     * around it), the sprite appears or — for a smash — goes away with the
+     * trap, and a shared ENEMY takes the effect the reporter actually landed.
+     *
+     * Deliberately NOT here: HP. Trap damage on an enemy already reaches us
+     * through the one damage path there is (`enemyHpSet` from the host,
+     * `damageEnemy` from a peer), and a second one would take the bite
+     * twice. Nor does anything land on a PLAYER: a trap fires on the body
+     * that stepped on it, that body's own client resolved it, and a remote
+     * teammate here is a cosmetic mirror (`applyTrapDamage` refuses one).
+     */
+    private applyReplicatedTrap(trap: ReplicatedTrap): void {
+        const { x, y } = trap.at;
+        if (trap.outcome === 'smashed') {
+            // Gone for good — off the tile state, not merely off the screen,
+            // or we would still spring a trap that no longer exists.
+            this.dungeonState.clearTrap(x, y);
+            this.objectManager?.removeObject(x, y);
+        } else {
+            // A trap the floor generated for itself: revealing it locally is
+            // all it takes, since identity is a pure function of the seed and
+            // the tile (authority bucket 1). `revealTrap` returns null when
+            // this client has no trap there at all — nothing to draw then.
+            if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, trap.trapType);
+        }
+        if (!trap.targetEnemyId) return;
+        const status = trap.status ?? [];
+        const boosts = trap.boosts ?? {};
+        if (status.length === 0 && Object.keys(boosts).length === 0) return;
+        this.turnEngine?.applyReplicatedEnemyEffect(trap.targetEnemyId, status, boosts);
+    }
+
+    /**
+     * Make our floor agree with the shared TRAP ledger — the joiner's first
+     * snapshot, or a heal after a desync. `reconcileFloorItems`' twin: the
+     * traps themselves are seeded and identical everywhere, so the ledger
+     * only carries what the party has walked onto since.
+     */
+    private reconcileFloorTraps(
+        ledger: { at: GridPosition; trap: { trapType: string; gone?: boolean } }[],
+    ): void {
+        for (const entry of ledger) {
+            const { x, y } = entry.at;
+            if (entry.trap.gone) {
+                this.dungeonState.clearTrap(x, y);
+                this.objectManager?.removeObject(x, y);
+                continue;
+            }
+            if (this.dungeonState.revealTrap(x, y)) this.drawTrap(x, y, entry.trap.trapType);
+        }
     }
 
     /**
@@ -7271,7 +7409,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
@@ -7427,7 +7565,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         await this.initTurnSystem(spawn.x, spawn.y, false);
     }
@@ -8486,7 +8624,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonRenderer.getDataManager(),
             driver,
         );
-        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        this.followLeader();
 
         // Re-initialize turn system with new dungeon
         await this.initTurnSystem(spawnX, spawnY);
