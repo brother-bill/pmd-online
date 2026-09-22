@@ -93,15 +93,14 @@
  * > when screen width is reduced because things scale smaller. On my 1440p
  * > max width screen, I can only see 2 list items."
  *
- * - **Above** — `MAX_UI_MAGNIFICATION`. The fit scale is uncapped, so a
- *   2560x1440 container magnified by 4 and a 4K one by 6: the same UI, the
- *   same number of rows in every list, just bigger. That is not what a
- *   bigger monitor is for. Past the design canvas, extra pixels buy more
- *   CONTENT, not bigger text — so the automatic magnification stops at the
- *   size the app is authored for. Measured at 2560x1440: the Kecleon
- *   counter's icon window went 12x3 -> 16x5 and its title 72 -> 54 device
- *   px. A player who WANTS it bigger has the preference below, which
- *   multiplies past the ceiling on purpose (SC 1.4.4).
+ * - **Above** — `UI_OVERSIZE_TRACKING`, bounded by `MAX_UI_MAGNIFICATION`.
+ *   The fit scale used to be uncapped, so a 2560x1440 container magnified by
+ *   4 and a 4K one by 6: the same UI, the same number of rows in every list,
+ *   just bigger. That is not what a bigger monitor is for. The first fix
+ *   pinned magnification at the authored size above the design canvas, and
+ *   over-corrected into the other complaint ("too small at 1440p",
+ *   2026-09-22): a monitor 33% wider than the canvas got 0% more text. It
+ *   now SPLITS the surplus — see the constant's doc.
  * - **Below** — `uiMagnificationFloor()`, which is `MIN_UI_MAGNIFICATION`
  *   capped by what the screen can actually carry. The floor says how big
  *   text must be to read; the screen says how many authored px there are to
@@ -117,6 +116,15 @@
  * axes. It looks width-driven on a desktop only because the canvas container
  * is locked to 16:9; a short, wide window (1920x400) still follows its
  * height, which is why the HUD does not overflow one.
+ *
+ * ## What the bounds do NOT do: rescue a layout that will not fit
+ *
+ * Magnification decides how big the design box is, never how the things in
+ * it are stacked. A portrait phone's box is ~1000x460 design px against the
+ * 1080 a panel is authored for, and no number in this file makes two 400px
+ * panels fit in 460px — only the layout can (flex, shrink, scroll). Both
+ * docks of `menu-overlay.component.scss` are that lesson; read its header
+ * before reaching for a magnification change to fix a clipped panel.
  */
 
 /** The canvas the HUD is authored against: 1920x1080 design pixels. */
@@ -146,31 +154,97 @@ export const UI_DESIGN_FONT_SCALE = 3;
  * container (`--ui-box-w/h`), so flooring costs on-screen area rather than
  * pushing the HUD off the edge, and a dialog pane's `dvh`/`dvw` caps (x
  * `--ui-dialog-zoom-inv`) keep it inside the visible viewport regardless.
+ *
+ * It is the flat part of `uiMagnificationFloor()`, and on a phone it is not
+ * the part that binds — a screen narrow enough to want it is also narrow
+ * enough for `UI_REFLOW_WIDTH` to cap it first (anything under 434px, so
+ * every phone). Changing THIS number to make phone text smaller therefore
+ * does nothing: at 360px the floor is already 1.08, not 1.3. That lever is
+ * the divisor, and `UI_REFLOW_WIDTH`'s doc says what it costs.
  */
 export const MIN_UI_MAGNIFICATION = 1.3;
 
 /**
- * The ceiling on the AUTOMATIC magnification — the design font scale itself.
+ * How much of a container BIGGER than the design canvas goes into
+ * magnification rather than into design-box area — as an exponent on the fit
+ * scale, so it is a split in proportional terms rather than a slice of px.
  *
- * Equal to `UI_DESIGN_FONT_SCALE` rather than a number of its own, and that
- * identity is the argument: magnification 3 is what a 16:9 container at the
- * design size computes, so the ceiling is "never magnify past what the app
- * is authored at". Above it a bigger container keeps `--ui-scale` at 1 and
- * grows the design box instead (`--ui-box-w/h`), which is the same trade the
- * 0.75x preference offers on a large monitor: more of the world and more
- * rows per list, at the authored text size.
+ * ## Why not 0 (pin at the authored size) and not 1 (track all the way)
+ *
+ * Both were shipped and both drew the same complaint from opposite ends.
+ * Tracking (exponent 1) is "the same UI, bigger": a 1440p monitor magnified
+ * by 4 showed the same two list rows a 1080p one did, and buying a bigger
+ * monitor bought nothing. Pinning (exponent 0) is "the same text, further
+ * away": the 1440p monitor got 33% more box and 0% more text, which read as
+ * small (owner, 2026-09-22 — "too small at 1440p").
+ *
+ * Neither is right because the surplus is not one thing. A monitor bigger
+ * than the canvas is partly a bigger WINDOW (show more) and partly a bigger
+ * SCREEN, usually further away (draw bigger). 0.5 splits it evenly in the
+ * only sense an exponent can be even: the design box comes out as the
+ * GEOMETRIC MEAN of the authored size and the container.
+ *
+ * | container   | fit  | magnification | design box  |
+ * |-------------|------|---------------|-------------|
+ * | 1920x1080   | 1    | 3             | 1920x1080   |
+ * | 2560x1440   | 1.33 | 3.46          | 2217x1247   |
+ * | 3840x2160   | 2    | 4.24          | 2715x1527   |
+ * | 7680x4320   | 4    | 4.5 (capped)  | 5120x2880   |
+ *
+ * Read the 1440p row against the two failures: more text than pinning gave
+ * (3.46 vs 3) AND more content than tracking gave (2217 design px of box vs
+ * 1920). Nothing below the design canvas is touched — there the exponent is
+ * 1 by construction, because clamping the canvas to fit is not a surplus to
+ * split, it is the only way the HUD stays on screen.
+ */
+export const UI_OVERSIZE_TRACKING = 0.5;
+
+/**
+ * The ceiling on the AUTOMATIC magnification: half again the authored size.
+ *
+ * Stated as a multiple of `UI_DESIGN_FONT_SCALE` rather than as a number of
+ * its own, because what it bounds is a distance from the authored size — the
+ * point past which `UI_OVERSIZE_TRACKING`'s split stops being a judgement
+ * about viewing distance and starts being extrapolation. It first engages at
+ * a fit scale of 2.25 (an 8K monitor; 4K lands at 4.24, just under), so on
+ * every display anyone is likely to sit at, the tracking curve is what
+ * decides and this is a backstop.
  *
  * It bounds the automatic half ONLY. The player's preference multiplies
  * afterwards and is meant to exceed it — SC 1.4.4's 200% has to stay
  * reachable on the exact monitors this ceiling engages on.
  */
-export const MAX_UI_MAGNIFICATION = UI_DESIGN_FONT_SCALE;
+export const MAX_UI_MAGNIFICATION = UI_DESIGN_FONT_SCALE * 1.5;
 
 /**
  * WCAG 2.2 SC 1.4.10 (Reflow): content must be usable at 320 CSS px of
  * width. Inside a `zoom`ed CDK pane the app's authored px are exactly those
  * CSS px, so this is a width in AUTHORED px — the layout budget every dialog
  * is entitled to whenever the screen is wide enough to grant it.
+ *
+ * ## Why it is not the WIDER budget the app's own dialogs want
+ *
+ * It looks like it should be. Every `app-pmd-dialog-frame { width: … }` rule
+ * in the repo asks for 320-640 authored px, clustered at 380-520 with 440
+ * the mode; dividing by 400 instead of 320 would hand a phone a fifth more
+ * room to lay out in AND make its text a fifth smaller, which is both halves
+ * of the 2026-09-21 report at once ("the text is too large and ellipsing in
+ * dialogs"). It was tried on 2026-09-22 and reverted, because of what
+ * magnification under 1 does to a screen-space target size:
+ *
+ * A control inside a pane renders at `authored x magnification` CSS px, and
+ * the app's SC 2.5.8 idiom is a plain `min-height: 24px` in the component
+ * (six of them today, plus every `44px` chevron and button). Those are
+ * correct for as long as magnification is >= 1 on the screens where the
+ * control is touched. A 400px budget computes 0.936 on a 390px phone and
+ * 0.864 on a 360px one, i.e. 22.5 and 20.7 CSS px — under the minimum, on
+ * every phone from 320px to 428px wide.
+ *
+ * So the phone half of that report is NOT one number in this file. It needs
+ * the pane's target sizes converted first — stated in CSS px and divided by
+ * the magnification, the way `--lib-game-menu-item-min-height` in
+ * menu-overlay.component.scss now does it for the one menu that had the same
+ * bug — and that is a change across ~20 dialogs, not a constant.
  */
 export const UI_REFLOW_WIDTH = 320;
 
@@ -223,9 +297,10 @@ export function uiMagnificationFloor(containerWidth: number): number {
  * That is the whole of what the app can know, and it is not the whole of
  * the question: "big enough" is a property of the player's monitor size,
  * how far away they sit and how well they see. A 1440p desktop and a 1440p
- * TV across a room compute the identical magnification 4 and are not
- * remotely the same reading experience. So the fit-derived number is the
- * app's best guess and this is the player's correction to it.
+ * TV across a room compute the identical magnification 3.46 and are not
+ * remotely the same reading experience. `UI_OVERSIZE_TRACKING` is a GUESS at
+ * the viewing distance a bigger screen implies; this is the player telling
+ * the app it guessed wrong.
  *
  * ## Why a multiplier and not a second scale
  *
@@ -251,7 +326,10 @@ export function uiMagnificationFloor(containerWidth: number): number {
  *   keep landing on the real edges — magnifying costs design-space AREA
  *   (1920x1080 design px become 960x540 at 2x on a 1080p container) instead
  *   of pushing anything off-screen. That is the same trade the legibility
- *   floor already makes on a phone, where the box is 738x1108 today.
+ *   floor already makes on a phone: wherever `UI_REFLOW_WIDTH` caps it the
+ *   design box comes out exactly `3 x 320 / 0.96` = 1000 design px wide,
+ *   whatever the phone is (1000x1500 on a 320x480 container, 1000x562 on a
+ *   360x202 one) — the budget is the width, by construction.
  * - **The bottom.** 0.75x is a real want on a large monitor (more of the
  *   dungeon visible per screen), and it cannot cost legibility because the
  *   floor is re-applied AFTER the multiplication — see `computeUiScaleVars`.
@@ -411,13 +489,19 @@ export function computeUiScaleVars(
         containerWidth / UI_DESIGN_WIDTH,
         containerHeight / UI_DESIGN_HEIGHT,
     );
-    // The legibility floor, capped by the reflow budget the width can grant.
+    // The legibility floor, capped by the layout budget the width can grant.
     const floor = uiMagnificationFloor(containerWidth);
+    // Below the design canvas the fit scale IS the answer — the HUD has to
+    // be clamped to fit or it leaves the screen. Above it the container is a
+    // surplus to divide between magnification and design-box area, which is
+    // what the exponent does (and at or below 1 it is the identity, so this
+    // is one curve rather than two branches meeting at a seam).
+    const tracked =
+        fitScale <= 1 ? fitScale : Math.pow(fitScale, UI_OVERSIZE_TRACKING);
     // What the container alone asks for, bounded on both sides: floored for
-    // legibility, ceilinged at the size the app is authored for so that a
-    // container bigger than the design canvas buys content rather than scale.
+    // legibility, ceilinged at half again the authored size.
     const automatic = Math.min(
-        Math.max(fitScale * UI_DESIGN_FONT_SCALE, floor),
+        Math.max(tracked * UI_DESIGN_FONT_SCALE, floor),
         MAX_UI_MAGNIFICATION,
     );
     // THE source of truth: the automatic magnification times what the player
@@ -445,9 +529,10 @@ export function computeUiScaleVars(
         '--ui-design-font-scale': UI_DESIGN_FONT_SCALE.toString(),
         // The design box is sized to the CONTAINER rather than pinned at
         // 1920x1080, so `right: 16px` lands on the real right edge instead
-        // of the edge of a box that overflows the screen. Where the fit
-        // scale already wins (every desktop, any 16:9 container) this is
-        // exactly 1920x1080.
+        // of the edge of a box that overflows the screen. On a 16:9
+        // container at exactly the design size this is exactly 1920x1080;
+        // above it, it is the geometric mean of the two (UI_OVERSIZE_TRACKING),
+        // and below it the container's own shape.
         '--ui-box-w': `${containerWidth / scale}px`,
         '--ui-box-h': `${containerHeight / scale}px`,
         // Inside a zoomed pane vh/vw are multiplied by the zoom factor;
