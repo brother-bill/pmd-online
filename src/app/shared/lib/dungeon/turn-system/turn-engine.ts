@@ -316,6 +316,24 @@ export class TurnEngine implements TurnEngineContext {
         status: string[],
         boosts: Record<string, number>,
     ) => void;
+    /**
+     * MP: a trap SPRANG under something of ours (doc 30 §1.2). Fired for
+     * every stepper the local sim resolves — the leader, an ally, and (on
+     * the host) an enemy — with the effect it actually landed, so peers
+     * reveal the tile and apply the outcome instead of re-rolling it.
+     *
+     * The reveal-only outcomes do NOT come through here: a trap sensed by a
+     * Trap Seer or smashed by a Trap Buster never reaches `resolveTrap`, and
+     * the scene reports those off `TRAP_REVEALED` / `TRAP_DESTROYED`.
+     */
+    onTrapResolved?: (report: {
+        at: GridPosition;
+        trapType: string;
+        /** The stepper — 'player', an ally id, or a replicated enemy id. */
+        entityId: string;
+        status?: string[];
+        boosts?: Record<string, number>;
+    }) => void;
 
     private isPuppet(): boolean {
         return this.puppetEnemyPhase?.() === true;
@@ -2796,6 +2814,18 @@ export class TurnEngine implements TurnEngineContext {
         pos: GridPosition,
     ): Promise<boolean> {
         const result = this.trapHandler.applyTrapEffect(trapType, entity, this);
+
+        // MP (doc 30 §1.2): tell the floor, BEFORE the board effects below —
+        // three of them can end this method early (a Pitfall, a blast, the
+        // leader going down), and a trap that killed somebody is exactly the
+        // one the rest of the party most needs to see on its floor.
+        this.onTrapResolved?.({
+            at: { x: pos.x, y: pos.y },
+            trapType,
+            entityId: entity.id,
+            status: result.status,
+            boosts: result.boosts,
+        });
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was
