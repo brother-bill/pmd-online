@@ -83,7 +83,6 @@ test.describe('the floor turn limit and the wind (doc 30 §1.3)', () => {
     test('the last warning reaches the HUD, and the limit turn collapses the run', async ({
         page,
     }) => {
-        test.setTimeout(180_000); // real asset loads (tileset + sprites)
         await waitForTestApi(page);
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 

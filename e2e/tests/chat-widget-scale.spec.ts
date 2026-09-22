@@ -320,7 +320,6 @@ async function measurePass(
 
 test.describe('Team Talk widget — magnification and the solo state', () => {
     test('every text is >= 12px at 1440p and tracks the UI-scale setting', async ({ browser }) => {
-        test.setTimeout(240_000);
 
         const passes: Record<number, Record<MeasuredKey, number>> = {};
         for (const pref of SCALE_PREFS) {
