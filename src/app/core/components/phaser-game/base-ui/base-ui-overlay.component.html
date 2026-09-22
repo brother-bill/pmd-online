@@ -25,6 +25,11 @@
          fishing does, and for the same reason: a run survives nothing, but
          the Escape handler has to be mounted the whole time it is up. -->
     <app-rhythm-overlay></app-rhythm-overlay>
+    <!-- The dungeon gate's world map (doc 41 §3.1). Design space, not a CDK
+         pane, so the fitted stage lands at the same real pixels at every
+         text-size preference; mounted once and owning its visibility, like
+         the two above, so no scene switch case can leave it unmounted. -->
+    <app-world-map></app-world-map>
 </div>
 <!-- F3 debug menu: every scene, dev/?debug only (renders nothing otherwise) -->
 <app-debug-menu></app-debug-menu>
