@@ -4,6 +4,7 @@
     "dungeon_select": {
         "level_range": "Lv. {{min}}–{{max}} · Boss Lv. {{boss}}",
         "list": "Dungeon gate, {{total}} entries",
+        "list_region": "{{region}}, {{total}} entries",
         "pit_blurb": "Endless · everyone starts at Lv {{level}} · shiny trials every {{interval}}F",
         "pit_band": "Special",
         "raid_blurb_unclaimed": "Weekly raid · {{floors}}F · shiny legendary · unclaimed",
@@ -34,43 +35,53 @@
         "region": {
             "the-hometown-wilds": {
                 "name": "Hometown Wilds",
-                "rumour": "The woods and crags within a day of the square."
+                "rumour": "The woods and crags within a day of the square.",
+                "short": "Hometown"
             },
             "the-sealed-coast": {
                 "name": "The Sealed Coast",
-                "rumour": "Travellers speak of sealed doors along a grey shore."
+                "rumour": "Travellers speak of sealed doors along a grey shore.",
+                "short": "Sealed Coast"
             },
             "the-spine-of-the-sky": {
                 "name": "The Spine of the Sky",
-                "rumour": "A ridge so high the weather happens beneath it."
+                "rumour": "A ridge so high the weather happens beneath it.",
+                "short": "Sky Spine"
             },
             "the-riven-hours": {
                 "name": "The Riven Hours",
-                "rumour": "Where time is said to have come apart at the seams."
+                "rumour": "Where time is said to have come apart at the seams.",
+                "short": "Riven Hours"
             },
             "the-northern-reach": {
                 "name": "The Northern Reach",
-                "rumour": "Past the boulder the Bidoof gang keeps promising to shift."
+                "rumour": "Past the boulder the Bidoof gang keeps promising to shift.",
+                "short": "North Reach"
             },
             "the-lantern-marches": {
                 "name": "The Lantern Marches",
-                "rumour": "Wetlands lit all night, and nobody admits to lighting them."
+                "rumour": "Wetlands lit all night, and nobody admits to lighting them.",
+                "short": "Lanterns"
             },
             "the-riftfall-isles": {
                 "name": "The Riftfall Isles",
-                "rumour": "Islands that arrived, rather than formed."
+                "rumour": "Islands that arrived, rather than formed.",
+                "short": "Riftfall"
             },
             "the-sunless-span": {
                 "name": "The Sunless Span",
-                "rumour": "A country under permanent overcast, and older than it."
+                "rumour": "A country under permanent overcast, and older than it.",
+                "short": "Sunless Span"
             },
             "the-hollow-crown": {
                 "name": "The Hollow Crown",
-                "rumour": "Ruins arranged in a ring, facing inward."
+                "rumour": "Ruins arranged in a ring, facing inward.",
+                "short": "Hollow Crown"
             },
             "the-worlds-edge": {
                 "name": "The World's Edge",
-                "rumour": "Where the map stops being a map."
+                "rumour": "Where the map stops being a map.",
+                "short": "World's Edge"
             }
         },
         "route": {
@@ -114,6 +125,26 @@
                 "name": "The Loyal Three",
                 "blurb": "They answered for her once. Now they answer for themselves."
             }
+        }
+    },
+    "world_map": {
+        "title": "World Map",
+        "list": "World map, {{total}} places",
+        "close": "Close the map",
+        "routes": "{{count}} route(s)",
+        "node_name": ", {{name}}. {{details}}",
+        "short": {
+            "pit": "Pit",
+            "raid": "Raid"
+        },
+        "state": {
+            "current": "You are here",
+            "cleared": "Every dungeon cleared"
+        },
+        "hint": {
+            "open": "Enter/A: open",
+            "back": "Esc/B: back",
+            "move": "Arrows/D-pad: move"
         }
     },
     "natures": {
