@@ -5,6 +5,7 @@ import {
     clampStepDurationMs,
     defaultStepDurationMs,
     maxCatchUpStepPx,
+    MOVE_TWEEN_GRACE_MS,
     walkDurationMs,
 } from '../grid-walk';
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
@@ -26,8 +27,6 @@ import {
 } from '../monster-house-drop';
 
 const ATTACK_TIMEOUT_MS = 400;
-/** Slack over a walk tween's own duration before the safety net fires. */
-const MOVE_TWEEN_GRACE_MS = 120;
 const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
 const BLINK_COUNT = 3;

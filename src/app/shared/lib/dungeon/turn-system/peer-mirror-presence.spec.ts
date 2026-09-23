@@ -11,6 +11,8 @@ vi.mock('phaser', async () =>
 import { describe, expect, it } from 'vitest';
 import { RemotePeerEntity, applyPeerPresenceToMirror } from './remote-peer-entity';
 import { createEntityStats } from './entity-stats-factory';
+import { EntityGrid } from './entity-grid';
+import { PlayerEntityAdapter } from './player-entity-adapter';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { TrapType } from './tile-interaction-handler';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -95,6 +97,88 @@ describe('peer mirror ← presence (doc 10 §2.1)', () => {
         });
         expect(mirror.statuses.map(s => s.type)).toEqual(['burn', 'poison']);
         expect((mirror.stats.statStages as unknown as Record<string, number>)['def']).toBe(6);
+    });
+
+    it('keeps the mid-step flag, and an older peer without one reads as standing', () => {
+        const mirror = mirrorAt(20);
+        expect(mirror.midStep).toBe(false);
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 45, mv: 1 });
+        expect(mirror.midStep).toBe(true);
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 45, mv: 0 });
+        expect(mirror.midStep).toBe(false);
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 45, mv: 1 });
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 45 });
+        expect(mirror.midStep).toBe(false);
+    });
+});
+
+/**
+ * A MOVING teammate is solid; a STANDING one still swaps (2026-09-22).
+ *
+ * The leader walks through a standing teammate by trading tiles — the PMD
+ * rule, and a real feature. Applied to a teammate mid-step it became the
+ * host yanking a walker to a tile they never chose: the "teleporting to the
+ * nearest available when it wasn't needed" of the owner's report. So the
+ * step is refused at INPUT time, the way a step into an enemy is, and the
+ * leader waits for them to land.
+ */
+describe('leader step into a teammate (PMD swap vs. mid-step)', () => {
+    function makeLeader() {
+        const grid = new EntityGrid();
+        const player = {
+            turnLocked: false,
+            currentGridPosition: { x: 1, y: 1 },
+            direction: 'down' as const,
+            defaultMoveName: 'Tackle',
+            sprite: undefined,
+            tileOccupiedCheck: undefined as ((x: number, y: number) => boolean) | undefined,
+        };
+        const adapter = new PlayerEntityAdapter(player as never, 'Pikachu', '0025', 10);
+        grid.add(adapter);
+        adapter.wireEntityGrid(grid);
+        const blocked = (x: number, y: number) => player.tileOccupiedCheck!(x, y);
+        return { grid, blocked };
+    }
+
+    it('a standing teammate does not block — the step becomes a swap', () => {
+        const { grid, blocked } = makeLeader();
+        const mirror = new RemotePeerEntity('bbb-peer', 'Vulpix', 10, { x: 2, y: 1 });
+        grid.add(mirror);
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 0 });
+        expect(blocked(2, 1)).toBe(false);
+    });
+
+    it('a teammate mid-step is solid — the step is refused like a step into an enemy', () => {
+        const { grid, blocked } = makeLeader();
+        const mirror = new RemotePeerEntity('bbb-peer', 'Vulpix', 10, { x: 2, y: 1 });
+        grid.add(mirror);
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 1 });
+        expect(blocked(2, 1)).toBe(true);
+
+        // …and only for as long as they are walking: the next presence tick
+        // that reports them standing lets the swap through again
+        applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 0 });
+        expect(blocked(2, 1)).toBe(false);
+    });
+
+    it('enemies block and empty tiles do not, as before', () => {
+        const { grid, blocked } = makeLeader();
+        grid.add({
+            id: 'enemy-1',
+            speciesName: 'Rattata',
+            pokemonId: '0019',
+            position: { x: 1, y: 2 },
+            direction: 'down',
+            stats: createEntityStats('Rattata', 5),
+            moves: ['Tackle'],
+            isPlayer: false,
+            isAlly: false,
+            waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+            executeAction: () => Promise.resolve(),
+            destroy: () => undefined,
+        });
+        expect(blocked(1, 2)).toBe(true);
+        expect(blocked(0, 0)).toBe(false);
     });
 });
 
