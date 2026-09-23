@@ -119,16 +119,21 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // direction. The pond itself is the Landing's now (doc 32 §6 H3) and
         // `district-station-reach.spec.ts` holds it to the same rule there.
         //
-        // FIVE counters are the declared exception, and it is the same one the
+        // SIX counters are the declared exception, and it is the same one the
         // Guild Grounds' stall gets: a keeper the painting puts behind a
         // counter is served across it and not from behind. W1 re-cut the
         // obstacle layer from the painting itself, and that is what grew this
         // set from three to five — the Kangaskhan storage and Chansey's
         // register have always been drawn standing inside a building and
         // behind a desk respectively, and until the hitboxes said so a player
-        // could walk through both. What the rule still forbids is a counter
-        // nobody can reach at all, which is the bug it was written for.
-        const acrossACounter = new Set(['shop', 'tmshop', 'bank', 'team', 'storage']);
+        // could walk through both. Xatu made six (owner 2026-09-23): he stood
+        // out on the sand in front of his counter, with the counter between
+        // him and the carpet the painting drew for him, and now stands behind
+        // it on that carpet like the rest — reached from the street in
+        // front of the counter (south-west round to east), not from behind.
+        // What the rule still forbids is a counter nobody can reach at all,
+        // which is the bug it was written for.
+        const acrossACounter = new Set(['shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal']);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
             expect(closest, station.key).toBeLessThan(STATION_RADIUS);
@@ -284,12 +289,12 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         const keepers = SQUARE_STATIONS.filter(station => station.npcId);
 
         it('stands the counter keepers inside the obstacle layer, not on it', () => {
-            // The five `acrossACounter` rows above, from the other side: the
+            // The six `acrossACounter` rows above, from the other side: the
             // painting puts each of them BEHIND their counter, so their
             // standing point is not ground at all. This is why no swap can
             // reach them, and the assertion that will fail if one is ever
             // moved out onto the street without the flag being reconsidered.
-            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team']) {
+            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal']) {
                 const station = SQUARE_STATIONS.find(s => s.key === key)!;
                 expect(REACH.standable(station), `${key} stands behind a counter`).toBe(false);
                 expect(station.swappable ?? false, `${key} cannot be swapped with`).toBe(false);
