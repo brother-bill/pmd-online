@@ -31,8 +31,16 @@
  * The two rules the edit list enforces, because the review that produced it
  * was about pacing: no clip may be shown for under `minSeconds` (2 s, or the
  * clip's own `minSeconds` for a one-second boss roar), and the total must
- * match `duration` to the frame, so the song's tail fade lands where the
- * picture fades to white.
+ * match `duration` to the frame — the film is as long as its song, so the
+ * last frame is the song's last sample.
+ *
+ * ## The ending
+ *
+ * The picture fades to white over `ending.seconds`; the song is NOT faded
+ * with it. The song resolves on its own (its last chord rings out inside the
+ * white), so the sound only gets `song.fadeOut` at the very end — a few
+ * hundred ms that take whatever residue is left to zero so the file cannot
+ * click — and never a fade longer than the white itself.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -213,6 +221,11 @@ const assPath = join(workDir, 'subs.ass').replace(/([:\\'])/g, '\\$1');
 const fontsDir = EDIT.font.dir.replace(/([:\\'])/g, '\\$1');
 const ending = EDIT.ending;
 const endStart = secs(total) - ending.seconds;
+if (!(endStart > 0)) fail(`ending.seconds (${ending.seconds}) is not shorter than the film`);
+const songFadeOut = EDIT.song.fadeOut ?? 0;
+if (songFadeOut < 0 || songFadeOut > ending.seconds) {
+    fail(`song.fadeOut (${songFadeOut}s) must be between 0 and ending.seconds (${ending.seconds}s)`);
+}
 chains.push(
     `[cut]subtitles=filename=${assPath}:fontsdir=${fontsDir},` +
         `fade=t=out:st=${endStart.toFixed(3)}:d=${ending.seconds}:color=${ending.color},format=yuv420p[out]`,
@@ -225,6 +238,8 @@ writeFileSync(
         {
             duration: secs(total),
             endingStart: endStart,
+            songFadeOutStart: secs(total) - songFadeOut,
+            songFadeOut,
             poster: EDIT.poster,
             clips: plan.map(p => ({
                 clip: p.clip,
@@ -238,7 +253,10 @@ writeFileSync(
     )}\n`,
 );
 
-console.log(`stitch-plan: ${plan.length} clips, ${secs(total)}s, ${words} word(s), ends in ${ending.color} → ${workDir}`);
+console.log(
+    `stitch-plan: ${plan.length} clips, ${secs(total)}s, ${words} word(s), ` +
+        `${ending.color} from ${endStart.toFixed(2)}s, song fades from ${(secs(total) - songFadeOut).toFixed(2)}s → ${workDir}`,
+);
 for (const p of plan) {
     console.log(`  ${secs(p.at).toFixed(2).padStart(6)}s  ${p.clip.padEnd(14)} ${secs(p.len).toFixed(2)}s  ${p.overlap ? `${p.kind} ${secs(p.overlap)}s` : ''}`);
 }

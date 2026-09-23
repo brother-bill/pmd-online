@@ -33,8 +33,10 @@ export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
  * this string is the purge: every client asks for a URL the edge has never
  * seen. Bump it whenever a new cut is uploaded; it is a date, not a hash,
  * because the film is not a build artifact and nothing here can hash it.
+ * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
+ * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-09-23';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-09-23.2';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {

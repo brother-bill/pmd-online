@@ -1,7 +1,8 @@
 # Title intro capture
 
-The ~43-second film the title screen plays (`video/title-intro.mp4` on the
-CDN), built from the real game by a reproducible pipeline:
+The 19-second film the title screen plays (`video/title-intro.mp4` on the
+CDN), cut to the Blue Rescue Team intro song and built from the real game by
+a reproducible pipeline:
 
 | file | job |
 |---|---|
@@ -32,7 +33,7 @@ cd ../..
 pnpm run e2e:build
 
 # 2. every beat the edit uses, one browser at a time (~30 min)
-node scripts/title-capture/capture.mjs numbers hub north south dungeons stadium fishing home bosses multiplayer
+node scripts/title-capture/capture.mjs numbers hub dungeons stadium bosses multiplayer
 
 # 3. the film
 scripts/title-capture/stitch.sh
@@ -44,10 +45,13 @@ and the `ffprobe` of the mp4. Re-shoot one beat with `capture.mjs <beat>`
 each, `dungeon-<id>.mp4` / `boss-<id>.mp4`). Changing a trim, a transition,
 a push-in or the word's size is an `edit.json` edit and a re-stitch, never a
 re-capture. `capture.mjs all` also films the beats the current edit does not
-use (casino, coin, dojo, post).
+use (north, south, fishing, home, casino, coin, dojo, post — `shots` keeps
+their parameters, so a later cut can take them back without re-tuning).
+`dungeons` and `bosses` film all three floors and all four roars; this cut
+uses one of each.
 
 Outputs: `title-intro.mp4` (H.264 High, yuv420p, faststart, CRF 20 capped at
-2.6 Mbit/s, ~12 MB for 43 s), `title-intro.webm` (VP9 + Opus),
+2.6 Mbit/s, ~6 MB for 19 s), `title-intro.webm` (VP9 + Opus),
 `title-intro.jpg` (poster: the frame at `poster` seconds — not the first,
 which is inside the fade-in). The intermediate clips stay in
 `local-assets/video/capture/`.
@@ -58,7 +62,7 @@ multiplayer beat while iterating, `--mp-players 2` and
 `--mp-skip hub,dungeon` (a real take uses neither), and `TC_DEBUG_STORY=1`
 to print every client's state while a cutscene is being clicked through.
 
-## The cut, and the rules it keeps (owner review, 2026-09-22)
+## The cut, and the rules it keeps (owner reviews, 2026-09-22 and -23)
 
 The first cut was 19 s of hard cuts over a 19 s song: a camera zooming while
 it flew, 104 dungeon stills at a frame each, eight feature shots of half a
@@ -76,17 +80,46 @@ the review set the rules the edit list now enforces:
   **ends in white**; the title screen fades in from the same white.
 - **One word.** The subtitles are gone. "MULTIPLAYER" grows across the last
   three shots (`words` in the edit), comically large by the boss.
-- **No flip-book.** Three floors, each with a Monster House wave sprung so
-  the floor is crowded, and two rounds of real actions filmed.
-- **The song is longer than the picture needs**, cut at `offset`, faded in,
-  brought to one integrated loudness (`loudness`, LUFS — the app also caps
-  the film's gain at `BALANCE.titleSequence.filmGainCap` and weights it by
-  the player's sliders), and faded out with the white.
+- **No flip-book.** A floor with a Monster House wave sprung so it is
+  crowded, and real actions filmed.
 
-The order: square → Guild Grounds → the Landing (one pan, crossfaded); three
-floors (dipped); the Stadium's rhythm game; a catch at the pier; the house
-on animated swatches; four legendary roars (dipped, one second each); then
-the square, a floor and a guardian with four named players.
+The second cut kept those rules by making the film longer — 44.5 s over the
+Explorers of Sky exploration-team theme — and that was the regression the
+second review named: too long for something that plays on every page load,
+and not the intro song. The first cut's fault was never the 19 s song; it
+was the hundred-odd cuts in it. At two seconds a clip and half-second transitions the
+Blue Rescue Team intro holds seven or eight clips, and that is this cut.
+
+**The song** is `sound/blue_rescue_team/1-1-intro.mp3` — the track the app
+calls the intro song (`INTRO_BGM`) — and the film is exactly its length,
+19.0 s. It starts on its first note (~25 ms of silence, then the hit; no
+`fadeIn`), is brought to one integrated loudness (`loudness`, −16 LUFS, one
+flat gain measured in a first pass — the app also caps the film's gain at
+`BALANCE.titleSequence.filmGainCap` and weights it by the player's sliders)
+and does not fade itself: it plays at full level to its last chord. That
+chord strikes at 15.84 s, holds to 17.25 s and rings out to silence by
+~18.3 s; the rest is 0.7 s of nothing. So `ending` starts the white at
+17.25 s, where the chord lets go, and it is complete on the film's last
+frame, which is the song's last sample. The sound gets no fade with the
+white — only `song.fadeOut`, 0.5 s over the silent tail, so the file ends
+at zero rather than on the MP3's DC offset.
+
+The cut hangs on the song's three landmarks:
+
+| film | clip | on the song |
+|---|---|---|
+| 0.00 | the square (`hub`), pushing in — the game's face | the opening phrase |
+| 3.20 | a crowded Mt. Thunder floor, dipped in, a Thunderbolt at 5.4 s | |
+| 5.80 | the Stadium's rhythm game, mid-combo | |
+| 7.80 | Rayquaza's roar (`boss-sky-tower`) | the dip's black sits on the song's one silence (7.9–8.0 s); the roar lands on the 8.1 s downbeat |
+| 9.00 | four named players in the square | |
+| 11.70 | the four on a floor | lands on the 12.2 s build |
+| 15.57 | the four against a guardian | fully in on the final chord, 15.84 s |
+| 17.25 | fade to white | the chord lets go |
+
+Everything else the second cut filmed (Guild Grounds, the Landing, two more
+floors, three more roars, the pier, the house) was dropped for length; the
+captures and their `shots` are still there.
 
 ## Why frames are rendered, not recorded
 
@@ -158,7 +191,7 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
 
 ## Uploading
 
-Owner step — the capture machine has no bucket credentials. **Then bump `TITLE_INTRO_VIDEO_VERSION` in `src/app/shared/config/title-registry.ts`**: the edge caches the mp4 for a day and the version query is its cache key, so the bump is what makes clients fetch the new cut (the 2026-09-23 upload sat behind the old cut for hours without it). The bucket is
+Owner step — the capture machine has no bucket credentials. **Then bump `TITLE_INTRO_VIDEO_VERSION` in `src/app/shared/config/title-registry.ts`** (a date; `.2`, `.3` for a second cut the same day): the file is cached for a year and the version query is its cache key, so the bump is what makes clients fetch the new cut (the 2026-09-23 upload sat behind the old cut for hours without it). The bucket is
 `pmd-online-images` behind `assets.tahatime.com` (`docs/asset-cdn.md`). The
 `r2-prod` AWS profile is set up by `pipeline/bin/r2-auth.sh`
 (`docs/handoffs/2026-09-15-districts-and-west.md` §4), and it carries the R2
@@ -177,7 +210,7 @@ aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profi
 
 The same cut is meant to be cached — at the edge and in the browser — for as
 long as possible, which is why the upload sets a year and `immutable`: a
-returning player never re-fetches 13 MB. A NEW cut must not be served from
+returning player never re-fetches 6 MB. A NEW cut must not be served from
 that cache, and the version query is what guarantees it: the app requests
 `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, the query string is
 part of both Cloudflare's and the browser's cache key, so bumping the
