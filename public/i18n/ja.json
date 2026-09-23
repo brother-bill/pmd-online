@@ -3399,6 +3399,24 @@
                     "yes": "開ける",
                     "no": "まだ"
                 }
+            },
+            "customer": {
+                "bubble": {
+                    "wave": "！",
+                    "cross": "ふんっ！",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "{{table}}番テーブルが注文を待っています。",
+                    "order": "{{table}}番テーブルの注文：{{dish}}。",
+                    "changed": "{{table}}番テーブルが注文を{{dish}}に変えました。",
+                    "served": "{{table}}番テーブルに{{dish}}を出しました。{{amount}}ポケの支払い。",
+                    "impatient": "{{table}}番テーブルがイライラしてきました。",
+                    "cross": "{{table}}番テーブルがもう帰りそうです！",
+                    "stormed": "{{table}}番テーブルが怒って帰りました。",
+                    "stormedQueue": "列のお客さんが待ちきれずに帰りました。",
+                    "turnedAway": "列がいっぱいです：{{count}}人が入れずに帰りました。"
+                }
             }
         }
     },
