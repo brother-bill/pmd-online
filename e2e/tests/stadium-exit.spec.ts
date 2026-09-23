@@ -160,6 +160,15 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         await walkTo(page, { x: STADIUM.x, y: STADIUM.y + 30 }, 'the stadium door');
         await page.keyboard.press('e');
         await waitForScene(page, 'ClubScene');
+        await requirePlayerPos(page, 'the club floor');
+        await waitForPlayerControl(page, 30_000);
+        // Out again by Esc, the club's other way out, and it lands outside
+        // too. It also hands the next test a page on the grounds: the shared
+        // page's reset from INSIDE the club currently throws in
+        // `ClubScene.updateReflections` and costs a re-boot.
+        await page.keyboard.press('Escape');
+        await waitForGrounds(page);
+        await expectOutsideTheStadium(page);
     });
 
     test('the touch deck X held through the exit does not re-open the door', async ({ game }) => {
