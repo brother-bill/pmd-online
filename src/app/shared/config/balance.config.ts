@@ -1505,6 +1505,18 @@ export const BALANCE = {
     iconGridColumns: 4,
     iconGridRows: 3,
     /**
+     * How long a yes/no prompt (`DialogService.confirm`) ignores the confirm
+     * input after it opens — Enter, Space and the pad's A (`confirm-grace.ts`).
+     *
+     * The prompts that matter arrive in the middle of play: the Reviver Seed
+     * question opens on the beat an ally faints, while the player is still
+     * pressing the attack button that is also the dialog's A. A press that
+     * lands this soon after the panel appears was aimed at the fight, not
+     * at the question (owner 2026-09-23: a seed spent on a "no"). A quarter
+     * second is under a deliberate reaction and over a mash.
+     */
+    confirmGraceMs: 250,
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row

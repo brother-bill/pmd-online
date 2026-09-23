@@ -536,6 +536,7 @@ export class PartySidebarComponent implements OnDestroy {
         const go = await this.dialogService.confirm({
             title: this.t('story.dojo.match.forfeit'),
             body: this.t('story.dojo.match.forfeit-confirm'),
+            defaultTo: 'cancel',
         });
         if (go) this.floorSync.forfeitMatch();
     }

@@ -7,6 +7,17 @@ export interface ConfirmData {
     body: string;
     confirmLabel?: string;
     cancelLabel?: string;
+    /**
+     * Which answer holds focus when the prompt opens. Defaults to the
+     * confirm button (first in reading order).
+     *
+     * `'cancel'` for anything that spends an item or money, or cannot be
+     * undone: the prompt opens mid-play, and a press that reaches it
+     * unread must land on the answer that costs nothing (owner 2026-09-23,
+     * the Reviver Seed). Only FOCUS moves — both buttons stay in the same
+     * order, so Tab/arrow order and what a screen reader reads are unchanged.
+     */
+    defaultTo?: 'confirm' | 'cancel';
 }
 
 /** Small PMD-styled yes/no dialog; closes with true/false. */
@@ -23,7 +34,12 @@ export interface ConfirmData {
                 <button type="button" class="pmd-button" (click)="dialogRef.close(true)">
                     {{ data.confirmLabel ?? 'Yes' }}
                 </button>
-                <button type="button" class="pmd-button" (click)="dialogRef.close(false)">
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [attr.cdkFocusInitial]="data.defaultTo === 'cancel' ? '' : null"
+                    (click)="dialogRef.close(false)"
+                >
                     {{ data.cancelLabel ?? 'No' }}
                 </button>
             </div>

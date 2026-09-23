@@ -97,6 +97,7 @@ import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normaliz
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { carryBagIntoRun } from './carry-bag';
+import { allyRevivePrompt } from './ally-revive-prompt';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
@@ -2519,6 +2520,7 @@ export class DungeonScene extends BaseScene {
                     body: 'A padlock the size of your head, and a Key in your bag that fits it. Use the Key?',
                     confirmLabel: 'Turn the Key',
                     cancelLabel: 'Keep the Key',
+                    defaultTo: 'cancel',
                 },
                 STORY_DIALOG_BACKDROP,
             );
@@ -2529,18 +2531,10 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onBazaarStall = async kind => this.openBazaarStall(kind);
 
         // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
-        // seed on a sacrificial Bidoof was a real economy grief
-        this.turnEngine.onConfirmAllyRevive = async ally => {
-            return this.dialogService.confirm(
-                {
-                    title: `${ally.speciesName} fainted!`,
-                    body: `Use a Reviver Seed to revive ${ally.speciesName}?`,
-                    confirmLabel: 'Use the seed',
-                    cancelLabel: 'Save it',
-                },
-                STORY_DIALOG_BACKDROP,
-            );
-        };
+        // seed on a sacrificial Bidoof was a real economy grief. Focus opens
+        // on "Save it" (see `allyRevivePrompt`).
+        this.turnEngine.onConfirmAllyRevive = async ally =>
+            this.dialogService.confirm(allyRevivePrompt(ally.speciesName), STORY_DIALOG_BACKDROP);
 
         // Pit and dojo: recruitment off — a recruit would write the REAL
         // roster from inside a mode that must never touch progression. In

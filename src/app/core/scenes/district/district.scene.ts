@@ -37,7 +37,7 @@ import { nearestWithin, promptPosition } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { releaseCollider } from './collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
-import { InteractEdge } from './interact-edge';
+import { InteractEdge } from '../../../shared/lib/input/interact-edge';
 import {
     aboveTextureKey,
     arrivalPoint,

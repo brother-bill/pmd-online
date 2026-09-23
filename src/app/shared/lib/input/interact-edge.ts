@@ -28,7 +28,10 @@
  * "Or the player has left the zone" adds nothing on top: a held input that
  * walks out of one radius and into another is still not a press.
  *
- * Phaser-free on purpose, so the spec can drive it frame by frame.
+ * Phaser-free on purpose, so the spec can drive it frame by frame — and so
+ * it is not the district's alone: the yes/no prompts hold their confirm
+ * input to the same rule (`confirm-grace.ts`, owner 2026-09-23, a Reviver
+ * Seed spent by an attack press still held when the question opened).
  */
 export class InteractEdge {
     /** Last pad poll — true until one is seen released, see the header. */

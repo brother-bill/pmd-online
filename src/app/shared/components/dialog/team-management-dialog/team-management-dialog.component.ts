@@ -1782,6 +1782,7 @@ export class TeamManagementDialogComponent {
             ),
             confirmLabel: this.t('story.register.free.confirm_yes'),
             cancelLabel: this.t('story.register.free.confirm_no'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) {
             this.notice.set(this.t('story.register.free.cancelled'));
