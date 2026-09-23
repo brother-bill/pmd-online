@@ -1,12 +1,9 @@
 import type { KitchenLayerFactory } from '../kitchen-layers';
-import { EMPTY_KITCHEN_LAYER } from '../kitchen-layers';
+import { CustomerLayer } from './customer-layer';
 
 /**
- * The CUSTOMERS slot (doc 45 §4.1, filled by R5): customers as state-driven
- * stage actors, their bubbles, patience and plates.
- *
- * Empty until R5 lands. The machine still simulates every customer — they
- * arrive, sit, wait and leave in `KitchenState.customers` — they are just
- * not drawn yet.
+ * The CUSTOMERS slot (doc 45 §4.1, R5): customers as state-driven stage
+ * actors, their bubbles, patience and plates — see `customer-layer.ts` for
+ * the drawing and `customer-cues.ts` for what is drawn.
  */
-export const createCustomersLayer: KitchenLayerFactory = () => EMPTY_KITCHEN_LAYER;
+export const createCustomersLayer: KitchenLayerFactory = context => new CustomerLayer(context);

@@ -4285,6 +4285,142 @@
                     "no": "Not yet"
                 }
             },
+            "day": {
+                "1": {
+                    "title": "Opening Day",
+                    "rule": "A plain service — cook, serve, wash, repeat."
+                },
+                "2": {
+                    "title": "Picky Eaters",
+                    "rule": "Some customers change their order once while they wait. Watch the rail."
+                },
+                "3": {
+                    "title": "Power Cut",
+                    "rule": "The stoves go out twice. Pots and pans freeze until the power comes back."
+                },
+                "4": {
+                    "title": "The Critic",
+                    "rule": "A critic arrives mid-service: five times the pay, no extra patience — and losing them counts double."
+                },
+                "5": {
+                    "title": "Big Appetites",
+                    "rule": "Half the tables order a second course. Twice the plates to wash."
+                },
+                "6": {
+                    "title": "Lunch Rush",
+                    "rule": "A rush of customers all at once, then a quiet spell. Cook ahead."
+                },
+                "7": {
+                    "title": "Rainy Day",
+                    "rule": "Customers track in puddles. A chef on a puddle moves at half speed until it dries or is mopped."
+                },
+                "8": {
+                    "title": "Short Supply",
+                    "rule": "One ingredient is rationed. Pelipper restocks half of it mid-service."
+                },
+                "9": {
+                    "title": "Off the Menu",
+                    "rule": "Some customers ask for a dish you did not put on the menu — for double pay."
+                },
+                "10": {
+                    "title": "Grand Opening",
+                    "rule": "Everything the run has taught you, all at once. 4:30 on the clock."
+                },
+                "card": "Day {{day}} — {{title}}",
+                "tomorrow": "Day {{day}} tomorrow: {{title}}",
+                "lost": "{{lost}} / {{limit}} lost",
+                "tip": "Tip: {{upgrade}} helps with this day.",
+                "shortage": "Short on {{item}} today.",
+                "soldOut": "Sold out",
+                "restock": "Pelipper restocked {{item}}!",
+                "outageSoon": "The lights are flickering…"
+            },
+            "layout": {
+                "error": {
+                    "size": "The room cannot grow or shrink.",
+                    "legend": "That piece does not belong in this café.",
+                    "fixed": "Walls, the door, the customers’ path and the passes stay where they are.",
+                    "spawn": "Keep the chefs’ starting spots clear.",
+                    "floor": "Every part of the kitchen floor needs to connect.",
+                    "reach": "A chef cannot reach this station.",
+                    "seat": "Every table needs its two seats, and every seat its table.",
+                    "route": "Customers cannot walk to this seat.",
+                    "count": "Every piece the café owns has to be placed — and only those.",
+                    "sink": "The sink needs a rack beside it.",
+                    "crates": "Not enough crates for the menu’s ingredients.",
+                    "station": "The menu needs a {{kind}}.",
+                    "vessel": "Every pot and pan must sit on a stove.",
+                    "hatch": "The serving hatch has to open onto the dining room."
+                }
+            },
+            "upgrade": {
+                "second_stove": {
+                    "name": "Second stove",
+                    "desc": "The spare counter becomes a stove with its own pot or pan."
+                },
+                "second_board": {
+                    "name": "Second board",
+                    "desc": "The spare counter becomes a chopping board."
+                },
+                "kecleon_knife": {
+                    "name": "Kecleon's knife",
+                    "desc": "Chopping takes less work."
+                },
+                "big_sink": {
+                    "name": "Bigger sink",
+                    "desc": "Each plate washes faster."
+                },
+                "chansey_dishwasher": {
+                    "name": "Chansey's dishwasher",
+                    "desc": "Chansey washes a plate every few seconds on her own."
+                },
+                "plate_rack_plus": {
+                    "name": "Plate rack+",
+                    "desc": "Two more clean plates."
+                },
+                "serving_hatch": {
+                    "name": "Serving hatch",
+                    "desc": "Put a finished dish here and Wingull carries it to the oldest order for it."
+                },
+                "call_bell": {
+                    "name": "Call bell",
+                    "desc": "Ring it and the next customers walk in right away."
+                },
+                "plate_warmer": {
+                    "name": "Plate warmer",
+                    "desc": "Cooked food waits longer before it burns."
+                },
+                "mop": {
+                    "name": "Mop and bucket",
+                    "desc": "Mop up puddles on rainy days."
+                },
+                "extra_table": {
+                    "name": "Extra table",
+                    "desc": "One more table for two."
+                },
+                "extra_counter": {
+                    "name": "Extra counter",
+                    "desc": "One more counter to place."
+                }
+            },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "Hmph!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "Table {{table}} is ready to order.",
+                    "order": "Table {{table}} orders {{dish}}.",
+                    "changed": "Table {{table}} changed their order to {{dish}}.",
+                    "served": "Table {{table}} is served {{dish}} and pays {{amount}} Poké.",
+                    "impatient": "Table {{table}} is getting impatient.",
+                    "cross": "Table {{table}} is about to walk out!",
+                    "stormed": "Table {{table}} stormed off.",
+                    "stormedQueue": "A customer in the queue gave up and left.",
+                    "turnedAway": "The queue is full: {{count}} turned away at the door."
+                }
+            },
             "station": {
                 "crate": "Crate",
                 "crateOf": "Crate: {{item}}",

@@ -589,6 +589,7 @@ export class RestaurantScene extends DistrictScene {
                 burnt: 0,
                 perDish: {},
                 stars: 0,
+                tally: { species: {}, strokes: 0, bussed: 0, courses: 0, critic: 0 },
             },
             served: state?.score.served ?? 0,
             lost: state?.score.lost ?? 0,

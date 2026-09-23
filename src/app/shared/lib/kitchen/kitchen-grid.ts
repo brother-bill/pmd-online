@@ -2,15 +2,18 @@ import { BALANCE } from '../../config/balance.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import { dishIngredients, getDish } from '../../config/recipes.config';
+import type { KitchenLayout } from './kitchen-layout';
+import { layoutHash } from './kitchen-layout';
 
 /**
  * A blueprint compiled into what the machine walks (doc 45 §2.1, §4.2).
  *
- * Everything here is DERIVED — from the layout, the installed appliances and
- * the menu — so none of it lives in `KitchenState` and none of it travels:
- * two clients holding the same state derive the same grid. Compiling is
- * cached per (blueprint, appliances, menu), because the machine asks for it
- * every tick.
+ * Everything here is DERIVED — from the layout, the run's upgrades and the
+ * menu — so none of it lives in `KitchenState` and none of it travels: two
+ * clients holding the same state derive the same grid. Compiling is cached
+ * per (blueprint, layout hash, upgrades, menu), because the machine asks for
+ * it every tick. A run's re-organised room (§15.2) is `KitchenState.layout`;
+ * without one, the blueprint's own rows.
  *
  * Cell indices are `y * width + x` everywhere, on the wire included (`ia.c`).
  */
@@ -26,7 +29,15 @@ export type StationKind =
     | 'bin'
     | 'press'
     | 'pass'
-    | 'table';
+    | 'table'
+    /** Cycles the run's playlist on `ia` (§16.1). */
+    | 'radio'
+    /** Serving hatch: a finished dish put here serves itself (§15.1). */
+    | 'hatch'
+    /** Call bell: ring for the next group now (§15.1). */
+    | 'bell'
+    /** Where the mop lives (§14 day 7). */
+    | 'mop';
 
 export interface StationDef {
     /** Grid index. */
@@ -40,6 +51,8 @@ export interface StationDef {
 
 export interface KitchenGrid {
     blueprint: BlueprintDef;
+    /** `"x,y"` → the pot or pan that starts on that stove: the layout's, else the blueprint's. */
+    vessels: Readonly<Record<string, string>>;
     w: number;
     h: number;
     /** Per grid cell, what it is (slots resolved). */
@@ -71,10 +84,12 @@ export interface KitchenGrid {
 const LEGEND_KINDS: ReadonlySet<string> = new Set<CellKind>([
     'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
     'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
+    'radio', 'hatch', 'bell', 'mop',
 ]);
 
 const STATION_KINDS: ReadonlySet<CellKind> = new Set<CellKind>([
     'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin', 'press', 'pass', 'table',
+    'radio', 'hatch', 'bell', 'mop',
 ]);
 
 /** 4-neighbour order for every BFS here: up, right, down, left. Fixed = deterministic. */
@@ -100,10 +115,13 @@ function isCustomerWay(kind: CellKind | undefined): boolean {
     return kind === 'path' || kind === 'door';
 }
 
-/** Parse a blueprint's rows through its legend. Throws on a character the legend lacks. */
-export function blueprintKinds(blueprint: BlueprintDef): CellKind[] {
+/**
+ * Parse a blueprint's rows — or a layout's, in the blueprint's legend —
+ * through its legend. Throws on a character the legend lacks.
+ */
+export function blueprintKinds(blueprint: BlueprintDef, rows: readonly string[] = blueprint.rows): CellKind[] {
     const kinds: CellKind[] = [];
-    for (const row of blueprint.rows) {
+    for (const row of rows) {
         for (const ch of row) {
             const kind = blueprint.legend[ch];
             if (kind === undefined || !LEGEND_KINDS.has(kind)) {
@@ -166,23 +184,27 @@ export function menuIngredients(menu: readonly string[]): string[] {
 const cache = new Map<string, KitchenGrid>();
 
 /**
- * Compile a blueprint for a service. Throws on an unknown blueprint id —
- * `kitchen-parse.ts` refuses one long before it can get here.
+ * Compile a blueprint for a service. Throws on an unknown blueprint id or a
+ * layout character its legend lacks — `kitchen-parse.ts` and
+ * `validateLayout` refuse both long before either can get here.
  */
 export function compileKitchenGrid(
     blueprintId: string,
     appliances: readonly string[],
     menu: readonly string[],
+    layout?: KitchenLayout,
 ): KitchenGrid {
-    const key = `${blueprintId}|${[...appliances].sort().join(',')}|${menu.join(',')}`;
+    const shape = layout ? layoutHash(layout) : '-';
+    const key = `${blueprintId}|${shape}|${[...appliances].sort().join(',')}|${menu.join(',')}`;
     const hit = cache.get(key);
     if (hit) return hit;
 
     const blueprint = getBlueprint(blueprintId);
     if (!blueprint) throw new Error(`unknown blueprint ${blueprintId}`);
-    const w = blueprint.rows[0].length;
-    const h = blueprint.rows.length;
-    const kinds = blueprintKinds(blueprint).map((kind): CellKind => {
+    const rows = layout?.rows ?? blueprint.rows;
+    const w = rows[0].length;
+    const h = rows.length;
+    const kinds = blueprintKinds(blueprint, rows).map((kind): CellKind => {
         if (kind === 'stoveSlot') return appliances.includes('second_stove') ? 'stove' : 'counter';
         if (kind === 'boardSlot') return appliances.includes('second_board') ? 'board' : 'counter';
         return kind;
@@ -224,6 +246,7 @@ export function compileKitchenGrid(
 
     const grid: KitchenGrid = {
         blueprint,
+        vessels: layout?.vessels ?? blueprint.vessels,
         w,
         h,
         kinds,
@@ -268,7 +291,7 @@ export function platesFor(appliances: readonly string[]): number {
     return (
         BALANCE.restaurant.startPlates +
         (appliances.includes('plate_rack_plus')
-            ? BALANCE.restaurant.appliances.plate_rack_plus.extraPlates
+            ? BALANCE.restaurant.upgrades.plate_rack_plus.extraPlates
             : 0)
     );
 }

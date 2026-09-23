@@ -38,11 +38,20 @@ export type CellKind =
     /** A counter until `second_stove` is installed, then a stove. */
     | 'stoveSlot'
     /** A counter until `second_board` is installed, then a board. */
-    | 'boardSlot';
+    | 'boardSlot'
+    /** The café's radio (legend `M`), one per blueprint on the dining side (§16.1). */
+    | 'radio'
+    /** The next three are upgrades a run places (§15.1): the serving hatch, */
+    | 'hatch'
+    /** the call bell, */
+    | 'bell'
+    /** and the mop and bucket. No launch blueprint authors one; a layout may. */
+    | 'mop';
 
 export const CELL_KINDS: readonly CellKind[] = [
     'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
     'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
+    'radio', 'hatch', 'bell', 'mop',
 ];
 
 export interface BlueprintDef {
