@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     HostListener,
     computed,
     effect,
@@ -27,6 +28,8 @@ import {
 } from '../../../config/input-bindings.config';
 import type { InputAction } from '../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
@@ -35,12 +38,34 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
 
 type Pane = 'cursor' | 'palette' | 'swatches';
 
+/** One line of the footer legend: the player's glyph and what it does here. */
+interface LegendEntry {
+    readonly glyph: string;
+    readonly label: string;
+}
+
 /**
  * U+200B, the character that makes a repeated live-region message a NEW
  * string. Named because it is invisible in source as well as on screen, and
  * an unexplained one is indistinguishable from a paste accident.
  */
 const ZERO_WIDTH_SPACE = '\u200B';
+
+/**
+ * The only editor actions a HELD button or key repeats. `LibGamepadService`
+ * auto-repeats every action after 250ms and a keyboard repeats every key, and
+ * for the cursor that is the point — hold to walk. For the verbs it is a
+ * second command nobody gave: A takes a piece AND carries the player to the
+ * room, so a long press would take it and then put it down wherever the
+ * cursor happened to be; a long B would put it back and then close the
+ * editor. Everything else fires once per press.
+ */
+const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_RIGHT,
+]);
 
 /**
  * The home placement editor's Angular half (design doc 22 §5.4/§5.5).
@@ -75,8 +100,16 @@ const ZERO_WIDTH_SPACE = '\u200B';
  * reader reads each row as it is reached. The highlight is ALSO drawn from
  * state (`.row.highlight`), because programmatic focus from a pad press does
  * not match `:focus-visible`. Tab is deliberately NOT bound — it belongs to
- * the browser's focus order (2.1.2); the pane key (`P` by default) cycles
- * the panes.
+ * the browser's focus order (2.1.2).
+ *
+ * THE LOOP ON A PAD (owner, 2026-09-23: "pressing A on a controller does not
+ * place an item"). It did place — on the cursor pane — but A on a palette
+ * row only put the piece in hand and left the player on the palette, so the
+ * next A took the row again and nothing on screen said which button led to
+ * the room. Taking a piece now CARRIES the player to the cursor pane, so the
+ * pad loop is A, aim, A; B walks back out one step at a time. The panes are
+ * tabs of the shared `PmdTabStripComponent`, so LB/RB (Q/E) switch them as
+ * they switch tabs in every dialog, and undo left RB for SELECT.
  */
 @Component({
     selector: 'app-home-editor',
@@ -84,6 +117,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdTabStripComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -114,19 +148,18 @@ const ZERO_WIDTH_SPACE = '\u200B';
                         {{ roomName() }} ·
                         {{ t('story.home.editor.slots', slotParams()) }}
                     </p>
-                    <div class="tabs" role="tablist">
-                        @for (pane of panes; track pane) {
-                        <button
-                            type="button"
-                            role="tab"
-                            class="tab"
-                            [class.active]="pane === activePane()"
-                            [attr.aria-selected]="pane === activePane()"
-                            (click)="activePane.set(pane)">
-                            {{ tabLabel(pane) }}
-                        </button>
-                        }
-                    </div>
+                    <!-- The shared strip, so LB/RB (Q/E) switch panes here
+                         exactly as they switch tabs in every dialog, with the
+                         same device-following cue beside it. owner="overlay"
+                         because this is not a CDK pane (see the strip). -->
+                    <app-pmd-tab-strip
+                        #strip="pmdTabStrip"
+                        class="tabs"
+                        owner="overlay"
+                        [tabs]="tabs()"
+                        [selected]="activePane()"
+                        [ariaLabel]="t('story.home.editor.title')"
+                        (selectedChange)="showPane($event)" />
                 </div>
 
                 <!-- The loop in one sentence. It lives in the BODY, not in
@@ -147,7 +180,11 @@ const ZERO_WIDTH_SPACE = '\u200B';
                      own an interactive descendant, and the row has to stay a
                      real button so Enter/Space/click are the browser's. The
                      roving tabindex is what makes it one tab stop. -->
-                <div class="pane">
+                <div
+                    class="pane"
+                    role="tabpanel"
+                    [id]="strip.panelId('palette')"
+                    [attr.aria-labelledby]="strip.tabId('palette')">
                 <ul
                     class="rows"
                     [appPmdCursorList]="store.catalogue()"
@@ -170,7 +207,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
                             [attr.aria-pressed]="row.furnitureId === store.heldFurnitureId()"
                             [attr.aria-label]="rowLabel(row)"
                             (focus)="list.pointTo(slot.index)"
-                            (click)="selectRow(row.furnitureId)">
+                            (click)="takeRow(row.furnitureId)">
                             @if (!isArtPending(row)) {
                             <!-- An animated row's PNG is the whole strip —
                                  up to ten frames side by side (doc 30 §3.2).
@@ -231,7 +268,11 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 <app-pmd-cursor-rail [list]="list" />
                 </div>
                 } @case ('swatches') {
-                <div class="pane">
+                <div
+                    class="pane"
+                    role="tabpanel"
+                    [id]="strip.panelId('swatches')"
+                    [attr.aria-labelledby]="strip.tabId('swatches')">
                 <ul
                     class="rows"
                     [appPmdCursorList]="store.swatches()"
@@ -266,7 +307,17 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 <app-pmd-cursor-rail [list]="list" />
                 </div>
                 } @default {
-                <div class="rows cursor-pane">
+                <!-- A tab stop of its own (the APG's advice for a tabpanel
+                     with nothing focusable inside), and not a decoration:
+                     it is where focus lands when a piece is taken, so Enter
+                     here is the editor's "place" rather than some button's. -->
+                <div
+                    #cursorPane
+                    class="rows cursor-pane"
+                    role="tabpanel"
+                    tabindex="0"
+                    [id]="strip.panelId('cursor')"
+                    [attr.aria-labelledby]="strip.tabId('cursor')">
                     <p class="held">
                         {{ heldName() }}
                     </p>
@@ -301,8 +352,24 @@ const ZERO_WIDTH_SPACE = '\u200B';
                     </p>
                     <!-- Moved out of the cursor pane: the editor OPENS on the
                          palette, so a control list only that pane showed was
-                         a control list nobody read. -->
-                    <p class="hint">{{ t(hintKey(), hintParams()) }}</p>
+                         a control list nobody read. A LEGEND now rather than a
+                         sentence: one entry per thing the buttons do on THIS
+                         pane, each glyph read from the player's bindings, so
+                         a remap or a device switch re-labels it on the spot.
+                         The pane switch is not in it — the strip's own cue
+                         says that, beside the tabs it switches. -->
+                    @if (isTouch()) {
+                    <p class="hint">{{ t('story.home.editor.hint.touch') }}</p>
+                    } @else {
+                    <ul class="hint legend" [attr.aria-label]="t('story.home.editor.legend.label')">
+                        @for (entry of legend(); track entry.label) {
+                        <li class="legend-entry">
+                            <span class="glyph">{{ entry.glyph }}</span>
+                            {{ entry.label }}
+                        </li>
+                        }
+                    </ul>
+                    }
                     <!-- Touch action bar: every pad face button has a visible
                          twin, so no operation is pad- or drag-only (2.5.7) -->
                     <div class="actions" [class.touch]="isTouch()">
@@ -502,7 +569,7 @@ const ZERO_WIDTH_SPACE = '\u200B';
             }
 
             .status {
-                margin: 2px 0 6px;
+                margin: 2px 0 4px;
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -564,28 +631,41 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 .hint {
                     display: none;
                 }
+
+                /* The legend is a .hint too, but its own display: flex below
+                   is the same specificity and LATER in the sheet, so it won
+                   and the legend stayed up on a phone — measured, 31px and
+                   the list's second row. Two classes beat one. */
+                .footer .legend {
+                    display: none;
+                }
             }
 
+            /* The strip's own custom property: its default 12px label is
+               sized for a dialog, and this header is capped and shares its
+               budget with the title and the room line. The same size the
+               hand-rolled tabs it replaced had.
+
+               Its target size is stated the way menu-overlay.component.scss
+               states the game menu's, and for the same reason: this is
+               DESIGN space, where a box renders at its design height times
+               --ui-scale, so 24 CSS px (2.5.8) is 24 divided by that scale —
+               24.5, because the division snaps to a layout unit and an exact
+               24 lands a third of a device pixel under on a 390px phone. The
+               strip's default (24 x the font scale) is 72 design px here,
+               and on a desktop that cost the palette a whole row. The old
+               hand-rolled tabs were the other failure: 10 CSS px tall on a
+               portrait phone.
+
+               No margin under it, and 2px less over it: on that phone the
+               list is a couple of px from its second row either way
+               (scripts/probe-home-editor.cjs reports the parts). The tab
+               borders already separate the strip from the list. */
             .tabs {
-                display: flex;
-                gap: 3px;
-                margin-bottom: 6px;
-            }
-
-            .tab {
-                flex: 1;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px 4px 0 0;
-                color: inherit;
-                font: inherit;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                padding: 3px;
-                cursor: pointer;
-            }
-
-            .tab.active {
-                background: rgba(255, 255, 255, 0.25);
+                display: block;
+                margin-bottom: 0;
+                --pmd-tab-font-size: calc(9px * var(--ui-font-scale, 1));
+                --pmd-tab-min-height: calc(24.5px / var(--ui-scale, 1));
             }
 
             /* The list's box, and it has to be DEFINITE: pageSize="auto"
@@ -837,6 +917,36 @@ const ZERO_WIDTH_SPACE = '\u200B';
                 color: #ff9a8f;
             }
 
+            /* Wraps rather than scrolls; each entry stays whole, because a
+               glyph split from its verb reads as two different keys. */
+            .legend {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 10px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .legend-entry {
+                white-space: nowrap;
+            }
+
+            /* The key cap is a SHADOW on an inline box, not a border on an
+               inline-block: a border grows every line the legend wraps to,
+               and 6px of that was the palette's sixth row on a desktop. */
+            .glyph {
+                padding: 0 3px;
+                border-radius: 3px;
+                box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+                color: #fff;
+            }
+
+            .cursor-pane:focus-visible {
+                outline: 2px solid var(--pmd-gold-bright, #ffd54f);
+                outline-offset: -2px;
+            }
+
             .footer {
                 display: flex;
                 flex-direction: column;
@@ -921,13 +1031,17 @@ export class HomeEditorComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly actions = INPUT_ACTIONS;
     private readonly destroyRef = inject(DestroyRef);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
-     * Tab-strip order, and therefore the order P and pad Y cycle in. The
-     * palette comes first because it is where the editor opens and because
-     * "pick a piece, then put it down" is one step forward, not two.
+     * Tab-strip order, and therefore the order LB/RB cycle in. The palette
+     * comes first because it is where the editor opens and because "pick a
+     * piece, then put it down" is one step forward, not two.
      */
     protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches'];
+    protected readonly tabs = computed<readonly PmdTab<Pane>[]>(() =>
+        this.panes.map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
+    );
     protected readonly activePane = signal<Pane>('palette');
     protected readonly isTouch = this.inputDevice.isTouch;
 
@@ -938,8 +1052,13 @@ export class HomeEditorComponent {
      * the same split the hub menu makes). One roving model, not two.
      */
     private readonly list = viewChild(PmdCursorListDirective);
-    /** For the one afterNextRender this component needs (see cyclePane). */
+    /** Where focus goes on the cursor pane, which has no rows to hold it. */
+    private readonly cursorPane = viewChild<ElementRef<HTMLElement>>('cursorPane');
+    /** For the one afterNextRender this component needs (see showPane). */
     private readonly injector = inject(Injector);
+
+    /** Pad actions whose button is down right now (see REPEATING_ACTIONS). */
+    private readonly padHeld = new Set<string>();
 
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
@@ -1026,20 +1145,69 @@ export class HomeEditorComponent {
             : this.t('story.home.editor.empty-hands');
     });
 
-    protected readonly hintKey = computed(() =>
-        this.isTouch()
-            ? 'story.home.editor.hint.touch'
-            : 'story.home.editor.hint.controls',
-    );
-
-    protected readonly hintParams = computed(() => ({
-        move: this.inputDevice.binding(INPUT_ACTIONS.HOME_UP) + '/' + this.inputDevice.binding(INPUT_ACTIONS.HOME_DOWN),
-        confirm: this.inputDevice.binding(INPUT_ACTIONS.HOME_CONFIRM),
-        rotate: this.inputDevice.binding(INPUT_ACTIONS.HOME_ROTATE),
-        pane: this.inputDevice.binding(INPUT_ACTIONS.HOME_PANE_NEXT),
-        undo: this.inputDevice.binding(INPUT_ACTIONS.HOME_UNDO),
-        back: this.inputDevice.binding(INPUT_ACTIONS.HOME_BACK),
-    }));
+    /**
+     * The footer legend: what each button does on the pane that is showing,
+     * in the order a player reaches for them. Every glyph is
+     * `InputDeviceService.binding()` — the player's own map on the device
+     * they last touched — and an action with nothing bound on that device
+     * (START has no key) is left out rather than printed as a blank chip.
+     *
+     * The verbs follow the state because the buttons do: A TAKES on the
+     * palette, PLACES with a piece in hand and PICKS UP with empty hands,
+     * and B puts a piece back before it ever closes anything.
+     */
+    protected readonly legend = computed<readonly LegendEntry[]>(() => {
+        const pane = this.activePane();
+        const held = this.store.heldFurnitureId() !== null;
+        const glyph = (action: InputAction) => this.inputDevice.binding(action);
+        const entries: { glyph: string; key: string }[] = [];
+        if (pane === 'cursor') {
+            entries.push({
+                glyph: [
+                    INPUT_ACTIONS.HOME_UP,
+                    INPUT_ACTIONS.HOME_DOWN,
+                    INPUT_ACTIONS.HOME_LEFT,
+                    INPUT_ACTIONS.HOME_RIGHT,
+                ].map(glyph).join(''),
+                key: 'story.home.editor.legend.move',
+            });
+        } else {
+            entries.push({
+                glyph: `${glyph(INPUT_ACTIONS.HOME_UP)}${glyph(INPUT_ACTIONS.HOME_DOWN)}`,
+                key: 'story.home.editor.legend.choose',
+            });
+        }
+        entries.push({
+            glyph: glyph(INPUT_ACTIONS.HOME_CONFIRM),
+            key:
+                pane === 'palette'
+                    ? 'story.home.editor.legend.take'
+                    : pane === 'swatches'
+                      ? 'story.home.editor.legend.apply'
+                      : held
+                        ? 'story.home.editor.action.place'
+                        : 'story.home.editor.action.pick-up',
+        });
+        if (held) {
+            entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROTATE), key: 'story.home.editor.action.rotate' });
+        }
+        entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_UNDO), key: 'story.home.editor.action.undo' });
+        if (this.store.rooms().length > 1) {
+            entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROOM_NEXT), key: 'story.home.editor.legend.room' });
+        }
+        entries.push({
+            glyph: glyph(INPUT_ACTIONS.HOME_BACK),
+            key: held
+                ? 'story.home.editor.legend.put-back'
+                : pane === 'cursor'
+                  ? 'story.home.editor.legend.back'
+                  : 'story.home.editor.legend.close',
+        });
+        entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_DONE), key: 'story.home.editor.action.done' });
+        return entries
+            .filter(entry => entry.glyph !== '')
+            .map(entry => ({ glyph: entry.glyph, label: this.t(entry.key) }));
+    });
 
     protected readonly roomName = computed(() => {
         const room = this.store.room();
@@ -1069,7 +1237,16 @@ export class HomeEditorComponent {
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
+                // Held-button bookkeeping comes before every other check, so
+                // an 'up' that lands while a dialog is open still counts.
+                if (event.type === 'up') {
+                    this.padHeld.delete(event.action);
+                    return;
+                }
                 if (event.type !== 'down') return;
+                const repeat = this.padHeld.has(event.action);
+                this.padHeld.add(event.action);
+                if (repeat && !REPEATING_ACTIONS.has(event.action as InputAction)) return;
                 // A confirm dialog on top owns the pad while it is up
                 if (this.dialogService.hasOpenDialogs()) return;
                 // Our registrations carry no keyboard keys — the keydown
@@ -1097,10 +1274,11 @@ export class HomeEditorComponent {
      * Keyboard: the same actions, resolved through the same bindings — the
      * defaults are up/down to walk the palette on a list pane and move the
      * cursor on the cursor pane, left/right to move the cursor, `R` to
-     * rotate, Enter to take the pane's action (pick a row / place or pick
-     * up), `P` to cycle the panes (`Shift+P` backwards), Backspace to undo
-     * and Esc to back out. Typing in a field is not a thing this overlay
-     * has, so the keys are unguarded apart from an open dialog.
+     * rotate, Enter to take the pane's action (take a row / place or pick
+     * up), `H` for the next room, Backspace to undo and Esc to back out.
+     * `Q`/`E` cycle the panes, and are not here: the tab strip listens for
+     * them, as it does in every dialog. Typing in a field is not a thing
+     * this overlay has, so the keys are unguarded apart from an open dialog.
      *
      * Tab is NOT bindable here on purpose. It used to cycle the panes and was
      * `preventDefault`ed, which trapped the keyboard inside an overlay whose
@@ -1119,6 +1297,13 @@ export class HomeEditorComponent {
         // and the `preventDefault` below suppresses the native click that
         // would double it.
         if (action === INPUT_ACTIONS.HOME_CONFIRM && !this.ownsConfirm(event)) return;
+        // A held key is one command, not a stream of them (REPEATING_ACTIONS).
+        // Swallowed rather than ignored: it is ours, and a repeat Enter must
+        // not fall through to whatever the first one moved focus onto.
+        if (event.repeat && !REPEATING_ACTIONS.has(action)) {
+            event.preventDefault();
+            return;
+        }
         if (!this.dispatch(action, 'key')) return;
         event.preventDefault();
     }
@@ -1172,12 +1357,9 @@ export class HomeEditorComponent {
             case INPUT_ACTIONS.HOME_ROTATE:
                 this.rotate();
                 return true;
-            case INPUT_ACTIONS.HOME_PANE_NEXT:
-                this.cyclePane(1);
-                return true;
-            case INPUT_ACTIONS.HOME_PANE_PREV:
-                this.cyclePane(-1);
-                return true;
+            case INPUT_ACTIONS.HOME_ROOM_NEXT:
+                // One room, nothing to walk to: leave the press alone.
+                return this.store.nextRoom();
             case INPUT_ACTIONS.HOME_UNDO:
                 this.undo();
                 return true;
@@ -1186,8 +1368,9 @@ export class HomeEditorComponent {
                 return true;
             case INPUT_ACTIONS.HOME_EDITOR:
                 // Open and close are the same key: pressing it again leaves.
-                // From the pad it is the pane cycle instead (doc 22 §5.5),
-                // which is why the source matters here and nowhere else.
+                // From the pad it is the room walk instead (the same button,
+                // HOME_ROOM_NEXT), which is why the source matters here and
+                // nowhere else.
                 if (source === 'key') this.done();
                 return source === 'key';
             default:
@@ -1218,14 +1401,18 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Back out one step (pad B / Esc): the piece in hand goes back to the
-     * palette, and with empty hands the editor closes. Two presses are never
-     * needed to understand where you are — before this there was no way at
-     * all to put a piece down again without placing it somewhere.
+     * Back out one step (pad B / Esc) — the reverse of `takeRow`. From the
+     * cursor pane the piece in hand goes back and the player is returned to
+     * the palette, on that piece's row. On a list pane a piece in hand goes
+     * back, and with empty hands the editor closes. Before the first of
+     * these there was no way at all to put a piece down again without
+     * placing it somewhere.
      */
     protected back(): void {
-        if (this.store.heldFurnitureId()) this.store.cancelHeld();
-        else this.done();
+        const held = this.store.heldFurnitureId();
+        if (held) this.store.cancelHeld();
+        if (this.activePane() === 'cursor') this.showPane('palette', held);
+        else if (!held) this.done();
     }
 
     protected openEditor(): void {
@@ -1244,16 +1431,20 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Take a piece out of the palette. The ONLY route there used to be this
-     * row's `(click)`, which is what made the editor unusable without a
-     * mouse; it is now shared with `activate()` below, so the click, the
-     * Enter and the pad's A button all run the same line.
+     * Take a piece out of the palette and carry it to the room. The ONLY
+     * route there used to be this row's `(click)`, which is what made the
+     * editor unusable without a mouse; it is shared with `activate()` below,
+     * so the click, the Enter and the pad's A button all run the same line.
+     *
+     * The pane switch is the fix for "A does not place": taking a piece used
+     * to leave the player on the palette, where the next A took it again.
+     * A refused take (none left) stays put, so the refusal is read where the
+     * row is.
      */
-    protected selectRow(furnitureId: string): void {
+    protected takeRow(furnitureId: string): void {
         this.store.select(furnitureId);
+        if (this.store.heldFurnitureId() === furnitureId) this.showPane('cursor');
     }
-
-
 
     /**
      * Up/down: the rows on a list pane, the cursor on the cursor pane. The
@@ -1299,7 +1490,7 @@ export class HomeEditorComponent {
         switch (this.activePane()) {
             case 'palette': {
                 const row = this.store.catalogue()[this.highlight()];
-                if (row) this.selectRow(row.furnitureId);
+                if (row) this.takeRow(row.furnitureId);
                 break;
             }
             case 'swatches': {
@@ -1312,20 +1503,47 @@ export class HomeEditorComponent {
         }
     }
 
-    private cyclePane(step: number): void {
-        const index = this.panes.indexOf(this.activePane());
-        const count = this.panes.length;
-        this.activePane.set(this.panes[(index + step + count) % count]);
-        // Land on the piece in hand rather than back at the top of the list.
+    /**
+     * Show a pane — the strip's LB/RB/Q/E/tap, a taken piece, a B back out —
+     * and put focus in it, because the switch destroyed whatever held focus
+     * and a pad's next press must land in the new pane, not on `<body>`.
+     *
+     * A switch made FROM the strip (a tapped tab, an arrow along the tabs)
+     * leaves focus on the tab, as the strip does in every dialog. The strip
+     * leaves every other re-home to us (`owner="overlay"`), because only
+     * this component knows the row to land on: the piece in hand, or
+     * `landOn` — the one just put back — rather than the top of the list.
+     */
+    protected showPane(pane: Pane, landOn: string | null = this.store.heldFurnitureId()): void {
+        const fromStrip = this.stripHoldsFocus();
+        this.activePane.set(pane);
+        const at = this.store.catalogue().findIndex(r => r.furnitureId === landOn);
+        const target = pane === 'palette' && at >= 0 ? at : 0;
         // After render, not now: each pane owns its own cursor list, so the
-        // one to place the cursor in does not exist yet. `moveTo` rather than
-        // `pointTo` because the window has to come along — a cursor on row 40
-        // over an offset of 0 is the "Page 1 while showing page two" bug from
-        // the other end (doc 29 §3.1).
-        const held = this.store.heldFurnitureId();
-        const at = this.store.catalogue().findIndex(r => r.furnitureId === held);
-        const target = this.activePane() === 'palette' && at >= 0 ? at : 0;
-        afterNextRender(() => this.list()?.moveTo(target), { injector: this.injector });
+        // one to place the cursor in does not exist yet.
+        afterNextRender(
+            () => {
+                const list = this.list();
+                // Focus FIRST, then move: the list only carries focus along
+                // with its cursor when focus is already inside it, and a row
+                // gaining focus points the cursor at itself.
+                if (!fromStrip) {
+                    if (list) list.focusCursor();
+                    else this.cursorPane()?.nativeElement.focus();
+                }
+                // `moveTo` rather than `pointTo` because the window has to
+                // come along — a cursor on row 40 over an offset of 0 is the
+                // "Page 1 while showing page two" bug from the other end
+                // (doc 29 §3.1).
+                list?.moveTo(target);
+            },
+            { injector: this.injector },
+        );
+    }
+
+    private stripHoldsFocus(): boolean {
+        const strip = this.host.nativeElement.querySelector('[role="tablist"]');
+        return !!strip && strip.contains(this.host.nativeElement.ownerDocument.activeElement);
     }
 
     // ─── presentation helpers ───
@@ -1359,10 +1577,6 @@ export class HomeEditorComponent {
 
     protected tint(value: number): string {
         return `#${value.toString(16).padStart(6, '0')}`;
-    }
-
-    protected tabLabel(pane: Pane): string {
-        return this.t(`story.home.editor.tab.${pane}`);
     }
 
     protected layerLabel(layer: string): string {

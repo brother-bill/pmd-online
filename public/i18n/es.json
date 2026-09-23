@@ -1886,7 +1886,6 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "controls": "{{move}} elige · {{confirm}} toma o coloca · {{rotate}} gira · {{pane}} cambia de panel · {{undo}} deshace · {{back}} termina",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1908,7 +1907,19 @@
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
                 "under-cursor": "Under the cursor: {{item}}",
                 "under-cursor-empty": "Under the cursor: bare floor",
-                "in-hand": "in hand"
+                "in-hand": "in hand",
+                "room-shown": "Ahora decoras: {{item}}.",
+                "legend": {
+                    "label": "Controles",
+                    "move": "Mover",
+                    "choose": "Elegir",
+                    "take": "Tomar",
+                    "apply": "Aplicar",
+                    "room": "Otra sala",
+                    "back": "Atrás",
+                    "put-back": "Devolver",
+                    "close": "Cerrar"
+                }
             },
             "deed": {
                 "benefit1": "Cabaña: {{w}} por {{h}} casillas, incluida la pared del fondo.",

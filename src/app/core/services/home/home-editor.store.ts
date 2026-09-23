@@ -347,6 +347,23 @@ export class HomeEditorStore {
         this._cursor.set(this.clamp({ x: 1, y: 1 }));
     }
 
+    /**
+     * The next room, wrapping — the pad's and the keyboard's route to the
+     * yard, which used to be reachable only by tapping or tabbing to a room
+     * button. It says where it went because the canvas changing under a
+     * screen reader says nothing; `selectRoom` does not, because the plot
+     * scene also calls it for every door the player walks through.
+     */
+    nextRoom(): boolean {
+        if (this.refuseWhileSaving()) return false;
+        const rooms = this._rooms();
+        if (rooms.length < 2) return false;
+        const next = (this._activeRoom() + 1) % rooms.length;
+        this.selectRoom(next);
+        this.announce('story.home.editor.room-shown', `story.home.room.${rooms[next].id}`);
+        return true;
+    }
+
     /** Pick a piece out of the palette; the cursor starts carrying it. */
     select(furnitureId: string | null): void {
         if (this.refuseWhileSaving()) return;

@@ -33,8 +33,12 @@ export const INPUT_ACTIONS = {
     /** Editor: back out — put the carried piece back, else leave the editor. */
     HOME_BACK: 'home.back',
     HOME_ROTATE: 'home.rotate',
-    HOME_PANE_NEXT: 'home.pane-next',
-    HOME_PANE_PREV: 'home.pane-prev',
+    /**
+     * Editor: the next room (house → yard → …). There is no pane pair any
+     * more: the editor's panes are tabs of the shared strip, so they cycle
+     * on `DIALOG_TAB_PREV`/`NEXT` like every other tabbed surface.
+     */
+    HOME_ROOM_NEXT: 'home.room-next',
     HOME_UNDO: 'home.undo',
     HOME_DONE: 'home.done',
     /** Plot: open/close the editor (the overlay owns this, see §5.5). */
@@ -79,10 +83,13 @@ export interface InputBinding {
 export type InputBindingMap = Readonly<Record<InputAction, InputBinding>>;
 
 /**
- * Ships-with bindings. Editor face buttons follow doc 22 §5.5 — A places,
- * B picks up or backs out, X rotates, Y opens the palette, START is done —
- * with the two operations that had no pad route at all (undo, pane back)
- * on the shoulders.
+ * Ships-with bindings. Editor face buttons follow doc 22 §5.5 — A takes a
+ * piece and places it, B backs out, X rotates, Y opens the editor and then
+ * walks the rooms, START is done. The shoulders are the tab pair, as in
+ * every tabbed dialog, so undo moved off RB onto SELECT (owner, 2026-09-23:
+ * "Select/Back"). SELECT is the one editor default the touch deck does not
+ * render; a finger's undo is the named Undo button in the editor's own
+ * action bar, which is always on screen when the deck is.
  */
 const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_UP]: { keys: ['ArrowUp'], buttons: [LibGamepadButton.DPAD_UP] },
@@ -92,16 +99,16 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_CONFIRM]: { keys: ['Enter'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_BACK]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
     [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
-    [INPUT_ACTIONS.HOME_PANE_NEXT]: { keys: ['p'], buttons: [LibGamepadButton.Y] },
-    [INPUT_ACTIONS.HOME_PANE_PREV]: { keys: ['shift+p'], buttons: [LibGamepadButton.LB] },
-    [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.RB] },
+    [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
+    [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
     [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [LibGamepadButton.START] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
     // Q/E is the PC convention for "the shoulders", and both are free in a
-    // dialog: no dialog binds a bare letter, and the one surface that does
-    // (the home editor's r/p/f/g) is an overlay with no dialog open over it.
+    // dialog: no dialog binds a bare letter. The home editor, the one surface
+    // that does (r/h/f/g), uses the strip itself for its panes, so Q/E mean
+    // the same thing there too.
     // The strip declines them on anything that takes typed text, so they are
     // still letters in a team-name field (`acceptsTypedText`).
     [INPUT_ACTIONS.DIALOG_TAB_PREV]: { keys: ['q'], buttons: [LibGamepadButton.LB] },
@@ -132,10 +139,7 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_CONFIRM,
     INPUT_ACTIONS.HOME_BACK,
     INPUT_ACTIONS.HOME_ROTATE,
-    // The modified token (`shift+p`) is matched before the bare one, so the
-    // "previous" pane has to be offered to the matcher before "next".
-    INPUT_ACTIONS.HOME_PANE_PREV,
-    INPUT_ACTIONS.HOME_PANE_NEXT,
+    INPUT_ACTIONS.HOME_ROOM_NEXT,
     INPUT_ACTIONS.HOME_UNDO,
     INPUT_ACTIONS.HOME_DONE,
     INPUT_ACTIONS.HOME_EDITOR,
