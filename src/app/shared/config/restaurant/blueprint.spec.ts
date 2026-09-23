@@ -2,14 +2,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../balance.config';
 import { getDish } from '../recipes.config';
-import { cellChebyshev, compileKitchenGrid, crateCount, isChefFloor } from '../../lib/kitchen/kitchen-grid';
+import {
+    blueprintKinds,
+    cellChebyshev,
+    compileKitchenGrid,
+    crateCount,
+    isChefFloor,
+} from '../../lib/kitchen/kitchen-grid';
 import { dishCookableOn } from '../../lib/kitchen/kitchen-recipes';
 import {
     BLUEPRINTS,
     BLUEPRINT_MAX_H,
     BLUEPRINT_MAX_W,
     CELL_KINDS,
-    blueprintKinds,
 } from './blueprints';
 
 /**
