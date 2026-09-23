@@ -3549,6 +3549,13 @@
                 "pass": "Pasaplatos",
                 "table": "Mesa"
             },
+            "prompt": {
+                "hold": "mantén",
+                "toggle": "alterna",
+                "key": {
+                    "space": "Espacio"
+                }
+            },
             "lobby": {
                 "title": "Mesa del chef",
                 "tab": {

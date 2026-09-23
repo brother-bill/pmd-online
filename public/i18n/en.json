@@ -4434,6 +4434,13 @@
                 "pass": "Pass",
                 "table": "Table"
             },
+            "prompt": {
+                "hold": "hold",
+                "toggle": "toggle",
+                "key": {
+                    "space": "Space"
+                }
+            },
             "lobby": {
                 "title": "Chef's table",
                 "tab": {

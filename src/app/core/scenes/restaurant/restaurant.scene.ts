@@ -549,6 +549,7 @@ export class RestaurantScene extends DistrictScene {
                 dir = moveDirFor(v.x, v.y);
             }
         }
+        for (const layer of this.layers) dir = layer.filterMove?.(dir) ?? dir;
         // `mv` is superseded — only a CHANGE is worth a message (§3.3).
         if (dir === this.lastMove) return;
         this.lastMove = dir;
