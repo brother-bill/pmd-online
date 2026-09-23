@@ -16,21 +16,18 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { FISHING_RODS } from '../../../config/fishing.config';
+import { FISHING_ACTIONS, INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { ConfirmGrace } from '../../../lib/input/confirm-grace';
 import { activeGamepad } from '../../../lib/input/gamepad-poll';
 import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import {
     FishingService,
     type FishingCatchView,
 } from '../../../../core/services/fishing/fishing.service';
-
-/** Overlay-prefixed pad action ids (doc 10 input worlds). */
-const PAD_ACTIONS = {
-    HOLD: 'fishingHold',
-    LEAVE: 'fishingLeave',
-} as const;
 
 /** Splash droplet slots — indexed so each gets its own CSS vector. */
 const DROPLETS = [0, 1, 2, 3, 4, 5] as const;
@@ -326,9 +323,16 @@ const BOBBER_DEPTH = 12;
                         }
                     </div>
 
-                    <div class="controls">
+                    <!-- The result's two buttons are a MENU, and #controlsEl is
+                         what claims the pad and the arrows for it while
+                         #castAgainButton exists — see the class doc. -->
+                    <div class="controls" #controlsEl>
                         @if (isResult()) {
-                            <button type="button" class="pmd-button action" (click)="castAgain()">
+                            <button
+                                #castAgainButton
+                                type="button"
+                                class="pmd-button action"
+                                (click)="castAgain()">
                                 {{ t('story.fishing.ui.castAgain') }}
                             </button>
                         } @else {
@@ -349,7 +353,7 @@ const BOBBER_DEPTH = 12;
                             {{ t('story.fishing.ui.leave') }}
                         </button>
                     </div>
-                    <p class="hint">{{ t('story.fishing.ui.hint', { strike: inputDevice.choose('Space/E', 'Ⓐ', t('story.fishing.ui.strike')), leave: inputDevice.choose('Esc', 'Ⓑ', t('story.fishing.ui.leave')) }) }}</p>
+                    <p class="hint">{{ hint() }}</p>
                 </div>
             </div>
         }
@@ -948,10 +952,10 @@ const BOBBER_DEPTH = 12;
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 6px 12px;
-                /* At the shared magnification floor, 56 design px still
-                   provides a 24px touch target. */
-                min-width: 56px;
-                min-height: 56px;
+                /* A 44 real-px touch target at any size: font-scale times
+                   the wrapper's scale is the magnification, never under 1. */
+                min-width: max(56px, calc(44px * var(--ui-font-scale, 1)));
+                min-height: max(56px, calc(44px * var(--ui-font-scale, 1)));
             }
             .hold-button {
                 touch-action: none;
@@ -1113,6 +1117,7 @@ export class FishingOverlayComponent {
     protected readonly fishing = inject(FishingService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly dialogService = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly trans = inject(TranslationService);
     private readonly portraits = inject(PortraitLoaderService);
@@ -1129,6 +1134,11 @@ export class FishingOverlayComponent {
     private readonly art = signal<string | null>(null);
     private readonly logEl = viewChild<ElementRef<HTMLElement>>('logEl');
     private readonly stageEl = viewChild<ElementRef<HTMLElement>>('stageEl');
+    private readonly controlsEl = viewChild<ElementRef<HTMLElement>>('controlsEl');
+    private readonly castAgainButton = viewChild<ElementRef<HTMLButtonElement>>('castAgainButton');
+    /** The result panel's hold on the pad — see `claimResultInput`. */
+    private releaseClaim: (() => void) | null = null;
+    private claimedButton: HTMLButtonElement | null = null;
     /**
      * The stage's height in DESIGN px. `offsetHeight` is the right reading
      * here precisely because it ignores the ancestor `transform` that design
@@ -1140,24 +1150,33 @@ export class FishingOverlayComponent {
     private lastPhase = 'idle';
 
     constructor() {
-        this.gamepad.registerAction(PAD_ACTIONS.HOLD, {
-            gamepad: { buttons: [LibGamepadButton.A] },
-        });
-        this.gamepad.registerAction(PAD_ACTIONS.LEAVE, {
-            gamepad: { buttons: [LibGamepadButton.B] },
+        // The player's buttons, not ours: a remap re-runs the registration,
+        // which `registerAction` overwrites by name (the home editor's rule).
+        effect(() => {
+            this.bindings.bindings();
+            for (const action of FISHING_ACTIONS) {
+                this.gamepad.registerAction(action, {
+                    gamepad: { buttons: [...this.bindings.buttonsFor(action)] },
+                });
+            }
         });
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
                 if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
-                if (event.action === PAD_ACTIONS.HOLD) {
+                if (event.action === INPUT_ACTIONS.FISHING_STRIKE) {
+                    // While the result panel holds the claim, Ⓐ is the
+                    // dialog bridge's "activate the focused button" — the
+                    // line is in, and there is nothing to strike.
+                    if (this.releaseClaim) return;
                     if (event.type === 'down') this.fishing.press();
                     else this.fishing.release();
-                } else if (event.action === PAD_ACTIONS.LEAVE && event.type === 'down') {
+                } else if (event.action === INPUT_ACTIONS.FISHING_LEAVE && event.type === 'down') {
                     this.fishing.end();
                 }
             });
+        this.claimResultInput();
         // Phase-edge feedback: SFX on bite/land/lose, pad rumble on the bite.
         effect(() => {
             const phase = this.fishing.phase();
@@ -1210,7 +1229,56 @@ export class FishingOverlayComponent {
             if (caught) void this.resolveArt(caught);
         });
         this.destroyRef.onDestroy(() => {
-            for (const action of Object.values(PAD_ACTIONS)) this.gamepad.unregisterAction(action);
+            // A claim nobody releases eats every B press in the app after it.
+            this.releaseClaim?.();
+            for (const action of FISHING_ACTIONS) this.gamepad.unregisterAction(action);
+        });
+    }
+
+    /**
+     * The result panel takes the pad (owner 2026-09-23: "Cast again" could
+     * not be reached from a controller).
+     *
+     * Landed / missed / escaped is a MENU — Cast again and Leave — but this
+     * overlay is mounted inline on the canvas overlay, not in a CDK pane, so
+     * the one bridge from a pad button to DOM focus (`DialogService`) had
+     * nothing to drive: the d-pad walked nothing, and Ⓐ went to
+     * `fishing.press()`, which is a no-op once the line is in. So while the
+     * Cast again button exists this CLAIMS the input, exactly as the
+     * Stadium's results panel does: Cast again takes focus, the d-pad and
+     * the arrow keys rove between the two buttons, Ⓐ / Enter / Space
+     * activate the focused one, and Ⓑ leaves.
+     *
+     * Two things differ from the Stadium, both because this panel appears
+     * in the middle of play on the button that was playing:
+     *
+     * - **The claim is guarded** (`guardConfirm`). Reeling IS holding Ⓐ, the
+     *   pad re-emits "down" for as long as it is held, and the fish lands
+     *   under the thumb — an unguarded claim cast again on the next repeat.
+     *   Ⓐ has to be let go and pressed afresh, and not in the first
+     *   `BALANCE.confirmGraceMs`.
+     * - **The claim follows the BUTTON, not the phase** — the same identity
+     *   rule as the Stadium, so a re-render neither re-takes the claim nor
+     *   steals focus back off Leave.
+     *
+     * While the line is out nothing here is claimed and the pad is exactly
+     * what it was: Ⓐ strikes and reels, Ⓑ leaves.
+     */
+    private claimResultInput(): void {
+        effect(() => {
+            const button = this.castAgainButton()?.nativeElement ?? null;
+            if (button === this.claimedButton) return;
+            this.releaseClaim?.();
+            this.releaseClaim = null;
+            this.claimedButton = button;
+            const panel = this.controlsEl()?.nativeElement;
+            if (!button || !panel) return;
+            this.releaseClaim = this.dialogService.claimInput({
+                element: panel,
+                cancel: () => this.fishing.end(),
+                guardConfirm: true,
+            });
+            button.focus();
         });
     }
 
@@ -1218,12 +1286,13 @@ export class FishingOverlayComponent {
     onKeydown(event: KeyboardEvent): void {
         if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
         if (event.repeat) return;
-        if (event.key === ' ' && event.target instanceof Element &&
-            event.target.closest('button:not(.hold-button)')) return;
-        if (event.key === ' ' || event.key === 'e' || event.key === 'E') {
+        const action = this.bindings.actionFor(event, FISHING_ACTIONS);
+        if (action === INPUT_ACTIONS.FISHING_STRIKE) {
+            // A focused button's own activation keys are the button's.
+            if (this.activatesFocusedButton(event)) return;
             event.preventDefault();
             this.fishing.press();
-        } else if (event.key === 'Escape') {
+        } else if (action === INPUT_ACTIONS.FISHING_LEAVE) {
             event.preventDefault();
             this.fishing.end();
         }
@@ -1232,12 +1301,39 @@ export class FishingOverlayComponent {
     @HostListener('document:keyup', ['$event'])
     onKeyup(event: KeyboardEvent): void {
         if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
-        if (event.key === ' ' && event.target instanceof Element &&
-            event.target.closest('button:not(.hold-button)')) return;
-        if (event.key === ' ' || event.key === 'e' || event.key === 'E') {
-            event.preventDefault();
-            this.fishing.release();
+        if (this.bindings.actionFor(event, FISHING_ACTIONS) !== INPUT_ACTIONS.FISHING_STRIKE) return;
+        if (this.activatesFocusedButton(event)) return;
+        event.preventDefault();
+        this.fishing.release();
+    }
+
+    /** Space/Enter on Leave or Cast again: let the browser click it. */
+    private activatesFocusedButton(event: KeyboardEvent): boolean {
+        return (
+            ConfirmGrace.activates(event.key) &&
+            event.target instanceof Element &&
+            event.target.closest('button:not(.hold-button)') !== null
+        );
+    }
+
+    /**
+     * The controls line, in the glyphs the player's bindings actually have
+     * (`input-bindings.config.ts`) — and a word on touch, where a glyph for a
+     * key nobody has would be a lie. The result panel's confirm is the dialog
+     * bridge's (Ⓐ / Enter), which is not remappable.
+     */
+    protected hint(): string {
+        const leave =
+            this.inputDevice.binding(INPUT_ACTIONS.FISHING_LEAVE) || this.t('story.fishing.ui.leave');
+        if (this.isResult()) {
+            const again =
+                this.inputDevice.shortcut(['enter'], [LibGamepadButton.A]) ||
+                this.t('story.fishing.ui.castAgain');
+            return this.t('story.fishing.ui.resultHint', { again, leave });
         }
+        const strike =
+            this.inputDevice.binding(INPUT_ACTIONS.FISHING_STRIKE) || this.t('story.fishing.ui.strike');
+        return this.t('story.fishing.ui.hint', { strike, leave });
     }
 
     protected onHoldStart(event: PointerEvent): void {
