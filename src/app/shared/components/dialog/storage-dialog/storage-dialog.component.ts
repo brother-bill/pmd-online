@@ -1077,7 +1077,10 @@ export class StorageDialogComponent {
                 ? `Stored ${qty} ${this.itemName(cell.itemId)}.`
                 : 'Kangaskhan: “The vault is full, dear! Rank up for more room.”',
         );
-        if (moved) this.sync.markDirty();
+        if (moved) {
+            this.sync.markDirty();
+            await this.deliverOwed();
+        }
         this.closePanel();
         await this.refresh();
     }
@@ -1119,9 +1122,34 @@ export class StorageDialogComponent {
             moved = await take();
         }
         this.notice.set(moved ? success : 'Kangaskhan: “Your bag has no free slot for that, dear!”');
-        if (moved) this.sync.markDirty();
+        if (moved) {
+            this.sync.markDirty();
+            await this.deliverOwed();
+        }
         this.closePanel();
         await this.refresh();
+    }
+
+    /**
+     * A move just freed a bag slot (deposit) or vault room (withdraw), which
+     * is exactly what an OWED grant has been waiting for — a catch Whiscash
+     * is holding, loot a full bag could not take home. Deliver it here,
+     * silently placed but not silently announced, so making room at this
+     * counter is enough and the player does not have to walk back to the
+     * pond or the hub for it to arrive (owner, 2026-09-23).
+     */
+    private async deliverOwed(): Promise<void> {
+        try {
+            const delivered = await this.grants.drain();
+            if (delivered.length === 0) return;
+            const items = delivered
+                .map(d => (d.qty > 1 ? `${this.itemName(d.itemId)} ×${d.qty}` : this.itemName(d.itemId)))
+                .join(', ');
+            this.notice.set(`${this.notice()} ${this.t('story.grant.arrived', { items })}`.trim());
+            this.sync.markDirty();
+        } catch (error) {
+            console.error('[Storage] delivering owed items failed', error);
+        }
     }
 
     private itemName(itemId: string): string {

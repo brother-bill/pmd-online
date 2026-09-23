@@ -22,6 +22,14 @@ import {
  */
 export type GrantResult = 'bag' | 'storage' | 'declined' | 'pending' | 'already-granted';
 
+/** One owed item a drain just placed, and where — for a "it arrived" line. */
+export interface DeliveredGrant {
+    id: string;
+    itemId: string;
+    qty: number;
+    destination: 'bag' | 'storage';
+}
+
 export interface GrantRequest {
     /**
      * Deterministic, minted from the event that owes the item:
@@ -123,18 +131,26 @@ export class ItemGrantService {
      * reaches it ALL AT ONCE — a cleared expedition can owe a dozen items,
      * and one panel per item (each freed slot swallowed by the next) would
      * be a worse chore than the bin this replaced.
+     *
+     * Resolves to what the SILENT pass placed, so a caller that runs it
+     * after the player freed a slot (the storage counter) can say what just
+     * arrived rather than letting an item appear in the bag unannounced.
      */
-    async drain(opts: { interactive?: boolean } = {}): Promise<void> {
+    async drain(opts: { interactive?: boolean } = {}): Promise<DeliveredGrant[]> {
+        const delivered: DeliveredGrant[] = [];
         for (const owed of await this.store.queued()) {
-            await this.grant({
+            const placed = await this.grant({
                 id: owed.id,
                 itemId: owed.itemId,
                 qty: owed.qty,
                 source: owed.source,
             });
+            if (placed === 'bag' || placed === 'storage') {
+                delivered.push({ id: owed.id, itemId: owed.itemId, qty: owed.qty, destination: placed });
+            }
         }
-        if (!opts.interactive) return;
-        await this.resolveHomeless();
+        if (opts.interactive) await this.resolveHomeless();
+        return delivered;
     }
 
     /**
@@ -192,6 +208,26 @@ export class ItemGrantService {
     /** How many grants are still owed (test hook / debug overlay). */
     async owedCount(): Promise<number> {
         return (await this.store.queued()).length;
+    }
+
+    /** How a grant id was settled, or null while it is owed (or unknown). */
+    async outcomeOf(id: string): Promise<GrantResult | null> {
+        const row = await this.store.get(id);
+        return row?.status === 'settled' ? (row.outcome ?? null) : null;
+    }
+
+    /**
+     * Everything still owed, oldest first — what a station shows as "held
+     * for you" (the pond's Whiscash notice) so an owed item is never just
+     * absent from the bag with nothing saying where it went.
+     */
+    async owed(): Promise<{ id: string; itemId: string; qty: number; source?: string }[]> {
+        return (await this.store.queued()).map(row => ({
+            id: row.id,
+            itemId: row.itemId,
+            qty: row.qty,
+            ...(row.source ? { source: row.source } : {}),
+        }));
     }
 
     private async run(request: GrantRequest): Promise<GrantResult> {

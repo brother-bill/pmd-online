@@ -1,27 +1,37 @@
 import type { SaveService } from '../save/save.service';
+import { rowSlotsUsed, rowsFit, type SlotRow } from '../../../shared/lib/items/item-stacking';
 
 /**
  * Where incoming items could land, read once so the service and the
  * make-room dialog answer "does it fit?" the same way.
  *
  * The two caps are counted in different units, which is the whole reason
- * this is a struct and not a boolean: the BAG is capped in distinct stacks
- * (doc 04 `bagSlots`), so an item the player already carries always fits no
- * matter the quantity, while STORAGE is capped in total item count
+ * this is a struct and not a boolean: the BAG is capped in SLOTS (doc 04
+ * `bagSlots`, laid out by `item-stacking.ts` — a 99-stack is full, a second
+ * scarf is a second slot), while STORAGE is capped in total item count
  * (`storageCap`), so every unit has to fit.
  *
- * `bagItemIds` rather than a stack COUNT because a whole haul is planned at
- * once (`planGrants`): two of the same berry take one slot between them, and
- * a count could not know that.
+ * The bag ROWS rather than a slot count because a whole haul is planned at
+ * once (`planGrants`): two of the same berry share a partial stack, and a
+ * count could not know that. And rows rather than distinct ids because the
+ * planner has to answer exactly as `addToBag` does — when it counted ids, a
+ * bag with fewer rows than slots was planned as roomy, `addToBag` refused,
+ * and the grant went owed with the storeroom standing empty (fishing,
+ * 2026-09-23).
  */
 export interface GrantSpace {
-    /** Every distinct stack in the bag right now. */
-    bagItemIds: string[];
-    /** The rank tier's stack cap. */
+    /** Every bag row right now; slots are derived (`rowSlotsUsed`). */
+    bag: readonly SlotRow[];
+    /** The rank tier's slot cap. */
     bagCap: number;
     /** Usable storage in use (the locked over-cap bin does NOT count). */
     storageUsed: number;
     storageCap: number;
+}
+
+/** Bag slots in use — what the make-room panel's counter shows. */
+export function bagSlotsUsed(space: GrantSpace): number {
+    return rowSlotsUsed(space.bag);
 }
 
 /** Read the current bag/storage headroom. */
@@ -32,7 +42,7 @@ export async function readGrantSpace(save: SaveService): Promise<GrantSpace> {
         save.getStorageUsage(),
     ]);
     return {
-        bagItemIds: bag.map(entry => entry.itemId),
+        bag,
         bagCap,
         storageUsed: usage.used,
         storageCap: usage.cap,
@@ -53,7 +63,7 @@ export function grantDestination(
     itemId: string,
     qty: number,
 ): 'bag' | 'storage' | null {
-    if (space.bagItemIds.includes(itemId) || space.bagItemIds.length < space.bagCap) return 'bag';
+    if (rowsFit(space.bag, itemId, qty, space.bagCap)) return 'bag';
     if (space.storageUsed + qty <= space.storageCap) return 'storage';
     return null;
 }
@@ -66,9 +76,13 @@ export function afterPlacing(
     destination: 'bag' | 'storage',
 ): GrantSpace {
     if (destination === 'bag') {
-        return space.bagItemIds.includes(itemId)
-            ? space
-            : { ...space, bagItemIds: [...space.bagItemIds, itemId] };
+        const held = space.bag.some(row => row.itemId === itemId);
+        return {
+            ...space,
+            bag: held
+                ? space.bag.map(row => (row.itemId === itemId ? { ...row, qty: row.qty + qty } : row))
+                : [...space.bag, { itemId, qty }],
+        };
     }
     return { ...space, storageUsed: space.storageUsed + qty };
 }

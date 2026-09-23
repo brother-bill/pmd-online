@@ -46,11 +46,7 @@ import {
     rollGender,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
-import {
-    slotsUsed,
-    splitIntoStacks,
-    stackCapFor,
-} from '../../../shared/lib/items/item-stacking';
+import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
@@ -1314,38 +1310,10 @@ export class SaveService {
         return rankForRp(profile.rankPoints).bagSlots;
     }
 
-    /**
-     * Bag slots the saved rows occupy (doc 30 §1.4). NOT `bag.length` any
-     * more: 120 Oran Berries are two slots, three Power Bands are three, and
-     * a sticky pile never shares a slot with its clean twin.
-     */
-    private bagSlotsUsed(bag: readonly BagRow[]): number {
-        return bag.reduce(
-            (sum, row) => sum + slotsUsed(splitIntoStacks(row.itemId, row.qty, row.stickyQty)),
-            0,
-        );
-    }
-
     /** Whether one more of this item fits under the rank's slot cap. */
     async canAddToBag(itemId: string): Promise<boolean> {
         const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-        return this.bagFits(bag, itemId, 1, cap);
-    }
-
-    /**
-     * Whether `qty` more of an item fits: a partial CLEAN stack absorbs some
-     * for free, and whatever is left needs new slots under the cap. Sticky
-     * copies are excluded from the topping-up — a purchase does not merge
-     * into a pile you can't spend.
-     */
-    private bagFits(bag: readonly BagRow[], itemId: string, qty: number, cap: number): boolean {
-        const row = bag.find(e => e.itemId === itemId);
-        const clean = row ? Math.max(0, row.qty - row.stickyQty) : 0;
-        const stackCap = stackCapFor(itemId);
-        const roomInPartial = clean % stackCap === 0 ? 0 : stackCap - (clean % stackCap);
-        const needsNew = Math.max(0, qty - roomInPartial);
-        const newSlots = Math.ceil(needsNew / stackCap);
-        return this.bagSlotsUsed(bag) + newSlots <= cap;
+        return rowsFit(bag, itemId, 1, cap);
     }
 
     /**
@@ -1359,7 +1327,7 @@ export class SaveService {
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
         if (opts.enforceCap) {
             const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-            if (!this.bagFits(bag, itemId, qty, cap)) return false;
+            if (!rowsFit(bag, itemId, qty, cap)) return false;
         }
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();

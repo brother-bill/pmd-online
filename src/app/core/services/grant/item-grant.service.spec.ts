@@ -137,6 +137,18 @@ describe('ItemGrantService — a grant that fits', () => {
         expect(await h.save.getStorageUsage()).toMatchObject({ locked: 0 });
     });
 
+    it('counts SLOTS, not rows — a bag with fewer rows than slots is still full', async () => {
+        // 150 Oran Berries are two slots in one row: the rows are one short
+        // of the cap, the slots are at it. The planner used to count rows,
+        // pick the bag, have addToBag refuse, and leave the grant owed with
+        // the storeroom empty (fishing, 2026-09-23).
+        const h = setup({ bag: [...fill(TIER1.bagSlots - 2, 'filler'), { itemId: 'oran_berry', qty: 150 }] });
+
+        await expect(h.grants.grant({ id: 'g', itemId: 'reviver_seed' })).resolves.toBe('storage');
+        // The partial 51-stack takes 48 more for free; the 49th needs a slot.
+        await expect(h.grants.grant({ id: 'g2', itemId: 'oran_berry', qty: 49 })).resolves.toBe('storage');
+    });
+
     it('tops up a stack the player already carries even with every slot taken', async () => {
         const h = setup({ bag: [...fill(TIER1.bagSlots - 1, 'filler'), { itemId: 'oran_berry', qty: 3 }] });
 
