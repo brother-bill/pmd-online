@@ -3667,7 +3667,8 @@
                 "shop": "Kecleon is selling you a",
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
-                "fishing": "You reeled in a"
+                "fishing": "You reeled in a",
+                "restaurant": "Spinda hands you a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -4533,6 +4534,106 @@
                     "stadiumRave": "Stadium Rave",
                     "unknown": "a song"
                 }
+            },
+            "hud": {
+                "label": "Café service",
+                "orders": "Open orders",
+                "ticketLabel": "Table {{table}}: {{dish}}, {{seconds}} seconds of patience left, {{mood}}.",
+                "table": "Table {{table}}",
+                "critic": "Critic",
+                "step": {
+                    "raw": "{{item}}",
+                    "chopped": "Chopped {{item}}",
+                    "pot": "Boil in a pot",
+                    "pan": "Fry in a pan",
+                    "press": "Press into a bottle"
+                },
+                "patience": {
+                    "0": "content",
+                    "1": "impatient",
+                    "2": "cross"
+                },
+                "noOrders": "No orders yet — wait for a wave.",
+                "clockLabel": "{{seconds}} seconds left in the service",
+                "getReady": "Get ready…",
+                "lastOrders": "Last orders!",
+                "oneMinute": "One minute left.",
+                "score": "Score",
+                "takings": "Takings",
+                "tips": "Tips",
+                "combo": "Combo",
+                "chefs": "Chefs",
+                "you": "You",
+                "host": "Host",
+                "parked": "Away",
+                "emptyHands": "Empty hands",
+                "held": {
+                    "dirty": "Dirty plates ×{{count}}",
+                    "burnt": "Something burnt",
+                    "plate": "Plate ({{count}} on it)",
+                    "pot": "Pot ({{count}} in it)",
+                    "pan": "Pan ({{count}} in it)",
+                    "bottle": "A finished drink",
+                    "mix": "A cooked dish",
+                    "mop": "The mop"
+                }
+            },
+            "results": {
+                "title": "Service over — {{layout}}",
+                "runComplete": "Ten days survived!",
+                "dayLost": "Day {{day}} lost",
+                "stars": "{{stars}} of 3 stars",
+                "ledger": "Served {{served}} · lost {{lost}} of {{limit}} allowed",
+                "dishesCaption": "Dishes served",
+                "served": "Served",
+                "lost": "Lost",
+                "burnt": "Burnt",
+                "bestCombo": "Best combo",
+                "tips": "Tips",
+                "takings": "Takings",
+                "alreadyPaid": "This day was already paid.",
+                "banked": "{{share}} Poké banked for the end of the run.",
+                "paid": "You earned {{money}} Poké.",
+                "capped": "{{capped}} Poké went to Spinda's daily limit — half pay above it.",
+                "split": "Takings split between {{chefs}} chefs, with a party bonus.",
+                "bank": "Your bank this run: {{bank}} Poké.",
+                "runPaid": "The run pays {{money}} Poké ({{banked}} banked × {{mult}}).",
+                "stale": "Your bank from an earlier run paid {{money}} Poké.",
+                "starItem": "Three stars! Spinda hands you a {{item}}.",
+                "levelUp": "The café reached level {{level}}!",
+                "newBest": "A new best day on this layout!",
+                "newBestRun": "A new best run!",
+                "continue": "Continue",
+                "waitHost": "Close",
+                "plan": "Plan day {{day}}",
+                "saveLeave": "Save & leave",
+                "leave": "Leave the café"
+            },
+            "tutorial": {
+                "hud": "Spinda's first shift: take the order at a waving table, cook it, plate it, serve it — then bus and wash the plate.",
+                "resultsTitle": "Your first shift",
+                "done": "Thanks, Spinda!",
+                "pitch": {
+                    "0": "Oh! A new face — and just in time. The lunch crowd is on its way and I'm all thumbs today.",
+                    "1": "One minute, two dishes: Apple Slices and a Sitrus Sizzle. Take the order, fetch from the crates, chop at the board, plate it, serve it.",
+                    "2": "And when they're done, bring the plate back and wash it — no clean plates, no service!"
+                },
+                "title": "Help Spinda?",
+                "body": "A one-minute solo shift on the Diner. Nobody walks out on a first shift.",
+                "yes": "Let's cook",
+                "no": "Not now",
+                "thanks": "Wonderful! The kitchen's yours whenever you like — bring friends, too."
+            },
+            "spinda": {
+                "title": "Spinda's Café",
+                "level": "Café level {{level}} ({{stars}} stars earned).",
+                "nextLevel": "{{stars}} more stars to level {{level}}.",
+                "topLevel": "The café is at its top level!",
+                "best": "Best day on the {{layout}}: {{score}} takings, {{stars}}★.",
+                "bestRun": "Best run: {{days}} days, {{takings}} takings.",
+                "noRecords": "No records yet — cook a service at the chef's table!",
+                "ok": "Thanks",
+                "close": "Close"
             }
         }
     },

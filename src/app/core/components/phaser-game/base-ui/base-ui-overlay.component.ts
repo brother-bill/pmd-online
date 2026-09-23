@@ -11,6 +11,7 @@ import { DungeonHudOverlayComponent } from '../../../../shared/components/overla
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
 import { FishingOverlayComponent } from '../../../../shared/components/overlays/fishing/fishing-overlay.component';
 import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
+import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
@@ -30,6 +31,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         HubMenuComponent,
         FishingOverlayComponent,
         RhythmOverlayComponent,
+        RestaurantHudComponent,
         DebugMenuComponent,
         HomeEditorComponent,
         WorldMapOverlayComponent,
