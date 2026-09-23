@@ -10,9 +10,13 @@ import {
     ConfirmDialogComponent,
     type ConfirmData,
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
+import { PMD_SCROLL_REGION_ATTR } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+import { InputBindingsService } from '../input/input-bindings.service';
 
 /**
  * A panel that owns the pad while it is showing — an anchored row menu lifted
@@ -133,7 +137,12 @@ const PAD_ACTIONS = {
     RIGHT: 'pmdDialogRight',
     CONFIRM: 'pmdDialogConfirm',
     CANCEL: 'pmdDialogCancel',
+    PAGE_UP: 'pmdDialogPageUp',
+    PAGE_DOWN: 'pmdDialogPageDown',
 } as const;
+
+/** How far one scroll press travels — see `BALANCE.dialogScrollLineFraction`. */
+type ScrollStep = 'line' | 'page';
 
 /**
  * App dialog layer over CDK Dialog. Beyond panel styling it owns two
@@ -163,6 +172,7 @@ export class DialogService {
     private readonly gamepad = inject(LibGamepadService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly documentRef = inject(DOCUMENT);
+    private readonly bindings = inject(InputBindingsService);
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
@@ -223,16 +233,32 @@ export class DialogService {
         this.gamepad.registerAction(PAD_ACTIONS.CANCEL, {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
+        // The triggers page a scroll region — the same binding a cursor list
+        // and the icon grid page on, so "LT/RT is a page" means one thing
+        // across the game. They never both act: a windowed list is not a
+        // scroller (`scroll="none"`), so `scrollPage` finds nothing to move.
+        this.gamepad.registerAction(PAD_ACTIONS.PAGE_UP, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
+        });
+        this.gamepad.registerAction(PAD_ACTIONS.PAGE_DOWN, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
+        });
         this.gamepad.buttonEvents().subscribe(event => {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving()) return;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
-                    if (!this.forwardToArrowOwner('ArrowUp')) this.moveFocus(-1);
+                    if (!this.forwardToArrowOwner('ArrowUp')) this.stepVertical(-1);
                     break;
                 case PAD_ACTIONS.DOWN:
-                    if (!this.forwardToArrowOwner('ArrowDown')) this.moveFocus(1);
+                    if (!this.forwardToArrowOwner('ArrowDown')) this.stepVertical(1);
+                    break;
+                case PAD_ACTIONS.PAGE_UP:
+                    this.scrollPage(-1);
+                    break;
+                case PAD_ACTIONS.PAGE_DOWN:
+                    this.scrollPage(1);
                     break;
                 // Left/right: on a focused slider they CHANGE THE VALUE
                 // (volume bars were untouchable from a controller);
@@ -258,8 +284,12 @@ export class DialogService {
                     // events focus the on-screen A button itself, so focus
                     // NEVER lands in the pane on its own). A single-control
                     // dialog (story text box) is unambiguous — activate it;
-                    // multi-control dialogs get focus walked as before.
-                    const items = this.focusablesIn(this.topPane());
+                    // multi-control dialogs get focus walked as before. A
+                    // scroll region is not a control: a story box whose text
+                    // overflows still has exactly one thing A can mean.
+                    const items = this.focusablesIn(this.topPane()).filter(
+                        el => !this.isScrollRegion(el),
+                    );
                     if (items.length === 1) {
                         items[0].focus();
                         items[0].click();
@@ -520,24 +550,141 @@ export class DialogService {
         );
     }
 
-    /** Roving focus across the top dialog's controls, wrapping at the ends. */
-    private moveFocus(direction: 1 | -1): void {
-        const pane = this.topPane();
-        if (!pane) return;
-        const items = this.focusablesIn(pane);
-        if (items.length === 0) return;
+    /**
+     * Roving focus across the top dialog's controls, wrapping at the ends.
+     * False when the pane holds nothing focusable at all — the caller's cue
+     * to scroll instead (`stepVertical`).
+     */
+    private moveFocus(direction: 1 | -1): boolean {
+        const next = this.walkTarget(direction);
+        if (!next) return false;
         const active = this.documentRef.activeElement as HTMLElement | null;
-        const index = active ? items.indexOf(active) : -1;
-        const next =
-            index < 0
-                ? items[direction === 1 ? 0 : items.length - 1]
-                : items[(index + direction + items.length) % items.length];
         if (next !== active) {
             // Same navigate blip the game menus play — dialog roving nav
             // was silent, which read as "did my keypress even land?"
             this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
         }
         next.focus();
+        return true;
+    }
+
+    /** Where `moveFocus` would land, without moving — null when nowhere. */
+    private walkTarget(direction: 1 | -1): HTMLElement | null {
+        const items = this.focusablesIn(this.topPane());
+        if (items.length === 0) return null;
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        const index = active ? items.indexOf(active) : -1;
+        return index < 0
+            ? items[direction === 1 ? 0 : items.length - 1]
+            : items[(index + direction + items.length) % items.length];
+    }
+
+    // ─── Scroll regions (`appPmdDialogScroll`, WCAG 2.1.1) ───
+    //
+    // A dialog whose every control is disabled — the pond's Rods & Prizes
+    // with no tickets — used to be unscrollable without a mouse: the walk
+    // had nothing to land on between the tab strip and Leave, and focus is
+    // the only thing that ever scrolled a dialog for the keyboard or the
+    // pad. The frame now makes an overflowing scroller a stop of its own,
+    // and these are what a press does there.
+
+    /**
+     * Up/Down, for the d-pad and the arrow keys alike.
+     *
+     * On a focused scroll region: scroll it a line, until either it cannot
+     * go further that way or the next stop in the walk is a control INSIDE it
+     * that is already on screen — then walk as usual. The second clause is
+     * what keeps a long list of buttons exactly as fast to walk as it was: its
+     * first row is in view, so the region costs one press, not a scroll to
+     * the bottom before the rows can be reached. Up never lands inside (the
+     * region's contents come after it), so Up scrolls to the top and then
+     * leaves for the header.
+     *
+     * Anywhere else it is the walk, and a walk with no stop at all scrolls
+     * whatever the pane can scroll.
+     */
+    private stepVertical(direction: 1 | -1): void {
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        if (active && this.isScrollRegion(active) && this.topPane()?.contains(active)) {
+            const next = this.walkTarget(direction);
+            const nextOnScreen =
+                !!next && next !== active && active.contains(next) && this.inView(next, active);
+            if (!nextOnScreen && this.scrollBy(active, direction, 'line')) return;
+        }
+        if (!this.moveFocus(direction)) {
+            const target = this.scrollTarget();
+            if (target) this.scrollBy(target, direction, 'line');
+        }
+    }
+
+    /**
+     * PageUp/PageDown and the triggers: a page of whatever the focus is
+     * scrolling in. True when something moved, so the keyboard path knows
+     * whether the key was spent — a cursor list's own PageDown must still
+     * reach it when there is no scroller here to page.
+     */
+    private scrollPage(direction: 1 | -1): boolean {
+        const target = this.scrollTarget();
+        return !!target && this.scrollBy(target, direction, 'page');
+    }
+
+    /**
+     * The scroller a press means: the nearest one at or above focus inside
+     * the pane, or — focus outside the pane, or on chrome that scrolls
+     * nothing (a footer button) — the pane's own scroll region.
+     */
+    private scrollTarget(): HTMLElement | null {
+        const pane = this.topPane();
+        if (!pane) return null;
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        if (active && pane.contains(active)) {
+            for (let el: HTMLElement | null = active; el && el !== pane; el = el.parentElement) {
+                if (this.scrolls(el)) return el;
+            }
+        }
+        const regions = pane.querySelectorAll<HTMLElement>(`[${PMD_SCROLL_REGION_ATTR}]`);
+        return Array.from(regions).find(el => this.scrolls(el)) ?? null;
+    }
+
+    /**
+     * Does this element scroll vertically, with somewhere to go? A declared
+     * region is taken at its word; anything else has to say so in its
+     * computed overflow, so a clipped `overflow: hidden` box (a cursor list's
+     * window) is never scrolled behind its owner's back.
+     */
+    private scrolls(el: HTMLElement): boolean {
+        if (el.scrollHeight - el.clientHeight <= 1) return false;
+        if (this.isScrollRegion(el)) return true;
+        const overflowY = getComputedStyle(el).overflowY;
+        return overflowY === 'auto' || overflowY === 'scroll';
+    }
+
+    /**
+     * Scroll one step, clamped to the ends. False when already at the end in
+     * that direction, so the caller can do the next thing instead.
+     */
+    private scrollBy(el: HTMLElement, direction: 1 | -1, step: ScrollStep): boolean {
+        const max = el.scrollHeight - el.clientHeight;
+        const fraction =
+            step === 'page'
+                ? BALANCE.dialogScrollPageFraction
+                : BALANCE.dialogScrollLineFraction;
+        const from = el.scrollTop;
+        const to = Math.max(0, Math.min(max, from + direction * Math.max(1, el.clientHeight * fraction)));
+        if (Math.abs(to - from) < 0.5) return false;
+        el.scrollTop = to;
+        return true;
+    }
+
+    /** Is `el` wholly inside `box`'s visible area? */
+    private inView(el: HTMLElement, box: HTMLElement): boolean {
+        const inner = el.getBoundingClientRect();
+        const outer = box.getBoundingClientRect();
+        return inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+    }
+
+    private isScrollRegion(el: Element): boolean {
+        return el.hasAttribute(PMD_SCROLL_REGION_ATTR);
     }
 
     /**
@@ -653,6 +800,7 @@ export class DialogService {
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (!this.driving()) return;
         if (this.refusesConfirmKey(event)) return;
+        if (this.pageKey(event)) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
             event.preventDefault();
             event.stopPropagation();
@@ -687,6 +835,27 @@ export class DialogService {
         }
         event.preventDefault();
         event.stopPropagation();
-        this.moveFocus(forward ? 1 : -1);
+        if (key === 'ArrowUp' || key === 'ArrowDown') this.stepVertical(forward ? 1 : -1);
+        else this.moveFocus(forward ? 1 : -1);
     };
+
+    /**
+     * PageUp/PageDown (the `DIALOG_PAGE_*` keys) on a scroll region. Only the
+     * default action is cancelled, and only when a page was actually turned:
+     * a cursor list or grid that pages itself on the same keys sees the event
+     * exactly as before, because there is no scroller for this to move there.
+     * A text field keeps its keys.
+     */
+    private pageKey(event: KeyboardEvent): boolean {
+        const action = this.bindings.actionFor(event, [
+            INPUT_ACTIONS.DIALOG_PAGE_PREV,
+            INPUT_ACTIONS.DIALOG_PAGE_NEXT,
+        ]);
+        if (!action) return false;
+        if (acceptsTypedText(event.target as HTMLElement | null)) return false;
+        const direction = action === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1;
+        if (!this.scrollPage(direction)) return false;
+        event.preventDefault();
+        return true;
+    }
 }

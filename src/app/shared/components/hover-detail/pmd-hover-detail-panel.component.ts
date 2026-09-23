@@ -23,8 +23,8 @@ export interface PmdHoverDetail {
 }
 
 /**
- * The floating detail card `PmdHoverDetailDirective` anchors UNDER the row a
- * grid cell is in (`hover-detail-placement.ts` owns where exactly). Created
+ * The floating detail card `PmdHoverDetailDirective` anchors directly under
+ * the hovered grid cell (`hover-detail-placement.ts` owns where exactly). Created
  * imperatively by the directive and lifted into a CDK overlay pane — it is
  * never written into a consumer's template.
  *
@@ -98,7 +98,12 @@ export interface PmdHoverDetail {
                 width: 20em;
                 max-width: min(20em, 92dvw);
                 padding: 0.5em 0.7em;
-                background: var(--hud-panel-bg, rgba(12, 18, 38, 0.98));
+                /* OPAQUE, and not the HUD's translucent panel colour: the
+                   card lies over the row under the hovered cell, and a
+                   translucent one lets those cells show through it, which
+                   reads as the card painting UNDER the grid (owner,
+                   2026-09-23). */
+                background: rgb(12, 18, 38);
                 border: 1px solid var(--pmd-gold, #d4af37);
                 border-radius: 0.3em;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);

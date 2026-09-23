@@ -1543,6 +1543,19 @@ export const BALANCE = {
      */
     confirmGraceMs: 250,
     /**
+     * How far one d-pad/arrow press scrolls a dialog's scroll region
+     * (`appPmdDialogScroll`, `DialogService`), and how far one PageUp/PageDown
+     * or trigger press does — both as a FRACTION of the region's visible
+     * height, not in px. A dialog pane is zoomed (`--ui-magnification`), so
+     * a px step would scroll a different share of the text at every
+     * viewport; a fraction is the same reading distance everywhere.
+     *
+     * A line is ~two rows of dialog text at 1080p. A page keeps the last
+     * tenth of the old view on screen, so the reader never loses their place.
+     */
+    dialogScrollLineFraction: 0.15,
+    dialogScrollPageFraction: 0.9,
+    /**
      * How long a fine pointer must rest on a cell before the hover detail
      * pops out (`appPmdHoverDetail`). Only the FIRST cell pays it — moving
      * on while the popout is up re-anchors immediately, so sweeping a row
