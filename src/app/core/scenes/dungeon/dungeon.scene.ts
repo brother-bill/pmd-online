@@ -901,16 +901,22 @@ export class DungeonScene extends BaseScene {
                     : {}),
             }),
         );
+        // The head offset is a WHOLE world px: the bubble snaps to the pixel
+        // the renderer floors the sprite to (speech-bubble.ts (4)), and
+        // floor(y - 13.2) only tracks floor(y) if the 13.2 is whole — a
+        // fractional offset re-opens the one-pixel wobble on a vertical glide.
+        const headOffset = (sprite: { displayHeight: number }): number =>
+            Math.round(sprite.displayHeight * 0.55);
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
             if (key === 'self') {
                 const s = this.player?.sprite;
-                return s ? { x: s.x, y: s.y - s.displayHeight * 0.55 } : null;
+                return s ? { x: s.x, y: s.y - headOffset(s) } : null;
             }
             const ghost = this.ghostSprites.get(key);
             return ghost
                 ? {
                       x: ghost.sprite.x,
-                      y: ghost.sprite.y - ghost.sprite.displayHeight * 0.55,
+                      y: ghost.sprite.y - headOffset(ghost.sprite),
                   }
                 : null;
         };
