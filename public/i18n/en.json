@@ -2775,7 +2775,6 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "controls": "{{move}} choose · {{confirm}} picks or places · {{rotate}} turns · {{pane}} switches pane · {{undo}} undoes · {{back}} is done",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -2793,6 +2792,18 @@
                     "slots-full": "The house is as full as this tier allows.",
                     "blocks-door": "This would block the door.",
                     "not-your-ground": "That is not your ground — the camp is under it."
+                },
+                "room-shown": "Now decorating: {{item}}.",
+                "legend": {
+                    "label": "Controls",
+                    "move": "Move",
+                    "choose": "Choose",
+                    "take": "Take",
+                    "apply": "Apply",
+                    "room": "Next room",
+                    "back": "Back",
+                    "put-back": "Put back",
+                    "close": "Close"
                 }
             },
             "deed": {
