@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getFurnitureDef } from '../../../../config/furniture-registry';
 import { getItemDef } from '../../../../config/item-registry';
+import { accessoryKey, milestoneKey, questKey } from './restaurant-summary.model';
 import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-summary.model';
 
 /**
@@ -62,7 +63,7 @@ import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-s
                         <ul>
                             @for (q of d.quests; track q.id) {
                                 <li>
-                                    {{ t('story.restaurant.quest.' + q.id, q.params) }}
+                                    {{ t(questKey(q.id), q.params) }}
                                     <span class="note">{{
                                         t(q.claimed ? 'story.restaurant.quest.claimed' : 'story.restaurant.summary.claimAtBoard')
                                     }}</span>
@@ -78,7 +79,7 @@ import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-s
                         <ul>
                             @for (m of d.milestones; track m.id) {
                                 <li>
-                                    <span class="gold">{{ t('story.restaurant.reward.' + m.id) }}</span>
+                                    <span class="gold">{{ t(milestoneKey(m.id)) }}</span>
                                     @if (rewardLine(m); as line) {
                                         <span class="note">{{ line }}</span>
                                     }
@@ -199,6 +200,9 @@ export class RestaurantSummaryComponent {
     protected readonly d = inject<RestaurantSummaryData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
 
+    protected readonly questKey = questKey;
+    protected readonly milestoneKey = milestoneKey;
+
     protected readonly title = computed(() => {
         switch (this.d.status) {
             case 'complete':
@@ -246,7 +250,7 @@ export class RestaurantSummaryComponent {
                 const name = def ? this.t(def.nameKey) : (getItemDef(f.itemId)?.name ?? f.itemId);
                 return f.qty > 1 ? `${name} ×${f.qty}` : name;
             }),
-            ...m.accessories.map(id => this.t('story.restaurant.reward.accessory.' + id)),
+            ...m.accessories.map(id => this.t(accessoryKey(id))),
         ];
         return names.length > 0 ? this.t('story.restaurant.reward.gives', { items: names.join(', ') }) : '';
     }
