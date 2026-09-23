@@ -25,6 +25,23 @@
 export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
 
 /**
+ * The film's cache-busting version. The path above never changes, and the
+ * CDN caches the mp4 at the edge with a day's max-age — so a REPLACED film
+ * kept playing the old cut after the upload (2026-09-23: the second cut
+ * sat behind a HIT of the first for hours) until someone purged the zone
+ * by hand. The query string is part of Cloudflare's cache key, so bumping
+ * this string is the purge: every client asks for a URL the edge has never
+ * seen. Bump it whenever a new cut is uploaded; it is a date, not a hash,
+ * because the film is not a build artifact and nothing here can hash it.
+ */
+export const TITLE_INTRO_VIDEO_VERSION = '2026-09-23';
+
+/** The film's path with its version, the string the element is pointed at. */
+export function titleIntroVideoPath(): string {
+    return `${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`;
+}
+
+/**
  * The Phaser texture key for the main-menu painting.
  *
  * One key, loaded ONCE by the preloader, used by both the title screen and
