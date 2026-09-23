@@ -1541,6 +1541,16 @@
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu"
+            },
+            "restaurant": {
+                "name": "Spinda's Café",
+                "hint": "A café! Right here in town! Juice, stew, the works — as soon as the town remembers where I left the kettle. Somebody clear the woods and come back hungry! —Spinda",
+                "open": "Spinda has the stoves lit and the kettle singing up on the Guild Grounds. Four can share the kitchen.",
+                "closed": "The café's door is shut. Through the window, Spinda is spinning in slow circles, trying to remember where the pans go.",
+                "soon": "Spinda is still working out what to charge for a second stove. Records and upgrades come with a later expedition — for now, the chef's table is all yours.",
+                "notice": "NOTICE: Spinda's Café is open on the Guild Grounds! Cook with friends, feed the town, get paid in Poké. —Spinda",
+                "special": "Today: {{dish}}",
+                "busy": "Busy — {{count}} inside"
             }
         },
         "daily": {
@@ -3329,7 +3339,8 @@
                 "north": "Guild Grounds",
                 "south": "The Landing",
                 "club": "The Stadium",
-                "floor": "B{{floor}}F"
+                "floor": "B{{floor}}F",
+                "restaurant": "Spinda's Café"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -4263,6 +4274,16 @@
                 "diner": "Diner",
                 "split": "Split Kitchen",
                 "terrace": "Terrace"
+            },
+            "room": {
+                "chefTable": "Chef's table",
+                "spinda": "Spinda",
+                "start": {
+                    "title": "Open the kitchen?",
+                    "body": "A four-minute solo service on the {{layout}}. Customers start arriving as soon as the lights come up.",
+                    "yes": "Open",
+                    "no": "Not yet"
+                }
             }
         }
     },

@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 279,
+ "nextobjectid": 281,
  "tilesets": [],
  "properties": [
   {
@@ -2054,6 +2054,24 @@
      "name": "stadium-door",
      "x": 76.0,
      "y": 572.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 279,
+     "name": "restaurant",
+     "x": 800.0,
+     "y": 122.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 280,
+     "name": "restaurant-door",
+     "x": 800.0,
+     "y": 180.0,
      "point": true,
      "rotation": 0,
      "visible": true

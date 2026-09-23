@@ -70,6 +70,12 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
         requires: { beats: ['square.post'] },
         once: true,
     },
+    {
+        id: 'restaurant-open',
+        keyBase: 'story.square.restaurant',
+        requires: { beats: ['square.restaurant'] },
+        once: true,
+    },
 ];
 
 /**
