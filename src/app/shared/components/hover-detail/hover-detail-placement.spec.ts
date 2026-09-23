@@ -3,7 +3,6 @@ import {
     HOVER_DETAIL_VIEWPORT_MARGIN_PX,
     hoverDetailPlacement,
     hoverDetailPositions,
-    unionRect,
 } from './hover-detail-placement';
 import type { HoverDetailPlacementInput, PlacementRect, PlacementSize } from './hover-detail-placement';
 
@@ -76,7 +75,7 @@ function gridOf(viewport: Viewport, cols: number, rows: number) {
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) all.push(cellAt(row, col));
     }
-    return { all, cellAt, cells: unionRect(all, viewport.container) };
+    return { all, cellAt };
 }
 
 function placementFor(
@@ -91,7 +90,6 @@ function placementFor(
         grid,
         input: {
             grid: viewport.container,
-            cells: grid.cells,
             cell: grid.cellAt(hovered.row, hovered.col),
             card,
             viewport: viewport.size,
@@ -119,231 +117,151 @@ function overlaps(a: PlacementRect, b: PlacementRect): boolean {
 
 describe('hoverDetailPlacement', () => {
     /**
-     * The whole point of the change (job 1042). PR #257 put the card beside
-     * the cell, which in a grid is where the next cell is; this asserts the
-     * replacement against every cell of a 4xN grid, at every viewport, from
-     * every hovered cell — the exhaustive version of "sweeping a row does
-     * not fight the panel", because a sweep in ANY direction only ever
-     * reaches cells.
+     * The owner's report (2026-09-23): hovering a TOP-row item in Kangaskhan
+     * storage opened the card "several rows below the hovered cell". This is
+     * that exact grid — the desktop dialog with its bag in three rows — and
+     * the card has to be under the row being read, whichever row that is.
      */
-    describe.each(VIEWPORTS)('$label', viewport => {
-        it('never puts the card over a cell of a 4x3 grid, from any cell', () => {
+    it('puts the card directly under the hovered cell, in every row', () => {
+        for (const row of [0, 1, 2]) {
+            const { input } = placementFor(DESKTOP, 12, 3, { row, col: 0 });
+            const placed = hoverDetailPlacement(input);
+            expect(placed.side, `row ${row}`).toBe('below');
+            expect(placed.fits, `row ${row}`).toBe(true);
+            expect(placed.top, `row ${row}`).toBe(input.cell.bottom + GAP);
+        }
+        // Row 0 of the measured dialog: the cell ends at 366, and the card
+        // starts there plus the gap — not at 654 + gap, under the last row,
+        // which is where job 1042 put it.
+        const top = hoverDetailPlacement(placementFor(DESKTOP, 12, 3, { row: 0, col: 0 }).input);
+        expect(top.top).toBe(366 + GAP);
+    });
+
+    it('never covers the cell it describes, at any cell of any viewport', () => {
+        for (const viewport of VIEWPORTS) {
             for (let row = 0; row < 3; row++) {
                 for (let col = 0; col < 4; col++) {
-                    const { input, grid } = placementFor(viewport, 4, 3, { row, col });
+                    const { input } = placementFor(viewport, 4, 3, { row, col });
                     const placed = hoverDetailPlacement(input);
-                    expect(placed.fits).toBe(true);
                     const box = cardRect(placed, input.card);
-                    const hit = grid.all.find(cell => overlaps(box, cell));
-                    expect(hit, `r${row}c${col} landed on a cell`).toBeUndefined();
+                    const where = `${viewport.label} r${row}c${col}`;
+                    expect(placed.fits, where).toBe(true);
+                    expect(overlaps(box, input.cell), where).toBe(false);
+                    expect(box.left, where).toBeGreaterThanOrEqual(MARGIN);
+                    expect(box.right, where).toBeLessThanOrEqual(viewport.size.width - MARGIN);
+                    expect(box.top, where).toBeGreaterThanOrEqual(MARGIN);
+                    expect(box.bottom, where).toBeLessThanOrEqual(viewport.size.height - MARGIN);
                 }
             }
-        });
-
-        it('sits a gap under the LAST row of cells', () => {
-            const { input, grid } = placementFor(viewport, 4, 3, { row: 0, col: 0 });
-            const placed = hoverDetailPlacement(input);
-            expect(placed.side).toBe('below');
-            expect(placed.top).toBe(grid.cells.bottom + GAP);
-        });
-
-        it('keeps the card inside the viewport at every cell', () => {
-            for (let col = 0; col < 4; col++) {
-                const { input } = placementFor(viewport, 4, 3, { row: 2, col });
-                const box = cardRect(hoverDetailPlacement(input), input.card);
-                expect(box.left).toBeGreaterThanOrEqual(MARGIN);
-                expect(box.top).toBeGreaterThanOrEqual(MARGIN);
-                expect(box.bottom).toBeLessThanOrEqual(viewport.size.height - MARGIN);
-                // The right edge may overhang the CARD's clamp box when the
-                // card is wider than the grid (desktop: 660 against 564 of
-                // cells), but never the viewport.
-                expect(box.right).toBeLessThanOrEqual(viewport.size.width - MARGIN);
-            }
-        });
-    });
-
-    /**
-     * The measurement the placement rule is FOR. Anchoring to the cells
-     * rather than to the container is what keeps the card next to the thing
-     * being read instead of down where the footer pane already is — and on a
-     * desktop that difference is a third of the pane.
-     */
-    it('anchors to the cells, 153px clear of the container edge, on a desktop 12x3', () => {
-        const { input, grid } = placementFor(DESKTOP, 12, 3, { row: 1, col: 5 });
-        const placed = hoverDetailPlacement(input);
-        expect(grid.cells.bottom).toBe(654);
-        expect(placed.top).toBe(654 + GAP);
-        // The container runs to 807 and the footer info pane it stands in
-        // for sits at 912 (probe, 2026-09-22). Under the CELLS is 153px
-        // above the container's own edge and 250 above the pane.
-        expect(DESKTOP.container.bottom - grid.cells.bottom).toBe(153);
-        expect(912 - (placed.top + input.card.height)).toBe(76);
-    });
-
-    it('tracks the hovered column and clamps to the grid, not to the cells', () => {
-        // The real desktop shape: twelve columns in a 1759px-wide container
-        // (doc 29 §6.1's measured 12x3), against a 660px card.
-        const twelve = (col: number) =>
-            hoverDetailPlacement(placementFor(DESKTOP, 12, 3, { row: 1, col }).input).left;
-
-        // Centred on the cell, once the cell is far enough in for centring
-        // to be possible: column 6's centre is 80 + 6*144 + 66 = 1010.
-        expect(twelve(6)).toBe(1010 - 330);
-        // The left columns cannot be centred on — the clamp holds the card's
-        // start at the grid's own left edge rather than letting it hang out
-        // over the pane's padding.
-        expect(twelve(0)).toBe(DESKTOP.container.left);
-        expect(twelve(1)).toBe(DESKTOP.container.left);
-        // …and the right columns stop at the grid's right edge.
-        expect(twelve(11)).toBe(DESKTOP.container.right - 660);
-
-        // Clamped to the CONTAINER, so a half-empty grid still lets the card
-        // travel the full width — the cells' union is only the vertical
-        // anchor.
-        const narrow = hoverDetailPlacement(placementFor(DESKTOP, 4, 3, { row: 0, col: 3 }).input);
-        expect(narrow.left).toBe(80 + 3 * 144 + 66 - 330);
-    });
-
-    it('re-anchors horizontally on the next cell and never vertically along a row', () => {
-        const tops = new Set<number>();
-        const lefts: number[] = [];
-        for (let col = 0; col < 12; col++) {
-            const placed = hoverDetailPlacement(placementFor(DESKTOP, 12, 3, { row: 2, col }).input);
-            tops.add(placed.top);
-            lefts.push(placed.left);
         }
-        // One y for the whole row: sweeping a row slides the card sideways
-        // and never jumps it up or down.
-        expect(tops.size).toBe(1);
-        // …and it is monotonic, so the card follows the pointer rather than
-        // chasing it.
-        expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+    });
+
+    it('flips above the cell when below would leave the viewport', () => {
+        // A row low enough in the viewport that a card does not fit under
+        // it: the fifth row of the desktop grid ends at 234 + 4*144 + 132.
+        const { input } = placementFor(DESKTOP, 12, 5, { row: 4, col: 3 });
+        expect(input.cell.bottom + GAP + DESKTOP.card.height).toBeGreaterThan(
+            DESKTOP.size.height - MARGIN,
+        );
+        const placed = hoverDetailPlacement(input);
+        expect(placed.side).toBe('above');
+        expect(placed.fits).toBe(true);
+        expect(placed.top + DESKTOP.card.height).toBe(input.cell.top - GAP);
+    });
+
+    it('tracks the hovered column, clamped into the grid', () => {
+        // Column 5: cell 800..932, centre 866, card half 330.
+        const middle = placementFor(DESKTOP, 12, 3, { row: 1, col: 5 }).input;
+        expect(hoverDetailPlacement(middle).left).toBe(866 - 330);
+        // Column 0 cannot be centred on without leaving the grid, so the
+        // clamp holds the card at the grid's own left edge…
+        const first = placementFor(DESKTOP, 12, 3, { row: 1, col: 0 }).input;
+        expect(hoverDetailPlacement(first).left).toBe(DESKTOP.container.left);
+        // …and the last column at its right edge.
+        const last = placementFor(DESKTOP, 12, 3, { row: 1, col: 11 }).input;
+        expect(hoverDetailPlacement(last).left).toBe(DESKTOP.container.right - DESKTOP.card.width);
+        // Clamped or not, the card still spans the hovered column: it is
+        // under THIS cell, not merely under this row.
+        for (const input of [middle, first, last]) {
+            const box = cardRect(hoverDetailPlacement(input), input.card);
+            expect(box.left).toBeLessThanOrEqual(input.cell.left);
+            expect(box.right).toBeGreaterThanOrEqual(input.cell.right);
+        }
+    });
+
+    it('goes beside the cell when neither above nor below has room', () => {
+        // A viewport shorter than a cell and two cards, with the cell in the
+        // middle of it.
+        const cell = { left: 100, right: 160, top: 120, bottom: 180 };
+        const input: HoverDetailPlacementInput = {
+            grid: { left: 40, top: 40, right: 900, bottom: 260 },
+            cell,
+            card: { width: 300, height: 110 },
+            viewport: { width: 1000, height: 300 },
+            gap: GAP,
+        };
+        const placed = hoverDetailPlacement(input);
+        expect(placed.side).toBe('right');
+        expect(placed.fits).toBe(true);
+        expect(placed.left).toBe(cell.right + GAP);
+        expect(overlaps(cardRect(placed, input.card), cell)).toBe(false);
     });
 
     /**
-     * The fallback. Above is rare in these dialogs and that is a property of
-     * the layout, not an oversight: a dialog's grid starts just under its
-     * header, so the room above the cells is a header's worth, while the
-     * room below them is the rest of the pane plus whatever the container
-     * has left. It takes a grid whose cells reach the container's bottom on
-     * a short viewport to get there.
+     * No side at all: the card is clamped on screen rather than left half
+     * off it, and says so. CDK's push would do this regardless.
      */
-    describe('when there is no room below', () => {
-        it('goes above the cells when that side has the room', () => {
-            const placed = hoverDetailPlacement({
-                grid: { left: 24, top: 300, right: 366, bottom: 800 },
-                cells: { left: 24, top: 300, right: 366, bottom: 800 },
-                cell: { left: 24, top: 300, right: 75, bottom: 351 },
-                card: { width: 257, height: 200 },
-                viewport: PORTRAIT.size,
-                gap: GAP,
-            });
-            expect(placed.side).toBe('above');
-            expect(placed.fits).toBe(true);
-            expect(placed.top).toBe(300 - GAP - 200);
-        });
-
-        it('takes the side with more room, and says it did not fit', () => {
-            // Landscape phone, grid full to the container's bottom, a
-            // four-line description: 114px below the cells, 97 above, and a
-            // card that wants 115.
-            const { input, grid } = placementFor(
-                LANDSCAPE,
-                4,
-                3,
-                { row: 0, col: 0 },
-                { width: 286, height: 115 },
-            );
-            const full = { ...input, cells: { ...grid.cells, bottom: LANDSCAPE.container.bottom } };
-            const placed = hoverDetailPlacement(full);
-            expect(placed.fits).toBe(false);
-            expect(placed.side).toBe('below');
-            // Clamped to the viewport, so the overlap is exactly the deficit
-            // and nothing is pushed off the bottom of the screen.
-            expect(placed.top).toBe(LANDSCAPE.size.height - MARGIN - 115);
-            expect(placed.top + 115).toBe(LANDSCAPE.size.height - MARGIN);
-        });
-    });
-
-    it('hangs a card wider than its grid off the start edge, inside the viewport', () => {
-        const placed = hoverDetailPlacement({
-            grid: { left: 40, top: 100, right: 300, bottom: 400 },
-            cells: { left: 40, top: 100, right: 300, bottom: 200 },
-            cell: { left: 240, top: 100, right: 300, bottom: 160 },
-            card: { width: 660, height: 100 },
-            viewport: { width: 800, height: 600 },
+    it('reports a card with nowhere to go as not fitting, and keeps it on screen', () => {
+        const input: HoverDetailPlacementInput = {
+            grid: { left: 0, top: 0, right: 320, bottom: 200 },
+            cell: { left: 10, right: 310, top: 70, bottom: 130 },
+            card: { width: 300, height: 120 },
+            viewport: { width: 320, height: 200 },
             gap: GAP,
-        });
-        // 660 does not fit in a 260px grid, so the clamp's low bound wins and
-        // the card starts at the grid's left edge…
-        expect(placed.left).toBe(40);
-        // …and 40 + 660 = 700 is still inside 800 - 8, so the viewport clamp
-        // leaves it alone.
-        expect(placed.left + 660).toBeLessThanOrEqual(800 - MARGIN);
-    });
-
-    it('falls back to the container when the grid holds no cells at all', () => {
-        const container = { left: 24, top: 147, right: 366, bottom: 727 };
-        expect(unionRect([], container)).toEqual(container);
-    });
-
-    it('clips the cells union to the container, so a half-scrolled row cannot drag it out', () => {
-        const container = { left: 24, top: 100, right: 366, bottom: 200 };
-        const union = unionRect(
-            [
-                { left: 24, top: 80, right: 75, bottom: 140 },
-                { left: 24, top: 160, right: 75, bottom: 240 },
-            ],
-            container,
-        );
-        expect(union).toEqual({ left: 24, right: 366, top: 100, bottom: 200 });
+        };
+        const placed = hoverDetailPlacement(input);
+        expect(placed.fits).toBe(false);
+        expect(placed.top).toBeGreaterThanOrEqual(MARGIN);
+        expect(placed.top + input.card.height).toBeLessThanOrEqual(200 - MARGIN);
     });
 });
 
 describe('hoverDetailPositions', () => {
-    it('emits the preferred side first and the other as CDK fallback', () => {
-        const { input, grid } = placementFor(DESKTOP, 4, 3, { row: 1, col: 2 });
-        const [preferred, fallback] = hoverDetailPositions(input);
-
-        // Below: the card's TOP goes a gap under the last row, measured from
-        // the grid host's own top edge.
-        expect(preferred).toMatchObject({
-            originY: 'top',
+    it('hangs the preferred position off the hovered cell, the other sides after it', () => {
+        const { input } = placementFor(DESKTOP, 12, 3, { row: 0, col: 5 });
+        const positions = hoverDetailPositions(input);
+        const [below, above] = positions;
+        // Under the cell: its bottom edge, plus the gap, is the card's top.
+        expect(below).toMatchObject({
+            originY: 'bottom',
             overlayY: 'top',
-            offsetY: grid.cells.bottom + GAP - DESKTOP.container.top,
+            offsetY: GAP,
+            offsetX: hoverDetailPlacement(input).left - input.cell.left,
         });
-        // Above: the card's BOTTOM is pinned instead, so the position needs
-        // no height of its own and CDK can measure the real pane.
-        expect(fallback).toMatchObject({
-            originY: 'top',
-            overlayY: 'bottom',
-            offsetY: grid.cells.top - GAP - DESKTOP.container.top,
-        });
-        // Same x in both: only y differs between the sides.
-        expect(preferred.offsetX).toBe(fallback.offsetX);
-        expect(preferred.offsetX).toBe(
-            hoverDetailPlacement(input).left - DESKTOP.container.left,
-        );
+        // Over it: the card's BOTTOM is pinned, so CDK needs no height.
+        expect(above).toMatchObject({ originY: 'top', overlayY: 'bottom', offsetY: -GAP });
+        // Beside it, both ways, as the last resorts — four sides, no repeats.
+        expect(positions).toHaveLength(4);
+        expect(positions[2]).toMatchObject({ originX: 'end', overlayX: 'start', offsetX: GAP });
+        expect(positions[3]).toMatchObject({ originX: 'start', overlayX: 'end', offsetX: -GAP });
     });
 
-    it('puts the ABOVE position first when that is where the card goes', () => {
-        const input: HoverDetailPlacementInput = {
-            grid: { left: 24, top: 300, right: 366, bottom: 800 },
-            cells: { left: 24, top: 300, right: 366, bottom: 800 },
-            cell: { left: 24, top: 300, right: 75, bottom: 351 },
-            card: { width: 257, height: 200 },
-            viewport: PORTRAIT.size,
-            gap: GAP,
-        };
-        expect(hoverDetailPositions(input)[0].overlayY).toBe('bottom');
+    it('leads with the side the placement chose', () => {
+        const { input } = placementFor(DESKTOP, 12, 5, { row: 4, col: 3 });
+        const [first, second] = hoverDetailPositions(input);
+        expect(first.overlayY).toBe('bottom');
+        expect(second.overlayY).toBe('top');
     });
 
-    it('anchors both sides to the host TOP, so the offsets read as distances into the grid', () => {
-        const { input } = placementFor(PORTRAIT, 4, 2, { row: 0, col: 1 });
-        for (const position of hoverDetailPositions(input)) {
-            expect(position.originX).toBe('start');
-            expect(position.originY).toBe('top');
-            expect(position.overlayX).toBe('start');
-        }
+    /**
+     * CDK re-derives every position from the origin's rect on each apply,
+     * so the offsets are only right if the ORIGIN is the cell: a vertical
+     * offset of exactly the gap cannot mean anything else.
+     */
+    it('measures every offset from the cell, not from the grid', () => {
+        const { input } = placementFor(DESKTOP, 12, 3, { row: 2, col: 0 });
+        const [below] = hoverDetailPositions(input);
+        expect(below.offsetY).toBe(GAP);
+        expect(below.offsetX).toBe(0);
     });
 });
