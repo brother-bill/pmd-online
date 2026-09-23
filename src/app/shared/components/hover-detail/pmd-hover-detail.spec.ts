@@ -1,6 +1,9 @@
 import { ApplicationRef, Component, computed, signal } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
+import { onTestFinished } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PmdHoverDetailDirective } from './pmd-hover-detail.directive';
@@ -16,13 +19,17 @@ const CELLS = [
     { title: 'Big Apple', subtitle: '×2', body: 'Fills the belly right up.' },
     { title: 'Cheri Berry', subtitle: '×4', body: 'Cures paralysis.' },
     { title: 'Stun Seed', subtitle: '×2', body: 'Paralyses the target.' },
+    { title: 'Pecha Berry', subtitle: '×1', body: 'Cures poison.' },
+    { title: 'Warp Seed', subtitle: '×2', body: 'Warps the target away.' },
+    { title: 'Gold Ribbon', subtitle: '×1', body: 'Keeps the belly from emptying.' },
+    { title: 'Iron Thorn', subtitle: '×9', body: 'Thrown to deal damage.' },
 ];
 
 /** How wide the grid below is — a 4xN grid, the shape doc 29 specs against. */
 const COLUMNS = 4;
 
 /**
- * The markup contract, minus everything a real dialog adds: a 4x2 grid of
+ * The markup contract, minus everything a real dialog adds: a 4x3 grid of
  * cells whose consumer moves a cursor on hover and on focus, exactly as the
  * storage and shop grids do.
  */
@@ -55,7 +62,7 @@ const COLUMNS = 4;
 })
 class HoverHostComponent {
     readonly cells = CELLS;
-    readonly rows = [CELLS.slice(0, COLUMNS), CELLS.slice(COLUMNS)];
+    readonly rows = [0, 1, 2].map(row => CELLS.slice(row * COLUMNS, (row + 1) * COLUMNS));
     readonly cursor = signal(0);
     readonly disabled = signal(false);
     readonly empty = signal(false);
@@ -66,11 +73,11 @@ describe('PmdHoverDetailDirective', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<HoverHostComponent>>;
     let media: FakeMediaMatcher;
 
-    async function render(finePointer = true): Promise<HTMLElement> {
+    async function render(finePointer = true, providers: Provider[] = []): Promise<HTMLElement> {
         media = new FakeMediaMatcher({ [FINE_POINTER_QUERY]: finePointer });
         await TestBed.configureTestingModule({
             imports: [HoverHostComponent],
-            providers: [media.provider()],
+            providers: [media.provider(), ...providers],
         }).compileComponents();
         fixture = TestBed.createComponent(HoverHostComponent);
         flush();
@@ -205,10 +212,10 @@ describe('PmdHoverDetailDirective', () => {
     });
 
     /**
-     * Job 1042's second half: "browsing is fluid from ANY direction". The
-     * card is never over a cell now, so the pointer reaches it and comes
-     * back across a real gap — and the cell it lands on must not pay the
-     * open delay a second time, or every direction change stutters.
+     * The card lies over the row under the hovered cell, so leaving it is
+     * how the pointer reaches the cells it covers — and the cell it lands on
+     * must not pay the open delay a second time, or every direction change
+     * stutters.
      */
     it('re-anchors instantly when the pointer leaves the card for another cell', async () => {
         const el = await render();
@@ -356,34 +363,76 @@ describe('PmdHoverDetailDirective', () => {
         expect(cardText()).toBeNull();
     });
 
-    /** Content that scrolled out from under the card is content it is now lying about. */
-    it('dismisses on scroll', async () => {
-        const el = await render();
+    /**
+     * jsdom has no popover API, so CDK falls back to the overlay container
+     * there. This gives it one — enough for CDK to take the top-layer path,
+     * and to record which hosts were promoted, in order. `:popover-open` is
+     * the browser's to prove (`scripts/probe-hover-detail.cjs`).
+     */
+    function fakeTopLayer(): HTMLElement[] {
+        const shown: HTMLElement[] = [];
+        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+        proto['showPopover'] = function (this: HTMLElement) {
+            shown.push(this);
+        };
+        onTestFinished(() => {
+            delete proto['showPopover'];
+        });
+        return shown;
+    }
+
+    /**
+     * The owner's report (2026-09-23): the card painted UNDER the storage
+     * grid. A dialog is a top-layer popover, and only a later popover paints
+     * over one — so the card has to be one even when the app's default says
+     * otherwise, which is what `provideLibUi()` does.
+     */
+    it('joins the browser top layer after the dialog, whatever the app default', async () => {
+        const shown = fakeTopLayer();
+        const el = await render(true, [
+            { provide: OVERLAY_DEFAULT_CONFIG, useValue: { usePopover: false } },
+        ]);
+        // The dialog the grid lives in, already in the top layer.
+        const dialog = document.createElement('div');
+        dialog.setAttribute('popover', 'manual');
+        document.body.appendChild(dialog);
+        (dialog as unknown as { showPopover(): void }).showPopover();
+        onTestFinished(() => dialog.remove());
+
         hover(el, 0);
         vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
         flush();
-        document.dispatchEvent(new Event('scroll'));
-        flush();
-        expect(cardText()).toBeNull();
+
+        const host = card()!.closest('.cdk-overlay-pane')!.parentElement!;
+        expect(host.getAttribute('popover')).toBe('manual');
+        expect(host.classList).toContain('cdk-overlay-popover');
+        // Promoted, and promoted LAST: the top layer paints in that order.
+        expect(shown.at(-1)).toBe(host);
+        expect(shown.indexOf(dialog)).toBeLessThan(shown.indexOf(host));
+
+        // A re-anchor is a new pane, so it goes on top again.
+        hover(el, 1);
+        const moved = card()!.closest('.cdk-overlay-pane')!.parentElement!;
+        expect(shown.at(-1)).toBe(moved);
     });
 
     /**
-     * The plumbing half of job 1042. `hover-detail-placement.spec.ts` owns
-     * the arithmetic against real measured grids; what is checked here is
-     * that the directive hands that function the right four boxes — the grid
-     * CONTAINER, the union of the cells, the hovered cell and the card — and
-     * not, as the code it replaced did, the cell alone.
+     * The plumbing half of the placement. `hover-detail-placement.spec.ts`
+     * owns the arithmetic against real measured grids; what is checked here
+     * is that the directive measures the HOVERED CELL, hands CDK that cell
+     * as the origin, and re-measures when the page moves under it.
      *
      * jsdom has no layout, so every rect is stubbed. The card's is stubbed
      * after a first open has created it, which is also how the real thing
      * measures: off-screen in its holder, one cursor move behind.
      */
     describe('placement', () => {
-        /** A 4x2 grid of 60px cells at (40, 100), in a container to (984, 600). */
-        const CONTAINER = { left: 40, top: 100, right: 984, bottom: 600 };
+        /** A 4x3 grid of 60px cells at (40, 100), in a container to (984, 700). */
+        const CONTAINER = { left: 40, top: 100, right: 984, bottom: 700 };
         const CARD = { width: 300, height: 120 };
         const STRIDE = 66;
         const SIZE = 60;
+        const GAP = BALANCE.hoverDetailGapPx;
 
         function stub(element: Element, rect: PlacementRect): void {
             element.getBoundingClientRect = () =>
@@ -394,18 +443,22 @@ describe('PmdHoverDetailDirective', () => {
                 }) as DOMRect;
         }
 
-        function layout(el: HTMLElement): void {
+        function cellRect(index: number, shiftY = 0): PlacementRect {
+            const row = Math.floor(index / COLUMNS);
+            const column = index % COLUMNS;
+            return {
+                left: CONTAINER.left + column * STRIDE,
+                right: CONTAINER.left + column * STRIDE + SIZE,
+                top: CONTAINER.top + row * STRIDE + shiftY,
+                bottom: CONTAINER.top + row * STRIDE + SIZE + shiftY,
+            };
+        }
+
+        function layout(el: HTMLElement, shiftY = 0): void {
             stub(el.querySelector('.grid')!, CONTAINER);
-            [...el.querySelectorAll('[role="gridcell"]')].forEach((cell, index) => {
-                const row = Math.floor(index / COLUMNS);
-                const column = index % COLUMNS;
-                stub(cell, {
-                    left: CONTAINER.left + column * STRIDE,
-                    right: CONTAINER.left + column * STRIDE + SIZE,
-                    top: CONTAINER.top + row * STRIDE,
-                    bottom: CONTAINER.top + row * STRIDE + SIZE,
-                });
-            });
+            el.querySelectorAll('[role="gridcell"]').forEach((cell, index) =>
+                stub(cell, cellRect(index, shiftY)),
+            );
         }
 
         function directive(): PmdHoverDetailDirective {
@@ -427,19 +480,50 @@ describe('PmdHoverDetailDirective', () => {
             flush();
         }
 
-        it('puts the card under the LAST row of cells, over none of them', async () => {
+        /**
+         * Row 1 and row 3, the owner's report: the card goes under the row
+         * being read, not under the grid's last row.
+         */
+        it('puts the card directly under the hovered cell, in row 1 and in row 3', async () => {
             const el = await render();
             await open(el, 1);
-            const placed = directive().placement()!;
+            let placed = directive().placement()!;
             expect(placed.side).toBe('below');
-            expect(placed.fits).toBe(true);
-            // The cells stop at 226; the container runs on to 600. Under the
-            // cells, not under the container — that difference is the whole
-            // point of measuring the union.
-            expect(placed.top).toBe(226 + BALANCE.hoverDetailGapPx);
-            for (const cell of el.querySelectorAll('[role="gridcell"]')) {
-                expect(cell.getBoundingClientRect().bottom).toBeLessThanOrEqual(placed.top);
-            }
+            expect(placed.top).toBe(cellRect(1).bottom + GAP);
+
+            await open(el, 9);
+            placed = directive().placement()!;
+            expect(placed.side).toBe('below');
+            expect(placed.top).toBe(cellRect(9).bottom + GAP);
+        });
+
+        it('anchors the overlay to the cell, never over it', async () => {
+            const el = await render();
+            await open(el, 5);
+            const placed = directive().placement()!;
+            const cell = cellRect(5);
+            const overlapsCell =
+                placed.left < cell.right &&
+                cell.left < placed.left + CARD.width &&
+                placed.top < cell.bottom &&
+                cell.top < placed.top + CARD.height;
+            expect(overlapsCell).toBe(false);
+        });
+
+        it('flips above the cell at the bottom of the viewport', async () => {
+            const el = await render();
+            // jsdom's viewport is 768 tall. Push the grid down so row 3
+            // ends 40px from the bottom: a 120px card has no room under it.
+            const shift = window.innerHeight - 40 - cellRect(9).bottom;
+            await open(el, 0);
+            layout(el, shift);
+            directive().dismiss();
+            hover(el, 9);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            const placed = directive().placement()!;
+            expect(placed.side).toBe('above');
+            expect(placed.top + CARD.height).toBe(cellRect(9, shift).top - GAP);
         });
 
         it('tracks the hovered column and clamps into the grid', async () => {
@@ -454,19 +538,46 @@ describe('PmdHoverDetailDirective', () => {
             expect(directive().placement()!.left).toBe(CONTAINER.left);
         });
 
+        /** Focus is hover for a keyboard or a pad: the same card, the same place. */
         it('follows the keyboard the same way', async () => {
             const el = await render();
-            await open(el, 0);
+            await open(el, 2);
             const fromPointer = directive().placement()!;
 
             directive().dismiss();
             widget(el, 2).focus();
             vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
             flush();
-            const fromFocus = directive().placement()!;
+            expect(directive().placement()).toEqual(fromPointer);
+            expect(cardText()).toContain('Blast Seed');
+        });
 
-            expect(fromFocus.top).toBe(fromPointer.top);
-            expect(fromFocus.left).toBe(52);
+        /**
+         * The card is attached to its cell, so a page that moves under it is
+         * followed rather than abandoned — and a cell that has gone out of
+         * view takes the card with it.
+         */
+        it('re-measures on scroll and on resize, and lets go of a cell scrolled away', async () => {
+            const el = await render();
+            await open(el, 4);
+            expect(directive().placement()!.top).toBe(cellRect(4).bottom + GAP);
+
+            layout(el, -30);
+            document.dispatchEvent(new Event('scroll'));
+            flush();
+            expect(cardText()).toContain('Max Elixir');
+            expect(directive().placement()!.top).toBe(cellRect(4, -30).bottom + GAP);
+
+            layout(el, 12);
+            window.dispatchEvent(new Event('resize'));
+            flush();
+            expect(directive().placement()!.top).toBe(cellRect(4, 12).bottom + GAP);
+
+            // Row 2 scrolled clean out of the top of the grid's box.
+            layout(el, -(STRIDE * 2 + SIZE));
+            document.dispatchEvent(new Event('scroll'));
+            flush();
+            expect(cardText()).toBeNull();
         });
 
         it('stops publishing a placement once the popout is gone', async () => {
