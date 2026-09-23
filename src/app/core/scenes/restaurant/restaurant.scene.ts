@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { utcDayKey } from '@singularity/pmd-contracts';
-import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { DistrictDescriptor } from '../district/district-descriptor';
