@@ -58,6 +58,7 @@ function marketStub(overrides: Partial<Record<string, unknown>> = {}) {
     return {
         signedIn: false,
         rateLimited: () => false,
+        refusal: () => null,
         browse: async () => ({ data: emptyMarketPage, source: 'local' as const }),
         myListings: async () => ({ data: emptyMarketPage, source: 'local' as const }),
         vault: async () => ({ data: emptyVault, source: 'local' as const }),
@@ -90,7 +91,7 @@ async function flush(fixture: { detectChanges(): void }): Promise<void> {
     }
 }
 
-async function render(market: ReturnType<typeof marketStub>) {
+async function render(market: ReturnType<typeof marketStub>, confirm = false) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [TradePostDialogComponent],
@@ -104,7 +105,7 @@ async function render(market: ReturnType<typeof marketStub>) {
                 // `drivesInput` is what the shared tab strip asks before it
                 // answers a shoulder or its keyboard pair; a stub without it
                 // throws out of a document listener, where nothing catches.
-                useValue: { confirm: async () => false, drivesInput: () => true },
+                useValue: { confirm: async () => confirm, drivesInput: () => true },
             },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
             { provide: TranslationService, useValue: transStub },
@@ -217,6 +218,51 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         const live = host.querySelectorAll('[aria-live]');
         expect(live).toHaveLength(1);
         expect(live[0].getAttribute('role')).toBe('status');
+    });
+
+    describe('a refused write says what the Post said', () => {
+        async function withdrawWallet(refusal: unknown) {
+            const withdrawPoke = vi.fn().mockResolvedValue(null);
+            const fixture = await render(
+                marketStub({
+                    signedIn: true,
+                    vault: async () => ({ data: { ...emptyVault, wallet: 250 }, source: 'server' }),
+                    withdrawPoke,
+                    refusal: signal(refusal),
+                }),
+                true,
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            tab(element, 'vault').click();
+            await flush(fixture);
+            element.querySelector<HTMLButtonElement>('.pane .rows button')!.click();
+            await flush(fixture);
+            expect(withdrawPoke).toHaveBeenCalledWith(250);
+            return element.querySelector('.notice')!.textContent!.trim();
+        }
+
+        it('quotes the refusal code’s own line', async () => {
+            const notice = await withdrawWallet({
+                status: 400,
+                code: 'insufficient-wallet',
+                raw: 'insufficient-wallet',
+            });
+            expect(notice).toBe(lookup('story.market.refusal.insufficient-wallet'));
+        });
+
+        it('keeps the counter’s own line when nothing came back to quote', async () => {
+            expect(await withdrawWallet(null)).toBe(lookup('story.market.withdraw.fail'));
+        });
+    });
+
+    it('explains, on the Sell tab, why there is nothing to list', async () => {
+        const fixture = await render(marketStub({ signedIn: true }));
+        const element = fixture.nativeElement as HTMLElement;
+        tab(element, 'stall').click();
+        await flush(fixture);
+        expect(tab(element, 'stall').textContent!.trim()).toBe('Sell');
+        expect(element.textContent).toContain(lookup('story.market.list.heading'));
+        expect(element.textContent).toContain(lookup('story.market.empty.listable'));
     });
 
     it('the Imports counter carries the Kecleon brothers’ standing line', async () => {
