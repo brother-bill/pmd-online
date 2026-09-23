@@ -64,9 +64,15 @@ const MOVED = [
 ];
 
 const GOLDEN = {
-    till: 0,
-    hash: 0,
-    ledger: [] as unknown[],
+    // 263 − 150 (the plate rack) + 338 + 244.
+    till: 695,
+    hash: 2245103905,
+    ledger: [
+        { day: 1, takings: 263, served: 6, lost: 0, limit: 4, stars: 1, mods: [] },
+        { day: 2, takings: 338, served: 8, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
+        // The bot, alone and adding a pot dish on an outage day, serves one short of a star.
+        { day: 3, takings: 244, served: 6, lost: 0, limit: 4, stars: 0, mods: ['outage'] },
+    ],
 };
 
 interface Played {
