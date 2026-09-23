@@ -476,6 +476,68 @@ export async function walkTo(
     throw new Error('unreachable'); // `give` always throws; this is for TS
 }
 
+/**
+ * Bursts `leanInto` commands before it believes a walker at rest, and the
+ * most it will command at all.
+ *
+ * `MIN_BURSTS` had to be learned (`kecleon-brothers`' first CI-profile run):
+ * a burst issued in the frame a dialog finishes closing can land before the
+ * scene is taking presses, and a walker that has not set off yet is
+ * indistinguishable from one already against the wall. So "came to rest" is
+ * only believed after the walker has been commanded far enough to have
+ * crossed a stall alcove several times over.
+ */
+const LEAN_MIN_BURSTS = 4;
+const LEAN_MAX_BURSTS = 12;
+
+/**
+ * Lean on a wall until the walker stops moving, and return where it parked.
+ *
+ * Deliberately NOT `walkTo`: this leg has no target point, it has a direction
+ * and a collider, and `walkTo` calls a leg that stops moving "stalled" —
+ * which is precisely the success condition here. An overlong hold cannot
+ * overshoot a wall, so the bound is generous and the early exit is only an
+ * optimisation.
+ *
+ * Two keys make a FUNNEL: Arcade separates the axes, so a diagonal lean
+ * slides along whichever wall it meets and keeps going on the other axis —
+ * which is how a walker gets into an opening narrower than one key press can
+ * aim at (`stall-alcove.ts`).
+ */
+export async function leanInto(
+    page: Page,
+    keys: string | readonly string[],
+    label: string,
+): Promise<Point> {
+    const held = typeof keys === 'string' ? [keys] : keys;
+    const from = await requirePlayerPos(page, label);
+    const trail: string[] = [];
+    let at = from;
+    for (let burst = 0; burst < LEAN_MAX_BURSTS; burst++) {
+        try {
+            for (const key of held) await page.keyboard.down(key);
+            // The hold is a COMMAND — 220ms of walking — not a wait on state.
+            await page.waitForTimeout(220);
+        } finally {
+            for (const key of held) await page.keyboard.up(key);
+        }
+        // Read the walker at REST rather than a fixed pause after the key
+        // went up: in slow motion that reads a walker still moving.
+        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
+        trail.push(`(${next.x},${next.y})`);
+        const moved = Math.hypot(next.x - at.x, next.y - at.y);
+        at = next;
+        if (burst + 1 >= LEAN_MIN_BURSTS && moved < 1) return at;
+    }
+    if (Math.hypot(at.x - from.x, at.y - from.y) < 1) {
+        throw new Error(
+            `${label}: holding ${held.join('+')} moved the walker nowhere at all — ` +
+                `trail ${trail.join(' → ')} — ${await diagnostics(page)}`,
+        );
+    }
+    return at;
+}
+
 /** A leg of a route: a point a collider fixture says is standable, and its name. */
 export interface Leg {
     point: Point;

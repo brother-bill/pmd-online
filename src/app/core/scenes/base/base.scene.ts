@@ -162,19 +162,38 @@ export class BaseScene extends Scene {
      * a plot, a district or a house interior there is nothing to stop, and
      * the honest reset is the transition the road home would have made.
      *
-     * No `from` data, deliberately: an arrival spawn is a claim about where
-     * the player walked in, and a probe that did not walk anywhere should
-     * stand on the map's default spawn rather than at a road mouth.
+     * No `from`, deliberately: an arrival spawn is a claim about where the
+     * player walked in, and a probe that did not walk anywhere should stand
+     * on the map's default spawn rather than at a road mouth. That takes an
+     * EMPTY object rather than no data at all, because Phaser's
+     * `Systems.start(data)` only replaces `settings.data` when it is given
+     * some — with none, the square re-ran `create` on the `{ from }` it was
+     * last entered with, and the next test's walker stood at the mouth of
+     * whichever road an earlier test walked home by (CI 2026-09-22:
+     * `kecleon-brothers` starting at the north road's (506,96)).
+     *
+     * Already in the square is the same claim: a test that walked to a
+     * counter hands the next one a walker at that counter, so it goes back
+     * to the spawn a fresh boot stands on (`standOnDebugSpawn`).
      *
      * False when the square is not registered — that is the MAIN MENU, and
      * getting to the hub from there is Play, not a transition.
      */
     returnToDebugHub(): boolean {
-        if (this.scene.key === Scenes.HubWorld) return true;
+        if (this.scene.key === Scenes.HubWorld) {
+            this.standOnDebugSpawn();
+            return true;
+        }
         if (!this.scene.get(Scenes.HubWorld)) return false;
-        this.transitionToKey(Scenes.HubWorld);
+        this.transitionToKey(Scenes.HubWorld, {});
         return true;
     }
+
+    /**
+     * Put this scene's walker where a first arrival stands — the in-place
+     * half of `returnToDebugHub`. Nothing to do on a scene without one.
+     */
+    protected standOnDebugSpawn(): void {}
 
     /**
      * Rebuild this scene from the save (`__pmdTestApi.resetGame`).
@@ -200,11 +219,16 @@ export class BaseScene extends Scene {
      * returning is not the end of the story either (`onCreate` is async and
      * the leader's sheet is a CDN fetch), so the caller still waits for the
      * walker afterwards; this is the part only Phaser can report.
+     *
+     * Restarted with EMPTY data, for the reason `returnToDebugHub` gives: a
+     * bare `restart()` re-runs `create` on the transition data the scene was
+     * last entered with, so a square last entered from the south road
+     * rebuilt Articuno at (524,656) instead of on the spawn.
      */
     rebuildDebugScene(): Promise<void> {
         return new Promise<void>(resolve => {
             this.events.once(Phaser.Scenes.Events.CREATE, () => resolve());
-            this.scene.restart();
+            this.scene.restart({});
         });
     }
 
