@@ -8,12 +8,14 @@
  * compile error.
  */
 
+import { INTRO_BGM, musicTrackPath } from './music-registry';
+
 /**
  * The intro film, under the CDN root (`assets.tahatime.com/video/…`), NOT
  * under `sound/` — it is not part of the soundtrack library.
  *
  * The contract, so the file and the code cannot drift (doc 40 §4):
- * 16:9, ~19 seconds, **its own audio muxed in** (the intro song — the game
+ * 16:9, `TITLE_INTRO_SECONDS` long, **its own audio muxed in** (the intro song — the game
  * plays no separate BGM over it) and **subtitles burned into the picture**
  * (no sidecar track, no `<track>` element).
  *
@@ -23,6 +25,25 @@
  * `TitleVideoService.prepare()`.
  */
 export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
+
+/**
+ * The film's length and its song — a contract, not a tuning knob, which is
+ * why they sit beside the video path and not in `balance.config.ts`.
+ *
+ * The film is cut from `scripts/title-capture/edit.json`, which is outside
+ * the app and used to be free to disagree with it: on 2026-09-23 the edit
+ * list swapped the song for another track and stretched the film to 44.5 s
+ * while this file still said 19 s and `INTRO_BGM` still named the Blue
+ * Rescue Team intro, and nothing went red. `title-intro-edit.spec.ts` now
+ * reads that file and fails when its `duration` or `song.url` drifts from
+ * these, so changing either is a deliberate edit in BOTH places.
+ */
+export const TITLE_INTRO_SECONDS = 19;
+
+/** The intro song's path under the CDN root — `INTRO_BGM`, resolved the way MusicService resolves it. */
+export function titleIntroSongPath(): string {
+    return musicTrackPath(INTRO_BGM);
+}
 
 /**
  * The film's cache-busting version. The path above never changes, and the
