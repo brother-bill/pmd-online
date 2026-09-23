@@ -1789,7 +1789,10 @@ export class HubWorldScene extends DistrictScene {
 
             // A1-1 awakening: first hub entry with quiz + partner pick done
             if (castScript && !(await this.storyState.hasBeat('act1.awakening'))) {
-                const script = castScript;
+                // The one scene ABOUT the recorded pair: the human wakes up
+                // as the quiz starter and the post-quiz pick finds them, so
+                // it casts `original` even if the party has moved on since.
+                const script = (await this.buildStoryScript('original')) ?? castScript;
                 const picks = await this.runStoryScene(
                     script,
                     [script.cast.hero.dexNo, script.cast.partner.dexNo],
