@@ -4284,6 +4284,19 @@
                     "yes": "Open",
                     "no": "Not yet"
                 }
+            },
+            "station": {
+                "crate": "Crate",
+                "crateOf": "Crate: {{item}}",
+                "counter": "Counter",
+                "board": "Chopping board",
+                "stove": "Stove",
+                "press": "Juice press",
+                "rack": "Plate rack",
+                "sink": "Sink",
+                "bin": "Bin",
+                "pass": "Pass",
+                "table": "Table"
             }
         }
     },
