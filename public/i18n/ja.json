@@ -2237,6 +2237,7 @@
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
                 "hint": "{{strike}}：合わせる・巻く · 長押しで巻き、引かれたら離す · {{leave}}：終了",
+                "resultHint": "{{again}}：もう一度投げる · {{leave}}：終了",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "sizeCm": "{{n}} cm",
