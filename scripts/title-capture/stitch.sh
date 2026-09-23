@@ -5,8 +5,8 @@
 #
 # out-dir defaults to local-assets/video in the TOP-LEVEL checkout (the same
 # place capture.mjs writes `capture/`). Produces there:
-#   title-intro.mp4   H.264 High, yuv420p, faststart, CRF 20 (rate-capped so
-#                     a ~40 s film stays around 12 MB), AAC
+#   title-intro.mp4   H.264 High, yuv420p, faststart, CRF 20 (rate-capped at
+#                     2.6 Mbit/s, so the 19 s film stays around 6 MB), AAC
 #   title-intro.webm  VP9 + Opus, same picture
 #   title-intro.jpg   poster: the frame at edit.json `poster` seconds (not the
 #                     first frame — that one is inside the fade-in)
@@ -46,8 +46,8 @@ mkdir -p "$WORK"
 node "$HERE/stitch-plan.mjs" "$CAPTURE" "$WORK"
 plan() { node -e "const e=require('$WORK/plan.json'); console.log($1)"; }
 DUR="$(plan e.duration)"
-END_ST="$(plan e.endingStart)"
-END_D="$(edit e.ending.seconds)"
+SONG_OUT_ST="$(plan e.songFadeOutStart)"
+SONG_OUT="$(plan e.songFadeOut)"
 POSTER_AT="$(plan e.poster)"
 
 SONG="$TOP_APP/local-assets/${SONG_URL#https://assets.tahatime.com/}"
@@ -70,11 +70,31 @@ done < "$WORK/inputs.txt"
 # ── 2. the sound ─────────────────────────────────────────────────────────
 # The song is cut from `offset`, faded in, brought to one loudness (so the
 # film is not louder than the title theme that follows it — the app also
-# caps the film's gain, but the file itself should be sane), and faded out
-# over the same seconds as the picture fades to white.
-AUDIO="atrim=start=$SONG_OFFSET,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=$SONG_IN,"
-AUDIO+="loudnorm=I=$SONG_LUFS:TP=-1.5:LRA=11,"
-AUDIO+="afade=t=out:st=$END_ST:d=$END_D,atrim=0:$DUR"
+# caps the film's gain, but the file itself should be sane), and given only
+# `song.fadeOut` at the very end: the song resolves by itself inside the
+# white, and the planner refuses a fade longer than the white.
+#
+# A fade of 0 is NO fade, not `afade d=0`: ffmpeg reads d=0 as "use
+# nb_samples", whose default is 44100 — a one-second fade that swallowed
+# the intro song's opening hit.
+#
+# The loudness is TWO passes — measure, then one flat gain (`linear=true`).
+# A single-pass loudnorm is its dynamic mode, which rides the gain (1.5 dB
+# of drift across this song), and a song that plays at full level to its
+# last chord should reach the film the same shape it left the composer.
+fade() { awk -v d="$3" 'BEGIN { exit !(d > 0) }' && printf ',afade=t=%s:st=%s:d=%s' "$1" "$2" "$3"; true; }
+SONG_CUT="atrim=start=$SONG_OFFSET:duration=$DUR,asetpts=PTS-STARTPTS$(fade in 0 "$SONG_IN")"
+TARGET="I=$SONG_LUFS:TP=-1.5:LRA=11"
+MEASURED="$("$FF" -hide_banner -nostats -i "$SONG" -af "$SONG_CUT,loudnorm=$TARGET:print_format=json" -f null - 2>&1 |
+    node -e '
+        const s = require("fs").readFileSync(0, "utf8");
+        const m = JSON.parse(s.slice(s.lastIndexOf("{"), s.lastIndexOf("}") + 1));
+        console.log(`measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}` +
+            `:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`);
+    ')"
+AUDIO="$SONG_CUT,loudnorm=$TARGET:$MEASURED:linear=true,aresample=48000"
+AUDIO+="$(fade out "$SONG_OUT_ST" "$SONG_OUT"),atrim=0:$DUR"
+echo "song: $SONG → loudnorm $MEASURED"
 
 # ── 3. the deliverables ──────────────────────────────────────────────────
 "$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -i "$SONG" \

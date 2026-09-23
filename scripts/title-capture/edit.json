@@ -6,25 +6,26 @@
         "zoom (optional): a slow push-in done by ffmpeg on the finished frames, `from`→`to` scale over the clip. Never zoom in the engine — it shimmers.",
         "crop (optional): a region of the 1920×1080 capture scaled back up to full frame, for shots whose scene is smaller than the screen.",
         "words: the only text the film says — one line per named clip, scaled `from`→`to` over its time on screen. Everything else the picture has to say itself.",
-        "ending: the fade to `color` over the last `seconds`; the title screen fades in from the same colour.",
-        "song: url, `offset` (s into the track to start), `fadeIn`, `loudness` (integrated LUFS target — the app also caps the film's gain, but the file itself should not be louder than the title theme).",
+        "ending: the fade to `color` over the last `seconds`; the title screen fades in from the same colour. It starts where the song's last chord lets go, so the white arrives as the music does.",
+        "song: url, `offset` (s into the track to start), `fadeIn`, `fadeOut` (s, at the very end — never longer than `ending.seconds`), `loudness` (integrated LUFS target — the app also caps the film's gain, but the file itself should not be louder than the title theme).",
         "shots: what capture.mjs films for each beat. Durations there are FILM seconds, so a shot always yields at least the frames its timeline slot needs."
     ],
     "fps": 30,
     "width": 1920,
     "height": 1080,
-    "duration": 44.5,
+    "duration": 19.0,
     "minSeconds": 2,
     "transitionSeconds": 0.5,
     "poster": 1.2,
     "ending": {
         "color": "white",
-        "seconds": 1.2
+        "seconds": 1.75
     },
     "song": {
-        "url": "https://assets.tahatime.com/sound/explorers_of_sky/1-1-pokemon-exploration-team-theme.mp3",
+        "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
         "offset": 0,
-        "fadeIn": 0.6,
+        "fadeIn": 0,
+        "fadeOut": 0.5,
         "loudness": -16
     },
     "font": {
@@ -35,36 +36,10 @@
         {
             "clip": "hub",
             "in": 0.0,
-            "out": 6.0,
+            "out": 3.7,
             "zoom": {
                 "from": 1.0,
-                "to": 1.1
-            },
-            "transition": {
-                "type": "xfade",
-                "duration": 0.8
-            }
-        },
-        {
-            "clip": "north",
-            "in": 0.6,
-            "out": 4.2,
-            "zoom": {
-                "from": 1.0,
-                "to": 1.08
-            },
-            "transition": {
-                "type": "xfade",
-                "duration": 0.8
-            }
-        },
-        {
-            "clip": "south",
-            "in": 0.6,
-            "out": 4.2,
-            "zoom": {
-                "from": 1.0,
-                "to": 1.08
+                "to": 1.06
             },
             "transition": {
                 "type": "dip",
@@ -73,77 +48,20 @@
         },
         {
             "clip": "dungeon-mt-thunder",
-            "in": 0.3,
-            "out": 3.3,
+            "in": 0.6,
+            "out": 3.6,
             "transition": {
                 "type": "dip",
-                "duration": 0.4
-            }
-        },
-        {
-            "clip": "dungeon-stormy-sea",
-            "in": 0.3,
-            "out": 3.3,
-            "transition": {
-                "type": "dip",
-                "duration": 0.4
-            }
-        },
-        {
-            "clip": "dungeon-wish-cave",
-            "in": 0.3,
-            "out": 3.3,
-            "transition": {
-                "type": "dip",
-                "duration": 0.5
-            }
-        },
-        {
-            "clip": "stadium",
-            "in": 0.2,
-            "out": 2.4,
-            "transition": {
-                "type": "xfade",
                 "duration": 0.4
             }
         },
         {
             "clip": "stadium",
             "in": 6.6,
-            "out": 9.2,
-            "transition": {
-                "type": "xfade",
-                "duration": 0.5
-            }
-        },
-        {
-            "clip": "fishing",
-            "in": 0.2,
-            "out": 3.0,
-            "crop": {
-                "x": 0,
-                "y": 236,
-                "w": 1500,
-                "h": 844
-            },
-            "transition": {
-                "type": "xfade",
-                "duration": 0.5
-            }
-        },
-        {
-            "clip": "home",
-            "in": 0.2,
-            "out": 2.8,
-            "crop": {
-                "x": 0,
-                "y": 100,
-                "w": 1540,
-                "h": 866
-            },
+            "out": 8.9,
             "transition": {
                 "type": "dip",
-                "duration": 0.5
+                "duration": 0.3
             }
         },
         {
@@ -153,43 +71,13 @@
             "minSeconds": 1,
             "transition": {
                 "type": "dip",
-                "duration": 0.3
-            }
-        },
-        {
-            "clip": "boss-magma-cavern",
-            "in": 0.1,
-            "out": 1.7,
-            "minSeconds": 1,
-            "transition": {
-                "type": "dip",
-                "duration": 0.3
-            }
-        },
-        {
-            "clip": "boss-temporal-tower",
-            "in": 0.1,
-            "out": 1.7,
-            "minSeconds": 1,
-            "transition": {
-                "type": "dip",
-                "duration": 0.3
-            }
-        },
-        {
-            "clip": "boss-western-cave",
-            "in": 0.1,
-            "out": 1.7,
-            "minSeconds": 1,
-            "transition": {
-                "type": "dip",
-                "duration": 0.5
+                "duration": 0.4
             }
         },
         {
             "clip": "mp-hub",
             "in": 0.2,
-            "out": 3.8,
+            "out": 3.4,
             "transition": {
                 "type": "xfade",
                 "duration": 0.5
@@ -197,17 +85,17 @@
         },
         {
             "clip": "mp-dungeon",
-            "in": 0.5,
-            "out": 5.1,
+            "in": 0.9,
+            "out": 5.067,
             "transition": {
                 "type": "xfade",
-                "duration": 0.5
+                "duration": 0.3
             }
         },
         {
             "clip": "mp-boss",
-            "in": 0.4,
-            "out": 5.6
+            "in": 2.5,
+            "out": 5.933
         }
     ],
     "words": [
@@ -483,7 +371,7 @@
             },
             "boss": {
                 "zoom": 3,
-                "seconds": 6.0
+                "seconds": 6
             }
         },
         "casino": {
