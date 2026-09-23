@@ -48,6 +48,35 @@ function lobbyFlood(layout: RestaurantLayout): Set<number> {
     return seen;
 }
 
+function overlaps(
+    a: { x: number; y: number; w: number; h: number },
+    b: { x: number; y: number; w: number; h: number },
+): boolean {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function cellOfDoor(layout: RestaurantLayout): { x: number; y: number } {
+    return { x: layout.door % layout.w, y: Math.floor(layout.door / layout.w) };
+}
+
+/**
+ * The feet box of a walker stopped by the wall around the door: flush with
+ * the wall's inner face, `off` px along it from the doorway's line.
+ */
+function againstDoor(layout: RestaurantLayout, door: { x: number; y: number }, off: number) {
+    const C = ROOM_CELL_PX;
+    switch (layout.doorSide) {
+        case 'right':
+            return { x: door.x * C - C, y: door.y * C + off, w: C, h: C };
+        case 'left':
+            return { x: (door.x + 1) * C, y: door.y * C + off, w: C, h: C };
+        case 'down':
+            return { x: door.x * C + off, y: door.y * C - C, w: C, h: C };
+        case 'up':
+            return { x: door.x * C + off, y: (door.y + 1) * C, w: C, h: C };
+    }
+}
+
 /** The cell a SPRITE position's feet box stands in. */
 function cellOfSprite(layout: RestaurantLayout, p: { x: number; y: number }): number {
     return Math.floor((p.y + ROOM_CELL_PX / 2) / ROOM_CELL_PX) * layout.w + Math.floor(p.x / ROOM_CELL_PX);
@@ -72,13 +101,16 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         expect(map.exits.get('door')).toEqual(layout.exit);
     });
 
-    it('arrives just inside the door, facing into the room, on ground the walker can stand on', () => {
+    it('arrives two cells inside the door, facing into the room, on ground the walker can stand on', () => {
         const spawnCell = cellOfSprite(layout, layout.spawn);
         expect(lobbyWalkable(layout, spawnCell)).toBe(true);
         expect(layout.spawn).toEqual(standOnCell(layout.w, spawnCell));
         const door = { x: layout.door % layout.w, y: Math.floor(layout.door / layout.w) };
         const at = { x: spawnCell % layout.w, y: Math.floor(spawnCell / layout.w) };
-        expect(Math.abs(door.x - at.x) + Math.abs(door.y - at.y)).toBe(1);
+        expect(Math.abs(door.x - at.x) + Math.abs(door.y - at.y)).toBe(2);
+        // …and the path between is aisle a walker can cross.
+        const between = (spawnCell + layout.door) / 2;
+        expect(lobbyWalkable(layout, between)).toBe(true);
         const inward = { left: 'right', right: 'left', up: 'down', down: 'up' } as const;
         expect(layout.spawnFacing).toBe(inward[layout.doorSide]);
     });
@@ -94,6 +126,17 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         });
         expect(lobbyWalkable(layout, layout.door)).toBe(true);
         expect(lobbyFlood(layout).has(layout.door)).toBe(true);
+        // The arrival's feet box is clear of the trigger, so arriving never
+        // departs — only walking into the door does.
+        const feet = { x: layout.spawn.x - 8, y: layout.spawn.y, w: 16, h: 16 };
+        expect(overlaps(feet, layout.exit)).toBe(false);
+        // A walker pressed against the wall a few px off the aisle's line —
+        // blocked by the wall beside the door, not in the doorway — still
+        // reaches the trigger (the probe's pixel-alignment trap).
+        const door = cellOfDoor(layout);
+        for (const off of [-5, 0, 5]) {
+            expect(overlaps(againstDoor(layout, door, off), layout.exit), `off by ${off}px`).toBe(true);
+        }
         // The Grounds' door hands `from: DistrictNorth`, and that lands on the spawn.
         expect(descriptor.spawns?.[Scenes.DistrictNorth]).toBe('spawn');
     });

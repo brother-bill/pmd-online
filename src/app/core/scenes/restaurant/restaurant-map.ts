@@ -66,6 +66,19 @@ const HUD_RESERVE_PX = 160;
 const CANVAS_W = 1920;
 const CANVAS_H = 1080;
 
+/**
+ * How far the door's exit trigger reaches past its own cell — into the room
+ * and along the wall either side, in world px.
+ *
+ * The doorway is ONE cell and the walker's feet are exactly one cell wide, so
+ * a trigger that was the doorway alone could only be reached pixel-aligned:
+ * a walker a pixel off the aisle's line scrapes the wall beside the door and
+ * never overlaps it (the R2 probe walked into exactly that). With this much
+ * reach, pressing into the wall anywhere across the door's width leaves —
+ * and the arrival spawn stands two cells in, so it never starts inside it.
+ */
+const DOOR_REACH_PX = 6;
+
 /** Cell kinds the lobby walker cannot stand on. Seats, the aisle and the door are floor then. */
 const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
     'wall',
@@ -141,7 +154,7 @@ export interface RestaurantLayout {
     chefTable: MapRect;
     /** Every collider the lobby walker meets. */
     colliders: ColliderSpec[];
-    /** The exit trigger: the doorway cell itself (walked INTO, never stood in). */
+    /** The exit trigger: the doorway cell plus `DOOR_REACH_PX` (walked INTO, never stood in). */
     exit: MapRect;
     zoom: number;
 }
@@ -202,8 +215,9 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
     const doorSide: RestaurantLayout['doorSide'] =
         dx === w - 1 ? 'right' : dx === 0 ? 'left' : dy === 0 ? 'up' : 'down';
     const [ox, oy] = SIDE_DELTA[doorSide];
-    // One cell in from the door: the first cell of the aisle.
-    const inside = (dy - oy) * w + (dx - ox);
+    // Two cells in from the door, down the aisle: clear of the door's
+    // trigger (`DOOR_REACH_PX`), so arriving never stands in the way out.
+    const inside = (dy - 2 * oy) * w + (dx - 2 * ox);
 
     const lobby = LOBBY_ANCHORS[blueprintId];
     if (!lobby) throw new Error(`blueprint ${blueprintId} has no lobby anchors`);
@@ -230,15 +244,26 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
     });
     colliders.push({ kind: 'rect', ...chefTable });
 
-    // The trigger is the doorway cell itself: walking INTO it (the district's
-    // intent rule) is what leaves, standing in the aisle beside it never does.
+    // The trigger is the doorway cell, reaching `DOOR_REACH_PX` into the room
+    // and along the wall: walking INTO it (the district's intent rule) is
+    // what leaves, standing beside it never does.
     const doorCell = cellCentre(w, door);
-    const exit: MapRect = {
-        x: doorCell.x - ROOM_CELL_PX / 2,
-        y: doorCell.y - ROOM_CELL_PX / 2,
-        w: ROOM_CELL_PX,
-        h: ROOM_CELL_PX,
-    };
+    const reach = DOOR_REACH_PX;
+    const half = ROOM_CELL_PX / 2;
+    const exit: MapRect =
+        ox !== 0
+            ? {
+                  x: doorCell.x - half - (ox > 0 ? reach : 0),
+                  y: doorCell.y - half - reach,
+                  w: ROOM_CELL_PX + reach,
+                  h: ROOM_CELL_PX + reach * 2,
+              }
+            : {
+                  x: doorCell.x - half - reach,
+                  y: doorCell.y - half - (oy > 0 ? reach : 0),
+                  w: ROOM_CELL_PX + reach * 2,
+                  h: ROOM_CELL_PX + reach,
+              };
 
     return {
         blueprint,
