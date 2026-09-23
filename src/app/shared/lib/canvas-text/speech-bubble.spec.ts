@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { createSpeechBubble } from './speech-bubble';
+import { createSpeechBubble, snapBubbleAnchor } from './speech-bubble';
+import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).
@@ -20,11 +21,14 @@ interface DrawCall {
     args: number[];
 }
 
-function stubScene(options: { textures?: string[] } = {}) {
+function stubScene(
+    options: { textures?: string[]; camera?: { zoom: number; roundPixels: boolean } } = {},
+) {
     const draws: DrawCall[] = [];
     const tweens: Record<string, unknown>[] = [];
     const record = (op: string) => (...args: number[]) => void draws.push({ op, args });
     const graphics = {
+        clear: () => void draws.splice(0, draws.length),
         fillStyle: record('fillStyle'),
         lineStyle: record('lineStyle'),
         fillRoundedRect: record('fillRoundedRect'),
@@ -37,8 +41,12 @@ function stubScene(options: { textures?: string[] } = {}) {
         y: 0,
         children: [] as unknown[],
         destroyed: false,
+        scale: 1,
         setDepth: vi.fn(() => container),
-        setScale: vi.fn(() => container),
+        setScale: vi.fn((value: number) => {
+            container.scale = value;
+            return container;
+        }),
         setPosition(x: number, y: number) {
             container.x = x;
             container.y = y;
@@ -61,11 +69,16 @@ function stubScene(options: { textures?: string[] } = {}) {
             y: 0,
             scale: 1,
             active: true,
-            style: { testString: '', update: vi.fn() },
+            style: { testString: '', update: vi.fn(), resolution: 0 },
             setScale(value: number) {
                 text.scale = value;
                 return text;
             },
+            setResolution: vi.fn((value: number) => {
+                text.style.resolution = value;
+                return text;
+            }),
+            setWordWrapWidth: vi.fn(() => text),
             setOrigin: vi.fn(() => text),
             setPosition(x: number, y: number) {
                 text.x = x;
@@ -77,13 +90,15 @@ function stubScene(options: { textures?: string[] } = {}) {
         return text;
     };
 
-    const created: { style: Record<string, unknown> }[] = [];
+    const created: { style: Record<string, unknown>; text: ReturnType<typeof makeText> }[] = [];
     const textureKeys = new Set(options.textures ?? []);
     const scene = {
         add: {
             text: (_x: number, _y: number, _value: string, style: Record<string, unknown>) => {
-                created.push({ style });
-                return makeText();
+                const text = makeText();
+                text.style.resolution = style['resolution'] as number;
+                created.push({ style, text });
+                return text;
             },
             graphics: () => graphics,
             container: (_x: number, _y: number, children: unknown[]) => {
@@ -105,6 +120,7 @@ function stubScene(options: { textures?: string[] } = {}) {
             },
         },
         textures: { exists: (key: string) => textureKeys.has(key) },
+        ...(options.camera ? { cameras: { main: options.camera } } : {}),
         tweens: { add: (config: Record<string, unknown>) => void tweens.push(config) },
     };
 
@@ -175,16 +191,18 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         expect(stroke.args[3]).toBe(boxH - 1);
     });
 
-    it('rounds the anchor — the sprite it follows is mid-tween', () => {
+    it('floors the anchor, as the renderer floors the sprite it follows', () => {
         const { scene, container } = stubScene();
         const bubble = createSpeechBubble(scene, 'hi', {
             zoom: 4,
             textSizeWorldPx: 8,
             reducedMotion: true,
         });
+        // 63.7 used to ROUND to 64 while the sprite drew at 63: the 2026-09-23
+        // shake, one world px (four screen px) whenever the fraction crossed .5.
         bubble.setPosition(120.4, 63.7);
-        expect([container.x, container.y]).toEqual([120, 64]);
-        expect([bubble.metrics().x, bubble.metrics().y]).toEqual([120, 64]);
+        expect([container.x, container.y]).toEqual([120, 63]);
+        expect([bubble.metrics().x, bubble.metrics().y]).toEqual([120, 63]);
     });
 
     it('stops moving once destroyed', () => {
@@ -216,6 +234,130 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         createSpeechBubble(lively.scene, 'hi', { zoom: 4, textSizeWorldPx: 8 });
         expect(lively.tweens).toHaveLength(1);
         expect(lively.tweens[0]['scale']).toBe(1);
+    });
+
+    it('ends the pop-in on an exact 1.0 scale', () => {
+        const { scene, tweens, container } = stubScene();
+        const bubble = createSpeechBubble(scene, 'hi', { zoom: 4, textSizeWorldPx: 8 });
+        expect(container.scale).toBe(0.6);
+        // Leave the tween's last frame a float away from 1, then complete it
+        container.scale = 1.0000000000000002;
+        (tweens[0]['onComplete'] as () => void)();
+        expect(container.scale).toBe(1);
+        expect(bubble.metrics().scale).toBe(1);
+    });
+
+    it('fills the box opaquely — a see-through fill is a second texture behind the text', () => {
+        const { scene, draws } = stubScene();
+        createSpeechBubble(scene, 'hi', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        const fill = draws.find(d => d.op === 'fillStyle')!;
+        expect(fill.args[1]).toBe(1);
+    });
+});
+
+/**
+ * The 2026-09-23 report: "blurry and shakes while moving". What decides where
+ * a thing lands on the canvas is Phaser 3.90's renderer, so it is modelled
+ * here exactly as it behaves with `camera.roundPixels` on:
+ *
+ *   - `batchSprite` / `batchTexture` FLOOR a Sprite's or a Text's world x;
+ *   - a Container's renderer does NOT — it applies `container.x` as is;
+ *   - the camera matrix is `translate(W/2) · zoom · translate(-W/2)`, and each
+ *     object subtracts `scrollX` at batch time.
+ *
+ * and the two scroll grids this app actually runs are both covered: a
+ * district's (Phaser's own world-pixel floor) and the dungeon's screen-pixel
+ * snap (`camera-pixel-grid.ts`).
+ *
+ * There is no UI-scale axis here, deliberately: the magnification setting is
+ * DOM-only (`--ui-magnification`, `ui-scale.config.ts`) and never reaches the
+ * Phaser camera, and the canvas-to-window FIT stretch is the browser's, applied
+ * after Phaser has drawn. Neither is an input to anything below.
+ */
+describe('createSpeechBubble — glued to its sprite on whole screen pixels', () => {
+    const WIDTH = 1920;
+    const project = (worldX: number, scrollX: number, zoom: number, floored: boolean) =>
+        ((floored ? Math.floor(worldX) : worldX) - scrollX - WIDTH / 2) * zoom + WIDTH / 2;
+    const grids = {
+        'district (world-pixel scroll)': (scroll: number) => Math.floor(scroll),
+        'dungeon (screen-pixel scroll)': (scroll: number, zoom: number) =>
+            snapToScreenPixel(scroll, zoom),
+    };
+
+    for (const zoom of [2, 3, 4, 5]) {
+        for (const [grid, snapScroll] of Object.entries(grids)) {
+            it(`zoom ${zoom}, ${grid}: texel scale 1, and the bubble moves with the sprite`, () => {
+                const camera = { zoom, roundPixels: true };
+                const { scene, container } = stubScene({ camera });
+                const bubble = createSpeechBubble(scene, 'On my way!', {
+                    zoom,
+                    textSizeWorldPx: 8,
+                    reducedMotion: true,
+                });
+                expect(bubble.metrics().screenScale).toBe(1);
+                expect(container.scale).toBe(1);
+
+                // A walk: sub-pixel steps under a lerping camera, the fraction
+                // crossing every rounding boundary along the way.
+                let scroll = -300;
+                for (let step = 0; step < 200; step++) {
+                    const spriteX = 500 + step * 0.617;
+                    const spriteY = 300 + step * 0.371;
+                    scroll = snapScroll(scroll + (spriteX - 960 - scroll) * 0.1, zoom);
+                    bubble.setPosition(spriteX, spriteY - 26);
+
+                    const bubbleScreen = project(container.x, scroll, zoom, false);
+                    const spriteScreen = project(spriteX, scroll, zoom, true);
+                    expect(Number.isInteger(container.x)).toBe(true);
+                    expect(Number.isInteger(container.y)).toBe(true);
+                    expect(bubbleScreen, `step ${step}`).toBeCloseTo(Math.round(bubbleScreen), 9);
+                    // Glued: the same screen x as the sprite, every frame
+                    expect(bubbleScreen, `step ${step}`).toBeCloseTo(spriteScreen, 9);
+                    expect(container.y - Math.floor(spriteY)).toBe(-26);
+                }
+            });
+        }
+    }
+
+    it('passes a fractional anchor through when the camera does not round', () => {
+        // With roundPixels off Phaser draws the sprite fractionally too, and a
+        // bubble snapped away from it would be the wobble all over again.
+        expect(snapBubbleAnchor(10.6, false)).toBe(10.6);
+        expect(snapBubbleAnchor(10.6, true)).toBe(10);
+        expect(snapBubbleAnchor(-0.4, true)).toBe(-1);
+    });
+
+    it('re-rasters for a zoom that moved under it, instead of resampling', () => {
+        const camera = { zoom: 5, roundPixels: true };
+        const { scene, created, draws } = stubScene({ camera });
+        const bubble = createSpeechBubble(scene, 'Wait up', {
+            zoom: 5,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+        });
+        const text = created[0].text;
+        expect(bubble.metrics().resolution).toBe(3);
+
+        // Dungeon wheel: 5 → 3
+        camera.zoom = 3;
+        bubble.setPosition(40, 40);
+        const metrics = bubble.metrics();
+        expect(metrics.zoom).toBe(3);
+        expect(metrics.resolution).toBe(2);
+        expect(metrics.screenScale).toBe(1);
+        expect(text.setResolution).toHaveBeenCalledWith(2);
+        expect(text.scale).toBeCloseTo(2 / 3, 12);
+        expect(text.setWordWrapWidth).toHaveBeenLastCalledWith(110 / (2 / 3));
+        // The frame was re-measured and redrawn on the whole-pixel grid
+        expect(Number.isInteger(metrics.boxW) && metrics.boxW % 2 === 0).toBe(true);
+        expect(draws.filter(d => d.op === 'fillRoundedRect')).toHaveLength(1);
+
+        // An unchanged zoom does not re-render the text canvas
+        text.setResolution.mockClear();
+        text.setWordWrapWidth.mockClear();
+        bubble.setPosition(41, 40);
+        expect(text.setResolution).not.toHaveBeenCalled();
+        expect(text.setWordWrapWidth).not.toHaveBeenCalled();
     });
 });
 
