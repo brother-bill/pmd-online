@@ -1,10 +1,15 @@
 import { BALANCE } from '../../config/balance.config';
 import type { IngredientProcess, VesselKind } from '../../config/recipes.config';
-import { getDish } from '../../config/recipes.config';
+import { dishIngredients, getDish } from '../../config/recipes.config';
+import { getBlueprint } from '../../config/restaurant/blueprints';
+import type { DayDef } from '../../config/restaurant/days.config';
 import { chance, randInt } from '../dungeon/rng';
 import { hashSerializable } from '../minigames/minigame-def';
 import type { KitchenGrid, StationDef } from './kitchen-grid';
 import { cellChebyshev, compileKitchenGrid, isChefFloor, platesFor } from './kitchen-grid';
+import type { KitchenLayout } from './kitchen-layout';
+import { layoutOf, owned, validateLayout } from './kitchen-layout';
+import { applyDay, chefScale, modOf, shortageStock } from './kitchen-modifiers';
 import type { KitchenDir, KitchenHostInput, KitchenIntent, TickInput } from './kitchen-protocol';
 import { isHostInput } from './kitchen-protocol';
 import {
@@ -18,6 +23,17 @@ import {
     vesselKey,
 } from './kitchen-recipes';
 import { kitchenRng } from './kitchen-rng';
+import type { Puddle, RadioState, RestaurantCheckpoint, RunState } from './kitchen-run';
+import {
+    isDayLost,
+    lostLimit,
+    runDay,
+    runIdOf,
+    runSeedOf,
+    upgradeMax,
+    upgradePrice,
+    upgradeRow,
+} from './kitchen-run';
 
 /**
  * Spinda's Café as one pure, seeded, integer-maths state machine (doc 45 §3.1).
@@ -70,7 +86,7 @@ export interface KitchenSetup {
     menu: readonly string[];
     chefs: readonly KitchenChefSeat[];
     assists?: KitchenAssists;
-    /** The HOST's installed appliances (it is their café, §1.5). */
+    /** Upgrades installed from the start (R1's appliances; a run buys its own, §15.1). */
     appliances?: readonly string[];
     /** Today's special (§1.5), if it is on the menu. */
     special?: string;
@@ -80,13 +96,42 @@ export interface KitchenSetup {
     serviceSeconds?: number;
     /** Override the 3-2-1. */
     countdownSeconds?: number;
+    /**
+     * A new RUN of up to ten days (§13) — day 1 opens straight into its
+     * countdown, exactly as a one-day service does. Absent: one service,
+     * `ended` is final, and the state carries none of the run's fields.
+     */
+    run?: KitchenRunSetup;
+    /**
+     * Continue a run from its checkpoint (§13.4): the machine lands in the
+     * checkpoint's planning phase with its RNG, so the day it opens next is
+     * the day that was saved. Wins over `blueprintId`, `menu`, `appliances`
+     * and `assists`; `chefs` is whoever sits now.
+     */
+    resume?: RestaurantCheckpoint;
+}
+
+/** What a run fixes at `start` beyond a one-day setup (§13, §16.1). */
+export interface KitchenRunSetup {
+    /** Days 2–9 shuffled by the run seed (§14). */
+    remix?: boolean;
+    /** The café's unlocked dishes: the menu tab's pool and the Off-the-Menu day's. */
+    dishes?: readonly string[];
+    /** The radio's playlist: the ten day tracks, then the host's earned records. */
+    playlist?: readonly string[];
 }
 
 export const NO_ASSISTS: KitchenAssists = { patience: 0, speed: 0, burn: 0 };
 
 // ─── state ───
 
-export type KitchenPhase = 'countdown' | 'service' | 'lastOrders' | 'ended';
+/**
+ * `planning` is a run's between-days room (§13.3): chefs walk, the radio
+ * plays, stations are inert and customers absent. `over` is a run that has
+ * ended — lost, completed or retired — and is terminal, as `ended` is for a
+ * one-day service.
+ */
+export type KitchenPhase = 'countdown' | 'service' | 'lastOrders' | 'ended' | 'planning' | 'over';
 
 export interface ChefState {
     peer: string;
@@ -108,7 +153,7 @@ export interface ChefState {
     bonk: number;
 }
 
-export type KitchenItemKind = 'ing' | 'plate' | 'pot' | 'pan' | 'bottle' | 'mix' | 'dirty';
+export type KitchenItemKind = 'ing' | 'plate' | 'pot' | 'pan' | 'bottle' | 'mix' | 'dirty' | 'mop';
 
 /**
  * A token in the machine, not a bag item (§2.3). `itemId` names an
@@ -140,6 +185,9 @@ export interface KitchenItem {
  * - press: `holds` = its ingredients; `progress` = press ticks.
  * - rack: `count` = clean plates.  sink: `count` = dirty plates, `progress` = wash ticks.
  * - table: `holds` = served dishes; `count` = dirty plates left behind.
+ * - crate: `count` = stock left on a Short Supply day (0 and unrationed otherwise).
+ * - hatch: `holds` ≤ 1 dish; `progress` = ticks toward serving it.
+ * - radio / bell: `progress` = cooldown ticks left.  mop: `count` = 1 while the mop is home.
  */
 export interface CellState {
     c: number;
@@ -156,6 +204,17 @@ export interface Arrival {
     species: string[];
     /** One dish per member. */
     order: string[];
+    // The day's modifiers (§14), absent on an ordinary group.
+    /** Chatot the critic: pay × the day's `payMult`, fixed patience, lost counts double. */
+    critic?: true;
+    /** One of the rush's groups: queue patience × `queuePatienceMult`. */
+    rush?: true;
+    /** Picky: member `m` changes to `dish`, `after` ticks into waiting for food. */
+    change?: { m: number; dish: string; after: number };
+    /** Big Appetites: each member's second course. */
+    courses?: string[];
+    /** Off the Menu: member 0 asks for this instead, until `declineSeconds` pass unserved. */
+    request?: string;
 }
 
 export type CustomerPhase = 'queue' | 'walking' | 'waiting' | 'ordered' | 'eating' | 'leaving';
@@ -169,6 +228,12 @@ export interface CustomerMember {
     path: number[];
     /** Seat cell once seated, or -1. */
     seat: number;
+    /** Picky: the change still to come. */
+    change?: { dish: string; after: number };
+    /** Big Appetites: the second course still to order. */
+    next?: string;
+    /** Off the Menu: the menu dish to fall back on once the request is declined. */
+    fallback?: string;
 }
 
 /** A group of one or two customers — they arrive, sit, order and leave together. */
@@ -185,6 +250,10 @@ export interface CustomerState {
     timer: number;
     /** Stormed off. */
     angry: boolean;
+    critic?: true;
+    rush?: true;
+    /** 2 once a Big Appetites group is on its second course. */
+    course?: 2;
 }
 
 export interface Order {
@@ -197,6 +266,8 @@ export interface Order {
     served: boolean;
     pay: number;
     tip: number;
+    /** Pay × this (the critic's, an off-menu request's). Absent = ×1. */
+    mult?: number;
 }
 
 export interface ScoreState {
@@ -213,6 +284,21 @@ export interface ScoreState {
     perDish: Record<string, number>;
     /** 0–3, settled at `ended`. */
     stars: number;
+    /** What the day's quests count (§16.4), each client from its own replica. */
+    tally: ScoreTally;
+}
+
+export interface ScoreTally {
+    /** Customers fed, by species (the quest layer maps species → type). */
+    species: Record<string, number>;
+    /** Chop strokes (R13's stroke intent counts here; hold-to-chop does not). */
+    strokes: number;
+    /** Dirty plates picked up off tables. */
+    bussed: number;
+    /** Second courses served (§14 day 5). */
+    courses: number;
+    /** Critics served (§14 day 4). */
+    critic: number;
 }
 
 export interface KitchenState {
@@ -241,6 +327,13 @@ export interface KitchenState {
     /** Chef → last intent seq applied (doc 39: the ack is state). */
     seen: Record<number, number>;
     nextId: number;
+    // ── a run's (§13, §16.6): absent in a one-day setup, so it hashes as R1 did ──
+    run?: RunState;
+    /** The re-organised room (§15.2); absent = the blueprint as authored. */
+    layout?: KitchenLayout;
+    radio?: RadioState;
+    /** Rainy-day puddles on chef floor (§14 day 7) — state, replayed like walls. */
+    puddles?: Puddle[];
 }
 
 // ─── constants, in ticks ───
@@ -256,7 +349,33 @@ const DIRS: readonly (readonly [number, number])[] = [
 ];
 
 export function gridOf(state: KitchenState): KitchenGrid {
-    return compileKitchenGrid(state.blueprintId, state.appliances, state.menu);
+    return compileKitchenGrid(state.blueprintId, state.appliances, cookMenu(state), state.layout);
+}
+
+/**
+ * The dishes the kitchen's recipe rules accept today: the menu, plus an
+ * Off-the-Menu day's requested dish (its crates follow it, §14 day 9).
+ */
+export function cookMenu(state: Pick<KitchenState, 'menu' | 'run'>): readonly string[] {
+    const request = state.run?.today?.request;
+    return request ? [...state.menu, request] : state.menu;
+}
+
+/** The day a run is playing (or planning for); null outside a run. */
+export function dayOf(state: Pick<KitchenState, 'run'>): DayDef | null {
+    return state.run ? runDay(state.run) : null;
+}
+
+/** Is `tick` inside a stove outage? `'warn'` in the flicker before one (§14 day 3). */
+export function outageAt(state: KitchenState, tick = state.tick): 'out' | 'warn' | null {
+    const windows = state.run?.today?.outages ?? [];
+    const def = dayOf(state);
+    const warn = def ? secs(modOf(def, 'outage')?.warnSeconds ?? 0) : 0;
+    for (let i = 0; i + 1 < windows.length; i += 2) {
+        if (tick >= windows[i] && tick < windows[i + 1]) return 'out';
+        if (tick >= windows[i] - warn && tick < windows[i]) return 'warn';
+    }
+    return null;
 }
 
 export function cellOfPos(grid: { w: number }, x: number, y: number): number {
@@ -270,6 +389,9 @@ function centreOf(grid: { w: number }, c: number): { x: number; y: number } {
 // ─── init ───
 
 export function initKitchen(setup: KitchenSetup): KitchenState {
+    if (setup.resume) return resumeRun(setup, setup.resume);
+    if (setup.run) return startRun(setup, setup.run);
+
     const appliances = [...(setup.appliances ?? [])].sort();
     const menu = [...setup.menu];
     const grid = compileKitchenGrid(setup.blueprintId, appliances, menu);
@@ -285,52 +407,14 @@ export function initKitchen(setup: KitchenSetup): KitchenState {
     const end = start + secs(serviceSeconds);
     const lastOrders = end - secs(R.lastOrdersSeconds);
 
-    const items: Record<number, KitchenItem> = {};
-    let nextId = 1;
-    const cells: CellState[] = grid.stations.map(station => ({
-        c: station.c,
-        holds: [],
-        count: 0,
-        progress: 0,
-        worker: -1,
-    }));
-    for (const [at, vessel] of Object.entries(grid.blueprint.vessels)) {
-        const [x, y] = at.split(',').map(Number);
-        const s = grid.stationAt[y * grid.w + x];
-        if (s < 0 || grid.stations[s].kind !== 'stove') continue;
-        if (vessel !== 'pot' && vessel !== 'pan') continue;
-        const id = nextId++;
-        items[id] = { id, kind: vessel, contents: [], progress: 0, burnt: false };
-        cells[s].holds = [id];
-    }
-    if (grid.startRack >= 0) cells[grid.startRack].count = platesFor(appliances);
-
-    const chefs: ChefState[] = setup.chefs.map((seat, i) => {
-        const spawn = grid.chefSpawns[i % grid.chefSpawns.length];
-        const at = centreOf(grid, spawn);
-        return {
-            peer: seat.peer,
-            species: seat.species,
-            x: at.x,
-            y: at.y,
-            face: 5,
-            move: 0,
-            held: -1,
-            work: -1,
-            parked: false,
-            bonk: 0,
-        };
-    });
+    const { cells, items, nextId } = furnish(grid, appliances);
+    const chefs: ChefState[] = setup.chefs.map((seat, i) => chefAt(grid, seat, i));
 
     const special = setup.special && menu.includes(setup.special) ? setup.special : '';
-    const schedule = buildSchedule(rng, {
-        chefs: Math.max(1, chefs.length),
-        start,
-        lastOrders,
-        menu,
-        special,
-        species: speciesFor(rng, setup.species ?? []),
-    });
+    const schedule = buildSchedule(
+        scheduleTools(rng, menu, special, speciesFor(rng, setup.species ?? [])),
+        { chefs: Math.max(1, chefs.length), start, lastOrders, arrivalScale: 1 },
+    );
 
     return {
         tick: 0,
@@ -349,20 +433,387 @@ export function initKitchen(setup: KitchenSetup): KitchenState {
         schedule,
         nextArrival: 0,
         orders: [],
-        score: {
-            takings: 0,
-            tips: 0,
-            combo: R.comboStartTenths,
-            bestCombo: R.comboStartTenths,
-            served: 0,
-            lost: 0,
-            burnt: 0,
-            perDish: {},
-            stars: 0,
-        },
+        score: freshScore(),
         seen: {},
         nextId,
     };
+}
+
+function freshScore(): ScoreState {
+    return {
+        takings: 0,
+        tips: 0,
+        combo: R.comboStartTenths,
+        bestCombo: R.comboStartTenths,
+        served: 0,
+        lost: 0,
+        burnt: 0,
+        perDish: {},
+        stars: 0,
+        tally: { species: {}, strokes: 0, bussed: 0, courses: 0, critic: 0 },
+    };
+}
+
+/** Chef `i` of the roster, standing at its spawn. */
+function chefAt(grid: KitchenGrid, seat: KitchenChefSeat, i: number): ChefState {
+    const at = centreOf(grid, grid.chefSpawns[i % grid.chefSpawns.length]);
+    return {
+        peer: seat.peer,
+        species: seat.species,
+        x: at.x,
+        y: at.y,
+        face: 5,
+        move: 0,
+        held: -1,
+        work: -1,
+        parked: false,
+        bonk: 0,
+    };
+}
+
+/**
+ * A room set for service: every station empty, every pot and pan on its
+ * stove, the plates on the start rack and the mop at home.
+ */
+function furnish(
+    grid: KitchenGrid,
+    appliances: readonly string[],
+): { cells: CellState[]; items: Record<number, KitchenItem>; nextId: number } {
+    const items: Record<number, KitchenItem> = {};
+    let nextId = 1;
+    const cells: CellState[] = grid.stations.map(station => ({
+        c: station.c,
+        holds: [],
+        count: station.kind === 'mop' ? 1 : 0,
+        progress: 0,
+        worker: -1,
+    }));
+    for (const [at, vessel] of Object.entries(grid.vessels)) {
+        const [x, y] = at.split(',').map(Number);
+        const s = grid.stationAt[y * grid.w + x];
+        if (s < 0 || grid.stations[s].kind !== 'stove') continue;
+        if (vessel !== 'pot' && vessel !== 'pan') continue;
+        const id = nextId++;
+        items[id] = { id, kind: vessel, contents: [], progress: 0, burnt: false };
+        cells[s].holds = [id];
+    }
+    if (grid.startRack >= 0) cells[grid.startRack].count = platesFor(appliances);
+    return { cells, items, nextId };
+}
+
+/** Re-set the room after a planning change (a buy, a layout, a menu) — it is empty between shifts. */
+function refurnish(s: KitchenState): void {
+    const { cells, items, nextId } = furnish(gridOf(s), s.appliances);
+    s.cells = cells;
+    s.items = items;
+    s.nextId = nextId;
+    for (const chef of s.chefs) {
+        chef.held = -1;
+        chef.work = -1;
+    }
+}
+
+/** Replace `s`'s contents with `next`'s, in place (the reducer mutates its own clone). */
+function become(s: KitchenState, next: KitchenState): void {
+    for (const key of Object.keys(s)) delete (s as unknown as Record<string, unknown>)[key];
+    Object.assign(s, next);
+}
+
+// ─── the run (§13) ───
+
+interface PlanningFacts {
+    rng: number;
+    blueprintId: string;
+    menu: readonly string[];
+    appliances: readonly string[];
+    special: string;
+    assists: KitchenAssists;
+    chefs: readonly KitchenChefSeat[];
+    run: RunState;
+    layout: KitchenLayout;
+    radio: RadioState;
+}
+
+/**
+ * The café between shifts (§13.3), as a pure function of the run's facts —
+ * which is the whole reason a checkpoint resumes EXACTLY: the day ending and
+ * `initKitchen({ resume })` both build the planning phase here, from the same
+ * facts, so they cannot differ. Its clock starts again at tick 0, its intent
+ * watermarks are empty (a new session's seqs start again; the `ck` run id
+ * rotates with the day so no resend of yesterday's can land), and the chefs
+ * stand at their spawns.
+ */
+function planningState(o: PlanningFacts): KitchenState {
+    const menu = [...o.menu];
+    const s: KitchenState = {
+        tick: 0,
+        rng: o.rng | 0,
+        phase: 'planning',
+        blueprintId: o.blueprintId,
+        menu,
+        appliances: [...o.appliances].sort(),
+        special: menu.includes(o.special) ? o.special : '',
+        assists: { ...o.assists },
+        clock: { start: 0, lastOrders: 0, end: 0 },
+        chefs: [],
+        cells: [],
+        items: {},
+        customers: [],
+        schedule: [],
+        nextArrival: 0,
+        orders: [],
+        score: freshScore(),
+        seen: {},
+        nextId: 1,
+        run: o.run,
+        layout: structuredClone(o.layout),
+        radio: { playlist: [...o.radio.playlist], at: o.radio.at },
+    };
+    const grid = gridOf(s);
+    s.chefs = o.chefs.map((seat, i) => chefAt(grid, seat, i));
+    refurnish(s);
+    return s;
+}
+
+function startRun(setup: KitchenSetup, run: KitchenRunSetup): KitchenState {
+    const blueprint = getBlueprint(setup.blueprintId);
+    if (!blueprint) throw new Error(`unknown blueprint ${setup.blueprintId}`);
+    const s = planningState({
+        rng: setup.seed,
+        blueprintId: setup.blueprintId,
+        menu: setup.menu,
+        appliances: setup.appliances ?? [],
+        special: setup.special ?? '',
+        assists: { ...NO_ASSISTS, ...setup.assists },
+        chefs: setup.chefs,
+        run: {
+            id: runIdOf(setup.seed),
+            seed: setup.seed | 0,
+            day: 1,
+            remix: run.remix === true,
+            till: 0,
+            ledger: [],
+            status: 'on',
+            dishes: [...(run.dishes ?? [])],
+            species: [...(setup.species ?? [])],
+            menuDone: false,
+        },
+        layout: layoutOf(blueprint),
+        radio: { playlist: [...(run.playlist ?? [])], at: 0 },
+    });
+    // Day 1 has no planning before it: the lobby's start IS its doors opening.
+    openDay(s, setup.chefs, setup.countdownSeconds);
+    return s;
+}
+
+function resumeRun(setup: KitchenSetup, cp: RestaurantCheckpoint): KitchenState {
+    return planningState({
+        rng: cp.rng,
+        blueprintId: cp.blueprintId,
+        menu: cp.menu,
+        appliances: cp.upgrades,
+        special: setup.special ?? '',
+        assists: { ...NO_ASSISTS, ...cp.assists },
+        chefs: setup.chefs,
+        run: {
+            id: cp.runId,
+            seed: runSeedOf(cp.runId),
+            day: cp.day,
+            remix: cp.remix,
+            till: cp.till,
+            ledger: structuredClone(cp.ledger),
+            status: 'on',
+            dishes: [...(setup.run?.dishes ?? [])],
+            species: [...(setup.species ?? [])],
+            menuDone: false,
+        },
+        layout: cp.layout,
+        radio: cp.radio,
+    });
+}
+
+/**
+ * *Open the doors* (§13.2): the roster that sits, the day's schedule and its
+ * modifiers from the state's RNG, a fresh room. Arrivals and modifiers scale
+ * to the chefs seated NOW (§13.3).
+ */
+function openDay(s: KitchenState, roster: readonly KitchenChefSeat[], countdownSeconds?: number): void {
+    const run = s.run!;
+    const def = runDay(run);
+    let grid = gridOf(s);
+
+    // Seats may change between days: intent watermarks follow the peer, not the index.
+    const seen: Record<number, number> = {};
+    roster.forEach((seat, i) => {
+        const was = s.chefs.findIndex(chef => chef.peer === seat.peer);
+        if (was >= 0 && s.seen[was] !== undefined) seen[i] = s.seen[was];
+    });
+    s.chefs = roster.map((seat, i) => chefAt(grid, seat, i));
+    s.seen = seen;
+
+    const seconds = Math.max(
+        30,
+        Math.min(R.serviceSecondsMax, def.serviceSeconds ?? grid.blueprint.service.seconds),
+    );
+    const start = s.tick + secs(countdownSeconds ?? R.countdownSeconds);
+    const end = start + secs(seconds);
+    const lastOrders = end - secs(R.lastOrdersSeconds);
+    s.clock = { start, lastOrders, end };
+
+    const rng = kitchenRng(s);
+    const chefs = Math.max(1, s.chefs.length);
+    const species = speciesFor(rng, run.species);
+    // The critic is a town regular, and on its day always one of the six (§14 day 4).
+    if (modOf(def, 'critic') && !species.includes('Chatot')) species[Math.max(0, species.length - 1)] = 'Chatot';
+    const tools = scheduleTools(rng, s.menu, s.special, species);
+    const schedule = buildSchedule(tools, { chefs, start, lastOrders, arrivalScale: def.arrivalScale });
+    run.today = applyDay(
+        rng,
+        {
+            def,
+            chefs,
+            start,
+            lastOrders,
+            end,
+            menu: s.menu,
+            runSeed: run.seed,
+            day: run.day,
+            blueprintId: s.blueprintId,
+            appliances: s.appliances,
+            layout: s.layout,
+            dishes: run.dishes,
+            grid,
+            groupAt: tools.groupAt,
+            pickDish: tools.pickDish,
+        },
+        schedule,
+    );
+    s.schedule = schedule;
+    s.nextArrival = 0;
+    s.customers = [];
+    s.orders = [];
+    s.score = freshScore();
+
+    // The room, with today's crates (an off-menu request brings its own).
+    grid = gridOf(s);
+    refurnish(s);
+    const short = run.today.short;
+    if (short) {
+        grid.stations.forEach((station, at) => {
+            if (station.kind === 'crate' && station.crate === short) s.cells[at].count = shortageStock(def, chefs);
+        });
+    }
+    if (modOf(def, 'spills')) s.puddles = [];
+    else delete s.puddles;
+    s.phase = start > s.tick ? 'countdown' : 'service';
+}
+
+/**
+ * The day's close (§13.1): a ledger row, the takings into the till, and the
+ * lost-day rule — 0★, or `3 + chefs` customers lost.
+ */
+function settleDay(s: KitchenState): void {
+    const run = s.run!;
+    const def = runDay(run);
+    const chefs = s.chefs.length;
+    run.ledger.push({
+        day: run.day,
+        takings: s.score.takings,
+        served: s.score.served,
+        lost: s.score.lost,
+        limit: lostLimit(chefs),
+        stars: s.score.stars,
+        mods: def.mods.map(mod => mod.kind),
+    });
+    run.till += s.score.takings;
+    const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;
+    if (isDayLost(s.score.stars, s.score.lost, chefs, relaxed)) run.status = 'lost';
+    else if (run.day >= R.run.days) run.status = 'complete';
+}
+
+/** *Continue* on the day's results: the next planning phase, or the run's end. */
+function nextDay(s: KitchenState): void {
+    const run = s.run!;
+    if (run.status !== 'on') {
+        s.phase = 'over';
+        return;
+    }
+    become(
+        s,
+        planningState({
+            rng: s.rng,
+            blueprintId: s.blueprintId,
+            menu: s.menu,
+            appliances: s.appliances,
+            special: s.special,
+            assists: s.assists,
+            chefs: s.chefs,
+            run: {
+                id: run.id,
+                seed: run.seed,
+                day: run.day + 1,
+                remix: run.remix,
+                till: run.till,
+                ledger: run.ledger,
+                status: 'on',
+                dishes: run.dishes,
+                species: run.species,
+                menuDone: false,
+            },
+            layout: s.layout!,
+            radio: s.radio!,
+        }),
+    );
+}
+
+/** Buy an upgrade from the till (§15.1). One of each, but for the capped rows. */
+function buy(s: KitchenState, u: string): void {
+    const run = s.run!;
+    if (!upgradeRow(u) || owned(s.appliances, u) >= upgradeMax(u)) return;
+    const price = upgradePrice(u, runDay(run));
+    if (run.till < price) return;
+    run.till -= price;
+    s.appliances = [...s.appliances, u].sort();
+    refurnish(s);
+}
+
+/** The host's *Done* in the layout editor (§15.2) — refused unless it validates. */
+function commitLayout(s: KitchenState, layout: KitchenLayout): void {
+    const blueprint = getBlueprint(s.blueprintId)!;
+    if (!validateLayout(blueprint, layout, s.menu, s.appliances).ok) return;
+    s.layout = { rows: [...layout.rows], vessels: { ...layout.vessels } };
+    refurnish(s);
+    // A chef standing where a station now is steps back onto their spawn.
+    const grid = gridOf(s);
+    s.chefs.forEach((chef, i) => {
+        if (boxFree(grid, chef.x, chef.y)) return;
+        const at = centreOf(grid, grid.chefSpawns[i % grid.chefSpawns.length]);
+        chef.x = at.x;
+        chef.y = at.y;
+        chef.move = 0;
+    });
+}
+
+/** One menu change a planning phase: add a dish, drop one, or both (a swap). */
+function changeMenu(s: KitchenState, add?: string, drop?: string): void {
+    const run = s.run!;
+    if (run.menuDone || (add === undefined && drop === undefined)) return;
+    let menu = [...s.menu];
+    if (drop !== undefined) {
+        if (!menu.includes(drop)) return;
+        menu = menu.filter(id => id !== drop);
+    }
+    if (add !== undefined) {
+        if (!getDish(add) || menu.includes(add) || add === drop) return;
+        if (run.dishes.length > 0 && !run.dishes.includes(add)) return;
+        menu.push(add);
+    }
+    if (menu.length < 1 || menu.length > R.run.menuMax) return;
+    if (!validateLayout(getBlueprint(s.blueprintId)!, s.layout!, menu, s.appliances).ok) return;
+    s.menu = menu;
+    if (!menu.includes(s.special)) s.special = '';
+    run.menuDone = true;
+    refurnish(s);
 }
 
 /** At most `maxSpeciesPerService` distinct species: the pool first, then the regulars. */
@@ -399,44 +850,59 @@ export function arrivalRate(seconds: number): number {
  * floats here are spent before the first tick and only integers are kept.
  */
 function buildSchedule(
-    rng: () => number,
-    o: {
-        chefs: number;
-        start: number;
-        lastOrders: number;
-        menu: readonly string[];
-        special: string;
-        species: readonly string[];
-    },
+    tools: ScheduleTools,
+    o: { chefs: number; start: number; lastOrders: number; arrivalScale: number },
 ): Arrival[] {
     const scale = R.arrivalChefBase + R.arrivalChefPer * o.chefs;
-    const weights = o.menu.map(id => (id === o.special ? R.specialOrderWeight : 1));
-    const total = weights.reduce((a, b) => a + b, 0);
-    const pickDish = (): string => {
-        let roll = rng() * total;
-        for (let i = 0; i < o.menu.length; i++) {
-            roll -= weights[i];
-            if (roll < 0) return o.menu[i];
-        }
-        return o.menu[o.menu.length - 1];
-    };
     const out: Arrival[] = [];
-    if (o.menu.length === 0 || o.species.length === 0) return out;
+    if (tools.empty) return out;
     let t = o.start + secs(R.firstArrivalSeconds);
     while (t < o.lastOrders) {
-        const size = chance(R.pairChance, rng) ? 2 : 1;
-        const species: string[] = [];
-        const order: string[] = [];
-        for (let m = 0; m < size; m++) {
-            species.push(o.species[randInt(o.species.length, rng)]);
-            order.push(pickDish());
-        }
-        out.push({ tick: t, size, species, order });
-        const gpm = arrivalRate((t - o.start) / R.tickHz) * scale;
-        const jitter = 1 - R.arrivalJitter + 2 * R.arrivalJitter * rng();
+        out.push(tools.groupAt(t));
+        const gpm = arrivalRate((t - o.start) / R.tickHz) * scale * o.arrivalScale;
+        const jitter = 1 - R.arrivalJitter + 2 * R.arrivalJitter * tools.rng();
         t += Math.max(1, Math.round(((60 * R.tickHz) / gpm) * jitter));
     }
     return out;
+}
+
+interface ScheduleTools {
+    rng: () => number;
+    /** No menu or no species: nobody comes. */
+    empty: boolean;
+    /** A menu dish, the special weighted (one draw). */
+    pickDish(): string;
+    /** One group of one or two arriving at `tick` — a rush group is built by the same hands. */
+    groupAt(tick: number): Arrival;
+}
+
+function scheduleTools(
+    rng: () => number,
+    menu: readonly string[],
+    special: string,
+    species: readonly string[],
+): ScheduleTools {
+    const weights = menu.map(id => (id === special ? R.specialOrderWeight : 1));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const pickDish = (): string => {
+        let roll = rng() * total;
+        for (let i = 0; i < menu.length; i++) {
+            roll -= weights[i];
+            if (roll < 0) return menu[i];
+        }
+        return menu[menu.length - 1];
+    };
+    const groupAt = (tick: number): Arrival => {
+        const size = chance(R.pairChance, rng) ? 2 : 1;
+        const who: string[] = [];
+        const order: string[] = [];
+        for (let m = 0; m < size; m++) {
+            who.push(species[randInt(species.length, rng)]);
+            order.push(pickDish());
+        }
+        return { tick, size, species: who, order };
+    };
+    return { rng, empty: menu.length === 0 || species.length === 0, pickDish, groupAt };
 }
 
 // ─── step ───
@@ -444,14 +910,34 @@ function buildSchedule(
 /**
  * One tick: apply `inputs` in the order given, then advance every timer by
  * one tick (movement, work, stoves, the press), then customers, then the
- * score. Returns a new state; `state` is not touched. An `ended` state is
- * returned as it is.
+ * floor. Returns a new state; `state` is not touched.
+ *
+ * An `ended` one-day service and an `over` run are returned as they are. A
+ * run's `ended` (the day's results) is frozen too, but for the host inputs
+ * that move it on. `planning` is the room between shifts: chefs walk and the
+ * radio turns; nothing else moves.
  */
 export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): KitchenState {
-    if (state.phase === 'ended') return state;
+    if (state.phase === 'over') return state;
+    if (state.phase === 'ended') {
+        if (!state.run || !inputs.some(isHostInput)) return state;
+        const s = structuredClone(state) as KitchenState;
+        for (const input of inputs) if (isHostInput(input)) applyHostInput(s, gridOf(s), input.h);
+        return s;
+    }
     const s = structuredClone(state) as KitchenState;
-    const grid = gridOf(s);
     s.tick += 1;
+    if (s.phase === 'planning') {
+        for (const input of inputs) applyInput(s, gridOf(s), input);
+        if (s.phase === 'planning') {
+            const grid = gridOf(s);
+            moveChefs(s, grid);
+            coolDown(s, grid);
+        }
+        return s;
+    }
+
+    const grid = gridOf(s);
     if (s.tick >= s.clock.start && s.phase === 'countdown') s.phase = 'service';
     if (s.tick >= s.clock.lastOrders && s.phase === 'service') s.phase = 'lastOrders';
 
@@ -462,7 +948,9 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
         advanceWork(s, grid);
         advanceStations(s, grid);
         advanceCustomers(s, grid);
+        advanceFloor(s);
     }
+    coolDown(s, grid);
 
     if (s.tick >= s.clock.end) closeService(s, grid);
     return s;
@@ -508,6 +996,38 @@ function applyHostInput(s: KitchenState, grid: KitchenGrid, h: KitchenHostInput)
             return;
         case 'hostChanged':
         case 'handoff':
+        case 'paused':
+            return;
+        case 'radio':
+            if (s.radio && Number.isInteger(h.at) && h.at >= 0 && h.at <= s.radio.playlist.length) {
+                s.radio.at = h.at;
+            }
+            return;
+        case 'next':
+            if (s.phase === 'ended' && s.run) nextDay(s);
+            return;
+    }
+    // Everything else is a planning change, and only a run plans.
+    if (s.phase !== 'planning' || !s.run) return;
+    switch (h.kind) {
+        case 'buy':
+            buy(s, h.u);
+            return;
+        case 'layout':
+            commitLayout(s, { rows: h.rows, vessels: h.vessels });
+            return;
+        case 'menu':
+            changeMenu(s, h.add, h.drop);
+            return;
+        case 'open': {
+            const peers = h.roster.map(seat => seat.peer);
+            if (h.roster.length < 1 || h.roster.length > R.maxChefs || new Set(peers).size !== peers.length) return;
+            openDay(s, h.roster);
+            return;
+        }
+        case 'retire':
+            s.run.status = 'retired';
+            s.phase = 'over';
             return;
     }
 }
@@ -525,7 +1045,7 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
             return;
         case 'wk':
             if (intent.on === 0) stopWork(s, grid, c);
-            else if (s.phase !== 'countdown') startWork(s, grid, c, intent.c);
+            else if (s.phase !== 'countdown' && s.phase !== 'planning') startWork(s, grid, c, intent.c);
             return;
     }
 }
@@ -533,11 +1053,17 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
 // ─── movement ───
 
 function moveChefs(s: KitchenState, grid: KitchenGrid): void {
+    // A puddle is a slow row in the movement table, not a force: prediction stays exact.
+    const def = s.puddles && s.puddles.length > 0 ? dayOf(s) : null;
+    const wet = def ? (modOf(def, 'spills')?.speedTenths ?? 10) : 10;
     s.chefs.forEach((chef, c) => {
         if (chef.parked || chef.move === 0) return;
         if (chef.work >= 0) stopWork(s, grid, c);
         const [dx, dy] = DIRS[chef.move];
-        const speed = dx !== 0 && dy !== 0 ? R.chefSpeedDiagonal : R.chefSpeedStraight;
+        let speed: number = dx !== 0 && dy !== 0 ? R.chefSpeedDiagonal : R.chefSpeedStraight;
+        if (wet !== 10 && s.puddles!.some(p => p.c === chefCell(grid, chef))) {
+            speed = Math.floor((speed * wet) / 10);
+        }
         if (dx !== 0) chef.x = slide(grid, chef.x, chef.y, dx * speed, 'x');
         if (dy !== 0) chef.y = slide(grid, chef.y, chef.x, dy * speed, 'y');
     });
@@ -630,8 +1156,10 @@ export function isCooked(item: KitchenItem): boolean {
 
 /** Warn and burn offsets past done, in ticks; null = the burn assist is off. */
 function burnOffsets(s: KitchenState, kind: 'pot' | 'pan'): { warn: number; burn: number } | null {
-    const mult = R.assist.burn[s.assists.burn] ?? 1;
-    if (mult === 0) return null;
+    const assist = R.assist.burn[s.assists.burn] ?? 1;
+    if (assist === 0) return null;
+    const warmer = s.appliances.includes('plate_warmer') ? R.upgrades.plate_warmer.doneWindowMult : 1;
+    const mult = assist * warmer;
     return kind === 'pot'
         ? { warn: secs(R.potWarnSeconds * mult), burn: secs(R.potBurnSeconds * mult) }
         : { warn: secs(R.panWarnSeconds * mult), burn: secs(R.panBurnSeconds * mult) };
@@ -659,9 +1187,19 @@ function interact(s: KitchenState, grid: KitchenGrid, c: number, cell: number): 
     if (!inReach(grid, chef, cell)) return false;
     const station = grid.stations[at];
     const state = s.cells[at];
+    // Between shifts the stations are inert; only the radio plays (§13.3).
+    if (s.phase === 'planning' && station.kind !== 'radio') return false;
     switch (station.kind) {
         case 'crate':
-            return takeFromCrate(s, chef, station);
+            return takeFromCrate(s, chef, station, state);
+        case 'radio':
+            return turnRadio(s, state);
+        case 'bell':
+            return ringBell(s, grid, state);
+        case 'mop':
+            return useMopStand(s, chef, state);
+        case 'hatch':
+            return useSurface(s, grid, c, state, 'hatch');
         case 'rack':
             return useRack(s, chef, state);
         case 'sink':
@@ -683,9 +1221,46 @@ function interact(s: KitchenState, grid: KitchenGrid, c: number, cell: number): 
     }
 }
 
-function takeFromCrate(s: KitchenState, chef: ChefState, station: StationDef): boolean {
+function takeFromCrate(s: KitchenState, chef: ChefState, station: StationDef, cell: CellState): boolean {
     if (chef.held >= 0 || station.crate === '') return false;
+    // Short Supply (§14 day 8): the rationed crate counts down to "sold out".
+    if (s.run?.today?.short === station.crate) {
+        if (cell.count <= 0) return false;
+        cell.count -= 1;
+    }
     chef.held = newItem(s, { kind: 'ing', itemId: station.crate, via: [], progress: 0 });
+    return true;
+}
+
+/** The dial (§16.1): the next track, 0 = today's. One turn a second, whoever turns it. */
+function turnRadio(s: KitchenState, cell: CellState): boolean {
+    if (!s.radio || cell.progress > 0) return false;
+    s.radio.at = (s.radio.at + 1) % (s.radio.playlist.length + 1);
+    cell.progress = secs(R.run.radioCooldownSeconds);
+    return true;
+}
+
+/** The call bell (§15.1): the next scheduled group walks in now. */
+function ringBell(s: KitchenState, grid: KitchenGrid, cell: CellState): boolean {
+    if (s.phase !== 'service' || cell.progress > 0 || s.nextArrival >= s.schedule.length) return false;
+    arrive(s, grid, s.schedule[s.nextArrival]);
+    s.nextArrival += 1;
+    cell.progress = secs(R.upgrades.call_bell.cooldownSeconds);
+    return true;
+}
+
+/** Take the mop from its stand, or put it back. */
+function useMopStand(s: KitchenState, chef: ChefState, cell: CellState): boolean {
+    const held = s.items[chef.held];
+    if (held?.kind === 'mop') {
+        destroy(s, held.id);
+        chef.held = -1;
+        cell.count = 1;
+        return true;
+    }
+    if (held || cell.count <= 0) return false;
+    chef.held = newItem(s, { kind: 'mop', progress: 0 });
+    cell.count = 0;
     return true;
 }
 
@@ -719,7 +1294,7 @@ function useSink(s: KitchenState, chef: ChefState, cell: CellState): boolean {
 /** Empty what you hold. A pot, pan or plate keeps itself; its contents go. */
 function useBin(s: KitchenState, chef: ChefState): boolean {
     const held = s.items[chef.held];
-    if (!held || held.kind === 'dirty') return false;
+    if (!held || held.kind === 'dirty' || held.kind === 'mop') return false;
     if (held.kind === 'plate' || isVessel(held)) {
         if ((held.contents ?? []).length === 0 && !held.burnt) return false;
         for (const inner of held.contents ?? []) destroy(s, inner);
@@ -738,7 +1313,7 @@ function usePress(s: KitchenState, chef: ChefState, cell: CellState): boolean {
     if (held?.kind === 'ing') {
         if (cell.holds.length >= R.vesselCapacity) return false;
         const keys = [...cell.holds.map(id => componentKey(s, id)), componentKey(s, held.id)];
-        if (!vesselFits(s.menu, 'press', keys)) return false;
+        if (!vesselFits(cookMenu(s), 'press', keys)) return false;
         cell.holds.push(held.id);
         cell.progress = 0;
         chef.held = -1;
@@ -759,15 +1334,15 @@ function usePress(s: KitchenState, chef: ChefState, cell: CellState): boolean {
 }
 
 /**
- * Counters, passes, boards and stoves: one slot each. Empty hands take,
- * full hands put down, and both full is a combine (§2.3).
+ * Counters, passes, boards, stoves and the serving hatch: one slot each.
+ * Empty hands take, full hands put down, and both full is a combine (§2.3).
  */
 function useSurface(
     s: KitchenState,
     grid: KitchenGrid,
     c: number,
     cell: CellState,
-    as: 'counter' | 'board' | 'stove',
+    as: 'counter' | 'board' | 'stove' | 'hatch',
 ): boolean {
     const chef = s.chefs[c];
     const held = s.items[chef.held];
@@ -776,12 +1351,15 @@ function useSurface(
         if (!top) return false;
         chef.held = top.id;
         cell.holds = [];
+        if (as === 'hatch') cell.progress = 0;
         releaseWorker(s, cell);
         return true;
     }
+    if (held.kind === 'mop') return false;
     if (!top) {
         if (as === 'board' && held.kind !== 'ing') return false;
         if (as === 'stove' && !isVessel(held)) return false;
+        if (as === 'hatch' && held.kind !== 'plate' && held.kind !== 'bottle') return false;
         cell.holds = [held.id];
         chef.held = -1;
         return true;
@@ -814,7 +1392,7 @@ function combine(
 
 function addToPlate(s: KitchenState, plate: KitchenItem, id: number, done: () => void): boolean {
     const keys = [...contentKeys(s, plate), componentKey(s, id)];
-    if (!plateFits(s.menu, keys)) return false;
+    if (!plateFits(cookMenu(s), keys)) return false;
     plate.contents = [...(plate.contents ?? []), id];
     done();
     return true;
@@ -824,7 +1402,7 @@ function addToVessel(s: KitchenState, vessel: KitchenItem, ing: KitchenItem, don
     const contents = vessel.contents ?? [];
     if (vessel.burnt || contents.length >= R.vesselCapacity) return false;
     const keys = [...contentKeys(s, vessel), componentKey(s, ing.id)];
-    if (!vesselFits(s.menu, vessel.kind as VesselKind, keys)) return false;
+    if (!vesselFits(cookMenu(s), vessel.kind as VesselKind, keys)) return false;
     vessel.contents = [...contents, ing.id];
     // A cold ingredient winds the cook back: never less than the last stretch to go.
     vessel.progress = Math.min(vessel.progress, Math.max(0, doneAt(vessel) - secs(R.cookAfterAddSeconds)));
@@ -835,7 +1413,7 @@ function addToVessel(s: KitchenState, vessel: KitchenItem, ing: KitchenItem, don
 function plateFromVessel(s: KitchenState, plate: KitchenItem, vessel: KitchenItem): boolean {
     if (!isCooked(vessel)) return false;
     const mixKey = vesselKey(vessel.kind as VesselKind, contentKeys(s, vessel));
-    if (!plateFits(s.menu, [...contentKeys(s, plate), mixKey])) return false;
+    if (!plateFits(cookMenu(s), [...contentKeys(s, plate), mixKey])) return false;
     const mix = newItem(s, {
         kind: 'mix',
         vessel: vessel.kind as VesselKind,
@@ -858,8 +1436,9 @@ function useTable(s: KitchenState, chef: ChefState, at: number): boolean {
     // 1. Take the order — the deliberate beat (§1.3 step 3).
     if (group?.phase === 'waiting') {
         let tier = 0;
+        const def = dayOf(s);
         for (const member of group.members) {
-            s.orders.push({
+            const order: Order = {
                 id: s.nextId++,
                 group: group.id,
                 table: at,
@@ -868,11 +1447,20 @@ function useTable(s: KitchenState, chef: ChefState, at: number): boolean {
                 served: false,
                 pay: 0,
                 tip: 0,
-            });
+            };
+            const mult = group.critic
+                ? modOf(def!, 'critic')?.payMult
+                : member.fallback !== undefined
+                  ? modOf(def!, 'offMenu')?.payMult
+                  : undefined;
+            if (mult !== undefined) order.mult = mult;
+            s.orders.push(order);
             tier = Math.max(tier, getDish(member.dish)?.tier ?? 0);
         }
         group.phase = 'ordered';
-        setPatience(s, group, R.patience.food + R.patience.foodPerTier * tier);
+        // The critic's patience is fixed: no upgrade lengthens it — the assist still does (§14 day 4).
+        const critic = group.critic ? modOf(def!, 'critic') : undefined;
+        setPatience(s, group, critic ? critic.patienceSeconds : R.patience.food + R.patience.foodPerTier * tier);
         return true;
     }
 
@@ -880,35 +1468,76 @@ function useTable(s: KitchenState, chef: ChefState, at: number): boolean {
     if (group?.phase === 'ordered' && (held?.kind === 'plate' || held?.kind === 'bottle')) {
         const served = held.kind === 'bottle' ? 'bottle' : 'plate';
         const keys = served === 'bottle' ? [componentKey(s, held.id)] : contentKeys(s, held);
-        const dish = dishFor(s.menu, served, keys);
+        const dish = dishFor(cookMenu(s), served, keys);
         const order = dish && s.orders.find(o => o.group === group.id && !o.served && o.dish === dish);
-        if (!order) return false;
-        serve(s, group, order);
-        cell.holds.push(held.id);
-        chef.held = -1;
-        if (s.orders.every(o => o.group !== group.id || o.served)) {
-            group.phase = 'eating';
-            group.timer = secs(R.eatSeconds);
+        if (order) {
+            deliver(s, group, order, held.id);
+            chef.held = -1;
+            return true;
         }
-        return true;
     }
 
-    // 3. Bus the dirty plates.
+    // 3. Sold out (§14 day 8): a ticket that can no longer be cooked re-orders from what is left.
+    if (group?.phase === 'ordered' && reorderSoldOut(s, group)) return true;
+
+    // 4. Bus the dirty plates.
     if (cell.count > 0) {
         if (!held) {
             const take = Math.min(cell.count, R.dirtyStackMax);
             chef.held = newItem(s, { kind: 'dirty', count: take, progress: 0 });
             cell.count -= take;
+            s.score.tally.bussed += take;
             return true;
         }
         if (held.kind === 'dirty' && (held.count ?? 0) < R.dirtyStackMax) {
             const take = Math.min(cell.count, R.dirtyStackMax - (held.count ?? 0));
             held.count = (held.count ?? 0) + take;
             cell.count -= take;
+            s.score.tally.bussed += take;
             return true;
         }
     }
     return false;
+}
+
+/** A served dish lands on its table; a group with nothing left to wait for starts eating. */
+function deliver(s: KitchenState, group: CustomerState, order: Order, itemId: number): void {
+    serve(s, group, order);
+    s.cells[order.table].holds.push(itemId);
+    if (s.orders.every(o => o.group !== group.id || o.served)) {
+        group.phase = 'eating';
+        group.timer = secs(R.eatSeconds);
+        if (group.course !== 2) {
+            for (const member of group.members) {
+                s.score.tally.species[member.species] = (s.score.tally.species[member.species] ?? 0) + 1;
+            }
+        }
+    }
+}
+
+/** Does `dishId` need `item` from a crate? */
+function dishUses(dishId: string, item: string): boolean {
+    const dish = getDish(dishId);
+    return !!dish && dishIngredients(dish).some(step => step.item === item);
+}
+
+function reorderSoldOut(s: KitchenState, group: CustomerState): boolean {
+    const short = s.run?.today?.short;
+    if (!short) return false;
+    const grid = gridOf(s);
+    const crate = grid.stations.findIndex(st => st.kind === 'crate' && st.crate === short);
+    if (crate < 0 || s.cells[crate].count > 0) return false;
+    const order = s.orders.find(o => o.group === group.id && !o.served && dishUses(o.dish, short));
+    if (!order) return false;
+    const left = s.menu.filter(id => !dishUses(id, short));
+    if (left.length === 0) return false;
+    const dish = left[randInt(left.length, kitchenRng(s))];
+    const member = group.members.find(m => m.dish === order.dish);
+    if (member) member.dish = dish;
+    order.dish = dish;
+    order.placed = s.tick;
+    delete order.mult;
+    return true;
 }
 
 /** Pay a served order (§7.2) and move the combo. */
@@ -917,7 +1546,7 @@ function serve(s: KitchenState, group: CustomerState, order: Order): void {
     const basePay = dish?.basePay ?? 0;
     const special = order.dish === s.special ? R.specialPayMult : 1;
     const left = group.patienceMax > 0 ? group.patience / group.patienceMax : 1;
-    const base = (basePay * s.score.combo * special) / 10;
+    const base = (basePay * s.score.combo * special * (order.mult ?? 1)) / 10;
     order.served = true;
     order.pay = Math.round(base);
     order.tip = Math.round(base * R.tipFraction * left);
@@ -927,6 +1556,8 @@ function serve(s: KitchenState, group: CustomerState, order: Order): void {
     s.score.perDish[order.dish] = (s.score.perDish[order.dish] ?? 0) + 1;
     s.score.combo = Math.min(R.comboMaxTenths, s.score.combo + R.comboStepTenths);
     s.score.bestCombo = Math.max(s.score.bestCombo, s.score.combo);
+    if (group.course === 2) s.score.tally.courses += 1;
+    if (group.critic) s.score.tally.critic += 1;
 }
 
 // ─── work (boards and sinks) ───
@@ -934,7 +1565,14 @@ function serve(s: KitchenState, group: CustomerState, order: Order): void {
 function startWork(s: KitchenState, grid: KitchenGrid, c: number, cell: number): void {
     const chef = s.chefs[c];
     const at = grid.stationAt[cell];
-    if (at === undefined || at < 0 || !inReach(grid, chef, cell)) return;
+    if (at === undefined || !inReach(grid, chef, cell)) return;
+    if (at < 0) {
+        // Mopping (§14 day 7): the mop in hand, a puddle in reach.
+        if (!canMop(s, chef, cell)) return;
+        if (chef.work >= 0 && chef.work !== cell) stopWork(s, grid, c);
+        chef.work = cell;
+        return;
+    }
     const station = grid.stations[at];
     const state = s.cells[at];
     if (state.worker >= 0 && state.worker !== c) return;
@@ -948,7 +1586,17 @@ function canWork(s: KitchenState, station: StationDef, cell: CellState): boolean
     if (station.kind === 'sink') return cell.count > 0;
     if (station.kind !== 'board') return false;
     const item = s.items[cell.holds[0]];
-    return item?.kind === 'ing' && chopFits(s.menu, item.itemId ?? '', item.via ?? []);
+    return item?.kind === 'ing' && chopFits(cookMenu(s), item.itemId ?? '', item.via ?? []);
+}
+
+function canMop(s: KitchenState, chef: ChefState, cell: number): boolean {
+    return s.items[chef.held]?.kind === 'mop' && !!s.puddles?.some(p => p.c === cell);
+}
+
+/** Ticks one plate takes at the sink — the bigger sink is quicker (§15.1). */
+function washTicks(s: KitchenState): number {
+    const mult = s.appliances.includes('big_sink') ? R.upgrades.big_sink.washMult : 1;
+    return secs(R.washSecondsPerPlate * mult);
 }
 
 function stopWork(s: KitchenState, grid: KitchenGrid, c: number): void {
@@ -970,6 +1618,10 @@ function advanceWork(s: KitchenState, grid: KitchenGrid): void {
     s.chefs.forEach((chef, c) => {
         if (chef.work < 0) return;
         const at = grid.stationAt[chef.work];
+        if (at < 0) {
+            mop(s, grid, c);
+            return;
+        }
         const station = grid.stations[at];
         const cell = s.cells[at];
         if (!station || !inReach(grid, chef, chef.work) || !canWork(s, station, cell)) {
@@ -987,9 +1639,52 @@ function advanceWork(s: KitchenState, grid: KitchenGrid): void {
             return;
         }
         cell.progress += 1;
-        if (cell.progress >= secs(R.washSecondsPerPlate)) {
+        if (cell.progress >= washTicks(s)) {
             washOne(s, grid, cell);
             if (cell.count === 0) stopWork(s, grid, c);
+        }
+    });
+}
+
+/** One tick of mopping; the puddle is gone after `mopSeconds` of it. */
+function mop(s: KitchenState, grid: KitchenGrid, c: number): void {
+    const chef = s.chefs[c];
+    const puddle = s.puddles?.find(p => p.c === chef.work);
+    const def = dayOf(s);
+    const mod = def ? modOf(def, 'spills') : undefined;
+    if (!puddle || !mod || !inReach(grid, chef, chef.work) || !canMop(s, chef, chef.work)) {
+        stopWork(s, grid, c);
+        return;
+    }
+    puddle.mop += 1;
+    if (puddle.mop >= secs(mod.mopSeconds)) {
+        s.puddles = s.puddles!.filter(p => p !== puddle);
+        stopWork(s, grid, c);
+    }
+}
+
+/** Puddles land on their ticks and dry on theirs (§14 day 7). */
+function advanceFloor(s: KitchenState): void {
+    const today = s.run?.today;
+    if (!s.puddles || !today) return;
+    const mod = modOf(dayOf(s)!, 'spills');
+    if (!mod) return;
+    while (today.nextSpill * 2 + 1 < today.spills.length && today.spills[today.nextSpill * 2] <= s.tick) {
+        const c = today.spills[today.nextSpill * 2 + 1];
+        const dry = s.tick + secs(mod.drySeconds);
+        const wet = s.puddles.find(p => p.c === c);
+        if (wet) wet.dry = dry;
+        else s.puddles.push({ c, dry, mop: 0 });
+        today.nextSpill += 1;
+    }
+    if (s.puddles.some(p => p.dry <= s.tick)) s.puddles = s.puddles.filter(p => p.dry > s.tick);
+}
+
+/** Radio and bell cooldowns — they tick in planning too. */
+function coolDown(s: KitchenState, grid: KitchenGrid): void {
+    grid.stations.forEach((station, at) => {
+        if ((station.kind === 'radio' || station.kind === 'bell') && s.cells[at].progress > 0) {
+            s.cells[at].progress -= 1;
         }
     });
 }
@@ -1005,12 +1700,26 @@ function washOne(s: KitchenState, grid: KitchenGrid, sink: CellState): void {
 // ─── stations on their own ───
 
 function advanceStations(s: KitchenState, grid: KitchenGrid): void {
-    const chansey = s.appliances.includes('chansey_sink')
-        ? secs(R.appliances.chansey_sink.washSeconds)
+    const chansey = s.appliances.includes('chansey_dishwasher')
+        ? secs(R.upgrades.chansey_dishwasher.washSeconds)
         : 0;
+    // Power Cut (§14 day 3): pots and pans freeze — no cooking, no burning — then resume.
+    const out = s.run?.today ? outageAt(s) === 'out' : false;
+    const today = s.run?.today;
     grid.stations.forEach((station, at) => {
         const cell = s.cells[at];
+        if (station.kind === 'crate') {
+            if (today?.short && station.crate === today.short && s.tick === today.restockAt) {
+                cell.count += today.restock;
+            }
+            return;
+        }
+        if (station.kind === 'hatch') {
+            advanceHatch(s, cell);
+            return;
+        }
         if (station.kind === 'stove') {
+            if (out) return;
             const vessel = s.items[cell.holds[0]];
             if (!isVessel(vessel) || vessel.burnt || (vessel.contents ?? []).length === 0) return;
             vessel.progress += 1;
@@ -1036,12 +1745,41 @@ function advanceStations(s: KitchenState, grid: KitchenGrid): void {
     });
 }
 
+/**
+ * The serving hatch (§15.1): a finished dish on it goes to the OLDEST open
+ * order for that dish after `carrySeconds` (a Wingull carries it). With no
+ * order for it, it waits.
+ */
+function advanceHatch(s: KitchenState, cell: CellState): void {
+    const item = s.items[cell.holds[0]];
+    const kind = item?.kind;
+    if (kind !== 'plate' && kind !== 'bottle') {
+        cell.progress = 0;
+        return;
+    }
+    const keys = kind === 'bottle' ? [componentKey(s, item.id)] : contentKeys(s, item);
+    const dish = dishFor(cookMenu(s), kind, keys);
+    const order = s.orders.find(
+        o => !o.served && o.dish === dish && s.customers.some(g => g.id === o.group && g.phase === 'ordered'),
+    );
+    if (!order) {
+        cell.progress = 0;
+        return;
+    }
+    cell.progress += 1;
+    if (cell.progress < secs(R.upgrades.serving_hatch.carrySeconds)) return;
+    const group = s.customers.find(g => g.id === order.group)!;
+    deliver(s, group, order, item.id);
+    cell.holds = [];
+    cell.progress = 0;
+}
+
 // ─── customers (§1.3, §2.6) ───
 
+/** Patience × the assist. No upgrade lengthens patience (§15.1: `call_bell` replaced `pass_bell`). */
 function patienceMult(s: KitchenState): number {
     const assist = R.assist.patience[s.assists.patience] ?? 1;
-    const bell = s.appliances.includes('pass_bell') ? R.appliances.pass_bell.patienceMult : 1;
-    return (assist === 0 ? 1 : assist) * bell;
+    return assist === 0 ? 1 : assist;
 }
 
 function setPatience(s: KitchenState, group: CustomerState, seconds: number): void {
@@ -1068,9 +1806,16 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
                     setPatience(s, group, R.patience.order);
                 }
                 break;
+            case 'ordered':
+                if (s.run?.today) changeOrders(s, group);
+                group.patience -= 1;
+                if (group.patience <= 0) {
+                    if (relaxed) group.patience = 1;
+                    else stormOff(s, grid, group);
+                }
+                break;
             case 'queue':
             case 'waiting':
-            case 'ordered':
                 group.patience -= 1;
                 if (group.patience <= 0) {
                     if (relaxed) group.patience = 1;
@@ -1079,7 +1824,10 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
                 break;
             case 'eating':
                 group.timer -= 1;
-                if (group.timer <= 0) leaveTable(s, grid, group);
+                if (group.timer <= 0) {
+                    if (group.members.some(m => m.next !== undefined)) secondCourse(s, group);
+                    else leaveTable(s, grid, group);
+                }
                 break;
             case 'leaving':
                 break;
@@ -1102,30 +1850,117 @@ function arrive(s: KitchenState, grid: KitchenGrid, arrival: Arrival): void {
     const freeTable = grid.tables.some(t => tableFree(s, grid, t, arrival.size));
     if (queued >= grid.queue.length && !freeTable) {
         // Turned away at a full door: a lost customer, like any other.
-        loseCustomers(s, arrival.size);
+        loseCustomers(s, arrival.size * lostWeight(s, arrival.critic === true));
         return;
     }
     const door = centreOf(grid, grid.door);
     const group: CustomerState = {
         id: s.nextId++,
         phase: 'queue',
-        members: arrival.species.map((species, i) => ({
-            species,
-            dish: arrival.order[i],
-            x: door.x,
-            y: door.y,
-            path: [],
-            seat: -1,
-        })),
+        members: arrival.species.map((species, i) => {
+            const member: CustomerMember = {
+                species,
+                dish: arrival.order[i],
+                x: door.x,
+                y: door.y,
+                path: [],
+                seat: -1,
+            };
+            if (arrival.change?.m === i) member.change = { dish: arrival.change.dish, after: arrival.change.after };
+            if (arrival.courses?.[i] !== undefined) member.next = arrival.courses[i];
+            if (arrival.request !== undefined && i === 0) {
+                member.fallback = member.dish;
+                member.dish = arrival.request;
+            }
+            return member;
+        }),
         table: -1,
         patience: 0,
         patienceMax: 0,
         timer: 0,
         angry: false,
     };
-    setPatience(s, group, R.patience.queue);
+    if (arrival.critic) group.critic = true;
+    if (arrival.rush) group.rush = true;
+    const rush = arrival.rush ? modOf(dayOf(s)!, 'rush')?.queuePatienceMult ?? 1 : 1;
+    setPatience(s, group, R.patience.queue * rush);
     s.customers.push(group);
     requeue(s, grid);
+}
+
+/** A lost critic counts this many times (§14 day 4). */
+function lostWeight(s: KitchenState, critic: boolean): number {
+    const def = critic ? dayOf(s) : null;
+    return def ? (modOf(def, 'critic')?.lostWeight ?? 1) : 1;
+}
+
+/**
+ * While a group waits for food: a picky member changes their order once
+ * (§14 day 2), and an ignored off-menu request falls back to the menu
+ * (§14 day 9). Both are free of penalty; the change tops patience up.
+ */
+function changeOrders(s: KitchenState, group: CustomerState): void {
+    const def = dayOf(s)!;
+    const since = Math.min(...s.orders.filter(o => o.group === group.id && !o.served).map(o => o.placed), s.tick);
+    for (const member of group.members) {
+        if (member.change && s.tick - since >= member.change.after) {
+            const change = member.change;
+            delete member.change;
+            const old = s.orders.find(o => o.group === group.id && !o.served && o.dish === member.dish);
+            if (!old) continue;
+            // The old ticket strikes through; a new one takes its place at the back of the rail.
+            s.orders = s.orders.filter(o => o !== old);
+            s.orders.push({
+                id: s.nextId++,
+                group: group.id,
+                table: old.table,
+                dish: change.dish,
+                placed: s.tick,
+                served: false,
+                pay: 0,
+                tip: 0,
+            });
+            member.dish = change.dish;
+            delete member.fallback;
+            const refill = modOf(def, 'picky')?.patienceRefill ?? 0;
+            group.patience = Math.min(group.patienceMax, group.patience + Math.round(group.patienceMax * refill));
+        }
+        if (member.fallback !== undefined) {
+            const offMenu = modOf(def, 'offMenu');
+            const order = s.orders.find(o => o.group === group.id && !o.served && o.dish === member.dish);
+            if (!order || !offMenu) {
+                delete member.fallback;
+                continue;
+            }
+            if (s.tick - order.placed >= secs(offMenu.declineSeconds)) {
+                order.dish = member.fallback;
+                order.placed = s.tick;
+                delete order.mult;
+                member.dish = member.fallback;
+                delete member.fallback;
+            }
+        }
+    }
+}
+
+/**
+ * Big Appetites (§14 day 5): the first course eaten, its plates go dirty on
+ * the table and the group waves again for the second.
+ */
+function secondCourse(s: KitchenState, group: CustomerState): void {
+    const cell = s.cells[group.table];
+    for (const id of cell.holds) {
+        if (s.items[id]?.kind === 'plate') cell.count += 1;
+        destroy(s, id);
+    }
+    cell.holds = [];
+    for (const member of group.members) {
+        if (member.next !== undefined) member.dish = member.next;
+        delete member.next;
+    }
+    group.course = 2;
+    group.phase = 'waiting';
+    setPatience(s, group, R.patience.order);
 }
 
 function tableFree(s: KitchenState, grid: KitchenGrid, t: number, size: number): boolean {
@@ -1206,7 +2041,7 @@ function loseCustomers(s: KitchenState, count: number): void {
 
 /** Patience ran out: no pay, the combo breaks, and they walk out (§1.3 step 6). */
 function stormOff(s: KitchenState, grid: KitchenGrid, group: CustomerState): void {
-    loseCustomers(s, group.members.length);
+    loseCustomers(s, group.members.length * lostWeight(s, group.critic === true));
     group.angry = true;
     s.orders = s.orders.filter(o => o.group !== group.id || o.served);
     leaveTable(s, grid, group);
@@ -1264,12 +2099,18 @@ function closeService(s: KitchenState, grid: KitchenGrid): void {
         stopWork(s, grid, c);
     });
     s.score.stars = starsFor(s);
+    if (s.run) settleDay(s);
 }
 
-/** Stars (§7.2): the blueprint's thresholds, scaled for team size and lifted by assists. */
+/**
+ * Stars (§7.2): the blueprint's thresholds, scaled for team size, lifted by
+ * assists — and, in a run, scaled with the day's `arrivalScale`, so a busier
+ * day does not also move the goalposts (§14).
+ */
 export function starsFor(s: KitchenState): number {
     const service = gridOf(s).blueprint.service;
-    const team = R.starTeamBase + (R.starTeamPer * s.chefs.length) / R.maxChefs;
+    const team =
+        (R.starTeamBase + (R.starTeamPer * s.chefs.length) / R.maxChefs) * (dayOf(s)?.arrivalScale ?? 1);
     const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;
     const lift =
         (R.assist.patienceStarLift[s.assists.patience] ?? 1) *

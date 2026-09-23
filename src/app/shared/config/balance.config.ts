@@ -2449,18 +2449,66 @@ export const BALANCE = {
         // ── progression (§1.5) ──
         /** All-time stars needed for each café level (index = level). */
         levelStars: [0, 3, 8, 15, 25, 40, 60],
-        /** Appliances bought from Spinda between services — kept forever, the Poké sink. */
-        appliances: {
-            second_stove: { price: 3000 },
-            second_board: { price: 2000 },
-            /** Chop time × this. */
-            kecleon_knife: { price: 4000, chopMult: 0.7 },
+        /**
+         * Upgrades (doc 45 §15.1, D4 a): bought from the RUN's till in planning
+         * and kept for that run only — every run's day 1 starts clean. They
+         * replace R1's `appliances` (kept forever, bought with Poké); the id
+         * list is still `KitchenState.appliances`. `level` is the café level
+         * that puts the row in the shop, so a new café's shop is short.
+         * `max` > 1 marks the two rows a run may buy more than once.
+         */
+        upgrades: {
+            /** The layout's `stoveSlot` becomes a stove with its pot or pan. */
+            second_stove: { price: 400, level: 0 },
+            /** `boardSlot` becomes a board. */
+            second_board: { price: 300, level: 0 },
+            /** Chop time × this (R13 turns it into strokes). */
+            kecleon_knife: { price: 350, level: 1, chopMult: 0.7 },
+            /** Wash time per plate × this. */
+            big_sink: { price: 250, level: 0, washMult: 0.7 },
+            /** Washes one plate per `washSeconds` at every sink, on her own, beside any chef. */
+            chansey_dishwasher: { price: 600, level: 2, washSeconds: 6 },
             /** Extra clean plates. */
-            plate_rack_plus: { price: 1000, extraPlates: 2 },
-            /** Washes one plate per `washSeconds` at every sink, on her own. */
-            chansey_sink: { price: 8000, washSeconds: 6 },
-            /** Customer patience × this. */
-            pass_bell: { price: 2500, patienceMult: 1.1 },
+            plate_rack_plus: { price: 150, level: 0, extraPlates: 2 },
+            /** A placeable counter on the dining edge: a finished dish on it serves itself after this long. */
+            serving_hatch: { price: 450, level: 3, carrySeconds: 3 },
+            /** A placeable station: ring it and the next scheduled group walks in now. */
+            call_bell: { price: 200, level: 1, cooldownSeconds: 20 },
+            /** Every pot and pan's done window (the warn and burn offsets) × this. */
+            plate_warmer: { price: 300, level: 2, doneWindowMult: 1.5 },
+            /** A placeable station; half price in the planning phase before a spills day. */
+            mop: { price: 150, level: 0, spillDayPriceMult: 0.5 },
+            /** One more two-seat table to place. */
+            extra_table: { price: 250, level: 1, max: 2 },
+            /** One more counter to place. */
+            extra_counter: { price: 100, level: 0, max: 3 },
+        },
+
+        // ── the run (§13, §16.4) ──
+        run: {
+            /** Days in a run; surviving the last completes it. */
+            days: 10,
+            /** A day is lost at this many customers lost: base + perChef × chefs (4 solo, 7 at four). */
+            lostToFailBase: 3,
+            lostToFailPerChef: 1,
+            /**
+             * The run's banked pay × this when it ends (D5): by the last day
+             * played (index = day − 1), and `complete` for surviving the last.
+             */
+            survivalMult: {
+                byDay: [0.8, 0.85, 0.9, 0.95, 1, 1, 1, 1, 1, 1],
+                complete: 1.2,
+            },
+            /** Full pay until the local day's café Poké reaches this, half above (D5). */
+            fullPayPokePerDay: 3000,
+            /** Checkpoints each player keeps, newest first (§13.4). */
+            checkpointsKept: 3,
+            /** Dishes a menu may grow to, one added per planning phase (§13.3). */
+            menuMax: 5,
+            /** Two chefs cannot spin the radio's dial inside this (§16.1). */
+            radioCooldownSeconds: 1,
+            /** Tracks a run's radio playlist may carry: ten day tracks plus earned records. */
+            playlistMax: 24,
         },
 
         // ── assists (§6.4) — the wire carries an INDEX into each table ──

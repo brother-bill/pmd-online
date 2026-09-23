@@ -1,0 +1,171 @@
+import { BALANCE } from '../../config/balance.config';
+import { KitchenBot } from './kitchen-bot';
+import type { KitchenSetup, KitchenState } from './kitchen-machine';
+import { initKitchen, kitchenHash, stepKitchen } from './kitchen-machine';
+import { parseRestaurantCheckpoint } from './kitchen-parse';
+import type { TickInput } from './kitchen-protocol';
+import type { RestaurantCheckpoint } from './kitchen-run';
+import { checkpointOf } from './kitchen-run';
+
+/**
+ * The run's golden (doc 45 §16.9) — `kitchen-golden.spec.ts`'s sibling for
+ * the ten-day run. A scripted THREE-day solo Diner run: `KitchenBot` cooks
+ * every service, and a script plays the host between days — a buy, a layout
+ * move, a radio pick and a short walk before day 2; a menu add before day 3.
+ * Its ledger, till and final hash are PINNED; a deliberate rules or tuning
+ * change updates them here, in the same commit, with the reason. The R1
+ * golden keeps pinning a one-day service.
+ *
+ * Then the two properties a run lives on:
+ *
+ * - **Resume.** Day 3's planning checkpoint, through JSON and the parse gate,
+ *   resumes into the very same state (the same hash), and from there the same
+ *   frames play the same day 3 — "restart the day" cannot reroll it.
+ * - **Two reducers agree** at every hash point of the whole run, planning
+ *   included.
+ *
+ * Solo, under the relaxed-patience assist: nobody storms off, so the bot's
+ * modest cooking is judged on dishes served (§6.4) and the run lives to
+ * play its third day.
+ */
+
+const R = BALANCE.restaurant;
+const CHEF = { peer: 'aaa', species: 'Pikachu' };
+
+const SETUP: KitchenSetup = {
+    seed: 6,
+    blueprintId: 'diner',
+    menu: ['apple_slices', 'sitrus_sizzle'],
+    chefs: [CHEF],
+    assists: { patience: 3, speed: 0, burn: 0 },
+    species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+    run: {
+        dishes: ['apple_slices', 'oran_stew', 'sitrus_sizzle', 'dream_juice'],
+        playlist: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'd10'],
+    },
+};
+
+const META = { savedAt: 1_790_000_000_000, palette: { tileset: 'tiny_woods', variant: 'a' } };
+
+/** The Diner with the counter at (1,5) moved into the gap at (10,5). */
+const MOVED = [
+    '########################',
+    '#CCCCCCSSZJPPBBYCCCCCCK#',
+    '#.....................R#',
+    '#.....................X#',
+    '#......................#',
+    '#.PPPPPPPPP...PPPPPPPPP#',
+    '#......................#',
+    '#.sTs.sTs.sTs..........#',
+    '#.,,,,,,,,,,,,,,,,,,,,,D',
+    '#.sTs.sTs.sTs..........#',
+    '#.....................M#',
+    '########################',
+];
+
+const GOLDEN = {
+    till: 0,
+    hash: 0,
+    ledger: [] as unknown[],
+};
+
+interface Played {
+    frames: TickInput[][];
+    /** The state after each frame. */
+    states: KitchenState[];
+    /** Index into `states` of day 3's planning phase, as it began. */
+    day3Planning: number;
+    final: KitchenState;
+}
+
+function play(): Played {
+    let s = initKitchen(SETUP);
+    const bot = new KitchenBot();
+    const frames: TickInput[][] = [];
+    const states: KitchenState[] = [];
+    const step = (frame: TickInput[]) => {
+        frames.push(frame);
+        s = stepKitchen(s, frame);
+        states.push(s);
+    };
+    const serve = () => {
+        while (s.phase !== 'ended') step(bot.plan(s));
+        step([{ h: { kind: 'next' } }]);
+    };
+
+    serve();
+    // ── planning before day 2: a buy, a layout move, the radio, a walk ──
+    step([{ h: { kind: 'buy', u: 'plate_rack_plus' } }]);
+    step([{ h: { kind: 'layout', rows: MOVED, vessels: { '7,1': 'pot', '8,1': 'pan', '9,1': 'pot' } } }]);
+    step([{ h: { kind: 'radio', at: 3 } }]);
+    step([bot.press(0, { kind: 'mv', d: 3, x: 0, y: 0 })]);
+    for (let i = 0; i < 10; i++) step([]);
+    step([bot.press(0, { kind: 'mv', d: 0, x: 0, y: 0 })]);
+    step([{ h: { kind: 'open', roster: [CHEF] } }]);
+
+    serve();
+    const day3Planning = states.length - 1;
+    // ── planning before day 3: a menu add ──
+    step([{ h: { kind: 'menu', add: 'oran_stew' } }]);
+    step([{ h: { kind: 'open', roster: [CHEF] } }]);
+    serve();
+    return { frames, states, day3Planning, final: s };
+}
+
+describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)', () => {
+    const played = play();
+
+    it('plays three days, with every planning input landing', () => {
+        const opened2 = played.states.find(st => st.run!.day === 2 && st.phase === 'countdown')!;
+        expect(opened2.appliances).toEqual(['plate_rack_plus']);
+        expect(opened2.layout!.rows).toEqual(MOVED);
+        expect(opened2.radio!.at).toBe(3);
+        const opened3 = played.states.find(st => st.run!.day === 3 && st.phase === 'countdown')!;
+        expect(opened3.menu).toEqual(['apple_slices', 'sitrus_sizzle', 'oran_stew']);
+        expect(played.final.run!.ledger.map(row => row.day)).toEqual([1, 2, 3]);
+        expect(played.final.run!.ledger.map(row => row.mods)).toEqual([[], ['picky'], ['outage']]);
+    });
+
+    it('lands on the pinned ledger, till and hash', () => {
+        expect(played.final.run!.ledger).toEqual(GOLDEN.ledger);
+        expect(played.final.run!.till).toBe(GOLDEN.till);
+        expect(kitchenHash(played.final)).toBe(GOLDEN.hash);
+    });
+
+    it('resumes day 3 from its checkpoint into the very same state, and plays the same day', () => {
+        const live = played.states[played.day3Planning];
+        expect(live.phase).toBe('planning');
+        const cp = checkpointOf(live, META)!;
+        expect(cp).toMatchObject({ v: 1, day: 3, blueprintId: 'diner', upgrades: ['plate_rack_plus'] });
+        const wired = parseRestaurantCheckpoint(JSON.parse(JSON.stringify(cp))) as RestaurantCheckpoint;
+        expect(wired).toEqual(cp);
+
+        let resumed = initKitchen({ ...SETUP, resume: wired });
+        expect(resumed).toEqual(live);
+        expect(kitchenHash(resumed)).toBe(kitchenHash(live));
+
+        // The rest of the run, frame for frame, on the resumed reducer.
+        let checked = 0;
+        for (let i = played.day3Planning + 1; i < played.frames.length; i++) {
+            resumed = stepKitchen(resumed, played.frames[i]);
+            if (i % R.hashEveryTicks === 0) {
+                expect(kitchenHash(resumed), `frame ${i}`).toBe(kitchenHash(played.states[i]));
+                checked++;
+            }
+        }
+        expect(checked).toBeGreaterThan(100);
+        expect(kitchenHash(resumed)).toBe(kitchenHash(played.final));
+    });
+
+    it('two reducers fed the same frames agree at every hash point, planning included', () => {
+        let a = initKitchen(SETUP);
+        let b = initKitchen(SETUP);
+        played.frames.forEach((frame, i) => {
+            a = stepKitchen(a, frame);
+            b = stepKitchen(b, frame);
+            if (i % R.hashEveryTicks === 0) expect(kitchenHash(b), `frame ${i}`).toBe(kitchenHash(a));
+        });
+        expect(b).toEqual(a);
+        expect(kitchenHash(a)).toBe(kitchenHash(played.final));
+    });
+});
