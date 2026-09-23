@@ -67,13 +67,37 @@ export type KitchenIntent =
  *   counter (a plate is never lost into a missing player's hands).
  * - `hostChanged` / `handoff`: presentation for the session layer; the
  *   machine applies them as no-ops, so they cost nothing in the hash.
+ *
+ * The run's inputs (doc 45 §13, §16.6) — every planning change is one of
+ * these, so there is exactly one author and nothing to arbitrate. Every
+ * client VALIDATES them in the reducer: an unaffordable `buy` or a layout
+ * `validateLayout` refuses is a no-op on every client alike.
+ *
+ * - `buy`: an upgrade `u` from the till (planning).
+ * - `layout`: the host's re-organised room, committed by *Done* (planning).
+ * - `menu`: add one dish and/or drop one — one change a planning phase.
+ * - `radio`: the planning panel's direct pick, `at` into the run's playlist
+ *   (0 = today's track). A chef's `ia` on the radio cycles it anywhere.
+ * - `open`: *Open the doors* — the next day, with the roster that sits.
+ * - `next`: *Continue* on the day's results — planning, or the run's end.
+ * - `retire`: *Close the café* in planning; the run ends, paying its days.
+ * - `paused`: presentation (a solo pause stops the runner, never the
+ *   machine); a no-op like `hostChanged`, so a spectator sees the chip.
  */
 export type KitchenHostInput =
     | { kind: 'park'; c: number }
     | { kind: 'resume'; c: number }
     | { kind: 'release'; c: number }
     | { kind: 'hostChanged'; to: string }
-    | { kind: 'handoff'; to: string };
+    | { kind: 'handoff'; to: string }
+    | { kind: 'buy'; u: string }
+    | { kind: 'layout'; rows: string[]; vessels: Record<string, 'pot' | 'pan'> }
+    | { kind: 'menu'; add?: string; drop?: string }
+    | { kind: 'radio'; at: number }
+    | { kind: 'open'; roster: { peer: string; species: string }[] }
+    | { kind: 'next' }
+    | { kind: 'retire' }
+    | { kind: 'paused'; on: 0 | 1 };
 
 /**
  * One entry of a frame, applied in order.
