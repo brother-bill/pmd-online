@@ -68,6 +68,8 @@ describe('fishing controls in the southern district', () => {
                     rod: () => 'old', lastCatch: () => lastCatch(),
                     simpleReel: () => false, messages: () => [], press,
                     release: vi.fn(), end,
+                    // Ends synchronously, like the real one, before it awaits.
+                    leave: vi.fn(async () => end()),
                 } },
                 // The catch card's art resolution is CDN work; the card
                 // itself must render from the view model alone.

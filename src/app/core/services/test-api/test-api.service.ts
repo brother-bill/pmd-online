@@ -62,6 +62,7 @@ import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config'
 import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
+import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
 import type { RhythmLane } from '../../../shared/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -1121,6 +1122,28 @@ export class TestApiService {
                 await this.fishing.setPatientFishing(patient);
                 await this.fishing.setSimpleReel(simpleReel);
             },
+            /**
+             * Script the next bite from the junk table: `junkId` is a
+             * FISHING_JUNK id ('berry', 'furniture-driftwood-shelf', ...),
+             * `berryItemId` picks the berry. Replaces one roll outright, so a
+             * probe can land each item kind on demand.
+             */
+            pinFishingCatch: (junkId: string, berryItemId: string | null = null) => {
+                const junk = FISHING_JUNK.find(entry => entry.id === junkId);
+                if (!junk) throw new Error(`unknown fishing junk: ${junkId}`);
+                this.fishing.pinNextCatch({
+                    kind: 'junk',
+                    junk,
+                    berryItemId: junk.kind === 'berry' ? (berryItemId ?? 'oran_berry') : null,
+                });
+            },
+            /** The catch card as drawn, including where the item went. */
+            fishingCard: () => this.fishing.lastCatch(),
+            /** Leave the pond like the player does (may offer the make-room panel). */
+            leaveFishing: () => this.fishing.leave(),
+            /** What the pond dialog would say Whiscash is holding. */
+            fishingHeld: () => this.fishing.heldForYou(),
+            storageContents: () => this.save.getStorage(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
             /**
              * Forced-grant probes (owner playtest 2026-09-12). `grantItem`

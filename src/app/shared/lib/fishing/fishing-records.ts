@@ -162,6 +162,25 @@ export function fishingPrizeGrantId(prizeId: string): string {
 }
 
 /**
+ * The grant id one fished-up berry is delivered under.
+ *
+ * Unlike a prize, a berry repeats — the same Oran Berry can come up twice in
+ * a row — so the id is minted per LANDING (`landing` is a fresh random
+ * token), not per item. What the ledger buys here is not exactly-once but
+ * never-lost: a berry with nowhere to go stays owed in `pmdPendingGrants`,
+ * survives a reload, and is offered again by the next drain, instead of
+ * "drifting back into the pond" (owner, 2026-09-23).
+ */
+export function fishingCatchGrantId(landing: string): string {
+    return `fishing:catch:${landing}`;
+}
+
+/** True for any grant the pond minted — a prize or a single catch. */
+export function isFishingGrantId(id: string): boolean {
+    return id.startsWith('fishing:');
+}
+
+/**
  * Every placeable piece this record is owed — the migration for saves made
  * while the pond recorded ownership and handed over nothing (doc 27 §7.3 ×
  * doc 31, the "prizes you own but cannot place" bug).

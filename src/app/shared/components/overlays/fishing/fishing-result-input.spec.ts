@@ -72,6 +72,9 @@ function fakeFishing() {
         release: vi.fn(),
         // The real one flips to 'starting' before its first await.
         start: vi.fn(async () => phase.set('starting')),
+        // The real one ends the session before its first await, then offers
+        // room for a held catch — so every leave path is still one end().
+        leave: vi.fn(async () => end()),
     };
 }
 

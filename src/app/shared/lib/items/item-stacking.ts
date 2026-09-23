@@ -145,3 +145,48 @@ export function addStacked(
 
     return { stacks: next, added };
 }
+
+/** A saved bag row as the slot rules see it — `stickyQty` absent is none stuck. */
+export interface SlotRow {
+    itemId: string;
+    qty: number;
+    stickyQty?: number;
+}
+
+/**
+ * Bag slots a set of saved rows occupies. NOT `rows.length`: 120 Oran
+ * Berries are two slots, three Power Bands are three, and a sticky pile
+ * never shares a slot with its clean twin.
+ */
+export function rowSlotsUsed(rows: readonly SlotRow[]): number {
+    return rows.reduce(
+        (sum, row) => sum + slotsUsed(splitIntoStacks(row.itemId, row.qty, row.stickyQty ?? 0)),
+        0,
+    );
+}
+
+/**
+ * Whether `qty` more of an item fits in a bag of these rows under `cap`
+ * slots: a partial CLEAN stack absorbs some for free, and whatever is left
+ * needs new slots. Sticky copies are excluded from the topping-up — a
+ * delivery does not merge into a pile you can't spend.
+ *
+ * The one answer to "does it fit?" — `SaveService.addToBag` refuses on it
+ * and the grant planner (`grant-space.ts`) routes on it, so the planner can
+ * never pick the bag for an item the bag then turns away. (It used to count
+ * distinct rows, and a bag with a 99-stack or two of one scarf routed a
+ * fished piece to a bag that refused it — owed, with storage empty.)
+ */
+export function rowsFit(
+    rows: readonly SlotRow[],
+    itemId: string,
+    qty: number,
+    cap: number,
+): boolean {
+    const row = rows.find(r => r.itemId === itemId);
+    const clean = row ? Math.max(0, row.qty - (row.stickyQty ?? 0)) : 0;
+    const stackCap = stackCapFor(itemId);
+    const roomInPartial = clean % stackCap === 0 ? 0 : stackCap - (clean % stackCap);
+    const needsNew = Math.max(0, qty - roomInPartial);
+    return rowSlotsUsed(rows) + Math.ceil(needsNew / stackCap) <= cap;
+}

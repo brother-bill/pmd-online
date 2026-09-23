@@ -65,7 +65,7 @@ describe('StorageDialogComponent', () => {
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
-                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false, drain: async () => [] } },
             ],
         }).compileComponents();
     });
