@@ -198,7 +198,7 @@ capture pipeline.
 
 | | |
 |---|---|
-| Path | `video/title-intro.mp4`, under the CDN root — `TITLE_INTRO_VIDEO` in `shared/config/title-registry.ts` |
+| Path | `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The edge caches the mp4 for a day and the query is part of its cache key, so **bump the version with every new cut**; that is the purge |
 | Aspect | 16:9 |
 | Length | ~43 seconds; ends in white (the last 1.2 s fade to `#fff`) |
 | Audio | **Muxed in** — the song is part of the file, normalised to −16 LUFS. The game plays no separate BGM during it |

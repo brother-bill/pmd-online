@@ -3,7 +3,7 @@ import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
-import { TITLE_INTRO_VIDEO } from '../../../shared/config/title-registry';
+import { titleIntroVideoPath } from '../../../shared/config/title-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
@@ -154,7 +154,7 @@ export class TitleVideoService {
             };
             video.addEventListener('canplay', () => settle(true), { once: true });
             video.addEventListener('error', () => settle(false), { once: true });
-            video.src = this.assets.getAssetUrl(TITLE_INTRO_VIDEO);
+            video.src = this.assets.getAssetUrl(titleIntroVideoPath());
             // HAVE_CURRENT_DATA or better: a cached file can be ready before
             // the listener above is attached.
             if (video.readyState >= 2) settle(true);
