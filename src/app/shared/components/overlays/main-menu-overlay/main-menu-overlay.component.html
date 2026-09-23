@@ -1,1 +1,7 @@
 <app-menu-overlay></app-menu-overlay>
+<!-- Which build this is, for bug reports. DOM rather than canvas text so a
+     screen reader can reach it; a plain paragraph, so it is neither a tab
+     stop nor a live region, and nothing re-announces it when focus moves. -->
+<p class="build-version" data-testid="build-version">
+    <span class="sr-only">{{ t('story.settings.version.label') }} </span>{{ buildVersion.label() }}
+</p>

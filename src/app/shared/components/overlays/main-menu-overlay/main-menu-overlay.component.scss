@@ -1,0 +1,53 @@
+// DESIGN space (shared/config/ui-scale.config.ts): lengths are authored
+// against the 1920x1080 canvas and only the font multiplies by
+// --ui-font-scale, so the wrapper's transform carries --ui-scale — and with
+// it the player's UI-size preference — like the rest of the menu.
+//
+// ## Why it fits under the description without a reservation
+//
+// The plate sits in .menu-overlay's 24px bottom inset, below the description
+// panel, rather than beside it: the description is 80% of the box wide, and
+// on a portrait phone the 10% either side of it is narrower than the version
+// string. Its height is fixed in design px at every viewport — the font is
+// 10px x a CONSTANT 3 (UI_DESIGN_FONT_SCALE), boxed at UI_FONT_LINE_HEIGHT —
+// so "shorter than the inset" is arithmetic, not a measurement, and
+// ui-scale.config.spec.ts holds it: 30 x 0.625 + 2 x 1 = 20.75 < 24.
+//
+// Contrast comes from the plate, never the painting: white on
+// --hud-panel-bg (black at 0.8) is at least 12.6:1 over a pure white
+// painting and 21:1 over black, so every one of the six clears AA.
+.build-version {
+    position: absolute;
+    bottom: 0;
+    // The menu's own horizontal inset, plus the hardware inset: the canvas
+    // runs under the notch and the rounded display corners on a landscape
+    // phone (viewport-fit=cover). env() is a real screen length, so it is
+    // divided back out of the wrapper's scale.
+    right: calc(50px + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+    margin: 0;
+    padding: 1px 12px;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    font-size: calc(10px * var(--ui-font-scale, 1));
+    // The shipped font's own (576 + 64) / 1024 — see UI_FONT_LINE_HEIGHT.
+    // Every glyph in a version string is in the game font, so the box is
+    // exactly the glyphs.
+    line-height: 0.625;
+    white-space: nowrap;
+    color: #ffffff;
+    background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+    border-radius: 8px 8px 0 0;
+    // Never a click target: taps go through to the menu and canvas.
+    pointer-events: none;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
