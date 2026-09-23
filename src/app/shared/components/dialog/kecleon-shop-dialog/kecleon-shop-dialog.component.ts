@@ -970,16 +970,25 @@ export class KecleonShopDialogComponent {
     protected readonly emptyMessage = computed(() => {
         const tab = this.tab();
         if (tab === 'sell') return this.emptyBagMessage;
-        // The swatch shelves say WHY they are empty — it is not the roll,
-        // it is that you have not cleared anywhere yet (doc 22 §5.3).
+        // The swatch shelves say WHY they are empty — it is never the roll
+        // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
+        // refresh cannot put a swatch here. Either nothing is cleared yet,
+        // or nothing cleared makes one; the second tells the player their
+        // clears DID count, which is the question an empty shelf raises.
         if (tab === 'wallpaper' || tab === 'floor') {
-            const shelf =
-                tab === 'wallpaper'
-                    ? 'Kecleon: “Wallpaper? Clear a dungeon and bring me the memory of ' +
-                      'it — that’s how a wallpaper gets made.”'
-                    : 'Kecleon: “Nothing for the floor today. Clear a dungeon and bring ' +
-                      'me the memory of it — that’s how a floor gets made.”';
-            return shelf;
+            const cleared = this.progress.clearedIds().size > 0;
+            if (tab === 'wallpaper') {
+                return this.t(
+                    cleared
+                        ? 'story.shop.swatches.wallpaper.none-here'
+                        : 'story.shop.swatches.wallpaper.none-cleared',
+                );
+            }
+            return this.t(
+                cleared
+                    ? 'story.shop.swatches.floor.none-here'
+                    : 'story.shop.swatches.floor.none-cleared',
+            );
         }
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.
