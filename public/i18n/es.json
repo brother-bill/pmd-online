@@ -2846,6 +2846,16 @@
                 "offer": "Kecleon da dos vueltas al {{item}}. «Te doy {{price}} Poké por él.»",
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
+            },
+            "swatches": {
+                "wallpaper": {
+                    "none-cleared": "Kecleon: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
+                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                },
+                "floor": {
+                    "none-cleared": "Kecleon: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
+                    "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
+                }
             }
         },
         "dungeon": {

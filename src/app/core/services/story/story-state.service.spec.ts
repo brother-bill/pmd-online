@@ -1,0 +1,157 @@
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { StoryStateService } from './story-state.service';
+import { SaveService } from '../save/save.service';
+import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
+import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
+
+/**
+ * `cast()` two ways (owner 2026-09-23): after a leader swap the boss
+ * cutscenes still cast the quiz starter, because the cast only knew the
+ * recorded anchors. `current` is the party; `original` is the record.
+ */
+
+function entry(
+    id: string,
+    species: string,
+    dexNo: number,
+    partySlot: number,
+    recruitedAt: string,
+): PmdRosterEntry {
+    return { id, species, dexNo, partySlot, recruitedAt } as PmdRosterEntry;
+}
+
+function setup(roster: PmdRosterEntry[], anchors: Partial<PmdProfile> = {}) {
+    let profile = { id: 'main', ...anchors } as PmdProfile;
+    const save = {
+        getProfile: async () => profile,
+        getRoster: async () => roster.map(r => ({ ...r })),
+        mutateProfile: async <T>(
+            mutator: (current: PmdProfile) => { patch: Partial<PmdProfile>; result: T },
+        ): Promise<T> => {
+            const { patch, result } = mutator(profile);
+            profile = { ...profile, ...patch };
+            return result;
+        },
+    };
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: UnlockLedgerStore, useValue: {} },
+            {
+                provide: TranslationService,
+                // Species keys resolve to a marked name so the test can tell
+                // an i18n display name from a raw species string.
+                useValue: { instant: (key: string) => key.replace('species.', 'i18n:') },
+            },
+        ],
+    });
+    return { story: TestBed.inject(StoryStateService), profile: () => profile };
+}
+
+const STARTER = entry('hero', 'Charmander', 4, 0, '2026-09-01T00:00:00Z');
+const PICK = entry('pick', 'Pikachu', 25, 1, '2026-09-01T00:01:00Z');
+const RECRUIT = entry('recruit', 'Riolu', 447, -1, '2026-09-10T00:00:00Z');
+const ANCHORS = { heroRosterId: 'hero', partnerRosterId: 'pick' };
+
+describe('StoryStateService.cast()', () => {
+    it('before any swap, current and original are the same pair', async () => {
+        const { story } = setup([STARTER, PICK], ANCHORS);
+        const cast = (await story.cast())!;
+        expect(cast.current).toEqual(cast.original);
+        expect(cast.current.hero).toEqual({
+            rosterId: 'hero',
+            species: 'Charmander',
+            dexNo: 4,
+            name: 'i18n:charmander',
+        });
+    });
+
+    it('after a leader + partner swap, current is the party and original the record', async () => {
+        const { story } = setup(
+            [
+                { ...STARTER, partySlot: -1 },
+                { ...PICK, partySlot: 1 },
+                { ...RECRUIT, partySlot: 0 },
+            ],
+            ANCHORS,
+        );
+        const cast = (await story.cast())!;
+        expect(cast.current.hero.rosterId).toBe('recruit');
+        expect(cast.current.hero.dexNo).toBe(447);
+        expect(cast.current.hero.name).toBe('i18n:riolu');
+        expect(cast.current.partner.rosterId).toBe('pick');
+        expect(cast.original.hero.rosterId).toBe('hero');
+        expect(cast.original.partner.rosterId).toBe('pick');
+    });
+
+    it('a re-assigned partner (slot 1) is the current Partner', async () => {
+        const { story } = setup(
+            [STARTER, { ...PICK, partySlot: -1 }, { ...RECRUIT, partySlot: 1 }],
+            ANCHORS,
+        );
+        const cast = (await story.cast())!;
+        expect(cast.current.hero.rosterId).toBe('hero');
+        expect(cast.current.partner.rosterId).toBe('recruit');
+        expect(cast.current.partner.dexNo).toBe(447);
+        expect(cast.original.partner.rosterId).toBe('pick');
+    });
+
+    it('leading as the story Partner swaps the two recorded roles', async () => {
+        const { story } = setup(
+            [
+                { ...STARTER, partySlot: 1 },
+                { ...PICK, partySlot: 0 },
+            ],
+            ANCHORS,
+        );
+        const cast = (await story.cast())!;
+        expect(cast.current.hero.rosterId).toBe('pick');
+        expect(cast.current.partner.rosterId).toBe('hero');
+    });
+
+    it('a solo party borrows the recorded pair for the missing Partner voice', async () => {
+        const recruitSolo = setup(
+            [
+                { ...STARTER, partySlot: -1 },
+                { ...PICK, partySlot: -1 },
+                { ...RECRUIT, partySlot: 0 },
+            ],
+            ANCHORS,
+        );
+        const solo = (await recruitSolo.story.cast())!;
+        expect(solo.current.hero.rosterId).toBe('recruit');
+        expect(solo.current.partner.rosterId).toBe('pick');
+
+        TestBed.resetTestingModule();
+        const partnerSolo = setup(
+            [
+                { ...STARTER, partySlot: -1 },
+                { ...PICK, partySlot: 0 },
+            ],
+            ANCHORS,
+        );
+        const asPartner = (await partnerSolo.story.cast())!;
+        expect(asPartner.current.hero.rosterId).toBe('pick');
+        // Never the same Pokémon in both slots
+        expect(asPartner.current.partner.rosterId).toBe('hero');
+    });
+
+    it('backfills the anchors from roster age and never re-stamps them on a swap', async () => {
+        const { story, profile } = setup([
+            { ...STARTER, partySlot: -1 },
+            { ...PICK, partySlot: 1 },
+            { ...RECRUIT, partySlot: 0 },
+        ]);
+        const cast = (await story.cast())!;
+        expect(profile().heroRosterId).toBe('hero');
+        expect(profile().partnerRosterId).toBe('pick');
+        expect(cast.original.hero.rosterId).toBe('hero');
+        expect(cast.current.hero.rosterId).toBe('recruit');
+    });
+
+    it('is null with an empty roster', async () => {
+        const { story } = setup([]);
+        expect(await story.cast()).toBeNull();
+    });
+});

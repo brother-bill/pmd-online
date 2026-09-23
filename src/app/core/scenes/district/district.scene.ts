@@ -18,7 +18,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { StoryStateService } from '../../services/story/story-state.service';
+import { StoryStateService, type StoryCast } from '../../services/story/story-state.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -1367,11 +1367,17 @@ export abstract class DistrictScene extends BaseScene {
         });
     }
 
-    /** The keyed say-pipeline bound to the recorded cast; null pre-cast. */
-    protected async buildStoryScript(): Promise<StoryScript | null> {
+    /**
+     * The keyed say-pipeline bound to the story cast; null pre-cast. Casts
+     * the party as it stands (`current`) unless the scene is genuinely about
+     * the recorded pair — the awakening passes `original` (see `StoryCast`).
+     */
+    protected async buildStoryScript(
+        pair: keyof StoryCast = 'current',
+    ): Promise<StoryScript | null> {
         const cast = await this.storyState.cast();
         if (!cast) return null;
-        return new StoryScript(this.trans, cast);
+        return new StoryScript(this.trans, cast[pair]);
     }
 
     /**
@@ -1425,13 +1431,25 @@ export abstract class DistrictScene extends BaseScene {
             // "every emotion" half of that.
             await this.portraits.preloadPortraitsFor(portraitDexNos);
 
-            const leader = await this.save.getLeader();
+            // "You look different today" is about the ORIGINAL pair: said
+            // once, when the leader is no longer the quiz starter, by the
+            // Partner who knew that body — unless the player now leads AS
+            // that Partner, when whoever stands beside them says it.
+            const cast = await this.storyState.cast();
             if (
-                leader &&
-                leader.id !== script.cast.hero.rosterId &&
+                cast &&
+                cast.current.hero.rosterId !== cast.original.hero.rosterId &&
                 !(await this.save.getStoryFlag('act1-castswap-said'))
             ) {
-                await this.sayStory([script.partner('story.common.castswap.1', 'Happy')]);
+                const witness =
+                    cast.original.partner.rosterId === cast.current.hero.rosterId
+                        ? cast.current
+                        : { hero: cast.current.hero, partner: cast.original.partner };
+                // Not necessarily in the scene's declaration — warm it too.
+                await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
+                await this.sayStory([
+                    new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),
+                ]);
                 await this.save.setStoryFlag('act1-castswap-said');
             }
 
