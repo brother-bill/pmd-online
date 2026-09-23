@@ -5,10 +5,11 @@
 #
 # out-dir defaults to local-assets/video in the TOP-LEVEL checkout (the same
 # place capture.mjs writes `capture/`). Produces there:
-#   title-intro.mp4   H.264 High, yuv420p, faststart, CRF 20 (capped so the
-#                     19 s film stays under ~8 MB), AAC
+#   title-intro.mp4   H.264 High, yuv420p, faststart, CRF 20 (rate-capped so
+#                     a ~40 s film stays around 12 MB), AAC
 #   title-intro.webm  VP9 + Opus, same picture
-#   title-intro.jpg   poster: the film's first frame (the sky over the square)
+#   title-intro.jpg   poster: the frame at edit.json `poster` seconds (not the
+#                     first frame — that one is inside the fade-in)
 #
 # ffmpeg: $FFMPEG, else local-assets/tools/ffmpeg (see README), else PATH.
 # The song: local-assets/sound/... if it is there, else the CDN.
@@ -35,14 +36,19 @@ FP="$(pick FFPROBE ffprobe)"
 
 edit() { node -e "const e=require('$HERE/edit.json'); console.log($1)"; }
 FPS="$(edit e.fps)"
-DUR="$(edit e.duration)"
-FADE_ST="$(edit e.fade.start)"
-FADE_D="$(edit e.fade.duration)"
-SONG_URL="$(edit e.song)"
+SONG_URL="$(edit e.song.url)"
+SONG_OFFSET="$(edit 'e.song.offset ?? 0')"
+SONG_IN="$(edit 'e.song.fadeIn ?? 0')"
+SONG_LUFS="$(edit 'e.song.loudness ?? -16')"
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
 node "$HERE/stitch-plan.mjs" "$CAPTURE" "$WORK"
+plan() { node -e "const e=require('$WORK/plan.json'); console.log($1)"; }
+DUR="$(plan e.duration)"
+END_ST="$(plan e.endingStart)"
+END_D="$(edit e.ending.seconds)"
+POSTER_AT="$(plan e.poster)"
 
 SONG="$TOP_APP/local-assets/${SONG_URL#https://assets.tahatime.com/}"
 if [ ! -f "$SONG" ]; then
@@ -50,14 +56,10 @@ if [ ! -f "$SONG" ]; then
     curl -fsSL "$SONG_URL" -o "$SONG"
 fi
 
-# ── 1. the picture: every clip trimmed, cropped, cut together, subtitled ──
+# ── 1. the picture: every clip trimmed, cropped, joined, titled, faded ───
 args=()
 while IFS= read -r input; do
-    if [[ "$input" == concat:* ]]; then
-        args+=(-f concat -safe 0 -i "${input#concat:}")
-    else
-        args+=(-i "$input")
-    fi
+    args+=(-i "$input")
 done < "$WORK/inputs.txt"
 
 "$FF" -hide_banner -loglevel error -y "${args[@]}" \
@@ -65,24 +67,31 @@ done < "$WORK/inputs.txt"
     -r "$FPS" -t "$DUR" -c:v libx264 -preset slow -crf 10 -pix_fmt yuv420p \
     "$WORK/master.mp4"
 
-AUDIO="afade=t=out:st=$FADE_ST:d=$FADE_D,atrim=0:$DUR"
+# ── 2. the sound ─────────────────────────────────────────────────────────
+# The song is cut from `offset`, faded in, brought to one loudness (so the
+# film is not louder than the title theme that follows it — the app also
+# caps the film's gain, but the file itself should be sane), and faded out
+# over the same seconds as the picture fades to white.
+AUDIO="atrim=start=$SONG_OFFSET,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=$SONG_IN,"
+AUDIO+="loudnorm=I=$SONG_LUFS:TP=-1.5:LRA=11,"
+AUDIO+="afade=t=out:st=$END_ST:d=$END_D,atrim=0:$DUR"
 
-# ── 2. the deliverables ──────────────────────────────────────────────────
+# ── 3. the deliverables ──────────────────────────────────────────────────
 "$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -i "$SONG" \
     -map 0:v -map 1:a -af "$AUDIO" -t "$DUR" \
-    -c:v libx264 -profile:v high -preset slow -crf 20 -maxrate 3000k -bufsize 6000k \
+    -c:v libx264 -profile:v high -preset slow -crf 20 -maxrate 2600k -bufsize 5200k \
     -pix_fmt yuv420p -r "$FPS" -movflags +faststart \
-    -c:a aac -b:a 192k \
+    -c:a aac -b:a 160k \
     "$OUT/title-intro.mp4"
 
 "$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -i "$SONG" \
     -map 0:v -map 1:a -af "$AUDIO" -t "$DUR" \
-    -c:v libvpx-vp9 -crf 32 -b:v 2400k -row-mt 1 -deadline good -cpu-used 2 \
+    -c:v libvpx-vp9 -crf 32 -b:v 2200k -row-mt 1 -deadline good -cpu-used 2 \
     -pix_fmt yuv420p -r "$FPS" \
-    -c:a libopus -b:a 160k \
+    -c:a libopus -b:a 128k \
     "$OUT/title-intro.webm"
 
-"$FF" -hide_banner -loglevel error -y -i "$WORK/master.mp4" -frames:v 1 -q:v 3 "$OUT/title-intro.jpg"
+"$FF" -hide_banner -loglevel error -y -ss "$POSTER_AT" -i "$WORK/master.mp4" -frames:v 1 -q:v 3 "$OUT/title-intro.jpg"
 
 for f in title-intro.mp4 title-intro.webm title-intro.jpg; do
     printf '%-18s %8s bytes\n' "$f" "$(stat -c %s "$OUT/$f")"

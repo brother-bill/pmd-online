@@ -7,18 +7,32 @@
  *   node stitch-plan.mjs <capture-dir> <work-dir>
  *
  * Writes into <work-dir>:
- *   flipbook.ffconcat  the dungeon flip-book: every still, in registry order,
- *                      the non-held ones one after another and the held ones
- *                      at the end, each for its frame count
- *   subs.ass           every subtitle, `{placeholders}` filled from
- *                      capture/numbers.json (the registries at capture time)
- *   graph.txt          the filter graph: trim / crop / scale each clip,
- *                      concatenate, burn the subtitles, fade out
- *   inputs.txt         one ffmpeg input per line, in graph order
+ *   subs.ass     the few words the film still says (the MULTIPLAYER title,
+ *                growing shot by shot), `{placeholders}` filled from
+ *                capture/numbers.json
+ *   graph.txt    the filter graph: trim / crop / zoom / scale each clip,
+ *                join them with the transition each one asks for, burn the
+ *                title, fade to white
+ *   inputs.txt   one ffmpeg input per line, in graph order
+ *   plan.json    the resolved timeline (where every clip lands, the film's
+ *                length, the poster frame) for stitch.sh and for humans
  *
- * It refuses an edit whose clips leave a gap, overlap, or do not add up to
- * `duration`, and a subtitle placeholder with no number behind it — a film
- * that says "{moves} moves" is worse than no film.
+ * ## Transitions
+ *
+ * The first cut of this film was hard cuts only, and a 104-still flip-book
+ * at one frame each. Watched at full size that reads as a strobe: the eye
+ * needs a beat to know what it is looking at, and a cut every 0.4 s never
+ * gives it one. So every clip now names how it hands over to the next —
+ * `xfade` (a crossfade, for two views of one world), `dip` (out through
+ * black and back, for a change of place) or `cut` — and the planner works
+ * out where each clip lands from the clip lengths and the overlaps, rather
+ * than asking the edit to keep a column of start times in sync by hand.
+ *
+ * The two rules the edit list enforces, because the review that produced it
+ * was about pacing: no clip may be shown for under `minSeconds` (2 s, or the
+ * clip's own `minSeconds` for a one-second boss roar), and the total must
+ * match `duration` to the frame, so the song's tail fade lands where the
+ * picture fades to white.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,57 +56,53 @@ const fail = msg => {
     process.exit(1);
 };
 const frames = s => Math.round(s * FPS);
+const secs = n => n / FPS;
 
 const numbersFile = join(captureDir, 'numbers.json');
 if (!existsSync(numbersFile)) fail(`${numbersFile} is missing — run \`capture.mjs numbers\``);
 const NUMBERS = JSON.parse(readFileSync(numbersFile, 'utf8'));
 
 // ─── the timeline ────────────────────────────────────────────────────────
+//
+// Every length is held in whole frames from here on: xfade offsets are in
+// seconds but ffmpeg rounds them to frames, and a plan that adds up in
+// floating point and not in frames is how a film ends one frame short of its
+// song.
 
-let cursor = 0;
-for (const seg of EDIT.timeline) {
-    if (frames(seg.at) !== frames(cursor)) {
-        fail(`${seg.clip} starts at ${seg.at}s but the previous clip ends at ${cursor.toFixed(3)}s`);
-    }
+const TRANSITIONS = { xfade: 'fade', dip: 'fadeblack', dipwhite: 'fadewhite', cut: 'fade' };
+const minFrames = seg => frames(seg.minSeconds ?? EDIT.minSeconds ?? 2);
+
+const plan = [];
+let cursor = 0; // frame where the current clip starts
+for (const [i, seg] of EDIT.timeline.entries()) {
     if (seg.out <= seg.in) fail(`${seg.clip}: out (${seg.out}) must be after in (${seg.in})`);
-    cursor = seg.at + (seg.out - seg.in);
-}
-if (frames(cursor) !== frames(EDIT.duration)) {
-    fail(`the timeline runs ${cursor.toFixed(3)}s, the film is ${EDIT.duration}s`);
-}
-
-// ─── the flip-book ───────────────────────────────────────────────────────
-
-const flip = EDIT.flipbook;
-const flipSeg = EDIT.timeline.find(s => s.clip === flip.clip);
-const stillsFile = join(captureDir, 'dungeons', 'stills.json');
-if (!existsSync(stillsFile)) fail(`${stillsFile} is missing — run \`capture.mjs dungeons\``);
-const stills = JSON.parse(readFileSync(stillsFile, 'utf8'));
-if (stills.length !== NUMBERS.dungeons) {
-    fail(`${stills.length} dungeon stills for ${NUMBERS.dungeons} dungeons — re-run \`capture.mjs dungeons\``);
-}
-const held = flip.hold.map(id => stills.find(s => s.id === id) ?? fail(`held dungeon "${id}" has no still`));
-const order = [...stills.filter(s => !flip.hold.includes(s.id)).map(s => ({ ...s, n: flip.flipFrames }))];
-for (const s of held) order.push({ ...s, n: flip.holdFrames, held: true });
-const slot = frames(flipSeg.out - flipSeg.in);
-const used = order.reduce((t, s) => t + s.n, 0);
-if (used > slot) fail(`the flip-book needs ${used} frames and its slot is ${slot}`);
-order[order.length - 1].n += slot - used; // the last held still takes the slack
-const lines = ['ffconcat version 1.0'];
-const flipSubs = [];
-let f = 0;
-for (const s of order) {
-    lines.push(`file '${s.file.replace(/'/g, "'\\''")}'`, `duration ${(s.n / FPS).toFixed(6)}`);
-    if (s.held && flip.nameSubtitles) {
-        const at = flipSeg.at + f / FPS;
-        flipSubs.push({ at, until: at + s.n / FPS, style: 'name', text: s.name });
+    const len = frames(seg.out - seg.in);
+    if (len < minFrames(seg)) {
+        fail(`${seg.clip} is on screen for ${secs(len).toFixed(2)}s; the pacing rule is ${secs(minFrames(seg))}s`);
     }
-    f += s.n;
+    const last = i === EDIT.timeline.length - 1;
+    const t = seg.transition ?? { type: 'cut' };
+    if (!(t.type in TRANSITIONS)) fail(`${seg.clip}: unknown transition "${t.type}"`);
+    if (last && seg.transition) fail(`${seg.clip} is the last clip; the film's own ending is \`ending\`, not a transition`);
+    // A cut is a one-frame crossfade: same filter chain, no visible blend.
+    const overlap = last ? 0 : t.type === 'cut' ? 1 : frames(t.duration ?? EDIT.transitionSeconds ?? 0.5);
+    if (!last && overlap >= len) fail(`${seg.clip}: its ${secs(overlap)}s transition is longer than the clip`);
+    plan.push({ ...seg, index: i, len, at: cursor, overlap, kind: TRANSITIONS[t.type] });
+    cursor += len - overlap;
 }
-lines.push(`file '${order[order.length - 1].file.replace(/'/g, "'\\''")}'`);
-writeFileSync(join(workDir, 'flipbook.ffconcat'), `${lines.join('\n')}\n`);
+const total = cursor;
+if (total !== frames(EDIT.duration)) {
+    fail(`the timeline runs ${secs(total).toFixed(3)}s, the film is ${EDIT.duration}s (adjust the last clip's out)`);
+}
+// The clip that a film-time second falls in, for placing the words.
+const clipAt = name => plan.find(p => p.clip === name) ?? fail(`no clip "${name}" in the timeline`);
 
-// ─── subtitles ───────────────────────────────────────────────────────────
+// ─── the words ───────────────────────────────────────────────────────────
+//
+// One line per shot, all the same word, each larger than the last. ASS can
+// scale text over time (`\t` with `\fscx`/`\fscy`), so the growth happens
+// inside the shot as well as between shots — by the boss it is comically
+// large, which is the point: multiplayer is the headline.
 
 const fill = text =>
     text.replace(/\{(\w+)\}/g, (_, key) => {
@@ -108,16 +118,10 @@ const assTime = t => {
     return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 };
 const font = EDIT.font.name;
-// Title-safe is the inner 90% (192×108 px of margin at 1080p); every style
-// keeps its text inside it. Colours are &HAABBGGRR.
+// Colours are &HAABBGGRR. Title-safe is the inner 90 % of the frame.
 const styles = [
     // name, size, primary, outline colour, back colour, border style, outline, shadow, alignment, marginL, marginR, marginV
-    ['big', 118, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 7, 3, 2, 192, 192, 150],
-    ['name', 64, '&H0060D5FF', '&H00101828', '&H80000000', 1, 5, 2, 2, 192, 192, 130],
-    ['line', 66, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 5, 2, 1, 192, 192, 130],
-    // a one-liner over a shot whose own dialog box owns the bottom of frame
-    ['lineTop', 66, '&H00FFFFFF', '&H00101828', '&H80000000', 1, 5, 2, 7, 192, 192, 120],
-    ['stats', 52, '&H00FFFFFF', '&HB0141C2C', '&HB0141C2C', 3, 14, 0, 8, 192, 192, 120],
+    ['title', 110, '&H00FFFFFF', '&H00101828', '&H60000000', 1, 8, 4, 8, 96, 96, 84],
 ];
 const ass = [
     '[Script Info]',
@@ -131,18 +135,31 @@ const ass = [
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     ...styles.map(
         ([name, size, primary, outline, back, border, ow, shadow, align, ml, mr, mv]) =>
-            `Style: ${name},${font},${size},${primary},&H000000FF,${outline},${back},-1,0,0,0,100,100,1,0,${border},${ow},${shadow},${align},${ml},${mr},${mv},1`,
+            `Style: ${name},${font},${size},${primary},&H000000FF,${outline},${back},-1,0,0,0,100,100,2,0,${border},${ow},${shadow},${align},${ml},${mr},${mv},1`,
     ),
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
 ];
-const subs = [...EDIT.subtitles.map(s => ({ ...s, text: fill(s.text) })), ...flipSubs];
-for (const s of subs) {
-    if (!styles.some(([name]) => name === s.style)) fail(`unknown subtitle style "${s.style}"`);
-    if (s.until > EDIT.duration + 1e-6) fail(`subtitle "${s.text}" runs past the end of the film`);
-    const fade = s.style === 'name' ? '' : '{\\fad(140,160)}';
-    ass.push(`Dialogue: ${s.style === 'stats' ? 1 : 0},${assTime(s.at)},${assTime(s.until)},${s.style},,0,0,0,,${fade}${s.text}`);
+let words = 0;
+for (const w of EDIT.words ?? []) {
+    const p = clipAt(w.clip);
+    // Shown for the part of the clip that is fully on screen: after the
+    // transition in, until the transition out begins.
+    const prev = plan[p.index - 1];
+    const start = secs(p.at + (prev ? prev.overlap : 0)) + (w.delay ?? 0);
+    const end = secs(p.at + p.len - p.overlap);
+    if (end <= start) fail(`the word on ${w.clip} has no time on screen`);
+    const ms = Math.round((end - start) * 1000);
+    const from = Math.round(w.scale.from * 100);
+    const to = Math.round(w.scale.to * 100);
+    // \an5 pins the anchor at the frame's centre so the word grows around
+    // its middle rather than down from a top margin.
+    const tags =
+        `{\\an5\\pos(${Math.round(W / 2)},${Math.round(H * (w.y ?? 0.5))})` +
+        `\\fscx${from}\\fscy${from}\\t(0,${ms},\\fscx${to}\\fscy${to})\\fad(160,120)}`;
+    ass.push(`Dialogue: 0,${assTime(start)},${assTime(end)},title,,0,0,0,,${tags}${fill(w.text)}`);
+    words += 1;
 }
 writeFileSync(join(workDir, 'subs.ass'), `${ass.join('\n')}\n`);
 
@@ -150,28 +167,78 @@ writeFileSync(join(workDir, 'subs.ass'), `${ass.join('\n')}\n`);
 
 const inputs = [];
 const chains = [];
-for (const [i, seg] of EDIT.timeline.entries()) {
-    const isFlip = seg.clip === flip.clip;
-    const src = isFlip ? join(workDir, 'flipbook.ffconcat') : join(captureDir, `${seg.clip}.mp4`);
-    if (!existsSync(src)) fail(`${src} is missing — run \`capture.mjs ${seg.clip.startsWith('mp-') ? 'multiplayer' : seg.clip}\``);
-    inputs.push(isFlip ? `concat:${src}` : src);
-    const crop = seg.crop ? `crop=${seg.crop.w}:${seg.crop.h}:${seg.crop.x}:${seg.crop.y},` : '';
+for (const p of plan) {
+    const src = join(captureDir, `${p.clip}.mp4`);
+    if (!existsSync(src)) {
+        const beat = p.clip.startsWith('mp-') ? 'multiplayer' : p.clip.replace(/-.*$/, '');
+        fail(`${src} is missing — run \`capture.mjs ${beat}\``);
+    }
+    inputs.push(src);
+    const crop = p.crop ? `crop=${p.crop.w}:${p.crop.h}:${p.crop.x}:${p.crop.y},` : '';
+    // A slow push-in done here, on the finished frames, rather than in the
+    // engine: a Phaser zoom that changes every frame re-snaps every pixel-art
+    // edge to a new device pixel, and at 1080p that shimmers. zoompan scales
+    // with a real filter and the edges stay put.
+    const zoom = p.zoom
+        ? `zoompan=z='${p.zoom.from}+(${p.zoom.to}-${p.zoom.from})*on/${p.len}'` +
+          `:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${FPS},`
+        : '';
+    // Every clip leaves this chain with the SAME rate, timebase, size, SAR
+    // and pixel format — xfade refuses two inputs that differ in any of
+    // them, and zoompan hands back its own timebase, so the normalisation
+    // comes last, after it.
     chains.push(
-        `[${i}:v]fps=${FPS},trim=start=${seg.in}:end=${seg.out},setpts=PTS-STARTPTS,` +
-            `${crop}scale=${W}:${H}:flags=neighbor,setsar=1,format=yuv420p[v${i}]`,
+        `[${p.index}:v]fps=${FPS},trim=start=${p.in}:end=${p.out},setpts=PTS-STARTPTS,` +
+            `${crop}scale=${W}:${H}:flags=neighbor,${zoom}` +
+            `settb=AVTB,fps=${FPS},setsar=1,format=yuv420p[v${p.index}]`,
     );
 }
-const n = EDIT.timeline.length;
+// Join: [v0][v1]xfade → [x1]; [x1][v2]xfade → [x2]; …  The offset is where in
+// the running film the transition starts: the joined length so far, minus
+// this transition's own overlap.
+let joined = `[v0]`;
+let joinedLen = plan[0].len;
+for (let i = 1; i < plan.length; i += 1) {
+    const prev = plan[i - 1];
+    const offset = secs(joinedLen - prev.overlap);
+    const out = i === plan.length - 1 ? '[cut]' : `[x${i}]`;
+    chains.push(
+        `${joined}[v${i}]xfade=transition=${prev.kind}:duration=${secs(prev.overlap).toFixed(4)}:offset=${offset.toFixed(4)}${out}`,
+    );
+    joined = out;
+    joinedLen += plan[i].len - prev.overlap;
+}
+if (plan.length === 1) chains.push(`[v0]copy[cut]`);
 const assPath = join(workDir, 'subs.ass').replace(/([:\\'])/g, '\\$1');
 const fontsDir = EDIT.font.dir.replace(/([:\\'])/g, '\\$1');
+const ending = EDIT.ending;
+const endStart = secs(total) - ending.seconds;
 chains.push(
-    `${EDIT.timeline.map((_, i) => `[v${i}]`).join('')}concat=n=${n}:v=1:a=0[cut]`,
     `[cut]subtitles=filename=${assPath}:fontsdir=${fontsDir},` +
-        `fade=t=out:st=${EDIT.fade.start}:d=${EDIT.fade.duration},format=yuv420p[out]`,
+        `fade=t=out:st=${endStart.toFixed(3)}:d=${ending.seconds}:color=${ending.color},format=yuv420p[out]`,
 );
 writeFileSync(join(workDir, 'graph.txt'), `${chains.join(';\n')}\n`);
 writeFileSync(join(workDir, 'inputs.txt'), `${inputs.join('\n')}\n`);
-
-console.log(
-    `stitch-plan: ${n} clips, ${order.length} dungeon stills (${held.length} held), ${subs.length} subtitles → ${workDir}`,
+writeFileSync(
+    join(workDir, 'plan.json'),
+    `${JSON.stringify(
+        {
+            duration: secs(total),
+            endingStart: endStart,
+            poster: EDIT.poster,
+            clips: plan.map(p => ({
+                clip: p.clip,
+                at: secs(p.at),
+                seconds: secs(p.len),
+                then: p.overlap ? `${p.kind} ${secs(p.overlap)}s` : 'end',
+            })),
+        },
+        null,
+        2,
+    )}\n`,
 );
+
+console.log(`stitch-plan: ${plan.length} clips, ${secs(total)}s, ${words} word(s), ends in ${ending.color} → ${workDir}`);
+for (const p of plan) {
+    console.log(`  ${secs(p.at).toFixed(2).padStart(6)}s  ${p.clip.padEnd(14)} ${secs(p.len).toFixed(2)}s  ${p.overlap ? `${p.kind} ${secs(p.overlap)}s` : ''}`);
+}
