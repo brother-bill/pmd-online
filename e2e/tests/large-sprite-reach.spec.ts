@@ -95,6 +95,20 @@ test.describe('a large leader in the square (fleet/job-1029)', () => {
                 timeout: 30_000,
             })
             .toBeGreaterThanOrEqual(BIG_FRAME_PX);
+        // …and the body follows at the next step, not in the same instant:
+        // `fitBody` runs in PRE-update, and the atlas can land between two
+        // steps — a 250ms window on a 4fps runner, where reading straight
+        // after the frame poll saw the old `__MISSING` fit (offset.x 8, not
+        // 36) two runs in six. Waited on the step, bounded.
+        await expect
+            .poll(
+                async () => {
+                    const b = await walkerBody(page);
+                    return b ? b.body.offset.x - (b.frame.originX - 8) : null;
+                },
+                { message: 'the body was never re-fit to the loaded frame', timeout: 10_000 },
+            )
+            .toBe(0);
         const resting = (await walkerBody(page))!;
         expect(
             Math.abs(resting.bodyOffsetPx),
