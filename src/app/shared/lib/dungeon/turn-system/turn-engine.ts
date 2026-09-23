@@ -5182,6 +5182,13 @@ export class TurnEngine implements TurnEngineContext {
                 return;
             }
         }
+        // A partner on its feet is not defeated. The way here with HP is a
+        // SECOND report of the same faint: Bodyguard folds every cornered
+        // target of a spread move onto the one guard, so a strike can fell
+        // it twice — and the first report may just have spent a seed
+        // standing it back up. Falling through ran the faint on the partner
+        // the seed revived (owner 2026-09-23: seed gone, partner down).
+        if (defeated.isAlly && defeated.stats.hp > 0) return;
         // Double-defeat guard: an enemy already removed from the board is done
         // (e.g. a thrown-item kill landing after combat already felled it).
         const wasEnemy = isEnemy(defeated);
