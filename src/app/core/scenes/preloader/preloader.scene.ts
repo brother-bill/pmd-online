@@ -14,7 +14,12 @@ import { TitleVideoService } from '../../services/title-video/title-video.servic
 import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
-import { MENU_BACKGROUND_KEY, pickMenuBackground } from '../../../shared/config/title-registry';
+import {
+    MENU_BACKGROUND_KEY,
+    TITLE_BACKGROUND_KEY,
+    pickMenuBackground,
+    pickTitleBackground,
+} from '../../../shared/config/title-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     AudioUnlockGate,
@@ -116,7 +121,11 @@ export class PreloaderScene extends Scene {
         // The main-menu painting, picked here rather than in MainMenuScene:
         // the menu's first paint used to be a cold CDN fetch, and the title
         // screen stands on the same image.
-        this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(pickMenuBackground()));
+        const menuPainting = pickMenuBackground();
+        this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(menuPainting));
+        // And a different one for the title screen, so the two screens are
+        // two pictures rather than one picture shown twice.
+        this.load.image(TITLE_BACKGROUND_KEY, this.assetService.getAssetUrl(pickTitleBackground(menuPainting)));
     }
 
     create() {
@@ -387,6 +396,9 @@ export class PreloaderScene extends Scene {
                 : destination === 'title'
                   ? Scenes.Title
                   : Scenes.MainMenu;
-        this.scene.start(key);
+        // With no film the title follows the loading screen, which is black:
+        // it opens from black. After the film it opens from the film's white
+        // (IntroScene passes that itself).
+        this.scene.start(key, key === Scenes.Title ? { fadeFrom: 'black' } : undefined);
     }
 }

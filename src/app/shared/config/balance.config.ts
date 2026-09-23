@@ -170,8 +170,33 @@ export const BALANCE = {
         assetReadyCapMs: 8000,
         /** Bound on warming the three front-door tracks to `canplaythrough`. */
         bgmReadyCapMs: 6000,
-        /** Intro→title and title→menu fades, and the title BGM's fade-out. */
+        /** Title→menu fade, and the title BGM's fade-out. */
         fadeMs: 400,
+        /**
+         * The film ends through WHITE, and the title screen opens from the
+         * same white: one continuous wash rather than a cut to black and a
+         * second picture popping in. `fadeToWhiteMs` is the DOM layer's
+         * plate coming up over the last frames; `titleFadeInMs` is the
+         * title camera fading in from white on the other side.
+         */
+        fadeToWhiteMs: 700,
+        titleFadeInMs: 900,
+        /**
+         * The film's own loudness, as a fraction of full gain. Never above
+         * this: the film is mastered at the same integrated loudness as the
+         * BGM files but plays through no `BASE_VOLUME`, so at gain 1 it was
+         * roughly 13× the title theme that follows it. Below the cap it
+         * FOLLOWS the player's sliders — `filmGainReference` is the
+         * master×music product the cap is calibrated to (the defaults,
+         * 0.3×0.7), so a player who halved their music hears the film at
+         * half the cap, and one who maxed it hears the cap.
+         */
+        filmGainCap: 0.3,
+        filmGainReference: 0.21,
+        /** Title art: the logo's bob period and the shine sweep's interval; the painting's slow drift. */
+        logoBobMs: 2600,
+        logoShineEveryMs: 4200,
+        backgroundDriftMs: 22000,
         /** Prompt blink period; steady at full alpha under reduced motion. */
         blinkMs: 800,
         blinkMinAlpha: 0.25,

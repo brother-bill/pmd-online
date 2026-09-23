@@ -1,8 +1,26 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject } from '@angular/core';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
+import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { TITLE_INTRO_VIDEO } from '../../../shared/config/title-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
+
+/**
+ * What the film plays at, from the player's sliders (doc 40 §3).
+ *
+ * The film is the one sound in the app that had no `BASE_VOLUME` under it:
+ * at gain 1 it was about 13× the title theme that follows it. It is capped,
+ * and under the cap it follows the same master×music product every BGM
+ * follows — the cap is calibrated so the DEFAULT sliders sit exactly on it,
+ * a player who turned music down hears the film down by the same fraction,
+ * and one who turned it up hears the cap rather than a shout.
+ */
+export function filmGain(musicGain: number): number {
+    const { filmGainCap, filmGainReference } = BALANCE.titleSequence;
+    const weighted = (filmGainCap * musicGain) / filmGainReference;
+    return Math.min(filmGainCap, Math.max(0, weighted));
+}
 
 /**
  * The intro film's DOM layer (doc 40 §3).
@@ -26,11 +44,16 @@ import { TITLE_INTRO_VIDEO } from '../../../shared/config/title-registry';
 export class TitleVideoService {
     private readonly assets = inject(AssetService);
     private readonly graph = inject(AudioGraphService);
+    private readonly settings = inject(AudioSettingsService);
 
     private host: HTMLElement | null = null;
     private root: HTMLDivElement | null = null;
     private video: HTMLVideoElement | null = null;
+    private plate: HTMLDivElement | null = null;
     private hint: HTMLParagraphElement | null = null;
+    /** True between `play()` and `fadeOut()` — when the sliders may move the level. */
+    private playing = false;
+
     private prepared: Promise<boolean> | null = null;
     private ready = false;
     /**
@@ -38,6 +61,17 @@ export class TitleVideoService {
      * its audio then has to stay on `video.volume`, fade and all.
      */
     private routable = true;
+
+    constructor() {
+        // The sliders move the film live, the way they move any BGM — but
+        // never during the fade-out, which owns the level while it runs.
+        effect(() => {
+            const gain = filmGain(this.settings.musicGain());
+            if (!this.playing) return;
+            const level = this.level();
+            if (level && !level.fading) level.set(gain);
+        });
+    }
 
     /** Called once by PhaserGameComponent with the layer from its template. */
     attach(host: HTMLElement): void {
@@ -84,10 +118,18 @@ export class TitleVideoService {
         // tapping the picture — the most obvious way to skip on a phone —
         // the one place that does not.
         root.appendChild(video);
+        // The white the film ends in, above the picture and below the hint.
+        const plate = document.createElement('div');
+        plate.className = 'pmd-intro-plate';
+        // Inline as well as in the stylesheet: the fade reads and writes this
+        // property, and a test host has no stylesheet.
+        plate.style.opacity = '0';
+        root.appendChild(plate);
         host.appendChild(root);
 
         this.root = root;
         this.video = video;
+        this.plate = plate;
 
         this.prepared = this.loadSource(video).then(ok => {
             if (ok) return true;
@@ -142,7 +184,8 @@ export class TitleVideoService {
         const video = this.video;
         if (!video) return Promise.reject(new Error('intro video not prepared'));
         video.muted = false;
-        this.level()?.set(1);
+        this.level()?.set(filmGain(this.settings.musicGain()));
+        this.playing = true;
         return video.play();
     }
 
@@ -173,15 +216,26 @@ export class TitleVideoService {
     }
 
     /**
-     * Fade picture and sound out together, then resolve. The camera's own
-     * fade cannot be used for this — the canvas is BEHIND this layer, so a
-     * Phaser fade would black out something nobody can see.
+     * Fade the picture to WHITE and the sound out together, then resolve.
+     * The camera's own fade cannot be used for this — the canvas is BEHIND
+     * this layer, so a Phaser fade would wash out something nobody can see.
+     * The plate stays up when this resolves; the caller paints the canvas
+     * white before taking the layer down, and the title fades in from it.
      */
     fadeOut(ms: number): Promise<void> {
         const root = this.root;
+        const plate = this.plate;
         if (!root) return Promise.resolve();
-        root.style.transition = `opacity ${ms}ms linear`;
-        root.style.opacity = '0';
+        this.playing = false;
+        if (plate) {
+            plate.style.transition = `opacity ${ms}ms ease-in`;
+            plate.style.opacity = '1';
+        }
+        // The hint goes with the picture, not with the plate.
+        if (this.hint) {
+            this.hint.style.transition = `opacity ${Math.min(ms, 250)}ms linear`;
+            this.hint.style.opacity = '0';
+        }
         // The sound rides the same window. `MediaVolume` fades the GainNode
         // where it can and steps `video.volume` where it cannot — on iOS the
         // latter is a no-op, which is the whole point of routing the film.
@@ -203,7 +257,9 @@ export class TitleVideoService {
         this.root?.remove();
         this.root = null;
         this.video = null;
+        this.plate = null;
         this.hint = null;
         this.ready = false;
+        this.playing = false;
     }
 }

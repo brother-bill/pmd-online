@@ -52,3 +52,19 @@ export function pickMenuBackground(random: () => number = Math.random): string {
     const pick = Math.floor(random() * MENU_BACKGROUND_COUNT) + 1;
     return menuBackgroundPath(pick);
 }
+
+/**
+ * The title screen's own painting. It used to stand on the menu's, and the
+ * two screens back to back read as one picture that had lost its menu. So
+ * the title draws a DIFFERENT one of the six — never the one the menu will
+ * show next — picked the same way, with the same caveat about the RNG.
+ */
+export const TITLE_BACKGROUND_KEY = 'titleBackground';
+
+export function pickTitleBackground(menuPath: string, random: () => number = Math.random): string {
+    const taken = Number(/\/(\d+)\.png$/.exec(menuPath)?.[1] ?? 0);
+    // Draw from the other five: an index into the list with `taken` removed.
+    const slot = Math.floor(random() * (MENU_BACKGROUND_COUNT - 1)) + 1;
+    const pick = slot >= taken && taken > 0 ? slot + 1 : slot;
+    return menuBackgroundPath(pick);
+}
