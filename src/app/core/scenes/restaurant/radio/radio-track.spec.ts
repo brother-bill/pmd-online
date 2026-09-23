@@ -1,0 +1,178 @@
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { getBlueprint } from '../../../../shared/config/restaurant/blueprints';
+import {
+    CLUB_BGM,
+    HUB_BGM,
+    NORTH_BGM,
+    PLOT_BGM,
+    RESTAURANT_DAY_TRACKS,
+    RESTAURANT_LOBBY_BGM,
+    RESTAURANT_RECORD_TRACKS,
+    RESTAURANT_RESULTS_STING,
+    SOUTH_BGM,
+} from '../../../../shared/config/music-registry';
+import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { initKitchen, stepKitchen } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';
+import { parseKitchenState } from '../../../../shared/lib/kitchen/kitchen-parse';
+import type { KitchenIntent, TickInput } from '../../../../shared/lib/kitchen/kitchen-protocol';
+import type { RestaurantCheckpoint } from '../../../../shared/lib/kitchen/kitchen-run';
+import { runIdOf } from '../../../../shared/lib/kitchen/kitchen-run';
+import { RADIO_TRACK_TITLE_KEYS, dayTrack, radioTitleKey, radioTrack, runPlaylist } from './radio-track';
+
+/**
+ * The café's music is read off the machine's state (doc 45 §16.1, R12), so
+ * "everyone hears the same track" is "every reducer holds the same state" —
+ * which R1/R10 already prove — plus this: the reading is a pure function of
+ * what the wire carries. Two reducers fed the same frames name the same
+ * track after either chef turns the dial, and a late joiner's parsed
+ * snapshot names it on its first frame.
+ *
+ * Diner: the radio is at (22,10) — `kitchen-modifiers.spec.ts`'s map.
+ */
+
+const R = BALANCE.restaurant;
+const W = 24;
+const U = R.cellUnits;
+const at = (x: number, y: number) => y * W + x;
+const secs = (s: number) => Math.round(s * R.tickHz);
+const DINER = getBlueprint('diner')!;
+const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
+const DUO = [
+    { peer: 'aaa', species: 'Pikachu' },
+    { peer: 'bbb', species: 'Piplup' },
+];
+
+/** A two-chef run on the eve of `day`, from its checkpoint. */
+function planning(day: number, playlist = runPlaylist()): KitchenState {
+    const cp: RestaurantCheckpoint = {
+        v: 1,
+        runId: runIdOf(7),
+        day,
+        savedAt: 0,
+        remix: false,
+        blueprintId: 'diner',
+        palette: { tileset: 't', variant: 'v' },
+        layout: layoutOf(DINER),
+        menu: MENU,
+        upgrades: [],
+        till: 0,
+        radio: { playlist, at: 0 },
+        assists: { patience: 0, speed: 0, burn: 0 },
+        rng: 7,
+        ledger: Array.from({ length: day - 1 }, (_, i) => ({
+            day: i + 1, takings: 0, served: 0, lost: 0, limit: 5, stars: 1, mods: [],
+        })),
+        cooks: [],
+    };
+    const s = initKitchen({
+        seed: 0,
+        blueprintId: 'diner',
+        menu: MENU,
+        chefs: DUO,
+        species: ['Fomantis', 'Wingull'],
+        run: { dishes: MENU },
+        resume: cp,
+    });
+    // Both chefs within reach of the set.
+    s.chefs[0].x = 21 * U + U / 2;
+    s.chefs[0].y = 10 * U + U / 2;
+    s.chefs[1].x = 22 * U + U / 2;
+    s.chefs[1].y = 9 * U + U / 2;
+    return s;
+}
+
+let seq = 0;
+const press = (c: number, i: KitchenIntent): TickInput => ({ c, q: ++seq, i });
+const dial = (c: number) => press(c, { kind: 'ia', c: at(22, 10) });
+
+function idle(s: KitchenState, ticks: number): KitchenState {
+    for (let i = 0; i < ticks; i++) s = stepKitchen(s, []);
+    return s;
+}
+
+describe('radioTrack — the café music is state (§16.1)', () => {
+    it('two reducers hear the same track after either chef turns the dial, and a late joiner starts on it', () => {
+        let host = planning(3);
+        let guest = structuredClone(host);
+        expect(radioTrack(host)).toBe(RESTAURANT_LOBBY_BGM);
+
+        // Chef 0 turns it; both reducers apply the same frame.
+        const first = [dial(0)];
+        host = stepKitchen(host, first);
+        guest = stepKitchen(guest, first);
+        expect(radioTrack(host)).toBe(RESTAURANT_DAY_TRACKS[0]);
+        expect(radioTrack(guest)).toBe(radioTrack(host));
+
+        // Past the cooldown, chef 1 turns it again.
+        host = idle(host, secs(R.run.radioCooldownSeconds));
+        guest = idle(guest, secs(R.run.radioCooldownSeconds));
+        const second = [dial(1)];
+        host = stepKitchen(host, second);
+        guest = stepKitchen(guest, second);
+        expect(radioTrack(host)).toBe(RESTAURANT_DAY_TRACKS[1]);
+        expect(radioTrack(guest)).toBe(radioTrack(host));
+
+        // A late joiner's snapshot, through the wire's own parser.
+        const joiner = parseKitchenState(JSON.parse(JSON.stringify(host)));
+        expect(joiner).not.toBeNull();
+        expect(radioTrack(joiner!)).toBe(radioTrack(host));
+
+        // ...and it carries into the day the doors open on.
+        host = stepKitchen(host, [{ h: { kind: 'open', roster: DUO } }]);
+        expect(host.phase).toBe('countdown');
+        expect(radioTrack(host)).toBe(RESTAURANT_DAY_TRACKS[1]);
+    });
+
+    it('the dial on 0 plays the day\'s own row; planning plays the lobby theme', () => {
+        for (const day of [1, 4, 10]) {
+            let s = planning(day);
+            expect(radioTrack(s)).toBe(RESTAURANT_LOBBY_BGM);
+            s = stepKitchen(s, [{ h: { kind: 'open', roster: DUO } }]);
+            expect(radioTrack(s)).toBe(RESTAURANT_DAY_TRACKS[day - 1]);
+        }
+    });
+
+    it('a one-day service plays day 1; its end plays the results sting', () => {
+        const s = initKitchen({ seed: 1, blueprintId: 'diner', menu: MENU, chefs: DUO, countdownSeconds: 0 });
+        expect(s.radio).toBeUndefined();
+        expect(radioTrack(s)).toBe(dayTrack(1));
+        expect(radioTrack({ ...s, phase: 'ended' })).toBe(RESTAURANT_RESULTS_STING);
+        expect(radioTrack({ ...s, phase: 'over' })).toBe(RESTAURANT_RESULTS_STING);
+    });
+
+    it('a playlist entry the registry does not know is never played', () => {
+        const s = planning(2, ['https://example.invalid/x', ...runPlaylist()]);
+        s.radio!.at = 1;
+        expect(radioTrack(s)).toBe(RESTAURANT_LOBBY_BGM);
+        s.phase = 'service';
+        expect(radioTrack(s)).toBe(dayTrack(2));
+    });
+});
+
+describe('the restaurant rows (§16.1)', () => {
+    it('ten distinct day tracks, none of them a bed the town plays', () => {
+        expect(RESTAURANT_DAY_TRACKS.length).toBe(10);
+        expect(new Set(RESTAURANT_DAY_TRACKS).size).toBe(10);
+        for (const bed of [HUB_BGM, PLOT_BGM, NORTH_BGM, SOUTH_BGM, RESTAURANT_LOBBY_BGM]) {
+            expect(RESTAURANT_DAY_TRACKS).not.toContain(bed);
+        }
+    });
+
+    it('a run\'s playlist: the ten, then the earned records in registry order, capped', () => {
+        expect(runPlaylist()).toEqual([...RESTAURANT_DAY_TRACKS]);
+        expect(runPlaylist([CLUB_BGM, 'nope', RESTAURANT_RECORD_TRACKS[0], CLUB_BGM])).toEqual([
+            ...RESTAURANT_DAY_TRACKS,
+            RESTAURANT_RECORD_TRACKS[0],
+            CLUB_BGM,
+        ]);
+        expect(runPlaylist().length).toBeLessThanOrEqual(R.run.playlistMax);
+    });
+
+    it('every track the radio can play has a title key', () => {
+        for (const track of [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RECORD_TRACKS, RESTAURANT_LOBBY_BGM, RESTAURANT_RESULTS_STING]) {
+            expect(RADIO_TRACK_TITLE_KEYS[track]).toMatch(/^story\.restaurant\.radio\.track\./);
+        }
+        expect(radioTitleKey('nope')).toBe('story.restaurant.radio.track.unknown');
+    });
+});
