@@ -2248,6 +2248,7 @@
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
                 "hint": "{{strike}}: clavar y recoger · mantén para recoger, suelta al tirar · {{leave}}: salir",
+                "resultHint": "{{again}}: lanzar de nuevo · {{leave}}: salir",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "sizeCm": "{{n}} cm",
