@@ -7,17 +7,27 @@ import {
     input,
 } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
+import { BALANCE } from '../../../config/balance.config';
 import type { CoinSide } from '../../../lib/minigames/casino';
 
 /** Presentation only. The casino has already saved the side before spinning begins.
  * Existing 16px art: the Poké-marked item face and Pay Day's ridged coin.
  * There is no authored heads/tails animation in the sheets; transform these
  * two frames without synthesizing another art style. Text names each face.
+ *
+ * The stage is exactly as tall as the toss needs — the coin, the arc it rises
+ * through and the floor it lands on (`BALANCE.casino.layout`) — and as wide as
+ * the coin, so the table can set the result text beside it instead of under.
  */
 @Component({
     selector: 'app-coin-toss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { 'aria-hidden': 'true' },
+    host: {
+        'aria-hidden': 'true',
+        '[style.--coin-size]': 'layout.coinPx + "px"',
+        '[style.--coin-arc]': 'layout.coinArcPx + "px"',
+        '[style.--coin-floor]': 'layout.coinFloorPx + "px"',
+    },
     template: `
         <div
             class="stage"
@@ -27,8 +37,8 @@ import type { CoinSide } from '../../../lib/minigames/casino';
             <span class="shadow"></span>
             <div class="flight">
                 <div class="coin" [class.tails]="side() === 'tails'">
-                    <img class="face heads" [src]="headsUrl" width="64" height="64" alt="" />
-                    <img class="face tails" [src]="tailsUrl" width="64" height="64" alt="" />
+                    <img class="face heads" [src]="headsUrl" [width]="layout.coinPx" [height]="layout.coinPx" alt="" />
+                    <img class="face tails" [src]="tailsUrl" [width]="layout.coinPx" [height]="layout.coinPx" alt="" />
                 </div>
             </div>
         </div>
@@ -40,18 +50,19 @@ import type { CoinSide } from '../../../lib/minigames/casino';
             }
             .stage {
                 position: relative;
-                height: 112px;
+                width: calc(var(--coin-size) * 1.25);
+                height: calc(var(--coin-size) + var(--coin-arc) + var(--coin-floor));
                 perspective: 400px;
             }
             .flight {
                 position: absolute;
-                bottom: 8px;
-                left: calc(50% - 32px);
+                bottom: var(--coin-floor);
+                left: calc(50% - var(--coin-size) / 2);
             }
             .coin {
                 position: relative;
-                width: 64px;
-                height: 64px;
+                width: var(--coin-size);
+                height: var(--coin-size);
                 transform-style: preserve-3d;
             }
             .coin.tails {
@@ -68,9 +79,9 @@ import type { CoinSide } from '../../../lib/minigames/casino';
             }
             .shadow {
                 position: absolute;
-                bottom: 8px;
-                left: calc(50% - 24px);
-                width: 48px;
+                bottom: var(--coin-floor);
+                left: calc(50% - var(--coin-size) * 0.375);
+                width: calc(var(--coin-size) * 0.75);
                 height: 6px;
                 border-radius: 50%;
                 background: var(--pmd-gold);
@@ -107,10 +118,10 @@ import type { CoinSide } from '../../../lib/minigames/casino';
                     transform: translateY(0);
                 }
                 35% {
-                    transform: translateY(-40px);
+                    transform: translateY(calc(-1 * var(--coin-arc)));
                 }
                 88% {
-                    transform: translateY(-6px);
+                    transform: translateY(calc(-0.15 * var(--coin-arc)));
                 }
             }
             @keyframes toss-small {
@@ -172,13 +183,15 @@ export class CoinTossComponent {
     readonly spinning = input(false);
     readonly reduced = input(false);
     readonly duration = input(0);
+    protected readonly layout = BALANCE.casino.layout;
     private readonly assets = inject(AssetService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
     constructor() {
         afterRenderEffect(() => {
-            // On a short screen the betting buttons can be below the coin.
-            // Bring the toss into view without moving keyboard/gamepad focus.
+            // The betting buttons live in the dialog footer, so the toss can
+            // start with the coin scrolled out of a short (portrait) body.
+            // Bring it into view without moving keyboard/gamepad focus.
             if (this.spinning()) {
                 this.element.nativeElement.scrollIntoView?.({
                     block: 'center',

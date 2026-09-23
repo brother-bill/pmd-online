@@ -1,4 +1,4 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -8,16 +8,7 @@ import { CasinoService } from '../../../../core/services/casino/casino.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
 import { coinRound } from '../../../lib/minigames/casino';
-import { CasinoTableComponent } from './casino-table.component';
-import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-
-@Component({
-    imports: [PmdDialogFrameComponent, CasinoTableComponent],
-    template: `<app-pmd-dialog-frame label="Coin toss"
-        ><app-casino-table game="coin"
-    /></app-pmd-dialog-frame>`,
-})
-class CoinInputDialog {}
+import { CasinoDialogComponent } from './casino-dialog.component';
 
 afterEach(() => {
     TestBed.inject(DialogService).closeAll();
@@ -44,7 +35,11 @@ it('uses the shared keyboard walk and gamepad slider/confirm path through landin
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
                 provide: LibGamepadService,
-                useValue: { registerAction, buttonEvents: () => events },
+                useValue: {
+                    registerAction,
+                    unregisterAction: vi.fn(),
+                    buttonEvents: () => events,
+                },
             },
         ],
     });
@@ -56,11 +51,17 @@ it('uses the shared keyboard walk and gamepad slider/confirm path through landin
         return this.parentElement;
     });
     const dialogs = TestBed.inject(DialogService);
-    const ref = dialogs.open(CoinInputDialog);
+    const ref = dialogs.open(CasinoDialogComponent);
     await TestBed.inject(ApplicationRef).whenStable();
     const pane = document.querySelector('.pmd-dialog-pane')!;
+    [...pane.querySelectorAll<HTMLElement>('[role="tab"]')]
+        .find(tab => tab.textContent?.includes('tab.coin'))!
+        .click();
+    await TestBed.inject(ApplicationRef).whenStable();
     const slider = pane.querySelector('input')!;
-    const [heads, tails] = pane.querySelectorAll('button');
+    // The bets are the frame footer's first row, not the body's.
+    const [heads, tails] = pane.querySelectorAll<HTMLButtonElement>('.frame-foot .actions button');
+    expect(heads.textContent).toContain('bet-heads');
     const pad = (button: number) => {
         const registration = registerAction.mock.calls.find(([, binding]) =>
             binding.gamepad.buttons.includes(button),
