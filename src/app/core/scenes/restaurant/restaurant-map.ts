@@ -3,6 +3,7 @@ import type { BlueprintDef, CellKind } from '../../../shared/config/restaurant/b
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import { blueprintKinds } from '../../../shared/lib/kitchen/kitchen-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
 import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
@@ -49,9 +50,6 @@ export const ROOM_CELL_PX = 16;
 
 /** Machine units per world px (a cell is `cellUnits`, drawn at `ROOM_CELL_PX`). */
 export const UNITS_PER_PX = BALANCE.restaurant.cellUnits / ROOM_CELL_PX;
-
-/** The room's BGM (doc 45 D1). R8 moves this into `music-registry.ts` as `RESTAURANT_BGM`. */
-export const RESTAURANT_ROOM_BGM = 'explorers_of_sky/1-27-spinda-s-cafe';
 
 /** The palette a room is painted in when nobody has picked one (doc 45 R2: Tiny Woods). */
 export const DEFAULT_PALETTE_DUNGEON = 'tiny-woods';
@@ -354,7 +352,7 @@ export function restaurantDescriptor(layout: RestaurantLayout): DistrictDescript
         // resolves its assets — see `RestaurantScene.resolveDescriptor`.
         mapJson: '',
         zoom: layout.zoom,
-        bgm: RESTAURANT_ROOM_BGM,
+        bgm: RESTAURANT_LOBBY_BGM,
         presence: 'restaurant',
         spawnDefault: layout.spawn,
         spawnFacings: { [Scenes.DistrictNorth]: layout.spawnFacing },
