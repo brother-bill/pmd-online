@@ -54,6 +54,7 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { missionBoardView } from '../../../lib/missions/mission-status';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -481,7 +482,10 @@ export class BulletinBoardDialogComponent {
     );
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
+    /** Daily postings with a live (accepted/completed) doc — see `missionBoardView`. */
     protected readonly acceptedIds = signal<ReadonlySet<string>>(new Set());
+    /** …and the ones already turned in, which say so rather than "Accepted". */
+    protected readonly claimedIds = signal<ReadonlySet<string>>(new Set());
     protected readonly notice = signal('');
 
     protected readonly storyQuests = signal<StoryQuestDef[]>([]);
@@ -518,7 +522,11 @@ export class BulletinBoardDialogComponent {
             case 'daily':
                 return this.missions().map(mission => {
                     const title = this.missionTitle(mission);
-                    const taken = this.acceptedIds().has(mission.id);
+                    // Both states refuse a second accept (the id is the doc's
+                    // key); the label says which one it is. A claimed job
+                    // reading "Accepted" was the owner's 2026-09-23 report.
+                    const claimed = this.claimedIds().has(mission.id);
+                    const taken = claimed || this.acceptedIds().has(mission.id);
                     return {
                         id: mission.id,
                         title,
@@ -527,10 +535,12 @@ export class BulletinBoardDialogComponent {
                             `${'★'.repeat(mission.difficulty)} · ${mission.reward.money}P + ` +
                             `${mission.reward.rp} RP`,
                         bonus: this.bonusLabel(mission.reward.item),
-                        action: taken ? 'Accepted' : 'Accept',
-                        actionAria: taken
-                            ? `${title} — already accepted`
-                            : `Accept mission ${title}`,
+                        action: claimed ? 'Claimed' : taken ? 'Accepted' : 'Accept',
+                        actionAria: claimed
+                            ? `${title} — already claimed`
+                            : taken
+                              ? `${title} — already accepted`
+                              : `Accept mission ${title}`,
                         claim: false,
                         disabled: taken,
                         run: () => this.accept(mission),
@@ -972,7 +982,15 @@ export class BulletinBoardDialogComponent {
                 source: 'bonus',
             });
         }
-        await this.save.setMissionStatus(doc.id, 'claimed');
+        // The state machine's word is final: only a `completed` doc becomes
+        // `claimed`, once. Refused (already claimed from another board, or
+        // never completed), nothing below is paid — the reward item above
+        // is keyed by its grant id, so a genuine claim later cannot double it.
+        if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) {
+            this.notice.set('That job has already been turned in.');
+            await this.refresh();
+            return;
+        }
         await this.save.earnMoney(mission.reward.money);
         const { crossed } = await this.save.awardRp(mission.reward.rp);
         const itemNames = [mission.reward.item, mission.reward.bonusItem]
@@ -1045,8 +1063,10 @@ export class BulletinBoardDialogComponent {
 
     private async refresh(): Promise<void> {
         const missions = await this.save.getMissions();
-        this.accepted.set(missions.filter(m => m.status !== 'claimed'));
-        this.acceptedIds.set(new Set(missions.map(m => m.id)));
+        const view = missionBoardView(missions);
+        this.accepted.set(view.active);
+        this.acceptedIds.set(view.taken);
+        this.claimedIds.set(view.claimed);
 
         // Story availability: prereqs from cleared dungeons, rank, and flags
         const [profile, progress] = await Promise.all([
