@@ -1,0 +1,54 @@
+{
+    "id": "terrace",
+    "nameKey": "story.restaurant.blueprint.terrace",
+    "size": [24, 14],
+    "rows": [
+        "########################",
+        "#,s.CCCCCCCCCCCC.XKR.s,#",
+        "#,T..................T,#",
+        "#,s..................s,#",
+        "#,#...PPSSZJ..BBYP...#,#",
+        "#,s..................s,#",
+        "#,T...PPPPP..PPPPP...T,#",
+        "#,s..................s,#",
+        "#,#..................#,#",
+        "#,s.....R....X.......s,#",
+        "#,T..................T,#",
+        "#,s..................s,#",
+        "#,,,,,,,,,,,,,,,,,,,,,,#",
+        "###########D############"
+    ],
+    "legend": {
+        "#": "wall",
+        ".": "floor",
+        "C": "crate",
+        "S": "stove",
+        "B": "board",
+        "P": "counter",
+        "R": "rack",
+        "K": "sink",
+        "X": "bin",
+        "J": "press",
+        "H": "pass",
+        "T": "table",
+        "s": "seat",
+        "D": "door",
+        ",": "path",
+        "Z": "stoveSlot",
+        "Y": "boardSlot"
+    },
+    "vessels": {
+        "8,4": "pot",
+        "9,4": "pan",
+        "10,4": "pot"
+    },
+    "queue": [[11, 12], [10, 12], [12, 12]],
+    "chefSpawns": [[8, 7], [10, 7], [13, 7], [15, 7]],
+    "service": {
+        "seconds": 240,
+        "stars": [500, 1000, 1500],
+        "starDishes": [10, 16, 22]
+    },
+    "unlockLevel": 5,
+    "defaultMenu": ["oran_stew", "dream_juice", "apple_slices"]
+}

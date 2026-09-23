@@ -1,0 +1,786 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { BALANCE } from '../../config/balance.config';
+import { gameplayRng, seedGameplayRng, withSeededRng } from '../dungeon/rng';
+import { KitchenBot } from './kitchen-bot';
+import type { KitchenItem, KitchenSetup, KitchenState } from './kitchen-machine';
+import {
+    chefPay,
+    gridOf,
+    initKitchen,
+    kitchenHash,
+    patienceStage,
+    starsFor,
+    stepKitchen,
+    vesselStage,
+} from './kitchen-machine';
+import { parseKitchenState } from './kitchen-parse';
+import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
+import { chopTicks } from './kitchen-recipes';
+
+/**
+ * The machine's contract (doc 45 §3.1, §8.1): determinism first, then the
+ * rules of the kitchen at exact ticks.
+ *
+ * Coordinates below are the Diner's (`blueprints/diner.json`), cell (x, y).
+ * With the default menu the crates fill in order: (1,1) apple_red, (2,1)
+ * oran_berry, (3,1) sitrus_berry. Pot on (7,1), pan on (8,1), press (10,1),
+ * counters (11,1)/(12,1), boards (13,1)/(14,1), sink (22,1), rack (22,2),
+ * bin (22,3); tables at (3,7), (7,7), (11,7) and (3,9), (7,9), (11,9).
+ */
+
+const R = BALANCE.restaurant;
+const W = 24;
+const at = (x: number, y: number) => y * W + x;
+const U = R.cellUnits;
+
+const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
+
+function setup(overrides: Partial<KitchenSetup> = {}): KitchenSetup {
+    return {
+        seed: 20260923,
+        blueprintId: 'diner',
+        menu: MENU,
+        chefs: [
+            { peer: 'aaa', species: 'Pikachu' },
+            { peer: 'bbb', species: 'Chikorita' },
+        ],
+        countdownSeconds: 0,
+        ...overrides,
+    };
+}
+
+/** A service with nobody walking in — the stations on their own. */
+function quiet(overrides: Partial<KitchenSetup> = {}): KitchenState {
+    const s = initKitchen(setup(overrides));
+    s.schedule = [];
+    return s;
+}
+
+/** Stand chef `c` in the centre of cell (x, y). */
+function stand(s: KitchenState, c: number, x: number, y: number): void {
+    s.chefs[c].x = x * U + U / 2;
+    s.chefs[c].y = y * U + U / 2;
+}
+
+let seqs: number[] = [];
+function press(c: number, i: KitchenIntent): { c: number; q: number; i: KitchenIntent } {
+    seqs[c] = (seqs[c] ?? 0) + 1;
+    return { c, q: seqs[c], i };
+}
+const ia = (c: number, x: number, y: number) => press(c, { kind: 'ia', c: at(x, y) });
+const wk = (c: number, x: number, y: number, on: 0 | 1 = 1) => press(c, { kind: 'wk', on, c: at(x, y) });
+const mv = (c: number, d: KitchenDir) => press(c, { kind: 'mv', d, x: 0, y: 0 });
+
+function run(s: KitchenState, ticks: number, inputs: TickInput[] = []): KitchenState {
+    let out = stepKitchen(s, inputs);
+    for (let i = 1; i < ticks; i++) out = stepKitchen(out, []);
+    return out;
+}
+
+function cellAt(s: KitchenState, x: number, y: number) {
+    return s.cells[gridOf(s).stationAt[at(x, y)]];
+}
+
+function held(s: KitchenState, c: number): KitchenItem | undefined {
+    return s.items[s.chefs[c].held];
+}
+
+/** Put a fresh item into a chef's hands, returning its id. */
+function give(s: KitchenState, c: number, item: Omit<KitchenItem, 'id'>): number {
+    const id = s.nextId++;
+    s.items[id] = { id, ...item };
+    s.chefs[c].held = id;
+    return id;
+}
+
+function ing(itemId: string, chopped = false): Omit<KitchenItem, 'id'> {
+    return { kind: 'ing', itemId, via: chopped ? ['chop'] : [], progress: 0 };
+}
+
+/** Stand chef `c` beside the table group `g` sat at; returns the table's (x, y). */
+function atTable(s: KitchenState, c: number, g = 0): [number, number] {
+    const cell = gridOf(s).stations[s.customers[g].table].c;
+    const x = cell % W;
+    const y = Math.floor(cell / W);
+    // Diner tables sit in rows 7 and 9; chef floor is above row 7 and below row 9.
+    stand(s, c, x, y === 7 ? 6 : 10);
+    return [x, y];
+}
+
+/** Record a whole bot-played service: every frame's inputs, in order. */
+function recordService(overrides: Partial<KitchenSetup>, ticks = Infinity): TickInput[][] {
+    let s = initKitchen(setup(overrides));
+    const bot = new KitchenBot();
+    const frames: TickInput[][] = [];
+    while (s.phase !== 'ended' && frames.length < ticks) {
+        const inputs = bot.plan(s);
+        frames.push(inputs);
+        s = stepKitchen(s, inputs);
+    }
+    return frames;
+}
+
+function replay(s: KitchenState, frames: readonly TickInput[][]): KitchenState {
+    return frames.reduce((state, frame) => stepKitchen(state, frame), s);
+}
+
+const FOUR = [
+    { peer: 'aaa', species: 'Pikachu' },
+    { peer: 'bbb', species: 'Chikorita' },
+    { peer: 'ccc', species: 'Totodile' },
+    { peer: 'ddd', species: 'Cyndaquil' },
+];
+
+beforeEach(() => {
+    seqs = [];
+});
+
+describe('kitchen machine — determinism (doc 45 §3.1, §8.1)', () => {
+    const frames = recordService({ chefs: FOUR, countdownSeconds: 3 }, 2000);
+
+    it('two reducers fed the same frames agree at every hash point', () => {
+        let a = initKitchen(setup({ chefs: FOUR, countdownSeconds: 3 }));
+        let b = initKitchen(setup({ chefs: FOUR, countdownSeconds: 3 }));
+        let checked = 0;
+        frames.forEach((frame, i) => {
+            a = stepKitchen(a, frame);
+            b = stepKitchen(b, frame);
+            if ((i + 1) % R.hashEveryTicks === 0) {
+                expect(kitchenHash(b)).toBe(kitchenHash(a));
+                checked++;
+            }
+        });
+        expect(checked).toBe(2000 / R.hashEveryTicks);
+        expect(b).toEqual(a);
+        // The script is a real service, not an idle room.
+        expect(a.score.served).toBeGreaterThan(0);
+    });
+
+    it('a snapshot resumes exactly — through structuredClone and over the wire (host migration)', () => {
+        const base = initKitchen(setup({ chefs: FOUR, countdownSeconds: 3 }));
+        const straight = replay(base, frames);
+        const half = replay(base, frames.slice(0, 1000));
+        const cloned = structuredClone(half);
+        const wired = parseKitchenState(JSON.parse(JSON.stringify(half)));
+        expect(wired).not.toBeNull();
+        const rest = frames.slice(1000);
+        expect(replay(half, rest)).toEqual(straight);
+        expect(replay(cloned, rest)).toEqual(straight);
+        expect(kitchenHash(replay(wired!, rest))).toBe(kitchenHash(straight));
+    });
+
+    it('never mutates the state it is given', () => {
+        const s = initKitchen(setup());
+        const before = JSON.stringify(s);
+        stepKitchen(s, [mv(0, 3), ia(1, 1, 1)]);
+        expect(JSON.stringify(s)).toBe(before);
+    });
+
+    it('holds only integers — no float ever crosses a tick boundary', () => {
+        const nonIntegers: string[] = [];
+        const walk = (value: unknown, path: string) => {
+            if (typeof value === 'number' && !Number.isInteger(value)) nonIntegers.push(path);
+            else if (value && typeof value === 'object') {
+                for (const [key, inner] of Object.entries(value)) walk(inner, `${path}.${key}`);
+            }
+        };
+        let s = initKitchen(setup({ chefs: FOUR, countdownSeconds: 3 }));
+        frames.forEach((frame, i) => {
+            s = stepKitchen(s, frame);
+            if (i % 50 === 0) walk(s, 'state');
+        });
+        expect(nonIntegers).toEqual([]);
+    });
+
+    it('never touches the global gameplay stream (a parked dungeon run keeps its sequence)', () => {
+        const expected = withSeededRng(99, () => [gameplayRng(), gameplayRng()]);
+        seedGameplayRng(99);
+        replay(initKitchen(setup({ chefs: FOUR })), frames.slice(0, 400));
+        expect([gameplayRng(), gameplayRng()]).toEqual(expected);
+    });
+
+    it('different seeds make different services', () => {
+        const a = initKitchen(setup({ seed: 1 }));
+        const b = initKitchen(setup({ seed: 2 }));
+        expect(a.schedule).not.toEqual(b.schedule);
+        expect(initKitchen(setup({ seed: 1 })).schedule).toEqual(a.schedule);
+    });
+
+    it('reads no clock, no Math.random and no trig anywhere in the machine', () => {
+        const dir = join(
+            (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+            'src/app/shared/lib/kitchen',
+        );
+        const offenders: string[] = [];
+        for (const file of readdirSync(dir)) {
+            if (!file.endsWith('.ts') || file.endsWith('.spec.ts') || file === 'kitchen-runner.ts') continue;
+            const source = readFileSync(join(dir, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+            for (const banned of [
+                /Math\.random/, /\bDate\b/, /performance\./, /Math\.(sin|cos|tan|atan2?|pow|sqrt|exp|log|hypot)\b/,
+            ]) {
+                if (banned.test(source)) offenders.push(`${file}: ${banned}`);
+            }
+        }
+        expect(offenders).toEqual([]);
+    });
+});
+
+describe('kitchen machine — the clock and the schedule', () => {
+    it('counts down, serves, calls last orders and closes at the configured ticks', () => {
+        let s = initKitchen(setup({ countdownSeconds: 3, serviceSeconds: 60 }));
+        expect(s.phase).toBe('countdown');
+        expect(s.clock).toEqual({ start: 60, lastOrders: 60 + 1200 - 600, end: 60 + 1200 });
+        s = run(s, 59);
+        expect(s.phase).toBe('countdown');
+        s = run(s, 1);
+        expect(s.phase).toBe('service');
+        s = run(s, 600);
+        expect(s.phase).toBe('lastOrders');
+        s = run(s, 600);
+        expect(s.phase).toBe('ended');
+        expect(stepKitchen(s, [])).toBe(s);
+    });
+
+    it('builds the arrival curve from the seed: nobody after last orders, more with more chefs', () => {
+        const solo = initKitchen(setup({ chefs: [FOUR[0]] }));
+        const four = initKitchen(setup({ chefs: FOUR }));
+        for (const s of [solo, four]) {
+            expect(s.schedule.length).toBeGreaterThan(0);
+            expect(s.schedule.every(a => a.tick >= s.clock.start && a.tick < s.clock.lastOrders)).toBe(true);
+            expect(s.schedule.every(a => a.order.every(d => MENU.includes(d)))).toBe(true);
+            expect(s.schedule.every(a => a.size === a.species.length && a.size <= 2)).toBe(true);
+        }
+        expect(four.schedule.length).toBeGreaterThan(solo.schedule.length);
+        const species = new Set(four.schedule.flatMap(a => a.species));
+        expect(species.size).toBeLessThanOrEqual(R.maxSpeciesPerService);
+    });
+
+    it('does nothing during the countdown', () => {
+        const s = initKitchen(setup({ countdownSeconds: 3 }));
+        stand(s, 0, 2, 2);
+        const next = stepKitchen(s, [mv(0, 3), ia(0, 1, 1)]);
+        expect(next.chefs[0].x).toBe(s.chefs[0].x);
+        expect(next.chefs[0].held).toBe(-1);
+    });
+});
+
+describe('kitchen machine — movement', () => {
+    it('moves 51 units a tick straight and 36 per axis diagonally', () => {
+        const s = quiet();
+        stand(s, 0, 4, 3);
+        const x0 = s.chefs[0].x;
+        const y0 = s.chefs[0].y;
+        const right = stepKitchen(s, [mv(0, 3)]);
+        expect(right.chefs[0].x - x0).toBe(R.chefSpeedStraight);
+        const diag = stepKitchen(s, [mv(0, 4)]);
+        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([36, 36]);
+        expect(diag.chefs[0].face).toBe(4);
+    });
+
+    it('stops flush against a wall, and slides along it on a diagonal', () => {
+        const s = quiet();
+        stand(s, 0, 1, 3);
+        const left = run(s, 10, [mv(0, 7)]);
+        expect(left.chefs[0].x).toBe(U + R.chefHalfBody);
+        const slide = run(s, 4, [mv(0, 6)]);
+        expect(slide.chefs[0].x).toBe(U + R.chefHalfBody);
+        expect(slide.chefs[0].y).toBeGreaterThan(s.chefs[0].y);
+    });
+
+    it('keeps moving until told to stop — mv is state, not a step', () => {
+        const s = quiet();
+        stand(s, 0, 4, 3);
+        const moving = run(s, 3, [mv(0, 3)]);
+        expect(moving.chefs[0].x).toBe(s.chefs[0].x + 3 * 51);
+        const stopped = run(moving, 3, [mv(0, 0)]);
+        expect(stopped.chefs[0].x).toBe(moving.chefs[0].x);
+    });
+
+    it('lets chefs pass through each other', () => {
+        const s = quiet();
+        stand(s, 0, 4, 3);
+        stand(s, 1, 5, 3);
+        const next = run(s, 10, [mv(0, 3)]);
+        expect(next.chefs[0].x).toBeGreaterThan(s.chefs[1].x);
+    });
+});
+
+describe('kitchen machine — stations at exact ticks (§2.2)', () => {
+    it('chops at the board: 30 ticks an apple, and progress survives walking away', () => {
+        expect(chopTicks('apple_red', [])).toBe(30);
+        expect(chopTicks('grass_gummi', [])).toBe(20);
+        expect(chopTicks('big_apple', [])).toBe(50);
+        expect(chopTicks('apple_red', ['kecleon_knife'])).toBe(21);
+
+        let s = quiet();
+        stand(s, 0, 13, 2);
+        give(s, 0, ing('apple_red'));
+        s = stepKitchen(s, [ia(0, 13, 1), wk(0, 13, 1)]);
+        expect(s.chefs[0].work).toBe(at(13, 1));
+        s = run(s, 9);
+        const onBoard = s.items[cellAt(s, 13, 1).holds[0]];
+        expect(onBoard.progress).toBe(10);
+        // Walk away: work stops, progress stays.
+        s = run(s, 1, [mv(0, 5)]);
+        expect(s.chefs[0].work).toBe(-1);
+        s = stepKitchen(s, [mv(0, 1)]);
+        s = stepKitchen(s, [mv(0, 0)]);
+        stand(s, 0, 13, 2);
+        expect(s.items[onBoard.id].progress).toBe(10);
+        s = stepKitchen(s, [wk(0, 13, 1)]);
+        s = run(s, 18);
+        expect(s.items[onBoard.id].via).toEqual([]);
+        s = run(s, 1);
+        expect(s.items[onBoard.id].via).toEqual(['chop']);
+        expect(s.chefs[0].work).toBe(-1);
+    });
+
+    it('two chefs cannot work one board', () => {
+        let s = quiet();
+        stand(s, 0, 13, 2);
+        stand(s, 1, 14, 2);
+        give(s, 0, ing('apple_red'));
+        s = stepKitchen(s, [ia(0, 13, 1), wk(0, 13, 1), wk(1, 13, 1)]);
+        expect(s.chefs[0].work).toBe(at(13, 1));
+        expect(s.chefs[1].work).toBe(-1);
+    });
+
+    it('boils a pot: done at N, warning at N + 80, burnt at N + 160', () => {
+        let s = quiet();
+        stand(s, 0, 7, 2);
+        give(s, 0, ing('oran_berry'));
+        s = stepKitchen(s, [ia(0, 7, 1)]);
+        const pot = s.items[cellAt(s, 7, 1).holds[0]];
+        expect(pot.kind).toBe('pot');
+        expect(pot.progress).toBe(1);
+        const N = R.boilSeconds * R.tickHz; // one ingredient: 240
+        s = run(s, N - 2);
+        expect(vesselStage(s, s.items[pot.id])).toBe('cooking');
+        s = run(s, 1);
+        expect(s.items[pot.id].progress).toBe(N);
+        expect(vesselStage(s, s.items[pot.id])).toBe('done');
+        s = run(s, 79);
+        expect(vesselStage(s, s.items[pot.id])).toBe('done');
+        s = run(s, 1);
+        expect(vesselStage(s, s.items[pot.id])).toBe('warning');
+        s = run(s, 79);
+        expect(s.items[pot.id].burnt).toBe(false);
+        s = run(s, 1);
+        expect(s.items[pot.id].burnt).toBe(true);
+        expect(s.score.burnt).toBe(1);
+        // Only the bin fixes a burnt pot.
+        s = stepKitchen(s, [ia(0, 7, 1)]);
+        expect(held(s, 0)?.kind).toBe('pot');
+        stand(s, 0, 21, 3);
+        s = stepKitchen(s, [ia(0, 22, 3)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'pot', burnt: false, contents: [], progress: 0 });
+    });
+
+    it('fries a pan faster and burns it sooner: done at N, warning N + 60, burnt N + 100', () => {
+        let s = quiet();
+        stand(s, 0, 8, 2);
+        give(s, 0, ing('sitrus_berry', true));
+        s = stepKitchen(s, [ia(0, 8, 1)]);
+        const pan = s.items[cellAt(s, 8, 1).holds[0]];
+        const N = R.frySeconds * R.tickHz;
+        s = run(s, N - 1);
+        expect(vesselStage(s, s.items[pan.id])).toBe('done');
+        s = run(s, 59);
+        expect(vesselStage(s, s.items[pan.id])).toBe('done');
+        s = run(s, 1);
+        expect(vesselStage(s, s.items[pan.id])).toBe('warning');
+        s = run(s, 39);
+        expect(s.items[pan.id].burnt).toBe(false);
+        s = run(s, 1);
+        expect(s.items[pan.id].burnt).toBe(true);
+    });
+
+    it('the burn-grace assist doubles the offsets, and off never burns', () => {
+        let doubled = quiet({ assists: { patience: 0, speed: 0, burn: 1 } });
+        let off = quiet({ assists: { patience: 0, speed: 0, burn: 2 } });
+        for (const s of [doubled, off]) {
+            stand(s, 0, 8, 2);
+            give(s, 0, ing('sitrus_berry', true));
+        }
+        doubled = run(doubled, 120 + 199, [ia(0, 8, 1)]);
+        off = run(off, 5000, [ia(0, 8, 1)]);
+        const pan = (s: KitchenState) => s.items[cellAt(s, 8, 1).holds[0]];
+        expect(pan(doubled).burnt).toBe(false);
+        expect(pan(stepKitchen(doubled, [])).burnt).toBe(true);
+        expect(pan(off).burnt).toBe(false);
+    });
+
+    it('a cold ingredient winds a finished pot back instead of being refused', () => {
+        let s = quiet();
+        stand(s, 0, 7, 2);
+        give(s, 0, ing('oran_berry'));
+        s = run(s, 300, [ia(0, 7, 1)]);
+        const pot = cellAt(s, 7, 1).holds[0];
+        expect(s.items[pot].progress).toBe(300);
+        give(s, 0, ing('oran_berry'));
+        s = stepKitchen(s, [ia(0, 7, 1)]);
+        // Two ingredients: done at 280; never less than the last 2 s to go.
+        expect(s.items[pot].progress).toBe(280 - 40 + 1);
+        expect(vesselStage(s, s.items[pot])).toBe('cooking');
+    });
+
+    it('washes at the sink: 40 ticks a plate, onto the drying rack', () => {
+        let s = quiet();
+        stand(s, 0, 21, 2);
+        give(s, 0, { kind: 'dirty', count: 2, progress: 0 });
+        const plates = cellAt(s, 22, 2).count;
+        s = stepKitchen(s, [ia(0, 22, 1), wk(0, 22, 1)]);
+        expect(cellAt(s, 22, 1).count).toBe(2);
+        s = run(s, 39);
+        expect(cellAt(s, 22, 1).count).toBe(1);
+        expect(cellAt(s, 22, 2).count).toBe(plates + 1);
+        s = run(s, 40);
+        expect(cellAt(s, 22, 1).count).toBe(0);
+        expect(cellAt(s, 22, 2).count).toBe(plates + 2);
+        expect(s.chefs[0].work).toBe(-1);
+    });
+
+    it('Chansey washes on her own clock', () => {
+        let s = quiet({ appliances: ['chansey_sink'] });
+        cellAt(s, 22, 1).count = 2;
+        s = run(s, R.appliances.chansey_sink.washSeconds * R.tickHz * 2);
+        expect(cellAt(s, 22, 1).count).toBe(0);
+    });
+
+    it('presses juice in 100 ticks into a bottle, no plate', () => {
+        let s = quiet({ menu: ['dream_juice', 'apple_slices'] });
+        stand(s, 0, 10, 2);
+        for (const item of ['pecha_berry', 'oran_berry', 'nectar']) {
+            give(s, 0, ing(item));
+            s = stepKitchen(s, [ia(0, 10, 1)]);
+            expect(s.chefs[0].held).toBe(-1);
+        }
+        s = run(s, 98);
+        s = stepKitchen(s, [ia(0, 10, 1)]);
+        expect(s.chefs[0].held).toBe(-1);
+        s = stepKitchen(s, [ia(0, 10, 1)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'bottle', vessel: 'press' });
+    });
+
+    it('starts a layout with the plates and vessels its blueprint says', () => {
+        const s = quiet();
+        expect(cellAt(s, 22, 2).count).toBe(R.startPlates);
+        expect(s.items[cellAt(s, 7, 1).holds[0]].kind).toBe('pot');
+        expect(s.items[cellAt(s, 8, 1).holds[0]].kind).toBe('pan');
+        // The stove slot is a counter without the appliance, and holds nothing.
+        expect(cellAt(s, 9, 1).holds).toEqual([]);
+        const upgraded = quiet({ appliances: ['second_stove', 'plate_rack_plus'] });
+        expect(upgraded.items[cellAt(upgraded, 9, 1).holds[0]].kind).toBe('pot');
+        expect(cellAt(upgraded, 22, 2).count).toBe(R.startPlates + 2);
+    });
+});
+
+describe('kitchen machine — carrying and combining (§2.3)', () => {
+    it('takes from a crate only with empty hands', () => {
+        let s = quiet();
+        stand(s, 0, 1, 2);
+        s = stepKitchen(s, [ia(0, 1, 1)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'ing', itemId: 'apple_red', via: [] });
+        s = stepKitchen(s, [ia(0, 2, 1)]);
+        expect(held(s, 0)?.itemId).toBe('apple_red');
+        expect(s.chefs[0].bonk).toBe(1);
+    });
+
+    it('plates a chopped apple either way round, and serves a pot onto a plate both directions', () => {
+        let s = quiet();
+        stand(s, 0, 11, 2);
+        give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        s = stepKitchen(s, [ia(0, 11, 1)]);
+        give(s, 0, ing('apple_red', true));
+        s = stepKitchen(s, [ia(0, 11, 1)]);
+        const plate = s.items[cellAt(s, 11, 1).holds[0]];
+        expect(plate.contents).toHaveLength(1);
+
+        // Plate in hand, finished pan on the stove.
+        let t = quiet();
+        stand(t, 0, 8, 2);
+        give(t, 0, ing('sitrus_berry', true));
+        t = run(t, 120, [ia(0, 8, 1)]);
+        give(t, 0, { kind: 'plate', contents: [], progress: 0 });
+        t = stepKitchen(t, [ia(0, 8, 1)]);
+        expect(held(t, 0)?.contents).toHaveLength(1);
+        expect(t.items[held(t, 0)!.contents![0]]).toMatchObject({ kind: 'mix', vessel: 'pan' });
+        expect(t.items[cellAt(t, 8, 1).holds[0]].contents).toEqual([]);
+
+        // Pan in hand, plate on the counter.
+        let u = quiet();
+        stand(u, 0, 8, 2);
+        give(u, 0, ing('sitrus_berry', true));
+        u = run(u, 120, [ia(0, 8, 1)]);
+        u = stepKitchen(u, [ia(0, 8, 1)]);
+        expect(held(u, 0)?.kind).toBe('pan');
+        stand(u, 0, 11, 2);
+        cellAt(u, 11, 1).holds = [u.nextId];
+        u.items[u.nextId] = { id: u.nextId, kind: 'plate', contents: [], progress: 0 };
+        u.nextId++;
+        u = stepKitchen(u, [ia(0, 11, 1)]);
+        expect(held(u, 0)).toMatchObject({ kind: 'pan', contents: [] });
+        expect(u.items[cellAt(u, 11, 1).holds[0]].contents).toHaveLength(1);
+    });
+
+    it('refuses a combination no dish on this menu contains (the menu prefix)', () => {
+        let s = quiet();
+        stand(s, 0, 11, 2);
+        give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        s = stepKitchen(s, [ia(0, 11, 1)]);
+        // A RAW apple is on no plated dish here (Apple Slices wants it chopped).
+        give(s, 0, ing('apple_red'));
+        s = stepKitchen(s, [ia(0, 11, 1)]);
+        expect(held(s, 0)?.itemId).toBe('apple_red');
+        expect(s.chefs[0].bonk).toBe(1);
+        // Raw sitrus is not in any pot; chopped apple is (Oran Stew).
+        stand(s, 0, 7, 2);
+        give(s, 0, ing('sitrus_berry'));
+        s = stepKitchen(s, [ia(0, 7, 1)]);
+        expect(s.chefs[0].bonk).toBe(2);
+        give(s, 0, ing('apple_red', true));
+        s = stepKitchen(s, [ia(0, 7, 1)]);
+        expect(s.chefs[0].held).toBe(-1);
+        // An oran berry is never chopped on this menu: the board will not start.
+        stand(s, 0, 13, 2);
+        give(s, 0, ing('oran_berry'));
+        s = stepKitchen(s, [ia(0, 13, 1), wk(0, 13, 1)]);
+        expect(s.chefs[0].work).toBe(-1);
+    });
+
+    it('bins contents but keeps the vessel or plate, and never bins dirty plates', () => {
+        let s = quiet();
+        stand(s, 0, 21, 3);
+        const plate = give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        const apple = s.nextId++;
+        s.items[apple] = { id: apple, ...ing('apple_red', true) };
+        s.items[plate].contents = [apple];
+        s = stepKitchen(s, [ia(0, 22, 3)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'plate', contents: [] });
+        expect(s.items[apple]).toBeUndefined();
+        give(s, 0, { kind: 'dirty', count: 1, progress: 0 });
+        s = stepKitchen(s, [ia(0, 22, 3)]);
+        expect(held(s, 0)?.kind).toBe('dirty');
+    });
+
+    it('contested grab: the first input in the frame wins, the second bonks — on every reducer', () => {
+        const base = quiet();
+        stand(base, 0, 11, 2);
+        stand(base, 1, 12, 2);
+        const apple = base.nextId++;
+        base.items[apple] = { id: apple, ...ing('apple_red', true) };
+        cellAt(base, 12, 1).holds = [apple];
+        const frame = [ia(0, 12, 1), ia(1, 12, 1)];
+        const a = stepKitchen(base, frame);
+        const b = stepKitchen(structuredClone(base), frame);
+        for (const s of [a, b]) {
+            expect(s.chefs[0].held).toBe(apple);
+            expect(s.chefs[1].held).toBe(-1);
+            expect(s.chefs[1].bonk).toBe(1);
+        }
+        expect(kitchenHash(a)).toBe(kitchenHash(b));
+        // Reverse the frame and the verdict reverses.
+        const flipped = stepKitchen(base, [frame[1], frame[0]]);
+        expect(flipped.chefs[1].held).toBe(apple);
+        expect(flipped.chefs[0].bonk).toBe(1);
+    });
+
+    it('refuses an interact two cells away (reach is Chebyshev 1 from the authoritative position)', () => {
+        let s = quiet();
+        stand(s, 0, 11, 3);
+        s = stepKitchen(s, [ia(0, 11, 1)]);
+        expect(s.chefs[0].bonk).toBe(1);
+        stand(s, 0, 2, 2);
+        s = stepKitchen(s, [ia(0, 1, 1)]);
+        expect(held(s, 0)?.kind).toBe('ing');
+    });
+
+    it('applies a resent intent once — the reducer skips a seq at or below the watermark', () => {
+        let s = quiet();
+        stand(s, 0, 1, 2);
+        const once = ia(0, 1, 1);
+        s = stepKitchen(s, [once]);
+        expect(s.seen[0]).toBe(once.q);
+        const apple = s.chefs[0].held;
+        stand(s, 0, 21, 3);
+        s = stepKitchen(s, [{ ...once, i: { kind: 'ia', c: at(22, 3) } }]);
+        expect(s.chefs[0].held).toBe(apple);
+    });
+});
+
+describe('kitchen machine — customers (§1.3, §2.6)', () => {
+    /** One solo customer ordering Apple Slices at tick 1, every table but (3,7) dirty. */
+    function oneCustomer(): KitchenState {
+        const s = quiet();
+        s.schedule = [{ tick: 1, size: 1, species: ['Bidoof'], order: ['apple_slices'] }];
+        return s;
+    }
+
+    it('walks the whole order lifecycle: queue → seat → wave → order → serve → eat → pay → bus → free', () => {
+        let s = oneCustomer();
+        const grid = gridOf(s);
+        for (const t of grid.tables) s.cells[t].count = 1;
+        s = stepKitchen(s, []);
+        expect(s.customers[0].phase).toBe('queue');
+        expect(s.customers[0].patienceMax).toBe(R.patience.queue * R.tickHz);
+
+        // Bus the table at (3,7): the queue head takes it next tick.
+        const t37 = grid.stationAt[at(3, 7)];
+        stand(s, 0, 3, 6);
+        s = stepKitchen(s, [ia(0, 3, 7)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'dirty', count: 1 });
+        expect(s.customers[0]).toMatchObject({ phase: 'walking', table: t37 });
+
+        while (s.customers[0].phase === 'walking') s = stepKitchen(s, []);
+        expect(s.customers[0].phase).toBe('waiting');
+        expect(s.customers[0].members[0].seat).toBeGreaterThanOrEqual(0);
+        expect(s.customers[0].patienceMax).toBe(R.patience.order * R.tickHz);
+
+        s.chefs[0].held = -1;
+        s = stepKitchen(s, [ia(0, 3, 7)]);
+        expect(s.customers[0].phase).toBe('ordered');
+        expect(s.orders).toMatchObject([{ dish: 'apple_slices', table: t37, served: false }]);
+        expect(s.customers[0].patienceMax).toBe(R.patience.food * R.tickHz);
+
+        s = run(s, 600);
+        const plate = give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        const apple = s.nextId++;
+        s.items[apple] = { id: apple, ...ing('apple_red', true) };
+        s.items[plate].contents = [apple];
+        const left = s.customers[0].patience / s.customers[0].patienceMax;
+        s = stepKitchen(s, [ia(0, 3, 7)]);
+        expect(s.customers[0].phase).toBe('eating');
+        expect(s.orders[0]).toMatchObject({ served: true, pay: 20, tip: Math.round(20 * 0.5 * left) });
+        expect(s.score).toMatchObject({ served: 1, takings: 20 + s.orders[0].tip, combo: 11 });
+        expect(s.score.perDish).toEqual({ apple_slices: 1 });
+
+        s = run(s, R.eatSeconds * R.tickHz - 2);
+        expect(s.customers[0].phase).toBe('eating');
+        s = stepKitchen(s, []);
+        expect(s.customers[0].phase).toBe('leaving');
+        expect(s.cells[t37]).toMatchObject({ holds: [], count: 1 });
+        expect(s.items[plate]).toBeUndefined();
+
+        s = stepKitchen(s, [ia(0, 3, 7)]);
+        expect(held(s, 0)).toMatchObject({ kind: 'dirty', count: 1 });
+        expect(s.cells[t37].count).toBe(0);
+
+        while (s.customers.length > 0) s = stepKitchen(s, []);
+        expect(s.orders).toEqual([]);
+        expect(s.score.lost).toBe(0);
+    });
+
+    it('storms off when patience runs out: no pay, and the combo breaks', () => {
+        let s = oneCustomer();
+        s.score.combo = 13;
+        while (s.customers.length === 0 || s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.customers[0].phase).toBe('ordered');
+        expect(patienceStage(s.customers[0])).toBe(0);
+        s = run(s, R.patience.food * R.tickHz * 0.5);
+        expect(patienceStage(s.customers[0])).toBe(1);
+        s = run(s, R.patience.food * R.tickHz * 0.35);
+        expect(patienceStage(s.customers[0])).toBe(2);
+        while (s.customers[0].phase === 'ordered') s = stepKitchen(s, []);
+        expect(s.customers[0]).toMatchObject({ phase: 'leaving', angry: true });
+        expect(s.score).toMatchObject({ lost: 1, combo: R.comboStartTenths, takings: 0 });
+        expect(s.orders).toEqual([]);
+    });
+
+    it('relaxed patience never storms off', () => {
+        let s = quiet({ assists: { patience: 3, speed: 0, burn: 0 } });
+        s.schedule = [{ tick: 1, size: 2, species: ['Bidoof', 'Marill'], order: ['apple_slices', 'oran_stew'] }];
+        s = run(s, 5000);
+        expect(s.score.lost).toBe(0);
+        expect(s.customers[0].phase).toBe('waiting');
+    });
+
+    it('turns a group away at a full door, and counts them lost', () => {
+        let s = quiet();
+        const grid = gridOf(s);
+        for (const t of grid.tables) s.cells[t].count = 1;
+        s.schedule = Array.from({ length: grid.queue.length + 1 }, () => ({
+            tick: 1,
+            size: 1,
+            species: ['Bidoof'],
+            order: ['apple_slices'],
+        }));
+        s = stepKitchen(s, []);
+        expect(s.customers.filter(g => g.phase === 'queue')).toHaveLength(grid.queue.length);
+        expect(s.score.lost).toBe(1);
+    });
+});
+
+describe('kitchen machine — parking (§3.6)', () => {
+    it('park stops a chef and ignores its intents; resume brings it back', () => {
+        let s = quiet();
+        stand(s, 0, 4, 3);
+        s = stepKitchen(s, [mv(0, 3)]);
+        s = stepKitchen(s, [{ h: { kind: 'park', c: 0 } }]);
+        const x = s.chefs[0].x;
+        s = run(s, 5, [mv(0, 3)]);
+        expect(s.chefs[0]).toMatchObject({ parked: true, x });
+        s = run(s, 2, [{ h: { kind: 'resume', c: 0 } }, mv(0, 3)]);
+        expect(s.chefs[0].x).toBeGreaterThan(x);
+    });
+
+    it('release puts what the chef held on the nearest free counter — a plate is never lost', () => {
+        let s = quiet();
+        stand(s, 0, 11, 2);
+        const plate = give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        s = stepKitchen(s, [{ h: { kind: 'park', c: 0 } }, { h: { kind: 'release', c: 0 } }]);
+        expect(s.chefs[0].held).toBe(-1);
+        expect(cellAt(s, 11, 1).holds).toEqual([plate]);
+    });
+
+    it('host bookkeeping inputs change nothing in the machine', () => {
+        const s = quiet();
+        const next = stepKitchen(s, [{ h: { kind: 'hostChanged', to: 'bbb' } }, { h: { kind: 'handoff', to: 'ccc' } }]);
+        expect(kitchenHash(next)).toBe(kitchenHash(stepKitchen(s, [])));
+    });
+});
+
+describe('kitchen machine — score, stars and pay (§7.2, D2)', () => {
+    it('grades stars against the blueprint, scaled for team size and lifted by assists', () => {
+        const s = quiet({ chefs: FOUR });
+        s.score.takings = 800;
+        expect(starsFor(s)).toBe(2);
+        s.score.takings = 1299;
+        expect(starsFor(s)).toBe(2);
+        s.score.takings = 1300;
+        expect(starsFor(s)).toBe(3);
+        const solo = quiet({ chefs: [FOUR[0]] });
+        solo.score.takings = Math.round(1300 * 0.775);
+        expect(starsFor(solo)).toBe(3);
+        const assisted = quiet({ chefs: FOUR, assists: { patience: 1, speed: 0, burn: 0 } });
+        assisted.score.takings = 1300;
+        expect(starsFor(assisted)).toBe(2);
+        const relaxed = quiet({ chefs: FOUR, assists: { patience: 3, speed: 0, burn: 0 } });
+        relaxed.score.takings = 99_999;
+        relaxed.score.served = 14;
+        expect(starsFor(relaxed)).toBe(2);
+    });
+
+    it('splits the takings with a party bonus, halved past the day\'s full-pay services', () => {
+        expect(chefPay(550, 1, 0)).toBe(550);
+        expect(chefPay(1000, 2, 0)).toBe(600);
+        expect(chefPay(1500, 4, 0)).toBe(544);
+        expect(chefPay(1000, 2, R.fullPayServicesPerDay)).toBe(300);
+    });
+
+    it('pays the daily special ×1.5', () => {
+        let s = quiet({ special: 'apple_slices' });
+        s.schedule = [{ tick: 1, size: 1, species: ['Bidoof'], order: ['apple_slices'] }];
+        while (s.customers.length === 0 || s.customers[0].phase !== 'waiting') s = stepKitchen(s, []);
+        const [tx, ty] = atTable(s, 0);
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        const plate = give(s, 0, { kind: 'plate', contents: [], progress: 0 });
+        const apple = s.nextId++;
+        s.items[apple] = { id: apple, ...ing('apple_red', true) };
+        s.items[plate].contents = [apple];
+        s = stepKitchen(s, [ia(0, tx, ty)]);
+        expect(s.orders[0].pay).toBe(30);
+    });
+});

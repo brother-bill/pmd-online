@@ -1,0 +1,274 @@
+import { BALANCE } from '../../config/balance.config';
+import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
+import { getBlueprint } from '../../config/restaurant/blueprints';
+import { dishIngredients, getDish } from '../../config/recipes.config';
+
+/**
+ * A blueprint compiled into what the machine walks (doc 45 §2.1, §4.2).
+ *
+ * Everything here is DERIVED — from the layout, the installed appliances and
+ * the menu — so none of it lives in `KitchenState` and none of it travels:
+ * two clients holding the same state derive the same grid. Compiling is
+ * cached per (blueprint, appliances, menu), because the machine asks for it
+ * every tick.
+ *
+ * Cell indices are `y * width + x` everywhere, on the wire included (`ia.c`).
+ */
+
+/** The kinds a chef can interact with. Slots have resolved to what they are. */
+export type StationKind =
+    | 'crate'
+    | 'stove'
+    | 'board'
+    | 'counter'
+    | 'rack'
+    | 'sink'
+    | 'bin'
+    | 'press'
+    | 'pass'
+    | 'table';
+
+export interface StationDef {
+    /** Grid index. */
+    c: number;
+    kind: StationKind;
+    /** A crate's ingredient, assigned from the menu (§4.2); '' = an empty crate. */
+    crate: string;
+    /** Tables: the seat cells, in scan order. */
+    seats: readonly number[];
+}
+
+export interface KitchenGrid {
+    blueprint: BlueprintDef;
+    w: number;
+    h: number;
+    /** Per grid cell, what it is (slots resolved). */
+    kinds: readonly CellKind[];
+    /** Every interactive cell, in scan order — `KitchenState.cells` is parallel to this. */
+    stations: readonly StationDef[];
+    /** Grid index → index into `stations`, or -1. */
+    stationAt: readonly number[];
+    /** Indices into `stations` of the tables. */
+    tables: readonly number[];
+    door: number;
+    /** Queue cells, head first. */
+    queue: readonly number[];
+    /** Chef spawn cells, chef order. */
+    chefSpawns: readonly number[];
+    /** Station index of the rack washed plates land on (beside a sink), or -1. */
+    dryingRack: number;
+    /** Station index of the rack clean plates start on. */
+    startRack: number;
+    /**
+     * The customer route between two cells over path/door cells (`to` may be
+     * a seat), excluding `from`; null when there is none. Cached.
+     */
+    route(from: number, to: number): readonly number[] | null;
+    /** Ingredients the menu needs that no crate could be given (the lobby greys these out). */
+    missingCrates: readonly string[];
+}
+
+const LEGEND_KINDS: ReadonlySet<string> = new Set<CellKind>([
+    'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
+    'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
+]);
+
+const STATION_KINDS: ReadonlySet<CellKind> = new Set<CellKind>([
+    'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin', 'press', 'pass', 'table',
+]);
+
+/** 4-neighbour order for every BFS here: up, right, down, left. Fixed = deterministic. */
+const ORTHO: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+export function cellXY(grid: { w: number }, c: number): { x: number; y: number } {
+    return { x: c % grid.w, y: Math.floor(c / grid.w) };
+}
+
+export function cellChebyshev(grid: { w: number }, a: number, b: number): number {
+    const pa = cellXY(grid, a);
+    const pb = cellXY(grid, b);
+    return Math.max(Math.abs(pa.x - pb.x), Math.abs(pa.y - pb.y));
+}
+
+/** Chefs walk here. */
+export function isChefFloor(kind: CellKind | undefined): boolean {
+    return kind === 'floor';
+}
+
+/** Customers walk here (seats are destinations, not thoroughfares — see `route`). */
+function isCustomerWay(kind: CellKind | undefined): boolean {
+    return kind === 'path' || kind === 'door';
+}
+
+/** Parse a blueprint's rows through its legend. Throws on a character the legend lacks. */
+export function blueprintKinds(blueprint: BlueprintDef): CellKind[] {
+    const kinds: CellKind[] = [];
+    for (const row of blueprint.rows) {
+        for (const ch of row) {
+            const kind = blueprint.legend[ch];
+            if (kind === undefined || !LEGEND_KINDS.has(kind)) {
+                throw new Error(`blueprint ${blueprint.id}: no legend kind for '${ch}'`);
+            }
+            kinds.push(kind as CellKind);
+        }
+    }
+    return kinds;
+}
+
+/**
+ * Shortest customer route from `from` to `to`, over path/door cells, with
+ * `to` itself allowed to be a seat. Breadth-first in a fixed neighbour
+ * order, so every client derives the same route. Excludes `from`.
+ */
+function route(
+    w: number,
+    kinds: readonly CellKind[],
+    from: number,
+    to: number,
+): number[] | null {
+    const prev = new Map<number, number>([[from, -1]]);
+    const queue = [from];
+    for (let head = 0; head < queue.length; head++) {
+        const at = queue[head];
+        if (at === to) break;
+        const x = at % w;
+        const y = Math.floor(at / w);
+        for (const [dx, dy] of ORTHO) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny * w >= kinds.length) continue;
+            const next = ny * w + nx;
+            if (prev.has(next)) continue;
+            if (next !== to && !isCustomerWay(kinds[next])) continue;
+            prev.set(next, at);
+            queue.push(next);
+        }
+    }
+    if (!prev.has(to)) return null;
+    const path: number[] = [];
+    for (let at = to; at !== from; at = prev.get(at)!) path.push(at);
+    return path.reverse();
+}
+
+/** The menu's ingredients in first-appearance order — the order crates are filled in. */
+export function menuIngredients(menu: readonly string[]): string[] {
+    const out: string[] = [];
+    for (const id of menu) {
+        const dish = getDish(id);
+        if (!dish) continue;
+        for (const step of dishIngredients(dish)) {
+            if (!out.includes(step.item)) out.push(step.item);
+        }
+    }
+    return out;
+}
+
+const cache = new Map<string, KitchenGrid>();
+
+/**
+ * Compile a blueprint for a service. Throws on an unknown blueprint id —
+ * `kitchen-parse.ts` refuses one long before it can get here.
+ */
+export function compileKitchenGrid(
+    blueprintId: string,
+    appliances: readonly string[],
+    menu: readonly string[],
+): KitchenGrid {
+    const key = `${blueprintId}|${[...appliances].sort().join(',')}|${menu.join(',')}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+
+    const blueprint = getBlueprint(blueprintId);
+    if (!blueprint) throw new Error(`unknown blueprint ${blueprintId}`);
+    const w = blueprint.rows[0].length;
+    const h = blueprint.rows.length;
+    const kinds = blueprintKinds(blueprint).map((kind): CellKind => {
+        if (kind === 'stoveSlot') return appliances.includes('second_stove') ? 'stove' : 'counter';
+        if (kind === 'boardSlot') return appliances.includes('second_board') ? 'board' : 'counter';
+        return kind;
+    });
+
+    const ingredients = menuIngredients(menu);
+    let nextCrate = 0;
+    const stations: StationDef[] = [];
+    const stationAt: number[] = kinds.map(() => -1);
+    const tables: number[] = [];
+    kinds.forEach((kind, c) => {
+        if (!STATION_KINDS.has(kind)) return;
+        const station: StationDef = {
+            c,
+            kind: kind as StationKind,
+            crate: kind === 'crate' ? (ingredients[nextCrate++] ?? '') : '',
+            seats: kind === 'table' ? seatsOf(w, kinds, c) : [],
+        };
+        stationAt[c] = stations.length;
+        if (kind === 'table') tables.push(stations.length);
+        stations.push(station);
+    });
+
+    const door = kinds.indexOf('door');
+    const at = ([x, y]: readonly number[]) => y * w + x;
+    const queue = blueprint.queue.map(at);
+    const routes = new Map<number, readonly number[] | null>();
+    const routeFn = (from: number, to: number): readonly number[] | null => {
+        const k = from * kinds.length + to;
+        if (!routes.has(k)) routes.set(k, route(w, kinds, from, to));
+        return routes.get(k)!;
+    };
+
+    const racks = stations.map((s, i) => (s.kind === 'rack' ? i : -1)).filter(i => i >= 0);
+    const sinks = stations.filter(s => s.kind === 'sink');
+    const besideSink = (i: number) => sinks.some(s => cellChebyshev({ w }, s.c, stations[i].c) === 1);
+    const dryingRack = racks.find(besideSink) ?? -1;
+    const startRack = racks.find(i => !besideSink(i)) ?? racks[0] ?? -1;
+
+    const grid: KitchenGrid = {
+        blueprint,
+        w,
+        h,
+        kinds,
+        stations,
+        stationAt,
+        tables,
+        door,
+        queue,
+        chefSpawns: blueprint.chefSpawns.map(at),
+        dryingRack,
+        startRack,
+        route: routeFn,
+        missingCrates: ingredients.slice(nextCrate),
+    };
+    cache.set(key, grid);
+    return grid;
+}
+
+/** A table's seats: the seat cells orthogonally beside it, in neighbour order. */
+function seatsOf(w: number, kinds: readonly CellKind[], c: number): number[] {
+    const x = c % w;
+    const y = Math.floor(c / w);
+    const out: number[] = [];
+    for (const [dx, dy] of ORTHO) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || nx >= w || ny < 0) continue;
+        const next = ny * w + nx;
+        if (kinds[next] === 'seat') out.push(next);
+    }
+    return out.sort((a, b) => a - b);
+}
+
+/** Crate cells the layout offers — the ceiling on a menu's distinct ingredients. */
+export function crateCount(blueprintId: string): number {
+    const blueprint = getBlueprint(blueprintId);
+    return blueprint ? blueprintKinds(blueprint).filter(kind => kind === 'crate').length : 0;
+}
+
+/** Plates in circulation for a service. */
+export function platesFor(appliances: readonly string[]): number {
+    return (
+        BALANCE.restaurant.startPlates +
+        (appliances.includes('plate_rack_plus')
+            ? BALANCE.restaurant.appliances.plate_rack_plus.extraPlates
+            : 0)
+    );
+}
