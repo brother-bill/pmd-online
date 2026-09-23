@@ -1897,6 +1897,7 @@ export class ClubScene extends BaseScene {
                 }),
                 confirmLabel: this.trans.instant('story.rhythm.club.drinkYes'),
                 cancelLabel: this.trans.instant('story.rhythm.club.drinkNo'),
+                defaultTo: 'cancel',
             });
             if (!wanted || !this.scene.isActive()) return;
 

@@ -19,5 +19,6 @@ export function confirmFriendlyFire(
         body: `${moveName} hits everything in range — ${who} would be caught in it. Use it anyway?`,
         confirmLabel: 'Use it',
         cancelLabel: 'Cancel',
+        defaultTo: 'cancel',
     });
 }
