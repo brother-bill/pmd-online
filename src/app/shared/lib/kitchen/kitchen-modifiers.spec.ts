@@ -432,14 +432,14 @@ describe('day 9 — Off the Menu (§14)', () => {
 });
 
 describe('the upgrades that answer the days (§15.1)', () => {
-    it('plate warmer: the done window ×1.5 — a pot warns at N + 120 and burns at N + 240', () => {
+    it('plate warmer: the done window ×1.5 — a pot warns at N + 180 and burns at N + 300', () => {
         let s = openOn(1, { upgrades: ['plate_warmer'] });
         stand(s, 0, 7, 2);
         give(s, 0, { kind: 'ing', itemId: 'oran_berry', via: [], progress: 0 });
         s = stepKitchen(s, [ia(0, 7, 1)]);
         const pot = () => s.items[cellAt(s, 7, 1).holds[0]];
         const N = secs(R.boilSeconds);
-        s = run(s, N - 1 + 119);
+        s = run(s, N - 1 + 179);
         expect(vesselStage(s, pot())).toBe('done');
         s = stepKitchen(s, []);
         expect(vesselStage(s, pot())).toBe('warning');

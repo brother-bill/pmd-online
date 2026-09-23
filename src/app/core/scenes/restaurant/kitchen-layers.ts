@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { KitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
-import type { KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
 import type { RestaurantLayout } from './restaurant-map';
 
 /**
@@ -49,6 +49,12 @@ export interface KitchenLayerContext {
 export interface KitchenLayer {
     /** Once a frame. `alpha` is how far into the next tick the wall clock is, 0…1. */
     render(state: KitchenState, prev: KitchenState, alpha: number): void;
+    /**
+     * The scene's walk direction, before it goes out as `mv`: a layer that
+     * has repurposed some of it (R13 — ↑↓ are chop strokes while the chef
+     * grips a knife, doc 45 §16.2) hands back what is still a step.
+     */
+    filterMove?(dir: KitchenDir): KitchenDir;
     destroy(): void;
 }
 

@@ -2,12 +2,15 @@ import type { KitchenLayer, KitchenLayerFactory } from '../kitchen-layers';
 import { KitchenInputDriver } from '../input';
 import type { AssetUrls } from './kitchen-item-art';
 import { kitchenTextures, loadKitchenItemTextures } from './kitchen-item-art';
+import { StationPrompts } from './prompts';
 import { StationsView } from './stations-view';
 
 /**
  * The STATIONS slot (doc 45 §4.1, R4): every station drawn from state with
  * what it holds, progress and burning, what each chef carries — and the
- * `input/` that turns the local player's presses into `ia` / `wk`.
+ * `input/` that turns the local player's presses into `ia` / `wk` / `st`,
+ * and R13's `prompts/` (the stove's arcs, the board's notches, the glyph over
+ * the station a press would hit).
  *
  * The input rides in this slot because the scene builds exactly two layers
  * and neither ticket was to edit the scene: it is polled from `render`, once
@@ -22,7 +25,14 @@ export const createStationsLayer: KitchenLayerFactory = context => {
     // scene without one simply draws primitives.
     const assets = (context.scene as unknown as { assetService?: AssetUrls }).assetService;
     const view = new StationsView(context);
-    const input = new KitchenInputDriver(context.scene, context.self, context.submit, context.inputCaptured);
+    const input = new KitchenInputDriver(
+        context.scene,
+        context.self,
+        context.submit,
+        context.inputCaptured,
+        context.grid.w,
+    );
+    const prompts = new StationPrompts(context);
     let texturesQueued = false;
 
     const layer: KitchenLayer = {
@@ -35,8 +45,11 @@ export const createStationsLayer: KitchenLayerFactory = context => {
             }
             const { target, reach } = input.poll(state, context.grid);
             view.render(state, prev, alpha, target, reach);
+            prompts.render(state, { target, mode: input.mode, gripping: input.gripping() });
         },
+        filterMove: dir => input.filterMove(dir),
         destroy() {
+            prompts.destroy();
             input.destroy();
             view.destroy();
         },

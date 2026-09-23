@@ -4,7 +4,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kitchen-grid';
 import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
-import { chopTicks, cookTicks } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import { cookTicks } from '../../../../shared/lib/kitchen/kitchen-recipes';
 import {
     DISTRICT_DEPTHS,
     WALKER_FEET_DY,
@@ -27,11 +27,11 @@ import { ImagePool, TextPool } from './kitchen-pools';
  * every station HOLDS and how far along it is:
  *
  * - counters, passes, boards and stoves: the one token on them;
- * - a stove's vessel: a flame while it cooks and a filling ring, then **✓**
- *   in green (done), **!** in amber (the burn warning, flashing unless
- *   reduced motion) and smoke once burnt — an icon for every stage as well
- *   as a colour (§6.3: colour is never the only signal);
- * - a board: the chop ring; the press: its fruit and ring, ✓ when a bottle
+ * - a stove's vessel: a flame while it cooks, then **✓** in green (done),
+ *   **!** in amber (the burn warning, flashing unless reduced motion) and
+ *   smoke once burnt — an icon for every stage as well as a colour (§6.3:
+ *   colour is never the only signal). Its three-arc ring is `prompts/`'s;
+ * - a board: what is on it (its stroke notches are `prompts/`'s); the press: its fruit and ring, ✓ when a bottle
  *   is ready; the sink: the dirty stack, its count and the wash ring; a
  *   rack: its clean plates and their count; a crate: its ingredient;
  * - over every chef, what they carry, and the dirty-plate count;
@@ -46,7 +46,7 @@ import { ImagePool, TextPool } from './kitchen-pools';
  * apple, a finished juice is the Dream Juice bottle); anything without art
  * (plates, pots, pans, a stew with no matching dish) is a primitive. The
  * station-specific prompt glyphs (↑↓, the player's own interact glyph, the
- * stove's three arcs) are R13's `stations/prompts/`.
+ * stove's three arcs, the board's notches) are R13's `stations/prompts/`.
  *
  * Depths: a station's contents sort with its row (`districtPropDepth` of the
  * cell's bottom edge), so a chef standing behind a counter is drawn behind
@@ -87,7 +87,6 @@ const COLOURS = {
     smoke: 0x9a9a9a,
     ringBack: 0x000000,
     cook: 0xffb347,
-    chop: 0x7fd3ff,
     wash: 0x7fd3ff,
     done: 0x5ad16a,
     warn: 0xffb020,
@@ -239,14 +238,10 @@ export class StationsView {
             case 'pass':
                 this.drawHeldOn(state, cell.holds[0], x, y, depth, g);
                 return;
-            case 'board': {
-                const item = state.items[cell.holds[0]];
+            case 'board':
+                // The chop's notches are R13's `prompts/` (strokes are counted, §16.2).
                 this.drawHeldOn(state, cell.holds[0], x, y - 1, depth, g);
-                if (item?.kind === 'ing' && item.progress > 0) {
-                    this.ring(x, y, item.progress / chopTicks(item.itemId ?? '', state.appliances), COLOURS.chop);
-                }
                 return;
-            }
             case 'stove':
                 this.drawStove(state, cell.holds[0], x, y, depth, g);
                 return;
@@ -290,19 +285,16 @@ export class StationsView {
         const stage = vesselStage(state, vessel);
         if (stage === 'cooking' || stage === 'done' || stage === 'warning') this.drawFlame(g, x, y + 6, state.tick);
         this.drawToken(state, vessel, x, y, 12, depth, g);
-        const total = cookTicks(vessel.kind === 'pan' ? 'pan' : 'pot', (vessel.contents ?? []).length);
+        // The ring — cooking, the done window, the warning — is R13's `prompts/` (§16.2).
         switch (stage) {
             case 'cooking':
-                this.ring(x, y, vessel.progress / total, COLOURS.cook);
                 return;
             case 'done':
-                this.ring(x, y, 1, COLOURS.done);
                 this.glyph('✓', x, y - 7, COLOURS.done);
                 return;
             case 'warning': {
                 // Flashes on the machine's clock; a steady amber under reduced motion.
                 const on = this.ctx.reducedMotion || Math.floor(state.tick / 4) % 2 === 0;
-                this.ring(x, y, 1, COLOURS.warn);
                 if (on) this.glyph('!', x, y - 7, COLOURS.warn);
                 return;
             }

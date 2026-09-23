@@ -2413,12 +2413,34 @@ export const BALANCE = {
         boilPerExtraSeconds: 2,
         frySeconds: 6,
         pressSeconds: 5,
-        /** Pot: warning at done + 4 s, burnt at done + 8 s. */
-        potWarnSeconds: 4,
-        potBurnSeconds: 8,
-        /** Pan: warning at done + 3 s, burnt at done + 5 s. */
-        panWarnSeconds: 3,
-        panBurnSeconds: 5,
+        /**
+         * The DONE WINDOW (doc 45 §16.2): how long a finished pot or pan sits
+         * on the stove before it burns — generous and named, because taking
+         * it off in time is the stove's whole skill. R1 burnt at done + 8 s
+         * and + 5 s; R13 widened both. `plate_warmer` and the burn assist
+         * multiply it.
+         */
+        potDoneWindowSeconds: 10,
+        panDoneWindowSeconds: 7,
+        /** The warning (amber, "!", the hiss) is the window's last 40%: it starts at 60%. */
+        doneWarnFraction: 0.6,
+        /**
+         * Chopping by STROKES (doc 45 §16.2): an ingredient takes
+         * `ceil(chop seconds ÷ strokeSeconds)` strokes — `apple_red` 6,
+         * gummis 4, `big_apple` 10; the Kecleon knife ×0.7, rounded up.
+         */
+        strokeSeconds: 0.25,
+        /**
+         * The rate cap: one stroke applies per this many ticks (four a
+         * second), which is exactly the hold-to-chop rate. Faster strokes
+         * queue, at most `strokeQueueMax` deep, and apply on later ticks.
+         */
+        minStrokeTicks: 5,
+        strokeQueueMax: 2,
+        /** A stroke whose sender-measured gap is within ± this of the previous gap is IN THE GROOVE. */
+        grooveToleranceTicks: 2,
+        /** What a groove stroke is worth, in quarter-strokes (5 = ×1.25). Off-rhythm is 4. */
+        grooveQuarters: 5,
         /**
          * A pot or pan always cooks at least this long after its LAST
          * ingredient goes in: adding to a finished pot winds it back rather
@@ -2471,7 +2493,7 @@ export const BALANCE = {
             second_stove: { price: 400, level: 0 },
             /** `boardSlot` becomes a board. */
             second_board: { price: 300, level: 0 },
-            /** Chop time × this (R13 turns it into strokes). */
+            /** Chop time × this — and so strokes × this, rounded up (§16.2). */
             kecleon_knife: { price: 350, level: 1, chopMult: 0.7 },
             /** Wash time per plate × this. */
             big_sink: { price: 250, level: 0, washMult: 0.7 },
