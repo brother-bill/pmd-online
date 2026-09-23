@@ -308,6 +308,7 @@ describe('kitchen machine — movement', () => {
 
 describe('kitchen machine — stations at exact ticks (§2.2)', () => {
     it('chops at the board: 30 ticks an apple, and progress survives walking away', () => {
+        // Progress is in quarter-ticks since R13 (§16.2): a hold adds 4 a tick, 6 strokes' worth = 120.
         expect(chopTicks('apple_red', [])).toBe(30);
         expect(chopTicks('grass_gummi', [])).toBe(20);
         expect(chopTicks('big_apple', [])).toBe(50);
@@ -320,14 +321,14 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
         expect(s.chefs[0].work).toBe(at(13, 1));
         s = run(s, 9);
         const onBoard = s.items[cellAt(s, 13, 1).holds[0]];
-        expect(onBoard.progress).toBe(10);
+        expect(onBoard.progress).toBe(40);
         // Walk away: work stops, progress stays.
         s = run(s, 1, [mv(0, 5)]);
         expect(s.chefs[0].work).toBe(-1);
         s = stepKitchen(s, [mv(0, 1)]);
         s = stepKitchen(s, [mv(0, 0)]);
         stand(s, 0, 13, 2);
-        expect(s.items[onBoard.id].progress).toBe(10);
+        expect(s.items[onBoard.id].progress).toBe(40);
         s = stepKitchen(s, [wk(0, 13, 1)]);
         s = run(s, 18);
         expect(s.items[onBoard.id].via).toEqual([]);
@@ -346,7 +347,8 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
         expect(s.chefs[1].work).toBe(-1);
     });
 
-    it('boils a pot: done at N, warning at N + 80, burnt at N + 160', () => {
+    // The done windows are R13's (§16.2): a pot's is 10 s, warning for its last 40%.
+    it('boils a pot: done at N, warning at N + 120, burnt at N + 200', () => {
         let s = quiet();
         stand(s, 0, 7, 2);
         give(s, 0, ing('oran_berry'));
@@ -360,7 +362,7 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
         s = run(s, 1);
         expect(s.items[pot.id].progress).toBe(N);
         expect(vesselStage(s, s.items[pot.id])).toBe('done');
-        s = run(s, 79);
+        s = run(s, 119);
         expect(vesselStage(s, s.items[pot.id])).toBe('done');
         s = run(s, 1);
         expect(vesselStage(s, s.items[pot.id])).toBe('warning');
@@ -377,7 +379,7 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
         expect(held(s, 0)).toMatchObject({ kind: 'pot', burnt: false, contents: [], progress: 0 });
     });
 
-    it('fries a pan faster and burns it sooner: done at N, warning N + 60, burnt N + 100', () => {
+    it('fries a pan faster and burns it sooner: done at N, warning N + 84, burnt N + 140', () => {
         let s = quiet();
         stand(s, 0, 8, 2);
         give(s, 0, ing('sitrus_berry', true));
@@ -386,11 +388,11 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
         const N = R.frySeconds * R.tickHz;
         s = run(s, N - 1);
         expect(vesselStage(s, s.items[pan.id])).toBe('done');
-        s = run(s, 59);
+        s = run(s, 83);
         expect(vesselStage(s, s.items[pan.id])).toBe('done');
         s = run(s, 1);
         expect(vesselStage(s, s.items[pan.id])).toBe('warning');
-        s = run(s, 39);
+        s = run(s, 55);
         expect(s.items[pan.id].burnt).toBe(false);
         s = run(s, 1);
         expect(s.items[pan.id].burnt).toBe(true);
@@ -403,7 +405,7 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
             stand(s, 0, 8, 2);
             give(s, 0, ing('sitrus_berry', true));
         }
-        doubled = run(doubled, 120 + 199, [ia(0, 8, 1)]);
+        doubled = run(doubled, 120 + 279, [ia(0, 8, 1)]);
         off = run(off, 5000, [ia(0, 8, 1)]);
         const pan = (s: KitchenState) => s.items[cellAt(s, 8, 1).holds[0]];
         expect(pan(doubled).burnt).toBe(false);

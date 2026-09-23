@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KITCHEN_ACTIONS, kitchenRunId } from './kitchen-protocol';
+import { KITCHEN_ACTIONS, SUPERSEDED_INTENT_KINDS, kitchenRunId } from './kitchen-protocol';
 
 /**
  * The café's wire, pinned (doc 45 §3.3) — `protocol-surface.spec.ts`'s idea
@@ -19,8 +19,9 @@ const PINNED_ACTIONS = [
 ];
 
 const PINNED_KINDS = [
-    // KitchenIntent (3): the whole of what a chef can press.
-    'mv', 'ia', 'wk',
+    // KitchenIntent (4): the whole of what a chef can press — R13 added the
+    // chop stroke `st` (doc 45 §16.2), reliable and counted.
+    'mv', 'ia', 'wk', 'st',
     // KitchenHostInput (13): what only the host injects into a frame —
     // the session's five, and the run's eight (doc 45 §16.6).
     'park', 'resume', 'release', 'hostChanged', 'handoff',
@@ -39,6 +40,10 @@ describe('kitchen protocol surface (doc 45 §3.3)', () => {
         const source = readFileSync(join(SRC, 'shared/lib/kitchen/kitchen-protocol.ts'), 'utf8');
         const kinds = [...source.matchAll(/kind: '([a-zA-Z]+)'/g)].map(m => m[1]).sort();
         expect(kinds).toEqual(PINNED_KINDS);
+    });
+
+    it('supersedes only the movement and the work hold — a stroke is counted, never superseded', () => {
+        expect([...SUPERSEDED_INTENT_KINDS].sort()).toEqual(['mv', 'wk']);
     });
 
     it('leaves the floor protocol alone — no ck* action or kitchen kind leaked into it', () => {

@@ -14,7 +14,6 @@ import type { KitchenDir, KitchenHostInput, KitchenIntent, TickInput } from './k
 import { isHostInput } from './kitchen-protocol';
 import {
     chopFits,
-    chopTicks,
     cookTicks,
     dishFor,
     ingredientKey,
@@ -23,6 +22,8 @@ import {
     vesselKey,
 } from './kitchen-recipes';
 import { kitchenRng } from './kitchen-rng';
+import type { StrokeState } from './kitchen-work';
+import { clearStroke, doneWindow, gripStroke, receiveStroke, workBoard } from './kitchen-work';
 import type { Puddle, RadioState, RestaurantCheckpoint, RunState } from './kitchen-run';
 import {
     isDayLost,
@@ -151,6 +152,8 @@ export interface ChefState {
     parked: boolean;
     /** Refused interacts so far — the view plays a bonk when this goes up. */
     bonk: number;
+    /** The knife while chopping by strokes (§16.2, `kitchen-work.ts`); absent otherwise. */
+    stroke?: StrokeState;
 }
 
 export type KitchenItemKind = 'ing' | 'plate' | 'pot' | 'pan' | 'bottle' | 'mix' | 'dirty' | 'mop';
@@ -170,7 +173,7 @@ export interface KitchenItem {
     contents?: number[];
     /** `mix` / `bottle`: which vessel made it. */
     vessel?: VesselKind;
-    /** `ing`: chop ticks so far. `pot`/`pan`: cook ticks so far. */
+    /** `ing`: chop work so far, in quarter-ticks (`kitchen-work.ts`). `pot`/`pan`: cook ticks so far. */
     progress: number;
     /** `pot` / `pan`: charred — only the bin fixes it. */
     burnt?: boolean;
@@ -510,6 +513,7 @@ function refurnish(s: KitchenState): void {
     for (const chef of s.chefs) {
         chef.held = -1;
         chef.work = -1;
+        clearStroke(chef);
     }
 }
 
@@ -1045,7 +1049,13 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
             return;
         case 'wk':
             if (intent.on === 0) stopWork(s, grid, c);
-            else if (s.phase !== 'countdown' && s.phase !== 'planning') startWork(s, grid, c, intent.c);
+            else if (s.phase !== 'countdown' && s.phase !== 'planning') startWork(s, grid, c, intent.c, intent.on);
+            return;
+        case 'st':
+            // A stroke counts only at the board this chef is engaged on (§16.2).
+            if (chef.work === intent.c && grid.stations[grid.stationAt[intent.c]]?.kind === 'board') {
+                receiveStroke(chef, s.tick, intent.d, intent.g);
+            }
             return;
     }
 }
@@ -1154,15 +1164,17 @@ export function isCooked(item: KitchenItem): boolean {
     );
 }
 
-/** Warn and burn offsets past done, in ticks; null = the burn assist is off. */
-function burnOffsets(s: KitchenState, kind: 'pot' | 'pan'): { warn: number; burn: number } | null {
-    const assist = R.assist.burn[s.assists.burn] ?? 1;
-    if (assist === 0) return null;
-    const warmer = s.appliances.includes('plate_warmer') ? R.upgrades.plate_warmer.doneWindowMult : 1;
-    const mult = assist * warmer;
-    return kind === 'pot'
-        ? { warn: secs(R.potWarnSeconds * mult), burn: secs(R.potBurnSeconds * mult) }
-        : { warn: secs(R.panWarnSeconds * mult), burn: secs(R.panBurnSeconds * mult) };
+/** Warn and burn offsets past done, in ticks — the done window (§16.2); null = the burn assist is off. */
+export function burnOffsets(
+    s: Pick<KitchenState, 'appliances' | 'assists'>,
+    kind: 'pot' | 'pan',
+): { warn: number; burn: number } | null {
+    return doneWindow(kind, s.appliances, R.assist.burn[s.assists.burn] ?? 1);
+}
+
+/** Ticks a vessel takes to be done, for its current contents (the stove ring's cooking arc). */
+export function vesselDoneAt(item: KitchenItem): number {
+    return doneAt(item);
 }
 
 export type VesselStage = 'empty' | 'cooking' | 'done' | 'warning' | 'burnt';
@@ -1562,7 +1574,8 @@ function serve(s: KitchenState, group: CustomerState, order: Order): void {
 
 // ─── work (boards and sinks) ───
 
-function startWork(s: KitchenState, grid: KitchenGrid, c: number, cell: number): void {
+/** `on` 1 = hold-to-chop (and every sink / mop), 2 = grip the knife: the board moves on strokes (§16.2). */
+function startWork(s: KitchenState, grid: KitchenGrid, c: number, cell: number, on: 1 | 2 = 1): void {
     const chef = s.chefs[c];
     const at = grid.stationAt[cell];
     if (at === undefined || !inReach(grid, chef, cell)) return;
@@ -1580,6 +1593,9 @@ function startWork(s: KitchenState, grid: KitchenGrid, c: number, cell: number):
     if (chef.work >= 0 && chef.work !== cell) stopWork(s, grid, c);
     chef.work = cell;
     state.worker = c;
+    if (station.kind !== 'board') return;
+    if (on === 2) gripStroke(chef);
+    else clearStroke(chef);
 }
 
 function canWork(s: KitchenState, station: StationDef, cell: CellState): boolean {
@@ -1605,12 +1621,16 @@ function stopWork(s: KitchenState, grid: KitchenGrid, c: number): void {
     const at = grid.stationAt[chef.work];
     if (at >= 0 && s.cells[at].worker === c) s.cells[at].worker = -1;
     chef.work = -1;
+    clearStroke(chef);
 }
 
 function releaseWorker(s: KitchenState, cell: CellState): void {
     if (cell.worker < 0) return;
     const chef = s.chefs[cell.worker];
-    if (chef) chef.work = -1;
+    if (chef) {
+        chef.work = -1;
+        clearStroke(chef);
+    }
     cell.worker = -1;
 }
 
@@ -1630,8 +1650,7 @@ function advanceWork(s: KitchenState, grid: KitchenGrid): void {
         }
         if (station.kind === 'board') {
             const item = s.items[cell.holds[0]];
-            item.progress += 1;
-            if (item.progress >= chopTicks(item.itemId ?? '', s.appliances)) {
+            if (workBoard(chef, item, s.tick, s.appliances, s.score.tally)) {
                 item.via = [...(item.via ?? []), 'chop'];
                 item.progress = 0;
                 stopWork(s, grid, c);
