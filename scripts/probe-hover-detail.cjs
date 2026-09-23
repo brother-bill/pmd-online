@@ -102,6 +102,8 @@ window.__probe = {
             cellsCovered: hits,
             hoveredCell: cell,
             gapToCell: cell ? { below: box.y - cell.bottom, above: cell.y - box.bottom } : null,
+            // Must be fully opaque: the card lies over the next row.
+            background: getComputedStyle(card).backgroundColor,
             popoverOpen: !!host && host.matches(':popover-open'),
             topmostPopover: !!host && open[open.length - 1] === host,
             hitTest: !hit ? 'nothing' : card.contains(hit) ? 'card' : grid?.contains(hit) ? 'grid' : hit.tagName,
@@ -166,6 +168,12 @@ async function seed(page) {
             const total = await cells.count();
             const card = [];
             for (const index of [0, 1, Math.floor(total / 2), total - 1]) {
+                // Off the grid first, and long enough for the dismiss grace:
+                // the card lies over the row under the hovered cell, so on a
+                // narrow grid the NEXT cell can be under it, and a pointer
+                // cannot hover a cell the card is covering.
+                await page.mouse.move(0, 0);
+                await page.waitForTimeout(400);
                 await cells.nth(index).hover();
                 await page.waitForTimeout(400);
                 card.push({ cell: index, ...(await page.evaluate(i => window.__probe.card(i), index)) });
