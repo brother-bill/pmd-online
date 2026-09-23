@@ -16,7 +16,7 @@ import { LoggerService } from '../logger/logger.service';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
-import type { PmdStoryRecord } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, PmdStoryRecord } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
@@ -147,17 +147,21 @@ export interface PmdRosterEntry {
     origin?: RosterOrigin;
 }
 
-/** Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown. */
-export type RosterOrigin =
-    | 'quiz'
-    | 'partner'
-    | 'wild'
-    | 'boss'
-    | 'raid'
-    | 'pond'
-    /** Withdrawn from the Trade Post vault (doc 24 §5) — server-minted. */
-    | 'vault'
-    | 'unfiled';
+/**
+ * Where a roster entry came from (doc 28 §3) — 'unfiled' when unknown.
+ *
+ * `quiz`, `partner`, `wild`, `boss`, `raid`, `pond`; `vault` = withdrawn
+ * from the Trade Post (doc 24 §5), server-minted; `brobot` = brought over
+ * from the Twitch bot (brobot migration plan §4), server-minted; `unfiled`.
+ *
+ * Derived from the shared save contract rather than restated here. Every
+ * roster entry round-trips through `PmdRosterEntrySchema.origin` on cloud
+ * sync, so the two lists have to agree exactly — and while this was a
+ * hand-kept copy, the contract gaining a value made the restore path stop
+ * compiling until someone edited this file to match. One list, in the
+ * contract, and this type follows it.
+ */
+export type RosterOrigin = NonNullable<PmdSaveBlob['roster'][number]['origin']>;
 
 export interface PmdBagEntry {
     itemId: string;
