@@ -3518,6 +3518,113 @@
                     "desc": "Una encimera más para colocar."
                 }
             },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "¡Hmpf!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "La mesa {{table}} quiere pedir.",
+                    "order": "La mesa {{table}} pide {{dish}}.",
+                    "changed": "La mesa {{table}} cambia su pedido a {{dish}}.",
+                    "served": "La mesa {{table}} recibe {{dish}} y paga {{amount}} Poké.",
+                    "impatient": "La mesa {{table}} se está impacientando.",
+                    "cross": "¡La mesa {{table}} está a punto de irse!",
+                    "stormed": "La mesa {{table}} se fue enfadada.",
+                    "stormedQueue": "Un cliente de la cola se cansó y se fue.",
+                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                }
+            },
+            "station": {
+                "crate": "Caja",
+                "crateOf": "Caja: {{item}}",
+                "counter": "Encimera",
+                "board": "Tabla de cortar",
+                "stove": "Fogón",
+                "press": "Exprimidor",
+                "rack": "Escurreplatos",
+                "sink": "Fregadero",
+                "bin": "Cubo de basura",
+                "pass": "Pasaplatos",
+                "table": "Mesa"
+            },
+            "lobby": {
+                "title": "Mesa del chef",
+                "tab": {
+                    "blueprint": "Plano",
+                    "menu": "Menú",
+                    "chefs": "Chefs",
+                    "continue": "Continuar"
+                },
+                "status": {
+                    "pick": "Elige una distribución y un menú, y cocina solo o en equipo.",
+                    "propose": "Propón tu elección a la mesa.",
+                    "waitCard": "Esperando a que {{host}} elija.",
+                    "vetoes": "{{n}} de {{m}} vetos contra esta elección.",
+                    "allReadyHost": "Todos listos. Empieza cuando quieras.",
+                    "allReady": "Todos listos. Esperando a que {{host}} empiece.",
+                    "ready": "{{n}} de {{m}} chefs listos."
+                },
+                "layout": "Distribución",
+                "palette": "Paredes y suelo",
+                "palettePrev": "Paredes y suelo anteriores",
+                "paletteNext": "Paredes y suelo siguientes",
+                "assists": "Ayudas",
+                "assistsNote": "Las ayudas son para todos los chefs y nunca reducen la paga.",
+                "assist": {
+                    "patience": "Paciencia de los clientes",
+                    "patience0": "×1",
+                    "patience1": "×1,5",
+                    "patience2": "×2",
+                    "patience3": "Relajada",
+                    "speed": "Velocidad de la cocina",
+                    "speed0": "×1",
+                    "speed1": "×0,85",
+                    "speed2": "×0,7",
+                    "burn": "Margen antes de quemarse",
+                    "burn0": "×1",
+                    "burn1": "×2",
+                    "burn2": "Nunca"
+                },
+                "menuCount": "{{n}} platos en el menú ({{min}}–{{max}}).",
+                "quickStart": "Inicio rápido",
+                "lockedLevel": "Nivel de café {{level}}",
+                "uncookable": "No se puede cocinar aquí",
+                "newRun": "Nueva partida",
+                "remix": "Mezclar los días 2–9",
+                "continueDay": "Continuar — Día {{day}}",
+                "noCheckpoints": "Aún no hay partidas guardadas.",
+                "waitingForCard": "Esperando a que {{host}} elija.",
+                "host": "(anfitrión)",
+                "you": "Tú",
+                "ready": "Listo",
+                "waiting": "Esperando",
+                "vetoedBy": "Ha vetado",
+                "noChefs": "No hay nadie sentado.",
+                "notAtTable": "Pulsa Cocinar en equipo para sentarte a la mesa.",
+                "spectators": "{{n}} mirando",
+                "sit": "Sentarse",
+                "stand": "Levantarse",
+                "spectate": "Mirar",
+                "solo": "Solo",
+                "together": "Cocinar en equipo",
+                "readyUp": "Listo",
+                "unready": "No estoy listo",
+                "veto": "Vetar",
+                "propose": "Proponer",
+                "start": "Empezar",
+                "leave": "Dejar la mesa",
+                "close": "Cerrar",
+                "problem": {
+                    "layout": "Elige una distribución.",
+                    "palette": "Elige paredes y suelo.",
+                    "menuShort": "Elige al menos tres platos.",
+                    "menuLong": "Un menú tiene como máximo cinco platos.",
+                    "uncookable": "Esta distribución no puede cocinar todos los platos del menú.",
+                    "crates": "Esta distribución no tiene cajas para todos los ingredientes del menú."
+                }
+            },
             "radio": {
                 "name": "Radio",
                 "today": "♪ Hoy: {{title}}",
