@@ -77,8 +77,15 @@ describe('fishing controls in the southern district', () => {
                     buildImageUrl: () => '',
                 } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
-                { provide: InputDeviceService, useValue: { choose: (keyboard: string) => keyboard } },
-                { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: InputDeviceService, useValue: {
+                    choose: (keyboard: string) => keyboard,
+                    binding: () => '',
+                    shortcut: () => '',
+                } },
+                { provide: DialogService, useValue: {
+                    hasOpenDialogs: () => false,
+                    claimInput: () => () => undefined,
+                } },
                 { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: LibGamepadService, useValue: {
                     registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => buttons,
@@ -258,7 +265,7 @@ describe('fishing controls in the southern district', () => {
                 const fixture = TestBed.createComponent(BaseUiOverlayComponent);
                 fixture.detectChanges();
                 if (input === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-                else if (input === 'B') buttons.next({ action: 'fishingLeave', type: 'down' });
+                else if (input === 'B') buttons.next({ action: 'fishing.leave', type: 'down' });
                 else {
                     const leave = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
                         .find(button => button.textContent?.includes('story.fishing.ui.leave'));
