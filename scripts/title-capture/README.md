@@ -1,6 +1,6 @@
 # Title intro capture
 
-The 19-second film the title screen plays (`video/title-intro.mp4` on the
+The ~43-second film the title screen plays (`video/title-intro.mp4` on the
 CDN), built from the real game by a reproducible pipeline:
 
 | file | job |
@@ -8,8 +8,8 @@ CDN), built from the real game by a reproducible pipeline:
 | `capture.mjs` | drives the built game in headless Chromium, one sub-command per beat |
 | `beats.mjs` / `multiplayer.mjs` | the beats themselves (single-player, and the four-client reveal) |
 | `lib.mjs` / `virtual-clock.js` | serving the build, booting a client, rendering frames on a stepped clock |
-| `edit.json` | **the edit list — the one place timings live**: timeline (clip, in/out, start), subtitles, flip-book, per-shot capture parameters |
-| `stitch-plan.mjs` + `stitch.sh` | edit list → ffmpeg: trims, crops, flip-book, burned subtitles, song, fade, encodes |
+| `edit.json` | **the edit list — the one place timings live**: timeline (clip, in/out, transition, zoom), the one word the film says, the song, the ending, per-shot capture parameters |
+| `stitch-plan.mjs` + `stitch.sh` | edit list → ffmpeg: trims, crops, push-ins, crossfades and dips, the title, the song at one loudness, the fade to white, encodes |
 
 Nothing it produces is committed. Everything lands in
 `apps/pmd-online/local-assets/video/` of the **top-level checkout** (gitignored)
@@ -31,29 +31,62 @@ cd ../..
 # 1. the build the capture serves (debug hooks on, no ?debug needed)
 pnpm run e2e:build
 
-# 2. every beat, one browser at a time (~35 min; the flip-book is ~15 of it)
-node scripts/title-capture/capture.mjs all
+# 2. every beat the edit uses, one browser at a time (~30 min)
+node scripts/title-capture/capture.mjs numbers hub north south dungeons stadium fishing home bosses multiplayer
 
 # 3. the film
 scripts/title-capture/stitch.sh
 ```
 
-`stitch.sh` prints the sizes and the `ffprobe` of the mp4. Re-shoot one beat
-with `capture.mjs <beat>` (`capture.mjs list` names them); re-shoot some
-flip-book stills with `capture.mjs dungeons --only sky-tower,mt-thunder`.
-Changing a trim, a subtitle or which dungeons the flip-book holds is an
-`edit.json` edit and a re-stitch, never a re-capture.
+`stitch-plan.mjs` prints where every clip lands; `stitch.sh` prints the sizes
+and the `ffprobe` of the mp4. Re-shoot one beat with `capture.mjs <beat>`
+(`capture.mjs list` names them; `dungeons` and `bosses` film several clips
+each, `dungeon-<id>.mp4` / `boss-<id>.mp4`). Changing a trim, a transition,
+a push-in or the word's size is an `edit.json` edit and a re-stitch, never a
+re-capture. `capture.mjs all` also films the beats the current edit does not
+use (casino, coin, dojo, post).
 
 Outputs: `title-intro.mp4` (H.264 High, yuv420p, faststart, CRF 20 capped at
-3 Mbit/s, which keeps 19 s under 8 MB), `title-intro.webm` (VP9 + Opus),
-`title-intro.jpg` (poster: the first frame, the sky over the square). The
-intermediate clips and stills stay in `local-assets/video/capture/`.
+2.6 Mbit/s, ~12 MB for 43 s), `title-intro.webm` (VP9 + Opus),
+`title-intro.jpg` (poster: the frame at `poster` seconds — not the first,
+which is inside the fade-in). The intermediate clips stay in
+`local-assets/video/capture/`.
 
 Capture flags: `--out <dir>`, `--app <built-app-dir>`, `--url <running app>`
 (instead of serving the build), `--headed`, `--retakes <n>`; for the
 multiplayer beat while iterating, `--mp-players 2` and
 `--mp-skip hub,dungeon` (a real take uses neither), and `TC_DEBUG_STORY=1`
 to print every client's state while a cutscene is being clicked through.
+
+## The cut, and the rules it keeps (owner review, 2026-09-22)
+
+The first cut was 19 s of hard cuts over a 19 s song: a camera zooming while
+it flew, 104 dungeon stills at a frame each, eight feature shots of half a
+second, a subtitle on every one. Watched at full size it was jarring, and
+the review set the rules the edit list now enforces:
+
+- **Nothing on screen for under two seconds** (`minSeconds`; a boss roar is
+  allowed one). The planner refuses a shorter clip.
+- **No zoom in the engine.** A Phaser zoom that changes every frame re-snaps
+  every pixel-art edge to a new device pixel and shimmers. Flyovers pan at
+  ONE zoom on a straight line at a constant speed; the slow push-in is
+  `zoom` in the edit, done by ffmpeg (`zoompan`) on the finished frames.
+- **Every clip names its transition** — `xfade` between two views of one
+  world, `dip` (through black) for a change of place, `cut` — and the film
+  **ends in white**; the title screen fades in from the same white.
+- **One word.** The subtitles are gone. "MULTIPLAYER" grows across the last
+  three shots (`words` in the edit), comically large by the boss.
+- **No flip-book.** Three floors, each with a Monster House wave sprung so
+  the floor is crowded, and two rounds of real actions filmed.
+- **The song is longer than the picture needs**, cut at `offset`, faded in,
+  brought to one integrated loudness (`loudness`, LUFS — the app also caps
+  the film's gain at `BALANCE.titleSequence.filmGainCap` and weights it by
+  the player's sliders), and faded out with the white.
+
+The order: square → Guild Grounds → the Landing (one pan, crossfaded); three
+floors (dipped); the Stadium's rhythm game; a catch at the pier; the house
+on animated swatches; four legendary roars (dipped, one second each); then
+the square, a floor and a guardian with four named players.
 
 ## Why frames are rendered, not recorded
 
@@ -88,7 +121,7 @@ process at a time, one browser per take, closed before the next;
 in the multiplayer beat only the camera client is 1920×1080 and the other
 three are 960×540. The four-client take peaks at ~4.6 GB of Chromium.
 
-## The Trade Post shot
+## The Trade Post shot (not in the current cut)
 
 Signed out, the Post shows its offline face — the last Market page the server
 served — and a fresh browser profile has never been served one, so the shot
@@ -105,14 +138,20 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
 - `cameraFly({ fromX, fromY, toX, toY, zoom, fromZoom, ms, ease, refollow })`
   — the only free camera; tweens centre and zoom (zoom geometrically), then
   hands the camera back to what it followed (`refollow: false` parks it).
-  Inside a dungeon the scene pins the zoom back every frame unless the leader
-  holds Farsight Specs, so the dungeon shots equip them first.
+  The flyovers pass `fromZoom === zoom` and `ease: 'Linear'`. Inside a
+  dungeon the scene pins the zoom back every frame unless the leader holds
+  Farsight Specs, so the dungeon shots equip them first.
 - `jumpToFloor(n)` — land on floor `n` of the live run; past the last floor is
   the boss arena (what the `G` hotkey does, without `?debug`).
+- `forceMonsterHouse(radius)` — spring a real Monster House wave around the
+  leader, which is how a floor gets a crowd to film.
+- `startRhythmRun()` — the Stadium's rhythm game, from the club floor.
+- `homeEditor.swatch(id)` — re-skin the room from an owned swatch; the house
+  shot uses the animated ones (`swatch_wall_updraft`, `swatch_floor_signal`).
 - `titleNumbers()` — dungeons, Pokémon, moves, items, IQ skills and the
-  dungeon list, read from the registries the wiki reads. Subtitle `{moves}`
-  etc. are filled from this at capture time (`capture/numbers.json`); nothing
-  in `edit.json` is a hand-typed count.
+  dungeon list, read from the registries the wiki reads. A `{placeholder}`
+  in `words` is filled from this at capture time (`capture/numbers.json`);
+  nothing in `edit.json` is a hand-typed count.
 - `setTeamName(name)` — the name over a peer's head.
 - `setFishingAssists(patient, simpleReel)` — the settings-screen assists, so
   a catch lands on film without reading line tension.
@@ -128,9 +167,9 @@ https://<ACCOUNT_ID>.r2.cloudflarestorage.com --profile r2-prod`, per
 `apps/fleet-runner/README.md`), so from `apps/pmd-online/local-assets/video/`:
 
 ```bash
-for f in title-intro.mp4 title-intro.webm title-intro.jpg; do
-  aws s3 cp "$f" "s3://pmd-online-images/video/$f" --profile r2-prod
-done
+aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4
+aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm
+aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg
 ```
 
 Add `--endpoint-url https://<ACCOUNT_ID>.r2.cloudflarestorage.com` if your

@@ -544,6 +544,17 @@ textarea {
     background: #000;
 }
 
+/* The wash the film ends in. A white plate over the picture, brought up by
+   `TitleVideoService.fadeOut`; the title camera then fades in from the same
+   white, so the join is one continuous brightening rather than a cut. */
+.pmd-intro-plate {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+}
+
 /* "Skip ▸", bottom-right, a beat into the film. White on a dark plate
    rather than on the picture: the film's own brightness is not ours to
    assume, and 4.5:1 has to hold over every frame of it. Explicit unitless

@@ -62,6 +62,8 @@ import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config'
 import type { InputAction } from '../../../shared/config/input-bindings.config';
 import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
+import { RhythmService } from '../rhythm/rhythm.service';
+import type { RhythmLane } from '../../../shared/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
 import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-dialog/casino-dialog.component';
 import { FloorSyncService } from '../party/floor-sync.service';
@@ -262,6 +264,7 @@ export class TestApiService {
     private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
+    private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
     private readonly chatter = inject(HubChatterService);
@@ -1607,6 +1610,37 @@ export class TestApiService {
             },
 
             /**
+             * Start the Stadium's rhythm game from the club floor — the entry
+             * point the star dancer's conversation lands on
+             * (`ClubScene.startRun`), reached directly so the title film can
+             * show the note highway without walking the avatar through the
+             * dialog. Resolves false when the club is not the live scene.
+             */
+            startRhythmRun: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    startRun?: () => Promise<void>;
+                    scene?: { key?: string };
+                };
+                if (scene?.scene?.key !== 'ClubScene' || !scene.startRun) return false;
+                void scene.startRun();
+                return true;
+            },
+
+            /**
+             * The rhythm run as the overlay sees it: the phase and every
+             * note on the highway with its `progress` (1 at the receptor).
+             * The title capture reads this each stepped frame to press a
+             * lane as its note arrives, so the film shows hits, not misses.
+             */
+            rhythmNotes: () => ({
+                phase: this.rhythm.phase(),
+                running: this.rhythm.running(),
+                notes: this.rhythm.notes().map(n => ({ index: n.index, lane: n.lane, progress: n.progress })),
+            }),
+            /** A keyboard lane press (`RhythmService.press`), judged against the song clock. */
+            rhythmPress: (lane: RhythmLane) => this.rhythm.press(lane),
+
+            /**
              * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's
@@ -1937,6 +1971,29 @@ export class TestApiService {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+
+            /**
+             * The main camera's world bounds and viewport, so a capture can
+             * keep a free flight (`cameraFly`) inside the map: a district is
+             * smaller than the square, and a pan that starts off its edge
+             * films black. Null when there is no live scene.
+             */
+            cameraBounds: () => {
+                const scene = this.scenes.getCurrentScene();
+                const camera = scene?.cameras?.main;
+                if (!camera) return null;
+                const b = camera.getBounds();
+                return {
+                    useBounds: camera.useBounds,
+                    x: b.x,
+                    y: b.y,
+                    width: b.width,
+                    height: b.height,
+                    viewWidth: camera.width,
+                    viewHeight: camera.height,
+                    zoom: camera.zoom,
+                };
+            },
 
             /**
              * The walk-jitter series: per-FRAME screen-space deltas for the
