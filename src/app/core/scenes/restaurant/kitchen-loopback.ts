@@ -2,7 +2,8 @@ import { KitchenRunner } from '../../../shared/lib/kitchen/kitchen-runner';
 import type { KitchenRunnerOptions } from '../../../shared/lib/kitchen/kitchen-runner';
 import { initKitchen, kitchenHash, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
-import type { KitchenIntent, TickInput } from '../../../shared/lib/kitchen/kitchen-protocol';
+import { isHostInput } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenHostInput, KitchenIntent, TickInput } from '../../../shared/lib/kitchen/kitchen-protocol';
 
 /**
  * The solo kitchen (doc 45 §3.2, §3.6): this client is the host, and the
@@ -47,8 +48,13 @@ export class KitchenLoopback {
         return this.previous;
     }
 
+    /**
+     * The doors are closed: a one-day service's `ended`, a run day's
+     * `ended` (frozen for the results until the host's `next`), or a run
+     * that is `over`. No time passes and no chef intent lands.
+     */
     get ended(): boolean {
-        return this.current.phase === 'ended';
+        return this.current.phase === 'ended' || this.current.phase === 'over';
     }
 
     get paused(): boolean {
@@ -67,11 +73,32 @@ export class KitchenLoopback {
     }
 
     /**
+     * Queue one of the HOST's inputs (doc 45 §16.6) — solo, this client is
+     * the host. Unsequenced, like the wire's. The run's `next` is the one
+     * that matters here: it is the only thing that moves a run day's
+     * `ended` on, so it is applied at once rather than waiting for a tick.
+     */
+    host(input: KitchenHostInput): void {
+        if (this.current.phase === 'over') return;
+        this.pending.push({ h: input });
+    }
+
+    /**
      * Step every tick the wall clock says is due (0…the runner's catch-up
      * cap), queued intents on the FIRST of them — they arrived before it
      * closed. Returns the number of ticks stepped. Call once a frame.
+     *
+     * A run day's `ended` is frozen, but for host inputs (the machine's own
+     * rule): those are applied in one step as soon as they are queued.
      */
     advance(): number {
+        if (this.current.phase === 'ended' && this.current.run && this.pending.some(isHostInput)) {
+            const inputs = this.pending.filter(isHostInput);
+            this.pending = [];
+            this.previous = this.current;
+            this.current = stepKitchen(this.current, inputs);
+            return 1;
+        }
         if (this.ended) return 0;
         const due = this.runner.due();
         for (let i = 0; i < due && !this.ended; i++) {

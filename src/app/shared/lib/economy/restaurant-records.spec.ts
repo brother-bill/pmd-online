@@ -1,0 +1,135 @@
+import { BALANCE } from '../../config/balance.config';
+import {
+    bankDay,
+    bankTotal,
+    cafeLevel,
+    emptyRestaurantRecord,
+    payRun,
+    payStaleBanks,
+    restaurantRecordOf,
+    settleDay,
+    starGrantItem,
+    unlockedBlueprints,
+    unlockedDishes,
+} from './restaurant-records';
+import type { PmdRestaurantRecord, RestaurantDayOutcome } from './restaurant-records';
+
+const R = BALANCE.restaurant;
+const DAY = '2026-09-23';
+
+const outcome = (over: Partial<RestaurantDayOutcome> = {}): RestaurantDayOutcome => ({
+    key: 'ck1',
+    blueprintId: 'diner',
+    takings: 600,
+    stars: 2,
+    chefs: 1,
+    ...over,
+});
+
+/** A JSON round trip — what a reload reads back from IndexedDB. */
+const reload = (record: PmdRestaurantRecord) => restaurantRecordOf(JSON.parse(JSON.stringify(record)));
+
+describe('restaurant records (doc 45 §7.3, §16.4)', () => {
+    it('pays a day exactly once, across a reload', () => {
+        const first = settleDay(emptyRestaurantRecord(), outcome(), DAY);
+        expect(first.fresh).toBe(true);
+        expect(first.share).toBe(600);
+
+        const again = settleDay(reload(first.record), outcome(), DAY);
+        expect(again.fresh).toBe(false);
+        expect(again.share).toBe(0);
+        expect(again.record.xp).toBe(first.record.xp);
+    });
+
+    it('splits the takings by D2 — ÷ chefs × the party bonus', () => {
+        const two = settleDay(emptyRestaurantRecord(), outcome({ takings: 1000, chefs: 2 }), DAY);
+        expect(two.share).toBe(Math.round((1000 / 2) * R.partyBonus[1]));
+    });
+
+    it('pays half above the local day budget, and says what it held back', () => {
+        const record = { ...emptyRestaurantRecord(), dayKey: DAY, pokeToday: R.run.fullPayPokePerDay - 100 };
+        const day = settleDay(record, outcome({ takings: 500 }), DAY);
+        expect(day.share).toBe(100 + 400 * R.softCapPayMult);
+        expect(day.capped).toBe(500 - day.share);
+        expect(day.record.pokeToday).toBe(R.run.fullPayPokePerDay - 100 + day.share);
+    });
+
+    it('rolls the budget over on a new local day', () => {
+        const record = { ...emptyRestaurantRecord(), dayKey: '2026-09-22', pokeToday: 99_999 };
+        expect(settleDay(record, outcome(), DAY).share).toBe(600);
+    });
+
+    it('counts stars into café level and keeps the best day per layout', () => {
+        const day = settleDay({ ...emptyRestaurantRecord(), xp: R.levelStars[1] - 1 }, outcome({ stars: 3 }), DAY);
+        expect(day.levelBefore).toBe(0);
+        expect(day.levelAfter).toBe(cafeLevel(R.levelStars[1] + 2));
+        expect(day.record.best['diner']).toEqual({ score: 600, stars: 3 });
+        expect(day.starItem).toBe(starGrantItem('ck1'));
+        expect(R.starGrantPool).toContain(day.starItem);
+
+        const worse = settleDay(day.record, outcome({ key: 'ck2', takings: 100, stars: 1 }), DAY);
+        expect(worse.newBest).toBe(false);
+        expect(worse.record.best['diner']).toEqual({ score: 600, stars: 3 });
+        expect(worse.starItem).toBeNull();
+    });
+
+    it('bounds the pay-once ledger', () => {
+        let record = emptyRestaurantRecord();
+        for (let i = 0; i < R.run.paidKeysKept + 5; i++) {
+            record = settleDay(record, outcome({ key: `ck${i}`, takings: 0, stars: 0 }), DAY).record;
+        }
+        expect(record.paidServices.length).toBe(R.run.paidKeysKept);
+        expect(record.paidServices.at(-1)).toBe(`ck${R.run.paidKeysKept + 4}`);
+    });
+
+    it('banks run days and pays them once at the end, × the survival multiplier', () => {
+        let record = emptyRestaurantRecord();
+        for (const day of [1, 2, 3]) {
+            const settled = settleDay(record, outcome({ key: `rnA:${day}`, takings: 500 }), DAY);
+            record = bankDay(settled.record, 'rnA', day, settled.share, DAY);
+        }
+        expect(bankTotal(record, 'rnA')).toBe(1500);
+
+        const end = payRun(record, { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
+        expect(end.pay).toBe(Math.round(1500 * R.run.survivalMult.byDay[2]));
+        expect(end.newBestRun).toBe(true);
+        expect(bankTotal(end.record, 'rnA')).toBe(0);
+
+        const twice = payRun(reload(end.record), { runId: 'rnA', daysPlayed: 3, completed: false, takings: 1500 }, new Date(0));
+        expect(twice.pay).toBe(0);
+    });
+
+    it('pays a completed run at the completion multiplier and counts it', () => {
+        const record = bankDay(emptyRestaurantRecord(), 'rnB', 10, 1000, DAY);
+        const end = payRun(record, { runId: 'rnB', daysPlayed: 10, completed: true, takings: 9000 }, new Date(0));
+        expect(end.pay).toBe(Math.round(1000 * R.run.survivalMult.complete));
+        expect(end.record.runsCompleted).toBe(1);
+    });
+
+    it('pays a walked-away bank at ×1.0 on joining another run, or once it is stale', () => {
+        const record = bankDay(emptyRestaurantRecord(), 'rnOld', 2, 300, '2026-09-01');
+        expect(payStaleBanks(record, 'rnOld', '2026-09-02').pay).toBe(0);
+        expect(payStaleBanks(record, 'rnNew', '2026-09-02').pay).toBe(300);
+        expect(payStaleBanks(record, null, '2026-09-07').pay).toBe(0);
+        const stale = payStaleBanks(record, null, '2026-09-08');
+        expect(stale.pay).toBe(300);
+        expect(stale.record.bank).toEqual([]);
+    });
+
+    it('reads a malformed record as empty, field by field', () => {
+        expect(restaurantRecordOf(undefined)).toEqual(emptyRestaurantRecord());
+        expect(restaurantRecordOf({ v: 2, xp: 50 })).toEqual(emptyRestaurantRecord());
+        const read = restaurantRecordOf({ v: 1, xp: -4, dishes: ['x', 3], best: { diner: { score: 'a', stars: 9 } } });
+        expect(read.xp).toBe(0);
+        expect(read.dishes).toEqual(['x']);
+        expect(read.best['diner']).toEqual({ score: 0, stars: 3 });
+    });
+
+    it('unlocks dishes and layouts by café level', () => {
+        const fresh = emptyRestaurantRecord();
+        expect(unlockedDishes(fresh)).toContain('apple_slices');
+        expect(unlockedDishes(fresh)).not.toContain('wonder_parfait');
+        expect(unlockedBlueprints(fresh)).toContain('diner');
+        expect(unlockedDishes({ ...fresh, dishes: ['wonder_parfait'] })).toContain('wonder_parfait');
+    });
+});
