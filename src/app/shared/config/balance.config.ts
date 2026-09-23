@@ -1618,6 +1618,15 @@ export const BALANCE = {
      * call stack and the board would jump straight to the result.
      */
     yardNpcMoveDelayMs: 700,
+    /**
+     * Spinda's chef's table (doc 45 §1.2): how many dishes a service's menu
+     * holds. Three is the quick-start; five is where a four-chef kitchen is
+     * juggling as much as it can read off the order rail.
+     */
+    restaurantLobby: {
+        menuMin: 3,
+        menuMax: 5,
+    },
     /** Plies Alakazam searches. 3 is "sees your threat, misses the trap". */
     yardAlakazamDepth: 3,
     /**
