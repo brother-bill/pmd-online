@@ -27,6 +27,5 @@ export const environment = {
     // Same canonical R2 CDN as dev and prod — a spec that loads sprites loads
     // the real ones.
     assetBaseUrl: 'https://assets.tahatime.com',
-    clientVersion: 'pmd-0.0.1',
     debugHooks: true,
 };

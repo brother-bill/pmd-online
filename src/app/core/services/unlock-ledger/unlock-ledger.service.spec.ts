@@ -5,8 +5,9 @@ import { UnlockLedgerStore } from './unlock-ledger.store';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { BuildVersionService } from '../build-version/build-version.service';
 import { fakeDatabaseService } from '../database/database.testing';
-import type { PmdProfile } from '../database/database.service';
+import type { PmdHome, PmdProfile } from '../database/database.service';
 
 /**
  * The unlock audit ledger's flush (owner 2026-09-21).
@@ -64,7 +65,17 @@ interface Harness {
     goOffline(): void;
 }
 
-function build(options: { signedIn?: boolean; seedRows?: Record<string, unknown>[] } = {}): Harness {
+/** What `version.json` says in a deployed build. */
+const STAMPED_VERSION = '2026.09.23+abc1234';
+
+function build(
+    options: {
+        signedIn?: boolean;
+        seedRows?: Record<string, unknown>[];
+        /** The home `SaveService.getHome` answers; `'unreadable'` rejects. */
+        home?: Partial<PmdHome> | 'unreadable';
+    } = {},
+): Harness {
     const fake = fakeDatabaseService({ unlockLedger: options.seedRows ?? [] });
     const posted: RecordUnlocksRequest[] = [];
     let online = true;
@@ -88,7 +99,20 @@ function build(options: { signedIn?: boolean; seedRows?: Record<string, unknown>
     TestBed.configureTestingModule({
         providers: [
             { provide: DatabaseService, useValue: fake.service },
-            { provide: SaveService, useValue: { getProfile: async () => profile() } },
+            {
+                provide: SaveService,
+                useValue: {
+                    getProfile: async () => profile(),
+                    getHome: async () => {
+                        if (options.home === 'unreadable') throw new Error('home is gone');
+                        return options.home ?? {};
+                    },
+                },
+            },
+            {
+                provide: BuildVersionService,
+                useValue: { load: async () => undefined, version: () => STAMPED_VERSION },
+            },
             {
                 provide: PmdAuthService,
                 useValue: {
@@ -141,12 +165,38 @@ describe('UnlockLedgerService.flush', () => {
         expect(baselines).toHaveLength(1);
     });
 
-    it('stamps the build that granted the unlocks', async () => {
+    it('stamps the build that granted the unlocks — the deploy’s, not a hand-bumped string', async () => {
+        // Every row before 2026-09-23 said `pmd-0.0.1`, so the ledger could
+        // not tell one release from the next.
         const h = build({ seedRows: [queuedRow('ev-aaaa-0001', '2026-09-02T00:00:00.000Z')] });
 
         await h.service.flush();
 
-        expect(h.posted[0].clientVersion).toBeTruthy();
+        expect(h.posted[0].clientVersion).toBe(STAMPED_VERSION);
+    });
+
+    it('states the home tier on the baseline, so the next deed is judged against it', async () => {
+        const h = build({ home: { tier: 2 } });
+
+        await h.service.flush();
+
+        const baseline = h.posted[0].events.find(e => e.kind === 'baseline');
+        expect(baseline?.snapshot.homeTier).toBe(2);
+    });
+
+    it('states "no home" as null, and an unreadable home not at all', async () => {
+        // Null is evidence ("owns none"); absent is silence ("not told").
+        // The server reads the two differently, so the client must not blur them.
+        const none = build({ home: {} });
+        await none.service.flush();
+        expect(none.posted[0].events.find(e => e.kind === 'baseline')?.snapshot.homeTier).toBeNull();
+
+        TestBed.resetTestingModule();
+        const unreadable = build({ home: 'unreadable' });
+        await unreadable.service.flush();
+        const baseline = unreadable.posted[0].events.find(e => e.kind === 'baseline');
+        expect(baseline).toBeDefined();
+        expect(baseline && 'homeTier' in baseline.snapshot).toBe(false);
     });
 
     it('marks accepted rows sent, so the next flush carries nothing', async () => {
