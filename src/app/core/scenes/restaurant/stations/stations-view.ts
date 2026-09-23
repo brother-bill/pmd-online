@@ -1,0 +1,609 @@
+import type Phaser from 'phaser';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { getItemDef } from '../../../../shared/config/item-registry';
+import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kitchen-grid';
+import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { chopTicks, cookTicks } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import {
+    DISTRICT_DEPTHS,
+    WALKER_FEET_DY,
+    districtActorDepth,
+    districtPropDepth,
+} from '../../district/district-plumbing';
+import type { KitchenLayerContext } from '../kitchen-layers';
+import { chefAt } from '../kitchen-view';
+import { ROOM_CELL_PX, unitsToWorld } from '../restaurant-map';
+import { isStationCell } from '../input/kitchen-target';
+import { itemTexture, tokenTexture } from './kitchen-item-art';
+import { ImagePool, TextPool } from './kitchen-pools';
+
+/**
+ * Every station, drawn from the machine's state (doc 45 §2.2, §4.5, §6.3).
+ *
+ * The scene paints each station cell as a flat block of its colour; this
+ * layer adds what makes a block read as a stove or a sink (burners, a basin,
+ * a knife — primitives, the Stadium's idiom), and then, once a frame, what
+ * every station HOLDS and how far along it is:
+ *
+ * - counters, passes, boards and stoves: the one token on them;
+ * - a stove's vessel: a flame while it cooks and a filling ring, then **✓**
+ *   in green (done), **!** in amber (the burn warning, flashing unless
+ *   reduced motion) and smoke once burnt — an icon for every stage as well
+ *   as a colour (§6.3: colour is never the only signal);
+ * - a board: the chop ring; the press: its fruit and ring, ✓ when a bottle
+ *   is ready; the sink: the dirty stack, its count and the wash ring; a
+ *   rack: its clean plates and their count; a crate: its ingredient;
+ * - over every chef, what they carry, and the dirty-plate count;
+ * - for the local chef, an outline on the station a press would hit
+ *   (`facingTarget` — the same function the press uses) with its name, the
+ *   reach on a press and a red cross when the machine refused it.
+ *
+ * Tables are NOT drawn here: what sits on them — served food, coins, the
+ * dirty plates left behind — is R5's `customers/` layer, with the customers.
+ *
+ * Tokens are item textures where the registry has one (an apple is the bag's
+ * apple, a finished juice is the Dream Juice bottle); anything without art
+ * (plates, pots, pans, a stew with no matching dish) is a primitive. The
+ * station-specific prompt glyphs (↑↓, the player's own interact glyph, the
+ * stove's three arcs) are R13's `stations/prompts/`.
+ *
+ * Depths: a station's contents sort with its row (`districtPropDepth` of the
+ * cell's bottom edge), so a chef standing behind a counter is drawn behind
+ * the pot on it and one in front is drawn over it; what a chef carries rides
+ * a notch above that chef; rings, glyphs and the outline are UI and sit on
+ * top of everything that walks.
+ */
+
+const PX = ROOM_CELL_PX;
+const R = BALANCE.restaurant;
+const WASH_TICKS = Math.round(R.washSecondsPerPlate * R.tickHz);
+const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
+/** A token sits this far above the depth of the row it is on (above the static block). */
+const ON_ROW = 0.001;
+
+const COLOURS = {
+    burner: 0x1b1c20,
+    burnerRing: 0x5a5d66,
+    flame: 0xff8a2a,
+    flameCore: 0xffd35a,
+    board: 0xf2dfb4,
+    knife: 0xcfd6dc,
+    basin: 0x4d7896,
+    water: 0x8ec3e6,
+    binHole: 0x1e2320,
+    pressShell: 0xf0cd6a,
+    plate: 0xf7f7f2,
+    plateEdge: 0x9aa0a6,
+    dirty: 0xc9c2b0,
+    grime: 0x7a5a36,
+    pot: 0x5c6068,
+    potRim: 0x8c9199,
+    pan: 0x2b2b2e,
+    stew: 0x9a5b2e,
+    fried: 0xd98a2b,
+    juice: 0xa05ac8,
+    char: 0x222222,
+    smoke: 0x9a9a9a,
+    ringBack: 0x000000,
+    cook: 0xffb347,
+    chop: 0x7fd3ff,
+    wash: 0x7fd3ff,
+    done: 0x5ad16a,
+    warn: 0xffb020,
+    target: 0xffffff,
+    bonk: 0xff4a4a,
+} as const;
+
+/** i18n key of a station's name (`story.restaurant.station.*`). */
+export function stationNameKey(kind: StationKind): string {
+    return `story.restaurant.station.${kind}`;
+}
+
+/** A stable colour for an ingredient that has no texture yet (hash of its id). */
+function fallbackColour(itemId: string | undefined): number {
+    let h = 0;
+    for (const ch of itemId ?? '') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return 0x404040 + (h & 0x9f9f9f);
+}
+
+export class StationsView {
+    private readonly staticArt: Phaser.GameObjects.Graphics;
+    private readonly crateIcons = new Map<number, Phaser.GameObjects.Image>();
+    /** One graphics per grid row, at that row's depth. */
+    private readonly rows = new Map<number, Phaser.GameObjects.Graphics>();
+    /** One per chef, at that chef's depth. */
+    private readonly carried = new Map<number, Phaser.GameObjects.Graphics>();
+    private readonly ui: Phaser.GameObjects.Graphics;
+    private readonly images: ImagePool;
+    private readonly counts: TextPool;
+    private readonly glyphs: TextPool;
+    private readonly nameLabel: Phaser.GameObjects.Text;
+    private lastBonk = -1;
+    private bonkCell = -1;
+    private bonkUntil = 0;
+    private lastReach = -1;
+
+    constructor(private readonly ctx: KitchenLayerContext) {
+        const { scene } = ctx;
+        // Above the scene's flat blocks, below anything standing on a row.
+        this.staticArt = scene.add.graphics().setDepth(districtPropDepth(0) - 0.25);
+        this.ui = scene.add.graphics().setDepth(UI_DEPTH);
+        this.images = new ImagePool(scene);
+        this.counts = new TextPool(() => ctx.text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 }));
+        this.glyphs = new TextPool(() =>
+            ctx.text(0, 0, '', 8, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
+        );
+        this.nameLabel = ctx
+            .text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 })
+            .setOrigin(0.5, 1)
+            .setDepth(UI_DEPTH + 1)
+            .setVisible(false);
+        this.drawStatic();
+    }
+
+    // ─── once: what each block IS ───
+
+    private drawStatic(): void {
+        const g = this.staticArt;
+        for (const station of this.ctx.grid.stations) {
+            const x = (station.c % this.ctx.grid.w) * PX;
+            const y = Math.floor(station.c / this.ctx.grid.w) * PX;
+            switch (station.kind) {
+                case 'stove':
+                    g.fillStyle(COLOURS.burner, 1).fillCircle(x + 8, y + 9, 5.5);
+                    g.lineStyle(1, COLOURS.burnerRing, 1).strokeCircle(x + 8, y + 9, 4);
+                    g.fillStyle(COLOURS.burnerRing, 1).fillRect(x + 2, y + 14, 3, 1).fillRect(x + 11, y + 14, 3, 1);
+                    break;
+                case 'board':
+                    g.fillStyle(COLOURS.board, 1).fillRoundedRect(x + 2, y + 4, 12, 9, 1.5);
+                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 12, y + 2, 2, 7);
+                    break;
+                case 'sink':
+                    g.fillStyle(COLOURS.basin, 1).fillRoundedRect(x + 2, y + 4, 12, 10, 2);
+                    g.fillStyle(COLOURS.water, 0.6).fillRect(x + 3, y + 8, 10, 5);
+                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 7, y + 1, 2, 4);
+                    break;
+                case 'bin':
+                    g.fillStyle(COLOURS.binHole, 1).fillEllipse(x + 8, y + 7, 11, 6);
+                    g.lineStyle(1, 0x8a948e, 1).strokeEllipse(x + 8, y + 7, 12, 7);
+                    break;
+                case 'press':
+                    g.fillStyle(COLOURS.pressShell, 1).fillCircle(x + 8, y + 8, 5.5);
+                    g.fillStyle(0x7a5a1a, 1).fillRect(x + 7, y + 12, 2, 3);
+                    break;
+                case 'rack':
+                    g.lineStyle(1, 0x6c747a, 1);
+                    for (let i = 0; i < 4; i++) g.lineBetween(x + 3 + i * 3.3, y + 3, x + 3 + i * 3.3, y + 13);
+                    break;
+                case 'crate':
+                    g.lineStyle(1, 0x4f3219, 1);
+                    g.lineBetween(x + 1, y + 6, x + 15, y + 6).lineBetween(x + 1, y + 11, x + 15, y + 11);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    /** A crate's ingredient, placed the first frame its texture exists. */
+    private ensureCrateIcon(station: StationDef): void {
+        if (this.crateIcons.has(station.c) || station.crate === '') return;
+        const texture = itemTexture(station.crate);
+        if (!texture || !this.ctx.scene.textures.exists(texture)) return;
+        const { x, y } = this.centre(station.c);
+        const icon = this.ctx.scene.add
+            .image(x, y - 1, texture)
+            .setDisplaySize(12, 12)
+            .setDepth(this.rowDepth(station.c) + ON_ROW);
+        this.crateIcons.set(station.c, icon);
+    }
+
+    // ─── every frame ───
+
+    render(
+        state: KitchenState,
+        prev: KitchenState,
+        alpha: number,
+        target: number,
+        reach: number | null,
+    ): void {
+        for (const g of this.rows.values()) g.clear();
+        for (const g of this.carried.values()) g.clear();
+        this.ui.clear();
+        this.images.begin();
+        this.counts.begin();
+        this.glyphs.begin();
+
+        const grid = this.ctx.grid;
+        grid.stations.forEach((station, at) => this.drawStation(state, station, at));
+        state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
+        this.drawTarget(state, target, reach);
+
+        this.images.end();
+        this.counts.end();
+        this.glyphs.end();
+    }
+
+    private drawStation(state: KitchenState, station: StationDef, at: number): void {
+        const cell = state.cells[at];
+        if (!cell) return;
+        const { x, y } = this.centre(station.c);
+        const depth = this.rowDepth(station.c) + ON_ROW;
+        const g = this.rowGraphics(station.c);
+        switch (station.kind) {
+            case 'crate':
+                this.ensureCrateIcon(station);
+                return;
+            case 'counter':
+            case 'pass':
+                this.drawHeldOn(state, cell.holds[0], x, y, depth, g);
+                return;
+            case 'board': {
+                const item = state.items[cell.holds[0]];
+                this.drawHeldOn(state, cell.holds[0], x, y - 1, depth, g);
+                if (item?.kind === 'ing' && item.progress > 0) {
+                    this.ring(x, y, item.progress / chopTicks(item.itemId ?? '', state.appliances), COLOURS.chop);
+                }
+                return;
+            }
+            case 'stove':
+                this.drawStove(state, cell.holds[0], x, y, depth, g);
+                return;
+            case 'press': {
+                const n = cell.holds.length;
+                cell.holds.forEach((id, i) => this.drawToken(state, state.items[id], x - (n - 1) * 2.5 + i * 5, y - 1, 6, depth, g));
+                if (n > 0) {
+                    const total = cookTicks('press', n);
+                    if (cell.progress >= total) this.glyph('✓', x, y - 7, COLOURS.done);
+                    else this.ring(x, y, cell.progress / total, COLOURS.cook);
+                }
+                return;
+            }
+            case 'sink':
+                if (cell.count > 0) {
+                    this.drawDirty(g, x, y + 1, cell.count);
+                    if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y + 8);
+                    if (cell.progress > 0) this.ring(x, y, cell.progress / WASH_TICKS, COLOURS.wash);
+                }
+                return;
+            case 'rack':
+                for (let i = 0; i < Math.min(cell.count, 4); i++) this.drawPlate(g, x, y + 4 - i * 2, 10);
+                if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y + 8);
+                return;
+            case 'bin':
+            case 'table':
+                return;
+        }
+    }
+
+    private drawStove(
+        state: KitchenState,
+        id: number | undefined,
+        x: number,
+        y: number,
+        depth: number,
+        g: Phaser.GameObjects.Graphics,
+    ): void {
+        const vessel = id === undefined ? undefined : state.items[id];
+        if (!vessel) return;
+        const stage = vesselStage(state, vessel);
+        if (stage === 'cooking' || stage === 'done' || stage === 'warning') this.drawFlame(g, x, y + 6, state.tick);
+        this.drawToken(state, vessel, x, y, 12, depth, g);
+        const total = cookTicks(vessel.kind === 'pan' ? 'pan' : 'pot', (vessel.contents ?? []).length);
+        switch (stage) {
+            case 'cooking':
+                this.ring(x, y, vessel.progress / total, COLOURS.cook);
+                return;
+            case 'done':
+                this.ring(x, y, 1, COLOURS.done);
+                this.glyph('✓', x, y - 7, COLOURS.done);
+                return;
+            case 'warning': {
+                // Flashes on the machine's clock; a steady amber under reduced motion.
+                const on = this.ctx.reducedMotion || Math.floor(state.tick / 4) % 2 === 0;
+                this.ring(x, y, 1, COLOURS.warn);
+                if (on) this.glyph('!', x, y - 7, COLOURS.warn);
+                return;
+            }
+            case 'burnt':
+                this.drawSmoke(g, x, y - 5, state.tick);
+                return;
+            case 'empty':
+                return;
+        }
+    }
+
+    /** What a chef carries, a notch above that chef, and the dirty stack's count. */
+    private drawCarried(state: KitchenState, prev: KitchenState, alpha: number, index: number): void {
+        const to = state.chefs[index];
+        const item = to ? state.items[to.held] : undefined;
+        if (!to || !item) return;
+        const units = chefAt(prev.chefs[index] ?? to, to, alpha);
+        const at = unitsToWorld(units.x, units.y);
+        const depth = districtActorDepth(at.y + WALKER_FEET_DY) + 0.004;
+        let g = this.carried.get(index);
+        if (!g) {
+            g = this.ctx.scene.add.graphics();
+            this.carried.set(index, g);
+        }
+        if (g.depth !== depth) g.setDepth(depth);
+        const x = at.x;
+        const y = at.y - 12;
+        if (item.kind === 'dirty') {
+            this.drawDirty(g, x, y, item.count ?? 1);
+            if ((item.count ?? 1) > 1) this.count(`×${item.count}`, x + 6, y + 6);
+            return;
+        }
+        this.drawToken(state, item, x, y, 11, depth, g);
+    }
+
+    /** The outline on what a press would hit, its name, the reach and the bonk. */
+    private drawTarget(state: KitchenState, target: number, reach: number | null): void {
+        const grid = this.ctx.grid;
+        const now = this.ctx.scene.time.now;
+        const self = state.chefs[this.ctx.self];
+        if (reach !== null) {
+            this.lastReach = reach;
+            this.playReach(reach);
+        }
+        if (self) {
+            if (this.lastBonk >= 0 && self.bonk > this.lastBonk) {
+                this.bonkCell = this.lastReach >= 0 ? this.lastReach : target;
+                this.bonkUntil = now + 300;
+            }
+            this.lastBonk = self.bonk;
+        }
+
+        const live = state.phase !== 'ended' && state.phase !== 'countdown';
+        if (live && target >= 0 && isStationCell(grid, target)) {
+            const x = (target % grid.w) * PX;
+            const y = Math.floor(target / grid.w) * PX;
+            this.ui.lineStyle(1, COLOURS.target, 0.95);
+            this.corners(x, y);
+            const station = grid.stations[grid.stationAt[target]];
+            this.nameLabel
+                .setText(this.stationName(station))
+                .setPosition(x + PX / 2, y - 1)
+                .setVisible(true);
+        } else {
+            this.nameLabel.setVisible(false);
+        }
+
+        if (now < this.bonkUntil && this.bonkCell >= 0) {
+            const { x, y } = this.centre(this.bonkCell);
+            this.ui.lineStyle(2, COLOURS.bonk, 1);
+            this.ui.lineBetween(x - 4, y - 4, x + 4, y + 4).lineBetween(x + 4, y - 4, x - 4, y + 4);
+        }
+    }
+
+    /** The immediate answer to a press, before the machine has had its say (§3.5). */
+    private playReach(cell: number): void {
+        const { x, y } = this.centre(cell);
+        const ring = this.ctx.scene.add.circle(x, y, 4).setStrokeStyle(1.5, COLOURS.target, 1).setDepth(UI_DEPTH);
+        if (this.ctx.reducedMotion) {
+            this.ctx.scene.time.delayedCall(150, () => ring.destroy());
+            return;
+        }
+        this.ctx.scene.tweens.add({
+            targets: ring,
+            radius: 10,
+            alpha: 0,
+            duration: 180,
+            ease: 'Quad.easeOut',
+            onComplete: () => ring.destroy(),
+        });
+    }
+
+    private stationName(station: StationDef): string {
+        if (station.kind === 'crate' && station.crate !== '') {
+            const item = getItemDef(station.crate)?.name ?? station.crate;
+            return this.ctx.storyText('story.restaurant.station.crateOf', { item });
+        }
+        return this.ctx.storyText(stationNameKey(station.kind));
+    }
+
+    // ─── tokens ───
+
+    private drawHeldOn(
+        state: KitchenState,
+        id: number | undefined,
+        x: number,
+        y: number,
+        depth: number,
+        g: Phaser.GameObjects.Graphics,
+    ): void {
+        if (id === undefined) return;
+        const item = state.items[id];
+        if (item?.kind === 'dirty') this.drawDirty(g, x, y, item.count ?? 1);
+        else this.drawToken(state, item, x, y, 11, depth, g);
+    }
+
+    /**
+     * One token, `size` px across. Primitives go on `g` (the row's or the
+     * chef's graphics); textures go in the image pool just above `depth`.
+     */
+    private drawToken(
+        state: KitchenState,
+        item: KitchenItem | undefined,
+        x: number,
+        y: number,
+        size: number,
+        depth: number,
+        g: Phaser.GameObjects.Graphics,
+    ): void {
+        if (!item) return;
+        switch (item.kind) {
+            case 'ing': {
+                const chopped = (item.via ?? []).includes('chop');
+                // Chopped: slices on a cream underlay, a little smaller — the
+                // raw fruit and its slices must never look alike (§6.3).
+                if (chopped) g.fillStyle(COLOURS.board, 1).fillEllipse(x, y + size * 0.25, size * 0.95, size * 0.45);
+                this.picture(state, item, x, y - (chopped ? 1 : 0), chopped ? size * 0.75 : size, depth, g);
+                return;
+            }
+            case 'plate': {
+                this.drawPlate(g, x, y + size * 0.2, size * 1.1);
+                const inside = item.contents ?? [];
+                const spots = inside.length === 1 ? [[0, 0]] : [[-3, -1], [3, -1], [0, -3]];
+                inside.slice(0, 3).forEach((id, i) => {
+                    const [ox, oy] = spots[i];
+                    this.drawToken(state, state.items[id], x + ox, y + oy, size * 0.6, depth + 0.0002, g);
+                });
+                return;
+            }
+            case 'mix':
+            case 'bottle': {
+                const texture = tokenTexture(state, item);
+                if (texture && this.ctx.scene.textures.exists(texture)) {
+                    this.images.take(texture, x, y, size, depth + 0.0001);
+                    return;
+                }
+                if (item.kind === 'bottle') {
+                    g.fillStyle(COLOURS.juice, 1).fillRoundedRect(x - size * 0.2, y - size * 0.4, size * 0.4, size * 0.8, 1.5);
+                } else {
+                    g.fillStyle(item.vessel === 'pan' ? COLOURS.fried : COLOURS.stew, 1).fillEllipse(x, y, size * 0.8, size * 0.5);
+                }
+                return;
+            }
+            case 'pot':
+            case 'pan': {
+                const burnt = item.burnt === true;
+                const filled = (item.contents ?? []).length > 0;
+                if (item.kind === 'pot') {
+                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pot, 1).fillRoundedRect(x - 5, y - 3, 10, 7, 1.5);
+                    g.fillStyle(COLOURS.potRim, 1).fillRect(x - 6, y - 3, 12, 1.5).fillRect(x - 7, y - 1, 2, 2).fillRect(x + 5, y - 1, 2, 2);
+                    if (filled && !burnt) g.fillStyle(COLOURS.stew, 1).fillRect(x - 4, y - 1.5, 8, 1.5);
+                } else {
+                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 4, y - 0.5, 5, 1.5);
+                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pan, 1).fillCircle(x, y, 4.5);
+                    if (filled && !burnt) g.fillStyle(COLOURS.fried, 1).fillCircle(x, y, 2.5);
+                }
+                // What is in it, as tiny pips above the rim — so a pot with two
+                // of its three berries reads differently from a full one.
+                (item.contents ?? []).forEach((id, i) => {
+                    const inner = state.items[id];
+                    g.fillStyle(fallbackColour(inner?.itemId), 1).fillCircle(x - 3 + i * 3, y - 5, 1);
+                });
+                return;
+            }
+            case 'dirty':
+                this.drawDirty(g, x, y, item.count ?? 1);
+                return;
+        }
+    }
+
+    /** An ingredient's texture, or a coloured dot until it lands. */
+    private picture(
+        state: KitchenState,
+        item: KitchenItem,
+        x: number,
+        y: number,
+        size: number,
+        depth: number,
+        g: Phaser.GameObjects.Graphics,
+    ): void {
+        const texture = tokenTexture(state, item);
+        if (texture && this.ctx.scene.textures.exists(texture)) {
+            this.images.take(texture, x, y, size, depth + 0.0001);
+            return;
+        }
+        g.fillStyle(fallbackColour(item.itemId), 1).fillCircle(x, y, size * 0.35);
+    }
+
+    private drawPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number): void {
+        g.fillStyle(COLOURS.plate, 1).fillEllipse(x, y, w, w * 0.5);
+        g.lineStyle(1, COLOURS.plateEdge, 1).strokeEllipse(x, y, w, w * 0.5);
+    }
+
+    private drawDirty(g: Phaser.GameObjects.Graphics, x: number, y: number, count: number): void {
+        for (let i = 0; i < Math.min(count, 4); i++) {
+            const py = y + 2 - i * 1.5;
+            g.fillStyle(COLOURS.dirty, 1).fillEllipse(x, py, 11, 5);
+            g.lineStyle(1, COLOURS.plateEdge, 1).strokeEllipse(x, py, 11, 5);
+        }
+        const top = y + 2 - (Math.min(count, 4) - 1) * 1.5;
+        g.fillStyle(COLOURS.grime, 1).fillCircle(x - 2, top, 1).fillCircle(x + 2, top - 0.5, 0.8);
+    }
+
+    private drawFlame(g: Phaser.GameObjects.Graphics, x: number, y: number, tick: number): void {
+        const flicker = this.ctx.reducedMotion ? 0 : (tick % 3) - 1;
+        g.fillStyle(COLOURS.flame, 1).fillTriangle(x - 5, y, x - 3, y - 4 - flicker, x - 1, y);
+        g.fillTriangle(x + 1, y, x + 3, y - 4 + flicker, x + 5, y);
+        g.fillStyle(COLOURS.flameCore, 1).fillTriangle(x - 4, y, x - 3, y - 2, x - 2, y).fillTriangle(x + 2, y, x + 3, y - 2, x + 4, y);
+    }
+
+    private drawSmoke(g: Phaser.GameObjects.Graphics, x: number, y: number, tick: number): void {
+        const drift = this.ctx.reducedMotion ? 0 : (tick % 20) / 10;
+        g.fillStyle(COLOURS.smoke, 0.85).fillCircle(x - 2, y - drift, 2.5).fillCircle(x + 2, y - 2 - drift, 2);
+        g.fillStyle(COLOURS.smoke, 0.6).fillCircle(x, y - 4 - drift, 1.8);
+    }
+
+    // ─── UI bits ───
+
+    /** A progress ring round a cell: a dark track, then `fraction` of it filled from the top. */
+    private ring(x: number, y: number, fraction: number, colour: number): void {
+        const f = Math.min(1, Math.max(0, fraction));
+        const r = 7;
+        this.ui.lineStyle(2, COLOURS.ringBack, 0.45).strokeCircle(x, y, r);
+        if (f <= 0) return;
+        const start = -Math.PI / 2;
+        this.ui.lineStyle(2, colour, 1).beginPath().arc(x, y, r, start, start + f * Math.PI * 2).strokePath();
+    }
+
+    private glyph(text: string, x: number, y: number, colour: number): void {
+        this.glyphs.take(text, x, y, UI_DEPTH + 1, `#${colour.toString(16).padStart(6, '0')}`);
+    }
+
+    private count(text: string, x: number, y: number): void {
+        this.counts.take(text, x, y, UI_DEPTH + 1);
+    }
+
+    private corners(x: number, y: number): void {
+        const l = 4;
+        const x1 = x + PX;
+        const y1 = y + PX;
+        this.ui
+            .lineBetween(x, y, x + l, y).lineBetween(x, y, x, y + l)
+            .lineBetween(x1, y, x1 - l, y).lineBetween(x1, y, x1, y + l)
+            .lineBetween(x, y1, x + l, y1).lineBetween(x, y1, x, y1 - l)
+            .lineBetween(x1, y1, x1 - l, y1).lineBetween(x1, y1, x1, y1 - l);
+    }
+
+    // ─── geometry ───
+
+    private centre(c: number): { x: number; y: number } {
+        const w = this.ctx.grid.w;
+        return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 };
+    }
+
+    /** A station's contents sort with the row it stands on — its bottom edge is its feet. */
+    private rowDepth(c: number): number {
+        return districtPropDepth((Math.floor(c / this.ctx.grid.w) + 1) * PX);
+    }
+
+    private rowGraphics(c: number): Phaser.GameObjects.Graphics {
+        const row = Math.floor(c / this.ctx.grid.w);
+        let g = this.rows.get(row);
+        if (!g) {
+            g = this.ctx.scene.add.graphics().setDepth(this.rowDepth(c) + ON_ROW * 0.5);
+            this.rows.set(row, g);
+        }
+        return g;
+    }
+
+    destroy(): void {
+        this.staticArt.destroy();
+        this.ui.destroy();
+        this.nameLabel.destroy();
+        for (const icon of this.crateIcons.values()) icon.destroy();
+        for (const g of this.rows.values()) g.destroy();
+        for (const g of this.carried.values()) g.destroy();
+        this.crateIcons.clear();
+        this.rows.clear();
+        this.carried.clear();
+        this.images.destroy();
+        this.counts.destroy();
+        this.glyphs.destroy();
+    }
+}
