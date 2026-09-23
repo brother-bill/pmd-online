@@ -3517,6 +3517,24 @@
                     "name": "Encimera extra",
                     "desc": "Una encimera más para colocar."
                 }
+            },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "¡Hmpf!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "La mesa {{table}} quiere pedir.",
+                    "order": "La mesa {{table}} pide {{dish}}.",
+                    "changed": "La mesa {{table}} cambia su pedido a {{dish}}.",
+                    "served": "La mesa {{table}} recibe {{dish}} y paga {{amount}} Poké.",
+                    "impatient": "La mesa {{table}} se está impacientando.",
+                    "cross": "¡La mesa {{table}} está a punto de irse!",
+                    "stormed": "La mesa {{table}} se fue enfadada.",
+                    "stormedQueue": "Un cliente de la cola se cansó y se fue.",
+                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                }
             }
         }
     },

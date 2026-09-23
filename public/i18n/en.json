@@ -4402,6 +4402,24 @@
                     "name": "Extra counter",
                     "desc": "One more counter to place."
                 }
+            },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "Hmph!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "Table {{table}} is ready to order.",
+                    "order": "Table {{table}} orders {{dish}}.",
+                    "changed": "Table {{table}} changed their order to {{dish}}.",
+                    "served": "Table {{table}} is served {{dish}} and pays {{amount}} Poké.",
+                    "impatient": "Table {{table}} is getting impatient.",
+                    "cross": "Table {{table}} is about to walk out!",
+                    "stormed": "Table {{table}} stormed off.",
+                    "stormedQueue": "A customer in the queue gave up and left.",
+                    "turnedAway": "The queue is full: {{count}} turned away at the door."
+                }
             }
         }
     },
