@@ -763,7 +763,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 3,
+    version: 4,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -834,6 +834,14 @@ export const pmdTownRecordsSchema = {
          * refreshed in production (2026-09-22).
          */
         shopRefreshes: {
+            type: 'object',
+        },
+        /**
+         * Spinda's Café (doc 45 §7.3, §16.6) — opaque, like `dojo`/`yard`:
+         * the record carries its own `v` and `restaurantRecordOf` reads it
+         * field by field. Added in v4.
+         */
+        restaurant: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
