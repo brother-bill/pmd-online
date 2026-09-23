@@ -8,6 +8,7 @@ import {
 import type { UnlockEvent } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { BuildVersionService } from '../build-version/build-version.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import type { PmdUnlockLedgerRow } from '../database/database.service';
@@ -44,6 +45,7 @@ export class UnlockLedgerService {
     private readonly auth = inject(PmdAuthService);
     private readonly save = inject(SaveService);
     private readonly store = inject(UnlockLedgerStore);
+    private readonly build = inject(BuildVersionService);
 
     /** Collapses concurrent flushes into one; see `flush`. */
     private inFlight: Promise<void> | null = null;
@@ -111,12 +113,33 @@ export class UnlockLedgerService {
         if (await this.store.hasBaseline()) return;
         const profile = await this.save.getProfile().catch(() => null);
         if (!profile) return;
-        await this.store.record('baseline', 'baseline', await this.store.snapshot(profile));
+        // The home is stated too, explicitly: a tier, or null for none. A
+        // baseline that left it out read as "owns no home" on the server, and
+        // the first deed an established home-owner bought after it was
+        // flagged `home-tier-skipped` (2026-09-23). A home that cannot be
+        // read is left UNSTATED rather than guessed — the server treats that
+        // as "not told", which costs a check rather than an honest player.
+        const home = await Promise.resolve()
+            .then(() => this.save.getHome())
+            .catch(() => null);
+        const homeTier = home ? (home.tier ?? null) : undefined;
+        await this.store.record(
+            'baseline',
+            'baseline',
+            await this.store.snapshot(profile, homeTier === undefined ? {} : { homeTier }),
+        );
     }
 
     private async post(token: string, events: UnlockEvent[]): Promise<string[] | null> {
+        // The deploy's own stamp (`version.json`, e.g. `2026.09.23+abc1234`),
+        // so an operator can tell builds apart. It replaced a hand-bumped
+        // `environment.clientVersion` that was never bumped: every row since
+        // the ledger shipped said `pmd-0.0.1`. `load()` is the boot's own
+        // fetch, shared and never rejecting, so this only waits when a flush
+        // beats it; a build with no stamp reports `dev`.
+        await this.build.load();
         const body = RecordUnlocksRequestSchema.safeParse({
-            clientVersion: environment.clientVersion,
+            clientVersion: this.build.version().slice(0, CLIENT_VERSION_MAX),
             events,
         });
         // Local validation against the exact schema the server enforces, for
@@ -144,6 +167,9 @@ export class UnlockLedgerService {
         }
     }
 }
+
+/** `RecordUnlocksRequestSchema.clientVersion`'s ceiling; over it, the batch 400s. */
+const CLIENT_VERSION_MAX = 32;
 
 /**
  * A stored row as the wire wants it, or null when this build cannot make sense

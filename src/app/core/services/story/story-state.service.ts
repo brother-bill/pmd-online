@@ -139,8 +139,15 @@ export class StoryStateService {
                     }),
                 },
                 // The profile as it stood inside the lock, so the audit row
-                // below describes the beats that were set BEFORE this one.
-                result: already ? null : current,
+                // below describes the beats that were set BEFORE this one —
+                // and the instant the beat was set, stamped before the write
+                // lands. Every other grant path audits BEFORE it persists;
+                // this one cannot (it needs the in-lock profile), so without
+                // the stamp its row was dated after the snapshot read below,
+                // and any row written in between — a region the beat opened,
+                // whose snapshot already lists it — sorted ahead of the beat
+                // and was flagged `snapshot-unsupported` for it.
+                result: already ? null : { profile: current, at: new Date().toISOString() },
             };
         });
         // Beats gate regions, dungeons and town features (doc 21 §2.1), so a
@@ -153,7 +160,8 @@ export class StoryStateService {
             await this.unlockLedger.record(
                 'story-beat',
                 beat,
-                await this.unlockLedger.snapshot(audited),
+                await this.unlockLedger.snapshot(audited.profile),
+                { occurredAt: audited.at },
             );
         }
         // Flat mirror for legacy/simple gates: 'act1.awakening' → 'act1-awakening'
