@@ -10,10 +10,12 @@ import {
     CLUB_SPOTLIGHTS,
     CLUB_WALK,
     CLUB_ZOOM,
+    DEFAULT_CHART_ID,
     type ClubFloorDef,
     type SpotlightDef,
 } from '../../../shared/config/rhythm.config';
 import { getItemDef } from '../../../shared/config/item-registry';
+import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     DISTRICT_DEPTHS as DEPTHS,
@@ -31,6 +33,7 @@ import {
     floorTiles,
     hsvToInt,
     hueRing,
+    resolveClubVisit,
     sortClubActor,
     spotlightAngleDeg,
     spotlightCone,
@@ -630,5 +633,24 @@ describe('approachZoom (hold-to-zoom, owner 2026-09-20)', () => {
         // keep the view inside the room at all.
         expect(CLUB_ZOOM.max).toBeGreaterThan(1);
         expect(1920 / CLUB_ZOOM.max).toBeLessThan(1920);
+    });
+});
+
+describe('resolveClubVisit', () => {
+    it('leaves for whatever opened the room, and falls back to the square out loud', () => {
+        expect(resolveClubVisit({ from: Scenes.DistrictNorth })).toEqual({
+            returnTo: Scenes.DistrictNorth,
+            chartId: DEFAULT_CHART_ID,
+            missingFrom: false,
+        });
+        // The reused scene's trap: a visit that names no door must not
+        // inherit the last visit's. The fallback is explicit, and flagged.
+        expect(resolveClubVisit({})).toEqual({
+            returnTo: Scenes.HubWorld,
+            chartId: DEFAULT_CHART_ID,
+            missingFrom: true,
+        });
+        expect(resolveClubVisit(undefined).missingFrom).toBe(true);
+        expect(resolveClubVisit({ from: Scenes.HubWorld, chartId: 'x' }).chartId).toBe('x');
     });
 });

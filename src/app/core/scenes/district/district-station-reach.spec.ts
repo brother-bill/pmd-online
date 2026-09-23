@@ -77,8 +77,10 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // a station does: the owner's 2026-09-15 playtest sent Chansey's
         // register back to the square and left her anchor here carrying the
         // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
-        // The casino adds one anchor on the east edge of the Play Yard.
-        expect(STATIONS).toHaveLength(23);
+        // The casino adds one anchor on the east edge of the Play Yard, and
+        // `stadium-door` one on the road below the club (an arrival point,
+        // not a station — see `NORTH_DESCRIPTOR.spawns`).
+        expect(STATIONS).toHaveLength(24);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded
@@ -248,32 +250,57 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         }
     });
 
-    it.each([
-        ['stadium', Scenes.Club],
-        ['quiz', Scenes.PersonalityQuiz],
-    ] as const)('puts a player leaving %s down on ground, beside the door', (anchor, from) => {
-        // The two doors on this map lead into ROOMS, not onto roads, so their
-        // arrivals come off `spawnFallbacks` rather than a marker the map
-        // ships (`district-descriptor.ts`). A typed coordinate is exactly what
-        // `station-reach.ts` exists to stop being taken on trust: a point
-        // inside the tree line or the marquee's own footprint would drop the
-        // player into scenery and let Arcade shove them out sideways.
-        const back = NORTH_DESCRIPTOR.spawnFallbacks![from];
-        const door = marker(anchor);
+    it('puts a player leaving the quiz tent down on ground, beside the door', () => {
+        // The two doors on this map lead into ROOMS, not onto roads. The
+        // tent's arrival still comes off `spawnFallbacks` rather than a
+        // marker the map ships (`district-descriptor.ts`), and a typed
+        // coordinate is exactly what `station-reach.ts` exists to stop being
+        // taken on trust: a point inside the tree line would drop the player
+        // into scenery and let Arcade shove them out sideways.
+        const back = NORTH_DESCRIPTOR.spawnFallbacks![Scenes.PersonalityQuiz];
+        const door = marker('quiz');
         for (const body of BODIES) {
             const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
             expect(
                 reach.standable(back),
-                `leaving ${anchor} at (${back.x},${back.y}) puts a ${body.id} ` +
+                `leaving the tent at (${back.x},${back.y}) puts a ${body.id} ` +
                     `(${body.frame[0]}×${body.frame[1]}px frame) somewhere it cannot stand`,
             ).toBe(true);
             // …and standing there, the door is still offered: the walk-up
-            // prompt is how a player gets back IN.
+            // prompt is how a player gets back IN for a second retake.
             expect(
                 Math.hypot(back.x - door.x, back.y - door.y),
-                `${anchor} is out of prompt range from where leaving it lands`,
+                'the tent is out of prompt range from where leaving it lands',
             ).toBeLessThan(STATION_RADIUS);
         }
+    });
+
+    it('puts a player leaving the stadium on the road outside it, OUT of its range', () => {
+        // The 2026-09-23 soft-lock: the old landing (76,544) was 32px from
+        // Bellossom's post, inside the walk-up radius, and the press that
+        // left the room re-opened the door on the grounds' first frames.
+        // `stadium-door` is a point the map ships, so it is read off the
+        // fixture like every other marker — never typed.
+        const back = marker(NORTH_DESCRIPTOR.spawns![Scenes.Club]);
+        const door = marker('stadium');
+        const away = Math.hypot(back.x - door.x, back.y - door.y);
+        for (const body of BODIES) {
+            const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
+            expect(
+                reach.standable(back),
+                `leaving the stadium at (${back.x},${back.y}) puts a ${body.id} ` +
+                    `(${body.frame[0]}×${body.frame[1]}px frame) somewhere it cannot stand`,
+            ).toBe(true);
+        }
+        // Outside the prompt (`nearestWithin` is strict, so == radius is out)
+        // but one short step from being back in it: this is the door they
+        // came out of, not a walk across the lawn.
+        expect(away, 'the stadium prompt is up where leaving it lands').toBeGreaterThanOrEqual(
+            STATION_RADIUS,
+        );
+        expect(away).toBeLessThanOrEqual(STATION_RADIUS + 8);
+        // South of the arch, so the y-sort draws the player in front of it.
+        expect(back.y).toBeGreaterThan(door.y);
     });
 });
 
