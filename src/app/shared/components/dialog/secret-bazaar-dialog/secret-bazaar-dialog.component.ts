@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { COUNTER_STYLES } from '../kecleon-shop-dialog/kecleon-counter-dialog.component';
 import type { BazaarSheet } from '../../../lib/dungeon/secret-bazaar';
 
@@ -43,13 +44,13 @@ const BAZAAR_STYLES = `
     selector: 'app-secret-bazaar-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective],
     template: `
         <app-pmd-dialog-frame [label]="keeper('title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ keeper('title') }}</h2>
             <p class="body">{{ keeper('lede') }}</p>
             <p class="total" role="status">{{ t('story.bazaar.purse', { money: data.money }) }}</p>
-            <div class="actions">
+            <div class="actions" appPmdDialogScroll>
                 @for (offer of data.offers; track offer.id) {
                 <button
                     type="button"
