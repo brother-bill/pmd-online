@@ -38,9 +38,9 @@ function satisfying(gate: Gate): GateSnapshot {
 }
 
 describe('TOWN_FEATURES', () => {
-    it('covers the six features with unique ids, beats, keyBases and stations', () => {
+    it('covers the seven features with unique ids, beats, keyBases and stations', () => {
         expect(TOWN_FEATURES.map(f => f.id).sort()).toEqual(
-            ['chat', 'dojo', 'plot', 'pond', 'post', 'yard'],
+            ['chat', 'dojo', 'plot', 'pond', 'post', 'restaurant', 'yard'],
         );
         const uniq = (values: (string | undefined)[]) =>
             new Set(values.filter(Boolean)).size === values.filter(Boolean).length;
@@ -91,6 +91,18 @@ describe('TOWN_FEATURES', () => {
         for (const f of TOWN_FEATURES) {
             expect(isFeatureRemembered(f, satisfying(f.slowPath)), f.id).toBe(true);
         }
+    });
+
+    it('opens the café on the first dungeon cleared after the Charter (doc 45 D3)', () => {
+        const cafe = TOWN_FEATURES.find(f => f.id === 'restaurant')!;
+        const cleared = { 'tiny-woods': 1 };
+        const charter = new Set(['square.charter']);
+        expect(isFeatureRemembered(cafe, snapshot({ beats: charter, clearedCounts: cleared }))).toBe(true);
+        // Either half alone is not enough on the anchor…
+        expect(isFeatureRemembered(cafe, snapshot({ beats: charter }))).toBe(false);
+        expect(isFeatureRemembered(cafe, snapshot({ clearedCounts: cleared }))).toBe(false);
+        // …and Bronze rank is the slow path, with nothing cleared at all.
+        expect(isFeatureRemembered(cafe, snapshot({ rankTier: 2 }))).toBe(true);
     });
 
     it('a remembered feature stays remembered when its gate would now fail', () => {

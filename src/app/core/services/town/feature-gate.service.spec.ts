@@ -169,6 +169,7 @@ describe('FeatureGateService', () => {
             'dojo',
             'plot',
             'post',
+            'restaurant',
         ]);
         // chat unlocks straight off guild induction
         expect(rows.find(r => r.def.id === 'chat')!.remembered).toBe(true);

@@ -110,6 +110,7 @@ describe('scene registry — where the Tab menu lives', () => {
             Scenes.DistrictNorth,
             Scenes.DistrictSouth,
             Scenes.Club,
+            Scenes.Restaurant,
             Scenes.Plot,
             Scenes.HomeRoom,
         ];

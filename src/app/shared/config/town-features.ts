@@ -33,6 +33,7 @@ import type { Gate, GateSnapshot } from '../lib/progression/gate';
  * | dojo    | charter + Mt. Blaze cleared                | Gold rank        |
  * | plot    | charter + Silver rank                      | Western Cave     |
  * | post    | charter + Gold rank                        | Buried Relic     |
+ * | restaurant | charter + Tiny Woods cleared            | Bronze rank      |
  *
  * Every feature keeps a non-daily slow path (doc 21 §4.1's chore-lock
  * rule); no gate here reads the network (doc 21 §6 OFF-1).
@@ -44,7 +45,14 @@ import type { Gate, GateSnapshot } from '../lib/progression/gate';
  * (the placeholder dialog body once remembered). `validate-story-keys`
  * reads this module and requires the whole family in en/es/ja.
  */
-export type TownFeatureId = 'chat' | 'pond' | 'plot' | 'yard' | 'dojo' | 'post';
+export type TownFeatureId =
+    | 'chat'
+    | 'pond'
+    | 'plot'
+    | 'yard'
+    | 'dojo'
+    | 'post'
+    | 'restaurant';
 
 /**
  * Town station keys owned by features (chat has no station).
@@ -138,6 +146,23 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         keyBase: 'story.square.post',
         keeper: 'Kecleon',
         slowPath: { kind: 'cleared', dungeonId: 'buried-relic' },
+    },
+    // Spinda's Café (doc 45 §5.3, D3). The EARLIEST of the town's games on
+    // purpose — a new party should be able to cook together on its first
+    // evening — so it opens on the first dungeon anybody clears, not beside
+    // the Play Yard. Its beat's one writer is the tutorial shift (R7); until
+    // that lands, remembering it is the gate alone.
+    {
+        id: 'restaurant',
+        station: 'restaurant',
+        unlock: {
+            kind: 'all',
+            of: [CHARTER, { kind: 'cleared', dungeonId: 'tiny-woods' }],
+        },
+        beat: 'square.restaurant',
+        keyBase: 'story.square.restaurant',
+        keeper: 'Spinda',
+        slowPath: { kind: 'rank', tier: 2 },
     },
 ];
 

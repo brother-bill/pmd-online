@@ -1,0 +1,404 @@
+import { Scenes } from '../../../shared/enums/scenes';
+import type { BlueprintDef, CellKind } from '../../../shared/config/restaurant/blueprints';
+import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
+import { blueprintKinds } from '../../../shared/lib/kitchen/kitchen-grid';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
+import type { SwatchRef } from '../../../shared/config/swatch-registry';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { DistrictDescriptor } from '../district/district-descriptor';
+import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
+import type { DistrictStationDef } from '../district/district-stations';
+
+/**
+ * Spinda's Café as a map (doc 45 §4.1/§4.2) — a blueprint turned into the
+ * Tiled JSON and `DistrictDescriptor` a `DistrictScene` already knows how to
+ * stand in.
+ *
+ * `room-map.ts`'s idea, applied to a kitchen layout instead of a saved home
+ * room: the map is GENERATED at runtime from data, inserted into the tilemap
+ * cache, and from then on the district plumbing does everything it does
+ * outdoors — colliders, fixed-zoom camera, crisp world text, the
+ * nearest-within-radius `[E]` prompt, the exit zone with walk-into intent,
+ * presence and ghosts. Nothing here is Phaser: a spec reads the output.
+ *
+ * ## Two coordinate systems, one grid
+ *
+ * The machine (R1) measures in 1/16-pixel units with a cell of
+ * `BALANCE.restaurant.cellUnits`; the room is drawn at 16 px a cell with its
+ * origin at (0,0), so a machine position is world px × 16 and nothing else.
+ * `unitsToWorld` is that conversion, and the only one.
+ *
+ * ## What is solid, and when
+ *
+ * The LOBBY walker is the ordinary 16 px district walker, and it walks the
+ * dining room: chef floor, the customers' aisle, the doorway, and the seats
+ * (a stool is not a wall when nobody is eating). Walls, stations and tables
+ * are solid, and so is the chef's table, which is a lobby prop.
+ *
+ * During a SERVICE the walker's body is switched off and the machine owns
+ * every chef, colliding them against its own grid (chef floor only). The two
+ * never disagree about a cell they both use, because the lobby's walkable
+ * set is a superset of the machine's.
+ */
+
+/** World px per blueprint cell — the home interior's `CELL_PX`. */
+export const ROOM_CELL_PX = 16;
+
+/** Machine units per world px (a cell is `cellUnits`, drawn at `ROOM_CELL_PX`). */
+export const UNITS_PER_PX = BALANCE.restaurant.cellUnits / ROOM_CELL_PX;
+
+/** The room's BGM (doc 45 D1). R8 moves this into `music-registry.ts` as `RESTAURANT_BGM`. */
+export const RESTAURANT_ROOM_BGM = 'explorers_of_sky/1-27-spinda-s-cafe';
+
+/** The palette a room is painted in when nobody has picked one (doc 45 R2: Tiny Woods). */
+export const DEFAULT_PALETTE_DUNGEON = 'tiny-woods';
+
+/**
+ * Screen height the room must leave for the DOM HUD (R7's order rail on top,
+ * the chef chips along the bottom), in canvas px of the 1920×1080 frame.
+ * A layout decision, not a tuning number: it is what makes §4.4's "×4 on
+ * 1920×1080" come out of the arithmetic for every launch layout.
+ */
+const HUD_RESERVE_PX = 160;
+const CANVAS_W = 1920;
+const CANVAS_H = 1080;
+
+/** Cell kinds the lobby walker cannot stand on. Seats, the aisle and the door are floor then. */
+const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
+    'wall',
+    'crate',
+    'stove',
+    'board',
+    'counter',
+    'rack',
+    'sink',
+    'bin',
+    'press',
+    'pass',
+    'table',
+    'stoveSlot',
+    'boardSlot',
+]);
+
+/**
+ * Where the lobby's two walk-up stations stand, per layout, in cells.
+ *
+ * Not in the blueprint JSON: they are presentation (the chef's table is the
+ * lobby, Spinda is the keeper), and R1's layouts are what the MACHINE needs.
+ * Each is on dining-room floor, off the customers' aisle, and ≥ one walk-up
+ * radius from the spawn so arriving never opens a prompt —
+ * `restaurant-map.spec.ts` holds all of that for every layout.
+ *
+ * `chefTable` is the LEFT of the table's two cells.
+ */
+export const LOBBY_ANCHORS: Readonly<Record<string, { chefTable: [number, number]; spinda: [number, number] }>> = {
+    diner: { chefTable: [17, 10], spinda: [17, 6] },
+    split: { chefTable: [17, 10], spinda: [17, 6] },
+    terrace: { chefTable: [5, 10], spinda: [16, 10] },
+};
+
+/** The lobby's walk-up stations, by key. */
+export type RestaurantStationKey = 'chef-table' | 'spinda';
+
+export interface RestaurantPalette {
+    /** The dungeon whose atlas paints the room (doc 45 §4.2). */
+    dungeonId: string;
+    wallpaper?: SwatchRef;
+    floor?: SwatchRef;
+}
+
+/**
+ * The swatch pair a cleared dungeon lends the room: the SAME two rows the
+ * Wares counter sells (`swatch_<section>_<tileset>`), so a café wall and a
+ * home wallpaper from one dungeon are the same art by construction.
+ */
+export function paletteFor(dungeonId: string): RestaurantPalette {
+    const tileset = getDungeonById(dungeonId)?.tileset;
+    const ref = (section: 'wall' | 'floor') => {
+        const def = tileset ? getSwatchDef(`swatch_${section}_${tileset.toLowerCase()}`) : undefined;
+        return def ? swatchRef(def) : undefined;
+    };
+    return { dungeonId, wallpaper: ref('wall'), floor: ref('floor') };
+}
+
+export interface RestaurantLayout {
+    blueprint: BlueprintDef;
+    w: number;
+    h: number;
+    kinds: readonly CellKind[];
+    /** Door cell (grid index) and the wall it is set in. */
+    door: number;
+    doorSide: 'up' | 'down' | 'left' | 'right';
+    /** Where an arrival stands (sprite position), and which way they face. */
+    spawn: MapPoint;
+    spawnFacing: Direction8;
+    /** Walk-up station points (sprite-space anchors, world px). */
+    anchors: Record<RestaurantStationKey, MapPoint>;
+    /** The chef's table's footprint — solid in the lobby. */
+    chefTable: MapRect;
+    /** Every collider the lobby walker meets. */
+    colliders: ColliderSpec[];
+    /** The exit trigger: the doorway cell itself (walked INTO, never stood in). */
+    exit: MapRect;
+    zoom: number;
+}
+
+export function cellCentre(w: number, c: number): MapPoint {
+    return {
+        x: (c % w) * ROOM_CELL_PX + ROOM_CELL_PX / 2,
+        y: Math.floor(c / w) * ROOM_CELL_PX + ROOM_CELL_PX / 2,
+    };
+}
+
+/**
+ * The SPRITE position whose 16 px feet box fills cell `c` exactly — the
+ * walker's box hangs from `sprite.y` (`walker-body.ts`), so the sprite sits
+ * half a box above the cell's centre.
+ */
+export function standOnCell(w: number, c: number): MapPoint {
+    const centre = cellCentre(w, c);
+    return { x: centre.x, y: centre.y - WALKER_BODY_DY };
+}
+
+/** A machine body centre (units) → the sprite position that stands there. */
+export function unitsToWorld(x: number, y: number): MapPoint {
+    return { x: x / UNITS_PER_PX, y: y / UNITS_PER_PX - WALKER_BODY_DY };
+}
+
+/** The largest integer zoom that frames the whole room above the HUD (§4.4). */
+export function roomZoom(w: number, h: number): number {
+    const fit = Math.min(CANVAS_W / (w * ROOM_CELL_PX), (CANVAS_H - HUD_RESERVE_PX) / (h * ROOM_CELL_PX));
+    return Math.max(1, Math.floor(fit));
+}
+
+const SIDE_DELTA = {
+    up: [0, -1],
+    down: [0, 1],
+    left: [-1, 0],
+    right: [1, 0],
+} as const;
+
+const INWARD_FACING: Record<RestaurantLayout['doorSide'], Direction8> = {
+    up: 'down',
+    down: 'up',
+    left: 'right',
+    right: 'left',
+};
+
+/** Compile a blueprint's room. Throws on an unknown id or a layout with no door. */
+export function restaurantLayout(blueprintId: string): RestaurantLayout {
+    const blueprint = getBlueprint(blueprintId);
+    if (!blueprint) throw new Error(`unknown blueprint ${blueprintId}`);
+    const w = blueprint.rows[0].length;
+    const h = blueprint.rows.length;
+    const kinds = blueprintKinds(blueprint);
+    const door = kinds.indexOf('door');
+    if (door < 0) throw new Error(`blueprint ${blueprintId} has no door`);
+    const dx = door % w;
+    const dy = Math.floor(door / w);
+    const doorSide: RestaurantLayout['doorSide'] =
+        dx === w - 1 ? 'right' : dx === 0 ? 'left' : dy === 0 ? 'up' : 'down';
+    const [ox, oy] = SIDE_DELTA[doorSide];
+    // One cell in from the door: the first cell of the aisle.
+    const inside = (dy - oy) * w + (dx - ox);
+
+    const lobby = LOBBY_ANCHORS[blueprintId];
+    if (!lobby) throw new Error(`blueprint ${blueprintId} has no lobby anchors`);
+    const at = ([x, y]: readonly [number, number]) => y * w + x;
+    const tableLeft = at(lobby.chefTable);
+    const tableCentre = cellCentre(w, tableLeft);
+    const chefTable: MapRect = {
+        x: tableCentre.x - ROOM_CELL_PX / 2,
+        y: tableCentre.y - ROOM_CELL_PX / 2,
+        w: ROOM_CELL_PX * 2,
+        h: ROOM_CELL_PX,
+    };
+
+    const colliders: ColliderSpec[] = [];
+    kinds.forEach((kind, c) => {
+        if (!LOBBY_SOLID.has(kind)) return;
+        colliders.push({
+            kind: 'rect',
+            x: (c % w) * ROOM_CELL_PX,
+            y: Math.floor(c / w) * ROOM_CELL_PX,
+            w: ROOM_CELL_PX,
+            h: ROOM_CELL_PX,
+        });
+    });
+    colliders.push({ kind: 'rect', ...chefTable });
+
+    // The trigger is the doorway cell itself: walking INTO it (the district's
+    // intent rule) is what leaves, standing in the aisle beside it never does.
+    const doorCell = cellCentre(w, door);
+    const exit: MapRect = {
+        x: doorCell.x - ROOM_CELL_PX / 2,
+        y: doorCell.y - ROOM_CELL_PX / 2,
+        w: ROOM_CELL_PX,
+        h: ROOM_CELL_PX,
+    };
+
+    return {
+        blueprint,
+        w,
+        h,
+        kinds,
+        door,
+        doorSide,
+        spawn: standOnCell(w, inside),
+        spawnFacing: INWARD_FACING[doorSide],
+        anchors: {
+            // The table's anchor is the seam between its two cells, where a
+            // player walking up from the room sees its middle.
+            'chef-table': { x: chefTable.x + ROOM_CELL_PX, y: tableCentre.y },
+            spinda: cellCentre(w, at(lobby.spinda)),
+        },
+        chefTable,
+        colliders,
+        exit,
+        zoom: roomZoom(w, h),
+    };
+}
+
+/**
+ * The layout as Tiled JSON, in the shape `readDistrictMap` reads: an
+ * `obstacles` object layer, a `Stations` layer with the spawn and the two
+ * walk-up points, and an `Exits` layer with the door.
+ */
+export function restaurantMap(layout: RestaurantLayout): TiledMapJson {
+    const point = (name: string, p: MapPoint) => ({ name, x: p.x, y: p.y, point: true });
+    return {
+        width: layout.w,
+        height: layout.h,
+        tilewidth: ROOM_CELL_PX,
+        tileheight: ROOM_CELL_PX,
+        layers: [
+            {
+                name: 'obstacles',
+                type: 'objectgroup',
+                objects: layout.colliders.map(collider =>
+                    collider.kind === 'rect'
+                        ? { x: collider.x, y: collider.y, width: collider.w, height: collider.h }
+                        : {
+                              x: collider.cx - collider.r,
+                              y: collider.cy - collider.r,
+                              width: collider.r * 2,
+                              height: collider.r * 2,
+                              ellipse: true,
+                          },
+                ),
+            },
+            {
+                name: 'Stations',
+                type: 'objectgroup',
+                objects: [
+                    point('spawn', layout.spawn),
+                    point('chef-table', layout.anchors['chef-table']),
+                    point('spinda', layout.anchors.spinda),
+                ],
+            },
+            {
+                name: 'Exits',
+                type: 'objectgroup',
+                objects: [
+                    {
+                        name: 'door',
+                        x: layout.exit.x,
+                        y: layout.exit.y,
+                        width: layout.exit.w,
+                        height: layout.exit.h,
+                    },
+                ],
+            },
+        ],
+    };
+}
+
+/**
+ * The room's descriptor. `cacheKey` is per LAYOUT, because the scene draws a
+ * different map when the lobby picks a different blueprint and Phaser's cache
+ * is keyed, not versioned (the plot's reason for the field).
+ */
+export function restaurantDescriptor(layout: RestaurantLayout): DistrictDescriptor {
+    return {
+        key: Scenes.Restaurant,
+        cacheKey: `${Scenes.Restaurant}-${layout.blueprint.id}`,
+        // Generated and inserted into the tilemap cache before the district
+        // resolves its assets — see `RestaurantScene.resolveDescriptor`.
+        mapJson: '',
+        zoom: layout.zoom,
+        bgm: RESTAURANT_ROOM_BGM,
+        presence: 'restaurant',
+        spawnDefault: layout.spawn,
+        spawnFacings: { [Scenes.DistrictNorth]: layout.spawnFacing },
+        spawns: { [Scenes.DistrictNorth]: 'spawn' },
+        exits: {
+            door: {
+                to: Scenes.DistrictNorth,
+                spawnOnArrival: Scenes.Restaurant,
+                intent: layout.doorSide,
+            },
+        },
+    };
+}
+
+/**
+ * The lobby's walk-up stations. Spinda is `swappable` for the Bellossom
+ * reason — she stands on open floor, and a walk-up must never walk through
+ * her — and the chef's table is a table with no keeper.
+ */
+export function restaurantStations(layout: RestaurantLayout): DistrictStationDef<RestaurantStationKey>[] {
+    return [
+        {
+            key: 'chef-table',
+            anchor: 'chef-table',
+            ...layout.anchors['chef-table'],
+            labelKey: 'story.restaurant.room.chefTable',
+        },
+        {
+            key: 'spinda',
+            anchor: 'spinda',
+            ...layout.anchors.spinda,
+            labelKey: 'story.restaurant.room.spinda',
+            npcId: '0327',
+            npcName: 'Spinda',
+            swappable: true,
+        },
+    ];
+}
+
+/** Walkable for the lobby walker — the complement of what `restaurantLayout` makes solid. */
+export function lobbyWalkable(layout: RestaurantLayout, c: number): boolean {
+    if (c < 0 || c >= layout.kinds.length) return false;
+    if (LOBBY_SOLID.has(layout.kinds[c])) return false;
+    const { x, y } = cellCentre(layout.w, c);
+    const t = layout.chefTable;
+    return !(x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h);
+}
+
+/**
+ * The lobby cell nearest `c` (breadth-first, 4-neighbour, fixed order), for
+ * putting the walker back where a chef ended a service. A chef always ends
+ * on chef floor, which the lobby walks — EXCEPT under the chef's table,
+ * which is put away for the service and back for the lobby, so a chef who
+ * finished beside it must not come back inside it.
+ */
+export function nearestLobbyCell(layout: RestaurantLayout, c: number): number {
+    if (lobbyWalkable(layout, c)) return c;
+    const { w, kinds } = layout;
+    const seen = new Set([c]);
+    const queue = [c];
+    for (let head = 0; head < queue.length; head++) {
+        const at = queue[head];
+        for (const next of [at - w, at + 1, at + w, at - 1]) {
+            if (next < 0 || next >= kinds.length || seen.has(next)) continue;
+            if (Math.abs((next % w) - (at % w)) > 1) continue;
+            if (lobbyWalkable(layout, next)) return next;
+            seen.add(next);
+            queue.push(next);
+        }
+    }
+    return layout.door;
+}
