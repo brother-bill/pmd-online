@@ -3,9 +3,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    afterRenderEffect,
     effect,
     inject,
     signal,
+    viewChild,
+    viewChildren,
 } from '@angular/core';
 import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -50,6 +53,14 @@ function tabFromHash(hash: string): WikiDiscussionTab | null {
  *
  * **Nothing animates.** A panel swap is an instant show/hide for every reader,
  * so there is no motion for `prefers-reduced-motion` to turn off.
+ *
+ * **One reach past Aria's public surface**, and it is a workaround with a
+ * spec on it: `ngTabList` (21.2) moves its roving "active" tab to the
+ * selection only until the list is first focused. A deep link focuses the tab
+ * the fragment names (the wiki does, and so does the browser for a followed
+ * fragment link) BEFORE that sync lands, which left the old tab active — the
+ * Tab stop on the wrong tab and ArrowLeft from Patch notes a dead key.
+ * `keepActiveOnSelection` puts it back. Delete it when Aria does this itself.
  */
 @Component({
     selector: 'app-wiki-discussion',
@@ -74,6 +85,9 @@ export class WikiDiscussionComponent {
         tabFromHash(this.document.location.hash) ?? DEFAULT_TAB,
     );
 
+    private readonly tabList = viewChild.required(TabList);
+    private readonly tabs = viewChildren(Tab);
+
     constructor() {
         const view = this.document.defaultView;
 
@@ -89,6 +103,8 @@ export class WikiDiscussionComponent {
                 `${location.pathname}${location.search}#${tab}`,
             );
         });
+
+        this.keepActiveOnSelection();
 
         // Hash → tab, for a fragment link followed without a reload.
         if (view) {
@@ -109,6 +125,19 @@ export class WikiDiscussionComponent {
 
     protected t(key: string): string {
         return this.trans.instant(key) as string;
+    }
+
+    /**
+     * Keep the list's roving "active" tab on the SELECTED one — see the class
+     * header. A no-op for every keyboard or pointer move, which set both
+     * together; it only ever acts when the selection arrived from the hash.
+     */
+    private keepActiveOnSelection(): void {
+        afterRenderEffect(() => {
+            const selected = this.tabs().find(tab => tab.selected());
+            if (!selected || selected.active()) return;
+            this.tabList()._pattern.inputs.activeItem.set(selected._pattern);
+        });
     }
 
     /** `ngTabList`'s two-way `selectedTab` speaks `string | undefined`. */
