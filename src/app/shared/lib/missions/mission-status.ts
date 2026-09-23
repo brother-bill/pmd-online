@@ -1,0 +1,145 @@
+import type { Mission } from '@singularity/pmd-contracts';
+
+/**
+ * The accepted-mission ledger's rules (doc 05 §1), pure so they can be held
+ * to account without RxDB or a Phaser scene.
+ *
+ * Owner bug, 2026-09-23: two jobs to Mt. Thunder, ONE finished, BOTH paid —
+ * and afterwards the daily board still called the second one "Accepted",
+ * although it could not be run (claimed) or abandoned (not on the Accepted
+ * tab). Three things were wrong, and each has its rule here:
+ *
+ * - One find-item pickup marked EVERY same-item job in the dungeon found
+ *   (`missionForPickup` — one pickup, one job, oldest first).
+ * - Nothing stopped a status going backwards, so a late `completed` write
+ *   could re-open a claimed job for a second payout (`canTransitionMission`).
+ * - The daily tab's "Accepted" came from every mission id in the save,
+ *   claimed ones included (`missionBoardView` — status is the only source).
+ */
+
+/** Mirrors `PmdMissionStatus`; kept structural so this module needs no DB import. */
+export type MissionStatus = 'accepted' | 'completed' | 'claimed';
+
+/**
+ * `open` is a posting with no doc at all. It is the state `acceptMission`
+ * leaves by INSERTING, so no stored doc ever transitions into `accepted`.
+ */
+const NEXT: Record<'open' | MissionStatus, readonly MissionStatus[]> = {
+    open: ['accepted'],
+    accepted: ['completed'],
+    completed: ['claimed'],
+    claimed: [],
+};
+
+/**
+ * May a mission move `from` → `to`? `claimed` is terminal, `completed` comes
+ * only from `accepted`, `accepted` only from `open`. A same-state write is not
+ * a transition — callers treat it as a no-op rather than a refusal.
+ */
+export function canTransitionMission(from: string, to: MissionStatus): boolean {
+    // A stored status outside the table (the local schema only says
+    // "string") can move nowhere until the normaliser has repaired it.
+    return (NEXT[from as keyof typeof NEXT] ?? []).includes(to);
+}
+
+export function isMissionStatus(value: unknown): value is MissionStatus {
+    return value === 'accepted' || value === 'completed' || value === 'claimed';
+}
+
+/** The fields of a mission doc these rules read. */
+export interface MissionDocLike {
+    id: string;
+    status: string;
+    progress: Record<string, boolean>;
+    acceptedAt: string;
+}
+
+/** Deterministic "oldest first": accept time, then id to break a tie. */
+export function compareMissionAge(a: MissionDocLike, b: MissionDocLike): number {
+    if (a.acceptedAt !== b.acceptedAt) return a.acceptedAt < b.acceptedAt ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Which ONE of this run's jobs a picked-up `itemKey` satisfies: the oldest
+ * accepted find-item job of ours that wants it and has not been satisfied yet,
+ * or null. A second identical item then satisfies the next one.
+ *
+ * Only our own jobs (`doc` set) are candidates — a teammate's shared job is
+ * theirs to be paid for (doc 10 §2), and their own client counts their pickup.
+ */
+export function missionForPickup<D extends MissionDocLike>(
+    entries: readonly { doc: D | null; mission: Mission }[],
+    itemKey: string,
+): { doc: D; mission: Mission } | null {
+    const candidates = entries.filter(
+        (entry): entry is { doc: D; mission: Mission } =>
+            entry.doc !== null &&
+            entry.doc.status === 'accepted' &&
+            !entry.doc.progress['found'] &&
+            entry.mission.type === 'find-item' &&
+            entry.mission.target === itemKey,
+    );
+    return candidates.sort((a, b) => compareMissionAge(a.doc, b.doc))[0] ?? null;
+}
+
+/**
+ * What the bulletin board shows, derived from each doc's status and nothing
+ * else — there is no second "accepted" list to fall out of step with it.
+ *
+ * - `active`: the Accepted tab — accepted jobs (Abandon) and completed ones
+ *   (Claim). A claimed job is finished and off the tab.
+ * - `taken` / `claimed`: how the daily tab labels a posting that already has
+ *   a doc. It cannot be accepted again either way (the id is the doc's key);
+ *   the label just has to say which.
+ */
+export function missionBoardView<D extends MissionDocLike>(
+    docs: readonly D[],
+): { active: D[]; taken: ReadonlySet<string>; claimed: ReadonlySet<string> } {
+    const active = docs.filter(doc => doc.status !== 'claimed');
+    return {
+        active,
+        taken: new Set(active.map(doc => doc.id)),
+        claimed: new Set(docs.filter(doc => doc.status === 'claimed').map(doc => doc.id)),
+    };
+}
+
+export interface MissionHeal {
+    id: string;
+    from: string;
+    to: MissionStatus;
+    reason: string;
+}
+
+/**
+ * The load-time normaliser: every repair a set of stored mission docs needs,
+ * as data, so the save service can apply and log them and a spec can read
+ * them. Empty for a healthy save.
+ *
+ * What it can and cannot repair, honestly:
+ *
+ * - A status outside the three (the local schema types it as a bare string,
+ *   so nothing but this stops one) goes back to `accepted` — the one state
+ *   that pays nothing and that the player can still run or abandon.
+ * - The owner's 2026-09-23 save needs no rewrite: both docs are `claimed`,
+ *   which is correct. What was wrong was the board's reading of them, and
+ *   `missionBoardView` is the repair — it applies to every existing save the
+ *   moment the board opens.
+ * - A `completed` doc stays `completed` (brief: claimable and harmless). A
+ *   save that was paid twice by the old fan-out keeps the payout; nothing
+ *   local proves which of two claims was the undeserved one.
+ */
+export function normaliseMissionDocs(docs: readonly MissionDocLike[]): MissionHeal[] {
+    const heals: MissionHeal[] = [];
+    for (const doc of docs) {
+        if (!isMissionStatus(doc.status)) {
+            heals.push({
+                id: doc.id,
+                from: String(doc.status),
+                to: 'accepted',
+                reason: 'unknown status',
+            });
+        }
+    }
+    return heals;
+}

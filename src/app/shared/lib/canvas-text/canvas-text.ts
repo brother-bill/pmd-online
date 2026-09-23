@@ -83,6 +83,16 @@ export function worldTextRaster(zoom: number, requestedSizeWorldPx: number): Wor
 }
 
 /**
+ * Canvas pixels per text texel for a raster drawn under `zoom`:
+ * `scale × zoom / resolution`. `worldTextRaster` exists to make this exactly 1
+ * — one texel on one pixel of the backing store — and the speech bubble's
+ * metrics report it so a probe can assert it rather than re-derive it.
+ */
+export function textureScreenScale(raster: WorldTextRaster, zoom: number): number {
+    return (raster.scale * zoom) / raster.resolution;
+}
+
+/**
  * Crisp world-space text at a fixed camera zoom — the one world-label factory
  * (the hub's `addHubText` and the plot's `addPlotText` were literal twins, and
  * `district-plumbing.ts` re-exports this under the name they were merged to).

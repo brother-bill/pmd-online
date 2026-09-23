@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { generateDailyBoard } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -40,8 +41,11 @@ const PROFILE = {
 
 describe('BulletinBoardDialogComponent', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<BulletinBoardDialogComponent>>;
+    /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
+    let missionDocs: unknown[];
 
     beforeEach(async () => {
+        missionDocs = [];
         await TestBed.configureTestingModule({
             imports: [BulletinBoardDialogComponent],
             providers: [
@@ -51,7 +55,7 @@ describe('BulletinBoardDialogComponent', () => {
                     provide: SaveService,
                     useValue: {
                         getProfile: async () => PROFILE,
-                        getMissions: async () => [],
+                        getMissions: async () => missionDocs,
                         setStoryFlag: async () => undefined,
                         acceptMission: async () => 'accepted',
                     },
@@ -178,6 +182,36 @@ describe('BulletinBoardDialogComponent', () => {
         const chevrons = rail.querySelectorAll('.chev');
         expect(chevrons).toHaveLength(2);
         for (const chev of chevrons) expect(chev.getAttribute('aria-label')).toBeTruthy();
+    });
+
+    /**
+     * Owner, 2026-09-23: a claimed Mt. Thunder job still read "Accepted" on
+     * the daily tab — it could not be run (claimed) nor abandoned (it was
+     * not on the Accepted tab). The daily label comes from the doc's status.
+     */
+    it('labels a claimed posting "Claimed", never "Accepted", and keeps it off the Accepted tab', async () => {
+        const board = generateDailyBoard(new Date().toISOString().slice(0, 10));
+        const doc = (id: string, status: string) => ({
+            id,
+            boardDate: id.slice(6, 16),
+            missionJson: board.find(m => m.id === id)!,
+            status,
+            progress: {},
+            acceptedAt: '2026-09-23T08:00:00.000Z',
+        });
+        missionDocs = [doc(board[0].id, 'claimed'), doc(board[1].id, 'accepted')];
+
+        const el = await render();
+        const buttons = [...el.querySelectorAll('.missions li button')];
+        expect(buttons[0].textContent!.trim()).toBe('Claimed');
+        expect(buttons[0].getAttribute('aria-disabled')).toBe('true');
+        expect(buttons[1].textContent!.trim()).toBe('Accepted');
+        expect(buttons[2].textContent!.trim()).toBe('Accept');
+
+        clickTab(el, 'Accepted');
+        const rows = el.querySelectorAll('.missions li');
+        expect(rows).toHaveLength(1);
+        expect(rows[0].textContent).toContain('Abandon');
     });
 
     /**
