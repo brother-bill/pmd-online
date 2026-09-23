@@ -52,6 +52,22 @@ interface LegendEntry {
 const ZERO_WIDTH_SPACE = '\u200B';
 
 /**
+ * The only editor actions a HELD button or key repeats. `LibGamepadService`
+ * auto-repeats every action after 250ms and a keyboard repeats every key, and
+ * for the cursor that is the point — hold to walk. For the verbs it is a
+ * second command nobody gave: A takes a piece AND carries the player to the
+ * room, so a long press would take it and then put it down wherever the
+ * cursor happened to be; a long B would put it back and then close the
+ * editor. Everything else fires once per press.
+ */
+const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_RIGHT,
+]);
+
+/**
  * The home placement editor's Angular half (design doc 22 §5.4/§5.5).
  *
  * The CURSOR lives in the Phaser scene, over the real room with the real
@@ -1014,6 +1030,9 @@ export class HomeEditorComponent {
     /** For the one afterNextRender this component needs (see showPane). */
     private readonly injector = inject(Injector);
 
+    /** Pad actions whose button is down right now (see REPEATING_ACTIONS). */
+    private readonly padHeld = new Set<string>();
+
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
 
@@ -1191,7 +1210,16 @@ export class HomeEditorComponent {
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
+                // Held-button bookkeeping comes before every other check, so
+                // an 'up' that lands while a dialog is open still counts.
+                if (event.type === 'up') {
+                    this.padHeld.delete(event.action);
+                    return;
+                }
                 if (event.type !== 'down') return;
+                const repeat = this.padHeld.has(event.action);
+                this.padHeld.add(event.action);
+                if (repeat && !REPEATING_ACTIONS.has(event.action as InputAction)) return;
                 // A confirm dialog on top owns the pad while it is up
                 if (this.dialogService.hasOpenDialogs()) return;
                 // Our registrations carry no keyboard keys — the keydown
@@ -1242,6 +1270,13 @@ export class HomeEditorComponent {
         // and the `preventDefault` below suppresses the native click that
         // would double it.
         if (action === INPUT_ACTIONS.HOME_CONFIRM && !this.ownsConfirm(event)) return;
+        // A held key is one command, not a stream of them (REPEATING_ACTIONS).
+        // Swallowed rather than ignored: it is ours, and a repeat Enter must
+        // not fall through to whatever the first one moved focus onto.
+        if (event.repeat && !REPEATING_ACTIONS.has(action)) {
+            event.preventDefault();
+            return;
+        }
         if (!this.dispatch(action, 'key')) return;
         event.preventDefault();
     }
