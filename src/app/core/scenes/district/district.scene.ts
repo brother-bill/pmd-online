@@ -37,6 +37,7 @@ import { nearestWithin, promptPosition } from './district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from './district-descriptor';
 import { releaseCollider } from './collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
+import { InteractEdge } from './interact-edge';
 import {
     aboveTextureKey,
     arrivalPoint,
@@ -1016,16 +1017,25 @@ export abstract class DistrictScene extends BaseScene {
      * E / Space / gamepad X open the nearest station, and any UI closing
      * re-reads what the town looks like now. Both are the same on every
      * district with counters on it; a map with none never calls this.
+     *
+     * Edge-triggered from arrival (`InteractEdge`): a press still held from
+     * the scene before — the one that walked out of the Stadium — is not a
+     * press here, or a door whose arrival point is in its own radius takes
+     * the player straight back in. One rule for every map, set up fresh
+     * every visit because this runs from every `onCreate`.
      */
     protected installStationInput(): void {
-        this.input.keyboard?.on('keydown-E', () => this.interactWithNearestStation());
-        this.input.keyboard?.on('keydown-SPACE', () => this.interactWithNearestStation());
+        const edge = new InteractEdge();
+        const onKey = (event?: KeyboardEvent) => {
+            if (edge.key(event)) this.interactWithNearestStation();
+        };
+        this.input.keyboard?.on('keydown-E', onKey);
+        this.input.keyboard?.on('keydown-SPACE', onKey);
         // Gamepad X (W3C button 2) = interact, the pad equivalent of E.
-        let prevPadInteract = false;
         const updatePadInteract = () => {
-            const pressed = padButtonPressed(activeGamepad(), LibGamepadButton.X);
-            if (pressed && !prevPadInteract) this.interactWithNearestStation();
-            prevPadInteract = pressed;
+            if (edge.pad(padButtonPressed(activeGamepad(), LibGamepadButton.X))) {
+                this.interactWithNearestStation();
+            }
         };
         // A station visit can change rank, party or a story beat — all of
         // them gate chatter, so re-snapshot on the way out.
