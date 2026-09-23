@@ -6,6 +6,7 @@ import { AssetService } from './core/services/asset.service';
 import { TestApiService } from './core/services/test-api/test-api.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
+import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
 
 @Component({
     imports: [RouterModule],
@@ -37,5 +38,9 @@ export class AppComponent {
         // guard run on a SILENTLY restored session, not just on an
         // interactive sign-in — and installHost puts its question on screen.
         this.saveConflicts.installHost();
+        // Trade Post withdrawals claimed but never acked (a reply lost, a tab
+        // closed mid-withdrawal) are finished at boot as well as at the Post,
+        // once the save reconciliation above has settled (doc 24 §3.5).
+        inject(VaultWithdrawalService).recoverOnBoot();
     }
 }

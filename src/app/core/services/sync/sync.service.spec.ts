@@ -268,6 +268,34 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
     });
 
+    describe('settled() — the gate for writing server goods into the save', () => {
+        it('holds until the boot pass is done, then reports an unanswered offer', async () => {
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob() }));
+            const sync = makeService();
+            let answer: boolean | undefined;
+            void sync.settled().then(value => (answer = value));
+            await settle();
+            // Session not validated yet: the pass has not even started pulling.
+            expect(answer).toBeUndefined();
+
+            releaseSession();
+            await vi.waitFor(() => expect(answer).toBe(false));
+            expect(sync.conflict()).not.toBeNull();
+        });
+
+        it('answers true once the save that stands is this device’s', async () => {
+            const sync = makeService();
+            releaseSession();
+            expect(await sync.settled()).toBe(true);
+        });
+
+        it('answers true straight away for a guest — nothing to reconcile', async () => {
+            signedIn = false;
+            const sync = makeService();
+            expect(await sync.settled()).toBe(true);
+        });
+    });
+
     it('pushes on boot when the server has nothing, without asking', async () => {
         const sync = makeService();
         releaseSession();
