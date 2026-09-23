@@ -257,6 +257,30 @@ export const UI_REFLOW_WIDTH = 320;
 export const UI_DIALOG_WIDTH_FRACTION = 0.96;
 
 /**
+ * The share of the viewport HEIGHT a dialog may occupy — the `92dvh` in
+ * `PmdDialogFrameComponent`'s `max-height`, the width fraction's sibling.
+ *
+ * It is the number a dialog's vertical layout budget comes from. Divided by
+ * the pane zoom it is the height a dialog has to lay out in, in authored px:
+ * 0.92 x 1080 / 3 = 331 on a 1080p screen (and on every 16:9 screen at
+ * least that — 383 at 1440p, 469 at 4K, see `UI_OVERSIZE_TRACKING`), and
+ * ~276 on an 844x390 landscape phone at the 1.3 floor. A dialog whose
+ * content scales with the height it is given reads it through
+ * `uiDialogHeightCap()` rather than restating the 92.
+ */
+export const UI_DIALOG_HEIGHT_FRACTION = 0.92;
+
+/**
+ * `share` of the frame's height cap as a CSS length, for use INSIDE a
+ * dialog pane: the same `92dvh x --ui-dialog-zoom-inv` expression the frame
+ * caps itself with, so it is authored px and follows the real viewport.
+ */
+export function uiDialogHeightCap(share = 1): string {
+    const inverse = (1 / UI_DESIGN_FONT_SCALE).toFixed(4);
+    return `calc(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh * var(--ui-dialog-zoom-inv, ${inverse}) * ${share})`;
+}
+
+/**
  * The legibility floor, capped by what the container width can carry.
  *
  * Two requirements, and on a phone they disagree: `MIN_UI_MAGNIFICATION`

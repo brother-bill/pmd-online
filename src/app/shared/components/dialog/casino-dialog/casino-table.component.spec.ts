@@ -1,17 +1,33 @@
-import { Component } from '@angular/core';
+import { ApplicationRef, Component, input, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CasinoTableComponent } from './casino-table.component';
+import { CasinoDialogComponent } from './casino-dialog.component';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoSnapshot } from '../../../../core/services/casino/casino.service';
 import { BALANCE } from '../../../config/balance.config';
 import type { CasinoResult } from '../../../../core/services/casino/casino.service';
 import { blackjackRound, coinRound, playBlackjack } from '../../../lib/minigames/casino';
+
+/**
+ * The table as the casino dialog mounts it: its commands are a template the
+ * dialog stamps into the frame footer, so a table rendered alone has no
+ * buttons. This host does the same stamping, and `el` holds both.
+ */
+@Component({
+    imports: [CasinoTableComponent, NgTemplateOutlet],
+    template: `<app-casino-table #table [game]="game()" />
+        <div class="footer"><ng-container [ngTemplateOutlet]="table.actions()" /></div>`,
+})
+class TableHost {
+    readonly game = input<'coin' | 'blackjack'>('blackjack');
+    readonly table = viewChild.required(CasinoTableComponent);
+}
 
 async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'blackjack') {
     TestBed.resetTestingModule();
@@ -20,7 +36,7 @@ async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'black
     const start = vi.fn<() => Promise<CasinoResult>>(async () => ({ ...state, ok: true }));
     const act = vi.fn(async () => ({ ...state, ok: true }));
     TestBed.configureTestingModule({
-        imports: [CasinoTableComponent],
+        imports: [TableHost],
         providers: [
             { provide: CasinoService, useValue: { snapshot, start, act } },
             { provide: LibSoundFxService, useValue: { play } },
@@ -33,7 +49,7 @@ async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'black
             },
         ],
     });
-    const fixture = TestBed.createComponent(CasinoTableComponent);
+    const fixture = TestBed.createComponent(TableHost);
     fixture.componentRef.setInput('game', game);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -166,7 +182,7 @@ describe('coin presentation follows the saved receipt', () => {
     it('defers a daily-prize refresh until landing instead of exposing or unlocking the wager', async () => {
         const { fixture, el, snapshot, result } = await toss();
         snapshot.mockResolvedValue({ ...result, money: result.money + 500 });
-        await fixture.componentInstance.refresh();
+        await fixture.componentInstance.table().refresh();
         fixture.detectChanges();
         expect(snapshot).toHaveBeenCalledTimes(1);
         expect(el.querySelector('[role="status"]')!.textContent).toContain('flipping');
@@ -302,12 +318,6 @@ describe('blackjack table presentation', () => {
     });
 });
 
-@Component({
-    imports: [PmdDialogFrameComponent, CasinoTableComponent],
-    template: '<app-pmd-dialog-frame label="Blackjack"><app-casino-table /></app-pmd-dialog-frame>',
-})
-class CasinoNavigationTestComponent {}
-
 it('reaches double/split with the shared keyboard and gamepad bridge and confirms once', async () => {
     const events = new Subject<{ type: string; action: string }>();
     const round = blackjackRound(1, 100, [8, 10, 8, 8, 10]);
@@ -319,26 +329,35 @@ it('reaches double/split with the shared keyboard and gamepad bridge and confirm
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             {
                 provide: LibGamepadService,
-                useValue: { registerAction: vi.fn(), buttonEvents: () => events },
+                useValue: {
+                    registerAction: vi.fn(),
+                    unregisterAction: vi.fn(),
+                    buttonEvents: () => events,
+                },
             },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
     });
     const dialogs = TestBed.inject(DialogService);
-    const ref = dialogs.open(CasinoNavigationTestComponent);
+    const ref = dialogs.open(CasinoDialogComponent);
     try {
-        await Promise.resolve();
-        TestBed.tick();
-        const table = document.querySelector('app-casino-table')!;
-        const controls = table.querySelectorAll<HTMLElement>('button, summary');
+        await TestBed.inject(ApplicationRef).whenStable();
+        const pane = document.querySelector('.pmd-dialog-pane')!;
+        const table = pane.querySelector('app-casino-table')!;
+        const controls = pane.querySelectorAll<HTMLElement>('button, summary');
         // jsdom has no layout: provide visibility for the shared focus walker.
         for (const el of controls)
             Object.defineProperty(el, 'offsetParent', {
                 get: () => el.parentElement,
                 configurable: true,
             });
-        const buttons = table.querySelectorAll('button');
+        // The commands are in the frame's footer, ahead of Leave.
+        const buttons = pane.querySelectorAll<HTMLButtonElement>('.frame-foot .actions button');
         expect(buttons).toHaveLength(4);
+        expect(table.querySelector('button')).toBeNull();
+        expect([...pane.querySelectorAll('.frame-foot button')].at(-1)?.textContent).toContain(
+            'leave',
+        );
         buttons[1].focus();
         buttons[1].dispatchEvent(
             new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
