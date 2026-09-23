@@ -3279,8 +3279,29 @@
                     "empty": "Escribe algo primero.",
                     "tooLong": "Ese comentario es demasiado largo.",
                     "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
-                    "offline": "No ha llegado al servidor, así que no se ha publicado nada."
+                    "offline": "No ha llegado al servidor, así que no se ha publicado nada.",
+                    "patchNotFound": "No se ha encontrado ese parche. Elige otro, o Todos los parches."
+                },
+                "emptyPatch": "No se publicaron comentarios durante este parche.",
+                "postedElsewhere": "Comentario publicado. Aparece en el parche más reciente.",
+                "versionLabel": "Versión del juego",
+                "filter": {
+                    "label": "Parche",
+                    "all": "Todos los parches"
                 }
+            },
+            "discussion": {
+                "title": "Comentarios y notas del parche"
+            },
+            "patchNotes": {
+                "title": "Notas del parche",
+                "intro": "Qué cambió en cada versión del juego, de la más reciente a la más antigua.",
+                "loading": "Cargando notas del parche…",
+                "empty": "Todavía no se ha publicado ninguna nota del parche.",
+                "unreachable": "No se han podido cargar las notas del parche.",
+                "retry": "Reintentar",
+                "loadMore": "Cargar notas del parche anteriores",
+                "opensInNewTab": "(se abre en una pestaña nueva)"
             }
         }
     },

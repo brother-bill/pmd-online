@@ -1,0 +1,135 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    SecurityContext,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { PatchNote } from '@singularity/pmd-contracts';
+import { PatchNotesService } from './patch-notes.service';
+import { renderPatchNoteMarkdown } from './patch-note-markdown';
+
+/** A note as the panel draws it: the body already rendered and sanitised. */
+interface RenderedNote {
+    readonly note: PatchNote;
+    readonly html: string;
+}
+
+/**
+ * The wiki's Patch notes tab (owner, 2026-09-23): every published release of
+ * the game, newest first, from the public mirror of its GitHub Releases.
+ *
+ * A note's body is the owner's markdown, verbatim and unsanitised by contract.
+ * It reaches the page through TWO gates: `renderPatchNoteMarkdown`, which
+ * escapes everything and writes only an allowlist of tags, and then Angular's
+ * `DomSanitizer`, which is the backstop if the first ever grows a hole. The
+ * `[innerHTML]` binding would sanitise again on its own; asking explicitly
+ * here is what makes the rendered string the thing a spec can inspect.
+ *
+ * Like the comments beside it, this is a plain web page outside the game's
+ * canvas: one ordered list of `article`s, each titled by an h3 under the
+ * section's h2, native buttons, and one polite status line — no gamepad walk.
+ */
+@Component({
+    selector: 'app-wiki-patch-notes',
+    templateUrl: './wiki-patch-notes.component.html',
+    styleUrl: './wiki-patch-notes.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class WikiPatchNotesComponent {
+    private readonly patchNotes = inject(PatchNotesService);
+    private readonly trans = inject(TranslationService);
+    private readonly sanitizer = inject(DomSanitizer);
+
+    private readonly notes = signal<readonly PatchNote[]>([]);
+    protected readonly cursor = signal<string | null>(null);
+    protected readonly hasMore = signal(false);
+    protected readonly loading = signal(false);
+    /** True once a read came back empty-handed; drives the retry line. */
+    protected readonly unreachable = signal(false);
+
+    protected readonly rendered = computed<readonly RenderedNote[]>(() => {
+        const newTabLabel = this.t('story.wiki.patchNotes.opensInNewTab');
+        return this.notes().map(note => ({ note, html: this.renderBody(note.body, newTabLabel) }));
+    });
+
+    constructor() {
+        void this.reload();
+    }
+
+    // ─── i18n ───
+
+    protected get lang(): string {
+        return this.trans.getCurrentLang() || 'en';
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.trans.instant(key, params) as string;
+    }
+
+    /**
+     * The release date in the reader's language — the date alone, because a
+     * patch is a day, not a moment. `datetime` on the element carries the
+     * full stamp for anything that wants it.
+     */
+    protected published(iso: string): string {
+        const when = new Date(iso);
+        if (Number.isNaN(when.getTime())) return '';
+        return new Intl.DateTimeFormat(this.lang, { dateStyle: 'long' }).format(when);
+    }
+
+    /** A note whose title is only its tag does not print the tag twice. */
+    protected showsTag(note: PatchNote): boolean {
+        return note.title !== note.tag;
+    }
+
+    /** An id-safe form of a tag (`2026.09.23+abc1234` has a `+` and dots). */
+    protected slug(tag: string): string {
+        return tag.replace(/[^A-Za-z0-9_-]/g, '-');
+    }
+
+    // ─── reading ───
+
+    /** First page — also the retry, which is why it resets the list. */
+    protected async reload(): Promise<void> {
+        this.loading.set(true);
+        const page = await this.patchNotes.listNotes();
+        this.loading.set(false);
+        if (!page) {
+            this.unreachable.set(true);
+            return;
+        }
+        this.unreachable.set(false);
+        this.notes.set(page.items);
+        this.cursor.set(page.nextCursor);
+        this.hasMore.set(page.hasMore);
+    }
+
+    /** Next page, appended — keyset, so nothing repeats or goes missing. */
+    protected async loadMore(): Promise<void> {
+        if (this.loading()) return;
+        this.loading.set(true);
+        const page = await this.patchNotes.listNotes(this.cursor());
+        this.loading.set(false);
+        if (!page) {
+            this.unreachable.set(true);
+            return;
+        }
+        this.unreachable.set(false);
+        this.notes.update(current => [...current, ...page.items]);
+        this.cursor.set(page.nextCursor);
+        this.hasMore.set(page.hasMore);
+    }
+
+    /**
+     * Markdown → allowlisted HTML → Angular's sanitiser. A note's `#` lands at
+     * h4: the page is h1, this section h2, the note's own title h3.
+     */
+    private renderBody(body: string, newTabLabel: string): string {
+        const html = renderPatchNoteMarkdown(body, { topHeadingLevel: 4, newTabLabel });
+        return this.sanitizer.sanitize(SecurityContext.HTML, html) ?? '';
+    }
+}

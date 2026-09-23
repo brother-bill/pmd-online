@@ -4,12 +4,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { WikiComment, WikiCommentPage } from '@singularity/pmd-contracts';
+import type { PatchNote, WikiComment, WikiCommentPage } from '@singularity/pmd-contracts';
 import { WikiCommentsComponent } from './wiki-comments.component';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentWrite } from './wiki-comments.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 
 /**
  * The wiki's comment section (owner, 2026-09-21).
@@ -135,6 +136,29 @@ const portraitStub = {
         `https://cdn.test/portrait/${id}/${trait}.png`,
 };
 
+/**
+ * The releases the patch filter lists — newest first, as the endpoint pages
+ * them. Stubbed at the SERVICE, so the filter's own wiring is what is tested.
+ */
+const RELEASES: PatchNote[] = [
+    {
+        tag: '2026.09.23+a1b2c3d',
+        title: 'September 23, 2026 — Patch notes on the wiki',
+        body: '',
+        publishedAt: '2026-09-23T12:00:00.000Z',
+        isPrerelease: false,
+    },
+    {
+        tag: '2026.09.04+37431dc',
+        title: 'September 4, 2026 — Calmer dialog openings',
+        body: '',
+        publishedAt: '2026-09-04T12:00:00.000Z',
+        isPrerelease: false,
+    },
+];
+
+const patchNotesStub = { listReleases: vi.fn(async () => RELEASES) };
+
 async function render(comments: ReturnType<typeof serviceStub>) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -144,6 +168,7 @@ async function render(comments: ReturnType<typeof serviceStub>) {
             { provide: TranslationService, useValue: transStub },
             { provide: DialogService, useValue: dialogStub },
             { provide: PortraitLoaderService, useValue: portraitStub },
+            { provide: PatchNotesService, useValue: patchNotesStub },
         ],
     });
     const fixture = TestBed.createComponent(WikiCommentsComponent);
@@ -371,7 +396,7 @@ describe('WikiCommentsComponent', () => {
             button(host, 'story.wiki.comments.loadMore').click();
             await flush(fixture);
 
-            expect(listComments).toHaveBeenLastCalledWith('cursor-2');
+            expect(listComments).toHaveBeenLastCalledWith('cursor-2', null);
             expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
                 'Riolu',
                 'Munchlax',
@@ -630,6 +655,149 @@ describe('WikiCommentsComponent', () => {
             );
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
                 lookup('story.wiki.comments.replyPosted'),
+            );
+        });
+    });
+
+    describe('comments by patch', () => {
+        function patchSelect(host: HTMLElement): HTMLSelectElement {
+            const select = host.querySelector<HTMLSelectElement>('select')!;
+            const label = host.querySelector(`label[for="${select.id}"]`)!;
+            expect(label.textContent!.trim()).toBe(lookup('story.wiki.comments.filter.label'));
+            return select;
+        }
+
+        function choose(select: HTMLSelectElement, value: string): void {
+            select.value = value;
+            select.dispatchEvent(new Event('change'));
+        }
+
+        it('lists "All" and every release in a labelled select', async () => {
+            const host = (await render(serviceStub())).nativeElement as HTMLElement;
+            const options = [...patchSelect(host).options];
+            expect(options.map(o => o.value)).toEqual(['', ...RELEASES.map(r => r.tag)]);
+            expect(options[0].textContent!.trim()).toBe(lookup('story.wiki.comments.filter.all'));
+            expect(options[0].selected).toBe(true);
+            expect(options[2].textContent).toContain('Calmer dialog openings');
+            expect(options[2].textContent).toContain('2026.09.04+37431dc');
+        });
+
+        it('reloads the thread with ?patch=<tag> when one is chosen, and pages within it', async () => {
+            const listComments = vi.fn(
+                async (cursor?: string | null, patch?: string | null): Promise<WikiCommentPage> =>
+                    patch
+                        ? page([comment({ authorName: 'From that patch' })], cursor ? null : 'p-2')
+                        : page([comment({ authorName: 'Anyone' })]),
+            );
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+            expect(listComments).toHaveBeenLastCalledWith(null, null);
+
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await flush(fixture);
+
+            expect(listComments).toHaveBeenLastCalledWith(null, '2026.09.04+37431dc');
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'From that patch',
+            ]);
+
+            button(host, 'story.wiki.comments.loadMore').click();
+            await flush(fixture);
+            expect(listComments).toHaveBeenLastCalledWith('p-2', '2026.09.04+37431dc');
+
+            choose(patchSelect(host), '');
+            await flush(fixture);
+            expect(listComments).toHaveBeenLastCalledWith(null, null);
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Anyone',
+            ]);
+        });
+
+        it('lets only the last choice land when an earlier read answers late', async () => {
+            let answerFirst!: (value: WikiCommentPage) => void;
+            const listComments = vi.fn(
+                (_cursor?: string | null, patch?: string | null): Promise<WikiCommentPage> =>
+                    patch === '2026.09.23+a1b2c3d'
+                        ? new Promise(done => (answerFirst = done))
+                        : Promise.resolve(
+                              page([comment({ authorName: patch ? 'Older patch' : 'All' })]),
+                          ),
+            );
+            const fixture = await render(serviceStub({ listComments }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            choose(patchSelect(host), '2026.09.23+a1b2c3d');
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await flush(fixture);
+            answerFirst(page([comment({ authorName: 'Stale' })]));
+            await flush(fixture);
+
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Older patch',
+            ]);
+        });
+
+        it('says the patch had no comments rather than that the wiki has none', async () => {
+            const fixture = await render(serviceStub());
+            const host = fixture.nativeElement as HTMLElement;
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await flush(fixture);
+            expect(host.textContent).toContain(lookup('story.wiki.comments.emptyPatch'));
+        });
+
+        it('wears the author’s game version as a chip on a root, and names it for a screen reader', async () => {
+            const withVersion = comment({
+                authorName: 'Versioned',
+                gameVersion: '2026.09.23+a1b2c3d',
+            });
+            const without = comment({ authorName: 'Older comment' });
+            const reply = comment({
+                authorName: 'Replier',
+                parentId: withVersion.id,
+                rootId: withVersion.id,
+                gameVersion: '2026.09.23+a1b2c3d',
+            });
+            const fixture = await render(
+                serviceStub({
+                    listComments: vi.fn(async () =>
+                        page([{ ...withVersion, replyCount: 1 }, without]),
+                    ),
+                    listReplies: vi.fn(async () => page([reply])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            button(host, 'story.wiki.comments.showReplies', { count: 1 }).click();
+            await flush(fixture);
+
+            const chips = host.querySelectorAll('.version-chip');
+            expect(chips).toHaveLength(1);
+            expect(chips[0].closest('article')!.querySelector('.author')!.textContent).toBe(
+                'Versioned',
+            );
+            expect(chips[0].textContent).toContain('v2026.09.23+a1b2c3d');
+            expect(chips[0].querySelector('.visually-hidden')!.textContent!.trim()).toBe(
+                lookup('story.wiki.comments.versionLabel'),
+            );
+        });
+
+        it('does not splice a new comment into an older patch’s list', async () => {
+            const posted = comment({ authorName: 'You', isMine: true });
+            const postComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({ ok: true, comment: posted }),
+            );
+            const fixture = await render(serviceStub({ signedIn: true, postComment }));
+            const host = fixture.nativeElement as HTMLElement;
+
+            choose(patchSelect(host), '2026.09.04+37431dc');
+            await flush(fixture);
+            type(host.querySelector<HTMLTextAreaElement>('#wiki-comment-body')!, 'Hello');
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.compose.post').click();
+            await flush(fixture);
+
+            expect(host.querySelectorAll('.author')).toHaveLength(0);
+            expect(host.querySelector('[role="status"]')!.textContent).toContain(
+                lookup('story.wiki.comments.postedElsewhere'),
             );
         });
     });

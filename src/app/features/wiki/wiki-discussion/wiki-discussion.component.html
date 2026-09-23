@@ -1,0 +1,32 @@
+<!--
+    Inside the wiki's main landmark, after the generated sections. The h2 is
+    visually hidden because the tabs ARE the visible header; it stays in the
+    outline so a screen reader's heading list still finds this part of the page.
+-->
+<section class="wiki-discussion" aria-labelledby="wiki-discussion-title" [attr.lang]="lang">
+    <h2 id="wiki-discussion-title" class="visually-hidden">
+        {{ t('story.wiki.discussion.title') }}
+    </h2>
+    <div ngTabs>
+        <div
+            ngTabList
+            class="tab-list"
+            aria-labelledby="wiki-discussion-title"
+            [selectedTab]="selected()"
+            (selectedTabChange)="onSelect($event)">
+            <button ngTab type="button" class="tab" id="comments" value="comments">
+                {{ t('story.wiki.comments.title') }}
+            </button>
+            <button ngTab type="button" class="tab" id="patch-notes" value="patch-notes">
+                {{ t('story.wiki.patchNotes.title') }}
+            </button>
+        </div>
+
+        <div ngTabPanel class="panel" id="wiki-panel-comments" value="comments">
+            <ng-template ngTabContent><app-wiki-comments /></ng-template>
+        </div>
+        <div ngTabPanel class="panel" id="wiki-panel-patch-notes" value="patch-notes">
+            <ng-template ngTabContent><app-wiki-patch-notes /></ng-template>
+        </div>
+    </div>
+</section>

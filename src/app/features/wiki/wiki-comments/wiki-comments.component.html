@@ -1,5 +1,8 @@
-<section class="wiki-comments" aria-labelledby="wiki-comments-title" [attr.lang]="lang">
-    <h2 id="wiki-comments-title" tabindex="-1">{{ t('story.wiki.comments.title') }}</h2>
+<!--
+    No heading and no landmark of its own: this is the Comments tab's panel,
+    and the tab is what names it (WikiDiscussionComponent).
+-->
+<div class="wiki-comments" [attr.lang]="lang">
     <p class="intro">{{ t('story.wiki.comments.intro') }}</p>
 
     @if (signedIn()) { @if (capReached()) {
@@ -43,6 +46,25 @@
     </p>
     }
 
+    <!--
+        A native select: it is announced as "Patch, combo box", every browser
+        and screen reader already knows how to drive it, and the choice is a
+        list reload rather than a change of context (WCAG 3.2.2).
+    -->
+    <p class="filter">
+        <label for="wiki-comment-patch">{{ t('story.wiki.comments.filter.label') }}</label>
+        <select id="wiki-comment-patch" (change)="onPatch($event)">
+            <option value="" [selected]="patch() === ''">
+                {{ t('story.wiki.comments.filter.all') }}
+            </option>
+            @for (release of releases(); track release.tag) {
+            <option [value]="release.tag" [selected]="patch() === release.tag">
+                {{ releaseLabel(release) }}
+            </option>
+            }
+        </select>
+    </p>
+
     <p class="notice" role="status">{{ notice() }}</p>
 
     @if (roots().length > 0) {
@@ -71,9 +93,11 @@
         </button>
     </p>
     } @else {
-    <p class="empty">{{ t('story.wiki.comments.empty') }}</p>
+    <p class="empty">
+        {{ t(patch() ? 'story.wiki.comments.emptyPatch' : 'story.wiki.comments.empty') }}
+    </p>
     }
-</section>
+</div>
 
 <!--
     One comment, whether it is a thread's root or an answer inside it. `rootId`
@@ -104,7 +128,12 @@
             <time [attr.datetime]="comment.createdAt" [attr.title]="absolute(comment.createdAt)">
                 {{ relative(comment.createdAt) }}
             </time>
-            @if (comment.editedAt) {
+            @if (!rootId && comment.gameVersion) {
+            <span class="version-chip">
+                <span class="visually-hidden">{{ t('story.wiki.comments.versionLabel') }}</span>
+                {{ versionLabel(comment.gameVersion) }}
+            </span>
+            } @if (comment.editedAt) {
             <span class="edited">{{ t('story.wiki.comments.editedFlag') }}</span>
             } @if (rootId && parentName(rootId, comment); as name) {
             <span class="in-reply-to">{{

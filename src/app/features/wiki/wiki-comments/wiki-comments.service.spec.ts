@@ -4,6 +4,7 @@ import { WIKI_COMMENT_ERRORS, WIKI_COMMENT_LIMITS } from '@singularity/pmd-contr
 import type { WikiComment } from '@singularity/pmd-contracts';
 import { WikiCommentsService } from './wiki-comments.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
 
 /**
  * The comment transport, against a stubbed `fetch`.
@@ -42,7 +43,14 @@ function answer(body: unknown, init: { status?: number; ok?: boolean } = {}): Re
     } as Response;
 }
 
-function build(token: string | null): {
+/**
+ * `version` is what `BuildVersionService` reads — `dev` unless a test says
+ * otherwise, which is what an unstamped local build reports.
+ */
+function build(
+    token: string | null,
+    version = 'dev',
+): {
     service: WikiCommentsService;
     fetch: ReturnType<typeof vi.fn>;
 } {
@@ -58,6 +66,7 @@ function build(token: string | null): {
                     getValidAccessToken: async () => token,
                 },
             },
+            { provide: BuildVersionService, useValue: { version: () => version } },
         ],
     });
     return { service: TestBed.inject(WikiCommentsService), fetch: fetchMock };
@@ -89,6 +98,20 @@ describe('WikiCommentsService', () => {
             const [url, init] = fetch.mock.calls[0];
             expect(url).toContain('cursor=cursor-2');
             expect(init.headers).toEqual({ Authorization: 'Bearer a-token' });
+        });
+
+        it('narrows the list to one patch with ?patch=<tag>, cursor and all', async () => {
+            const { service, fetch } = build(null);
+            fetch.mockResolvedValue(answer(emptyPage));
+
+            await service.listComments(null, '2026.09.04+37431dc');
+            await service.listComments('cursor-2', '2026.09.04+37431dc');
+
+            const first = new URL(fetch.mock.calls[0][0], 'http://x');
+            expect(first.searchParams.get('patch')).toBe('2026.09.04+37431dc');
+            const second = new URL(fetch.mock.calls[1][0], 'http://x');
+            expect(second.searchParams.get('patch')).toBe('2026.09.04+37431dc');
+            expect(second.searchParams.get('cursor')).toBe('cursor-2');
         });
 
         it('reads one thread by its root', async () => {
@@ -143,6 +166,33 @@ describe('WikiCommentsService', () => {
             expect(url).toBe('/api/pmd/wiki/comments');
             expect(init.method).toBe('POST');
             expect(JSON.parse(init.body)).toEqual({ body: 'thanks!', parentId: 'parent-id' });
+        });
+
+        it('sends the build it is running as gameVersion, on a comment and on a reply', async () => {
+            const { service, fetch } = build('a-token', '2026.09.23+abc1234');
+            fetch.mockResolvedValue(answer(comment));
+
+            await service.postComment('On this build.');
+            await service.postComment('And a reply.', 'parent-id');
+
+            expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+                body: 'On this build.',
+                gameVersion: '2026.09.23+abc1234',
+            });
+            expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
+                body: 'And a reply.',
+                parentId: 'parent-id',
+                gameVersion: '2026.09.23+abc1234',
+            });
+        });
+
+        it('omits gameVersion for a dev build, and for a stamp the contract would refuse', async () => {
+            for (const version of ['dev', 'not-a-version', '2026.09.23']) {
+                const { service, fetch } = build('a-token', version);
+                fetch.mockResolvedValue(answer(comment));
+                await service.postComment('Hello.');
+                expect(JSON.parse(fetch.mock.calls[0][1].body), version).toEqual({ body: 'Hello.' });
+            }
         });
 
         it('refuses to write at all without a token, rather than asking anonymously', async () => {
