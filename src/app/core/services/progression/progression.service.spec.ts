@@ -1,3 +1,4 @@
+import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { ProgressionService } from './progression.service';
 import { ProgressService } from '../progress/progress.service';
@@ -26,6 +27,11 @@ function configure(doc: PmdProgress, profile: { rankPoints: number; beats?: Reco
                 provide: DatabaseService,
                 useValue: {
                     getProgress: async () => ({ ...stored }),
+                    // Every write here goes through the service's own
+                    // writers, which publish what they wrote; the live
+                    // stream (a write from a restore or another tab) is
+                    // `progress-live.spec.ts`'s subject, not this one's.
+                    progressChanges: () => NEVER,
                     markDungeonCleared: async (index: number, dungeonId: string) => {
                         stored = {
                             ...stored,

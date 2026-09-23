@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
@@ -8,6 +9,11 @@ import { ItemGrantService } from '../../../../core/services/grant/item-grant.ser
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
+import { EmoteService } from '../../../../core/services/emote/emote.service';
+import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
+import { SWATCH_LIST } from '../../../config/swatch-registry';
+import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 
 /**
  * The Kecleon counter after the icon-grid migration (doc 29 §6c).
@@ -366,5 +372,130 @@ describe('KecleonShopDialogComponent', () => {
         // so a controller can walk back out of it.
         expect(el.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
         expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+    });
+});
+
+/**
+ * The Wares counter's swatch shelves (doc 22 §5.3), which are gated on the
+ * cleared set and nothing else — the owner's 2026-09-23 report was these
+ * shelves standing empty for dungeons they had cleared.
+ *
+ * `clearedIds` here is a WRITABLE signal, because that is the contract the
+ * real `ProgressService` now keeps: a cloud restore or a clear landing while
+ * the counter is open changes the signal, and the shelf has to follow it
+ * without the dialog being reopened.
+ */
+describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const cleared = signal<ReadonlySet<string>>(new Set());
+
+    beforeEach(async () => {
+        cleared.set(new Set());
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => ({ money: 900, rankPoints: 0 }),
+                        getLeader: async () => null,
+                        getBag: async () => [],
+                        getStorage: async () => [],
+                        getTownRecords: async () => ({}),
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: cleared.asReadonly() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+
+    async function render(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        for (let i = 0; i < 3; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function openShelf(el: HTMLElement, name: string): void {
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(
+            b => b.textContent!.trim() === name,
+        )!;
+        tab.click();
+        fixture.detectChanges();
+    }
+
+    const cellLabels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"] button')].map(
+            b => b.getAttribute('aria-label') ?? '',
+        );
+
+    const empty = (el: HTMLElement): string | null =>
+        el.querySelector('.cell.empty')?.textContent?.trim() ?? null;
+
+    const tinyWoodsWall = SWATCH_LIST.find(
+        s => s.dungeonId === 'tiny-woods' && s.section === 'wall',
+    )!;
+    /** What the shelf names that swatch's cell — its label leads with it. */
+    const tinyWoodsWallName = ITEM_CONFIGS[tinyWoodsWall.id]?.name ?? tinyWoodsWall.id;
+    const listsTinyWoodsWall = (el: HTMLElement): boolean =>
+        cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
+
+    it('lists the wallpaper of a cleared dungeon', async () => {
+        cleared.set(new Set(['tiny-woods']));
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBeNull();
+        expect(listsTinyWoodsWall(el)).toBe(true);
+    });
+
+    it('re-stocks the open shelf when a clear lands, with no reopen', async () => {
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
+
+        // What a cloud restore (or a clear in another tab) does to the signal.
+        cleared.set(new Set(['tiny-woods']));
+        fixture.detectChanges();
+
+        expect(empty(el)).toBeNull();
+        expect(listsTinyWoodsWall(el)).toBe(true);
+    });
+
+    it('says "clear a dungeon" only when nothing is cleared', async () => {
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
+        openShelf(el, 'Floor');
+        // The Floor shelf also carries the day's floor-decor roll; with
+        // nothing cleared it is only empty if that roll brought none.
+        const floor = empty(el);
+        if (floor !== null) expect(floor).toBe('story.shop.swatches.floor.none-cleared');
+    });
+
+    it('says the clears counted when none of them makes a swatch', async () => {
+        // A clear the registry no longer knows (a renamed dungeon in an old
+        // save) is a clear with no swatch: the shelf is empty, and saying
+        // "clear a dungeon" to someone who has would be the lie reported.
+        cleared.set(new Set(['a-dungeon-that-was-renamed']));
+        const el = await render();
+        openShelf(el, 'Wallpaper');
+        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-here');
     });
 });

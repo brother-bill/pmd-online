@@ -1,4 +1,5 @@
 import { Injectable, isDevMode, inject } from '@angular/core';
+import { from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection } from 'rxdb';
 import { createRxDatabase, addRxPlugin } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
@@ -750,6 +751,25 @@ export class DatabaseService {
         };
         await this.database!.pmdProgress.insert(fresh);
         return fresh;
+    }
+
+    /**
+     * The progress doc as it stands now and after every write to it, from
+     * ANY path — `markDungeonCleared` here, but also `SaveService.importBlob`
+     * (a cloud restore, silent or chosen), `resetSave`, and another tab.
+     * `ProgressService` publishes its signals from this, which is what keeps
+     * the cleared set from outliving the save it was read from.
+     *
+     * Emits null while the doc is absent — a restore wipes the collection
+     * before it inserts the blob's doc. Deliberately NOT `getProgress()`'s
+     * create-on-read: inserting into that gap would make the restore's own
+     * insert collide with ours.
+     */
+    progressChanges(): Observable<PmdProgress | null> {
+        return from(this.ready).pipe(
+            switchMap(() => this.database!.pmdProgress.findOne('main').$),
+            map(doc => (doc ? (doc.toJSON() as PmdProgress) : null)),
+        );
     }
 
     /** Record a first (or repeat) clear; unlocks the next dungeon in the chain. */
