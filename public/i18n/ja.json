@@ -3749,6 +3749,62 @@
                 "noRecords": "まだ記録がありません。シェフのテーブルで営業しよう！",
                 "ok": "ありがとう",
                 "close": "とじる"
+            },
+            "title": {
+                "name": "パッチールのカフェ",
+                "tagline": "10にちかん、ひとつのキッチン。おきゃくさんを えがおに!",
+                "menu": "カフェメニュー",
+                "continue": "つづきから — {{day}}にちめ",
+                "newRun": "あたらしく はじめる",
+                "firstShift": "パッチールを てつだう",
+                "together": "みんなで りょうり",
+                "records": "きろく",
+                "settings": "せってい",
+                "lookAround": "みてまわる",
+                "badCheckpoint": "セーブした きろくが よめなかったので、しまいました。あたらしく はじめよう!"
+            },
+            "daycard": {
+                "hint": "なにかキーを おすか タップで スタート。",
+                "go": "りょうり かいし!",
+                "request": "きょうの うらメニュー: {{dish}}",
+                "badge": "きょうの ルール: {{title}}",
+                "powerOut": "ていでん!",
+                "rushSoon": "ひとが あつまってきた…",
+                "rush": "ラッシュ!"
+            },
+            "pause": {
+                "title": "ポーズ",
+                "hint": "はなれている あいだ キッチンは とまっています。",
+                "resume": "つづける",
+                "settings": "せってい",
+                "restart": "このひを やりなおす",
+                "saveLeave": "セーブして でる",
+                "leave": "でる",
+                "no": "やめておく",
+                "restartTitle": "このひを やりなおす?",
+                "restartBody": "{{day}}にちめを さいしょから。おなじ おきゃくさんが おなじ じゅんばんで きます。",
+                "restartYes": "やりなおす",
+                "leaveTitle": "カフェを でる?",
+                "leaveSavedBody": "{{day}}にちめの はじめで セーブしてあります。つぎは タイトルから つづけられます。",
+                "leaveUnsavedBody": "まだ セーブが ないので、いま でると この ランは おわります。",
+                "leaveYes": "でる"
+            },
+            "records": {
+                "station": "きろくボード",
+                "title": "カフェの きろく",
+                "level": "カフェレベル {{level}} — ほし {{stars}}こ",
+                "next": "つぎの レベルまで あと ほし {{stars}}こ",
+                "bestRunHeading": "ベストラン",
+                "bestRun": "{{of}}にち中 {{days}}にち、うりあげ {{takings}}",
+                "noRun": "まだ ランが ありません。タイトルから はじめよう。",
+                "runsCompleted": "クリアした ラン: {{runs}}",
+                "bestDayHeading": "レイアウトごとの ベストデー",
+                "stars": "ほし 3こ中 {{stars}}こ",
+                "takings": "うりあげ {{takings}}",
+                "notYet": "まだ ここで りょうりしていません",
+                "trophies": "たっせい",
+                "noTrophies": "まだ たっせいは ありません。",
+                "close": "とじる"
             }
         }
     },

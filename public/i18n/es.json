@@ -3749,6 +3749,62 @@
                 "noRecords": "Aún no hay récords: ¡cocina un servicio en la mesa del chef!",
                 "ok": "Gracias",
                 "close": "Cerrar"
+            },
+            "title": {
+                "name": "Café de Spinda",
+                "tagline": "Diez días. Una cocina. Que los clientes salgan contentos.",
+                "menu": "Menú del café",
+                "continue": "Continuar: día {{day}}",
+                "newRun": "Nueva partida",
+                "firstShift": "Echar una mano a Spinda",
+                "together": "Cocinar en grupo",
+                "records": "Récords",
+                "settings": "Ajustes",
+                "lookAround": "Echar un vistazo",
+                "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!"
+            },
+            "daycard": {
+                "hint": "Pulsa cualquier tecla o toca para empezar.",
+                "go": "¡A cocinar!",
+                "request": "Fuera de carta hoy: {{dish}}.",
+                "badge": "Regla de hoy: {{title}}",
+                "powerOut": "¡Apagón!",
+                "rushSoon": "Se está formando una multitud…",
+                "rush": "¡Hora punta!"
+            },
+            "pause": {
+                "title": "En pausa",
+                "hint": "La cocina espera mientras no estás.",
+                "resume": "Continuar",
+                "settings": "Ajustes",
+                "restart": "Reiniciar el día",
+                "saveLeave": "Guardar y salir",
+                "leave": "Salir",
+                "no": "Ahora no",
+                "restartTitle": "¿Reiniciar el día?",
+                "restartBody": "El día {{day}} vuelve a empezar desde el principio, con los mismos clientes en el mismo orden.",
+                "restartYes": "Reiniciar",
+                "leaveTitle": "¿Salir del café?",
+                "leaveSavedBody": "Tu partida queda guardada al inicio del día {{day}}. Continúala desde la portada la próxima vez.",
+                "leaveUnsavedBody": "Aún no se ha guardado nada, así que salir ahora termina esta partida.",
+                "leaveYes": "Salir"
+            },
+            "records": {
+                "station": "Tablón de récords",
+                "title": "Récords del café",
+                "level": "Nivel del café {{level}}: {{stars}} estrellas ganadas.",
+                "next": "Faltan {{stars}} estrellas para el siguiente nivel.",
+                "bestRunHeading": "Mejor partida",
+                "bestRun": "{{days}} de {{of}} días, {{takings}} de caja.",
+                "noRun": "Aún no hay partidas: empieza una desde la portada.",
+                "runsCompleted": "Partidas completadas: {{runs}}",
+                "bestDayHeading": "Mejor día en cada local",
+                "stars": "{{stars}} de 3 estrellas",
+                "takings": "{{takings}} de caja",
+                "notYet": "Aún no has cocinado aquí",
+                "trophies": "Hitos",
+                "noTrophies": "Aún no hay hitos.",
+                "close": "Cerrar"
             }
         }
     },
