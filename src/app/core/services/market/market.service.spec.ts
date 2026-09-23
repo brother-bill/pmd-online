@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { MarketService } from './market.service';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
+import { MarketService, parseRefusal, refusalLine } from './market.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { MARKET } from '../../../shared/config/balance.config';
 
@@ -17,6 +20,10 @@ import { MARKET } from '../../../shared/config/balance.config';
  *    one, and nothing here counts rows or asks for an offset.
  * 4. Requests carry contract-shaped server-side ids, never save contents, and
  *    a body the contract rejects is never sent at all.
+ * 5. Every write carries an `Idempotency-Key` naming one logical attempt, and
+ *    a refusal (4xx) is reported as the server's code, not as the courier
+ *    being delayed (prod, 2026-09-23: every write was `400
+ *    idempotency-required` and the player was told "did not go through").
  */
 
 const listing = {
@@ -65,6 +72,14 @@ function jsonResponse(body: unknown, ok = true): Response {
         json: async () => body,
     } as unknown as Response;
 }
+
+function errorResponse(status: number, body: unknown): Response {
+    return { ok: false, status, json: async () => body } as unknown as Response;
+}
+
+// A real RFC 4122 v4 id: the contract's `uuid()` refuses the all-digits placeholder.
+const POKEMON_ID = '11111111-2222-4333-8444-555555555555';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 describe('MarketService (doc 24 §5)', () => {
     let market: MarketService;
@@ -308,7 +323,8 @@ describe('MarketService (doc 24 §5)', () => {
 
         it('reports a refused withdrawal as null instead of throwing', async () => {
             fetchMock.mockResolvedValue(jsonResponse({ nope: true }));
-            expect(await market.withdrawPokemon('11111111-2222-3333-4444-555555555555')).toBeNull();
+            expect(await market.withdrawPokemon(POKEMON_ID)).toBeNull();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
         it('answers an import trade with the vault the server now holds', async () => {
@@ -317,6 +333,172 @@ describe('MarketService (doc 24 §5)', () => {
             expect(vault?.wallet).toBe(250);
             const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
             expect(body).toEqual({ itemId: 'reviver_seed', qty: 1 });
+        });
+    });
+
+    describe('idempotency keys (doc 24 §5.1)', () => {
+        function keyOf(call: number): string | undefined {
+            const init = fetchMock.mock.calls[call][1] as RequestInit;
+            return (init.headers as Record<string, string>)['Idempotency-Key'];
+        }
+
+        /** Every write the client can make, each with a body the contract accepts. */
+        const writes: [string, (m: MarketService) => Promise<unknown>][] = [
+            ['buy', m => m.buy(41)],
+            ['list', m => m.list({ kind: 'item', itemId: 'reviver_seed', qty: 1, priceEach: 100 })],
+            ['cancelListing', m => m.cancelListing(41)],
+            ['withdrawItem', m => m.withdrawItem('reviver_seed', 1)],
+            ['withdrawPokemon', m => m.withdrawPokemon(POKEMON_ID)],
+            ['withdrawPoke', m => m.withdrawPoke(100)],
+            ['buyImport', m => m.buyImport('reviver_seed', 1)],
+            ['sellImport', m => m.sellImport('reviver_seed', 1)],
+            [
+                'compose',
+                m =>
+                    m.compose({
+                        toUserId: 9,
+                        offer: { items: [], pokemonIds: [], poke: 10 },
+                        ask: { items: [], pokemonIds: [], poke: 0 },
+                    }),
+            ],
+            ['acceptParcel', m => m.acceptParcel(3)],
+            ['declineParcel', m => m.declineParcel(3)],
+            ['cancelParcel', m => m.cancelParcel(3)],
+        ];
+
+        it.each(writes)('%s sends a UUID Idempotency-Key', async (_name, write) => {
+            fetchMock.mockResolvedValue(jsonResponse({}));
+            await write(market);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(keyOf(0)).toMatch(UUID);
+        });
+
+        it('reuses the key when the same attempt is retried after the courier failed', async () => {
+            fetchMock.mockRejectedValueOnce(new Error('offline'));
+            fetchMock.mockResolvedValueOnce(errorResponse(503, { statusCode: 503 }));
+            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            expect(await market.withdrawPoke(100)).toBeNull();
+            expect(await market.withdrawPoke(100)).toBeNull();
+            expect(await market.withdrawPoke(100)).not.toBeNull();
+            // Three sends, one attempt: whatever the server did with the first
+            // two, the third is answered as their replay, never a second draw.
+            expect(new Set([keyOf(0), keyOf(1), keyOf(2)]).size).toBe(1);
+        });
+
+        it('mints a new key for a new attempt once the server has answered', async () => {
+            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            fetchMock.mockResolvedValueOnce(
+                errorResponse(400, { statusCode: 400, message: 'insufficient-wallet' }),
+            );
+            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            await market.withdrawPoke(100);
+            await market.withdrawPoke(100);
+            await market.withdrawPoke(100);
+            expect(new Set([keyOf(0), keyOf(1), keyOf(2)]).size).toBe(3);
+        });
+
+        it('never shares a key between two different writes', async () => {
+            fetchMock.mockRejectedValue(new Error('offline'));
+            await market.withdrawPoke(100);
+            await market.withdrawPoke(200);
+            await market.withdrawItem('reviver_seed', 1);
+            expect(new Set([keyOf(0), keyOf(1), keyOf(2)]).size).toBe(3);
+        });
+    });
+
+    describe('refusals', () => {
+        it('a 400 with a known code is a refusal, not a delayed courier', async () => {
+            fetchMock.mockResolvedValue(
+                errorResponse(400, { statusCode: 400, message: 'idempotency-required' }),
+            );
+            expect(await market.withdrawPoke(100)).toBeNull();
+            expect(market.refusal()).toEqual({
+                status: 400,
+                code: 'idempotency-required',
+                raw: 'idempotency-required',
+            });
+            expect(market.degraded()).toBe(false);
+        });
+
+        it('reads an object-shaped body too (`{ code }`)', async () => {
+            fetchMock.mockResolvedValue(
+                errorResponse(409, { statusCode: 409, code: 'stall-full', message: 'Conflict' }),
+            );
+            await market.list({ kind: 'item', itemId: 'reviver_seed', qty: 1, priceEach: 100 });
+            expect(market.refusal()?.code).toBe('stall-full');
+            expect(market.degraded()).toBe(false);
+        });
+
+        it('a 503 is the courier being delayed', async () => {
+            fetchMock.mockResolvedValue(errorResponse(503, { statusCode: 503, message: 'Unavailable' }));
+            expect(await market.buy(41)).toBeNull();
+            expect(market.degraded()).toBe(true);
+            expect(market.refusal()).toBeNull();
+        });
+
+        it('a 503 that names its reason still says it', async () => {
+            fetchMock.mockResolvedValue(
+                errorResponse(503, { statusCode: 503, message: 'market-paused' }),
+            );
+            await market.buy(41);
+            expect(market.degraded()).toBe(true);
+            expect(market.refusal()?.code).toBe('market-paused');
+        });
+
+        it('a network failure is degraded with no refusal to quote', async () => {
+            fetchMock.mockRejectedValue(new Error('offline'));
+            await market.withdrawPoke(100);
+            expect(market.degraded()).toBe(true);
+            expect(market.refusal()).toBeNull();
+        });
+
+        it('forgets the last refusal when the next write starts', async () => {
+            fetchMock.mockResolvedValueOnce(
+                errorResponse(400, { statusCode: 400, message: 'insufficient-wallet' }),
+            );
+            fetchMock.mockResolvedValueOnce(jsonResponse(withdrawal));
+            await market.withdrawPoke(100);
+            expect(market.refusal()).not.toBeNull();
+            await market.withdrawPoke(100);
+            expect(market.refusal()).toBeNull();
+        });
+
+        it('names a throttler 429 even though its body carries no code of ours', () => {
+            const refusal = parseRefusal(429, {
+                statusCode: 429,
+                message: 'ThrottlerException: Too Many Requests',
+            });
+            expect(refusal.code).toBe('rate-limited');
+        });
+
+        it('keys a known code to its own line, and an unknown one to the generic line', () => {
+            expect(refusalLine(parseRefusal(400, { message: 'vault-full' }), false)).toEqual({
+                key: 'story.market.refusal.vault-full',
+            });
+            const unknown = parseRefusal(409, { message: 'vault-row-missing' });
+            expect(refusalLine(unknown, false)).toEqual({ key: 'story.market.refusal.unknown' });
+            // The dev build quotes what the server said.
+            expect(refusalLine(unknown, true)).toEqual({
+                key: 'story.market.refusal.unknownDev',
+                params: { code: 'vault-row-missing' },
+            });
+            expect(refusalLine(parseRefusal(400, null), true).params).toEqual({ code: 'HTTP 400' });
+        });
+
+        it('has a line for every contract code in every language pack', () => {
+            for (const lang of ['en', 'es', 'ja']) {
+                const file = [`public/i18n/${lang}.json`, `apps/pmd-online/public/i18n/${lang}.json`]
+                    .map(p => join(process.cwd(), p))
+                    .find(existsSync)!;
+                const pack = JSON.parse(readFileSync(file, 'utf-8')) as {
+                    story: { market: { refusal: Record<string, string> } };
+                };
+                const lines = pack.story.market.refusal;
+                for (const code of [...MARKET_ERROR_CODES, 'unknown', 'unknownDev']) {
+                    expect(lines[code], `${lang}: story.market.refusal.${code}`).toBeTruthy();
+                }
+                expect(lines['unknownDev']).toContain('{{code}}');
+            }
         });
     });
 });

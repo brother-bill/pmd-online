@@ -4,6 +4,7 @@ import {
     DestroyRef,
     computed,
     inject,
+    isDevMode,
     signal,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -28,7 +29,7 @@ import type {
 import { MARKET } from '../../../config/balance.config';
 import { getItemDef, ITEM_REGISTRY } from '../../../config/item-registry';
 import { rankForRp } from '../../../lib/dungeon/progression';
-import { MarketService } from '../../../../core/services/market/market.service';
+import { MarketService, refusalLine } from '../../../../core/services/market/market.service';
 import type {
     MarketKind,
     MarketSort,
@@ -118,8 +119,9 @@ function resolveItemId(text: string): string {
 /**
  * Pelipper's Trade Post (design doc 24 §5–§8).
  *
- * Five counters behind one tab strip: browse the Market, run My Stall, empty
- * the Vault, deal with Kecleon Imports, and send/receive Parcels. Every good
+ * Five counters behind one tab strip: browse the Market, list goods and run
+ * your stall under Sell, empty the Vault, deal with Kecleon Imports, and
+ * send/receive Parcels. Every good
  * on every tab is a SERVER-side Vault good — the List and Compose pickers
  * read `market.vault()` and nothing else, so a bag stack or a roster member
  * is not merely disallowed here, it is unreachable. The only traffic in the
@@ -292,7 +294,7 @@ function resolveItemId(text: string): string {
                         [appPmdCursorList]="myListings()"
                         pageSize="auto"
                         #stallList="appPmdCursorList"
-                        [ariaLabel]="t('story.market.tabs.stall')">
+                        [ariaLabel]="t('story.market.list.listings')">
                         @for (slot of stallList.window(); track slot.item.id) {
                         @let listing = slot.item;
                         <li class="row" [appPmdCursorRow]="slot">
@@ -356,7 +358,10 @@ function resolveItemId(text: string): string {
                             </button>
                         </li>
                         } @empty {
-                        <li class="row empty-row">{{ t('story.market.empty.vault') }}</li>
+                        <!-- Says WHY, not just "empty": the Sell tab is where a
+                             player looks to list what they carry, and the answer
+                             is that only vault goods trade (doc 24 §4). -->
+                        <li class="row empty-row">{{ t('story.market.empty.listable') }}</li>
                         }
                     </ul>
                     <app-pmd-cursor-rail [list]="stallPicks" />
@@ -1429,6 +1434,19 @@ export class TradePostDialogComponent {
 
     // ─── actions ───
 
+    /**
+     * A failed write's line: what the Post actually said when it refused (the
+     * code, keyed under `story.market.refusal.*`), else this counter's own
+     * "did not go through" — which is then the truth, because nothing came
+     * back to quote.
+     */
+    private failLine(fallbackKey: string): string {
+        const refusal = this.market.refusal();
+        if (!refusal) return this.t(fallbackKey);
+        const line = refusalLine(refusal, isDevMode());
+        return this.t(line.key, line.params);
+    }
+
     protected async buy(listing: Listing): Promise<void> {
         const confirmed = await this.dialogService.confirm({
             title: this.t('story.market.buy.confirm.title'),
@@ -1442,7 +1460,7 @@ export class TradePostDialogComponent {
         if (!confirmed) return;
         const bought = await this.market.buy(listing.id);
         if (!bought) {
-            this.notice.set(this.t('story.market.buy.fail'));
+            this.notice.set(this.failLine('story.market.buy.fail'));
             await this.reload(true);
             return;
         }
@@ -1478,7 +1496,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             listed
                 ? this.t('story.market.list.ok', { good: this.pickLabel(row), price: priceEach })
-                : this.t('story.market.list.fail'),
+                : this.failLine('story.market.list.fail'),
         );
         this.listRowKey.set(null);
         await this.reload(true);
@@ -1499,7 +1517,7 @@ export class TradePostDialogComponent {
         if (!confirmed) return;
         const cancelled = await this.market.cancelListing(listing.id);
         this.notice.set(
-            cancelled ? this.t('story.market.cancel.ok') : this.t('story.market.cancel.fail'),
+            cancelled ? this.t('story.market.cancel.ok') : this.failLine('story.market.cancel.fail'),
         );
         await this.reload(true);
     }
@@ -1539,7 +1557,7 @@ export class TradePostDialogComponent {
 
     private async applyWithdrawal(withdrawal: Withdrawal | null, good: string): Promise<void> {
         if (!withdrawal) {
-            this.notice.set(this.t('story.market.withdraw.fail'));
+            this.notice.set(this.failLine('story.market.withdraw.fail'));
             await this.reload(true);
             return;
         }
@@ -1587,7 +1605,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             vault
                 ? this.t('story.market.imports.buy.ok', { good: this.itemName(offer.itemId) })
-                : this.t('story.market.imports.fail'),
+                : this.failLine('story.market.imports.fail'),
         );
         await this.reload(true);
     }
@@ -1609,7 +1627,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             vault
                 ? this.t('story.market.imports.sell.ok', { good: this.pickLabel(row) })
-                : this.t('story.market.imports.fail'),
+                : this.failLine('story.market.imports.fail'),
         );
         await this.reload(true);
     }
@@ -1649,7 +1667,7 @@ export class TradePostDialogComponent {
             ask: { items: [], pokemonIds: [], poke: 0 },
         });
         this.notice.set(
-            sent ? this.t('story.market.parcels.ok') : this.t('story.market.parcels.fail'),
+            sent ? this.t('story.market.parcels.ok') : this.failLine('story.market.parcels.fail'),
         );
         this.parcelRowKey.set(null);
         await this.reload(true);
@@ -1660,7 +1678,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             accepted
                 ? this.t('story.market.parcels.accepted')
-                : this.t('story.market.parcels.fail'),
+                : this.failLine('story.market.parcels.fail'),
         );
         await this.reload(true);
     }
@@ -1670,7 +1688,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             declined
                 ? this.t('story.market.parcels.declined')
-                : this.t('story.market.parcels.fail'),
+                : this.failLine('story.market.parcels.fail'),
         );
         await this.reload(true);
     }
@@ -1680,7 +1698,7 @@ export class TradePostDialogComponent {
         this.notice.set(
             cancelled
                 ? this.t('story.market.parcels.cancelled')
-                : this.t('story.market.parcels.fail'),
+                : this.failLine('story.market.parcels.fail'),
         );
         await this.reload(true);
     }

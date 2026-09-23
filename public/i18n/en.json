@@ -1727,7 +1727,7 @@
             },
             "tabs": {
                 "market": "Market",
-                "stall": "My Stall",
+                "stall": "Sell",
                 "vault": "Vault",
                 "imports": "Imports",
                 "parcels": "Parcels"
@@ -1768,7 +1768,8 @@
                 "market": "No listings at the Post right now.",
                 "stall": "Your stall is empty.",
                 "vault": "Your vault is empty — nothing here to trade.",
-                "parcels": "No parcels waiting."
+                "parcels": "No parcels waiting.",
+                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids."
             },
             "page": {
                 "prev": "Previous",
@@ -1800,7 +1801,8 @@
                 "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
                 "qty": {
                     "label": "How many"
-                }
+                },
+                "listings": "Your listings"
             },
             "cancel": {
                 "action": "Take down the listing for {{good}}",
@@ -1892,6 +1894,29 @@
             },
             "seller": {
                 "anonymous": "A quiet trader"
+            },
+            "refusal": {
+                "listing-gone": "That listing is gone — someone got there first, or it was taken down. Nothing changed hands.",
+                "own-listing": "Pelipper frowns. \"That's your own team. You can't trade with yourself.\"",
+                "insufficient-wallet": "Not enough Poké in your vault wallet for that. Nothing changed hands.",
+                "not-in-vault": "That isn't in your vault any more. Nothing moved.",
+                "cap-reached": "You've reached the Post's limit for that — for today, or for what the vault can hold. Nothing moved.",
+                "price-out-of-bounds": "That price is outside what the Post allows for this good. Nothing was listed.",
+                "not-eligible": "The Post doesn't trade that good. Nothing moved.",
+                "stall-full": "Your stall is full. Take a listing down to make room.",
+                "frozen": "Your account is under review. You can withdraw what is yours, but no trading until it is settled.",
+                "offline": "The Post isn't taking trades right now. Nothing changed hands.",
+                "bad-cursor": "That page of listings has gone stale. Go back to the first page.",
+                "idempotency-mismatch": "Pelipper already has a different form on file for that request. Try again.",
+                "idempotency-required": "Pelipper needs a stamped form for that, and this version of the game didn't send one. Reload the game and try again. Nothing moved.",
+                "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
+                "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
+                "out-of-stock": "The brothers are out of that for today.",
+                "vault-full": "Your vault is full. Withdraw something to make room.",
+                "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
+                "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
+                "unknown": "The Post refused that. Nothing changed hands.",
+                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
             }
         },
         "dojo": {
