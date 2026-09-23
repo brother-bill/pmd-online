@@ -81,7 +81,14 @@ export interface SceneRegistryEntry {
  *
  * Doc 19 §8 anticipated the districts; doc 32 §4 adds them.
  */
-export type PresenceLocation = 'hub' | 'dungeon' | 'plot' | 'north' | 'south' | 'club';
+export type PresenceLocation =
+    | 'hub'
+    | 'dungeon'
+    | 'plot'
+    | 'north'
+    | 'south'
+    | 'club'
+    | 'restaurant';
 
 export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     { key: Scenes.Boot, world: false },
@@ -161,6 +168,20 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.club',
         // Enter is one of the club's three "use it" keys (club.scene.ts).
         claimsEnter: true,
+        hubMenu: true,
+    },
+    /**
+     * Spinda's Café (doc 45 §4.1). A world scene for the Stadium's reasons:
+     * a peer who walks in says `location: 'restaurant'`, which takes their
+     * body off the Guild Grounds and puts it in the dining room, and the
+     * Grounds' facade reads the same tag to light its chimney. Enter is left
+     * to chat — the kitchen's interact is E / A, never Enter.
+     */
+    {
+        key: Scenes.Restaurant,
+        world: true,
+        presence: 'restaurant',
+        locationKey: 'story.party.location.restaurant',
         hubMenu: true,
     },
 ];
