@@ -1,10 +1,16 @@
 import type { ApplicationConfig } from '@angular/core';
-import { provideCheckNoChangesConfig, provideZonelessChangeDetection } from '@angular/core';
+import {
+    inject,
+    provideAppInitializer,
+    provideCheckNoChangesConfig,
+    provideZonelessChangeDetection,
+} from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { provideHttpClient } from '@angular/common/http';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
+import { BuildVersionService } from './core/services/build-version/build-version.service';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -17,5 +23,12 @@ export const appConfig: ApplicationConfig = {
         provideHttpClient(),
         provideTranslation('en'),
         providePmdSoundFx(),
+        // Fired, not awaited: the promise is deliberately NOT returned, so
+        // bootstrap (and the loading screen behind it) never waits on the
+        // build stamp. It reads 'dev' until the file lands, or forever if it
+        // does not.
+        provideAppInitializer(() => {
+            void inject(BuildVersionService).load();
+        }),
     ],
 };
