@@ -104,6 +104,7 @@ import {
     ownsRunMission,
     runMissionsFromShared,
 } from '../../../shared/lib/missions/run-missions';
+import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -4005,23 +4006,18 @@ export class DungeonScene extends BaseScene {
                 }
             }
             // find-item missions complete on ANY exit except a collapse (doc
-            // 05 §1) — awaited so the credits below see the final statuses
+            // 05 §1) — awaited so the credits below see the final statuses.
+            // The read queues behind every pickup's `found` write, and only
+            // a job whose OWN flag is set completes: one pickup satisfied one
+            // job (`missionForPickup`), so it completes one job here too.
             if (endReason !== 'defeat') {
-                await Promise.all(
-                    this.activeMissions
-                        .filter(
-                            ({ doc, mission }) =>
-                                mission.type === 'find-item' && doc?.status === 'accepted',
-                        )
-                        .map(async ({ mission }) => {
-                            const fresh = (await this.saveService.getMissions()).find(
-                                m => m.id === mission.id,
-                            );
-                            if (fresh?.progress['found']) {
-                                await this.saveService.setMissionStatus(mission.id, 'completed');
-                            }
-                        }),
-                );
+                const fresh = await this.saveService.getMissions();
+                for (const { doc, mission } of this.activeMissions) {
+                    if (mission.type !== 'find-item' || doc?.status !== 'accepted') continue;
+                    if (fresh.find(m => m.id === mission.id)?.progress['found']) {
+                        await this.saveService.setMissionStatus(mission.id, 'completed');
+                    }
+                }
             }
             // Mission credits: whatever this run's carried missions finished
             const carriedIds = new Set(
@@ -4181,9 +4177,11 @@ export class DungeonScene extends BaseScene {
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
             this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-defeated');
+            // Not awaited (a bus handler), but not fire-and-forget either:
+            // the write rides SaveService's mission queue, so a claim at the
+            // board is ordered after it and a late one cannot undo a claim.
             if (this.ownsMission(missionId)) {
-                void this.saveService.updateMissionProgress(missionId, { defeated: true });
-                void this.saveService.setMissionStatus(missionId, 'completed');
+                void this.saveService.completeMission(missionId, { defeated: true });
             }
             this.markMissionObjectiveDone(missionId);
         });
@@ -4196,8 +4194,7 @@ export class DungeonScene extends BaseScene {
             this.missionClientSprites.delete(data.missionId);
             if (this.ownsMission(data.missionId)) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
-                void this.saveService.updateMissionProgress(data.missionId, { reached: true });
-                void this.saveService.setMissionStatus(data.missionId, 'completed');
+                void this.saveService.completeMission(data.missionId, { reached: true });
             } else {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
             }
@@ -4314,13 +4311,21 @@ export class DungeonScene extends BaseScene {
             if (this.session.isActive()) {
                 this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey, data.count);
             }
-            for (const { doc, mission } of this.activeMissions) {
-                if (mission.type === 'find-item' && mission.target === data.itemKey) {
-                    this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
-                    if (doc) {
-                        void this.saveService.updateMissionProgress(mission.id, { found: true });
-                    }
-                }
+            // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
+            // of ours still wanting this item. It used to mark every
+            // same-item job in the dungeon found, so two Mt. Thunder jobs
+            // were both paid for one item. The scene's copy of the doc is
+            // updated at once, so a second pickup this turn picks the next.
+            const satisfied = missionForPickup(this.activeMissions, data.itemKey);
+            if (satisfied) {
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
+                satisfied.doc = {
+                    ...satisfied.doc,
+                    progress: { ...satisfied.doc.progress, found: true },
+                };
+                void this.saveService.updateMissionProgress(satisfied.mission.id, {
+                    found: true,
+                });
             }
         });
 
@@ -7074,8 +7079,7 @@ export class DungeonScene extends BaseScene {
                         name: mission.client,
                     });
                     this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
-                    void this.saveService.updateMissionProgress(mission.id, { escorted: true });
-                    void this.saveService.setMissionStatus(mission.id, 'completed');
+                    void this.saveService.completeMission(mission.id, { escorted: true });
                     this.markMissionObjectiveDone(mission.id);
                     this.allyCarry.delete(escortId);
                 }

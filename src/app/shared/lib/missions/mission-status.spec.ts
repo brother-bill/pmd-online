@@ -1,0 +1,132 @@
+import type { Mission } from '@singularity/pmd-contracts';
+import {
+    canTransitionMission,
+    missionBoardView,
+    missionForPickup,
+    normaliseMissionDocs,
+} from './mission-status';
+
+/**
+ * The ledger rules behind the owner's 2026-09-23 report: two Mt. Thunder
+ * jobs, one finished, both paid, and the second left reading "Accepted".
+ */
+
+function mission(over: Partial<Mission> & Pick<Mission, 'id'>): Mission {
+    return {
+        kind: 'daily',
+        type: 'find-item',
+        dungeonId: 'mt-thunder',
+        targetFloor: 3,
+        client: 'Pichu',
+        target: 'oran_berry',
+        difficulty: 2,
+        reward: { money: 200, rp: 20 },
+        ...over,
+    };
+}
+
+interface Doc {
+    id: string;
+    status: string;
+    progress: Record<string, boolean>;
+    acceptedAt: string;
+}
+
+function doc(id: string, over: Partial<Doc> = {}): Doc {
+    return { id, status: 'accepted', progress: {}, acceptedAt: '2026-09-23T08:00:00.000Z', ...over };
+}
+
+describe('missionForPickup — one pickup, one job', () => {
+    it('satisfies only the OLDEST of two same-dungeon, same-item jobs', () => {
+        const entries = [
+            { doc: doc('daily-b', { acceptedAt: '2026-09-23T09:00:00.000Z' }), mission: mission({ id: 'daily-b' }) },
+            { doc: doc('daily-a', { acceptedAt: '2026-09-23T08:00:00.000Z' }), mission: mission({ id: 'daily-a' }) },
+        ];
+
+        expect(missionForPickup(entries, 'oran_berry')?.mission.id).toBe('daily-a');
+    });
+
+    it('lets a second identical item satisfy the next job, and a third nothing', () => {
+        const entries = [
+            { doc: doc('daily-a'), mission: mission({ id: 'daily-a' }) },
+            { doc: doc('daily-b'), mission: mission({ id: 'daily-b' }) },
+        ];
+        // The scene writes `found` onto its own copy of the doc, exactly so.
+        const pick = () => {
+            const hit = missionForPickup(entries, 'oran_berry');
+            if (hit) hit.doc = { ...hit.doc, progress: { ...hit.doc.progress, found: true } };
+            return hit?.mission.id ?? null;
+        };
+
+        // Same accept instant: the id breaks the tie, so every client agrees.
+        expect(pick()).toBe('daily-a');
+        expect(pick()).toBe('daily-b');
+        expect(pick()).toBeNull();
+    });
+
+    it('never picks a teammate’s job, a finished job or another item’s job', () => {
+        const entries = [
+            { doc: null, mission: mission({ id: 'theirs' }) },
+            { doc: doc('done', { status: 'completed' }), mission: mission({ id: 'done' }) },
+            { doc: doc('claimed', { status: 'claimed' }), mission: mission({ id: 'claimed' }) },
+            { doc: doc('other'), mission: mission({ id: 'other', target: 'apple' }) },
+            { doc: doc('outlaw'), mission: mission({ id: 'outlaw', type: 'defeat-outlaw' }) },
+        ];
+
+        expect(missionForPickup(entries, 'oran_berry')).toBeNull();
+    });
+});
+
+describe('canTransitionMission — the status state machine', () => {
+    it('allows only open → accepted → completed → claimed', () => {
+        expect(canTransitionMission('open', 'accepted')).toBe(true);
+        expect(canTransitionMission('accepted', 'completed')).toBe(true);
+        expect(canTransitionMission('completed', 'claimed')).toBe(true);
+    });
+
+    it('refuses everything else: claimed is terminal, nothing skips or goes back', () => {
+        expect(canTransitionMission('claimed', 'completed')).toBe(false);
+        expect(canTransitionMission('claimed', 'accepted')).toBe(false);
+        expect(canTransitionMission('completed', 'accepted')).toBe(false);
+        expect(canTransitionMission('accepted', 'claimed')).toBe(false);
+        expect(canTransitionMission('open', 'completed')).toBe(false);
+        expect(canTransitionMission('garbage', 'completed')).toBe(false);
+    });
+});
+
+describe('missionBoardView — the board reads status and nothing else', () => {
+    it('heals the owner’s shape: a claimed job is neither on the Accepted tab nor "Accepted"', () => {
+        // The save as the owner left it: both Mt. Thunder jobs claimed (one
+        // of them paid by the old fan-out), plus a job still in progress.
+        const docs = [
+            doc('daily-2026-09-23-1', { status: 'claimed' }),
+            doc('daily-2026-09-23-2', { status: 'claimed' }),
+            doc('daily-2026-09-23-5'),
+            doc('daily-2026-09-23-6', { status: 'completed' }),
+        ];
+
+        const view = missionBoardView(docs);
+
+        expect(view.active.map(d => d.id)).toEqual(['daily-2026-09-23-5', 'daily-2026-09-23-6']);
+        expect([...view.taken]).toEqual(['daily-2026-09-23-5', 'daily-2026-09-23-6']);
+        expect([...view.claimed]).toEqual(['daily-2026-09-23-1', 'daily-2026-09-23-2']);
+    });
+});
+
+describe('normaliseMissionDocs — load-time repair', () => {
+    it('has nothing to repair in a healthy save, the owner’s included', () => {
+        expect(
+            normaliseMissionDocs([
+                doc('a', { status: 'claimed' }),
+                doc('b', { status: 'completed' }),
+                doc('c'),
+            ]),
+        ).toEqual([]);
+    });
+
+    it('returns an unknown status to accepted, which pays nothing', () => {
+        expect(normaliseMissionDocs([doc('a', { status: 'done' })])).toEqual([
+            { id: 'a', from: 'done', to: 'accepted', reason: 'unknown status' },
+        ]);
+    });
+});
