@@ -1,4 +1,5 @@
 import { Injectable, effect, inject } from '@angular/core';
+import { musicTrackPath } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
@@ -228,10 +229,7 @@ export class MusicService {
     }
 
     private trackUrl(track: string): string {
-        const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
-        // Screen themes (MENU_BGM/QUIZ_BGM) live under feature/, not the
-        // sound/ library — resolve them against the CDN root
-        return this.assets.getAssetUrl(file.startsWith('feature/') ? file : `sound/${file}`);
+        return this.assets.getAssetUrl(musicTrackPath(track));
     }
 
     /** Done with this element: stop it and hand its nodes back to the graph. */

@@ -257,6 +257,15 @@ console.log(
     `stitch-plan: ${plan.length} clips, ${secs(total)}s, ${words} word(s), ` +
         `${ending.color} from ${endStart.toFixed(2)}s, song fades from ${(secs(total) - songFadeOut).toFixed(2)}s → ${workDir}`,
 );
+// The film's contract, which `src/app/shared/config/title-intro-edit.spec.ts`
+// holds this file to: the length is `TITLE_INTRO_SECONDS` and the song is
+// `INTRO_BGM` (both in the app's config), and the ending is white because the
+// title screen fades in from white. Printed so the numbers a human reads here
+// are the ones the spec guards.
+console.log(
+    `  contract: ${EDIT.duration}s (TITLE_INTRO_SECONDS), song ${EDIT.song.url} (INTRO_BGM), ` +
+        `ends in ${ending.color} — title-intro-edit.spec.ts fails if these drift`,
+);
 for (const p of plan) {
     console.log(`  ${secs(p.at).toFixed(2).padStart(6)}s  ${p.clip.padEnd(14)} ${secs(p.len).toFixed(2)}s  ${p.overlap ? `${p.kind} ${secs(p.overlap)}s` : ''}`);
 }
