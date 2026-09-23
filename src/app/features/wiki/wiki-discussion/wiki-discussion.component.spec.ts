@@ -178,6 +178,33 @@ describe('WikiDiscussionComponent', () => {
         expect(history.length).toBe(before);
     });
 
+    /**
+     * The regression the real-browser walk found (2026-09-23): Angular Aria
+     * moves its roving "active" tab to the selection only until the list is
+     * first focused, and both a deep link (the wiki focuses the fragment's
+     * target) and a followed fragment link focus the tab FIRST. The list then
+     * held the old tab as active — Tab stop on the wrong tab, and ArrowLeft
+     * from Patch notes a no-op because the list thought it was already first.
+     */
+    it('keeps the roving tab on a selection that arrived by hash, after the list was focused', async () => {
+        const { fixture, tab } = await render();
+        tab('comments').focus();
+        await flush(fixture);
+
+        history.replaceState(null, '', '/wiki#patch-notes');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        await flush(fixture);
+        tab('patch-notes').focus();
+        await flush(fixture);
+
+        expect(tab('patch-notes').getAttribute('tabindex')).toBe('0');
+        expect(tab('comments').getAttribute('tabindex')).toBe('-1');
+        press(tab('patch-notes'), 'ArrowLeft');
+        await flush(fixture);
+        expect(document.activeElement).toBe(tab('comments'));
+        expect(tab('comments').getAttribute('aria-selected')).toBe('true');
+    });
+
     it('follows a fragment link to a tab without a reload', async () => {
         const { fixture, tab } = await render();
         history.replaceState(null, '', '/wiki#patch-notes');
