@@ -1,0 +1,94 @@
+import { getItemDef } from '../../../../config/item-registry';
+import { getDish } from '../../../../config/recipes.config';
+import { dayOf } from '../../../../lib/kitchen/kitchen-machine';
+import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+
+/**
+ * The day card and the HUD badge (doc 45 §13.2, §16.5), derived from the
+ * machine's state — the day, its rule and what the team bought — so every
+ * client shows the same card and the badge can never disagree with it.
+ *
+ * Text comes back as keys with params, like the HUD's: resolved at render
+ * time, so a language switch re-translates an open card.
+ */
+
+export interface DayCardText {
+    key: string;
+    params?: Record<string, string | number>;
+}
+
+export interface DayCardView {
+    day: number;
+    /** `story.restaurant.day.<n>.title` — "The Critic". */
+    titleKey: string;
+    /** One line of rule. */
+    ruleKey: string;
+    /** The badge's icon id (`DayDef.icon`) and the glyph it draws as. */
+    icon: string;
+    glyph: string;
+    /**
+     * The upgrade that answers today, when the team bought none of the ones
+     * that do (§13.2) — null on a day nothing answers, or already answered.
+     */
+    tip: DayCardText | null;
+    /** Extra facts the day fixes at its opening: the rationed ingredient, the off-menu dish. */
+    notes: DayCardText[];
+}
+
+/**
+ * The glyph each day's icon id draws as. Plain text rather than art, so the
+ * badge is crisp at every size — and every one is paired with the day's name
+ * in words, so the glyph is never the only signal (1.1.1).
+ */
+export const DAY_ICON_GLYPHS: Readonly<Record<string, string>> = {
+    'day-open': '☀',
+    'day-picky': '?',
+    'day-outage': '⚡',
+    'day-critic': '✎',
+    'day-courses': '②',
+    'day-rush': '»',
+    'day-spills': '☂',
+    'day-shortage': '▣',
+    'day-off-menu': '✦',
+    'day-grand': '★',
+};
+
+export function dayGlyph(icon: string): string {
+    return DAY_ICON_GLYPHS[icon] ?? '★';
+}
+
+/** The card for the day the state is playing (or about to), or null outside a run. */
+export function dayCardOf(state: KitchenState): DayCardView | null {
+    const def = dayOf(state);
+    const run = state.run;
+    if (!def || !run) return null;
+    const answers = def.answers ?? [];
+    const bought = answers.some(id => state.appliances.includes(id));
+    const tip: DayCardText | null =
+        answers.length > 0 && !bought
+            ? { key: 'story.restaurant.day.tip', params: { upgrade: `story.restaurant.upgrade.${answers[0]}.name` } }
+            : null;
+    const notes: DayCardText[] = [];
+    const today = run.today;
+    if (today?.short) {
+        notes.push({ key: 'story.restaurant.day.shortage', params: { item: getItemDef(today.short)?.name ?? today.short } });
+    }
+    if (today?.request) {
+        notes.push({ key: 'story.restaurant.daycard.request', params: { dish: getDish(today.request)?.nameKey ?? today.request } });
+    }
+    return {
+        day: run.day,
+        titleKey: def.titleKey,
+        ruleKey: def.ruleKey,
+        icon: def.icon,
+        glyph: dayGlyph(def.icon),
+        tip,
+        notes,
+    };
+}
+
+/**
+ * Params whose VALUE is itself a key (the upgrade's name, the dish's) —
+ * resolved first, then handed to the line, so both halves re-translate.
+ */
+export const NESTED_PARAMS: readonly string[] = ['upgrade', 'dish'];
