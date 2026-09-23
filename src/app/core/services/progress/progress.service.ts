@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DatabaseService } from '../database/database.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatabaseService, type PmdProgress } from '../database/database.service';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 
 /**
@@ -18,6 +19,20 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
  * bound* (`max(index over unlockedIds)`) rather than a rule, because under a
  * web you can have dungeon 40 open without 20. It is monotone: nothing here
  * ever lowers it, so a v2 client and an old server keep agreeing.
+ *
+ * ## The signals follow the save, not the boot
+ *
+ * They are published from `DatabaseService.progressChanges()`, a live query
+ * on the progress doc, so a write from ANY path lands here: a cloud restore
+ * (`SaveService.importBlob`, silent or chosen at the conflict prompt), the
+ * e2e `resetSave`, another tab. They used to be read once, when this root
+ * service was built — which is usually before the boot's sync pass — so a
+ * restore replaced the doc underneath a cached set and the session went on
+ * believing the save it had replaced: Kecleon's Wares showed no swatches for
+ * dungeons the owner had cleared (2026-09-23), and every gate reading
+ * `isCleared` was as stale. The writers below still publish what they wrote
+ * the moment it is written, so a caller that awaits one reads the result
+ * without waiting on the stream; both describe the same doc, so they agree.
  */
 @Injectable({ providedIn: 'root' })
 export class ProgressService {
@@ -42,8 +57,27 @@ export class ProgressService {
 
     private readonly loaded = this.load();
 
+    constructor() {
+        this.db
+            .progressChanges()
+            .pipe(takeUntilDestroyed())
+            .subscribe(progress => {
+                // Absent = mid-restore (wiped, not yet re-inserted) or a
+                // wiped save: either way what a read would create, so
+                // publish that without writing it (see `progressChanges`).
+                this.publish(progress ?? freshProgress());
+            });
+    }
+
     private async load(): Promise<void> {
-        const progress = await this.db.getProgress();
+        this.publish(await this.db.getProgress());
+    }
+
+    /**
+     * Every signal from one doc. The unlock backfill runs here rather than
+     * once at boot because a restored save can be a pre-web one too.
+     */
+    private publish(progress: PmdProgress): void {
         this._highestUnlockedIndex.set(progress.highestUnlockedIndex);
         this._clearedIds.set(new Set(progress.clearedIds));
         this._arrivedRegionIds.set(new Set(progress.arrivedRegionIds ?? []));
@@ -77,9 +111,7 @@ export class ProgressService {
     }
 
     async markCleared(index: number, dungeonId: string): Promise<void> {
-        const updated = await this.db.markDungeonCleared(index, dungeonId);
-        this._highestUnlockedIndex.set(updated.highestUnlockedIndex);
-        this._clearedIds.set(new Set(updated.clearedIds));
+        this.publish(await this.db.markDungeonCleared(index, dungeonId));
     }
 
     /**
@@ -109,26 +141,24 @@ export class ProgressService {
             arrivedRegionIds: [...regions],
             highestUnlockedIndex: highestIndexOf(unlocked, this._highestUnlockedIndex()),
         });
-        this._unlockedIds.set(new Set(updated.unlockedIds ?? []));
-        this._arrivedRegionIds.set(new Set(updated.arrivedRegionIds ?? []));
-        this._highestUnlockedIndex.set(updated.highestUnlockedIndex);
+        this.publish(updated);
         return true;
     }
 
-    /** Debug reset (F3 menu): back to dungeon 1, nothing cleared. */
+    /**
+     * Debug reset (F3 menu): back to dungeon 1, nothing cleared. The reset
+     * doc carries no `unlockedIds`, so `publish` takes the same backfill path
+     * a pre-web save takes (see `resetProgress`) and a reset leaves the first
+     * door open rather than every door shut.
+     */
     async reset(): Promise<void> {
-        const fresh = await this.db.resetProgress();
-        this._highestUnlockedIndex.set(fresh.highestUnlockedIndex);
-        this._clearedIds.set(new Set(fresh.clearedIds));
-        this._arrivedRegionIds.set(new Set(fresh.arrivedRegionIds ?? []));
-        // Same backfill path a pre-web save takes (see `resetProgress`), so
-        // a reset leaves the first door open rather than every door shut.
-        this._unlockedIds.set(
-            fresh.unlockedIds
-                ? new Set(fresh.unlockedIds)
-                : backfillUnlockedIds(fresh.highestUnlockedIndex, fresh.clearedIds),
-        );
+        this.publish(await this.db.resetProgress());
     }
+}
+
+/** What `DatabaseService.getProgress()` creates for a save with no doc. */
+function freshProgress(): PmdProgress {
+    return { id: 'main', highestUnlockedIndex: 1, clearedIds: [], updatedAt: '' };
 }
 
 /**
