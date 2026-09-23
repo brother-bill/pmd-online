@@ -2,13 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../balance.config';
 import { getDish } from '../recipes.config';
-import {
-    blueprintKinds,
-    cellChebyshev,
-    compileKitchenGrid,
-    crateCount,
-    isChefFloor,
-} from '../../lib/kitchen/kitchen-grid';
+import { blueprintKinds, compileKitchenGrid, crateCount } from '../../lib/kitchen/kitchen-grid';
+import { layoutOf, validateLayout } from '../../lib/kitchen/kitchen-layout';
 import { dishCookableOn } from '../../lib/kitchen/kitchen-recipes';
 import {
     BLUEPRINTS,
@@ -18,32 +13,16 @@ import {
 } from './blueprints';
 
 /**
- * The three launch layouts are PLAYABLE (doc 45 §4.2): every station can be
- * walked to from every chef spawn, every seat can be walked to from the
- * door, the customers' path never shares a cell with chef floor, and every
- * dish of the layout's quick-start menu can be cooked on it.
+ * The three launch layouts are PLAYABLE (doc 45 §4.2): `validateLayout` —
+ * the same rule the planning editor greys *Done* with and the reducer checks
+ * the host's layout with (§15.2) — accepts each as authored, the customers'
+ * path never shares a cell with chef floor, and every dish of the layout's
+ * quick-start menu can be cooked on it.
  */
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const I18N = join(nodeProcess?.cwd() ?? '', 'public/i18n');
 const ALL_APPLIANCES = ['second_stove', 'second_board'];
-
-/** Chef floor reachable from `from`, 4-neighbour, over `.` cells. */
-function chefFlood(kinds: readonly string[], w: number, from: number): Set<number> {
-    const seen = new Set([from]);
-    const queue = [from];
-    while (queue.length > 0) {
-        const at = queue.shift()!;
-        for (const next of [at - w, at + 1, at + w, at - 1]) {
-            if (next < 0 || next >= kinds.length || seen.has(next)) continue;
-            if (Math.abs((next % w) - (at % w)) > 1) continue;
-            if (!isChefFloor(kinds[next] as never)) continue;
-            seen.add(next);
-            queue.push(next);
-        }
-    }
-    return seen;
-}
 
 describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blueprint) => {
     const grid = compileKitchenGrid(id, ALL_APPLIANCES, blueprint.defaultMenu);
@@ -63,30 +42,23 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
         expect(kinds.filter(k => k === 'door')).toHaveLength(1);
     });
 
-    it('reaches every station from every chef spawn', () => {
-        expect(grid.chefSpawns.length).toBe(BALANCE.restaurant.maxChefs);
-        for (const spawn of grid.chefSpawns) {
-            expect(isChefFloor(grid.kinds[spawn]), `${id} spawn ${spawn}`).toBe(true);
-            const floor = chefFlood(grid.kinds, grid.w, spawn);
-            for (const station of grid.stations) {
-                const reachable = [...floor].some(c => cellChebyshev(grid, c, station.c) <= 1);
-                expect(reachable, `${id}: ${station.kind} at ${station.c} from ${spawn}`).toBe(true);
-            }
+    it('validates as authored — `validateLayout`, the editor\'s and the reducer\'s own rule (§15.2)', () => {
+        // Floor connected with every spawn on it, every station in reach,
+        // every seat one table's and routable from the door, a sink with its
+        // rack, a bin, crates for the menu, and exactly the pieces it owns.
+        for (const upgrades of [[], ALL_APPLIANCES]) {
+            const verdict = validateLayout(blueprint, layoutOf(blueprint), blueprint.defaultMenu, upgrades);
+            expect(verdict.errors, `${id} with [${upgrades.join(', ')}]`).toEqual([]);
+            expect(verdict.ok).toBe(true);
         }
+        expect(grid.chefSpawns.length).toBe(BALANCE.restaurant.maxChefs);
     });
 
-    it('seats every table from the door, and the customer path never touches chef floor', () => {
-        for (const t of grid.tables) {
-            const seats = grid.stations[t].seats;
-            expect(seats.length, `${id} table ${grid.stations[t].c}`).toBeGreaterThanOrEqual(2);
-            for (const seat of seats) expect(grid.route(grid.door, seat), `${id} seat ${seat}`).not.toBeNull();
-        }
+    it('keeps customers and chefs apart: every route is path, seat or door', () => {
         for (const cell of grid.queue) {
             expect(grid.kinds[cell]).toBe('path');
             expect(grid.route(grid.door, cell)).not.toBeNull();
         }
-        // A cell is chef floor or customer ground, never both — the path is
-        // its own character, so this is a statement about the route cells.
         for (const t of grid.tables) {
             for (const seat of grid.stations[t].seats) {
                 for (const cell of grid.route(grid.door, seat) ?? []) {
@@ -94,19 +66,9 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
                 }
             }
         }
-        // Every seat belongs to exactly one table.
-        const owners = new Map<number, number>();
-        for (const t of grid.tables) for (const seat of grid.stations[t].seats) owners.set(seat, (owners.get(seat) ?? 0) + 1);
-        expect([...owners.values()].every(n => n === 1)).toBe(true);
     });
 
-    it('has what a service needs: a sink with a drying rack, a start rack, a bin, crates, a pot and a pan', () => {
-        const kinds = new Set(grid.stations.map(s => s.kind));
-        for (const kind of ['sink', 'rack', 'bin', 'crate', 'board', 'stove', 'press', 'counter', 'table'] as const) {
-            expect(kinds.has(kind), `${id} has a ${kind}`).toBe(true);
-        }
-        expect(grid.dryingRack).toBeGreaterThanOrEqual(0);
-        expect(grid.startRack).toBeGreaterThanOrEqual(0);
+    it('has a pot and a pan on its stoves, one radio, and room for a ten-ingredient menu', () => {
         const vessels = Object.values(blueprint.vessels);
         expect(vessels).toContain('pot');
         expect(vessels).toContain('pan');
@@ -114,6 +76,7 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
             const [x, y] = at.split(',').map(Number);
             expect(['stove', 'stoveSlot']).toContain(blueprintKinds(blueprint)[y * grid.w + x]);
         }
+        expect(grid.stations.filter(s => s.kind === 'radio')).toHaveLength(1);
         expect(crateCount(id)).toBeGreaterThanOrEqual(10);
     });
 

@@ -21,8 +21,10 @@ const PINNED_ACTIONS = [
 const PINNED_KINDS = [
     // KitchenIntent (3): the whole of what a chef can press.
     'mv', 'ia', 'wk',
-    // KitchenHostInput (5): what only the host injects into a frame.
+    // KitchenHostInput (13): what only the host injects into a frame —
+    // the session's five, and the run's eight (doc 45 §16.6).
     'park', 'resume', 'release', 'hostChanged', 'handoff',
+    'buy', 'layout', 'menu', 'radio', 'open', 'next', 'retire', 'paused',
 ].sort();
 
 describe('kitchen protocol surface (doc 45 §3.3)', () => {
