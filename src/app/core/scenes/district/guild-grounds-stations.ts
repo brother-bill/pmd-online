@@ -378,20 +378,25 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // `returnTo` — and without these rows both landed on `spawnDefault`,
         // which is the south edge of the map: a player who left the stadium
         // on the west lawn was walked all the way back from the gate, and a
-        // tent retake ended in the square's road mouth. The anchor names are
-        // the square's idiom (see `spawnFallbacks`): a name for a re-cut of
-        // `north.json` to honour, and the point below until it does.
+        // tent retake ended in the square's road mouth.
+        //
+        // `stadium-door` is ON the map (id 278, `north.json`'s Stations
+        // layer): (76,572), 60px due south of Bellossom's post, on the town
+        // road below the lawn and facing away down it. OUTSIDE the 56px
+        // walk-up radius, deliberately — it used to be a fallback at
+        // (76,544), 32px from the post and inside the radius "so the door
+        // still offers itself", and that is the half of the 2026-09-23
+        // soft-lock this row can fix: the press that left the room was still
+        // held when the grounds came up, and a door in range took it
+        // (`InteractEdge` is the other half, for every map). One step north
+        // and the prompt is back.
         [Scenes.Club]: 'stadium-door',
+        // The tent's name is still the square's idiom (see
+        // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,
+        // and the point below until it does.
         [Scenes.PersonalityQuiz]: 'quiz-tent',
     },
     spawnFallbacks: {
-        // Out of the marquee and onto the grass in front of it: 32px south
-        // of Bellossom's post, in the light its lamps spill on the threshold
-        // (`club-marquee.ts`, `poolDy`/`poolHeight`), inside the 56px
-        // walk-up radius so the door still offers itself, and clear of the
-        // arch's own footprint so the y-sort draws the player IN FRONT of it
-        // rather than fading them out behind it (`standsBehindMarquee`).
-        [Scenes.Club]: { x: 76, y: 544 },
         // Out of the tent and onto the lawn below it: 28px south of
         // Wobbuffet's post, facing away, close enough that the `[E]` prompt
         // is right there for a second retake.

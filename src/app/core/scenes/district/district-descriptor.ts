@@ -100,9 +100,10 @@ export interface DistrictDescriptor {
      * word for: coming back out of a DOOR. Their "Stations" layers ship the
      * interactables — the point a keeper stands on — and the spot a player is
      * put down on beside one is a different thing that no converter emits.
-     * The Guild Grounds' stadium and quiz tent are both that (see
-     * `NORTH_DESCRIPTOR`), and both name an anchor as well, so a later re-cut
-     * of `north.json` that does ship the point takes over from the row here.
+     * The Guild Grounds' quiz tent is that (see `NORTH_DESCRIPTOR`), and it
+     * names an anchor as well, so a later re-cut of `north.json` that does
+     * ship the point takes over from the row here — which is what happened
+     * to the stadium's `stadium-door` on 2026-09-23.
      */
     spawnFallbacks?: Record<string, MapPoint>;
     /**

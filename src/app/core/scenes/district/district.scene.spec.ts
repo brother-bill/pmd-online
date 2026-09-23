@@ -338,20 +338,21 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(first).toEqual({ kind: 'rect', x: 0, y: 0, w: 112, h: 64 });
         expect([scene.grouped[0].x, scene.grouped[0].y]).toEqual([56, 32]);
 
-        // 3 exits and 23 stations: PMDO's 13, eight moved stations, the casino
-        // and the Stadium's own added marker.
+        // 3 exits and 24 points: PMDO's 13, eight moved stations, the casino,
+        // the Stadium's own added marker and its door (`stadium-door`, the
+        // arrival point leaving the club lands on).
         expect([...mounted.data.exits.keys()].sort()).toEqual([
             'north_exit',
             'post_office_entrance',
             'west_exit',
         ]);
-        expect(mounted.data.stations).toHaveLength(23);
+        expect(mounted.data.stations).toHaveLength(24);
         // …with the repeated name (the picnic ground's two stump tables) kept
         // in the LIST and collapsed in the by-name view, which is what makes
-        // 22 points and 21 anchors both correct. The scene stages the stump
+        // 24 points and 23 anchors both correct. The scene stages the stump
         // tables from the list.
         expect(mounted.data.stations.filter(s => s.name === 'stump_table')).toHaveLength(2);
-        expect(mounted.data.anchors.size).toBe(22);
+        expect(mounted.data.anchors.size).toBe(23);
         expect(mounted.data.anchors.get('mission_board')).toEqual({ x: 108, y: 556 });
 
         // The one wired exit is the carved south opening, which the map has
@@ -387,17 +388,15 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(cold.facing).toBe('down');
     });
 
-    it.each([
-        ['the stadium', Scenes.Club, 'stadium'],
-        ['the quiz tent', Scenes.PersonalityQuiz, 'quiz'],
-    ] as const)('leaving %s puts the player back at its door', (_label, from, anchor) => {
-        // The bug both rows are here for: a room that hands back with
+    it('leaving the quiz tent puts the player back at its door', () => {
+        // The bug this row is here for: a room that hands back with
         // `{ from: <its scene key> }` and no row in `spawns` resolves to
         // `spawnDefault` — the carved south opening at the bottom of the map
-        // — so leaving the stadium on the west lawn, or retaking the quiz at
-        // the tent, walked the player the whole district again.
+        // — so retaking the quiz at the tent walked the player the whole
+        // district again.
+        const from = Scenes.PersonalityQuiz;
         const mounted = mountDistrictMap(fakeScene() as never, NORTH_DESCRIPTOR, north, { from });
-        const door = mounted.data.anchors.get(anchor)!;
+        const door = mounted.data.anchors.get('quiz')!;
 
         expect(mounted.spawn).not.toEqual(NORTH_DESCRIPTOR.spawnDefault);
         expect(mounted.spawn).toEqual(NORTH_DESCRIPTOR.spawnFallbacks![from]);
@@ -411,11 +410,30 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(mounted.facing).toBe('down');
         // Named as well as placed. The map's "Stations" layer is PMDO's
         // interactables — where a keeper STANDS — and ships no point for the
-        // ground beside one, so the fallback row is what stands today; the
-        // name is there for a re-cut that does ship it, which would take over
-        // without this table changing.
+        // ground beside the tent, so the fallback row is what stands today;
+        // the name is there for a re-cut that does ship it, which would take
+        // over without this table changing.
         expect(NORTH_DESCRIPTOR.spawns![from]).toBeTruthy();
         expect(mounted.data.anchors.has(NORTH_DESCRIPTOR.spawns![from])).toBe(false);
+    });
+
+    it('leaving the stadium lands on its door marker, facing away, outside its prompt', () => {
+        // The 2026-09-23 soft-lock. `spawns[Club]` named `stadium-door` and
+        // the map had no such point, so the arrival fell to a fallback 32px
+        // from the post — inside the walk-up radius, where the press that
+        // left the room re-opened the door. The point is on the map now, the
+        // fallback row is gone, and the landing is out of the prompt's reach.
+        const from = Scenes.Club;
+        const mounted = mountDistrictMap(fakeScene() as never, NORTH_DESCRIPTOR, north, { from });
+        const door = mounted.data.anchors.get('stadium')!;
+
+        expect(mounted.data.anchors.get(NORTH_DESCRIPTOR.spawns![from])).toEqual(mounted.spawn);
+        expect(NORTH_DESCRIPTOR.spawnFallbacks?.[from]).toBeUndefined();
+        expect(Math.hypot(mounted.spawn.x - door.x, mounted.spawn.y - door.y)).toBeGreaterThanOrEqual(
+            BALANCE.walkUpPromptRadiusPx,
+        );
+        expect(mounted.spawn.y).toBeGreaterThan(door.y);
+        expect(mounted.facing).toBe('down');
     });
 
     it.each([

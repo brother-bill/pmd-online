@@ -1,0 +1,194 @@
+import { test, expect } from '../helpers/fixtures';
+import type { Page } from '@playwright/test';
+import { enterNorth } from '../helpers/boot';
+import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
+
+/**
+ * Leaving the Stadium puts you OUTSIDE it (owner 2026-09-23, prod).
+ *
+ * The bug: every way out of the club landed the player back in it. The press
+ * that used the doorway was still down when the Guild Grounds' stations began
+ * listening, the landing point (76,544) was inside the door's own walk-up
+ * radius, and the district read that same press as a new one:
+ *
+ * - the touch deck's X (and a pad's) is POLLED, and each visit's poll began
+ *   believing the button was up — so a finger still on it read as a tap;
+ * - a key is event-driven, and Phaser emits `keydown-E` for every OS
+ *   auto-repeat — so an E held past the repeat delay fired the door again.
+ *
+ * Both tests below reproduced it on the build before the fix: back in
+ * `ClubScene` within two seconds of leaving it. Fixed twice over:
+ *
+ * - `stadium-door` is a real point on `north.json`, outside the prompt;
+ * - `InteractEdge` makes every district's interact wait for the input to be
+ *   seen up after an arrival, and ignores key auto-repeat.
+ *
+ * Why this needs a browser: the seam IS the subject — real keyboard events
+ * through Phaser's window listeners, and the touch deck's DOM buttons writing
+ * the virtual pad a scene polls, across a real scene transition. The unit
+ * halves are `interact-edge.spec.ts` (the frames) and the two district specs
+ * (where the landing is).
+ *
+ * The hold is a COMMAND, not a wait: the input goes down at the club's door
+ * and stays down until the grounds' station input is live and polling (see
+ * `waitForGrounds`), whatever the box's clock.
+ * "Two seconds later" is counted in rendered frames for the same reason.
+ *
+ * Touch runs on the shared page by emulating it (CDP touch + the media query
+ * `TouchDeviceService` watches), which mounts the real touch deck without a
+ * cold boot; the emulation is undone before the test hands the page back.
+ */
+
+/** Bellossom's post — the station anchor the walk-up radius is measured from. */
+const STADIUM = { x: 76, y: 512 };
+/** `stadium-door` on `north.json` — where leaving the club lands. */
+const STADIUM_DOOR = { x: 76, y: 572 };
+/** `BALANCE.walkUpPromptRadiusPx`. */
+const PROMPT_RADIUS = 56;
+/** The club's `leave` target is its doorway at (210,1000); the walker's floor stops at y 984. */
+const CLUB_DOORWAY = { x: 210, y: 980 };
+/** ~2s at 60fps, counted in frames rather than on the wall clock. */
+const SETTLE_FRAMES = 120;
+
+function currentScene(page: Page): Promise<string | null> {
+    return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
+}
+
+function waitForScene(page: Page, key: string): Promise<unknown> {
+    return page.waitForFunction(
+        (want: string) => (window as any).__pmdTestApi.currentScene() === want,
+        key,
+    );
+}
+
+/** Into the club from the Guild Grounds, through the station's real handler. */
+async function intoClubAtDoor(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
+    await enterNorth(page);
+    await waitForPlayerControl(page, 30_000);
+    // Not awaited: the handler resolves after the transition it starts.
+    await page.evaluate(() => {
+        void (window as any).__pmdTestApi.openDistrictStation('stadium');
+    });
+    await waitForScene(page, 'ClubScene');
+    await requirePlayerPos(page, 'the club floor');
+    await waitForPlayerControl(page, 30_000);
+    await walkTo(page, CLUB_DOORWAY, "the club's doorway");
+}
+
+/**
+ * The grounds are fully staged, station input and all — the far end of a
+ * held press.
+ *
+ * NOT "the walker is under control": that is true ~1.3s before the stations
+ * listen, because `onDistrictCreate` awaits a CDN sheet per keeper first, and
+ * a press released inside that window never reaches them. Measured on the
+ * build before the fix: X released at 0.5s or 1s after the exit stayed
+ * outside, X held for 3s was back in the club at 1.8s. `promptReady` is the
+ * `[E]` text object, which `DistrictScene` builds in the same task that runs
+ * `onDistrictReady` → `installStationInput`, so once it reads true the
+ * station input exists; the frames after it are its polls running.
+ */
+async function waitForGrounds(page: Page): Promise<void> {
+    await waitForScene(page, 'DistrictNorthScene');
+    await requirePlayerPos(page, 'the Guild Grounds');
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.districtStations()?.promptReady === true,
+        undefined,
+        { timeout: 30_000 },
+    );
+    for (let i = 0; i < 5; i++) await nextFrame(page);
+}
+
+/**
+ * Outside, by the door, and still outside `SETTLE_FRAMES` frames later —
+ * with every one of those frames checked, so a bounce into the club and back
+ * cannot hide between two reads.
+ */
+async function expectOutsideTheStadium(page: Page): Promise<void> {
+    const scenes = await page.evaluate(
+        (frames: number) =>
+            new Promise<string[]>(resolve => {
+                const seen = new Set<string>();
+                let n = 0;
+                const tick = () => {
+                    seen.add(String((window as any).__pmdTestApi.currentScene()));
+                    if (++n >= frames) resolve([...seen]);
+                    else requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            }),
+        SETTLE_FRAMES,
+    );
+    expect(scenes, 'the grounds handed the player back into the club').toEqual([
+        'DistrictNorthScene',
+    ]);
+    const at = await playerPos(page);
+    expect(at).not.toBeNull();
+    expect(
+        Math.hypot(at!.x - STADIUM_DOOR.x, at!.y - STADIUM_DOOR.y),
+        `landed at (${at!.x},${at!.y}), not by the stadium's door`,
+    ).toBeLessThan(48);
+    expect(
+        Math.hypot(at!.x - STADIUM.x, at!.y - STADIUM.y),
+        'landed inside the door prompt, where a held press re-enters',
+    ).toBeGreaterThanOrEqual(PROMPT_RADIUS);
+}
+
+test.describe.configure({ mode: 'serial' });
+test.describe('leaving the Stadium (owner 2026-09-23)', () => {
+    test('E held through the exit, auto-repeating, does not re-open the door', async ({
+        game,
+    }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
+        await intoClubAtDoor(page);
+
+        await page.keyboard.down('e');
+        await waitForGrounds(page);
+        // The OS's auto-repeat, arriving on the grounds: Playwright marks a
+        // `down` of a key that is already down `repeat: true`, as a browser
+        // does. Each is a COMMAND followed by a frame, not a wait.
+        for (let i = 0; i < 6; i++) {
+            await page.keyboard.down('e');
+            await nextFrame(page);
+        }
+        await page.keyboard.up('e');
+
+        await expectOutsideTheStadium(page);
+        // …and the door still works: back into range, one fresh press.
+        await walkTo(page, { x: STADIUM.x, y: STADIUM.y + 30 }, 'the stadium door');
+        await page.keyboard.press('e');
+        await waitForScene(page, 'ClubScene');
+    });
+
+    test('the touch deck X held through the exit does not re-open the door', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png']);
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await cdp.send('Emulation.setEmulatedMedia', {
+            features: [
+                { name: 'hover', value: 'none' },
+                { name: 'pointer', value: 'coarse' },
+            ],
+        });
+        try {
+            const x = page.locator('app-touch-controls button.face-x');
+            await expect(x).toBeVisible();
+            await intoClubAtDoor(page);
+
+            const touch = { pointerId: 7, isPrimary: true, pointerType: 'touch' };
+            await x.dispatchEvent('pointerdown', touch);
+            await waitForGrounds(page);
+            await x.dispatchEvent('pointerup', touch);
+
+            await expectOutsideTheStadium(page);
+        } finally {
+            await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+            await cdp.detach();
+        }
+        expect(await currentScene(page)).toBe('DistrictNorthScene');
+    });
+});

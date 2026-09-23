@@ -8,13 +8,38 @@
  * of the star, is wrong HERE, where a spec can see it.
  */
 import type { ClubFloorDef, SpotlightDef } from '../../../shared/config/rhythm.config';
-import { CLUB_PULSE } from '../../../shared/config/rhythm.config';
+import { CLUB_PULSE, DEFAULT_CHART_ID } from '../../../shared/config/rhythm.config';
+import { Scenes } from '../../../shared/enums/scenes';
 import { selectAccessories } from '../../../shared/config/accessories.config';
 import {
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
     districtActorDepth,
 } from '../district/district-plumbing';
+
+/**
+ * Where this visit hands the player back to, and what it offers — resolved
+ * from THIS entry's payload every time, never from the last one's.
+ *
+ * The scene instance outlives a visit (`remove: false`), so a field that is
+ * only written "when given" keeps whatever the previous entry wrote: a
+ * `from`-less entry after a Guild Grounds visit would still leave for the
+ * Guild Grounds, and one after a hub visit for the hub, depending on nothing
+ * this entry said. So both fall back explicitly, and `missingFrom` is there
+ * for the scene to say out loud (in dev) that an entry forgot its return
+ * address — the hub fallback is a safe landing, not a correct one.
+ */
+export function resolveClubVisit(payload: { from?: string; chartId?: string } = {}): {
+    returnTo: string;
+    chartId: string;
+    missingFrom: boolean;
+} {
+    return {
+        returnTo: payload.from || Scenes.HubWorld,
+        chartId: payload.chartId || DEFAULT_CHART_ID,
+        missingFrom: !payload.from,
+    };
+}
 
 /**
  * What the club puts ON THE WIRE about what you are wearing (owner 2026-09-22:

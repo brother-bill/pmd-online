@@ -1331,6 +1331,11 @@
             "name": "stadium",
             "x": 76,
             "y": 512
+        },
+        {
+            "name": "stadium-door",
+            "x": 76,
+            "y": 572
         }
     ],
     "exits": [
