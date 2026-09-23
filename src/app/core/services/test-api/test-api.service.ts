@@ -1678,6 +1678,39 @@ export class TestApiService {
             rhythmPress: (lane: RhythmLane) => this.rhythm.press(lane),
 
             /**
+             * Spinda's Café as the machine holds it (doc 45 §8.5): phase, tick,
+             * hash, desyncs, host, chefs, orders, score, served and lost — a
+             * COPY, never the live state. `phase: 'lobby'` before the first
+             * service of a visit; the last service's final state stays
+             * readable after `ended` until the next one starts. Null when the
+             * café is not the live scene.
+             *
+             *   await __pmdTestApi.openDistrictStation('chef-table') // → confirm
+             *   __pmdTestApi.restaurantState().phase // 'countdown' → 'service' → …
+             */
+            restaurantState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantState?: () => unknown;
+                };
+                return scene?.debugRestaurantState?.() ?? null;
+            },
+
+            /**
+             * Submit one of the local chef's intents as if it had been pressed
+             * — `{ kind: 'mv', d, x, y }`, `{ kind: 'ia', c }` or
+             * `{ kind: 'wk', on, c }` (doc 45 §3.3). Parsed like a wire payload
+             * (`kitchen-parse.ts`), and applied on the next tick through the
+             * same path a key takes (the loopback solo; R6's outbox in a
+             * party). False when it was malformed or no service is running.
+             */
+            restaurantIntent: (intent: unknown) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantIntent?: (raw: unknown) => boolean;
+                };
+                return scene?.debugRestaurantIntent?.(intent) ?? false;
+            },
+
+            /**
              * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's

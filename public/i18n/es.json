@@ -656,6 +656,16 @@
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu"
+            },
+            "restaurant": {
+                "name": "Café de Spinda",
+                "hint": "¡Un café! ¡Aquí mismo, en el pueblo! Zumos, guisos, de todo… en cuanto el pueblo recuerde dónde dejé la tetera. ¡Que alguien despeje el bosque y vuelva con hambre! —Spinda",
+                "open": "Spinda tiene los fogones encendidos y la tetera cantando en el Recinto del Gremio. En la cocina caben cuatro.",
+                "closed": "La puerta del café está cerrada. Por la ventana se ve a Spinda dando vueltas despacio, intentando recordar dónde van las sartenes.",
+                "soon": "Spinda aún está pensando cuánto cobrar por un segundo fogón. Los récords y las mejoras llegarán con una expedición futura; por ahora, la mesa del chef es toda tuya.",
+                "notice": "AVISO: ¡El Café de Spinda ha abierto en el Recinto del Gremio! Cocina con amigos, da de comer al pueblo y cobra en Poké. —Spinda",
+                "special": "Hoy: {{dish}}",
+                "busy": "Ocupado: {{count}} dentro"
             }
         },
         "daily": {
@@ -2444,7 +2454,8 @@
                 "north": "Recinto del Gremio",
                 "south": "El Embarcadero",
                 "club": "El Estadio",
-                "floor": "B{{floor}}F"
+                "floor": "B{{floor}}F",
+                "restaurant": "Café de Spinda"
             },
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
@@ -3378,6 +3389,165 @@
                 "diner": "Cafetería",
                 "split": "Cocina dividida",
                 "terrace": "Terraza"
+            },
+            "room": {
+                "chefTable": "Mesa del chef",
+                "spinda": "Spinda",
+                "start": {
+                    "title": "¿Abrir la cocina?",
+                    "body": "Un servicio en solitario de cuatro minutos en el {{layout}}. Los clientes empiezan a llegar en cuanto se encienden las luces.",
+                    "yes": "Abrir",
+                    "no": "Todavía no"
+                }
+            },
+            "day": {
+                "1": {
+                    "title": "Día de apertura",
+                    "rule": "Un servicio normal: cocinar, servir, fregar y repetir."
+                },
+                "2": {
+                    "title": "Comensales exigentes",
+                    "rule": "Algunos clientes cambian su pedido una vez mientras esperan. Vigila las comandas."
+                },
+                "3": {
+                    "title": "Apagón",
+                    "rule": "Los fogones se apagan dos veces. Ollas y sartenes se detienen hasta que vuelve la luz."
+                },
+                "4": {
+                    "title": "El crítico",
+                    "rule": "Llega un crítico a media jornada: paga cinco veces más, no espera más de la cuenta y perderlo cuenta doble."
+                },
+                "5": {
+                    "title": "Mucho apetito",
+                    "rule": "La mitad de las mesas pide un segundo plato. El doble de platos que fregar."
+                },
+                "6": {
+                    "title": "Hora punta",
+                    "rule": "Llega una avalancha de clientes de golpe y luego un rato de calma. Cocina con antelación."
+                },
+                "7": {
+                    "title": "Día de lluvia",
+                    "rule": "Los clientes dejan charcos. Un cocinero en un charco va a mitad de velocidad hasta que se seca o se friega."
+                },
+                "8": {
+                    "title": "Escasez",
+                    "rule": "Un ingrediente está racionado. Pelipper repone la mitad a media jornada."
+                },
+                "9": {
+                    "title": "Fuera de carta",
+                    "rule": "Algunos clientes piden un plato que no está en la carta, por el doble de paga."
+                },
+                "10": {
+                    "title": "Gran inauguración",
+                    "rule": "Todo lo aprendido, a la vez. 4:30 en el reloj."
+                },
+                "card": "Día {{day}}: {{title}}",
+                "tomorrow": "Mañana, día {{day}}: {{title}}",
+                "lost": "{{lost}} / {{limit}} perdidos",
+                "tip": "Consejo: {{upgrade}} ayuda en este día.",
+                "shortage": "Hoy escasea: {{item}}.",
+                "soldOut": "Agotado",
+                "restock": "¡Pelipper ha repuesto {{item}}!",
+                "outageSoon": "Las luces parpadean…"
+            },
+            "layout": {
+                "error": {
+                    "size": "La sala no puede crecer ni encoger.",
+                    "legend": "Esa pieza no pertenece a este café.",
+                    "fixed": "Las paredes, la puerta, el camino de los clientes y los pasaplatos no se mueven.",
+                    "spawn": "Deja libres los puestos de salida de los cocineros.",
+                    "floor": "Todo el suelo de la cocina tiene que estar conectado.",
+                    "reach": "Ningún cocinero llega a este puesto.",
+                    "seat": "Cada mesa necesita sus dos asientos, y cada asiento su mesa.",
+                    "route": "Los clientes no pueden llegar a este asiento.",
+                    "count": "Hay que colocar todas las piezas del café, y solo esas.",
+                    "sink": "El fregadero necesita un escurridor al lado.",
+                    "crates": "No hay cajas suficientes para los ingredientes de la carta.",
+                    "station": "La carta necesita: {{kind}}.",
+                    "vessel": "Cada olla y sartén debe estar sobre un fogón.",
+                    "hatch": "La ventanilla tiene que dar al comedor."
+                }
+            },
+            "upgrade": {
+                "second_stove": {
+                    "name": "Segundo fogón",
+                    "desc": "La encimera libre se convierte en un fogón con su olla o sartén."
+                },
+                "second_board": {
+                    "name": "Segunda tabla",
+                    "desc": "La encimera libre se convierte en una tabla de cortar."
+                },
+                "kecleon_knife": {
+                    "name": "Cuchillo de Kecleon",
+                    "desc": "Cortar cuesta menos trabajo."
+                },
+                "big_sink": {
+                    "name": "Fregadero grande",
+                    "desc": "Cada plato se friega más rápido."
+                },
+                "chansey_dishwasher": {
+                    "name": "Lavavajillas Chansey",
+                    "desc": "Chansey friega un plato cada pocos segundos por su cuenta."
+                },
+                "plate_rack_plus": {
+                    "name": "Escurridor+",
+                    "desc": "Dos platos limpios más."
+                },
+                "serving_hatch": {
+                    "name": "Ventanilla",
+                    "desc": "Deja aquí un plato terminado y Wingull lo lleva al pedido más antiguo."
+                },
+                "call_bell": {
+                    "name": "Campanilla",
+                    "desc": "Tócala y los siguientes clientes entran enseguida."
+                },
+                "plate_warmer": {
+                    "name": "Calientaplatos",
+                    "desc": "La comida hecha tarda más en quemarse."
+                },
+                "mop": {
+                    "name": "Fregona y cubo",
+                    "desc": "Seca los charcos en los días de lluvia."
+                },
+                "extra_table": {
+                    "name": "Mesa extra",
+                    "desc": "Una mesa más para dos."
+                },
+                "extra_counter": {
+                    "name": "Encimera extra",
+                    "desc": "Una encimera más para colocar."
+                }
+            },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "¡Hmpf!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "La mesa {{table}} quiere pedir.",
+                    "order": "La mesa {{table}} pide {{dish}}.",
+                    "changed": "La mesa {{table}} cambia su pedido a {{dish}}.",
+                    "served": "La mesa {{table}} recibe {{dish}} y paga {{amount}} Poké.",
+                    "impatient": "La mesa {{table}} se está impacientando.",
+                    "cross": "¡La mesa {{table}} está a punto de irse!",
+                    "stormed": "La mesa {{table}} se fue enfadada.",
+                    "stormedQueue": "Un cliente de la cola se cansó y se fue.",
+                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                }
+            },
+            "station": {
+                "crate": "Caja",
+                "crateOf": "Caja: {{item}}",
+                "counter": "Encimera",
+                "board": "Tabla de cortar",
+                "stove": "Fogón",
+                "press": "Exprimidor",
+                "rack": "Escurreplatos",
+                "sink": "Fregadero",
+                "bin": "Cubo de basura",
+                "pass": "Pasaplatos",
+                "table": "Mesa"
             }
         }
     },

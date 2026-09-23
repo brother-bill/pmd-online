@@ -11,6 +11,7 @@ import {
 } from './district-props';
 import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
+import { RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
@@ -31,6 +32,10 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { FeatureGateService } from '../../services/town/feature-gate.service';
+import { getTownFeature } from '../../../shared/config/town-features';
+import { utcDayKey } from '@singularity/pmd-contracts';
+import { dailySpecial } from '../restaurant/daily-special';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -91,14 +96,20 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly sheetLoader = inject(SheetLoaderService);
+    private readonly featureGates = inject(FeatureGateService);
 
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
     private readonly tableStandIns = new Map<NorthStationKey, TableProp>();
     private decorations?: DistrictPropSet;
+    private cafeBaskets?: DistrictPropSet;
     private ambientNpcs: { destroy(): void }[] = [];
     /** The Stadium's lit doorway, outside the club (doc 32 §7). */
     private marquee?: ClubMarquee;
+    /** Spinda's Café, from outside (doc 45 §5.2). */
+    private cafe?: RestaurantFacade;
+    /** Resolved on create: has the town remembered the café (doc 45 D3)? */
+    private cafeOpen = false;
 
     /** Resolved on create: false while the dojo's doors are still shut. */
     private dojoUnlocked = false;
@@ -120,8 +131,10 @@ export class GuildGroundsScene extends DistrictScene {
         this.stationProps = [];
         this.tableStandIns.clear();
         this.decorations = undefined;
+        this.cafeBaskets = undefined;
         this.ambientNpcs = [];
         this.marquee = undefined;
+        this.cafe = undefined;
         this.selectOpen = false;
     }
 
@@ -148,6 +161,9 @@ export class GuildGroundsScene extends DistrictScene {
         // The dojo keeps its own Gate (doc 19 §3.1 row 5), re-read per visit:
         // a player can finish Act 1 and walk straight up the road.
         this.dojoUnlocked = await this.isDojoUnlocked();
+        // The café's gate (doc 45 D3) is a plain town feature — one local
+        // read, re-taken per visit like the dojo's.
+        this.cafeOpen = await this.isCafeOpen();
         if (!this.scene.isActive()) return;
         await this.createStations();
     }
@@ -167,6 +183,7 @@ export class GuildGroundsScene extends DistrictScene {
 
         this.installStationInput();
         this.createClubMarquee();
+        this.createCafeFacade();
 
         // Scenery LAST and un-awaited: the grounds are complete without a
         // flower, and each sheet is a separate atlas fetch — holding the
@@ -189,6 +206,7 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
+        if (station.key === 'restaurant') return !this.cafeOpen;
         return station.key === 'dojo' && !this.dojoUnlocked;
     }
 
@@ -210,6 +228,63 @@ export class GuildGroundsScene extends DistrictScene {
             this.dojoUnlocked = unlocked;
             this.refreshStationTints();
         });
+    }
+
+    // ─── Spinda's Café (doc 45 §5) ───
+
+    private async isCafeOpen(): Promise<boolean> {
+        try {
+            return await this.featureGates.isRemembered('restaurant');
+        } catch {
+            // An unreadable save is a shut café, never a dead scene.
+            return false;
+        }
+    }
+
+    /**
+     * The café's front, on Spinda's post. Shapes and text like the club's
+     * marquee, built with it for the same reason — it needs no asset, so
+     * nothing holds the door dark for the first second of a visit.
+     */
+    private createCafeFacade(): void {
+        const anchor = this.stationAt('restaurant');
+        if (!anchor) return;
+        const special = dailySpecial(utcDayKey(new Date()));
+        this.cafe = new RestaurantFacade(this, anchor, {
+            open: this.cafeOpen,
+            reducedMotion: prefersReducedMotion(),
+            name: this.storyText('story.square.restaurant.name'),
+            special: this.storyText('story.square.restaurant.special', {
+                dish: this.storyText(special.nameKey),
+            }),
+            addText: (at, text, size, colour) =>
+                this.addDistrictText(at.x, at.y, text, size, { color: colour }).setOrigin(0.5, 0.5),
+            walkerAt: () => this.player?.sprite,
+            inside: () => (this.session.isActive() ? this.session.peersIn('restaurant').length : 0),
+            busyLabel: count =>
+                this.storyText('story.square.restaurant.busy', { count: String(count) }),
+        });
+        const tick = (time: number): void => this.cafe?.update(time);
+        this.events.on('update', tick);
+        this.events.once('shutdown', () => this.events.off('update', tick));
+    }
+
+    /**
+     * Walk in (doc 45 §4.1), or hear why not. Shut, Spinda answers in her
+     * own register with the feature's `.closed` line; open, the door is a
+     * scene transition, lazily imported like the Stadium's so a player who
+     * never cooks never pays for the kitchen's bundle. `from` is the way
+     * home: `restaurant-door`, facing down the lawn.
+     */
+    private async openCafe(): Promise<void> {
+        this.cafeOpen = await this.isCafeOpen();
+        if (!this.scene.isActive()) return;
+        if (!this.cafeOpen) {
+            await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
+            return;
+        }
+        const { RestaurantScene } = await import('../restaurant/restaurant.scene');
+        await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -282,6 +357,16 @@ export class GuildGroundsScene extends DistrictScene {
             this.sheetLoader,
             [...this.map.decorations, ...stumpTables],
             { reducedMotion, stillAlive: alive },
+        );
+        if (!alive()) return;
+
+        // …which are also Spinda's Café's lawn tables (doc 45 §5.2): a berry
+        // basket on each, just over the stump they stand on.
+        this.cafeBaskets = await mountMapDecorations(
+            this,
+            this.sheetLoader,
+            picnicBaskets(stumpTables),
+            { reducedMotion, stillAlive: alive, depth: DISTRICT_DEPTHS.prop + 0.01 },
         );
         if (!alive()) return;
 
@@ -407,6 +492,9 @@ export class GuildGroundsScene extends DistrictScene {
                 await this.transitionTo(Scenes.Club, ClubScene, { from: this.scene.key });
                 return;
             }
+            case 'restaurant':
+                await this.openCafe();
+                return;
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
                 return;
@@ -679,8 +767,12 @@ export class GuildGroundsScene extends DistrictScene {
         this.ambientNpcs = [];
         this.marquee?.destroy();
         this.marquee = undefined;
+        this.cafe?.destroy();
+        this.cafe = undefined;
         this.decorations?.destroy();
         this.decorations = undefined;
+        this.cafeBaskets?.destroy();
+        this.cafeBaskets = undefined;
         super.onShutdown();
     }
 }

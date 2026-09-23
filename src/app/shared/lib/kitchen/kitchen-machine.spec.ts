@@ -442,9 +442,9 @@ describe('kitchen machine — stations at exact ticks (§2.2)', () => {
     });
 
     it('Chansey washes on her own clock', () => {
-        let s = quiet({ appliances: ['chansey_sink'] });
+        let s = quiet({ appliances: ['chansey_dishwasher'] });
         cellAt(s, 22, 1).count = 2;
-        s = run(s, R.appliances.chansey_sink.washSeconds * R.tickHz * 2);
+        s = run(s, R.upgrades.chansey_dishwasher.washSeconds * R.tickHz * 2);
         expect(cellAt(s, 22, 1).count).toBe(0);
     });
 

@@ -118,7 +118,7 @@ export function chopTicks(item: string, appliances: readonly string[]): number {
     const r = BALANCE.restaurant;
     const seconds =
         r.chopSecondsByItem[item] ?? (item.endsWith('_gummi') ? r.chopSecondsGummi : r.chopSeconds);
-    const mult = appliances.includes('kecleon_knife') ? r.appliances.kecleon_knife.chopMult : 1;
+    const mult = appliances.includes('kecleon_knife') ? r.upgrades.kecleon_knife.chopMult : 1;
     return Math.max(1, Math.round(seconds * mult * r.tickHz));
 }
 
