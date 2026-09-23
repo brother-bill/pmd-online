@@ -1203,6 +1203,9 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         // widget is outside the design box at that shape).
         expect(short![1]).toMatch(/\.how\s*\{[^}]*display:\s*none/);
         expect(short![1]).toMatch(/\.hint\s*\{[^}]*display:\s*none/);
+        // …including when the key list is the LEGEND, whose own later
+        // display: flex beat a one-class .hint rule and kept it on a phone.
+        expect(short![1]).toMatch(/\.footer \.legend\s*\{[^}]*display:\s*none/);
         expect(short![1]).toMatch(/\.palette-frame\s*\{[^}]*bottom:\s*16px/);
     });
 

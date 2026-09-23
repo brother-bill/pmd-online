@@ -245,6 +245,13 @@ async function measure(page) {
         scrollers: window.__probe.scrollers(),
         hintVsList: window.__probe.overlaps('.how', '.rows'),
         placeholders: window.__probe.placeholderRows(),
+        // Where the panel's height goes, part by part (CSS px), so a row
+        // lost or won can be pinned on the thing that took it.
+        parts: Object.fromEntries(
+            ['.title', '.status', '.tabs', '.how', '.announce', '.hint', '.actions', '.rooms']
+                .map(sel => [sel, document.querySelector('.palette-frame ' + sel)])
+                .map(([sel, el]) => [sel, el ? Math.round(el.getBoundingClientRect().height) : null]),
+        ),
     }));
 }
 
