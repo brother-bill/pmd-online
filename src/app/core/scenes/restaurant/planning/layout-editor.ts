@@ -99,26 +99,24 @@ export interface EditorResult {
     echo: EditorEcho | null;
 }
 
-const ECHO = 'story.restaurant.planning.layout.echo';
-
 /** Literal keys, so `validate:story-keys` sees every one. */
 export const EDITOR_ECHO_KEYS = {
-    picked: `${ECHO}.picked`,
-    placed: `${ECHO}.placed`,
-    swapped: `${ECHO}.swapped`,
-    returned: `${ECHO}.returned`,
-    stowed: `${ECHO}.stowed`,
-    taken: `${ECHO}.taken`,
-    rotated: `${ECHO}.rotated`,
-    fixed: `${ECHO}.fixed`,
-    spawn: `${ECHO}.spawn`,
-    empty: `${ECHO}.empty`,
-    occupied: `${ECHO}.occupied`,
-    outside: `${ECHO}.outside`,
-    handFull: `${ECHO}.handFull`,
-    noneLeft: `${ECHO}.noneLeft`,
-    noRotate: `${ECHO}.noRotate`,
-    nothingHeld: `${ECHO}.nothingHeld`,
+    picked: 'story.restaurant.planning.layout.echo.picked',
+    placed: 'story.restaurant.planning.layout.echo.placed',
+    swapped: 'story.restaurant.planning.layout.echo.swapped',
+    returned: 'story.restaurant.planning.layout.echo.returned',
+    stowed: 'story.restaurant.planning.layout.echo.stowed',
+    taken: 'story.restaurant.planning.layout.echo.taken',
+    rotated: 'story.restaurant.planning.layout.echo.rotated',
+    fixed: 'story.restaurant.planning.layout.echo.fixed',
+    spawn: 'story.restaurant.planning.layout.echo.spawn',
+    empty: 'story.restaurant.planning.layout.echo.empty',
+    occupied: 'story.restaurant.planning.layout.echo.occupied',
+    outside: 'story.restaurant.planning.layout.echo.outside',
+    handFull: 'story.restaurant.planning.layout.echo.handFull',
+    noneLeft: 'story.restaurant.planning.layout.echo.noneLeft',
+    noRotate: 'story.restaurant.planning.layout.echo.noRotate',
+    nothingHeld: 'story.restaurant.planning.layout.echo.nothingHeld',
 } as const;
 
 /** Every cell kind's name, for the echo and the "under the cursor" line. */
