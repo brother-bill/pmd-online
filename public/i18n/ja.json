@@ -2184,13 +2184,14 @@
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
                 "bigPearl": "A big pearl! Whiscash trades it for {{n}} Poké, whiskers twitching.",
                 "berry": "You fished up a {{item}}! It goes in the bag.",
-                "berryFull": "You fished up a {{item}}, but the bag is full — it drifts back into the pond.",
+                "berryStored": "You fished up a {{item}}! The bag is full, so it goes to Kangaskhan Storage.",
                 "furniture": {
-                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag."
+                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag.",
+                    "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
                 },
-                "furnitureOwed": "You haul up a {{item}} — but your bag and storeroom are both full. Whiscash keeps hold of it for you.",
                 "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
-                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)"
+                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
+                "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
             },
             "rod": {
                 "old": {
@@ -2239,6 +2240,7 @@
                 "bought": "Whiscash wraps it in wet leaves. Yours.",
                 "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
                 "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
+                "held": "Whiscash is holding {{items}} for you. Make room in your bag or at Kangaskhan Storage and it's yours.",
                 "cannotAfford": "Not enough tickets yet.",
                 "cast": "Cast your line",
                 "leave": "Leave",
@@ -2253,6 +2255,11 @@
                 "strike": "Strike!",
                 "sizeCm": "{{n}} cm",
                 "shinyBadge": "色違い",
+                "landedIn": {
+                    "bag": "Put in your bag",
+                    "storage": "Sent to Kangaskhan Storage",
+                    "held": "Whiscash is holding it for you"
+                },
                 "catch": {
                     "pearl": "しんじゅ",
                     "bigPearl": "おおきなしんじゅ",
@@ -2747,6 +2754,7 @@
             "confirmNo": "Keep it",
             "discarded": "Threw away {{item}} ×{{n}}.",
             "discardFailed": "The {{item}} is already gone.",
+            "arrived": "There's room now — {{items}} arrived.",
             "continueAll": "Take everything",
             "continueSome": "Continue ({{n}} still waiting)",
             "from": {
