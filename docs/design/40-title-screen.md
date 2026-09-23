@@ -198,9 +198,9 @@ capture pipeline.
 
 | | |
 |---|---|
-| Path | `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The edge caches the mp4 for a day and the query is part of its cache key, so **bump the version with every new cut**; that is the purge |
+| Path | `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The file is uploaded cacheable for a year (`immutable`) and the query is part of both the edge's and the browser's cache key, so **bump the version with every new cut**; that is the purge |
 | Aspect | 16:9 |
-| Length | ~43 seconds; ends in white (the last 1.2 s fade to `#fff`) |
+| Length | 19.0 seconds, the length of its song (the Blue Rescue Team intro, `sound/blue_rescue_team/1-1-intro.mp3` — the track `INTRO_BGM` names); ends in white (the last 1.75 s fade to `#fff`, from where the song's last chord lets go) |
 | Audio | **Muxed in** — the song is part of the file, normalised to −16 LUFS. The game plays no separate BGM during it |
 | Text | One word, "MULTIPLAYER", burned into the last three shots. No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
 | Accessibility | `aria-label` from `title.intro.aria`; `playsinline`, `preload="auto"`, no controls, no picture-in-picture |

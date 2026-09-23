@@ -51,6 +51,6 @@ describe('pickTitleBackground', () => {
 describe('titleIntroVideoPath', () => {
     it('carries the version as a query so a replaced film is a new cache key', () => {
         expect(titleIntroVideoPath()).toBe(`${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`);
-        expect(titleIntroVideoPath()).toMatch(/^video\/title-intro\.mp4\?v=\d{4}-\d{2}-\d{2}$/);
+        expect(titleIntroVideoPath()).toMatch(/^video\/title-intro\.mp4\?v=\d{4}-\d{2}-\d{2}(\.\d+)?$/);
     });
 });
