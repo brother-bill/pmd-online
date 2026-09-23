@@ -125,6 +125,27 @@ describe('UnlockLedgerStore.snapshot', () => {
         expect(snapshot.homeTier).toBe(2);
     });
 
+    it('carries an explicit "no home" as null, not as an absent field', async () => {
+        // The server reads the two differently: null is "owns none", absent
+        // is "not stated" (a pre-2026-09-23 baseline).
+        const { store } = build();
+
+        const snapshot = await store.snapshot(profile(), { homeTier: null });
+
+        expect(snapshot.homeTier).toBeNull();
+        expect('homeTier' in (await store.snapshot(profile()))).toBe(false);
+    });
+
+    it('reads a doc with no `unlockedIds` through the backfill the game opens doors with', async () => {
+        const { store } = build({
+            progress: { highestUnlockedIndex: 1, clearedIds: [], unlockedIds: undefined },
+        });
+
+        const snapshot = await store.snapshot(profile());
+
+        expect(snapshot.unlockedIds).toEqual(['tiny-woods']);
+    });
+
     it('still answers when the progress read is not there at all', async () => {
         // A stand-in without the method throws synchronously, which is not a
         // rejected promise and would sail past a bare `.catch`. Proven rather
@@ -155,6 +176,18 @@ describe('UnlockLedgerStore.record', () => {
             status: 'queued',
         });
         expect(String(rows[0]['id']).length).toBeGreaterThan(7);
+    });
+
+    it('dates the row when the caller says the unlock landed, if it says', async () => {
+        const { store, fake } = build();
+
+        await store.record('story-beat', 'act1.awakening', await store.snapshot(profile()), {
+            occurredAt: '2026-09-23T00:40:00.000Z',
+        });
+
+        expect(fake.collections.pmdUnlockLedger.rows[0]['occurredAt']).toBe(
+            '2026-09-23T00:40:00.000Z',
+        );
     });
 
     it('mints a distinct id per row, so two unlocks are two records', async () => {
