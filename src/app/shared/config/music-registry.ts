@@ -97,6 +97,65 @@ export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
 export const CLUB_BGM = 'custom/stadium-rave';
 
 /**
+ * Spinda's Café (doc 45 D1, §16.1) — every restaurant row lives here (R12).
+ *
+ * The café's "home" music: the room between shifts — the lobby, and a run's
+ * planning phase unless the radio has been turned. EoS's own café theme.
+ */
+export const RESTAURANT_LOBBY_BGM = 'explorers_of_sky/1-27-spinda-s-cafe';
+
+/**
+ * The day results (§1.4, §D1): EoS's job-clear theme. Played ONCE, not
+ * looped — it is the day's "that went well" beat, and the room's own music
+ * comes back after it.
+ */
+export const RESTAURANT_RESULTS_STING = 'explorers_of_sky/1-13-job-clear';
+
+/** The results sting's length on the CDN (`1-13-job-clear.mp3`, 320 kbps, measured 2026-09-23). */
+export const RESTAURANT_RESULTS_STING_SECONDS = 75;
+
+/** A radio turn crossfades the outgoing track into the new one this fast (§16.1, R12). */
+export const RESTAURANT_RADIO_CROSSFADE_MS = 400;
+
+/**
+ * A different song every day (§16.1): day N of a run plays row N, and a
+ * one-day service plays row 1. Ten distinct tracks, none of them a bed the
+ * town already plays under the player (`HUB_BGM`, `PLOT_BGM`, `NORTH_BGM`,
+ * `SOUTH_BGM`), every one in `public/asset-attribution/audio.json`.
+ *
+ * The doc's candidate order, kept: it moves from bright (the opener) through
+ * the town's shop and square themes to the guild remix as the finale. Three
+ * tunes appear twice in different games' arrangements — the Kecleon shop,
+ * the square and the field friend area — which is why the radio's titles
+ * name the game (`story.restaurant.radio.track.*`).
+ */
+export const RESTAURANT_DAY_TRACKS: readonly string[] = [
+    'explorers_of_sky/1-28-ludicolo-dance',
+    'explorers_of_sky/1-25-kecleon-s-shop',
+    'blue_rescue_team/1-14-pokemon-square',
+    'rescue_team_dx/1-16-kecleon-shop',
+    'explorers_of_sky/1-80-shaymin-village',
+    'rescue_team_dx/1-13-pokemon-square',
+    'blue_rescue_team/1-15-friend-area-field',
+    'blue_rescue_team/1-35-kecleon-shop',
+    'rescue_team_dx/1-20-friend-area-field',
+    'explorers_of_sky/1-11-wigglytuff-s-guild-remix',
+];
+
+/**
+ * Earnable records (§16.4): extend the radio's playlist beyond the ten, fixed
+ * into a run at `start` from the host's save. The Stadium's rave is the joke
+ * prize. Two of these are story leitmotifs (doc 13 §12) — on the radio they
+ * are a player's own choice to play, never the room's default.
+ */
+export const RESTAURANT_RECORD_TRACKS: readonly string[] = [
+    'explorers_of_sky/1-4-on-the-beach-at-dusk',
+    'explorers_of_sky/1-45-at-the-end-of-the-day',
+    'blue_rescue_team/1-24-makuhita-dojo',
+    CLUB_BGM,
+];
+
+/**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
  * against the CDN root (`musicTrackPath`). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu

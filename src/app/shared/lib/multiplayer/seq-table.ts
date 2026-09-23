@@ -1,5 +1,5 @@
 import type { MinigameDef, MinigameOutcome } from '../minigames/minigame-def';
-import { hashSerializable, isLegalMove } from '../minigames/minigame-def';
+import { hashSerializable, isLegalMove, moveKey } from '../minigames/minigame-def';
 import { withSeededRng } from '../dungeon/rng';
 
 /**
@@ -30,6 +30,31 @@ import { withSeededRng } from '../dungeon/rng';
  * Wall-clock lives OUTSIDE the state, same as the floor round timer: the
  * host observes a departure, waits out `TABLE_LEAVE_GRACE_MS` on its own
  * clock, and only then emits an event. State stays hashable.
+ *
+ * ## Propose, veto, and a start that carries more than a seed (doc 45 §3.8)
+ *
+ * A lobby whose game needs a CONFIGURATION before the deal (Spinda's Café:
+ * a layout, a palette, a menu, the assists) rides two generic intents rather
+ * than a protocol of its own, so the dojo lobby and later tables can use them
+ * too:
+ *
+ * - `propose { config }` — host only → `configured`. The config is OPAQUE
+ *   here, like a move: the caller's `acceptConfig` is the judge, and every
+ *   reader re-parses it before trusting it. A new proposal un-readies every
+ *   seat, because ready means "I agree to THIS card".
+ * - `veto` — any seated peer but the host, once per lobby → `vetoed`. When
+ *   the vetoes against the live proposal reach `vetoThreshold(seated)`
+ *   (⌈seated / 2⌉), the reducer clears the proposal and the host picks
+ *   again. A veto is spent whether or not it carried; a re-proposal starts a
+ *   fresh tally.
+ * - `start { seed, setup? }` — `setup` is whatever the game needs at the
+ *   deal beyond the seed (the café's chef roster with each chef's species),
+ *   checked by the host's `acceptSetup` and stored on the state at
+ *   `started`, so every peer reads the same start payload off the log.
+ *
+ * All four state fields are OPTIONAL and absent on a table that never
+ * proposes, and `tableStateHash` skips undefined fields — so a chess
+ * table's hash is exactly what it was before any of this existed.
  */
 
 /** Humans hold a peerId; personas (doc 26 §4) hold their persona id. */
@@ -63,6 +88,14 @@ export interface TableState<S = unknown> {
     /** Seat with a live draw offer, or null. */
     drawOfferSeat: number | null;
     outcome: MinigameOutcome | null;
+    /** The host's live proposal (`propose`), opaque to the protocol. Absent = none. */
+    config?: unknown;
+    /** Seated ids who vetoed the live proposal. */
+    vetoes?: string[];
+    /** Seated ids who have spent their one veto this lobby. */
+    vetoSpent?: string[];
+    /** What `start` carried beyond the seed — the game's own start payload. */
+    setup?: unknown;
 }
 
 // ─── intents (anyone → host) ───
@@ -74,7 +107,9 @@ export type TableIntent<M = unknown> =
     | { kind: 'ready'; ready: boolean }
     | { kind: 'addNpc'; personaId: string }
     | { kind: 'removeNpc'; personaId: string }
-    | { kind: 'start'; seed: number }
+    | { kind: 'propose'; config: unknown }
+    | { kind: 'veto' }
+    | { kind: 'start'; seed: number; setup?: unknown }
     | { kind: 'move'; move: M }
     | { kind: 'resign' }
     | { kind: 'offerDraw' }
@@ -94,7 +129,9 @@ export type TableEventBody<M = unknown> =
     | { kind: 'stood'; id: string }
     | { kind: 'spectating'; id: string }
     | { kind: 'readySet'; id: string; ready: boolean }
-    | { kind: 'started'; seed: number }
+    | { kind: 'configured'; config: unknown }
+    | { kind: 'vetoed'; id: string }
+    | { kind: 'started'; seed: number; setup?: unknown }
     | { kind: 'moved'; seat: number; move: M }
     | { kind: 'drawOffered'; seat: number }
     | { kind: 'drawCleared' }
@@ -150,6 +187,19 @@ export function electTableHost(peerIds: readonly string[]): string {
     return [...peerIds].sort()[0] ?? '';
 }
 
+/**
+ * Vetoes that reject a proposal: ⌈seated / 2⌉ (doc 45 §3.8). Two chefs — the
+ * other one's word is enough; four — two of the three who are not the host.
+ */
+export function vetoThreshold(seated: number): number {
+    return Math.max(1, Math.ceil(seated / 2));
+}
+
+/** Every peer seat stands un-readied — the card they agreed to changed. */
+function unready(seats: readonly TableSeat[]): TableSeat[] {
+    return seats.map(seat => (seat.kind === 'peer' && seat.ready ? { ...seat, ready: false } : seat));
+}
+
 export function seatIndexOf(state: TableState, id: string): number {
     return state.seats.findIndex(seat => seat.id === id);
 }
@@ -196,6 +246,7 @@ export function applyTableEvent<S, M>(
         case 'stood': {
             if (next.phase !== 'lobby') return next;
             next.seats = next.seats.filter(seat => seat.id !== body.id);
+            if (next.vetoes) next.vetoes = next.vetoes.filter(id => id !== body.id);
             return next;
         }
 
@@ -203,6 +254,30 @@ export function applyTableEvent<S, M>(
             if (next.spectators.includes(body.id)) return next;
             next.seats = next.seats.filter(seat => seat.id !== body.id);
             next.spectators = [...next.spectators, body.id];
+            if (next.vetoes) next.vetoes = next.vetoes.filter(id => id !== body.id);
+            return next;
+        }
+
+        case 'configured': {
+            if (next.phase !== 'lobby') return next;
+            next.config = body.config;
+            next.vetoes = [];
+            next.seats = unready(next.seats);
+            return next;
+        }
+
+        case 'vetoed': {
+            if (next.phase !== 'lobby' || next.config === undefined) return next;
+            if (seatIndexOf(next, body.id) < 0) return next;
+            if (next.vetoSpent?.includes(body.id)) return next;
+            next.vetoSpent = [...(next.vetoSpent ?? []), body.id];
+            next.vetoes = [...(next.vetoes ?? []), body.id];
+            if (next.vetoes.length >= vetoThreshold(next.seats.length)) {
+                // Rejected: the host picks again, and nobody is ready for a card that is gone.
+                next.config = undefined;
+                next.vetoes = [];
+                next.seats = unready(next.seats);
+            }
             return next;
         }
 
@@ -222,6 +297,10 @@ export function applyTableEvent<S, M>(
             next.moveCount = 0;
             next.drawOfferSeat = null;
             next.outcome = null;
+            if (body.setup !== undefined) next.setup = body.setup;
+            // The lobby is over: the next one starts with every veto unspent.
+            if (next.vetoSpent) next.vetoSpent = [];
+            if (next.vetoes) next.vetoes = [];
             return next;
         }
 
@@ -274,7 +353,26 @@ export function tableStateHash(state: TableState): number {
         drawOfferSeat: state.drawOfferSeat,
         outcome: state.outcome,
         game: state.game,
+        // Absent (undefined) on tables that never propose, and skipped by the
+        // canonical form — which is what keeps every existing table's hash put.
+        config: state.config,
+        vetoes: state.vetoes?.length ? state.vetoes : undefined,
+        vetoSpent: state.vetoSpent?.length ? state.vetoSpent : undefined,
+        setup: state.setup,
     });
+}
+
+/** Host-side hooks for a table whose lobby proposes a configuration (doc 45 §3.8). */
+export interface TableHostOptions<S = unknown> {
+    /** Refuse `ready: true` and `start` until a proposal is live, and let only the host start. */
+    requireConfig?: boolean;
+    /** Is this proposal one the game can be dealt from? Default: anything defined. */
+    acceptConfig?: (config: unknown) => boolean;
+    /**
+     * Is this the start payload the live lobby implies? Absent = the table
+     * takes none, and a `setup` on the intent is dropped rather than stored.
+     */
+    acceptSetup?: (state: TableState<S>, setup: unknown, seed: number) => boolean;
 }
 
 /**
@@ -288,6 +386,7 @@ export class TableHost<S, M> {
         private readonly def: MinigameDef<S, M>,
         private readonly tableId: string,
         startSeq = 0,
+        private readonly options: TableHostOptions<S> = {},
     ) {
         this.nextSeq = startSeq + 1;
     }
@@ -334,7 +433,30 @@ export class TableHost<S, M> {
                 const seat = state.seats[seatIndexOf(state, from)];
                 if (!seat || seat.kind !== 'peer') return [];
                 if (seat.ready === intent.ready) return [];
+                // Ready means "I agree to the card" — there has to be one.
+                if (intent.ready && this.options.requireConfig && state.config === undefined) return [];
                 return [this.emit({ kind: 'readySet', id: from, ready: intent.ready })];
+            }
+
+            case 'propose': {
+                if (state.phase !== 'lobby') return [];
+                if (from !== state.hostId) return [];
+                if (intent.config === undefined) return [];
+                if (this.options.acceptConfig && !this.options.acceptConfig(intent.config)) return [];
+                // Re-proposing the live card would un-ready everyone for nothing.
+                if (state.config !== undefined && moveKey(state.config) === moveKey(intent.config)) {
+                    return [];
+                }
+                return [this.emit({ kind: 'configured', config: intent.config })];
+            }
+
+            case 'veto': {
+                if (state.phase !== 'lobby' || state.config === undefined) return [];
+                if (from === state.hostId) return [];
+                const seat = state.seats[seatIndexOf(state, from)];
+                if (!seat || seat.kind !== 'peer') return [];
+                if (state.vetoSpent?.includes(from)) return [];
+                return [this.emit({ kind: 'vetoed', id: from })];
             }
 
             case 'addNpc': {
@@ -353,7 +475,12 @@ export class TableHost<S, M> {
 
             case 'start': {
                 if (!this.canStart(state)) return [];
-                return [this.emit({ kind: 'started', seed: intent.seed | 0 })];
+                if (this.options.requireConfig && from !== state.hostId) return [];
+                const seed = intent.seed | 0;
+                const accept = this.options.acceptSetup;
+                if (!accept) return [this.emit({ kind: 'started', seed })];
+                if (!accept(state, intent.setup, seed)) return [];
+                return [this.emit({ kind: 'started', seed, setup: intent.setup })];
             }
 
             case 'move': {
@@ -415,6 +542,7 @@ export class TableHost<S, M> {
     /** Lobby is startable: seat count in range and every human seat ready. */
     canStart(state: TableState<S>): boolean {
         if (state.phase !== 'lobby') return false;
+        if (this.options.requireConfig && state.config === undefined) return false;
         if (state.seats.length < this.def.minSeats) return false;
         if (state.seats.length > this.def.maxSeats) return false;
         return state.seats.every(seat => seat.kind === 'npc' || seat.ready);

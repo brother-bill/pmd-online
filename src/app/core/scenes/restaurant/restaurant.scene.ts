@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { utcDayKey } from '@singularity/pmd-contracts';
+import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -36,6 +37,9 @@ import type {
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
+import type { RestaurantStart } from '../../services/restaurant/restaurant-lobby';
+import { RestaurantLobbyDialogComponent } from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
+import type { RestaurantLobbyDialogData } from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
 import { dailySpecial } from './daily-special';
 import { KitchenLoopback } from './kitchen-loopback';
 import { keyVector, moveDirFor } from './kitchen-move-input';
@@ -44,6 +48,7 @@ import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
+import { createRadioLayer } from './radio';
 import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
@@ -64,6 +69,11 @@ export interface RestaurantSceneData {
     blueprintId?: string;
     /** Dungeon whose walls and floor paint the room. Default: Tiny Woods. */
     paletteDungeon?: string;
+    /**
+     * A service the lobby dealt for a DIFFERENT room than the one on screen
+     * (R3): the scene rebuilds in the chosen layout and palette, then starts it.
+     */
+    pendingStart?: KitchenSetup;
 }
 
 /** What `__pmdTestApi.restaurantState()` returns — a copy, never the live state (doc 45 §8.5). */
@@ -156,6 +166,8 @@ export class RestaurantScene extends DistrictScene {
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
     private layout: RestaurantLayout = restaurantLayout(DEFAULT_BLUEPRINT);
     private leaderDexId = '0001';
+    /** A service to start as soon as the rebuilt room is ready (`RestaurantSceneData.pendingStart`). */
+    private pendingStart?: KitchenSetup;
 
     private roomSet?: InteriorSet;
     private roomObjects: Phaser.GameObjects.GameObject[] = [];
@@ -200,6 +212,7 @@ export class RestaurantScene extends DistrictScene {
         const visit = (data ?? {}) as RestaurantSceneData;
         this.blueprintId = visit.blueprintId ?? DEFAULT_BLUEPRINT;
         this.palette = paletteFor(visit.paletteDungeon ?? DEFAULT_PALETTE_DUNGEON);
+        this.pendingStart = visit.pendingStart;
     }
 
     protected override resetVisitState(): void {
@@ -264,6 +277,9 @@ export class RestaurantScene extends DistrictScene {
             this.events.off('update', tick);
             document.removeEventListener('visibilitychange', this.onVisibility);
         });
+        const pending = this.pendingStart;
+        this.pendingStart = undefined;
+        if (pending) await this.startService(pending);
     }
 
     // ─── the room ───
@@ -405,24 +421,50 @@ export class RestaurantScene extends DistrictScene {
         }
     }
 
-    /** R2: a solo quick-start service. R3's lobby dialog replaces this call. */
+    /**
+     * The chef's table (R3): the lobby dialog — Solo, or sit with the party,
+     * pick, veto, ready — closes with the start payload every chef read off
+     * the same `started`, and the room deals it.
+     */
     private async openChefTable(): Promise<void> {
         if (await this.offerTutorialFirst()) return;
         this.dialogBusy = true;
-        const confirmed = await this.dialogService.confirm(
+        const ref = this.dialogService.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
+            RestaurantLobbyDialogComponent,
             {
-                title: this.storyText('story.restaurant.room.start.title'),
-                body: this.storyText('story.restaurant.room.start.body', {
-                    layout: this.storyText(this.layout.blueprint.nameKey),
-                }),
-                confirmLabel: this.storyText('story.restaurant.room.start.yes'),
-                cancelLabel: this.storyText('story.restaurant.room.start.no'),
+                data: {
+                    selfSpecies: this.leaderDexId,
+                    blueprintId: this.blueprintId,
+                    palette: this.palette.dungeonId,
+                },
             },
-            { disableClose: false },
         );
+        const start = (await firstValueFrom(ref.closed)) as RestaurantStart | undefined;
         this.dialogBusy = false;
-        if (!confirmed || !this.scene.isActive()) return;
-        await this.startService();
+        if (!start || !this.scene.isActive()) return;
+        await this.dealStart(start);
+    }
+
+    /**
+     * Start what the lobby dealt. A chef the roster does not name (a
+     * spectator) has nothing to start until R6 lets them watch. A card for a
+     * different layout or palette rebuilds the room first — the district is
+     * generated from the layout, so a restart IS the redraw — and the service
+     * starts once the new room is standing (`pendingStart`).
+     */
+    private async dealStart(start: RestaurantStart): Promise<void> {
+        const { setup } = start;
+        if (!setup.chefs.some(chef => chef.peer === this.session.selfId)) return;
+        if (setup.blueprintId !== this.blueprintId || start.palette !== this.palette.dungeonId) {
+            const data: RestaurantSceneData = {
+                blueprintId: setup.blueprintId,
+                paletteDungeon: start.palette,
+                pendingStart: setup,
+            };
+            this.scene.restart(data);
+            return;
+        }
+        await this.startService(setup);
     }
 
     /**
@@ -567,7 +609,11 @@ export class RestaurantScene extends DistrictScene {
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
         };
-        this.layers = [createStationsLayer(context), createCustomersLayer(context)];
+        this.layers = [
+            createStationsLayer(context),
+            createCustomersLayer(context),
+            createRadioLayer(context, this.musicService),
+        ];
         await view.mount(kitchen.state);
     }
 
