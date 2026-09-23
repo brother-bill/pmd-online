@@ -349,15 +349,15 @@ export class TestApiService {
     }): Promise<void> {
         await this.db.clearRunState();
         await this.save.resetSave();
-        // `ProgressService` caches the cleared set in SIGNALS, and wiping the
-        // collection underneath it changes nothing it can see. That is not a
-        // tidiness point: the square's Team Alakazam gate reads
-        // `progress.isCleared('tiny-woods')` from that cache and the flag
-        // from the save, so a reset that wiped one and not the other left the
-        // square believing the dungeon was cleared AND the scene unseen —
-        // and the next test, whatever it was, opened on a cutscene that owned
-        // its input (`guild-grounds-round-trip`, "the walker never got its
-        // input back"). `reset()` re-reads and re-publishes both.
+        // `ProgressService` publishes the cleared set as SIGNALS. They follow
+        // the doc through a live query now, so the wipe above does reach
+        // them — but on the stream's schedule, and this reset is awaited by
+        // a spec that reads the square's Team Alakazam gate
+        // (`progress.isCleared('tiny-woods')`) next. A gate still reading the
+        // previous test's clears opened the next test on a cutscene that
+        // owned its input (`guild-grounds-round-trip`, "the walker never got
+        // its input back"). `reset()` writes the fresh doc and publishes it
+        // before it resolves.
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);

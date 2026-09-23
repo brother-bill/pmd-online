@@ -25,9 +25,31 @@ export interface StoryCastMember {
     name: string;
 }
 
-export interface StoryCast {
+/** A hero + Partner pair — the shape `StoryScript` speaks through. */
+export interface StoryCastPair {
     hero: StoryCastMember;
     partner: StoryCastMember;
+}
+
+/**
+ * The story cast, two ways (owner 2026-09-23). Every consumer picks one on
+ * purpose, and the default is `current`:
+ *
+ *  - `current` — who the player is fielding NOW: party slot 0 is the hero,
+ *    slot 1 the Partner. A leader swap or a new partner re-casts every
+ *    cutscene, portrait and `{{player}}`/`{{partner}}` param with it; before
+ *    this, boss cutscenes kept showing the quiz starter after a swap.
+ *  - `original` — the recorded anchors (doc 13 §13): the quiz starter (the
+ *    body the human woke up in) and the one-time post-quiz Partner pick.
+ *    Only for lines that are genuinely ABOUT them — the awakening, or the
+ *    Partner noticing you look different.
+ *
+ * Read from this client's own save, so in a shared boss cutscene every
+ * client casts its own leader.
+ */
+export interface StoryCast {
+    original: StoryCastPair;
+    current: StoryCastPair;
 }
 
 /**
@@ -163,8 +185,9 @@ export class StoryStateService {
     // ─── cast (doc 13 §13: recorded, not inferred) ───
 
     /**
-     * The story cast — hero (quiz starter) + Partner (post-quiz pick),
-     * resolved to live roster entries so evolution and renames are free.
+     * The story cast (see `StoryCast`): the recorded pair — hero (quiz
+     * starter) + Partner (post-quiz pick) — and the pair in the party now,
+     * both resolved to live roster entries so evolution and renames are free.
      * Backfills the profile stamps once for saves that predate them
      * (oldest roster entry = hero; oldest partner-registry species = Partner).
      * Returns null when no cast is resolvable yet (pre-quiz, empty roster) —
@@ -212,7 +235,10 @@ export class StoryStateService {
             partner = roster.find(r => r.id === partnerId) ?? candidate;
         }
 
-        return { hero: this.member(hero), partner: this.member(partner) };
+        return {
+            original: { hero: this.member(hero), partner: this.member(partner) },
+            current: this.currentPair(roster, hero, partner),
+        };
     }
 
     /** Species display name through i18n (doc 13 §14 rule 5), species fallback. */
@@ -335,6 +361,26 @@ export class StoryStateService {
     /** Read-only view of the record — writers use `storyRecordOf` in-lock. */
     private async record(): Promise<StoredStoryRecord> {
         return storyRecordOf(await this.save.getProfile());
+    }
+
+    /**
+     * The party as it stands: slot 0 speaks as the hero, slot 1 as the
+     * Partner. A solo party has no slot 1, so the Partner is whichever of the
+     * recorded pair is not leading — the story Partner, still on the roster
+     * (it cannot be released), or the quiz starter when the player leads
+     * AS the story Partner. Story scenes are written for two voices, and a
+     * stranger from storage would be a worse stand-in than either.
+     */
+    private currentPair(
+        roster: readonly PmdRosterEntry[],
+        originalHero: PmdRosterEntry,
+        originalPartner: PmdRosterEntry,
+    ): StoryCastPair {
+        const hero = roster.find(r => r.partySlot === 0) ?? originalHero;
+        const partner =
+            roster.find(r => r.partySlot === 1 && r.id !== hero.id) ??
+            (hero.id === originalPartner.id ? originalHero : originalPartner);
+        return { hero: this.member(hero), partner: this.member(partner) };
     }
 
     private member(entry: PmdRosterEntry): StoryCastMember {
