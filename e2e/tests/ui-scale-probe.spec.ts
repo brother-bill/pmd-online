@@ -304,22 +304,37 @@ test.describe('portrait phone, 390x844', () => {
             return {
                 menu: rect('.menu-overlay-menu'),
                 description: rect('.menu-overlay-description'),
+                version: rect('[data-testid="build-version"]'),
             };
         });
         expect(panels.menu, 'options panel not rendered').not.toBeNull();
         expect(panels.description, 'description panel not rendered').not.toBeNull();
-        const { menu, description } = panels as {
-            menu: NonNullable<typeof panels.menu>;
-            description: NonNullable<typeof panels.description>;
+        expect(panels.version, 'build-version plate not rendered').not.toBeNull();
+        const { menu, description, version } = panels as {
+            [K in keyof typeof panels]: NonNullable<(typeof panels)[K]>;
         };
-        const overlapX = Math.min(menu.right, description.right) - Math.max(menu.left, description.left);
-        const overlapY = Math.min(menu.bottom, description.bottom) - Math.max(menu.top, description.top);
+        type Box = typeof menu;
+        const overlap = (a: Box, b: Box) => {
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            return x > 0 && y > 0 ? x * y : 0;
+        };
         expect(
-            overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0,
+            overlap(menu, description),
             `menu ${JSON.stringify(menu)} overlaps description ${JSON.stringify(description)}`,
         ).toBe(0);
+        // The build-version plate hangs in the column's bottom inset, under
+        // the description — ui-scale.config.spec.ts holds the arithmetic,
+        // this is the browser agreeing with it.
+        for (const [name, panel] of [['menu', menu], ['description', description]] as const) {
+            expect(
+                overlap(version, panel),
+                `build version ${JSON.stringify(version)} overlaps ${name} ${JSON.stringify(panel)}`,
+            ).toBe(0);
+        }
         expectOnScreen('the options panel', menu, VIEWPORT);
         expectOnScreen('the description panel', description, VIEWPORT);
+        expectOnScreen('the build-version plate', version, VIEWPORT);
 
         // Every option inside the (scrollable) region's own box, and a real
         // tap target — SC 2.5.8's 24 CSS px.
