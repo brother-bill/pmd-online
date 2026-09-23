@@ -22,6 +22,7 @@ import {
     type PmdFishingRecord,
 } from '../../../lib/fishing/fishing-records';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 
 interface LogRow {
@@ -43,7 +44,7 @@ interface LogRow {
     selector: 'app-pond-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.fishing.ui.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.fishing.ui.title') }}</h2>
@@ -62,8 +63,12 @@ interface LogRow {
                 (selectedChange)="tab.set($event)"
                 [ariaLabel]="t('story.fishing.ui.title')" />
 
+            <!-- appPmdDialogScroll: the panel is a keyboard stop while it
+                 overflows, so Rods & Prizes with no tickets (nothing else
+                 here takes focus) can still be scrolled by d-pad/arrows. -->
             <div
                 class="tab-panel"
+                appPmdDialogScroll
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
@@ -167,10 +172,16 @@ interface LogRow {
                                 @if (owned(prize.id)) {
                                     <span class="stat">{{ t('story.fishing.ui.owned') }}</span>
                                 } @else {
+                                    <!-- aria-disabled, not disabled: the
+                                         price is the point of the row, and
+                                         a disabled button leaves the focus
+                                         order — the d-pad and a screen
+                                         reader could not reach it to read
+                                         it. Pressing it says why. -->
                                     <button
                                         type="button"
                                         class="pmd-button action"
-                                        [disabled]="record().tickets < prize.costTickets"
+                                        [attr.aria-disabled]="canAfford(prize.costTickets) ? null : 'true'"
                                         (click)="buy(prize.id)"
                                     >
                                         🎟 {{ prize.costTickets }}
@@ -451,7 +462,18 @@ export class PondDialogComponent {
         void this.fishing.start();
     }
 
+    protected canAfford(costTickets: number): boolean {
+        return this.record().tickets >= costTickets;
+    }
+
     protected async buy(prizeId: string): Promise<void> {
+        // A button that only LOOKS disabled (aria-disabled) still clicks:
+        // answer it here, without a record write that can only refuse.
+        const cost = FISHING_PRIZES.find(prize => prize.id === prizeId)?.costTickets ?? 0;
+        if (!this.canAfford(cost)) {
+            this.notice.set(this.t('story.fishing.ui.cannotAfford'));
+            return;
+        }
         const outcome = await this.fishing.buyPrize(prizeId);
         // A furniture prize says where it WENT: it is an item now, and a
         // player who just spent a hundred tickets should not have to go

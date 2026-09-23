@@ -1,5 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { onTestFinished } from 'vitest';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { StorageDialogComponent } from './storage-dialog.component';
@@ -12,6 +14,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../config/balance.config';
+import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 
 /**
@@ -455,7 +459,7 @@ describe('StorageDialogComponent', () => {
      * words in the pane — both are derived from the one cursor, and this is
      * the assertion that keeps them that way.
      */
-    it('pops the cursor cell out beside it, saying exactly what the pane says', async () => {
+    it('pops the cursor cell out under it, saying exactly what the pane says', async () => {
         media.set(FINE_POINTER_QUERY, true);
         const el = await render();
         const appRef = TestBed.inject(ApplicationRef);
@@ -482,6 +486,95 @@ describe('StorageDialogComponent', () => {
             // Decorative only: the cell's own label is what AT reads, so the
             // card must not be a second thing to announce.
             expect(card.getAttribute('aria-hidden')).toBe('true');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    /**
+     * The owner's report (2026-09-23): in this dialog the card painted UNDER
+     * the grid, and a top-row item's card opened several rows below it.
+     *
+     * jsdom has neither layout nor a popover API, so both are supplied: the
+     * vault's first three cells are laid out one per row (rows 1-3 of a grid whose
+     * last row ends near the bottom of jsdom's 768px viewport), and
+     * `showPopover` records which hosts CDK promotes to the top layer. The
+     * real `:popover-open` is `scripts/probe-hover-detail.cjs`'s to show.
+     */
+    it('opens the card in the top layer, directly under the hovered cell, flipping at the bottom', async () => {
+        media.set(FINE_POINTER_QUERY, true);
+        const shown: HTMLElement[] = [];
+        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+        proto['showPopover'] = function (this: HTMLElement) {
+            shown.push(this);
+        };
+        onTestFinished(() => {
+            delete proto['showPopover'];
+        });
+
+        const el = await render();
+        await openSide(el, 'vault');
+        const appRef = TestBed.inject(ApplicationRef);
+        const hover = fixture.debugElement
+            .query(By.directive(PmdHoverDetailDirective))
+            .injector.get(PmdHoverDetailDirective);
+        const stub = (element: Element, rect: PlacementRect) => {
+            element.getBoundingClientRect = () =>
+                ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect;
+        };
+        // One cell per row: 100px cells, 150px apart. Row 3 ends 50px from
+        // the bottom of the viewport — no room for the card under it.
+        const bottom = window.innerHeight - 50;
+        const rowRect = (row: number): PlacementRect => ({
+            left: 40,
+            right: 140,
+            top: bottom - 100 - (2 - row) * 150,
+            bottom: bottom - (2 - row) * 150,
+        });
+        const CARD = { width: 300, height: 120 };
+        const GAP = BALANCE.hoverDetailGapPx;
+
+        vi.useFakeTimers();
+        try {
+            // Rows 1-3 are the vault's first three cells (the locked
+            // Reviver Seeds are a fourth, which nothing here hovers).
+            const vault = cells(el).slice(0, 3);
+            expect(vault).toHaveLength(3);
+            stub(el.querySelector('.grid')!, { left: 40, top: rowRect(0).top, right: 900, bottom });
+            vault.forEach((cell, row) => stub(cell, rowRect(row)));
+
+            const hoverRow = (row: number) => {
+                const button = vault[row].querySelector<HTMLElement>('button')!;
+                button.dispatchEvent(new Event('pointerover', { bubbles: true }));
+                pointerEnter(button, 'mouse');
+                fixture.detectChanges();
+                appRef.tick();
+                vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+                fixture.detectChanges();
+                appRef.tick();
+            };
+
+            hoverRow(0);
+            const card = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel')!;
+            const host = card.closest('.cdk-overlay-pane')!.parentElement!;
+            expect(host.getAttribute('popover')).toBe('manual');
+            expect(shown.at(-1)).toBe(host);
+
+            // Measured from here on — the card is built by the first open.
+            stub(card, { left: 0, top: 0, right: CARD.width, bottom: CARD.height });
+            hover.dismiss();
+            hoverRow(0);
+            expect(hover.placement()).toMatchObject({ side: 'below', top: rowRect(0).bottom + GAP });
+
+            hoverRow(1);
+            expect(hover.placement()).toMatchObject({ side: 'below', top: rowRect(1).bottom + GAP });
+
+            hoverRow(2);
+            const flipped = hover.placement()!;
+            expect(flipped.side).toBe('above');
+            expect(flipped.top + CARD.height).toBe(rowRect(2).top - GAP);
+            // Every re-anchor is a new pane, promoted over everything else.
+            expect(shown.at(-1)).toBe(card.closest('.cdk-overlay-pane')!.parentElement);
         } finally {
             vi.useRealTimers();
         }

@@ -9,17 +9,6 @@ export const environment = {
     // CORS to allow dev origins — see STATUS.md "needs the user".
     assetBaseUrl: 'https://assets.tahatime.com',
     /**
-     * What this build calls itself, stamped onto every unlock-ledger row
-     * (owner 2026-09-21) so an operator triaging a flag can ask "which build
-     * granted this?" before asking anything about the player.
-     *
-     * Hand-maintained for now, and deliberately so: the alternative — a hash
-     * the CI stamps in — needs a build step nothing here has, and a version
-     * that lies about which code ran is worse than a coarse one that does not.
-     * Bump it when a release changes anything a grant path does.
-     */
-    clientVersion: 'pmd-0.0.1',
-    /**
      * Install the debug hooks (`__pmdTestApi`, the F3 menu) without `?debug`.
      *
      * Only the `e2e` build configuration sets this. A dev build does not need
