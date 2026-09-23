@@ -12,7 +12,10 @@ import {
     rodUnlocked,
 } from '../../../config/fishing.config';
 import { FISHING_POOLS } from '../../../config/fishing-pools.generated';
-import { FishingService } from '../../../../core/services/fishing/fishing.service';
+import {
+    FishingService,
+    type FishingHeldItem,
+} from '../../../../core/services/fishing/fishing.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import {
     emptyFishingRecord,
@@ -47,6 +50,9 @@ interface LogRow {
             <p class="tickets" role="status" pmdDialogHeader>
                 🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}
             </p>
+            <!-- Not inside an @if: content in a control-flow block cannot
+                 reach the frame's projection slots, so it hides instead. -->
+            <p class="held" role="status" pmdDialogHeader [hidden]="!heldLine()">{{ heldLine() }}</p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -320,6 +326,12 @@ interface LogRow {
                 justify-content: flex-end;
                 margin-top: 8px;
             }
+            .held {
+                margin: 4px 0 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                color: var(--pmd-gold-bright);
+            }
             .notice {
                 flex: 1;
                 margin: 0;
@@ -348,6 +360,16 @@ export class PondDialogComponent {
     protected readonly tab = signal<'fish' | 'log' | 'rods'>('fish');
     protected readonly record = signal<PmdFishingRecord>(emptyFishingRecord());
     protected readonly notice = signal<string>('');
+    /** What Whiscash is holding because the bag and storeroom were full. */
+    protected readonly held = signal<readonly FishingHeldItem[]>([]);
+    protected readonly heldLine = computed(() => {
+        const held = this.held();
+        if (held.length === 0) return '';
+        const items = held
+            .map(item => (item.qty > 1 ? `${item.name} ×${item.qty}` : item.name))
+            .join(', ');
+        return this.t('story.fishing.ui.held', { items });
+    });
     protected readonly contestSpecies = signal<string | null>(null);
     protected readonly rods = FISHING_RODS;
     protected readonly prizes = FISHING_PRIZES;
@@ -400,10 +422,12 @@ export class PondDialogComponent {
         void this.refresh();
         void this.fishing.loadSettings();
         // Anything this save owns but was never handed over (a prize bought
-        // back when the wall recorded ownership and nothing else) lands in
-        // the bag or the storeroom now — `reconcileFurniture` is idempotent,
-        // so opening the dialog twice grants nothing twice.
-        void this.fishing.reconcileFurniture();
+        // back when the wall recorded ownership and nothing else, a catch
+        // that came up while the bag and storeroom were full) lands in the
+        // bag or the storeroom now if it fits — idempotent, so opening the
+        // dialog twice grants nothing twice — and whatever still does not
+        // fit is SAID, so a held catch is never simply missing.
+        void this.refreshHeld();
         this.contestSpecies.set(this.fishing.contestSpeciesToday());
     }
 
@@ -446,6 +470,7 @@ export class PondDialogComponent {
             ),
         );
         await this.refresh();
+        if (outcome === 'owed') await this.refreshHeld();
     }
 
     protected onPatientChange(event: Event): void {
@@ -459,6 +484,14 @@ export class PondDialogComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    private async refreshHeld(): Promise<void> {
+        try {
+            this.held.set(await this.fishing.heldForYou());
+        } catch (error) {
+            console.error('[Pond] reading held catches failed', error);
+        }
     }
 
     private async refresh(): Promise<void> {

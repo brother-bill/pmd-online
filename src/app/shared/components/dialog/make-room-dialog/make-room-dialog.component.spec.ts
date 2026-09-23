@@ -55,9 +55,12 @@ function render(data: MakeRoomData = ONE, opts: { freeBagSlots?: number } = {}) 
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
         // Every stack slot taken by default, and the first stack four deep so
-        // the whole-stack discard has something to be tested against.
+        // the whole-stack discard has something to be tested against. That
+        // stack is a STACKABLE item: four of an unknown filler would be four
+        // slots (item-stacking.ts), which the planner — counting rows back
+        // then — did not notice.
         bag: Array.from({ length: TIER1.bagSlots - (opts.freeBagSlots ?? 0) }, (_, i) => ({
-            itemId: `filler_${i}`,
+            itemId: i === 0 ? 'oran_berry' : `filler_${i}`,
             qty: i === 0 ? 4 : 1,
         })),
         storage: [{ itemId: 'stone', qty: TIER1.storageCap }],
