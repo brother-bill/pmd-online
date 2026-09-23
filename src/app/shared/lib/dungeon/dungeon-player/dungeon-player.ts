@@ -13,7 +13,13 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
 import { KeyTapLatch } from '../../input/key-tap-latch';
 import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
-import { gridWalkSpeedPxPerSec } from '../grid-walk';
+import {
+    MOVE_TWEEN_GRACE_MS,
+    clampStepDurationMs,
+    gridWalkSpeedPxPerSec,
+    maxCatchUpStepPx,
+    walkDurationMs,
+} from '../grid-walk';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
 
 interface MovementInput {
@@ -48,9 +54,14 @@ export class DungeonPlayer {
         return this.currentDirection as Direction8;
     }
 
-    /** Mid-step right now? Presence broadcasts carry it so ghosts animate exactly. */
+    /**
+     * Mid-step right now? Presence broadcasts carry it so ghosts animate
+     * exactly — and so a teammate's engine treats this body as SOLID while
+     * it walks (`DungeonEntity.midStep`). A host-ordered displacement
+     * (`displaceWalkTo`) is a step for both purposes.
+     */
     public get isMidStep(): boolean {
-        return this.isMoving;
+        return this.isMoving || this.isDisplacing;
     }
 
     // Turn system integration
@@ -338,6 +349,7 @@ export class DungeonPlayer {
                         !this.isMoving &&
                         !this.isAttacking &&
                         !this.isWarping &&
+                        !this.isDisplacing &&
                         !uiCaptured
                     ) {
                         this.queuedFaceEnemy = false;
@@ -411,7 +423,8 @@ export class DungeonPlayer {
                         !this.isAttacking &&
                         !this.rotationLocked &&
                         !this.turnLocked &&
-                        !this.isWarping
+                        !this.isWarping &&
+                        !this.isDisplacing
                     ) {
                         this.isAttacking = true;
                         this.startAttackAnimation();
@@ -516,6 +529,7 @@ export class DungeonPlayer {
      * deadlocks (the post-warp "can't move, can't open the menu" freeze).
      */
     public warpTo(x: number, y: number): void {
+        this.cancelDisplacement();
         const pendingTurnAction = this.onTurnActionComplete;
         this.currentGridPosition = { x, y };
         this.targetGridPosition = null;
@@ -533,6 +547,85 @@ export class DungeonPlayer {
             return; // torn down mid-warp — grid state is already correct
         }
         this.playWarpFlight(worldX, worldY);
+    }
+
+    /**
+     * Walking under a host order — the PMD swap seen from the displaced side.
+     * Input is held until the body lands, exactly as it is for a warp flight:
+     * a keypress mid-tween would start a step from a tile the sprite has not
+     * reached, with `updateMovement` and the tween fighting over it.
+     */
+    private isDisplacing = false;
+    private displacement?: { tween: Phaser.Tweens.Tween; settle: Phaser.Time.TimerEvent };
+
+    /**
+     * A teammate walked through us (the PMD swap, doc 10 §4) and the host
+     * moved us into the tile they vacated. That is a STEP, and it is played
+     * as one — the same distance-over-a-constant-pace walk every follower
+     * tweens (`EnemyEntity.executeMove`, grid-walk.ts) — not the warp flight
+     * `rollbackPlayerTo` plays for a genuine race. The flight is what the
+     * owner saw as teammates "teleporting" (2026-09-22).
+     *
+     * The grid position is final the moment this is called (the `warpTo`
+     * rule): the engine, and every enemy that acts during the walk, reads the
+     * landed tile; only the sprite is still travelling.
+     *
+     * Returns false when the body is not free to walk — mid-step, mid-swing,
+     * in a warp flight, already being displaced, torn down, or further from
+     * the tile than one step can honestly cover (`maxCatchUpStepPx`). The
+     * caller warps instead, which is what every displacement used to do.
+     */
+    public displaceWalkTo(x: number, y: number): boolean {
+        if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing) return false;
+        if (!this.sprite?.scene || !this.shadow?.scene) return false;
+        const worldX = tileToWorld(x);
+        const worldY = tileToWorld(y);
+        const stepPx = Math.hypot(worldX - this.sprite.x, worldY - this.sprite.y);
+        if (stepPx > maxCatchUpStepPx()) return false;
+
+        const dx = Math.sign(x - this.currentGridPosition.x);
+        const dy = Math.sign(y - this.currentGridPosition.y);
+        if (dx !== 0 || dy !== 0) this.updateDirection(dx, dy);
+        this.currentGridPosition = { x, y };
+        this.targetGridPosition = null;
+
+        const fast = this.isRunHeld;
+        const duration = clampStepDurationMs(walkDurationMs(stepPx, fast), fast);
+        this.isDisplacing = true;
+        this.startWalkAnimation();
+        const finish = () => {
+            if (!this.isDisplacing) return;
+            this.isDisplacing = false;
+            this.displacement = undefined;
+            if (!this.sprite?.scene || !this.shadow?.scene) return;
+            this.sprite.setPosition(worldX, worldY);
+            this.shadow.setPosition(worldX, worldY);
+            this.setIdleFrame();
+        };
+        this.displacement = {
+            tween: this.scene.tweens.add({
+                targets: [this.sprite, this.shadow],
+                x: worldX,
+                y: worldY,
+                duration,
+                ease: 'Linear',
+                onComplete: finish,
+            }),
+            // Safety net, the follower's (`MOVE_TWEEN_GRACE_MS`): a tween
+            // killed mid-flight never fires onComplete, and input must not
+            // stay held for it.
+            settle: this.scene.time.delayedCall(duration + MOVE_TWEEN_GRACE_MS, finish),
+        };
+        return true;
+    }
+
+    /** A warp landing on top of a displacement takes the body: end the walk. */
+    private cancelDisplacement(): void {
+        if (!this.isDisplacing) return;
+        this.displacement?.tween.remove();
+        this.displacement?.settle.remove(false);
+        this.displacement = undefined;
+        this.isDisplacing = false;
     }
 
     /**
@@ -682,7 +775,7 @@ export class DungeonPlayer {
     }
 
     private readInput() {
-        if (this.turnLocked || this.isWarping) return { dx: 0, dy: 0 };
+        if (this.turnLocked || this.isWarping || this.isDisplacing) return { dx: 0, dy: 0 };
         const kb = this.readKeyboardDirection();
         if (kb.dx !== 0 || kb.dy !== 0) return kb;
         return this.readGamepadDirection();

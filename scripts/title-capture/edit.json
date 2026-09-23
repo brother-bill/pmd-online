@@ -1,127 +1,541 @@
 {
     "$comment": [
         "The edit list for the title intro — the ONE place its timings live.",
-        "timeline: clips laid end to end. `at` is where the clip starts in the film (s), `in`/`out` trim the captured clip (s from its start). stitch.sh refuses gaps and overlaps.",
-        "subtitles: `at`/`until` are film time; `style` is big | name | line | lineTop (a shot whose own dialog box owns the bottom) | stats. `{name}` is filled from capture/numbers.json (the registries, read at capture time — never a hand-typed count).",
-        "flipbook: the dungeon beat is assembled from stills, one per registry entry: every non-held one in registry order for `flipFrames` each, then the `hold` dungeons for `holdFrames` each with their names; the last held still takes up any slack in the slot.",
-        "crop (optional, per timeline clip): a region of the 1920×1080 capture scaled back up to full frame, for shots whose scene is smaller than the screen.",
+        "timeline: clips laid end to end; `in`/`out` trim the captured clip (s from its start). Each clip names how it hands over to the next: `transition` {type: xfade | dip | dipwhite | cut, duration}. Where a clip lands is worked out from the lengths and overlaps (stitch-plan prints it).",
+        "minSeconds: the pacing rule — no clip is on screen for less (a clip may set its own, the boss roars do). The film must add up to `duration` to the frame.",
+        "zoom (optional): a slow push-in done by ffmpeg on the finished frames, `from`→`to` scale over the clip. Never zoom in the engine — it shimmers.",
+        "crop (optional): a region of the 1920×1080 capture scaled back up to full frame, for shots whose scene is smaller than the screen.",
+        "words: the only text the film says — one line per named clip, scaled `from`→`to` over its time on screen. Everything else the picture has to say itself.",
+        "ending: the fade to `color` over the last `seconds`; the title screen fades in from the same colour.",
+        "song: url, `offset` (s into the track to start), `fadeIn`, `loudness` (integrated LUFS target — the app also caps the film's gain, but the file itself should not be louder than the title theme).",
         "shots: what capture.mjs films for each beat. Durations there are FILM seconds, so a shot always yields at least the frames its timeline slot needs."
     ],
     "fps": 30,
     "width": 1920,
     "height": 1080,
-    "duration": 19.0,
-    "song": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
-    "fade": { "start": 18.0, "duration": 1.0 },
+    "duration": 44.5,
+    "minSeconds": 2,
+    "transitionSeconds": 0.5,
+    "poster": 1.2,
+    "ending": {
+        "color": "white",
+        "seconds": 1.2
+    },
+    "song": {
+        "url": "https://assets.tahatime.com/sound/explorers_of_sky/1-1-pokemon-exploration-team-theme.mp3",
+        "offset": 0,
+        "fadeIn": 0.6,
+        "loudness": -16
+    },
     "font": {
         "name": "DejaVu Sans",
         "dir": "/usr/share/fonts/truetype/dejavu"
     },
-
     "timeline": [
-        { "clip": "hub",        "in": 0.0,  "out": 3.0,  "at": 0.0 },
-        { "clip": "dungeons",   "in": 0.0,  "out": 5.0,  "at": 3.0 },
-        { "clip": "casino",     "in": 0.7,  "out": 1.2,  "at": 8.0 },
-        { "clip": "coin",       "in": 0.35, "out": 0.75, "at": 8.5 },
-        { "clip": "stadium",    "in": 1.5,  "out": 2.1,  "at": 8.9 },
-        { "clip": "boss",       "in": 0.4,  "out": 1.1,  "at": 9.5 },
-        { "clip": "fishing",    "in": 0.35, "out": 0.85, "at": 10.2, "crop": { "x": 0, "y": 236, "w": 1500, "h": 844 } },
-        { "clip": "dojo",       "in": 2.2,  "out": 2.6,  "at": 10.7, "crop": { "x": 350, "y": 30, "w": 1280, "h": 720 } },
-        { "clip": "post",       "in": 0.25, "out": 0.65, "at": 11.1 },
-        { "clip": "home",       "in": 1.3,  "out": 1.8,  "at": 11.5, "crop": { "x": 0, "y": 100, "w": 1540, "h": 866 } },
-        { "clip": "mp-hub",     "in": 0.0,  "out": 2.0,  "at": 12.0 },
-        { "clip": "mp-dungeon", "in": 0.5,  "out": 2.5,  "at": 14.0 },
-        { "clip": "mp-boss",    "in": 0.3,  "out": 3.3,  "at": 16.0 }
+        {
+            "clip": "hub",
+            "in": 0.0,
+            "out": 6.0,
+            "zoom": {
+                "from": 1.0,
+                "to": 1.1
+            },
+            "transition": {
+                "type": "xfade",
+                "duration": 0.8
+            }
+        },
+        {
+            "clip": "north",
+            "in": 0.6,
+            "out": 4.2,
+            "zoom": {
+                "from": 1.0,
+                "to": 1.08
+            },
+            "transition": {
+                "type": "xfade",
+                "duration": 0.8
+            }
+        },
+        {
+            "clip": "south",
+            "in": 0.6,
+            "out": 4.2,
+            "zoom": {
+                "from": 1.0,
+                "to": 1.08
+            },
+            "transition": {
+                "type": "dip",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "dungeon-mt-thunder",
+            "in": 0.3,
+            "out": 3.3,
+            "transition": {
+                "type": "dip",
+                "duration": 0.4
+            }
+        },
+        {
+            "clip": "dungeon-stormy-sea",
+            "in": 0.3,
+            "out": 3.3,
+            "transition": {
+                "type": "dip",
+                "duration": 0.4
+            }
+        },
+        {
+            "clip": "dungeon-wish-cave",
+            "in": 0.3,
+            "out": 3.3,
+            "transition": {
+                "type": "dip",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "stadium",
+            "in": 0.2,
+            "out": 2.4,
+            "transition": {
+                "type": "xfade",
+                "duration": 0.4
+            }
+        },
+        {
+            "clip": "stadium",
+            "in": 6.6,
+            "out": 9.2,
+            "transition": {
+                "type": "xfade",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "fishing",
+            "in": 0.2,
+            "out": 3.0,
+            "crop": {
+                "x": 0,
+                "y": 236,
+                "w": 1500,
+                "h": 844
+            },
+            "transition": {
+                "type": "xfade",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "home",
+            "in": 0.2,
+            "out": 2.8,
+            "crop": {
+                "x": 0,
+                "y": 100,
+                "w": 1540,
+                "h": 866
+            },
+            "transition": {
+                "type": "dip",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "boss-sky-tower",
+            "in": 0.1,
+            "out": 1.7,
+            "minSeconds": 1,
+            "transition": {
+                "type": "dip",
+                "duration": 0.3
+            }
+        },
+        {
+            "clip": "boss-magma-cavern",
+            "in": 0.1,
+            "out": 1.7,
+            "minSeconds": 1,
+            "transition": {
+                "type": "dip",
+                "duration": 0.3
+            }
+        },
+        {
+            "clip": "boss-temporal-tower",
+            "in": 0.1,
+            "out": 1.7,
+            "minSeconds": 1,
+            "transition": {
+                "type": "dip",
+                "duration": 0.3
+            }
+        },
+        {
+            "clip": "boss-western-cave",
+            "in": 0.1,
+            "out": 1.7,
+            "minSeconds": 1,
+            "transition": {
+                "type": "dip",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "mp-hub",
+            "in": 0.2,
+            "out": 3.8,
+            "transition": {
+                "type": "xfade",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "mp-dungeon",
+            "in": 0.5,
+            "out": 5.1,
+            "transition": {
+                "type": "xfade",
+                "duration": 0.5
+            }
+        },
+        {
+            "clip": "mp-boss",
+            "in": 0.4,
+            "out": 5.6
+        }
     ],
-
-    "subtitles": [
-        { "at": 3.1,   "until": 6.3,  "style": "big",   "text": "{dungeons} dungeons" },
-        { "at": 8.0,   "until": 8.5,  "style": "line",  "text": "Blackjack" },
-        { "at": 8.5,   "until": 8.9,  "style": "line",  "text": "& coin toss" },
-        { "at": 8.9,   "until": 9.5,  "style": "line",  "text": "The Stadium rave" },
-        { "at": 9.5,   "until": 10.2, "style": "lineTop", "text": "Legendary bosses" },
-        { "at": 10.2,  "until": 10.7, "style": "line",  "text": "Fishing" },
-        { "at": 10.7,  "until": 11.1, "style": "line",  "text": "The dojo" },
-        { "at": 11.1,  "until": 11.5, "style": "line",  "text": "Trade Post" },
-        { "at": 11.5,  "until": 12.0, "style": "line",  "text": "Build & decorate" },
-        { "at": 10.0,  "until": 12.0, "style": "stats", "text": "{dungeons} dungeons · {pokemon} Pokémon · every generation\\N{moves} moves · {items} items · stats & IQ" },
-        { "at": 12.15, "until": 14.6, "style": "big",   "text": "MULTIPLAYER" },
-        { "at": 14.8,  "until": 17.9, "style": "line",  "text": "Team ranks · Story · Dailies · Weekly raids" }
+    "words": [
+        {
+            "clip": "mp-hub",
+            "text": "MULTIPLAYER",
+            "scale": {
+                "from": 0.55,
+                "to": 0.8
+            },
+            "y": 0.2,
+            "delay": 0.3
+        },
+        {
+            "clip": "mp-dungeon",
+            "text": "MULTIPLAYER",
+            "scale": {
+                "from": 0.95,
+                "to": 1.45
+            },
+            "y": 0.2
+        },
+        {
+            "clip": "mp-boss",
+            "text": "MULTIPLAYER",
+            "scale": {
+                "from": 1.6,
+                "to": 2.7
+            },
+            "y": 0.3
+        }
     ],
-
-    "flipbook": {
-        "clip": "dungeons",
-        "flipFrames": 1,
-        "holdFrames": 12,
-        "hold": ["tiny-woods", "sky-tower", "magma-cavern", "temporal-tower"],
-        "nameSubtitles": true
-    },
-
     "shots": {
         "hub": {
-            "flight": { "fromX": 330, "fromY": 250, "toX": 480, "toY": 400, "fromZoom": 2.05, "zoom": 3.2, "ms": 3200, "ease": "Sine.easeInOut" },
-            "tailSeconds": 0.2
+            "flight": {
+                "fromX": 380,
+                "fromY": 250,
+                "toX": 560,
+                "toY": 400,
+                "zoom": 2.3,
+                "ms": 6400,
+                "tailSeconds": 0.2
+            }
         },
-        "dungeons": { "zoom": 2, "settleMs": 1400 },
-        "casino": { "seconds": 2.5 },
-        "coin": { "seconds": 2.5 },
-        "stadium": {
-            "walk": [
-                { "keys": ["ArrowRight"], "seconds": 1.0 },
-                { "keys": ["ArrowRight", "ArrowUp"], "seconds": 0.8 },
-                { "keys": [], "seconds": 0.4 }
+        "north": {
+            "flight": {
+                "dx0": -260,
+                "dy0": -170,
+                "dx1": 40,
+                "dy1": 40,
+                "zoom": 2.8,
+                "ms": 4200,
+                "tailSeconds": 0.2
+            }
+        },
+        "south": {
+            "flight": {
+                "dx0": -260,
+                "dy0": -170,
+                "dx1": 40,
+                "dy1": 40,
+                "zoom": 2.8,
+                "ms": 4200,
+                "tailSeconds": 0.2
+            }
+        },
+        "dungeons": {
+            "zoom": 4.2,
+            "settleMs": 1400,
+            "radius": 5,
+            "waveMs": 2200,
+            "seconds": 3.8,
+            "floors": [
+                {
+                    "id": "mt-thunder",
+                    "seed": 20260931
+                },
+                {
+                    "id": "stormy-sea",
+                    "seed": 20260932
+                },
+                {
+                    "id": "wish-cave",
+                    "seed": 20260933
+                }
             ]
         },
-        "boss": {
-            "dungeon": "sky-tower",
+        "stadium": {
+            "walk": [
+                {
+                    "keys": [
+                        "ArrowRight"
+                    ],
+                    "seconds": 0.9
+                },
+                {
+                    "keys": [
+                        "ArrowRight",
+                        "ArrowUp"
+                    ],
+                    "seconds": 0.7
+                },
+                {
+                    "keys": [],
+                    "seconds": 0.7
+                }
+            ],
+            "runSeconds": 7.2
+        },
+        "fishing": {
+            "catchSeconds": 2.4
+        },
+        "home": {
+            "seconds": 3.2,
+            "swatches": [
+                "swatch_wall_skytower",
+                "swatch_floor_skytower"
+            ],
+            "pieces": [
+                {
+                    "id": "stump_table_indoors",
+                    "x": 4,
+                    "y": 2
+                },
+                {
+                    "id": "stump_chair_indoors",
+                    "x": 7,
+                    "y": 2
+                },
+                {
+                    "id": "stump_chair_indoors",
+                    "x": 2,
+                    "y": 3
+                },
+                {
+                    "id": "flowerpot_pink",
+                    "x": 1,
+                    "y": 1
+                },
+                {
+                    "id": "flowerpot_white",
+                    "x": 9,
+                    "y": 1
+                },
+                {
+                    "id": "berry_basket_red",
+                    "x": 8,
+                    "y": 4
+                },
+                {
+                    "id": "berry_basket_blue",
+                    "x": 8,
+                    "y": 1
+                },
+                {
+                    "id": "chest",
+                    "x": 10,
+                    "y": 1
+                },
+                {
+                    "id": "logs_stacked",
+                    "x": 1,
+                    "y": 4
+                }
+            ],
+            "settleMs": 4000
+        },
+        "bosses": {
             "lineBefore": "YOU WILL PAY",
             "zoom": 4,
             "liftPx": 55,
-            "roarSeconds": 1.4,
-            "afterSeconds": 0.8
-        },
-        "fishing": { "catchSeconds": 1.8 },
-        "dojo": { "zoom": 5.5, "seconds": 3.5 },
-        "post": {
-            "seconds": 1.6,
-            "staged": true,
-            "listings": [
-                { "seller": "Ember", "item": "reviver_seed",   "qty": 2, "price": 450 },
-                { "seller": "Tide",  "item": "max_elixir",     "qty": 1, "price": 900 },
-                { "seller": "Bloom", "item": "farsight_specs", "qty": 1, "price": 1200 },
-                { "seller": "Volt",  "item": "sitrus_berry",   "qty": 5, "price": 120 },
-                { "seller": "Ember", "item": "power_band",     "qty": 1, "price": 1500 },
-                { "seller": "Tide",  "item": "big_apple",      "qty": 3, "price": 80 }
+            "roarSeconds": 1.6,
+            "afterSeconds": 0.6,
+            "list": [
+                {
+                    "dungeon": "sky-tower"
+                },
+                {
+                    "dungeon": "magma-cavern"
+                },
+                {
+                    "dungeon": "temporal-tower"
+                },
+                {
+                    "dungeon": "western-cave",
+                    "lineBefore": "who called you",
+                    "zoom": 3.5
+                }
             ]
         },
         "multiplayer": {
             "players": [
-                { "name": "Volt",  "starter": "Pikachu" },
-                { "name": "Ember", "starter": "Charmander" },
-                { "name": "Tide",  "starter": "Squirtle" },
-                { "name": "Bloom", "starter": "Bulbasaur" }
+                {
+                    "name": "Volt",
+                    "starter": "Pikachu"
+                },
+                {
+                    "name": "Ember",
+                    "starter": "Charmander"
+                },
+                {
+                    "name": "Tide",
+                    "starter": "Squirtle"
+                },
+                {
+                    "name": "Bloom",
+                    "starter": "Bulbasaur"
+                }
             ],
             "hub": {
                 "zoom": 5.5,
                 "spreadMs": 700,
-                "spread": [["ArrowLeft"], ["ArrowRight"], ["ArrowUp"]],
-                "legSeconds": 1.0,
+                "spread": [
+                    [
+                        "ArrowLeft"
+                    ],
+                    [
+                        "ArrowRight"
+                    ],
+                    [
+                        "ArrowUp"
+                    ]
+                ],
+                "legSeconds": 1.4,
                 "walk": [
-                    { "1": ["ArrowRight"], "2": ["ArrowLeft"], "3": ["ArrowDown"] },
-                    { "0": ["ArrowDown"], "1": ["ArrowDown"], "2": ["ArrowDown"], "3": ["ArrowDown"] }
+                    {
+                        "1": [
+                            "ArrowRight"
+                        ],
+                        "2": [
+                            "ArrowLeft"
+                        ],
+                        "3": [
+                            "ArrowDown"
+                        ]
+                    },
+                    {
+                        "0": [
+                            "ArrowDown"
+                        ],
+                        "1": [
+                            "ArrowDown"
+                        ],
+                        "2": [
+                            "ArrowDown"
+                        ],
+                        "3": [
+                            "ArrowDown"
+                        ]
+                    },
+                    {
+                        "0": [
+                            "ArrowRight"
+                        ],
+                        "1": [
+                            "ArrowRight"
+                        ],
+                        "2": [
+                            "ArrowRight"
+                        ],
+                        "3": [
+                            "ArrowRight"
+                        ]
+                    }
                 ]
             },
-            "dungeon": { "id": "mt-thunder", "seed": 20260922, "zoom": 3, "seconds": 2.6, "monsterHouseRadius": 3 },
-            "boss": { "zoom": 3, "seconds": 3.4 }
+            "dungeon": {
+                "id": "mt-thunder",
+                "seed": 20260922,
+                "zoom": 3,
+                "seconds": 5.4,
+                "monsterHouseRadius": 3
+            },
+            "boss": {
+                "zoom": 3,
+                "seconds": 6.0
+            }
         },
-        "home": {
-            "beatSeconds": 0.3,
-            "pieces": [
-                { "id": "stump_table_indoors", "x": 4, "y": 2 },
-                { "id": "stump_chair_indoors", "x": 6, "y": 2 },
-                { "id": "flowerpot_pink", "x": 1, "y": 1 },
-                { "id": "berry_basket_red", "x": 8, "y": 1 },
-                { "id": "chest", "x": 10, "y": 1 }
+        "casino": {
+            "seconds": 2.5
+        },
+        "coin": {
+            "seconds": 2.5
+        },
+        "dojo": {
+            "zoom": 5.5,
+            "seconds": 3.5
+        },
+        "post": {
+            "seconds": 1.6,
+            "staged": true,
+            "listings": [
+                {
+                    "seller": "Ember",
+                    "item": "reviver_seed",
+                    "qty": 2,
+                    "price": 450
+                },
+                {
+                    "seller": "Tide",
+                    "item": "max_elixir",
+                    "qty": 1,
+                    "price": 900
+                },
+                {
+                    "seller": "Bloom",
+                    "item": "farsight_specs",
+                    "qty": 1,
+                    "price": 1200
+                },
+                {
+                    "seller": "Volt",
+                    "item": "sitrus_berry",
+                    "qty": 5,
+                    "price": 120
+                },
+                {
+                    "seller": "Ember",
+                    "item": "power_band",
+                    "qty": 1,
+                    "price": 1500
+                },
+                {
+                    "seller": "Tide",
+                    "item": "big_apple",
+                    "qty": 3,
+                    "price": 80
+                }
             ]
         }
     }

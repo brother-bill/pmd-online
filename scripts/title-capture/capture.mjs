@@ -71,7 +71,7 @@ const MAX_OFF_BEAT = 3;
 // map) happens on the REAL clock; only what is on film is stepped.
 
 const BEATS = {
-    ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log }),
+    ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat: MAX_OFF_BEAT }),
     ...multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat: MAX_OFF_BEAT }),
 };
 

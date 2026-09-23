@@ -146,9 +146,13 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.tileOccupiedCheck = (x, y) => {
             if (solidTile?.(x, y)) return true;
             const entity = entityGrid.getAt({ x, y });
+            if (!entity || entity.id === this.id) return false;
             // Allies don't block: stepping onto one swaps places (PMD rule);
-            // the turn engine performs the swap when it commits the move
-            return !!entity && entity.id !== this.id && !entity.isAlly;
+            // the turn engine performs the swap when it commits the move.
+            // A teammate MID-STEP is the exception (2026-09-22): a walking
+            // body is solid, and the step is refused this frame exactly as a
+            // step into an enemy is — the leader waits for them to land.
+            return !entity.isAlly || entity.midStep === true;
         };
         // Ingrain (doc 30 §1.1, G4c): the engine's `canMoveTo` never sees the
         // leader's step, so the root is asked at the Phaser commit instead.

@@ -364,6 +364,15 @@ export interface DungeonEntity {
      * or remove it on local hp<=0.
      */
     isRemotePeer?: boolean;
+    /**
+     * MP: the mirrored teammate is mid-step on their own screen (presence
+     * `mv`). A moving body is SOLID — the leader waits on it the way it
+     * waits on an enemy, instead of swapping with it: swapping a walker is
+     * the host yanking them to a tile they never chose, which is the
+     * "teleporting to the nearest available" of the 2026-09-22 owner
+     * report. A standing teammate still swaps (the PMD rule).
+     */
+    midStep?: boolean;
     /** Active status conditions; lazily initialized by the StatusEngine. */
     statuses?: EntityStatus[];
     /** Held item id (doc 06 §3.5) — stat/immunity/recruit hooks read this. */

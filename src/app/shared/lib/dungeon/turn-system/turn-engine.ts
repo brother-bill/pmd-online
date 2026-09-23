@@ -102,6 +102,7 @@ import type { SecondaryTerrainKind } from './terrain-traversal';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
+import { alliesFrontToBack } from './ally-order';
 import { logLine, type LogLine, type LogParams } from './log-line';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
@@ -1186,7 +1187,13 @@ export class TurnEngine implements TurnEngineContext {
             // solo-only concern, so living inside the non-puppet branch is
             // fine.
             const allyAttackThunks: (() => Promise<void>)[] = [];
-            for (const ally of this.entityGrid.getAllAllies()) {
+            // Front to back (ally-order.ts): the ally nearest the leader
+            // steps first, so the one behind it finds that tile vacated
+            // instead of waiting on it and catching up a round late.
+            for (const ally of alliesFrontToBack(
+                this.entityGrid.getAllAllies(),
+                this.playerAdapter.position,
+            )) {
                 if (!this.running) break;
                 if (ally.isRemotePeer) continue; // mirrors don't take turns
                 if (ally.stats.hp <= 0) continue;
@@ -1399,6 +1406,18 @@ export class TurnEngine implements TurnEngineContext {
         // inside your partner". Fall back to a scan of the live entity list
         // if the spatial index ever disagrees with it.
         const occupant = this.entityGrid.getAt(target) ?? this.entityAtScan(target);
+        if (occupant && occupant.isAlly && !occupant.isPlayer && occupant.midStep) {
+            // A moving teammate is solid (2026-09-22). `tileOccupiedCheck`
+            // refuses this step at input time; reaching here means the
+            // mirror started walking between the keypress and this commit.
+            // No swap — yanking a walker is the teleport the owner saw — and
+            // no swap:true on the wire: the host settles it as a race
+            // (moveRejected → rollback if they still hold the tile, an
+            // ordinary step if they have left it). Locally the stale mirror
+            // yields the tile (claimStep) and presence re-places it.
+            this.entityGrid.claimStep(this.playerAdapter, oldPos, target);
+            return Promise.resolve();
+        }
         if (occupant && occupant.isAlly && !occupant.isPlayer) {
             // Deliberate walk-into-teammate: the intent carries swap:true so
             // the host orders a PMD swap instead of a same-tile rejection
@@ -1931,9 +1950,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // Ally speed sub-round: All-Mach Orb / Agility'd partners get
             // their extra movement step too (only the player did before)
-            const fastAllies = this.getAllAllies().filter(
-                a => (a.stats.travelSpeed ?? 1) >= threshold,
-            );
+            // Same front-to-back order as the main round (ally-order.ts).
+            const fastAllies = alliesFrontToBack(
+                this.getAllAllies(),
+                this.playerAdapter.position,
+            ).filter(a => (a.stats.travelSpeed ?? 1) >= threshold);
             if (fastAllies.length > 0) {
                 const claimed = new Set<string>();
                 for (const ally of fastAllies) {
