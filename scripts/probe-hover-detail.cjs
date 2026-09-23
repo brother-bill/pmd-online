@@ -1,13 +1,18 @@
 /**
  * Hover-detail geometry probe (job 1042 — "the popout covers the
- * neighbouring cells").
+ * neighbouring cells"; 2026-09-23 — "it paints under the grid, rows below
+ * the hovered cell").
  *
  * Boots the built app, opens the Kangaskhan storage, hovers a cell and
  * MEASURES the boxes the placement math has to work with: the grid
  * container, its rows and cells, the card itself, and how much room there
- * is above and below the grid inside the viewport.
+ * is above and below the grid inside the viewport. For each hover it also
+ * reports the hovered cell, whether the card's host is an open popover and
+ * the LAST one (the top layer paints in that order, after the dialog), and
+ * what a hit test at the card's centre lands on — the card, or the grid it
+ * would be hiding under. The top-row hover is saved as a PNG per viewport.
  *
- *   node scripts/probe-hover-detail.cjs [baseUrl]
+ *   node scripts/probe-hover-detail.cjs [baseUrl] [pngDir]
  *
  * Not a spec: no assertions, just numbers. Playwright is a root workspace
  * dep, required by absolute path per the `verify` skill.
@@ -21,6 +26,7 @@ const { chromium } = require(
 );
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4373';
+const PNG_DIR = process.argv[3] || require('node:os').tmpdir();
 
 const VIEWPORTS = [
     { label: 'desktop 1920x1080', width: 1920, height: 1080 },
@@ -73,16 +79,33 @@ window.__probe = {
             perRow: rows[0] ? [...document.querySelectorAll('.grid-row')][0].children.length : 0,
         };
     },
-    /** The card, plus which grid cells (if any) it is sitting on. */
-    card() {
-        const box = window.__probe.box('app-pmd-hover-detail-panel');
+    /**
+     * The card, plus which grid cells (if any) it is sitting on, the cell it
+     * was opened for, and whether it is in the top layer above the dialog.
+     */
+    card(hovered) {
+        const card = document.querySelector('app-pmd-hover-detail-panel');
+        const box = window.__probe.box(card);
         if (!box) return null;
         const grid = window.__probe.liveGrid();
-        const hits = [...(grid?.querySelectorAll('[role="gridcell"]') ?? [])].filter(cell => {
+        const all = [...(grid?.querySelectorAll('[role="gridcell"]') ?? [])];
+        const hits = all.filter(cell => {
             const c = cell.getBoundingClientRect();
             return box.x < c.right && c.left < box.right && box.y < c.bottom && c.top < box.bottom;
         }).length;
-        return { ...box, cellsCovered: hits };
+        const host = card.closest('[popover]');
+        const open = [...document.querySelectorAll('[popover]')].filter(p => p.matches(':popover-open'));
+        const hit = document.elementFromPoint(box.x + box.w / 2, box.y + box.h / 2);
+        const cell = typeof hovered === 'number' ? window.__probe.box(all[hovered]) : null;
+        return {
+            ...box,
+            cellsCovered: hits,
+            hoveredCell: cell,
+            gapToCell: cell ? { below: box.y - cell.bottom, above: cell.y - box.bottom } : null,
+            popoverOpen: !!host && host.matches(':popover-open'),
+            topmostPopover: !!host && open[open.length - 1] === host,
+            hitTest: !hit ? 'nothing' : card.contains(hit) ? 'card' : grid?.contains(hit) ? 'grid' : hit.tagName,
+        };
     },
 };
 `;
@@ -145,7 +168,11 @@ async function seed(page) {
             for (const index of [0, 1, Math.floor(total / 2), total - 1]) {
                 await cells.nth(index).hover();
                 await page.waitForTimeout(400);
-                card.push({ cell: index, ...(await page.evaluate(() => window.__probe.card())) });
+                card.push({ cell: index, ...(await page.evaluate(i => window.__probe.card(i), index)) });
+                if (index === 0) {
+                    const file = path.join(PNG_DIR, `hover-top-row-${vp.width}x${vp.height}.png`);
+                    await page.screenshot({ path: file });
+                }
             }
 
             // …and the same behaviour on a second adopter, whose grid is
