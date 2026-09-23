@@ -56,6 +56,15 @@ export interface RestaurantSummaryData {
     milestones: RestaurantSummaryMilestone[];
 }
 
+// ─── the R14 key families: built here as template literals, and checked
+// against the config's ids by validate-story-keys.ts ───
+
+export const questKey = (id: string): string => `story.restaurant.quest.${id}`;
+export const milestoneKey = (id: string): string => `story.restaurant.reward.${id}`;
+export const accessoryKey = (id: string): string => `story.restaurant.reward.accessory.${id}`;
+export const cosmeticKey = (id: string): string => `story.restaurant.cosmetic.${id}`;
+export const slotKey = (slot: string): string => `story.restaurant.cosmetic.slot.${slot}`;
+
 /** A quest's wording params: its target, and the day's type for the type quest. */
 export function questParams(def: QuestDef, dayKey: string): Record<string, string | number> {
     return { n: def.measure === 'combo' ? `×${def.target / 10}` : def.target, type: questTypeFor(dayKey) };

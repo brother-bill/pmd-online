@@ -18,7 +18,14 @@ import {
 import { cafeLevel } from '../../../../lib/economy/restaurant-records';
 import { questRows, resolveQuestReward, type QuestRow } from '../../../../lib/economy/restaurant-quests';
 import { cafeCosmeticsFor, cafeStyle, ownsCafeCosmetic } from '../../../../lib/economy/restaurant-rewards';
-import { questParams } from '../summary/restaurant-summary.model';
+import {
+    accessoryKey,
+    cosmeticKey,
+    milestoneKey,
+    questKey,
+    questParams,
+    slotKey,
+} from '../summary/restaurant-summary.model';
 
 /** How Spinda's board closes: nothing more, or "show me the records" (the scene's dialog). */
 export type SpindaShopChoice = 'close' | 'records';
@@ -92,7 +99,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                             @for (m of milestones; track m.id) {
                                 <li class="row" [class.locked]="!hasMilestone(m.id)">
                                     <div class="what">
-                                        <span>{{ t('story.restaurant.reward.' + m.id) }}</span>
+                                        <span>{{ t(milestoneKey(m.id)) }}</span>
                                         <span class="note">{{ milestoneGives(m) }}</span>
                                     </div>
                                     <span class="done">{{
@@ -104,13 +111,13 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                     }
                     @case ('cosmetics') {
                         @for (slot of slots; track slot) {
-                            <h3>{{ t('story.restaurant.cosmetic.slot.' + slot) }}</h3>
+                            <h3>{{ t(slotKey(slot)) }}</h3>
                             <ul class="rows">
                                 @for (c of cosmeticsFor(slot); track c.id) {
                                     <li class="row">
                                         <span class="swatch" aria-hidden="true" [style.background]="swatch(c)"></span>
                                         <div class="what">
-                                            <span>{{ t('story.restaurant.cosmetic.' + c.id) }}</span>
+                                            <span>{{ t(cosmeticKey(c.id)) }}</span>
                                             @if (!owns(c)) {
                                                 <span class="note">{{ t('story.restaurant.cosmetic.price', { money: c.price }) }}</span>
                                             }
@@ -237,6 +244,9 @@ export class SpindaShopComponent {
     protected readonly tabKeys: readonly SpindaTab[] = ['quests', 'milestones', 'cosmetics'];
     protected readonly slots = CAFE_COSMETIC_SLOTS;
     protected readonly milestones = MILESTONES;
+    protected readonly milestoneKey = milestoneKey;
+    protected readonly cosmeticKey = cosmeticKey;
+    protected readonly slotKey = slotKey;
 
     protected readonly tab = signal<SpindaTab>('quests');
     protected readonly money = signal(0);
@@ -274,7 +284,7 @@ export class SpindaShopComponent {
     }
 
     protected questText(def: QuestDef): string {
-        return this.t('story.restaurant.quest.' + def.id, questParams(def, this.dayKey));
+        return this.t(questKey(def.id), questParams(def, this.dayKey));
     }
 
     protected rewardText(def: QuestDef): string {
@@ -299,7 +309,7 @@ export class SpindaShopComponent {
     protected milestoneGives(m: MilestoneDef): string {
         const names = [
             ...m.furniture.map(f => (f.qty > 1 ? `${this.itemName(f.itemId)} ×${f.qty}` : this.itemName(f.itemId))),
-            ...m.accessories.map(id => this.t('story.restaurant.reward.accessory.' + id)),
+            ...m.accessories.map(id => this.t(accessoryKey(id))),
         ];
         return this.t('story.restaurant.reward.gives', { items: names.join(', ') });
     }
@@ -347,7 +357,7 @@ export class SpindaShopComponent {
         this.busy.set(true);
         const result = await this.records.buyCosmetic(c.id);
         this.busy.set(false);
-        const name = this.t('story.restaurant.cosmetic.' + c.id);
+        const name = this.t(cosmeticKey(c.id));
         this.status.set(
             result.ok
                 ? this.t('story.restaurant.cosmetic.bought', { name })
@@ -363,7 +373,7 @@ export class SpindaShopComponent {
         this.busy.set(true);
         const result = await this.records.wearCosmetic(c.id);
         this.busy.set(false);
-        const name = this.t('story.restaurant.cosmetic.' + c.id);
+        const name = this.t(cosmeticKey(c.id));
         this.status.set(
             result.ok ? this.t('story.restaurant.cosmetic.worn', { name }) : this.t('story.restaurant.cosmetic.failed'),
         );
