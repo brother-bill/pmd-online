@@ -76,7 +76,7 @@ function planning(day: number, o: DayOptions = {}): KitchenState {
 
 /** `day` open and past its countdown, with nobody walking in unless `keep`. */
 function openOn(day: number, o: DayOptions & { keep?: boolean } = {}): KitchenState {
-    let s = stepKitchen(planning(day, o), [{ h: { kind: 'open', roster: o.chefs ?? SOLO } }]);
+    let s = stepKitchen(planning(day, o), [{ h: { kind: 'open', roster: [...(o.chefs ?? SOLO)] } }]);
     while (s.phase === 'countdown') s = stepKitchen(s, []);
     if (!o.keep) {
         s = structuredClone(s);
@@ -479,7 +479,8 @@ describe('the upgrades that answer the days (§15.1)', () => {
         give(s, 0, plateOf(s, choppedApple));
         s = stepKitchen(s, [ia(0, 14, 7)]);
         expect(cellAt(s, 14, 7).holds).toHaveLength(1);
-        s = run(s, secs(3) - 1);
+        // The tick it lands is the first of the Wingull's three seconds.
+        s = run(s, secs(3) - 2);
         expect(s.orders.every(o => !o.served)).toBe(true);
         s = stepKitchen(s, []);
         expect(s.orders[0].served).toBe(true);
@@ -501,9 +502,11 @@ describe('the radio (§16.1)', () => {
         s = run(s, secs(1) - 2);
         s = stepKitchen(s, [ia(0, 22, 10)]);
         expect(s.radio!.at).toBe(2);
-        s = run(s, secs(1), [ia(0, 22, 10)]);
-        s = run(s, secs(1), [ia(0, 22, 10)]);
-        expect(s.radio!.at).toBe(0);
+        for (const want of [3, 0]) {
+            s = run(s, secs(1));
+            s = stepKitchen(s, [ia(0, 22, 10)]);
+            expect(s.radio!.at).toBe(want);
+        }
     });
 
     it('a one-day service has no radio state: the dial bonks', () => {

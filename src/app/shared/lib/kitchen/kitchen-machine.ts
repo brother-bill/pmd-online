@@ -9,7 +9,7 @@ import type { KitchenGrid, StationDef } from './kitchen-grid';
 import { cellChebyshev, compileKitchenGrid, isChefFloor, platesFor } from './kitchen-grid';
 import type { KitchenLayout } from './kitchen-layout';
 import { layoutOf, owned, validateLayout } from './kitchen-layout';
-import { applyDay, chefScale, modOf, shortageStock } from './kitchen-modifiers';
+import { applyDay, modOf, shortageStock } from './kitchen-modifiers';
 import type { KitchenDir, KitchenHostInput, KitchenIntent, TickInput } from './kitchen-protocol';
 import { isHostInput } from './kitchen-protocol';
 import {

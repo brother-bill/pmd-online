@@ -127,7 +127,8 @@ export const DAYS: readonly DayDef[] = [
         mods: [{ kind: 'offMenu', share: 0.2, payMult: 2, declineSeconds: 15 }],
     },
     {
-        // The finale: everything the run taught, lightly.
+        // The finale: everything the run taught, lightly — §14's list, plus a
+        // few second courses, because "all of them" includes day 5's.
         ...day(10),
         icon: 'day-grand',
         arrivalScale: 1.27,
@@ -137,6 +138,7 @@ export const DAYS: readonly DayDef[] = [
             { kind: 'picky', share: 0.3, patienceRefill: 1 / 3, max: 1 },
             { kind: 'outage', station: 'stove', count: 1, seconds: 10, warnSeconds: 5 },
             { kind: 'critic', count: 1, payMult: 5, patienceSeconds: 50, lostWeight: 2 },
+            { kind: 'courses', share: 0.15 },
             {
                 kind: 'rush',
                 atSeconds: 150,
