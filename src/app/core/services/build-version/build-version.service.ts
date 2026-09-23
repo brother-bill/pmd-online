@@ -46,8 +46,10 @@ const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, built
  * or a wait on the loading screen, so `load()` is fired from an app
  * initializer that does not return its promise, and nothing awaits it.
  *
- * Not `environment.clientVersion`: that one is hand-bumped and stamped onto
- * unlock-ledger rows. This is the deploy's own record of what shipped.
+ * This is the deploy's own record of what shipped, and the one version string
+ * in the app: the unlock ledger stamps it on every flush as `clientVersion`
+ * (it replaced a hand-bumped `environment.clientVersion` that never moved off
+ * `pmd-0.0.1`, 2026-09-23).
  */
 @Injectable({ providedIn: 'root' })
 export class BuildVersionService {

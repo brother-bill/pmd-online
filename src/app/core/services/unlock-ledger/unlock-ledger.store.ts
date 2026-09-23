@@ -11,6 +11,7 @@ import {
     type PmdProfile,
     type PmdUnlockLedgerRow,
 } from '../database/database.service';
+import { backfillUnlockedIds } from '../progress/progress.service';
 
 /**
  * The unlock audit ledger's local outbox (owner, 2026-09-21: "It should be
@@ -87,7 +88,12 @@ export class UnlockLedgerStore {
      */
     async snapshot(
         profile: Pick<PmdProfile, 'story' | 'rankPoints'>,
-        extra: { run?: UnlockRunRef; prizeSource?: PrizeSource; homeTier?: number } = {},
+        extra: {
+            run?: UnlockRunRef;
+            prizeSource?: PrizeSource;
+            /** The tier owned, or null for "no home yet" — see the contract field. */
+            homeTier?: number | null;
+        } = {},
     ): Promise<UnlockPrereqSnapshot> {
         // Guarded three ways, because a snapshot must never be the thing that
         // breaks a rank-up: a stand-in without the method throws SYNCHRONOUSLY
@@ -101,9 +107,24 @@ export class UnlockLedgerStore {
             // the server's check compare a beat id against the same beat id.
             .map(([key]) => (key.startsWith('spine.') ? key.slice('spine.'.length) : key));
 
+        // The doors the game actually treats as open. A progress doc with no
+        // `unlockedIds` — a pre-web save, a fresh one, or the F3 reset, which
+        // leaves it absent on purpose — is read through the same lazy
+        // backfill `ProgressService` applies, so the snapshot never claims
+        // fewer open dungeons than the player can walk into. Reading the raw
+        // field sent `[]` for those saves, and a baseline stating `[]` makes
+        // the next clear of any backfilled door — Tiny Woods on a fresh save,
+        // whatever the chain bound opened after an F3 reset — a
+        // `clear-without-unlock`.
+        const unlockedIds = progress
+            ? (progress.unlockedIds ?? [
+                  ...backfillUnlockedIds(progress.highestUnlockedIndex, progress.clearedIds),
+              ])
+            : [];
+
         return {
             clearedIds: cap(progress?.clearedIds ?? []),
-            unlockedIds: cap(progress?.unlockedIds ?? []),
+            unlockedIds: cap(unlockedIds),
             regionIds: cap(progress?.arrivedRegionIds ?? []),
             beats: cap(beats),
             rankPoints: Math.max(0, Math.floor(profile.rankPoints ?? 0)),
@@ -125,12 +146,18 @@ export class UnlockLedgerStore {
         kind: UnlockKind,
         unlockId: string,
         snapshot: UnlockPrereqSnapshot,
+        options: { occurredAt?: string } = {},
     ): Promise<void> {
         const row: PmdUnlockLedgerRow = {
             id: newEventId(),
             kind,
             unlockId: unlockId.slice(0, 96),
-            occurredAt: new Date().toISOString(),
+            // Now, unless the caller says when the unlock LANDED. The server
+            // orders a player's history by this stamp, so a grant path that
+            // persists its unlock before it gets here (`markBeat`) passes the
+            // instant it wrote — otherwise a row written in the gap, whose
+            // snapshot already shows the unlock, sorts ahead of it.
+            occurredAt: options.occurredAt ?? new Date().toISOString(),
             snapshot: snapshot as unknown as Record<string, unknown>,
             status: 'queued',
         };
