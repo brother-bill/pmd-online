@@ -20,6 +20,7 @@ import type { PmdSaveBlob, PmdStoryRecord } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
+import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 
 interface QuizAnswer {
     id: string;
@@ -411,6 +412,12 @@ export interface PmdTownRecords {
     daily?: PmdDailyRecord;
     /** The west-road home's non-layout facts (doc 31 §2.3): the day you slept. */
     home?: PmdHomeRecord;
+    /**
+     * Spinda's Café (doc 45 §7.3, §16.6): café xp, the pay-once ledger, the
+     * Poké budget, the run bank and checkpoints. Written only through
+     * `RestaurantRecordsService`; read with `restaurantRecordOf`.
+     */
+    restaurant?: PmdRestaurantRecord;
     /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
     shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
     pendingRegistrations: QueuedRegistration[];
@@ -617,10 +624,13 @@ export class DatabaseService {
                     // no refresh taken today — identity once more. This one
                     // was missed when the feature shipped and cost a day of
                     // rejected writes; see the schema comment.
+                    // v4 added optional `restaurant` (doc 45 §7.3). Absent =
+                    // never cooked — identity.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
+                        4: (d: unknown) => d,
                     },
                 },
                 pmdBag: {

@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
-import { utcDayKey } from '@singularity/pmd-contracts';
 import { firstValueFrom } from 'rxjs';
+import { utcDayKey } from '@singularity/pmd-contracts';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -20,7 +20,20 @@ import { gridOf, kitchenHash } from '../../../shared/lib/kitchen/kitchen-machine
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import { chefCell } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
+import { kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent } from '../../../shared/lib/kitchen/kitchen-parse';
+import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
+import { cafeLevel, starsToNextLevel } from '../../../shared/lib/economy/restaurant-records';
+import type { RestaurantPayout } from '../../../shared/lib/economy/restaurant-records';
+import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
+import { RestaurantHudStore } from '../../../shared/components/overlays/restaurant/hud/restaurant-hud.store';
+import { RestaurantResultsComponent } from '../../../shared/components/overlays/restaurant/results/restaurant-results.component';
+import { resultsSummary } from '../../../shared/components/overlays/restaurant/results/restaurant-results.model';
+import type {
+    RestaurantResultsChoice,
+    RestaurantResultsData,
+} from '../../../shared/components/overlays/restaurant/results/restaurant-results.model';
+import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { RestaurantStart } from '../../services/restaurant/restaurant-lobby';
@@ -33,6 +46,8 @@ import { KitchenView } from './kitchen-view';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
+import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
+import { createRadioLayer } from './radio';
 import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
@@ -126,14 +141,25 @@ const DOORMAT_COLOUR = 0x3a2c20;
  * At `ended` the walker is put back where the machine left the chef.
  *
  * R2's chef's table starts a solo quick-start service directly; R3's lobby
- * dialog replaces that one call, and R7's results replace "the walker comes
- * back". Spinda answers with the feature's `.soon` line until R7 gives her
- * her own dialog.
+ * dialog replaces that one call.
+ *
+ * **Doors closed (R7).** At `ended` the local chef's day is settled
+ * (`RestaurantRecordsService.settle` — paid now, or banked in a run) and the
+ * results dialog opens over the final state. *Continue* is the lobby, or in
+ * a live run the host's `next` into planning (where the checkpoint is
+ * saved); *Leave* walks out of the door — after the checkpoint, in a run.
+ * The DOM HUD reads what this scene publishes to `RestaurantHudStore`.
+ *
+ * **Spinda's tutorial shift** (§5.3) is the kitchen's gate: until it is
+ * worked, both walk-ups offer it instead, and finishing it writes the
+ * café's beat.
  */
 export class RestaurantScene extends DistrictScene {
     protected override readonly resolvesDescriptorLate = true;
 
     private readonly dungeonLoader = inject(DungeonLoaderService);
+    private readonly hud = inject(RestaurantHudStore);
+    private readonly records = inject(RestaurantRecordsService);
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -153,6 +179,18 @@ export class RestaurantScene extends DistrictScene {
     private view?: KitchenView;
     private layers: KitchenLayer[] = [];
     private lastMove: KitchenDir = 0;
+    /** The one-day service's pay-once id (`kitchenRunId(seed)`); a run keys itself per day. */
+    private serviceKey = '';
+    /** The running service is Spinda's tutorial shift. */
+    private tutorialShift = false;
+    /** The day already settled (a service key or `runId:day`), so a frozen `ended` settles once. */
+    private settledKey?: string;
+    /** The run day whose planning checkpoint is saved. */
+    private checkpointKey?: string;
+    /** *Leave* on a live run's results: walk out once planning's checkpoint is saved. */
+    private leaveAtPlanning = false;
+    /** The state last handed to the HUD — it publishes on a new tick, not on every frame. */
+    private publishedState?: KitchenState;
     private moveKeys?: {
         left: Phaser.Input.Keyboard.Key[];
         right: Phaser.Input.Keyboard.Key[];
@@ -184,6 +222,12 @@ export class RestaurantScene extends DistrictScene {
         this.view = undefined;
         this.layers = [];
         this.lastMove = 0;
+        this.serviceKey = '';
+        this.tutorialShift = false;
+        this.settledKey = undefined;
+        this.checkpointKey = undefined;
+        this.leaveAtPlanning = false;
+        this.publishedState = undefined;
     }
 
     /**
@@ -382,6 +426,7 @@ export class RestaurantScene extends DistrictScene {
      * the same `started`, and the room deals it.
      */
     private async openChefTable(): Promise<void> {
+        if (await this.offerTutorialFirst()) return;
         this.dialogBusy = true;
         const ref = this.dialogService.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
             RestaurantLobbyDialogComponent,
@@ -421,19 +466,83 @@ export class RestaurantScene extends DistrictScene {
         await this.startService(setup);
     }
 
-    /** Spinda keeps the feature's placeholder line until R7 gives her records and appliances. */
+    /**
+     * Spinda: the tutorial shift until it is worked, then the café's records
+     * — its level and the best day on each layout (§1.5). Appliances are
+     * not hers to sell any more (D4: upgrades are per run, from the till);
+     * the records board and her cosmetics shop are R15's and R14's.
+     */
     private async openSpinda(): Promise<void> {
+        if (await this.offerTutorialFirst()) return;
+        const record = this.records.record();
+        const level = cafeLevel(record.xp);
+        const next = starsToNextLevel(record.xp);
+        const lines = [
+            this.storyText('story.restaurant.spinda.level', { level: String(level), stars: String(record.xp) }),
+            next === null
+                ? this.storyText('story.restaurant.spinda.topLevel')
+                : this.storyText('story.restaurant.spinda.nextLevel', { stars: String(next), level: String(level + 1) }),
+        ];
+        for (const [id, best] of Object.entries(record.best)) {
+            const blueprint = getBlueprint(id);
+            if (!blueprint) continue;
+            lines.push(
+                this.storyText('story.restaurant.spinda.best', {
+                    layout: this.storyText(blueprint.nameKey),
+                    score: String(best.score),
+                    stars: String(best.stars),
+                }),
+            );
+        }
+        if (record.bestRun) {
+            lines.push(
+                this.storyText('story.restaurant.spinda.bestRun', {
+                    days: String(record.bestRun.days),
+                    takings: String(record.bestRun.takings),
+                }),
+            );
+        }
+        if (Object.keys(record.best).length === 0) lines.push(this.storyText('story.restaurant.spinda.noRecords'));
         this.dialogBusy = true;
         await this.dialogService.confirm(
             {
-                title: this.storyText('story.square.restaurant.name'),
-                body: this.storyText('story.square.restaurant.soon'),
-                confirmLabel: this.storyText('story.square.soon.ok'),
-                cancelLabel: this.storyText('story.square.soon.close'),
+                title: this.storyText('story.restaurant.spinda.title'),
+                body: lines.join(' '),
+                confirmLabel: this.storyText('story.restaurant.spinda.ok'),
+                cancelLabel: this.storyText('story.restaurant.spinda.close'),
             },
             { disableClose: false },
         );
         this.dialogBusy = false;
+    }
+
+    /**
+     * The kitchen's gate (§5.3): until Spinda's shift is worked, both
+     * walk-ups are her asking for a hand. True when it handled the walk-up
+     * (offered the shift, taken or not).
+     */
+    private async offerTutorialFirst(): Promise<boolean> {
+        const record = await this.records.load().catch(() => this.records.record());
+        if (!needsTutorial(record) || !this.scene.isActive()) return false;
+        this.dialogBusy = true;
+        await this.sayStory(TUTORIAL_PITCH.map(key => this.storyText(key)));
+        const yes = await this.dialogService.confirm(
+            {
+                title: this.storyText('story.restaurant.tutorial.title'),
+                body: this.storyText('story.restaurant.tutorial.body'),
+                confirmLabel: this.storyText('story.restaurant.tutorial.yes'),
+                cancelLabel: this.storyText('story.restaurant.tutorial.no'),
+            },
+            { disableClose: false },
+        );
+        this.dialogBusy = false;
+        if (!yes || !this.scene.isActive()) return true;
+        const quick = this.quickStartSetup();
+        await this.startService(
+            tutorialSetup(quick.chefs[0], quick.seed, quick.species ?? []),
+            { tutorial: true },
+        );
+        return true;
     }
 
     /** No walk-up prompt over a running kitchen: E and Space belong to the stations then. */
@@ -470,11 +579,20 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /** Start a service from a setup. Public for the lobby (R3) to call with its own. */
-    async startService(setup: KitchenSetup = this.quickStartSetup()): Promise<void> {
+    async startService(
+        setup: KitchenSetup = this.quickStartSetup(),
+        options: { tutorial?: boolean } = {},
+    ): Promise<void> {
         if (this.kitchen || !this.player?.sprite) return;
         const kitchen = new KitchenLoopback(setup, () => performance.now());
         this.kitchen = kitchen;
         this.lastMove = 0;
+        this.serviceKey = kitchenRunId(setup.seed);
+        this.tutorialShift = options.tutorial === true;
+        this.settledKey = undefined;
+        this.checkpointKey = undefined;
+        this.leaveAtPlanning = false;
+        this.publishedState = undefined;
         this.enterServiceMode();
 
         const view = new KitchenView(this, this.pokemonLoader);
@@ -490,7 +608,11 @@ export class RestaurantScene extends DistrictScene {
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
         };
-        this.layers = [createStationsLayer(context), createCustomersLayer(context)];
+        this.layers = [
+            createStationsLayer(context),
+            createCustomersLayer(context),
+            createRadioLayer(context, this.musicService),
+        ];
         await view.mount(kitchen.state);
     }
 
@@ -528,7 +650,151 @@ export class RestaurantScene extends DistrictScene {
         // keep a true answer through the service.
         const at = this.view?.bodyAt(kitchen.self);
         if (at) this.player.sprite.setPosition(at.x, at.y);
-        if (kitchen.ended) this.endService();
+        this.publishHud(kitchen);
+        this.followPhase(kitchen);
+    }
+
+    /** Hand the HUD the state just applied — once per tick, never per frame. */
+    private publishHud(kitchen: KitchenLoopback): void {
+        const state = kitchen.state;
+        if (state === this.publishedState) return;
+        this.publishedState = state;
+        const names: Record<string, string> = {};
+        if (this.session.isActive()) {
+            for (const peer of this.session.peers()) names[peer.peerId] = peer.name;
+        }
+        this.hud.publish({
+            state,
+            self: kitchen.self,
+            tables: gridOf(state).tables,
+            names,
+            // Solo, this client is the host; R6's session says otherwise.
+            host: kitchen.self,
+            tutorial: this.tutorialShift,
+        });
+    }
+
+    /**
+     * What the machine's phase asks of the scene: settle and show a closed
+     * day once; save a run's checkpoint on reaching planning (§13.4); and
+     * leave service mode when a run is over.
+     */
+    private followPhase(kitchen: KitchenLoopback): void {
+        const state = kitchen.state;
+        const run = state.run;
+        if (state.phase === 'ended') {
+            const key = run ? `${run.id}:${run.day}` : this.serviceKey;
+            if (this.settledKey === key) return;
+            this.settledKey = key;
+            void this.closeDay(kitchen);
+            return;
+        }
+        if (state.phase === 'planning' && run) {
+            const key = `${run.id}:${run.day}`;
+            if (this.checkpointKey === key) return;
+            this.checkpointKey = key;
+            void this.savePlanningCheckpoint(kitchen);
+            return;
+        }
+        if (state.phase === 'over') {
+            if (run?.status === 'retired') void this.records.settleRetired(state);
+            this.endService();
+        }
+    }
+
+    /** Settle the local chef's day, then the results; then the lobby, planning or the door. */
+    private async closeDay(kitchen: KitchenLoopback): Promise<void> {
+        const state = kitchen.state;
+        const tutorial = this.tutorialShift;
+        let payout: RestaurantPayout;
+        try {
+            payout = await this.records.settle(state, tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey);
+            if (tutorial) await this.records.completeTutorial();
+        } catch (error) {
+            // An unwritable save must not strand the player behind a closed
+            // door: the results still open, saying nothing was paid.
+            console.error('[restaurant] settling the day failed', error);
+            payout = {
+                share: 0,
+                capped: 0,
+                fresh: false,
+                paid: 0,
+                bank: null,
+                run: null,
+                stale: 0,
+                starItem: null,
+                levelBefore: 0,
+                levelAfter: 0,
+                newBest: false,
+            };
+        }
+        if (!this.scene.isActive() || this.kitchen !== kitchen) return;
+
+        this.dialogBusy = true;
+        const ref = this.dialogService.open<RestaurantResultsComponent, RestaurantResultsData>(
+            RestaurantResultsComponent,
+            {
+                data: {
+                    mode: tutorial ? 'tutorial' : state.run ? 'run' : 'service',
+                    summary: resultsSummary(state, gridOf(state).blueprint.nameKey),
+                    payout,
+                    host: true,
+                },
+                disableClose: true,
+            },
+        );
+        const choice = ((await firstValueFrom(ref.closed)) as RestaurantResultsChoice | undefined) ?? 'continue';
+        this.dialogBusy = false;
+        if (!this.scene.isActive() || this.kitchen !== kitchen) return;
+
+        const run = state.run;
+        if (run && run.status === 'on') {
+            // Planning saves the checkpoint (followPhase), and a Leave walks
+            // out once it has — so a run left here resumes at that planning.
+            this.leaveAtPlanning = choice === 'leave';
+            kitchen.host({ kind: 'next' });
+            return;
+        }
+        this.endService();
+        if (tutorial) {
+            await this.sayStory([this.storyText('story.restaurant.tutorial.thanks')]);
+            return;
+        }
+        if (choice === 'leave') this.walkOut();
+    }
+
+    /** A run reached planning: keep its checkpoint on this player's save (§13.4). */
+    private async savePlanningCheckpoint(kitchen: KitchenLoopback): Promise<void> {
+        const checkpoint = checkpointOf(kitchen.state, {
+            savedAt: Date.now(),
+            palette: {
+                tileset: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.tileset ?? '',
+                variant: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.variant ?? '',
+            },
+            names: { [this.session.selfId]: this.storyText('story.restaurant.hud.you') },
+        });
+        if (checkpoint) {
+            await this.records.saveCheckpoint(checkpoint).catch(error => {
+                console.error('[restaurant] saving the checkpoint failed', error);
+            });
+        }
+        if (this.leaveAtPlanning && this.kitchen === kitchen && this.scene.isActive()) {
+            this.leaveAtPlanning = false;
+            this.endService();
+            this.walkOut();
+        }
+    }
+
+    /** Out of the door onto the Guild Grounds, as walking into it would. */
+    private walkOut(): void {
+        const exit = this.descriptor.exits['door'];
+        if (!exit || this.departing) return;
+        this.departing = true;
+        this.player.inputLocked = true;
+        this.cameras.main.fadeOut(300, 0, 0, 0);
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            void this.departTo(exit);
+        });
     }
 
     /** Arrows / WASD, then the stick (pad or touch deck) — the walker's own precedence. */
@@ -585,6 +851,8 @@ export class RestaurantScene extends DistrictScene {
         if (!kitchen) return;
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
+        this.hud.clear();
+        this.publishedState = undefined;
         const chef = kitchen.state.chefs[kitchen.self];
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
@@ -646,6 +914,7 @@ export class RestaurantScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.hud.clear();
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
         this.view?.destroy();
