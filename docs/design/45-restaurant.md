@@ -12,6 +12,13 @@ marked **Decision for the owner**, with options and a recommendation; the
 recommendation is not an approval. Everything else is decided here and says
 why, so it can be argued with._
 
+_**Addendum (§12–§17)**, fleet job #1163, 2026-09-23: the owner's follow-up —
+solo as a mode, ten-day runs with checkpoints and planning, difficulty that
+changes in kind, per-run upgrades and a layout editor, the radio, hands-on
+cooking, rewards, and hats on every Pokémon — with tickets R10–R16 and
+amendments to R3–R5 and R7–R9. Where it changes §1–§11, those sections carry
+a one-line pointer and are otherwise as written._
+
 Links: [doc 10](10-multiplayer.md) (Trystero rooms, host = lowest peer id,
 authority buckets §2.1) · [doc 39](39-intent-reliability.md) (per-sender seq,
 the host's "seen through N" watermark, one outbox timer — designed, not built)
@@ -44,6 +51,23 @@ one to three stars at the end, Poké for everyone. Between services the café
 levels up: new dishes, new layouts, and appliances that stay (a second stove,
 a sharper knife, a Chansey who washes up).
 
+**The run (addendum).** The café is its own game now: **Solo** is a lobby
+button, and a **run is up to ten days** — each day a service, each day
+harder in a *different* way (picky eaters, a power cut, a food critic, two
+courses, a lunch rush, rain puddles and a mop, a short-stocked crate,
+off-menu requests, then all of it on day 10). Between days the lights stay
+on for **planning**: read the ledger, see tomorrow's twist, spend the till on
+upgrades (a second stove, a dishwasher, a serving hatch, a call bell…),
+move stations and tables with the home editor's controls, add a dish, pick
+a song on the **radio**. The run saves after every day, so a solo player
+can stop and come back, and a party can resume from whoever cooked it
+(the host's copy wins). Chopping is an up-down motion, pots are taken off
+in a generous "done" window, every station shows the button to press, and
+every chef wears a **chef's toque** while customers turn up in top hats,
+monocles and party hats. Pay is banked each day and paid at the end —
+more for getting further, something even on a loss — plus daily quests,
+decorations for your home and reward hats (§12–§16).
+
 **Where it comes from.** Overcooked's shared-kitchen chaos and its
 chop/cook/plate/wash loops; PlateUp's table service and a restaurant that
 persists between runs; Penguin Diner's seat → order → serve → tip rhythm.
@@ -60,19 +84,22 @@ lands one round trip later. It is the first real-time synced room this game
 has, so it builds doc 39's seq / watermark / outbox for its own channel
 first — the floor and the Play Yard are not touched.
 
-**What it costs.** Nine code tickets and one operator batch (§11). R1 (the
+**What it costs.** Nine code tickets and one operator batch (§11), plus
+seven more for the run (R10–R16, §17 — R10 can start beside R2). R1 (the
 machine) has no dependencies; R4 and R5 run in parallel after R2. **v1 needs
 no new art**: the room is drawn from primitives and furniture that already
 has sprites, like the Stadium was (§4.5); the painted facade and nine
 kitchen sprites are the operator follow-up.
 
-**Three decisions only you can make** (full text in §10):
+**Five decisions only you can make** (full text in §10 and §16.8):
 
 | # | Question | Recommendation |
 |---|---|---|
 | **D1** | Name and keeper | **Spinda's Café** — EoS's own café, and its theme (`explorers_of_sky/1-27-spinda-s-cafe`, 178 s) is already on the CDN |
 | **D2** | How much a service pays, and how a party shares it | Everyone is paid the team's takings **÷ chefs × a party bonus** (×1.0 solo … ×1.45 at four), roughly 250–600 Poké a service; full pay for the first **five** services a (local) day, half after. Ingredients are free |
 | **D3** | When it opens | The Charter + **Tiny Woods cleared** (slow path: Bronze rank); the unlock scene is a short solo tutorial shift |
+| **D4** | Are upgrades kept forever or per run? | **Per run**, bought from the run's till (spending it never cuts pay), so every run's day 1 starts clean; **cosmetics persist** and are what Poké buys |
+| **D5** | How a run pays | **Bank each day, pay at the end** × a survival multiplier (×0.8 on a day-1 loss … ×1.2 for finishing day 10); a friend who drops keeps their bank; D2's daily cap becomes a Poké budget so a long run mints no faster |
 
 ---
 
@@ -125,7 +152,8 @@ ghosts (presence `restaurant`) and can sit.
   ordered event. A countdown (3-2-1, skippable by reduced motion) and the
   lights come up.
 
-Solo is the same room with one seat taken and no one to veto.
+Solo is the same room with one seat taken and no one to veto. _(Since the
+addendum it is its own **Solo** button — §12.)_
 
 ### §1.3 The service
 
@@ -172,7 +200,8 @@ seated leave content (no penalty). The **results** dialog shows: dishes
 served per dish, customers lost, best combo, tips, the team score, **stars**
 (1–3 against the layout's thresholds, scaled for the chef count and the
 assists — §7.2), and each chef's pay. **Continue** puts everyone back in the
-lobby with the same picks; **Leave** walks you out of the door.
+lobby with the same picks; **Leave** walks you out of the door. _(In a
+run, Continue goes to planning and Leave saves a checkpoint — §13.)_
 
 ### §1.5 Progression and variety
 
@@ -187,7 +216,8 @@ lobby with the same picks; **Leave** walks you out of the door.
   Chansey at the sink (washes one plate every 6 s on her own), a bell at
   the pass (customers wait 10% longer). In a party, **the host's appliances
   are the ones installed** (their café), and every chef's own level and
-  unlocks advance.
+  unlocks advance. _(Amended by the addendum: appliances are **per run**,
+  bought from the till — §15.1, D4.)_
 - **Daily special** — one dish a day, picked from the UTC day key with
   `utcDayKey` + `hashString` from `pmd-contracts`, so it is identical for
   everyone and computed offline (no server). Serving it pays ×1.5 and it is
@@ -200,7 +230,7 @@ lobby with the same picks; **Leave** walks you out of the door.
 | From | Take | Leave, and why |
 |---|---|---|
 | **Overcooked** | Shared kitchen; chop/cook/plate/wash loops; burning; fixed one-screen camera; tips and combo; 1–3 stars | **Throwing** items (a contested physics action with no clean host arbitration — later maybe); **moving kitchens** and level gimmicks (later, as palette hazards §2.7); the 2-chef swap in solo (we scale the curve instead) |
-| **PlateUp** | Table service by chefs; a restaurant that persists between runs; appliances/automation as upgrades; host's restaurant | The roguelite day-by-day run and its card drafts — a four-minute service is our unit, not a week of in-game days; decor affecting customers (the café's decor is its blueprint) |
+| **PlateUp** | Table service by chefs; a restaurant that persists between runs; appliances/automation as upgrades; host's restaurant | The roguelite day-by-day run and its card drafts — a four-minute service is our unit, not a week of in-game days; decor affecting customers (the café's decor is its blueprint). _Superseded: the owner asked for the ten-day run (§13); card drafts are still left out — the shop is a list (§15.1)_ |
 | **Penguin Diner** | Arrive → sit → order → eat → pay → bus → tip; patience hearts | Dragging customers to seats (contested in multiplayer, and a mouse idiom that does not map to a pad) |
 
 ---
@@ -337,6 +367,8 @@ cookable on at least one launch layout.
 
 Each is a later ticket that adds a station kind, an item kind or a customer
 kind to the machine's tables and a spec; none changes the protocol.
+_(Spills and the mop, the rush and the critic are now day modifiers of the
+run — §14.)_
 
 - **Fire** — a pan left burnt for 5 s catches; fire spreads to an adjacent
   station every 4 s; the **extinguisher** is a carryable that puts out one
@@ -846,7 +878,7 @@ customer-happy/-cross chirp.
 |---|---|---|---|
 | Move | arrows / WASD (the walker's bindings) | left stick / d-pad | the virtual stick (`virtual-pad.ts`) |
 | Interact (take, put, combine, take order, serve, bus) | **E** (the game's interact; custom bindings honoured) | **A** | **A** |
-| Work (chop, wash) — hold | **Space** | **X** | **B** |
+| Work (chop, wash) — hold _(chop is an up-down alternation since the addendum, §16.2)_ | **Space** | **X** | **B** |
 | Emote | the existing emote wheel | the existing binding | the existing button |
 | Menu / pause | Esc | Start | ☰ |
 
@@ -895,7 +927,7 @@ Real-time events are exempt from 2.2.1, and we honour it anyway:
 | **Customer patience** | ×1, ×1.5, ×2, **relaxed** (never leave) | `BALANCE.restaurant.assist.patience` |
 | **Kitchen speed** | ×1, ×0.85, ×0.7 (the tick rate the runner targets; the machine is unchanged) | `…assist.speed` |
 | **Burn grace** | ×1, ×2, off | `…assist.burn` |
-| **Work** | hold, or toggle (press once to start, again to stop) | per player, local |
+| **Work** | hold, or toggle (press once to start, again to stop); chopping adds *alternate* as the default (§16.2) | per player, local |
 
 In a party, patience/speed/burn are **lobby settings** the host proposes and
 everyone sees on the lobby card (they are in `start`, because they change
@@ -936,6 +968,8 @@ under any setting.
 
 ### §7.2 Pay
 
+_(A run banks each day's share and pays at its end — §16.4, D5.)_
+
 ```
 dishPay  = basePay × (1 + tipFraction × patienceLeft) × combo × (special ? 1.5 : 1)
 takings  = Σ dishPay                             (tipFraction 0.5, combo ×1.0–1.5)
@@ -950,6 +984,8 @@ café is a place to spend time with friends, not the best farm in town. D2
 has the alternatives.
 
 ### §7.3 The save
+
+_(Extended with the run, rewards and cosmetics fields, still `v: 1` — §16.6.)_
 
 A new `restaurant?: PmdRestaurantRecord` field on `PmdTownRecords`
 (`database.service.ts:391`), written only through
@@ -1085,7 +1121,8 @@ Both behind `environment.debugHooks`, like every hook.
   and in doc 14's festival track list (:198); the track
   `explorers_of_sky/1-27-spinda-s-cafe` (178 s) is in the CDN's sound
   manifest, so the room's BGM costs nothing (results:
-  `explorers_of_sky/1-13-job-clear`). Shuckle keeps the painted juice
+  `explorers_of_sky/1-13-job-clear`). _(It becomes the lobby and planning
+  theme; each day of a run has its own track — §16.1.)_ Shuckle keeps the painted juice
   counter next door, as in EoS.
 - (b) A new name and keeper — e.g. *Chansey's Kitchen* or *Munchlax's*
   (the yard's keeper, the hungriest Pokémon) — fresh, but spends a
@@ -1107,7 +1144,8 @@ Both behind `environment.debugHooks`, like every hook.
 - (c) Even split, no bonus — fair on paper, and makes playing with friends
   pay *less* per dish than a skilled solo run.
 - Either way: ingredients free; appliances are the Poké sink (1 000 – 8 000
-  each, §1.5).
+  each, §1.5). _(Under D4 (a) the sink moves to café cosmetics, and the
+  daily cap becomes a Poké budget — §16.4.)_
 
 ### D3 — When it opens
 
@@ -1132,6 +1170,8 @@ i18n: every ticket adds only its own subtree of `public/i18n/{en,es,ja}.json`
 (named in its brief) and never reformats the file.
 
 **Order:** R1 → R2 → (R3 ∥ R4 ∥ R5 ∥ R6) → R7 → R8 → R9. OP runs any time.
+_(The addendum's R10–R16, their place in this order, and amendments to R3,
+R4, R5, R7, R8 and R9 are in §17.)_
 
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
@@ -1271,3 +1311,1053 @@ painted facade to `feature/district/restaurant-facade.png`, and the SFX.
 The code half is a small follow-up per batch: `furniture-registry.ts` rows,
 the `animated-objects`/manifest steps of doc 42 §9, and swapping
 `restaurant-facade.ts`'s shapes for the painting. Never blocks R1–R9.
+
+---
+
+# Addendum — the run (§12–§17)
+
+_Provenance: **written by a fleet job as a proposal** — fleet job #1163,
+2026-09-23, from the owner's follow-up after reading §1–§11 and R1's machine
+(pmd-online #322). The owner's intent, verbatim: "Is the cooking game playable
+solo? It needs to be, and should have checkpoints/day cycles so that one can
+plan the next cooking day. If they survive 10 days in a row, each day
+increases in difficulty in some unique way (don't just reduce time / add more
+customers). There should be restaurant upgrades, the ability to re-organize
+tables. Any player can bus, serve, or cook. This game needs to be fleshed out
+and UI looking good, to the extent where this can be its own game. Music
+needs to be nice (maybe a different song every day, or a radio object that
+you can toggle to change the tune). All of this should be in sync in
+multiplayer. For cooking, it can be as simple as interacting with a
+stove/grill/chopping board and then re-interacting after some time based on
+cooking length; chopping should be some kind of up-and-down motion. The UI
+should make it intuitive for players to understand what to do. Based on the
+end results, or when losing, players get paid Poké for their efforts — maybe
+even special quests or item rewards/decorations." — and, on the wardrobe:
+"Since we also have the locations for all Pokémon's heads and their
+animations / body dots that we use for wardrobes, we should dress Pokémon up
+in cooking hats. And customers can have top hats or monocles and other fun
+cosmetics."_
+
+_Same rules as the body of this doc: **design only**, nothing under `src/`
+changes until the tickets in §17 are filed. Two new calls are the owner's
+(**D4**, **D5**, §16.8); everything else is decided here and says why. Code
+references were read on `main` @ `bf20ebd` (R1 merged). Where this addendum
+changes an earlier section, that section carries a one-line pointer here and
+is otherwise unchanged._
+
+**What R1 already gives this addendum**, so nothing below re-litigates it:
+the whole service is `initKitchen(setup)` + `stepKitchen(state, inputs)` over
+integer state with the RNG inside it (`kitchen-machine.ts`); `kitchenHash`
+hashes the canonical form and **skips `undefined` fields**
+(`minigame-def.ts:158 moveKey`), so a field R10 adds as optional and leaves
+absent in a one-day setup does not move R1's golden; the host already injects
+unsequenced `KitchenHostInput`s into frames (`park`, `resume`, `release`,
+`hostChanged`, `handoff` — `kitchen-protocol.ts`), which is the channel every
+planning action below rides; the grid is **derived**, cached per
+(blueprint, appliances, menu) in `kitchen-grid.ts`, and `blueprint.spec.ts`
+already proves reachability, seating and cookability — the checks the layout
+editor needs at runtime.
+
+---
+
+## §12 Solo is a mode, not a missing party
+
+**The lobby has a `Solo` button.** It is not "sit at the table and hope
+nobody else does": pressing it starts a run with you as the only chef — no
+ready-up, no veto, straight to the 3-2-1 (skippable). The runner is host with
+the loopback transport (§3.6), so solo runs the **same machine, the same
+frames, the same checkpoint** as a party, online or offline. `Cook together`
+is the other button and is §1.2 unchanged.
+
+**Pause exists in solo only.** Esc / Start / ☰ stop the runner (no frames
+are produced, so the state does not move — pause is a runner flag, never a
+machine field). The pause menu (§16.5) offers *Resume*, *Settings*, *Restart
+the day* and *Save & leave*. A party member watching a solo run sees a
+"Paused" chip; they are spectators and cannot sit mid-run.
+
+**Where §1–§11 assumed a party, and how solo reads:**
+
+| Assumed | Where | Solo |
+|---|---|---|
+| Blueprint/menu **veto** | §1.2, §3.8 | none — picks are immediate |
+| **Spectators** and the late-joiner queue | §1.2, §3.6 | anyone in the room may watch; nobody sits until the next run (a solo checkpoint can be *continued* as a party run, §13.4) |
+| **Party bonus** | D2, §7.2 | ×1.0 (`partyBonus[0]`) — unchanged |
+| **Arrival curve** and **star thresholds** scaled for team size | §2.6, §7.2 | 0.7× arrivals, 0.775× thresholds — unchanged; the day modifiers of §14 scale the same way |
+| **Hidden-host handoff** | §3.2 | solo pauses instead — unchanged |
+| **Parking and the 15 s grace** | §3.6 | n/a |
+| **Split Kitchen's passes** as hand-offs | §4.2 | one chef walks round — `blueprint.spec.ts` already proves every station reachable from every spawn |
+| "**Busy — N chefs**" on the sign | §1.1 | "Busy — 1 chef" |
+
+**Nobody has a role.** The machine has no roles and R10 adds none: any chef
+takes orders, cooks, plates, serves, buses and washes, solo or in a party.
+The only thing a party changes is how many bodies there are.
+
+---
+
+## §13 The run: ten days, planning, checkpoints
+
+### §13.1 The loop
+
+PlateUp's loop, with this doc's four-minute service as the day:
+
+```
+title card ─▶ lobby ─▶ [ day N intro card ─▶ service (§1.3) ─▶ day results ─▶ planning ] ×10 ─▶ run summary
+                                                      │ lost ▼                  │ save & leave
+                                                   run summary            checkpoint (§13.4)
+```
+
+- A **run** is up to **10 consecutive days** at one café layout. Day 1 is
+  §1.3's service as written; days 2–10 each add a mechanic (§14).
+- A **day is lost** when its service ends with **0★** *or* when **too many
+  customers were lost**: `lostToFail = 3 + chefs` (4 solo, 7 at four chefs),
+  counting customers who stormed off or were turned away at the queue (the
+  machine's existing `score.lost`). The HUD shows the count against the limit
+  from the first loss ("2 / 4 lost"). Why both: 0★ alone lets a team shed
+  half its customers and scrape a star on tips; a lost-count alone ignores a
+  team that never lost anyone and never served anyone either. Under the
+  relaxed-patience assist nobody leaves, so only 0★ (measured in dishes,
+  §6.4) can lose a day.
+- A lost day **ends the run at that day**; surviving day 10 **completes** it.
+  Either way the run summary (§16.5) pays (§16.4, D5).
+- **Retire.** In planning the host can *Close the café*: the run ends as if
+  the next day had been lost, paying for the days served. It exists for a
+  party that has to go, not as an escape hatch — losing a day never pays
+  less than retiring before it (§16.4), so there is nothing to game.
+
+### §13.2 The day's shape
+
+| Beat | Length | What happens |
+|---|---|---|
+| **Day intro card** | before the 3-2-1; any input dismisses it (reduced motion: no slide) | "Day 4 — The Critic", one line of rule, the modifier's icon, and — if the team bought nothing that answers it — a tip naming the upgrade that does (§14's last column). The rule stays on the HUD badge all day, so nothing is lost by skipping it |
+| **Service** | 4:00 (day 10: 4:30) | §1.3, plus the day's modifiers; a **HUD badge** with the modifier's icon sits by the clock all day and opens its rule on focus/hover/tap |
+| **Day results** | until *Continue* | §1.4's dialog, now with the day in a **ledger** (takings, served, lost / limit, stars, the modifier) and the line "Day 5 tomorrow: Big Appetites" |
+| **Planning** | no timer | §13.3 |
+
+### §13.3 Planning — the same room, lights on
+
+After the results, the room is the café between shifts: every chef walks
+the floor (the machine keeps stepping — movement, the radio and emotes work;
+stations are inert and empty), and the **planning screen** (§16.5) opens as a
+docked panel the host drives. Tabs, in `app-pmd-tab-strip`:
+
+1. **Ledger** — the run so far, a row per day; the till (§15.1).
+2. **Tomorrow** — the next day's card (§14) *before* it happens. This is
+   what makes planning planning: the team knows day 7 brings spills while
+   there is still time to buy the mop.
+3. **Upgrades** — the shop (§15.1), paid from the till.
+4. **Layout** — re-organise stations and tables (§15.2).
+5. **Menu** — add **one** dish per planning phase (up to 5), or swap one
+   out. A run starts with the blueprint's quick-start three; a bigger menu is
+   more pay per dish tier and more to juggle, and the team chooses when.
+6. **Radio** — the day's track and the override (§16.1).
+
+**The host advances** (*Open the doors*). Everyone else walks, watches the
+panel mirror what the host does (it is state, §16.6), and may press *Ready*
+so the host can see the room is set — a courtesy, never a gate: planning has
+no timer and no vote. Every planning change is a host input (§16.6), so
+there is exactly one author and nothing to arbitrate.
+
+**Seats between days.** Planning is the only time the roster may change: a
+spectator can sit and a chef can stand (the table protocol, §3.8), and
+*Open the doors* carries the new roster. Arrivals and modifiers rescale to
+it at the next day's first tick.
+
+### §13.4 Checkpoints
+
+A **checkpoint** is written at the start of every planning phase and again
+when the doors open (so a finished layout survives a crash in the countdown).
+Its shape is §16.6's `RestaurantCheckpoint`: the run id, the day to play
+next, the till, upgrades, layout, menu, radio, the ledger so far, the assists
+and the machine's **RNG state** at that moment.
+
+- **Solo.** *Save & leave* in planning, or simply walking out, and the café's
+  title card offers *Continue — Day 6* next time. Leaving **mid-service**
+  keeps the last checkpoint: on resume the day **restarts from its planning
+  checkpoint** — the same RNG, so the same customers in the same order.
+  Restarting cannot reroll a bad day, which is what keeps "quit and retry"
+  from being a strategy.
+- **Party: who holds it.** Every chef seated for a day writes the checkpoint
+  to **their own save** (keyed by run id; each player keeps their **3** most
+  recent runs). So anyone who cooked can bring the run back.
+- **Party: resuming.** In the lobby each seated chef's newest checkpoints are
+  listed on the *Continue* tab with the day and who cooked it. The **table
+  host's own copy is the default**; the host may instead pick a checkpoint a
+  seated member holds ("Continue Marill's run — Day 6"). The chosen
+  checkpoint travels inside `start` (§3.8), and every seated chef's copy of
+  that run id is **overwritten** at the next save.
+- **Two members, different checkpoints of the same run** (one of them
+  missed days 4–5): **the host's wins** — or the proposer's, if the host
+  holds none — no merge, no newest-wins, no prompt. The member who missed
+  days simply sees their stale copy replaced. Different run ids are unrelated
+  runs; they stay on their holders' saves.
+- **Solo ↔ party.** A checkpoint does not know how many chefs made it. A solo
+  run may be continued by a party and a party's run by one of its members
+  alone; the next day scales to whoever sits.
+- **Validation.** A checkpoint is re-validated on load (known `v`, known
+  upgrade and dish ids, `validateLayout` §15.2, day within 1–10); one that
+  fails is dropped with a toast rather than half-loaded. It is
+  client-authored like every town record — a modified client could forge a
+  rich day 9 — and the Poké it can mint is bounded by D5's daily budget and
+  can never reach the Vault, the same accepted risk as §7.1.
+
+---
+
+## §14 Ten days, each harder in kind
+
+**Rules for the table.** Each day adds **one** mechanic (day 10 adds all of
+them lightly), announced by the day card and the HUD badge. Customer count
+and length rise **mildly** alongside (`arrivalScale` 1.00 → 1.27, 4:00 except
+day 10) and never on their own. Every modifier is **data**, a row in
+`shared/config/restaurant/days.config.ts` naming a modifier kind and its
+numbers, so a later day can be re-mixed without touching the machine; the
+machine implements each **kind** once (R10). Every modifier is scaled for
+chef count the way the arrival curve is (§2.6), so a solo day 6 is a smaller
+rush, not an impossible one. Star thresholds scale with `arrivalScale` so a
+busier day does not also move the goalposts.
+
+| Day | Name | The new rule | Why this one, here | Answered by (§15.1) |
+|---|---|---|---|---|
+| 1 | **Opening Day** | none — §1.3 exactly. On a player's **first** run, stations light up in the order a dish uses them (§16.3) | the ladder needs a floor; the first run doubles as the tutorial every later day assumes | — |
+| 2 | **Picky Eaters** | ~30% of groups **change their order once**, while waiting for food: the bubble pops again with the new dish, the old ticket strikes through, patience tops up by a third. An already-plated old dish is not wasted — it serves any other table that ordered it | teaches reading the rail instead of cooking from memory; costs nothing but attention | — (menu choice: fewer, faster dishes) |
+| 3 | **Power Cut** | the stoves go **out twice for 20 s** (seeded times, a 5 s flicker warning). Pots and pans **freeze** — no cooking, no burning — and resume | first day where the plan has to route around a station; boards and the press become the lifeline | a **second stove** does not help (both go out); a **juice-press dish** on the menu does |
+| 4 | **The Critic** | one **Chatot critic** (beret and monocle, §16.7) arrives mid-service — Chatot is a town regular, and on day 4 it is always one of the six species (§2.6). One order, **pay ×5**, and **fixed** patience: upgrades do not lengthen it (the patience *assist* still does — 2.2.1 is not negotiable). Losing the critic counts as **two** lost customers | a single high-stakes order that the whole team has to see coming — priority, not volume | **plate warmer** (a longer done window, so the critic's pot cannot burn while you serve) |
+| 5 | **Big Appetites** | ~half of groups order **two courses**: they eat the first, wave again, order the second. Each course is a plate — twice the washing | stresses the plate loop the doc built on purpose (§1.3 step 5) | **plate rack+**, **Chansey's dishwasher**, **bigger sink** |
+| 6 | **Lunch Rush** | at 1:30 a **rush window**: 12 groups (× the chef scale — 8 solo) in 40 s, then a quiet minute. Queue patience ×1.5 during the rush | a burst, not a ramp — the queue and seating fill at once; the quiet after rewards a team that pre-cooked | **extra table**, **call bell** (pull customers forward *before* the rush), **second board** |
+| 7 | **Rainy Day** | customers track in **puddles** (seeded near the door and aisles, one every ~25 s). A chef on a puddle moves at **half speed**. Puddles dry after 40 s, or a chef with the **mop** cleans one in 1 s of work | the floor itself becomes a resource; routes matter | **mop** (without it, wait for puddles to dry) |
+| 8 | **Short Supply** | one ingredient on the menu (seeded) has **limited stock**: its crate shows a count (10 × the chef scale), Pelipper **restocks** half of it at 2:00. An order for a dish that is sold out re-orders from what is left the next time a chef visits the table — no penalty | planning in its purest form: the Tomorrow card names the ingredient, so the menu can be changed before it bites | menu choice; **second board** to turn stock into dishes faster |
+| 9 | **Off the Menu** | ~20% of groups ask for a dish **not** on today's menu but in the café's unlocked set and cookable on the layout; **pay ×2**. The crates follow menu + requests for the day (§4.2's crate rule already assigns from a list). Ignoring one is free: after 15 s they order from the menu | tests what the team has learned, not how fast it is | the order rail's recipe steps (§16.3) are the answer |
+| 10 | **Grand Opening** | all of them, lightly: one picky change, one 10 s power cut, the critic, a small rush (6 groups), puddles every 50 s, a mild shortage, one off-menu request. 4:30 | a finale that asks for everything the run taught, rather than a bigger number | everything |
+
+**Why not the brief's examples verbatim.** Two were changed: *Short Supply*
+rations a crate and restocks it instead of "the juice press substitutes",
+because substitution needs a second recipe per dish and teaches nothing the
+team can plan for, while a named, counted, restocked crate turns the
+**Tomorrow** tab into a real decision; and *Off the Menu* borrows crates by
+the existing crate rule rather than adding a pantry station.
+
+**Data shape** (R10):
+
+```ts
+// shared/config/restaurant/days.config.ts
+export interface DayDef {
+    day: number;                    // 1–10
+    titleKey: string;               // 'story.restaurant.day.4.title'
+    ruleKey: string;                // one line for the card and the badge
+    icon: string;                   // the badge glyph (an item texture or a UI icon)
+    arrivalScale: number;           // mild: 1.00 → 1.27
+    serviceSeconds?: number;        // day 10: 270
+    answers?: readonly string[];    // upgrade ids the intro card may suggest
+    mods: readonly DayModifier[];
+}
+
+export type DayModifier =
+    | { kind: 'picky'; share: number; patienceRefill: number }
+    | { kind: 'outage'; station: 'stove'; count: number; seconds: number; warnSeconds: number }
+    | { kind: 'critic'; count: number; payMult: number; patienceSeconds: number; lostWeight: number }
+    | { kind: 'courses'; share: number }
+    | { kind: 'rush'; atSeconds: number; groups: number; windowSeconds: number; queuePatienceMult: number }
+    | { kind: 'spills'; everySeconds: number; speedTenths: number; drySeconds: number; mopSeconds: number }
+    | { kind: 'shortage'; stock: number; restockAtSeconds: number; restockShare: number }
+    | { kind: 'offMenu'; share: number; payMult: number; declineSeconds: number };
+```
+
+**How each kind lands in the machine** (R10; all integer, all seeded from the
+state's RNG, all generated at the day's first tick like the schedule):
+`picky`, `courses`, `critic` and `offMenu` are **fields on `Arrival`**
+(`change?`, `courses?`, `critic?`, `request?`); `rush` inserts arrivals into
+the schedule; `outage` is a list of tick windows that `advanceStations`
+checks before touching a stove; `spills` adds `puddles: number[]` (cells) to
+the state and a half-speed row to the movement table (so own-chef prediction
+stays exact — puddles are state, replayed like walls); `shortage` gives crate
+cells a `count` (R1 leaves it 0 on crates). **Remix**: a completed run
+unlocks *Remix* runs in the lobby, where days 2–9 are shuffled by the run
+seed — the table is data, so this is a permutation, not new code.
+
+---
+
+## §15 Upgrades and layout
+
+### §15.1 Upgrades — bought from the till, kept for the run (D4)
+
+**The till** is the run's own money: each day's takings go into it, the
+upgrades shop spends it, and **spending it never reduces anyone's pay** —
+pay is computed from takings (§16.4), not from what is left in the till.
+PlateUp's split, and the reason upgrades are a strategy rather than a tax.
+
+Recommended (**D4**): **appliances are per-run** and bought from the till;
+**cosmetics and decorations persist** (§16.4) and are what Poké buys. This
+amends §1.5 ("appliances … kept forever") and R7's "appliances bought from
+Spinda". Why: a ten-day ladder needs every run's day 1 to start clean — a
+veteran with three permanent stoves would find the power cut, the rush and
+the critic trivial, and a party would play whichever host had farmed longest.
+
+| Id | Upgrade | Effect | Till | Notes |
+|---|---|---|---|---|
+| `second_stove` | Second stove | the layout's `stoveSlot` becomes a stove with a pan | 400 | R1's slot mechanism, now per run |
+| `second_board` | Second board | `boardSlot` → board | 300 | R1 |
+| `kecleon_knife` | Kecleon's knife | chopping takes ×0.7 the strokes (§16.2) | 350 | R1's `chopMult`, now strokes |
+| `big_sink` | Bigger sink | wash time per plate ×0.7 | 250 | new |
+| `chansey_dishwasher` | Chansey's dishwasher | washes one plate every 6 s on her own, beside any chef | 600 | R1's `chansey_sink`, renamed for what it is |
+| `plate_rack_plus` | Plate rack+ | +2 clean plates | 150 | R1 |
+| `serving_hatch` | Serving hatch | a new placeable counter on the dining edge; a finished plate put on it goes to the **oldest open order for that dish** after 3 s (a Wingull carries it) | 450 | the hatch must touch dining floor (§15.2) |
+| `call_bell` | Call bell | a placeable station: ring it and the next scheduled group walks in **now** (20 s cooldown) | 200 | replaces R1's `pass_bell` (+10% patience), which no day needs and which blurs the patience assist |
+| `plate_warmer` | Plate warmer | the done window of every pot and pan ×1.5 (§16.2) | 300 | |
+| `mop` | Mop and bucket | a placeable station; take the mop, work a puddle for `mopSeconds` | 150 | half price in planning before day 7 (the Tomorrow card says so) |
+| `extra_table` | Extra table | one more two-seat table to place | 250 | up to 2 |
+| `extra_counter` | Extra counter | one more counter to place | 100 | up to 3 |
+
+- **Unlocks.** Which rows appear in the shop grows with café level (§1.5),
+  so a new café's shop is short and a level-5 café's is the full list.
+- **One of each** (except the two capped rows). No selling back in v1.
+- **Numbers** go to `BALANCE.restaurant.upgrades` (R10 replaces R1's
+  `appliances` block with it). A competent solo day fills the till with
+  ~550, so a run buys roughly one upgrade a day — a choice every evening.
+
+### §15.2 Re-organising the room
+
+**Interaction model: the home editor's.** `home-editor.component.ts` (doc 22
+§5.4/§5.5): the **cursor lives in the scene** over the real room, the
+**palette is docked DOM** in screen space, every operation has a keyboard, a
+pad and a touch route ending in one `dispatch(action)`, and nothing is
+drag-only (WCAG 2.1.1 / 2.5.7). Pick up a piece (A / E / tap), move the
+cursor, put it down (A), rotate (R / Y), cancel (B / Esc). New pieces bought
+in the shop wait in the palette until placed. R11 reuses the component's
+patterns (cursor-list, legend line, live-region echo, `REPEATING_ACTIONS`)
+rather than the component, because home placement is footprint furniture
+(`shared/lib/home/placement.ts`) and this is a one-glyph-per-cell kitchen.
+
+**What moves and what does not.**
+
+- **Movable:** every station (crate, stove *with* its pot or pan, board,
+  counter, press, rack, sink, bin, radio, and the placeable upgrades), and
+  **tables with their seats** as one piece (rotation 0/1: seats beside or
+  above-and-below).
+- **Fixed:** walls, the door, **customer path cells and the queue**, the
+  Split Kitchen's wall and passes, chef spawns. Customers only ever walk the
+  authored `,` cells (§4.2), so fixing the path is what keeps every route
+  valid by construction.
+- A station picked up leaves **floor**; a piece can be put on floor or
+  swapped with another piece of the same side (kitchen / dining).
+
+**The machine validates** (R10: `validateLayout(blueprint, layout, menu,
+upgrades)` in `shared/lib/kitchen/kitchen-layout.ts`, lifted from the checks
+`blueprint.spec.ts` already makes, so the spec and the editor can never
+disagree):
+
+1. Chef floor stays **connected**, and every chef spawn is on it.
+2. Every station is **within reach** (the machine's own Chebyshev ≤ 1) of
+   chef floor reachable from spawn 0.
+3. Every **seat touches the customer path** and is routable from the door;
+   no piece covers a path or queue cell.
+4. The kitchen can still **cook**: a sink with a rack beside it, a start
+   rack, a bin, enough crates for the menu's ingredients, a stove if any
+   menu dish boils or fries, a press if any presses; the serving hatch
+   touches dining floor.
+5. The room does not grow (`BLUEPRINT_MAX_W/H`, §4.4).
+
+A move that breaks a rule is **allowed mid-edit** (swapping a sink and its
+rack passes through an invalid state) and highlighted with the reason
+("The sink needs a rack beside it"); **Done** is disabled until the whole
+layout validates, and says why.
+
+**How the layout travels.** A layout is `{ rows: string[]; vessels:
+Record<string, 'pot'|'pan'> }` in the blueprint's own legend — at most
+14 × 24 characters, ~400 bytes. In a party the **host authors it** during
+planning and its **Done** emits **one host input**, `{ h: { kind: 'layout',
+rows, vessels } }`, in the next frame: every client validates and applies the
+same layout on the same tick. The others see the host's edit only when it
+commits (a banner, "Spinda's rearranging — the host is editing", stands in
+for a live cursor in v1). The layout is part of the **checkpoint** and, on
+resume, of the `start` payload. The grid cache key becomes (blueprint,
+**layout hash**, appliances, menu).
+
+---
+
+## §16 Service feel, music, rewards, UI, sync, cosmetics
+
+### §16.1 Music and the radio
+
+**A different song every day, by default.** `music-registry.ts` gains a
+`RESTAURANT_DAY_TRACKS` list of ten; day N plays row N. The lobby and
+planning play `explorers_of_sky/1-27-spinda-s-cafe` (D1's theme — the café's
+"home" music between shifts), and the day results keep §D1's sting,
+`explorers_of_sky/1-13-job-clear`, **unchanged**.
+
+**Candidates, every one present in `public/asset-attribution/audio.json`**
+(the CDN sound manifest's attribution mirror); R12 listens to each and may
+reorder or swap, keeping ten distinct and **not** reusing the hub's own
+beds (`HUB_BGM` Treasure Town, `PLOT_BGM` BRT Rescue Team Base, `NORTH_BGM`,
+`SOUTH_BGM`):
+
+| Day | Track | Why |
+|---|---|---|
+| 1 | `explorers_of_sky/1-28-ludicolo-dance` | EoS's own café-adjacent dance tune; bright opener |
+| 2 | `explorers_of_sky/1-25-kecleon-s-shop` | the town's shop music |
+| 3 | `blue_rescue_team/1-14-pokemon-square` | the square, BRT's recording |
+| 4 | `rescue_team_dx/1-16-kecleon-shop` | a different arrangement for the critic's day |
+| 5 | `explorers_of_sky/1-80-shaymin-village` | calm, for a plate-heavy day |
+| 6 | `rescue_team_dx/1-13-pokemon-square` | upbeat for the rush |
+| 7 | `blue_rescue_team/1-15-friend-area-field` | the rainy day |
+| 8 | `blue_rescue_team/1-35-kecleon-shop` | BRT's shop |
+| 9 | `rescue_team_dx/1-20-friend-area-field` | |
+| 10 | `explorers_of_sky/1-11-wigglytuff-s-guild-remix` | the finale |
+
+Earnable **records** (§16.4) extend the radio beyond the ten:
+`explorers_of_sky/1-4-on-the-beach-at-dusk`,
+`explorers_of_sky/1-45-at-the-end-of-the-day`,
+`blue_rescue_team/1-24-makuhita-dojo`, and the Stadium's
+`custom/stadium-rave` (`CLUB_BGM`) as the joke prize.
+
+**The radio is a station.** A new cell kind `radio` (legend `M`), one per
+blueprint on the dining side, movable like any station. **Interacting with
+it is an ordinary `ia`** — reliable, ordered, deduplicated — and the machine
+advances `state.radio`, an index into the run's playlist where **0 means
+"today's track"** and 1…n are the playlist in order (the ten day tracks plus
+the host's earned records, fixed into the run at `start`). So the track is
+**synced state**: everyone hears the same one from the tick it changes, a
+late joiner's snapshot carries it, and a new host continues it. **Volume
+stays local** (the existing music setting). The dial works in planning
+too, and the planning panel's Radio tab can also pick a track directly —
+one host input, `radio { at }`, since the host's chef may be nowhere near
+the set. It is
+not an upgrade: music was part of the owner's ask, so the radio is in every
+café from day 1; what grows is its playlist.
+
+The brief asked for "a `radio` intent"; `ia` on the radio's cell *is* that
+intent, with reliability and reach already solved, so no new wire kind is
+added. A 1 s cooldown in the machine stops two chefs spinning the dial in
+the same second.
+
+Adding the radio cell to the three blueprints **changes station indices**,
+so R10 re-pins `kitchen-golden.spec.ts` in the same commit and says why,
+which is the golden's own documented rule for a deliberate rules change.
+
+### §16.2 Hands-on cooking
+
+**Stove, pot, pan — interact, wait, re-interact.** The machine already does
+the first two: put the vessel on a stove and add ingredients (interact), it
+cooks on its own, and a chef interacting with empty hands **lifts it off**,
+which stops the clock (R1's `useSurface`). What changes is that the **done
+window** becomes an explicit, generous, named thing:
+
+- `potDoneWindowSeconds: 10`, `panDoneWindowSeconds: 7` (R1: burnt at done
+  + 8 s and + 5 s); the warning at **60%** of the window. `plate_warmer` ×1.5,
+  the burn assist ×2 / off as before.
+- The stove's ring (§16.3) shows three arcs: **cooking** (fills), **done**
+  (a green arc the size of the window, with ✓ and the glyph for *take off*),
+  **warning** (the last 40%, amber, "!" and the hiss). Burnt is smoke.
+- Re-interacting in the window lifts it off; bringing a plate to it plates
+  it (both R1). A lifted pot keeps its done state indefinitely.
+
+This re-tunes two numbers, so R13 re-pins the golden, stating so.
+
+**Chopping — up, down, up, down.** The owner asked for an up-and-down motion.
+
+- **Engage.** At a board holding a raw ingredient, press **Work**
+  (Space / X / B-on-touch). The chef grips the knife (the machine's existing
+  `wk on: 1`, which already pins a chef to one board); movement input is
+  repurposed while engaged. Interact, left/right, or finishing the chop
+  disengages.
+- **Stroke.** Each **alternation** is one stroke: ↑ then ↓ (W/S, arrows,
+  d-pad, stick past half-tilt). A repeat of the same direction does nothing
+  — the knife has to come back up. **Pressing Work again** also strokes (it
+  alternates by itself), so a one-handed player and a switch user are never
+  locked out. On **touch**, a vertical swipe on the board strokes *and* each
+  tap of the Work button strokes — a tap alternative is required, because a
+  swipe is a path-based gesture (WCAG 2.5.1).
+- **Count, not time.** A dish takes a number of strokes, shown as notches on
+  the board's ring: `apple_red` **6**, gummis **4**, `big_apple` **10**
+  (R1's seconds ÷ `strokeSeconds` 0.25; the Kecleon knife ×0.7, rounded up).
+- **Rhythm bonus, never a penalty.** A stroke whose gap from the last is
+  within ±2 ticks of the previous gap is *in the groove* and counts **1.25**
+  strokes (in integer quarters). Off-rhythm strokes count 1, never less.
+  Strokes are **rate-capped**: one applies per `minStrokeTicks` (5 ticks,
+  four a second — the hold rate); faster ones queue (at most 2) and apply on
+  later ticks. So mashing is not faster than a steady chop, the best case is
+  a steady four a second in the groove (1.25× the hold rate), and a network
+  burst of strokes is smoothed rather than dropped. An unhurried three a
+  second is a little slower than holding — which is what the hold assist is
+  for.
+- **Hold to chop** remains, as an **assist** (§6.4's *Work* row gains
+  *alternate (default) / hold / toggle*): `wk on: 1` without strokes chops at
+  R1's rate, exactly as the golden's bot does today. Assists never reduce pay
+  and the alternation's best case is only 1.25× the hold rate, so neither
+  choice is a trap.
+
+**On the wire (R13):** a stroke is a new **reliable** intent kind, `st { c,
+d: 1|5, g }` — `d` the direction in the existing `KitchenDir` numbering (1
+up, 5 down) and `g` the gap in ticks since the sender's previous stroke by
+its own clock. It is its own kind rather than a field on `wk` because `wk` is
+**superseded** (only the newest matters) and strokes are **counted** (every
+one matters); one kind with two reliabilities would make the outbox read
+payloads. The groove is judged on `g`, not on the host's arrival ticks, so
+jitter on a remote chef's link cannot cost them the bonus; the rate cap is
+enforced on apply ticks, so a forged `g` can win at most the 1.25× a real
+rhythm wins — the same accepted, owner-authoritative risk as pay (§7.1).
+
+**Washing — hold.** Washing stays a **hold** (R1's `wk`), with the toggle
+assist. Why not repeated presses: the sink is where a chef stands longest
+(a stack of four is 8 s), mashing for 8 s is fatigue with no motion to
+sell it, and chopping already owns the "active" input; a steady scrub
+animation and a plate counter make the hold legible. The **bigger sink**
+and **Chansey** are how washing gets faster.
+
+### §16.3 "The UI should make it intuitive"
+
+- **Every station shows its state and its next input as a glyph**, not a
+  sentence: a crate shows its ingredient; a board with a raw ingredient shows
+  **↑↓** and the notch count; a cooking stove shows its ring; a done stove
+  shows **✓** and the player's own *interact* glyph (keyboard, pad or touch,
+  from the same source as the home editor's legend line); a sink with dirty
+  plates shows the *work* glyph and "hold"; a waving table shows **!** and
+  *interact*. Glyphs appear for the **nearest** station in reach (the
+  district's walk-up rule, `BALANCE.walkUpPromptRadiusPx`), so the screen is
+  not a wall of prompts.
+- **The order rail shows the recipe as steps**: crate → board → pot → plate,
+  each an icon that ticks when a component exists anywhere in the kitchen
+  for that ticket. A new player follows the icons; a veteran reads the dish.
+- **Day 1 of a player's first run is guided**: the stations a dish needs
+  light up **in order** for the first order of each dish, and each lights
+  with its glyph pulsing (reduced motion: a steady outline). It never pauses
+  the clock and is skippable from the day card. (The tutorial *shift*, §5.3,
+  is still what opens the café.)
+- **Modifiers are visible in the world**, not only on the badge: stoves
+  flicker before a cut, puddles are on the floor, the sold-out crate shows
+  0, the critic wears a beret, a picky customer's bubble pops again.
+
+### §16.4 Rewards
+
+**Pay (D5, recommended).** Each day's D2 share — `chefPay(takings, chefs)`,
+R1's function, unchanged — is **banked** on each chef's own save the moment
+the day ends (pay-once key `runId:day`, the §7.3 ledger). The bank is
+**paid as Poké when the run ends for you**: on a lost day, on completing
+day 10, or on *Close the café*. It is multiplied by a **survival
+multiplier** — 0.8 for a run that ended on day 1, rising to 1.0 at day 5 and
+**1.2 for completing day 10** — so the end result matters, and losing always
+pays something. The lost day's own share is banked too: the work was done.
+Losing day 8 pays exactly what retiring after day 7 would, plus day 8's
+share — so there is never a reason to quit early.
+
+A chef who **leaves a party mid-run** keeps their bank; it pays at ×1.0 the
+next time they start or join a different run, or after 7 local days.
+Nothing depends on anyone else's client.
+
+**The daily soft cap becomes a Poké budget.** D2's "full pay for five
+services, half after" counted services, and a run is ten of them. It becomes
+**full pay until the local day's café Poké reaches ~3 000** (five typical
+services, the same budget), half above — so a run of any length mints at the
+doc's rate and not faster. `BALANCE.restaurant.run.fullPayPokePerDay`.
+
+**Quests.** Three **daily** quests, chosen from the UTC day key with
+`utcDayKey` + `hashString` (§1.5's daily-special mechanism — identical for
+every player, computed offline), so a party shares its goals. Progress is
+counted by each client from its replicated state (the machine gains a few
+tallies on `ScoreState`: served by type, strokes, plates bussed, courses),
+exactly as pay is. Claimed at Spinda's board.
+
+| Quest (pool, first ten) | Pays |
+|---|---|
+| Serve 5 Grass-type customers (any type, by day key; types from the species data `pmd-gummi.ts` already reads) | a gummi of that type |
+| A day with no burnt dish | `sitrus_berry` ×2 |
+| Survive 3 days in one run | 150 Poké |
+| Serve the critic | a record (§16.1) |
+| A 3★ day | `big_apple` |
+| Chop 40 ingredients | `apple_red` ×3 |
+| Serve 8 drinks | `dream_juice` |
+| Reach a ×1.5 combo | 100 Poké |
+| Bus 20 plates | `berry_basket_red` (furniture) |
+| Serve 5 two-course groups | `stump_chair_indoors` (furniture) |
+
+Quest Poké counts against the daily budget; items go through
+`ItemGrantService.grant` with ids `restaurant:quest:<dayKey>:<questId>`
+(idempotent by construction, §7.1).
+
+**Milestones and decorations** (once per player, forever): all are rows that
+already exist in `furniture-registry.ts` — `placeholder` rows are a
+first-class state there (doc 22 §8) and upgrade themselves when OP's art
+lands — or accessories from §16.7.
+
+| Milestone | Reward | Row today |
+|---|---|---|
+| First run started | the **chef's toque** in the wardrobe (§16.7) | new accessory (free) |
+| First 3★ day | `flowerpot_pink` | real sprite |
+| Survive day 5 | `teaset` + **bow tie** | placeholder + new accessory |
+| Serve the critic | **critic's beret** | new accessory |
+| 3★ on three days of one run | `lantern_paper` + **party hat** | placeholder + new accessory |
+| Complete day 10 | **golden toque** + `trophy_shelf` | new accessory + placeholder |
+| Complete a Remix run | `bell` + **top hat** | placeholder + new accessory |
+| 10 runs completed | `stump_table_indoors` ×2 (for your own café corner at home) | real sprite |
+
+Furniture goes to the player's **home** (it is an item — "one item, one
+piece"); the café itself shows earned milestones on the **records board**
+(§16.5) rather than taking furniture, which keeps the machine's layout
+free of decor it would have to validate.
+
+**Café cosmetics** — the Poké sink D4 moves here, bought from Spinda with
+Poké and persistent: **awning stripes** (cream-red, the default; mint;
+navy — 1 500 each), **tablecloths** (check, plain, berry print — 800 each),
+and the **sign style** (painted / chalk — 1 200). All three are palette
+choices on primitives the facade (§5.2) and the room already draw, so they
+need no art and no placement.
+
+**Minting check.** Dish pay, tips and combo are unchanged; the survival
+multiplier averages ~1.0 across runs that end anywhere from day 1 to 10;
+quest Poké is ≤ 250 a day and inside the budget; items and decorations are
+not Poké. So the addendum mints no faster than §7.2 + D2.
+
+### §16.5 "Its own game" — the surfaces
+
+| Surface | What it shows | Built on |
+|---|---|---|
+| **Café title card** | the Spinda's Café logotype (crisp DOM text over the room), *New run* / *Continue — Day N* / *Cook together* / *Records* / *Settings*; entered by walking in | `app-pmd-dialog-frame`, `pmd-cursor-list`, the Stadium marquee's type treatment (`club-marquee.ts`) for the logo lettering |
+| **Lobby** | §1.2 + a *Continue* tab (§13.4) and the Solo button | R3's `app-pmd-tab-strip` dialog |
+| **Day intro card** | "Day N — name", the rule, icon, the upgrade tip | design-space overlay card, HUD tokens (`--hud-panel-*`, `--pmd-gold`), `prefers-reduced-motion` static |
+| **HUD badge** | the day's modifier icon by the clock; focus/hover/tap opens the rule; lost count vs limit | R7's HUD |
+| **Planning screen** | Ledger / Tomorrow / Upgrades / Layout / Menu / Radio | `app-pmd-tab-strip` (`owner: 'dialog'`), the home editor's cursor + docked palette pattern (§15.2) |
+| **Day results** | §1.4 + the ledger row and "tomorrow" line | R7's results dialog |
+| **Run summary** | days survived as a strip of ten day tiles (★ per day, the lost day marked), total takings, best combo, the survival multiplier, **your pay**, quests completed, milestones unlocked with their items | `app-pmd-dialog-frame`, `DialogService` |
+| **Records board** | a walk-up station in the café: best run (days, takings), best day per layout, milestones as a trophy grid, runs completed | `app-pmd-dialog-frame`, `pmd-cursor-list` |
+| **Pause** (solo) | Resume / Settings / Restart the day / Save & leave | `DialogService.confirm()` for the two destructive ones |
+
+Every one is keyboard, pad and touch (§6), claims input with
+`DialogService.claimInput`, and uses the dialog chrome — none hand-draws a
+panel.
+
+### §16.6 Sync, and what the checkpoint is
+
+**Everything is machine state or one host input. Nothing is a side
+channel.**
+
+| Fact | Where it lives | How it changes | Wire cost |
+|---|---|---|---|
+| day, run status, till, ledger | `KitchenState.run` (new, optional) | the machine settles a day at its close | 0 — derived |
+| the day's modifiers | derived from `run.day` + `days.config.ts` (+ the run seed on a Remix) | — | 0 |
+| puddles, outages, stock, courses, the critic | state / `Arrival` fields, from the state's RNG | the machine | 0 |
+| layout | `KitchenState.layout` (new, optional) | host input `layout` (§15.2) | ~400 B once |
+| upgrades bought | `KitchenState.appliances` (R1's field, now per run) | host input `buy { u }` | tens of bytes |
+| menu | `KitchenState.menu` | host input `menu { add?, drop? }` | tens of bytes |
+| radio track | `KitchenState.radio` (new, optional) | `ia` on the radio cell; in planning also host input `radio { at }` | an `ia` |
+| planning → doors open → next day | `phase` | host inputs `open { roster }`, `next`, `retire` | tens of bytes |
+| quest progress | each client, from `ScoreState` tallies | derived | 0 |
+| customer cosmetics | derived from state (§16.7) | — | 0 |
+| chef hats in lobby/planning | presence `accessories` (exists) | wardrobe | exists |
+| chef's toque in service | a rule of the view | — | 0 |
+
+- **Phases.** `KitchenPhase` gains `'planning'` (walk, radio, emotes; no
+  customers, stations inert) and `'over'` (the run ended; terminal). A
+  one-day setup — the tutorial shift, and every setup R1's specs build —
+  has no `run`, goes `ended` exactly as today, and hashes identically,
+  because the new fields are absent and `moveKey` skips `undefined`.
+- **The host inputs** (`buy`, `layout`, `menu`, `radio`, `open`, `next`,
+  `retire`, and a presentational `paused`) join `KitchenHostInput` beside `park` and
+  `hostChanged`. They are host-only by construction — only the host frames
+  — and every client validates them in the reducer (an invalid layout or an
+  unaffordable buy is a no-op on every client alike). This is "host-authored
+  during planning and broadcast as one frame", with nothing new on the wire
+  but the input kinds; `kitchen-protocol-surface.spec.ts` pins them.
+- **Frames keep flowing through planning** at 20 Hz, so walking in planning
+  predicts and reconciles exactly as in service (§3.5), and a host leaving
+  mid-planning migrates exactly as mid-service.
+
+**The checkpoint** is a pure projection of the state at the start of
+planning (`checkpointOf(state)`, R10) and is what resume feeds back into
+`initKitchen({ …, resume })`, landing in `'planning'` with the same RNG:
+
+```ts
+/** shared/lib/kitchen/kitchen-run.ts (R10) */
+export interface RestaurantCheckpoint {
+    v: 1;
+    runId: string;                 // 'rn' + base36(seed) — the `run` every ck* payload carries
+    day: number;                   // the day to play next, 1–10
+    savedAt: number;               // epoch ms, ordering only (never enters the machine)
+    remix: boolean;
+    blueprintId: string;
+    palette: { tileset: string; variant: string };
+    layout: { rows: string[]; vessels: Record<string, 'pot' | 'pan'> };
+    menu: string[];
+    upgrades: string[];
+    till: number;
+    radio: { playlist: string[]; at: number };
+    assists: KitchenAssists;
+    rng: number;                   // the machine's RNG state at planning start
+    ledger: DayResult[];           // one per day played: takings, served, lost, stars, the modifier ids
+    cooks: { peer: string; name: string; species: string }[]; // who cooked the last day — for the Continue tab
+}
+```
+
+**RxDB.** It extends §7.3's `PmdRestaurantRecord`, which lives under
+`PmdTownRecords.restaurant` — `townRecords` is `z.unknown()` in the save
+contract precisely so a facility can grow without an api-time deploy, so
+there is **no `SAVE_SCHEMA_VERSION` bump**. And because R7 (which ships the
+record) has **not started**, these fields are part of **`v: 1` from the
+first day** — no `migrateRestaurantRecord` step at all:
+
+```ts
+export interface PmdRestaurantRecord {
+    v: 1;
+    xp: number;
+    dishes: string[];
+    blueprints: string[];
+    best: Record<string, { score: number; stars: number }>;   // per layout: best DAY
+    bestRun?: { days: number; takings: number; at: string };
+    paidServices: string[];               // pay-once keys, now `runId:day` (last 50)
+    dayKey?: string;
+    pokeToday?: number;                   // D5's budget — replaces `servicesToday`
+    tutorialDone?: boolean;
+    // the run (§13.4)
+    runs?: RestaurantCheckpoint[];        // newest first, at most 3
+    bank?: { runId: string; days: { day: number; share: number }[]; since: string }[];
+    runsCompleted?: number;
+    // rewards (§16.4)
+    quests?: { dayKey: string; progress: Record<string, number>; claimed: string[] };
+    milestones?: string[];
+    records?: string[];                   // earned radio tracks
+    cosmetics?: { owned: string[]; awning?: string; cloth?: string; sign?: string };
+}
+```
+
+§7.3's `appliances: string[]` is **dropped** (D4); if the owner picks D4 (b)
+it stays.
+
+### §16.7 Hats and cosmetics on every Pokémon
+
+**What exists.** `accessories.config.ts` ships three code-authored pieces
+(`straw-hat`, `ribbon-hat`, `gold-pendant`) as `AccessoryDefinition`s
+(`accessory-pose.ts:28`: `slot: 'hat' | 'neck'`, an `anchor` of
+head/body/hands, a `placement`, per-direction and per-frame rules, a `pivot`,
+`pixels`), baked once per game into the `pmd-accessories-v1` texture
+(`pokemon-accessory-rig.ts`). `PokemonAccessoryRig` follows a body's
+**rendered** frame every `postupdate`, reading the per-species anchor dots
+from the SpriteCollab `Offsets` data the sprite manager already loads with
+each animation (`getFrameOffsetData`), and **hides** the piece when an
+anchor is missing rather than leaving it floating. `PMDAnimationDriver.
+setAccessories(ids)` is the one call; the hub, districts, dungeon, plot and
+club all use it.
+
+**Chefs.** Every chef wears a **chef's toque during service**, automatically:
+the kitchen view calls `setAccessories([toque, ...ownNonHat])` at the
+countdown — the toque **takes the hat slot** (`selectAccessories` keeps one
+per slot) and the chef's own neck/face pieces stay. In the **lobby and
+planning** the chef shows whatever they wear in the wardrobe, and at
+`ended` the view restores it. A player who owns the **golden toque** wears
+it instead during service. The toque is **free** — and also in the
+wardrobe, because a Pokémon in a chef's hat around town is the best advert
+the café can have.
+
+**Customers are stage actors, and stage actors already have the rig.** R5's
+customers are `CutsceneStage` actors (§4.3) and `StageActor` holds a
+`PMDAnimationDriver` (`cutscene-stage.ts:43`), so `actor.driver.
+setAccessories(ids)` works on them unchanged: the rig follows their facing
+and every animation frame the machine drives them through. Two things to
+get right, both in R16's `cosmetics/` layer: `CUSTOMER_ANIMATIONS`
+(`Idle`, `Walk`, `Eat`) must be loaded with their `Offsets` (they are, with
+each animation), and the y-sorted room passes
+`BALANCE.accessoryDepthOffsetSorted` through `setAccessoryDepthOffset`, as
+the districts do. `Eat` bobs the head; the rig follows the dots, and a
+sheet without `Eat` falls back to `Idle` (§4.3), whose dots it then reads.
+
+**Who wears what — derived, not rolled.** A customer's look is a pure
+function of the machine state: `customerLooks(arrival, member, day)` hashes
+the arrival's tick, species and member index (`hashString`) and picks at
+most **one hat and one face-or-neck piece** from the day's pool, with a
+~35% chance each. It is **not** drawn from the state's RNG, on purpose: a
+draw would shift the stream every customer after it depends on, moving the
+schedule and the golden for a purely cosmetic change. Derived from state,
+it is identical on every client, costs nothing on the wire, and a snapshot
+carries it for free. The critic (§14, day 4) always wears the beret and the
+monocle.
+
+**The first set — code-authored pixels, like the three that exist:**
+
+| Id | Slot | Anchor | Size | Pivot | Palette | Rules | Look |
+|---|---|---|---|---|---|---|---|
+| `chef-toque` | hat | head | 11×9 | 5.5, 8 | `0 8 3` | `behind` on up-facings; ±6° roll on sides | the tall pleated white toque; a `3` crease run |
+| `golden-toque` | hat | head | 11×9 | 5.5, 8 | `0 2 B 3` | as `chef-toque` | the same shape in gold — the day-10 prize |
+| `top-hat` | hat | head | 11×9 | 5.5, 8 | `0 9 A 4` | `behind` up; no roll | black silk with a red band |
+| `party-hat` | hat | head | 7×9 | 3.5, 8 | `0 5 7 2 3` | no roll | striped cone with a pompom |
+| `critic-beret` | hat | head | 11×5 | 5.5, 4 | `0 4 5` | ±10° roll | a flat red beret with a stalk |
+| `daisy-pin` | hat | head | 5×5 | 2.5, 4 | `0 8 2 D` | offset (3, 0) right / (−3, 0) left; `hidden` up | one daisy tucked over an ear |
+| `monocle` | **face** | head | 5×6 | 2, 2 | `0 2 7` | offset (2, 1); **`hidden` on left/up-left/up/up-right** (it is on the right eye) | a gold ring with a chain |
+| `sunglasses` | **face** | head | 11×3 | 5.5, 1 | `0 9 6` | offset (0, 1); `hidden` on up-facings | round shades |
+| `bow-tie` | neck | body | 9×4 | 4.5, 0 | `0 4 5` | as `gold-pendant` | a red bow tie |
+
+The toque, to show the budget is real (three palette characters, one
+highlight run, as doc 42 §10.2's authoring notes ask):
+
+```ts
+pixels: [
+    '..0000000..',
+    '.088888880.',
+    '08883888880',
+    '08838883880',
+    '.088888880.',
+    '..0888880..',
+    '..0833380..',
+    '..0888880..',
+    '..0000000..',
+],
+```
+
+`face` pieces ride the **head** dot with a small offset, which is
+**approximate by design**: the dot is a head centre, not an eye, so a
+monocle sits "about right" on a Bidoof and a Chatot and a little high on a
+tall-headed species. R16 checks the six town regulars (§2.6's
+`townRegulars`) and the launch dungeons' spawn species in a probe and tunes
+the offset once, globally; a per-species eye table is out of scope.
+
+**Customer pools.** Every day: `top-hat`, `party-hat`, `daisy-pin`,
+`monocle`, `sunglasses`, `bow-tie`. The critic: `critic-beret` + `monocle`.
+Chefs never draw from it.
+
+**What the wardrobe is missing, and the call this doc makes.**
+
+1. **A `face` slot.** `AccessoryDefinition['slot']` becomes `'hat' | 'face'
+   | 'neck'`; `selectAccessories` already keeps one per slot, and
+   `parseAccessoryIds`'s wire cap is derived from the catalogue, so the wire
+   and presence widen themselves (doc 42 §10.2 step 4).
+2. **Ownership — settled here** (doc 42 §10.3 left it open). A definition
+   gains `unlock?: 'free' | 'earned'`, default `'free'`: the three existing
+   pieces and the chef's toque stay free, and everything the café gives as a
+   **reward** is `'earned'`. Doc 42's recommendation not to take a worn item
+   away is kept: nothing that is free today becomes earned.
+3. **An owned set.** Earned ids live in a new `PmdTownRecords.wardrobe`
+   key — `{ v: 1, owned: string[] }` — game-wide rather than inside the
+   restaurant record, because the next facility to give a hat should not
+   have to read the café's save. Same `z.unknown()` argument: no schema
+   bump.
+4. **The wardrobe filter.** `wardrobe-dialog` lists earned pieces the player
+   does not own as a locked silhouette with the milestone that earns it
+   ("Complete day 10 at Spinda's Café"), and `AppearanceService` refuses to
+   equip an unowned earned id. **Peers are never filtered**: a friend's
+   golden toque arrives by presence and is drawn, whatever you own.
+5. **Nine `story.wardrobe.<id>` keys** in en/es/ja and
+   `accessory-pose.spec.ts`'s length assertion (+9 — 3 → 12 today, or
+   13 → 22 if doc 42's ten land first), exactly as doc 42 §10.2 describes
+   for its own batch.
+
+### §16.8 Decisions for the owner (addendum)
+
+**D4 — Are upgrades per run, or kept forever?**
+
+- **(a) Per run, from the till; cosmetics persist and are the Poké sink —
+  recommended.** Every run's day 1 starts clean, so the ten-day ladder means
+  the same thing on a player's first run and their fiftieth, and a party
+  plays the run, not the host's savings. Poké buys café cosmetics (§16.4),
+  and café level still grows the shop's list. Amends §1.5 and R7.
+- (b) Kept forever, as §1.5 had it — the café visibly grows between runs,
+  but a veteran's day 3 is trivial and the difficulty ladder flattens for
+  exactly the players who have seen it.
+- (c) (a) plus a later Poké-bought "franchise card" that lets one appliance
+  start installed on day 1 — PlateUp's answer; a follow-up on top of (a),
+  not instead of it.
+
+**D5 — How a run pays.**
+
+- **(a) Bank each day, pay at the end with a survival multiplier —
+  recommended** (§16.4). The ending matters (×0.8 … ×1.2), losing still pays,
+  a dropped friend loses nothing, and D2's daily cap becomes a Poké budget
+  so a long run mints at the doc's rate.
+- (b) Pay every day at its end, as R7 was written, plus a flat completion
+  bonus — simplest; the run's ending barely matters.
+- (c) Pay only at the end, all or nothing — the most tension, and an hour
+  lost to a dropped connection.
+
+### §16.9 Testing, added to §8
+
+- **`kitchen-run.golden.spec.ts`** (R10): a scripted **three-day** solo run
+  with planning inputs (a buy, a layout move, a menu add, a radio turn) —
+  final hash, ledger and till pinned. The R1 golden keeps pinning a one-day
+  service.
+- **Checkpoint round trip** (R10): run to day 3's planning, `checkpointOf`,
+  JSON round trip, `initKitchen({ resume })`, step both 2 000 ticks →
+  identical hashes. This is "restart the day cannot reroll it".
+- **Each modifier at exact ticks** (R10): the outage freezes a pot on tick N
+  and releases it at N + 400; a puddle halves speed on its cell and not the
+  next; the rush inserts its groups inside the window; a sold-out order
+  re-orders; the critic's patience ignores `plate_warmer`/upgrades but not
+  the assist.
+- **`validateLayout`** (R10): every launch blueprint validates as authored
+  (the same cases `blueprint.spec.ts` checks), plus a table of breaking
+  moves, each with its reason.
+- **Strokes** (R13): same-direction repeats ignored; the rate cap queues and
+  never drops inside the buffer; the groove is judged on `g`, so two frame
+  orderings of the same strokes give the same progress; hold still chops at
+  R1's rate.
+- **Sync** (R6's `restaurant-sync.spec.ts`, extended by R10): a two-day run
+  under 20% loss with a host departure **during planning**; a radio turn and
+  a layout commit land on the same tick for all three clients.
+- **Looks** (R16): `customerLooks` is a pure function (two calls, one
+  answer), never touches `state.rng`, and the golden does not move when the
+  pools change.
+- **e2e** stays one spec (§8.4); it presses **Solo** instead of sitting.
+  Layout facts for the planning screen go into `ui-scale-probe.spec.ts`'s
+  existing probes, not a new file.
+
+---
+
+## §17 Ticket breakdown — the addendum (to file if approved)
+
+Same conventions as §11: paths under `apps/pmd-online/`, `touches` globs
+narrow and non-overlapping, sequential edits to a shared file named, each
+ticket adding only its own i18n subtree.
+
+**Where things stand:** R1 is **merged** (#322). R2 is **in progress** and is
+not amended — every new scene layer below is a subdirectory mounted by **one
+line** in R2's layer-slot list, added by the later ticket after R2 merges
+(the R8 precedent). R3–R9 are filed and **not started**, so their briefs are
+amended in place below.
+
+**Order:** R1 → R2 → (R3 ∥ R4 ∥ R5 ∥ R6 ∥ **R10**) → (R7 ∥ **R13** ∥
+**R12**) → (**R11** ∥ **R14** ∥ **R16**) → **R15** → R8 → R9. R10 needs only
+R1, so it can start today, beside R2.
+
+| Id | Title | Pri | Size | Depends on | Touches |
+|---|---|---|---|---|---|
+| **R10** | The run in the machine: days, modifiers, planning phase, checkpoint, layout validation, radio state, upgrades | P1 | L | R1 | `src/app/shared/lib/kitchen/**` (all of it, incl. the new host inputs in `kitchen-protocol.ts` / `kitchen-parse.ts`; once R10 merges, the five files R13 names pass to R13), `src/app/shared/config/restaurant/**` (incl. new `days.config*.ts`, the radio cell in the three blueprints), `src/app/shared/config/balance.config.ts` (the `restaurant:` block only) |
+| **R11** | Planning phase: ledger, tomorrow card, upgrades shop, layout editor, menu | P1 | L | R10, R3, R7 | `src/app/core/scenes/restaurant/planning/**`, `src/app/shared/components/overlays/restaurant/planning/**`, `src/app/core/services/restaurant/restaurant-planning*.ts` |
+| **R12** | Radio and the day's music | P2 | S | R10, R2 | `src/app/core/scenes/restaurant/radio/**`, `src/app/shared/config/music-registry.ts` (every restaurant row, **incl. the results sting — moved from R8**) |
+| **R13** | Hands-on cooking: strokes, the done window, wash, station prompts | P1 | M | R10 (sequential on its files), R4 | after R10 merges: `src/app/shared/lib/kitchen/kitchen-work*.ts` (new — the stroke/work step the machine calls), `src/app/shared/lib/kitchen/kitchen-protocol.ts`, `src/app/shared/lib/kitchen/kitchen-parse*.ts`, `src/app/shared/lib/kitchen/kitchen-protocol-surface.spec.ts`, `src/app/shared/lib/kitchen/kitchen-golden.spec.ts` (the re-pin); and `src/app/core/scenes/restaurant/input/work/**`, `src/app/core/scenes/restaurant/stations/prompts/**` (subdirectories R4 leaves empty) |
+| **R14** | Quests, milestones, rewards, café cosmetics, the run summary | P2 | M | R7, R10 | `src/app/shared/lib/economy/restaurant-quests*.ts`, `src/app/shared/lib/economy/restaurant-rewards*.ts`, `src/app/shared/config/restaurant-quests.config*.ts`, `src/app/shared/components/overlays/restaurant/summary/**`, `src/app/shared/components/overlays/restaurant/spinda-shop/**` |
+| **R15** | "Its own game": title card, day card + HUD badge, records board, pause, the world's modifier visuals | P2 | M | R11, R14, R7 | `src/app/shared/components/overlays/restaurant/title/**`, `…/restaurant/day-card/**`, `…/restaurant/records/**`, `…/restaurant/pause/**`, `src/app/core/scenes/restaurant/modifiers/**` (+ one mount line in R7's HUD template for the badge — sequential, R7 first) |
+| **R16** | Hats and cosmetics: toque, customer looks, reward hats, the face slot and ownership | P2 | M | R5, R7, R10 | `src/app/shared/config/accessories.config*.ts`, `src/app/shared/lib/dungeon/dungeon-player/accessory-pose*.ts`, `src/app/core/scenes/restaurant/cosmetics/**`, `src/app/shared/components/dialog/wardrobe-dialog/**`, `src/app/core/services/appearance/appearance.service*.ts`, `src/app/core/services/wardrobe/**`, `src/app/core/services/database/database.service.ts` (the `wardrobe` `PmdTownRecords` field only — sequential, after R7's `restaurant` field) |
+
+### R10 — The run in the machine
+
+`KitchenSetup.run?` / `resume?`; `KitchenState.run`, `layout`, `radio`,
+`puddles` as **optional** fields (absent in a one-day setup, so R1's golden
+hash does not move for them); phases `'planning'` and `'over'`; the day
+settle at `ended` (ledger row, till, the lost-day rule `3 + chefs` or 0★,
+§13.1); the host inputs `buy`, `layout`, `menu`, `radio { at }`,
+`open { roster }`, `next`, `retire`, `paused` (§16.6), validated in the reducer. `days.config.ts` with
+the ten `DayDef`s (§14) and every modifier **kind** implemented once, scaled
+by chefs; Remix as a seeded permutation of days 2–9. `kitchen-layout.ts`
+with `validateLayout` (§15.2), which `blueprint.spec.ts` then calls instead
+of its own checks; the grid cache keyed by layout hash. `kitchen-run.ts`
+with `RestaurantCheckpoint`, `checkpointOf`, and resume. The `radio` cell
+kind in all three blueprints, cycling `state.radio` on `ia` with a 1 s
+cooldown — this moves station indices, so **re-pin
+`kitchen-golden.spec.ts` in the same commit with the reason**. `BALANCE.
+restaurant`: `upgrades` replacing `appliances` (§15.1, `call_bell` replacing
+`pass_bell`), `run` (days, `lostToFailBase`/`PerChef`, `survivalMult`,
+`fullPayPokePerDay`, `checkpointsKept`), per-modifier numbers stay in
+`days.config.ts`. `ScoreState` tallies for quests (served by type, strokes,
+plates bussed, courses). Every spec in §16.9 marked R10. i18n:
+`story.restaurant.day.*`, `story.restaurant.layout.error.*`,
+`story.restaurant.upgrade.*`. Done when a spec plays a three-day run with a
+buy, a layout move and a resume from checkpoint, and two reducers agree at
+every hash point.
+
+### R11 — Planning phase
+
+The planning panel (§13.3) in screen space: `app-pmd-tab-strip` with Ledger /
+Tomorrow / Upgrades / Layout / Menu / Radio, host-driven, mirrored read-only
+for the others with a courtesy *Ready*. The layout editor (§15.2) with the
+home editor's interaction model — scene cursor over the real room, docked
+palette, one `dispatch(action)` for keyboard, pad and touch, invalid cells
+highlighted with the `validateLayout` reason, Done disabled until valid —
+committing one `layout` host input. The shop (café level gates the rows) and
+the menu tab. `RestaurantPlanningService` turns panel actions into host
+inputs. i18n: `story.restaurant.planning.*`. Done when a solo player can buy
+a second board, move it and a table, add a dish, and open the doors to a day
+that uses all three; and a two-client mock run shows the guest's room change
+on the tick the host commits.
+
+### R12 — Radio and the day's music
+
+`RESTAURANT_DAY_TRACKS` (§16.1 — listen, reorder or swap, keep ten distinct,
+none of the hub's beds), `RESTAURANT_LOBBY_BGM`, the results sting moved here
+from R8, and the record tracks. `radio/`: the radio's sprite from primitives
+(a box, a dial, two notes that bob — reduced motion: still), the playing
+track's title in a small crisp label when a chef is near, and the BGM switch
+on `state.radio` changes (crossfade 400 ms, the existing music volume).
+i18n: `story.restaurant.radio.*` (track titles keyed like any UI string).
+Done when two mock clients hear the same track after either turns the dial,
+and a late joiner's snapshot starts on it.
+
+### R13 — Hands-on cooking
+
+The `st { c, d, g }` intent: protocol, parse, surface spec; `kitchen-work.ts`
+with engagement, alternation, the rate cap and 2-deep queue, the groove in
+quarters, hold-to-chop at R1's rate as the assist, strokes per dish (§16.2);
+the explicit done windows (`potDoneWindowSeconds`, `panDoneWindowSeconds`,
+warn at 60%) and `plate_warmer` — **re-pin the golden with the reason**.
+Client: `input/work/` (↑↓ / W/S / d-pad / stick strokes while engaged, Work
+presses alternate, touch swipe *and* tap, hold/toggle/alternate assist) and
+`stations/prompts/` (every §16.3 glyph from the player's own bindings, the
+stove's three arcs, the board's notches). i18n: `story.restaurant.prompt.*`.
+Done when a spec proves each binding produces the right strokes, jitter
+cannot change progress, and a solo player chops, cooks through the window
+and washes by hand.
+
+### R14 — Quests, rewards, cosmetics, the run summary
+
+The daily quest pool and picker (UTC day key), progress from `ScoreState`
+tallies, claim at Spinda's board with `ItemGrantService` ids; milestones and
+their grants (§16.4's table — existing furniture ids only; accessories via
+R16's owned set, or queued until R16 lands); the survival-multiplier payout
+over R7's bank; the Poké budget; the café cosmetics shop (awning, cloth, sign)
+from Spinda. The run summary dialog (§16.5). i18n:
+`story.restaurant.quest.*`, `.summary.*`, `.reward.*`, `.cosmetic.*`. Done
+when a lost day-3 run and a completed run each pay exactly once across a
+reload, and a quest claims once per day key.
+
+### R15 — "Its own game"
+
+The title card, the day intro card, the HUD badge (one mount line in R7's
+HUD), the records board station, solo pause (Resume / Settings / Restart the
+day / Save & leave) and the wiring between them (§13.1's flow). `modifiers/`:
+the world-side of §14 — stove flicker, puddles and the mop station, the
+sold-out crate count, the Pelipper restock, the rush crowd at the door.
+i18n: `story.restaurant.title.*`, `.daycard.*`, `.pause.*`, `.records.*`.
+Done when a solo player can go title → ten days → summary without seeing a
+debug surface, with every step keyboard, pad and touch.
+
+### R16 — Hats and cosmetics
+
+The nine pieces (§16.7) in `accessories.config.ts`, the `face` slot, the
+`unlock` field; `accessory-pose.spec.ts`'s count +9. The `wardrobe` town-records
+key and a `WardrobeOwnershipService`; the wardrobe dialog's locked
+silhouettes; `AppearanceService` refusing unowned earned ids (peers never
+filtered). `cosmetics/`: the chef's toque at countdown and the restore at
+`ended`, `customerLooks` (pure, off the RNG) applied through each customer
+actor's driver, the sorted depth offset, the face-offset probe over the town
+regulars. i18n: `story.wardrobe.<id>` ×9. Done when every customer on a
+two-client run wears the same looks on both screens, the critic always wears
+the beret, and a day-10 completion puts the golden toque in the wardrobe.
+
+### Amended briefs (not started, so amended in place)
+
+- **Amends R3 (lobby).** Adds the **Solo** button (§12: one seat, no
+  ready-up, no veto, pause allowed), the **Continue** tab listing seated
+  chefs' checkpoints with the host's copy as default and the "host's wins"
+  rule (§13.4), and `start`'s `{ run: { resume?: RestaurantCheckpoint,
+  remix?: boolean } }`. Seat changes between days (§13.3) ride the same
+  table.
+- **Amends R4 (stations and input).** R4 draws stations and handles move and
+  interact; it **leaves `input/work/` and `stations/prompts/` empty** for
+  R13 and drops "hold vs toggle work" from its brief (R13 owns every work
+  input). It draws the `radio` cell as a plain station until R12 lands.
+- **Amends R5 (customers).** Renders orders **generically from state** so
+  the modifiers need no customer-layer code: a bubble that re-opens with a
+  changed dish (picky), a group that waves twice (courses), a "sold out"
+  re-order, the critic's badge on the ticket. Calls `cosmetics/index.ts`'s
+  `applyLooks(actor, group, member)` per member — an empty slot R16 fills.
+- **Amends R7 (HUD, results, payout, records).** The results dialog is a
+  **day** result (Continue → planning in a run; Leave checkpoints); the
+  record ships as §16.6's `v: 1` with every run and reward field; pay is
+  **banked per day** (`runId:day`) with the Poké budget replacing the
+  service count; the one-day payout for the tutorial and a solo day-1 loss.
+  **Appliances bought from Spinda are removed** (D4 a — R11's shop sells
+  per-run upgrades from the till, R14's Spinda shop sells cosmetics).
+- **Amends R8 (audio, a11y).** **No longer touches `music-registry.ts`**
+  (R12 owns every restaurant row, the sting included). Adds announcer lines
+  for the day's rule and its events (a cut coming, the rush, the critic's
+  arrival, a spill, sold out, restock) and the *alternate / hold / toggle*
+  chop assist row to the assists UI; reduced motion covers the knife,
+  puddles and the radio's notes.
+- **Amends R9 (probe, e2e).** The two-client probe plays a **two-day** run:
+  a planning phase with a layout commit and a radio turn between the days,
+  reporting hashes through it. The e2e spec presses **Solo**.
+- **R2 is in progress and is not amended.** R10–R16's scene layers
+  (`planning/`, `radio/`, `modifiers/`, `cosmetics/`) are each mounted by one
+  line in R2's layer-slot list, added by the ticket that owns the layer.
