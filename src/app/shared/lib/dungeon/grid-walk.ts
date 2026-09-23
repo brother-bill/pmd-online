@@ -71,6 +71,14 @@ import { DungeonConfig } from '../../config/dungeon.config';
 
 const TILE_PX = DungeonConfig.TILE.TILE_SIZE;
 
+/**
+ * Slack over a walk tween's own duration before its safety net fires. A
+ * tween that is killed mid-flight (a warp, a drift resync) never fires
+ * onComplete; every walk that awaits one caps the wait here so the worst
+ * case is a dropped animation frame, not an input freeze.
+ */
+export const MOVE_TWEEN_GRACE_MS = 120;
+
 /** Walk pace in px/sec, or the run pace while the run button is held. */
 export function gridWalkSpeedPxPerSec(running: boolean): number {
     return running

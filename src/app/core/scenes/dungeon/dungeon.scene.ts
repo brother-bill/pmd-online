@@ -1077,6 +1077,38 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The PMD swap from the DISPLACED side (doc 10 §4): a teammate walked
+     * through our tile and the host moved us into the one they vacated. That
+     * is one step, and it plays as one — `DungeonPlayer.displaceWalkTo`, the
+     * follower's own walk — where it used to go through `rollbackPlayerTo`
+     * and its warp flight, which is the teammates-"teleporting" of the
+     * 2026-09-22 owner report. The rollback stays what it is for a
+     * `moveRejected`, a race the host refused.
+     *
+     * Grid, sprite and camera still move together: the walk fixes the grid
+     * position on entry (the warpTo rule) and only the sprite travels. The
+     * teammate's mirror is still indexed on the tile we are walking INTO —
+     * their presence cannot move it while we hold their destination — so the
+     * step is a `claimStep`: the mirror yields and parks on our old tile,
+     * which is exactly where the swap put them.
+     *
+     * When the body cannot walk right now (mid-step, mid-swing, a warp in
+     * flight, too far to cover in one step) the old warp path runs.
+     */
+    private displacePlayerTo(at: GridPosition, message?: LogLine): void {
+        if (!this.playerAdapter || !this.entityGrid) return;
+        const from = { ...this.playerAdapter.position };
+        if (from.x === at.x && from.y === at.y) return;
+        if (!this.player?.displaceWalkTo(at.x, at.y)) {
+            this.rollbackPlayerTo(at, message);
+            return;
+        }
+        this.entityGrid.claimStep(this.playerAdapter, from, { ...at });
+        this.lastReportedPos = { ...at };
+        if (message) this.dungeonTurnStore.addMessage(message);
+    }
+
+    /**
      * A floor item on this tile has been claimed — by a teammate, or by us
      * and then refused. Either way it is spent for good, so take it off our
      * own floor and re-render, exactly as a local pickup does.
@@ -2753,9 +2785,10 @@ export class DungeonScene extends BaseScene {
                 this.rollbackPlayerTo({ ...at }, logLine('dungeon.log.party.lost-tile-race'));
             };
             // PMD teammate swap: a teammate walked through our tile — the
-            // host repositioned us into their vacated one (free move)
+            // host repositioned us into their vacated one (free move). A
+            // walk, not a warp: see displacePlayerTo.
             this.floorSync.onSwapped = at => {
-                this.rollbackPlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
+                this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
             };
             this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
             this.turnEngine.onPlayerActionCommitted = action =>

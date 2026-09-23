@@ -64,6 +64,8 @@ export class RemotePeerEntity implements DungeonEntity {
     /** Owner-reported mega forme ('' / undefined = base). Presence keeps the
      *  combat stats above in sync with it, so this is display/parity only. */
     megaForme?: string;
+    /** Owner mid-step right now (presence `mv`) — solid, not swappable. */
+    midStep = false;
 
     constructor(
         readonly peerId: string,
@@ -104,6 +106,8 @@ export interface PeerMirrorPresence {
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
     stg?: string;
+    /** 1 while the owner is mid-step (the ghost walk flag, reused here). */
+    mv?: number;
 }
 
 /**
@@ -171,6 +175,10 @@ export function applyPeerPresenceToMirror(
     if (peer.spa !== undefined && peer.spa > 0) mirror.stats.spAtk = peer.spa;
     if (peer.spd !== undefined && peer.spd > 0) mirror.stats.spDef = peer.spd;
     mirror.megaForme = peer.mega ? peer.mega : undefined;
+    // Mid-step makes the mirror solid for the leader's step (see the flag on
+    // DungeonEntity). Absent (an older peer build) reads as standing, which
+    // is the old swap-always behaviour, not a teammate nobody can pass.
+    mirror.midStep = peer.mv === 1;
 
     // Statuses/stages: the host's combat resolution reads these, so a
     // Screech'd teammate really does take more damage on every screen
