@@ -7,6 +7,7 @@ import {
     UI_DESIGN_HEIGHT,
     UI_DESIGN_WIDTH,
     UI_DIALOG_WIDTH_FRACTION,
+    UI_DIALOG_HEIGHT_FRACTION,
     UI_FONT_LINE_HEIGHT,
     UI_OVERSIZE_TRACKING,
     UI_REFLOW_WIDTH,
@@ -1187,7 +1188,11 @@ describe('UI magnification — the formulas behind the retired browser probes', 
             `max-width:\\s*calc\\(${UI_DIALOG_WIDTH_FRACTION * 100}dvw \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
         ).exec(frame);
         expect(width, 'frame :host max-width cap').not.toBeNull();
-        expect(frame).toMatch(/max-height:\s*calc\(92dvh \* var\(--ui-dialog-zoom-inv, [\d.]+\)\)/);
+        expect(frame).toMatch(
+            new RegExp(
+                `max-height:\\s*calc\\(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
+            ),
+        );
         // The pre-measurement fallback is the design size's own inverse.
         expect(Number(width![1])).toBeCloseTo(1 / UI_DESIGN_FONT_SCALE, 3);
 
