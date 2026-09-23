@@ -569,7 +569,7 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
             }
 
             .status {
-                margin: 2px 0 6px;
+                margin: 2px 0 4px;
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -631,16 +631,41 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                 .hint {
                     display: none;
                 }
+
+                /* The legend is a .hint too, but its own display: flex below
+                   is the same specificity and LATER in the sheet, so it won
+                   and the legend stayed up on a phone — measured, 31px and
+                   the list's second row. Two classes beat one. */
+                .footer .legend {
+                    display: none;
+                }
             }
 
             /* The strip's own custom property: its default 12px label is
                sized for a dialog, and this header is capped and shares its
                budget with the title and the room line. The same size the
-               hand-rolled tabs it replaced had. */
+               hand-rolled tabs it replaced had.
+
+               Its target size is stated the way menu-overlay.component.scss
+               states the game menu's, and for the same reason: this is
+               DESIGN space, where a box renders at its design height times
+               --ui-scale, so 24 CSS px (2.5.8) is 24 divided by that scale —
+               24.5, because the division snaps to a layout unit and an exact
+               24 lands a third of a device pixel under on a 390px phone. The
+               strip's default (24 x the font scale) is 72 design px here,
+               and on a desktop that cost the palette a whole row. The old
+               hand-rolled tabs were the other failure: 10 CSS px tall on a
+               portrait phone.
+
+               No margin under it, and 2px less over it: on that phone the
+               list is a couple of px from its second row either way
+               (scripts/probe-home-editor.cjs reports the parts). The tab
+               borders already separate the strip from the list. */
             .tabs {
                 display: block;
-                margin-bottom: 6px;
+                margin-bottom: 0;
                 --pmd-tab-font-size: calc(9px * var(--ui-font-scale, 1));
+                --pmd-tab-min-height: calc(24.5px / var(--ui-scale, 1));
             }
 
             /* The list's box, and it has to be DEFINITE: pageSize="auto"
@@ -897,7 +922,7 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
             .legend {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 2px 10px;
+                gap: 0 10px;
                 margin: 0;
                 padding: 0;
                 list-style: none;
@@ -907,11 +932,13 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
                 white-space: nowrap;
             }
 
+            /* The key cap is a SHADOW on an inline box, not a border on an
+               inline-block: a border grows every line the legend wraps to,
+               and 6px of that was the palette's sixth row on a desktop. */
             .glyph {
-                display: inline-block;
                 padding: 0 3px;
-                border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: 3px;
+                box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
                 color: #fff;
             }
 

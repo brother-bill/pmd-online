@@ -424,6 +424,11 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 - **Panes are tabs of the shared strip** (`PmdTabStripComponent`,
   `owner="overlay"`), so LB/RB and `Q`/`E` switch them exactly as they switch
   tabs in every dialog, with the same device-following cue beside them.
+- **A held button is one command.** `LibGamepadService` auto-repeats every
+  held action after 250ms, and a key repeats; once A carried the player to
+  the room, a long press took a piece and then placed it. Only the four
+  directions repeat in the editor (hold to walk the cursor); every verb fires
+  once per press.
 - **Keyboard** (defaults): arrows move the cursor, `R` rotates, Enter takes /
   places / picks up, `Q`/`E` switch panes, `H` walks the rooms, Backspace
   undoes, Esc backs out. `F` opens and closes the editor from inside the

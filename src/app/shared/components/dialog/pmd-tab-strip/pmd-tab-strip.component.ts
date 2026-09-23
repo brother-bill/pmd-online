@@ -227,11 +227,13 @@ const FOCUSABLE_SELECTOR = [
             }
 
             /*
-             * Two custom properties rather than two inputs, and rather than
-             * a consumer reaching in: they are the only things an adopter has
+             * Custom properties rather than inputs, and rather than a
+             * consumer reaching in: they are the only things an adopter has
              * needed to vary (the Wares counter's eleven shelves must NOT
              * shrink below their labels, because shrinking is what stops a
-             * wrap from happening, and they are set a point smaller to fit).
+             * wrap from happening, and they are set a point smaller to fit;
+             * the home editor, in DESIGN space, states its target size the
+             * way the game menu does — see --pmd-tab-min-height below).
              * Custom properties inherit THROUGH emulated encapsulation, so
              * this keeps the one ::ng-deep out of the codebase.
              */
@@ -239,8 +241,11 @@ const FOCUSABLE_SELECTOR = [
                 flex: var(--pmd-tab-flex, 1 1 auto);
                 /* 24 CSS px is WCAG 2.2 AA's minimum target (2.5.8). The font
                    scale compensates a design-space transform; a CDK pane's
-                   zoom only ever enlarges it. */
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                   zoom only ever enlarges it. An adopter in design space can
+                   state the exact target instead (the home editor does), since
+                   the font scale is a fixed 3 there and over-provisions it by
+                   the whole magnification. */
+                min-height: var(--pmd-tab-min-height, calc(24px * var(--ui-font-scale, 1)));
                 box-sizing: border-box;
                 /* 5px, not less: the frame paints its focus ring 5px in from
                    the border edge, so anything tighter puts the ring on the
