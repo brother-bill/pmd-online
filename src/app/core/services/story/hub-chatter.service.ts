@@ -106,8 +106,8 @@ export class HubChatterService {
             this.dayKey = utcDayKey(now);
             this.params = {
                 team: profile.teamName ?? '',
-                player: cast?.hero.name ?? '',
-                partner: cast?.partner.name ?? '',
+                player: cast?.current.hero.name ?? '',
+                partner: cast?.current.partner.name ?? '',
             };
             this.snapshot = {
                 rankTier: rankForRp(profile.rankPoints ?? 0).tier,

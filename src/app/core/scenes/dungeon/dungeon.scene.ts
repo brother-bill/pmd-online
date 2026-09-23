@@ -137,7 +137,12 @@ import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
 import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
-import { playBossIntro, playBossOutro, BIDOOF_SAVINGS_CHOICE_ID } from './boss-cutscene';
+import {
+    playBossIntro,
+    playBossOutro,
+    bossCutsceneCast,
+    BIDOOF_SAVINGS_CHOICE_ID,
+} from './boss-cutscene';
 import type { BossCutsceneContext, CutsceneActor } from './boss-cutscene';
 import { playLugiaIntro, playLugiaOutro } from './lugia-cutscene';
 import type { LugiaCutsceneContext } from './lugia-cutscene';
@@ -7890,14 +7895,13 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Keyed say-pipeline for dungeon cutscenes. Boss templates only need
-     * the hero speaker, so a save without a recorded Partner degrades to
-     * the leader standing in for both cast slots (doc 13 §13 rule 4:
-     * template dialog is party-agnostic anyway).
+     * Keyed say-pipeline for dungeon cutscenes, cast by `bossCutsceneCast`
+     * from the party in this run — a swapped leader is who the boss cutscene
+     * shows. Read from this client's own save, so in a shared boss room each
+     * client casts its own leader.
      */
     private async buildDungeonStoryScript(): Promise<StoryScript> {
         const cast = await this.storyState.cast();
-        if (cast) return new StoryScript(this.trans, cast);
         const dexNo = this.leaderEntry?.dexNo ?? (parseInt(this.currentPokemonId, 10) || 1);
         const stand = {
             rosterId: this.leaderEntry?.id ?? 'leader',
@@ -7905,7 +7909,7 @@ export class DungeonScene extends BaseScene {
             dexNo,
             name: this.leaderEntry?.species ?? 'You',
         };
-        return new StoryScript(this.trans, { hero: stand, partner: stand });
+        return new StoryScript(this.trans, bossCutsceneCast(cast, stand));
     }
 
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───

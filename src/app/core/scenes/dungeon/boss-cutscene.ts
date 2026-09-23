@@ -8,7 +8,11 @@ import type {
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { StoryScript } from '../../../shared/lib/story/story-script';
+import type {
+    StoryScript,
+    StoryScriptCast,
+    StorySpeakerInfo,
+} from '../../../shared/lib/story/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 
 /** A cutscene-only NPC sprite (no turn-system entity behind it). */
@@ -49,6 +53,20 @@ export interface BossCutsceneContext {
     /** Grid geometry of the boss arena. */
     walkInTarget: GridPosition;
     bossTile: GridPosition;
+}
+
+/**
+ * Who a dungeon cutscene casts: the party in THIS run (`StoryCast.current`
+ * — leader as the hero, slot 1 as the Partner), never the recorded quiz
+ * pair, so the portrait that speaks is the body `playerDexNo` walks in.
+ * Pre-cast saves (no recorded Partner) degrade to the leader standing in
+ * for both slots — boss templates only read the hero (doc 13 §13 rule 4).
+ */
+export function bossCutsceneCast(
+    cast: { current: StoryScriptCast } | null,
+    leader: StorySpeakerInfo,
+): StoryScriptCast {
+    return cast?.current ?? { hero: leader, partner: leader };
 }
 
 /** The Act-1 ripple choice recorded in the Tiny Woods outro (doc 13 §8). */
