@@ -153,6 +153,18 @@ test.describe('Kecleon Wares on the west road, after doc 31 D1', () => {
         // dungeon is cleared, so SOME shelf has something every day.
         expect(shelvesWithStock.length, 'every shelf was empty today').toBeGreaterThan(0);
 
+        // The swatch shelf is gated on clears and nothing else (doc 22 §5.3),
+        // and it has to follow a clear that lands while the counter is OPEN
+        // (owner 2026-09-23: cleared dungeons, no swatches). A fresh save
+        // says why it is empty — not "come back tomorrow", which a refresh
+        // could never make true.
+        const wallpaper = SHELVES.indexOf('Wallpaper');
+        await tabs.nth(wallpaper).click();
+        await expect(dialog.locator('.cell.empty')).toContainText('Clear a dungeon');
+        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
+        await expect(dialog.locator('.grid [role="gridcell"] button.icon').first()).toBeVisible();
+        await expect(dialog.locator('.cell.empty')).toHaveCount(0);
+
         // Buy the first cell of the first stocked shelf, for real. A cell is
         // ONE control that opens the ware's action menu (doc 29 §6c), so the
         // purchase is two presses now, and the NAME is on the cell's label
