@@ -4164,8 +4164,29 @@
                     "empty": "Write something first.",
                     "tooLong": "That comment is too long.",
                     "failed": "That didn't work. Try again in a moment.",
-                    "offline": "That didn't reach the server, so nothing was posted."
+                    "offline": "That didn't reach the server, so nothing was posted.",
+                    "patchNotFound": "That patch could not be found. Choose another one, or All patches."
+                },
+                "emptyPatch": "No comments were posted during this patch.",
+                "postedElsewhere": "Comment posted. It is listed under the latest patch.",
+                "versionLabel": "Game version",
+                "filter": {
+                    "label": "Patch",
+                    "all": "All patches"
                 }
+            },
+            "discussion": {
+                "title": "Comments and patch notes"
+            },
+            "patchNotes": {
+                "title": "Patch notes",
+                "intro": "What changed in each release of the game, newest first.",
+                "loading": "Loading patch notes…",
+                "empty": "No patch notes have been published yet.",
+                "unreachable": "Patch notes could not be loaded just now.",
+                "retry": "Try again",
+                "loadMore": "Load older patch notes",
+                "opensInNewTab": "(opens in a new tab)"
             }
         }
     },

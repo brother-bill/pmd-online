@@ -2330,7 +2330,7 @@ export const REGISTRY = {
 /**
  * Wiki comments client behaviour (owner, 2026-09-21; api-time #73).
  *
- * One number, and everything else is deliberately absent. The page size, the
+ * Two numbers, and everything else is deliberately absent. The page size, the
  * 2,000-character body, the 100-comment lifetime cap and the refusal codes all
  * live in `WIKI_COMMENT_LIMITS` / `WIKI_COMMENT_ERRORS` in
  * @singularity/pmd-contracts, because the server enforces those and a second
@@ -2345,6 +2345,16 @@ export const WIKI_COMMENTS = {
      * comment they wrote is worth waiting a little longer to deliver.
      */
     requestTimeoutMs: 8_000,
+
+    /**
+     * Pages of patch notes the Comments tab's "Patch" filter walks to list
+     * the releases, at the contract's `PATCH_NOTE_LIMITS.pageMax` (20) a page.
+     * Five pages is a hundred releases — two years of the release train at its
+     * busiest — and the bound exists so a server that keeps answering
+     * `hasMore` cannot keep the page fetching. A release past it is still
+     * reachable: "All" shows its comments, and the Patch notes tab pages on.
+     */
+    releaseFilterMaxPages: 5,
 } as const;
 
 /**
