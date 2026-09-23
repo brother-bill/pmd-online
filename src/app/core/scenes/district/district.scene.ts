@@ -39,6 +39,7 @@ import { releaseCollider } from './collider-swap';
 import { bindPromptUpdates } from './prompt-lifetime';
 import {
     aboveTextureKey,
+    arrivalPoint,
     belowTextureKey,
     districtCacheKey,
     mountDistrictMap,
@@ -586,6 +587,25 @@ export abstract class DistrictScene extends BaseScene {
         this.attachPlayerCollider();
         this.attachExitOverlaps();
         if (this.player?.sprite) this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+    }
+
+    /**
+     * Back on the spawn a first arrival stands on, facing the way it faces
+     * (`BaseScene.returnToDebugHub`, for a shared e2e page).
+     *
+     * `Body.reset` rather than a sprite move: it also drops the velocity, and
+     * the body's own `preUpdate` re-derives the feet box from the sprite next
+     * frame (`walker-body.ts`). The camera is put there too, because a fresh
+     * arrival's is.
+     */
+    protected override standOnDebugSpawn(): void {
+        const sprite = this.player?.sprite;
+        const body = sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (!body || !this.map) return;
+        const { spawn, facing } = arrivalPoint(this.descriptor, this.map);
+        body.reset(spawn.x, spawn.y);
+        this.player.face(facing);
+        this.cameras.main.centerOn(spawn.x, spawn.y);
     }
 
     /**

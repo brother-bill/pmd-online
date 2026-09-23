@@ -1,11 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import {
-    requirePlayerPos,
-    waitForPlayerControl,
-    walkTo,
-    walkerRested,
-} from '../helpers/walk';
+import { leanInto, waitForPlayerControl } from '../helpers/walk';
+import { enterStallAlcove } from '../helpers/stall-alcove';
 
 /**
  * A LARGE Pokémon can walk up to Kecleon (fleet/job-1029).
@@ -30,7 +26,7 @@ import {
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite. Modelled on `kecleon-brothers.spec.ts`,
  * whose header explains why the last leg leans on a WALL rather than aiming
- * at a point.
+ * at a point — and so does the way in (`helpers/stall-alcove.ts`).
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -38,9 +34,6 @@ import {
 
 /** Walk-up interaction radius — `BALANCE.walkUpPromptRadiusPx`. */
 const STATION_RADIUS = 56;
-
-/** The alcove in front of the north-west stall (`hub-obstacles.json`). */
-const ALCOVE = { x: 293, y: 272 };
 
 /**
  * The frame this test needs to be looking at to mean anything.
@@ -51,8 +44,6 @@ const ALCOVE = { x: 293, y: 272 };
  * fails here rather than passing for the wrong reason.
  */
 const BIG_FRAME_PX = 64;
-
-
 
 function hubStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
@@ -72,43 +63,8 @@ function walkerBody(page: Page): Promise<{
     return page.evaluate(() => (window as any).__pmdTestApi.walkerBody());
 }
 
-/** Lean on a wall until the walker stops moving — see `kecleon-brothers`. */
-const MIN_BURSTS = 4;
-const MAX_BURSTS = 12;
-
-async function leanInto(page: Page, key: string, label: string): Promise<{ x: number; y: number }> {
-    const from = await requirePlayerPos(page, label);
-    const trail: string[] = [];
-    let at = from;
-    for (let burst = 0; burst < MAX_BURSTS; burst++) {
-        await page.keyboard.down(key);
-        try {
-            // The hold is a COMMAND — 220ms of walking — not a wait on state.
-            await page.waitForTimeout(220);
-        } finally {
-            await page.keyboard.up(key);
-        }
-        // Read the walker at REST rather than 80ms after the key went up:
-        // the pause was a guess at the body's stopping distance, and in slow
-        // motion it reads a walker that is still moving (`walkerRested`).
-        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
-        trail.push(`(${next.x},${next.y})`);
-        const moved = Math.hypot(next.x - at.x, next.y - at.y);
-        at = next;
-        if (burst + 1 >= MIN_BURSTS && moved < 1) return at;
-    }
-    if (Math.hypot(at.x - from.x, at.y - from.y) < 1) {
-        throw new Error(
-            `${label}: holding ${key} moved the walker nowhere at all — ` +
-                `trail ${trail.join(' → ')}`,
-        );
-    }
-    return at;
-}
-
 test.describe('a large leader in the square (fleet/job-1029)', () => {
     test('Articuno walks up to Kecleon and his body stays under his feet', async ({ game }) => {
-        test.setTimeout(150_000);
         const { page } = game;
         await game.skipWithoutAssets();
 
@@ -156,7 +112,7 @@ test.describe('a large leader in the square (fleet/job-1029)', () => {
         const shop = stations.find(s => s.key === 'shop');
         expect(shop, 'the square has no shop station').toBeDefined();
 
-        await walkTo(page, ALCOVE, 'the Kecleon stall alcove', 24);
+        await enterStallAlcove(page);
         const west = await leanInto(page, 'ArrowLeft', 'the stall alcove west wall');
         expect(
             Math.hypot(west.x - shop!.x, west.y - shop!.y),
