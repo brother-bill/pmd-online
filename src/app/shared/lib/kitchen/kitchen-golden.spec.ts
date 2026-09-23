@@ -1,0 +1,109 @@
+import { KitchenBot } from './kitchen-bot';
+import type { KitchenState } from './kitchen-machine';
+import { gridOf, initKitchen, kitchenHash, stepKitchen } from './kitchen-machine';
+import type { TickInput } from './kitchen-protocol';
+
+/**
+ * The café's golden (doc 45 §8.1) — the sibling of `combat-replay.golden.spec.ts`.
+ *
+ * A scripted four-chef Diner service, start to finish: the seed, the menu
+ * (with today's special), the palette dungeon's species and `KitchenBot`
+ * playing every chef through the same `mv`/`ia`/`wk` a player presses. The
+ * final hash and score are PINNED. Any refactor of the machine, the grid,
+ * the recipes or the bot must keep them identical; a deliberate rules or
+ * tuning change updates them here, in the same commit, with the reason.
+ *
+ * The hashes every 1 000 ticks are there so a divergence says WHEN it
+ * started, not just that it did.
+ */
+
+const SETUP = {
+    seed: 45_2026_0923,
+    blueprintId: 'diner',
+    menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+    chefs: [
+        { peer: 'aaa', species: 'Pikachu' },
+        { peer: 'bbb', species: 'Chikorita' },
+        { peer: 'ccc', species: 'Totodile' },
+        { peer: 'ddd', species: 'Cyndaquil' },
+    ],
+    special: 'oran_stew',
+    species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+};
+
+const GOLDEN = {
+    tick: 4860,
+    hash: 4031222105,
+    score: {
+        takings: 465,
+        tips: 51,
+        combo: 10,
+        bestCombo: 13,
+        served: 7,
+        lost: 6,
+        burnt: 0,
+        perDish: { oran_stew: 5, apple_slices: 2 },
+        stars: 1,
+    },
+    hashes: { 1000: 1332223633, 2000: 3454715527, 3000: 1497325692, 4000: 207440694 },
+};
+
+interface Played {
+    final: KitchenState;
+    frames: TickInput[][];
+    hashes: Record<number, number>;
+    washed: number;
+    bussed: number;
+}
+
+function play(): Played {
+    let s = initKitchen(SETUP);
+    const grid = gridOf(s);
+    const sinks = grid.stations.map((st, i) => (st.kind === 'sink' ? i : -1)).filter(i => i >= 0);
+    const bot = new KitchenBot();
+    const frames: TickInput[][] = [];
+    const hashes: Record<number, number> = {};
+    let washed = 0;
+    let bussed = 0;
+    while (s.phase !== 'ended') {
+        const frame = bot.plan(s);
+        frames.push(frame);
+        const next = stepKitchen(s, frame);
+        for (const i of sinks) washed += Math.max(0, s.cells[i].count - next.cells[i].count);
+        for (const t of grid.tables) bussed += Math.max(0, s.cells[t].count - next.cells[t].count);
+        s = next;
+        if (s.tick % 1000 === 0) hashes[s.tick] = kitchenHash(s);
+    }
+    return { final: s, frames, hashes, washed, bussed };
+}
+
+describe('kitchen golden — a scripted four-chef Diner service (doc 45 §8.1)', () => {
+    const played = play();
+
+    it('plays the whole service to the doors closing', () => {
+        expect(played.final.phase).toBe('ended');
+        expect(played.final.tick).toBe(GOLDEN.tick);
+    });
+
+    it('exercises the loop the design is about: serve, lose, bus and wash', () => {
+        expect(played.final.score.served).toBeGreaterThan(0);
+        expect(played.final.score.lost).toBeGreaterThan(0);
+        expect(played.bussed).toBeGreaterThan(0);
+        expect(played.washed).toBeGreaterThan(0);
+        expect(played.final.score.perDish['oran_stew']).toBeGreaterThan(0);
+    });
+
+    it('lands on the pinned score', () => {
+        expect(played.final.score).toEqual(GOLDEN.score);
+    });
+
+    it('lands on the pinned hash, and passes through the pinned checkpoints', () => {
+        expect(played.hashes).toEqual(GOLDEN.hashes);
+        expect(kitchenHash(played.final)).toBe(GOLDEN.hash);
+    });
+
+    it('replays from its recorded frames alone — the frames ARE the game', () => {
+        const replayed = played.frames.reduce((s, frame) => stepKitchen(s, frame), initKitchen(SETUP));
+        expect(kitchenHash(replayed)).toBe(GOLDEN.hash);
+    });
+});

@@ -4244,6 +4244,26 @@
                 "loadMore": "Load older patch notes",
                 "opensInNewTab": "(opens in a new tab)"
             }
+        },
+        "restaurant": {
+            "dish": {
+                "apple_slices": "Apple Slices",
+                "oran_stew": "Oran Stew",
+                "sitrus_sizzle": "Sitrus Sizzle",
+                "dream_juice": "Dream Juice",
+                "gummi_salad": "Gummi Salad",
+                "cheri_chili": "Cheri Chili",
+                "blaze_fritter": "Blaze Fritter",
+                "aspear_sorbet": "Aspear Sorbet",
+                "leppa_smoothie": "Leppa Smoothie",
+                "lum_soup": "Lum Cure-All Soup",
+                "wonder_parfait": "Wonder Parfait"
+            },
+            "blueprint": {
+                "diner": "Diner",
+                "split": "Split Kitchen",
+                "terrace": "Terrace"
+            }
         }
     },
     "species": {
