@@ -3359,6 +3359,26 @@
                 "loadMore": "以前のパッチノートを読み込む",
                 "opensInNewTab": "（新しいタブで開きます）"
             }
+        },
+        "restaurant": {
+            "dish": {
+                "apple_slices": "リンゴのスライス",
+                "oran_stew": "オレンシチュー",
+                "sitrus_sizzle": "オボンのソテー",
+                "dream_juice": "ゆめのジュース",
+                "gummi_salad": "グミサラダ",
+                "cheri_chili": "クラボのチリ",
+                "blaze_fritter": "ほのおのフリッター",
+                "aspear_sorbet": "ナナシのシャーベット",
+                "leppa_smoothie": "ヒメリのスムージー",
+                "lum_soup": "ラムのまんのうスープ",
+                "wonder_parfait": "ふしぎなパフェ"
+            },
+            "blueprint": {
+                "diner": "ダイナー",
+                "split": "スプリットキッチン",
+                "terrace": "テラス"
+            }
         }
     },
     "species": {

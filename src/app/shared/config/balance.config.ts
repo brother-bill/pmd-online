@@ -2310,6 +2310,192 @@ export const BALANCE = {
         /** Max refreshes allowed per shop kind per day. */
         maxRefreshesPerDay: 5,
     },
+    // ─── Spinda's Café (doc 45 §2.8) ───
+    /**
+     * Every restaurant number, created whole by R1 so the later tickets read
+     * it rather than race to add to it. Times are SECONDS here and are turned
+     * into ticks once, by `initKitchen` — the machine's state never holds a
+     * second, and never a float (doc 45 §3.1).
+     */
+    restaurant: {
+        // ── the clock (§3.2) ──
+        /** Machine ticks per second. 50 ms a tick. */
+        tickHz: 20,
+        /** Catch-up ticks one runner frame may step before it drops time. */
+        maxCatchUpTicks: 4,
+        /** Chef seats at the lobby table (Overcooked's number, §1.2). */
+        maxChefs: 4,
+        /** The 3-2-1 before the lights come up. */
+        countdownSeconds: 3,
+        /** A service when the blueprint does not say (§1.3). */
+        serviceSeconds: 240,
+        /** The per-layout bounds on `service.seconds` (§1.3: 3:00–5:00). */
+        serviceSecondsMin: 180,
+        serviceSecondsMax: 300,
+        /** No new arrivals once this much of the service is left. */
+        lastOrdersSeconds: 30,
+
+        // ── the room (§2.1, §3.1) ──
+        /** Sub-pixel units per cell: 16 px × 16. Positions are integers in these. */
+        cellUnits: 256,
+        /** Chef speed, units a tick: straight, and PER AXIS on a diagonal (≈ 4 cells/s). */
+        chefSpeedStraight: 51,
+        chefSpeedDiagonal: 36,
+        /**
+         * Half the chef's collision box, units. 64 (an 8 px body in a 16 px
+         * cell) lets a body up to 64 off-centre still fit a one-cell gap, which
+         * is more than one tick of travel — so a walker never snags a doorway
+         * it is visibly lined up with.
+         */
+        chefHalfBody: 64,
+        /** Customer walking speed, units a tick (≈ 2.5 cells/s). */
+        customerSpeed: 32,
+        /** Chebyshev reach of an interact, in cells (§3.3). */
+        reachCells: 1,
+
+        // ── customers (§2.6) ──
+        /**
+         * Arrival curve: groups per minute at each point of the service,
+         * linear between points, held after the last. Slow first minute (one
+         * every ~40 s), a rush in minute three (one every ~12 s).
+         */
+        arrivalCurve: [
+            { atSeconds: 0, groupsPerMinute: 1.5 },
+            { atSeconds: 60, groupsPerMinute: 2.5 },
+            { atSeconds: 120, groupsPerMinute: 5 },
+            { atSeconds: 180, groupsPerMinute: 4 },
+        ],
+        /** Curve scale = base + perChef × chefs (1 chef 0.7×, 4 chefs 1.15×). */
+        arrivalChefBase: 0.55,
+        arrivalChefPer: 0.15,
+        /** Each gap between groups is jittered by ± this fraction. */
+        arrivalJitter: 0.25,
+        /** The first group walks in this long after the lights come up. */
+        firstArrivalSeconds: 4,
+        /** Chance a group is a pair rather than one Pokémon (groups are 1–2 in v1). */
+        pairChance: 0.35,
+        /** Distinct customer species in one service — bounds the sprite load (§4.3). */
+        maxSpeciesPerService: 6,
+        /** Town regulars mixed into the palette dungeon's spawn table. */
+        townRegulars: ['Bidoof', 'Chatot', 'Marill', 'Azurill', 'Sunflora', 'Loudred'],
+        /** Order weight of the daily special against 1 for every other menu dish. */
+        specialOrderWeight: 2,
+        /** Patience, seconds, before assists. */
+        patience: {
+            queue: 30,
+            order: 20,
+            food: 60,
+            /** Added to `food` per dish tier (the highest tier the group ordered). */
+            foodPerTier: 15,
+        },
+        /** How long a served group eats before it pays up and leaves. */
+        eatSeconds: 10,
+        /** Patience stage boundaries as fractions left: content ≥ 0.5 > impatient ≥ 0.2 > cross. */
+        patienceStages: [0.5, 0.2],
+
+        // ── stations (§2.2) ──
+        chopSeconds: 1.5,
+        /** Gummis are soft. */
+        chopSecondsGummi: 1.0,
+        /** Per-ingredient overrides, by item id. */
+        chopSecondsByItem: { big_apple: 2.5 } as Record<string, number>,
+        boilSeconds: 12,
+        /** Added to a pot's boil per ingredient past the first. */
+        boilPerExtraSeconds: 2,
+        frySeconds: 6,
+        pressSeconds: 5,
+        /** Pot: warning at done + 4 s, burnt at done + 8 s. */
+        potWarnSeconds: 4,
+        potBurnSeconds: 8,
+        /** Pan: warning at done + 3 s, burnt at done + 5 s. */
+        panWarnSeconds: 3,
+        panBurnSeconds: 5,
+        /**
+         * A pot or pan always cooks at least this long after its LAST
+         * ingredient goes in: adding to a finished pot winds it back rather
+         * than being refused, so a slow fetch costs time, never the dish.
+         */
+        cookAfterAddSeconds: 2,
+        /** Ingredients a pot, a pan or the juice press holds. */
+        vesselCapacity: 3,
+        washSecondsPerPlate: 2,
+        /** Clean plates a layout starts with. */
+        startPlates: 4,
+        /** Dirty plates one chef can carry in a stack. */
+        dirtyStackMax: 4,
+
+        // ── pay and score (§7.2, D2) ──
+        /** Tip = basePay × tipFraction × patience left (0–1). */
+        tipFraction: 0.5,
+        /** Combo multiplier in TENTHS: ×1.0 → ×1.5 in steps of 0.1. */
+        comboStartTenths: 10,
+        comboStepTenths: 1,
+        comboMaxTenths: 15,
+        /** The daily special pays this much more. */
+        specialPayMult: 1.5,
+        /** Party bonus by chef count (index = chefs − 1): ÷ chefs × this (D2). */
+        partyBonus: [1.0, 1.2, 1.35, 1.45],
+        /** Full pay for the first N paid services a LOCAL day, then `softCapPayMult`. */
+        fullPayServicesPerDay: 5,
+        softCapPayMult: 0.5,
+        /** Star thresholds × (base + perChef × chefs / 4) for team size. */
+        starTeamBase: 0.7,
+        starTeamPer: 0.3,
+        /** Service ids kept in the pay-once ledger (§7.3). */
+        paidServicesKept: 50,
+        /** A 3★ service grants one of these (§7.1). */
+        starGrantPool: ['big_apple', 'sitrus_berry', 'dream_juice', 'wonder_gummi'],
+
+        // ── progression (§1.5) ──
+        /** All-time stars needed for each café level (index = level). */
+        levelStars: [0, 3, 8, 15, 25, 40, 60],
+        /** Appliances bought from Spinda between services — kept forever, the Poké sink. */
+        appliances: {
+            second_stove: { price: 3000 },
+            second_board: { price: 2000 },
+            /** Chop time × this. */
+            kecleon_knife: { price: 4000, chopMult: 0.7 },
+            /** Extra clean plates. */
+            plate_rack_plus: { price: 1000, extraPlates: 2 },
+            /** Washes one plate per `washSeconds` at every sink, on her own. */
+            chansey_sink: { price: 8000, washSeconds: 6 },
+            /** Customer patience × this. */
+            pass_bell: { price: 2500, patienceMult: 1.1 },
+        },
+
+        // ── assists (§6.4) — the wire carries an INDEX into each table ──
+        assist: {
+            /** Patience ×1, ×1.5, ×2, relaxed (0 = never leave). */
+            patience: [1, 1.5, 2, 0],
+            /** The tick rate the runner targets; the machine is unchanged. */
+            speed: [1, 0.85, 0.7],
+            /** Warn/burn offsets ×1, ×2, off (0 = never burns). */
+            burn: [1, 2, 0],
+            /**
+             * Star-threshold lift per assist index, so a three-star record means
+             * the same thing under any setting. Relaxed patience does not lift —
+             * it switches the stars to dishes served (`service.starDishes`).
+             */
+            patienceStarLift: [1, 1.1, 1.2, 1],
+            speedStarLift: [1, 1.1, 1.2],
+            burnStarLift: [1, 1.05, 1.1],
+        },
+
+        // ── the net (§3.4–§3.6) ──
+        /** A frame carries `kitchenHash` every this many ticks (1 s). */
+        hashEveryTicks: 20,
+        /** The host broadcasts a keyframe snapshot every this many ticks (10 s). */
+        keyframeEveryTicks: 200,
+        /** Frames every client keeps, and the most one `ckHist` page carries. */
+        journalFrames: 400,
+        /** Intents the host buffers past a chef's watermark. */
+        seenAheadMax: 16,
+        /** Outbox resend interval and give-up (150 ms × 20 = 3 s, not doc 39's 2 s × 10). */
+        outboxIntervalMs: 150,
+        outboxMaxTries: 20,
+        /** A dropped chef is parked; past this their held item goes to a counter. */
+        leaveGraceMs: 15_000,
+    },
 } as const;
 
 /**
