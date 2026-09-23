@@ -1,0 +1,52 @@
+{
+    "id": "diner",
+    "nameKey": "story.restaurant.blueprint.diner",
+    "size": [24, 12],
+    "rows": [
+        "########################",
+        "#CCCCCCSSZJPPBBYCCCCCCK#",
+        "#.....................R#",
+        "#.....................X#",
+        "#......................#",
+        "#PPPPPPPPP....PPPPPPPPP#",
+        "#......................#",
+        "#.sTs.sTs.sTs..........#",
+        "#.,,,,,,,,,,,,,,,,,,,,,D",
+        "#.sTs.sTs.sTs..........#",
+        "#......................#",
+        "########################"
+    ],
+    "legend": {
+        "#": "wall",
+        ".": "floor",
+        "C": "crate",
+        "S": "stove",
+        "B": "board",
+        "P": "counter",
+        "R": "rack",
+        "K": "sink",
+        "X": "bin",
+        "J": "press",
+        "H": "pass",
+        "T": "table",
+        "s": "seat",
+        "D": "door",
+        ",": "path",
+        "Z": "stoveSlot",
+        "Y": "boardSlot"
+    },
+    "vessels": {
+        "7,1": "pot",
+        "8,1": "pan",
+        "9,1": "pot"
+    },
+    "queue": [[22, 8], [21, 8], [20, 8]],
+    "chefSpawns": [[4, 3], [8, 3], [12, 3], [16, 3]],
+    "service": {
+        "seconds": 240,
+        "stars": [400, 800, 1300],
+        "starDishes": [8, 14, 20]
+    },
+    "unlockLevel": 0,
+    "defaultMenu": ["apple_slices", "oran_stew", "sitrus_sizzle"]
+}

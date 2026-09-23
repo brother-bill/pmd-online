@@ -1,0 +1,164 @@
+import type { KitchenState } from './kitchen-machine';
+
+/**
+ * The café's wire (doc 45 §3.3): eight `ck*` actions on the party room, and
+ * the intents and frames they carry.
+ *
+ * A sibling of `multiplayer/protocol.ts`, never an extension of it — the
+ * floor's protocol-surface guard stays green and the floor stays out of this
+ * design's blast radius. Every payload here is parsed field by field in
+ * `kitchen-parse.ts` before anything reads it; `kitchen-protocol-surface.spec.ts`
+ * pins the action ids (Trystero caps them at 12 bytes) and every kind below,
+ * so growth is a deliberate edit rather than a side effect.
+ */
+
+/** The eight actions (§3.3), each inside Trystero's 12-byte id cap. */
+export const KITCHEN_ACTIONS = {
+    /** chef → host: one sequenced intent. */
+    intent: 'ckIntent',
+    /** host → all: one closed tick. */
+    frame: 'ckFrame',
+    /** any → all: "I am in the restaurant, here is my run and seq". */
+    hello: 'ckHello',
+    /** any → all: leaving the room. */
+    bye: 'ckBye',
+    /** any → host: send me a snapshot. */
+    snapReq: 'ckSnapReq',
+    /** host → one: a snapshot. */
+    snap: 'ckSnap',
+    /** any → host: frames from `from` on. */
+    histReq: 'ckHistReq',
+    /** host → one: up to `journalFrames` frames. */
+    hist: 'ckHist',
+} as const;
+
+export type KitchenAction = (typeof KITCHEN_ACTIONS)[keyof typeof KITCHEN_ACTIONS];
+
+/**
+ * Movement direction on the wire: 0 = stop, 1…8 = `DIR_ORDER` + 1
+ * (up, up-right, right, down-right, down, down-left, left, up-left).
+ */
+export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+/**
+ * What a chef's client sends (§3.3). Compact on purpose: this is 6–12
+ * messages a second per chef.
+ *
+ * - `mv` is SUPERSEDED — only the newest matters. `x,y` are where the sender
+ *   believes its chef stands; the machine ignores them (the host's position
+ *   is authoritative) and the session uses them to reconcile (§3.5).
+ * - `ia` is reliable and deduplicated: the cell the player FACED when they
+ *   pressed, so a press made a cell ahead of the host's view still hits what
+ *   was aimed at. Applied only within reach of the authoritative position.
+ * - `wk` starts (`on: 1`) or stops (`on: 0`) work at a board or sink;
+ *   superseded per chef.
+ */
+export type KitchenIntent =
+    | { kind: 'mv'; d: KitchenDir; x: number; y: number }
+    | { kind: 'ia'; c: number }
+    | { kind: 'wk'; on: 0 | 1; c: number };
+
+/**
+ * What only the HOST injects into a frame (§3.2, §3.6). Unsequenced.
+ *
+ * - `park`: the chef's peer dropped — stop them where they stand.
+ * - `resume`: back inside the grace.
+ * - `release`: the grace ran out — what they held goes on the nearest free
+ *   counter (a plate is never lost into a missing player's hands).
+ * - `hostChanged` / `handoff`: presentation for the session layer; the
+ *   machine applies them as no-ops, so they cost nothing in the hash.
+ */
+export type KitchenHostInput =
+    | { kind: 'park'; c: number }
+    | { kind: 'resume'; c: number }
+    | { kind: 'release'; c: number }
+    | { kind: 'hostChanged'; to: string }
+    | { kind: 'handoff'; to: string };
+
+/**
+ * One entry of a frame, applied in order.
+ *
+ * `c` is the chef index (the roster order, fixed at tick 0); `q` is that
+ * chef's intent seq (doc 39). The reducer skips an entry whose `q` is at or
+ * below `seen[c]` — a resend that slipped past the host's dedupe cannot
+ * apply twice, on any client.
+ */
+export type TickInput =
+    | { c: number; q: number; i: KitchenIntent }
+    | { h: KitchenHostInput };
+
+export function isHostInput(input: TickInput): input is { h: KitchenHostInput } {
+    return 'h' in input;
+}
+
+// ─── payloads (§3.3) ───
+
+/** `ckIntent` — chef → host. */
+export interface CkIntentPayload {
+    run: string;
+    /** Sender's chef index. Identity is still the transport's peer id. */
+    from: number;
+    seq: number;
+    i: KitchenIntent;
+}
+
+/** `ckFrame` — host → all, one per tick, even when empty. */
+export interface CkFramePayload {
+    run: string;
+    /** Frame seq: gap → `ckHistReq`. */
+    s: number;
+    /** The tick this frame closes. */
+    t: number;
+    in: TickInput[];
+    /** Watermarks that moved this frame (chef → seq). The ack; also in the state. */
+    w?: Record<number, number>;
+    /** `kitchenHash` after this tick, every `hashEveryTicks`. */
+    h?: number;
+}
+
+/** `ckHello` — join or rejoin. */
+export interface CkHelloPayload {
+    /** The service the sender is in, if any. */
+    run?: string;
+    /** Last frame seq it applied. */
+    s?: number;
+    /** Its own last intent seq (for re-anchoring, doc 39 §2.7). */
+    q?: number;
+}
+
+/** `ckBye` — leaving the room. */
+export interface CkByePayload {
+    run?: string;
+}
+
+/** `ckSnapReq` — any → host. */
+export interface CkSnapReqPayload {
+    run: string;
+}
+
+/** `ckSnap` — host → one (targeted, like the floor's `snap`). */
+export interface CkSnapPayload {
+    run: string;
+    frameSeq: number;
+    state: KitchenState;
+}
+
+/** `ckHistReq` — any → host. */
+export interface CkHistReqPayload {
+    run: string;
+    from: number;
+}
+
+/** `ckHist` — host → one. */
+export interface CkHistPayload {
+    run: string;
+    frames: CkFramePayload[];
+}
+
+/**
+ * The service id every `ck*` payload carries, derived from the seed so a
+ * stale frame from the last service can never land in this one.
+ */
+export function kitchenRunId(seed: number): string {
+    return `ck${(seed >>> 0).toString(36)}`;
+}

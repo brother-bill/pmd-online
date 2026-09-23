@@ -1,0 +1,52 @@
+{
+    "id": "split",
+    "nameKey": "story.restaurant.blueprint.split",
+    "size": [24, 12],
+    "rows": [
+        "########################",
+        "#CCCCCCCCCC#SSZJPPRPXPP#",
+        "#..........H...........#",
+        "#.........X#...........#",
+        "#.BBYKR....H...........#",
+        "#.##########PPP....PPPP#",
+        "#......................#",
+        "#.sTs.sTs.sTs..........#",
+        "#.,,,,,,,,,,,,,,,,,,,,,D",
+        "#.sTs.sTs.sTs..........#",
+        "#......................#",
+        "########################"
+    ],
+    "legend": {
+        "#": "wall",
+        ".": "floor",
+        "C": "crate",
+        "S": "stove",
+        "B": "board",
+        "P": "counter",
+        "R": "rack",
+        "K": "sink",
+        "X": "bin",
+        "J": "press",
+        "H": "pass",
+        "T": "table",
+        "s": "seat",
+        "D": "door",
+        ",": "path",
+        "Z": "stoveSlot",
+        "Y": "boardSlot"
+    },
+    "vessels": {
+        "12,1": "pot",
+        "13,1": "pan",
+        "14,1": "pan"
+    },
+    "queue": [[22, 8], [21, 8], [20, 8]],
+    "chefSpawns": [[3, 2], [7, 3], [14, 3], [18, 3]],
+    "service": {
+        "seconds": 240,
+        "stars": [450, 900, 1400],
+        "starDishes": [9, 15, 21]
+    },
+    "unlockLevel": 3,
+    "defaultMenu": ["apple_slices", "sitrus_sizzle", "dream_juice"]
+}
