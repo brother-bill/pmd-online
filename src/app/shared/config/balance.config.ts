@@ -235,6 +235,32 @@ export const BALANCE = {
         faceValue: 10,
         aceHigh: 11,
         aceLow: 1,
+        /**
+         * The table's layout, in AUTHORED px (the dialog pane zooms them).
+         * Both games have to fit the frame's height cap without scrolling,
+         * and that cap is only ~331 authored px on a 1080p screen and ~276 on
+         * a landscape phone (`UI_DIALOG_HEIGHT_FRACTION`) — the old fixed
+         * 60px cards and 112px coin stage needed 476 and 343 (owner,
+         * 2026-09-23: "the dealt cards are below the fold").
+         */
+        layout: {
+            // Cards are this share of the frame's height cap, clamped: 48px
+            // at 1080p, 55 at 1440p, 60 at 4K, the 40px floor on a landscape
+            // phone — where a settled split (three hands, two-line results)
+            // is the tallest the table gets and fits with ~5px to spare.
+            cardHeightShare: 0.145,
+            cardMinPx: 40,
+            cardMaxPx: 60,
+            cardAspect: 0.7, // the authored 42x60 card
+            // Each card after the first slides this share of a card width
+            // under its neighbour, rank corner left showing — a fanned hand.
+            cardFanOverlap: 0.4,
+            // 3x the 16px coin art; the toss rises by the arc and lands on
+            // the floor, and the stage is exactly those three tall.
+            coinPx: 48,
+            coinArcPx: 24,
+            coinFloorPx: 4,
+        },
     },
     /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
     accessoryDepthOffset: 0.1,
