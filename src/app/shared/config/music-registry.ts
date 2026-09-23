@@ -11,6 +11,18 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
  * themeTag.
  */
 
+/**
+ * A track id's path under the CDN root: `<game>/<slug>` becomes
+ * `sound/<game>/<slug>.mp3`, an explicit `.mp3`/`.ogg` keeps its extension,
+ * and a `feature/` screen theme stays where it is. The ONE place that rule
+ * is spelled — MusicService streams from it and the title registry names
+ * the intro film's song with it.
+ */
+export function musicTrackPath(track: string): string {
+    const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
+    return file.startsWith('feature/') ? file : `sound/${file}`;
+}
+
 export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
 
 /**
@@ -86,7 +98,7 @@ export const CLUB_BGM = 'custom/stadium-rave';
 
 /**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
- * against the CDN root (MusicService.trackUrl). Playing these through
+ * against the CDN root (`musicTrackPath`). Playing these through
  * MusicService keeps them on the master/music volume sliders — the menu
  * theme used to bypass the mixer at a hardcoded whisper.
  */

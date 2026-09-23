@@ -12,6 +12,14 @@ a reproducible pipeline:
 | `edit.json` | **the edit list — the one place timings live**: timeline (clip, in/out, transition, zoom), the one word the film says, the song, the ending, per-shot capture parameters |
 | `stitch-plan.mjs` + `stitch.sh` | edit list → ffmpeg: trims, crops, push-ins, crossfades and dips, the title, the song at one loudness, the fade to white, encodes |
 
+The film's song and length are the app's contract, not the edit list's:
+`duration` must equal `TITLE_INTRO_SECONDS`
+(`src/app/shared/config/title-registry.ts`) and `song.url` must be
+`INTRO_BGM`'s track (`music-registry.ts`), and
+`src/app/shared/config/title-intro-edit.spec.ts` fails when `edit.json` drifts
+from either — so changing the song or the length is a deliberate two-file
+change.
+
 Nothing it produces is committed. Everything lands in
 `apps/pmd-online/local-assets/video/` of the **top-level checkout** (gitignored)
 — also when you run it from a fleet worktree under `.claude/worktrees/`, which
