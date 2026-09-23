@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { leanInto, walkTo } from './walk';
+import { leanInto, requirePlayerPos, walkTo } from './walk';
 import type { Point } from './walk';
 
 /**
@@ -27,15 +27,23 @@ import type { Point } from './walk';
  * south-east of the mouth slides along the stall's bottom edge until the
  * body clears the east wall, goes up the alcove, and stops in its north-west
  * corner against the counter and the west wall. The walker gets there on a
- * 60fps box and on a 4fps one, from anywhere in the stretch of road below.
+ * 60fps box and on a 4fps one, from anywhere on the stretch of road below.
  */
 
 /**
- * On the road, south-east of the mouth. Anywhere with the sprite at x 280–370
- * and y 296–328 funnels in; this is the middle of that, so a leg that lands
- * one 40px step off it still does.
+ * The stretch of road the Up+Left lean funnels in from: below the mouth and
+ * the stall's bottom edge (walls end at y 296, the road's far side starts at
+ * y 344, so the sprite is at y 296–328) and no further east than the stall's
+ * own wall (x 368 — past it, the lean goes up the nook beside the stall
+ * instead). The square's spawn, (300,300), is in it.
  */
-export const ALCOVE_APPROACH: Point = { x: 324, y: 312 };
+const FUNNEL = { xMin: 280, xMax: 360, yMin: 296, yMax: 328 } as const;
+
+/**
+ * The middle of `FUNNEL`, for a walker that starts outside it — so a leg
+ * that lands one 40px step off it still funnels in.
+ */
+export const ALCOVE_APPROACH: Point = { x: 320, y: 312 };
 
 /** Sprite x the feet box fits at inside the alcove, and the road's edge. */
 export const ALCOVE_X = { min: 280, max: 304 } as const;
@@ -47,7 +55,16 @@ export const ALCOVE_MOUTH_Y = 296;
  * take it in, rather than handing a spec a walker on the road.
  */
 export async function enterStallAlcove(page: Page): Promise<Point> {
-    await walkTo(page, ALCOVE_APPROACH, 'the road below the Kecleon stall', 24);
+    // Only walked when it is needed. A short `walkTo` leg is the one shape of
+    // walk a 4fps box cannot do: its bursts are shorter than a frame, and a
+    // key that goes down and up between two frames is never seen as down.
+    const start = await requirePlayerPos(page, 'the Kecleon stall alcove');
+    const onFunnel =
+        start.x >= FUNNEL.xMin &&
+        start.x <= FUNNEL.xMax &&
+        start.y >= FUNNEL.yMin &&
+        start.y <= FUNNEL.yMax;
+    if (!onFunnel) await walkTo(page, ALCOVE_APPROACH, 'the road below the Kecleon stall', 24);
     const at = await leanInto(page, ['ArrowUp', 'ArrowLeft'], 'up into the Kecleon stall alcove');
     const inside =
         at.x >= ALCOVE_X.min && at.x <= ALCOVE_X.max && at.y < ALCOVE_MOUTH_Y;
