@@ -71,6 +71,10 @@
         "posthog-js": "^1.379.0",
         "rxdb": "^16.21.1",
         "rxjs": "catalog:",
+        "three": "^0.185.1",
         "trystero": "^0.25.2"
+    },
+    "devDependencies": {
+        "@types/three": "0.185.4"
     }
 }
