@@ -2,11 +2,15 @@ import { InteractEdge } from '../../../../shared/lib/input/interact-edge';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenIntent } from '../../../../shared/lib/kitchen/kitchen-protocol';
-import { chopFits } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import type { StrokeDir } from '../../../../shared/lib/kitchen/kitchen-work';
 import { facingTarget } from './kitchen-target';
+import { KitchenWorkMachine } from './work/work-input';
+import type { WorkMode } from './work/work-mode';
+
+export { WORK_RETRY_TICKS, workable } from './work/work-input';
 
 /**
- * Presses → the local chef's `ia` and `wk` intents (doc 45 §3.3, §6.1).
+ * Presses → the local chef's `ia`, `wk` and `st` intents (doc 45 §3.3, §6.1).
  *
  * Phaser-free, so `kitchen-input.spec.ts` can drive it frame by frame with a
  * real machine state: the driver (`index.ts`) reads the keyboard and the pad
@@ -20,18 +24,11 @@ import { facingTarget } from './kitchen-target';
  * refuse it a tick later (a bonk), and the button never feels dead either
  * way. Interactions are never predicted (§3.5).
  *
- * **Work** is a plain HOLD here: Space / X / B held at a board or sink sends
- * `wk on`, letting go sends `wk off`. `wk` is superseded (only the newest
- * matters), so it goes out on a CHANGE, not every frame. This is the stand-in
- * that makes chopping and washing possible by hand today; R13 owns every work
- * input (doc 45 §16.2 — the up-down chop, the hold/toggle/alternate assist,
- * touch swipe and tap) and replaces this half from `input/work/`.
- *
- * The machine stops work on its own when the chef moves, the chop finishes
- * or the sink empties, and it refuses a `wk on` that cannot start. So a held
- * Work re-asks at most every `WORK_RETRY_TICKS` while the station in front
- * is workable and the chef is not on it — which is what lets a chef hold
- * Space, put a second berry on the board and keep chopping.
+ * **Work** is R13's (`work/work-input.ts`): the up-down chop, and the
+ * hold / toggle / alternate assist. A machine built without a mode keeps
+ * R4's plain HOLD — Space / X / B held at a board or sink sends `wk on`,
+ * letting go sends `wk off` — which is what this file's own spec pins; the
+ * driver passes the player's assist (`work/work-mode.ts`).
  */
 
 /** One poll of the two verbs. */
@@ -46,6 +43,12 @@ export interface KitchenButtonsFrame {
     workPad: boolean;
     /** A dialog / the Tab menu holds input: nothing reaches the kitchen. */
     captured: boolean;
+    /** Fresh Work presses since the last frame, any device (R13's alternate / toggle). */
+    workPresses?: number;
+    /** Chop strokes pressed since the last frame, in order: ↑↓, d-pad, stick, swipe (R13). */
+    strokes?: readonly StrokeDir[];
+    /** Wall clock, ms — a stroke's gap is measured on it. */
+    nowMs?: number;
 }
 
 export interface KitchenInputResult {
@@ -56,30 +59,31 @@ export interface KitchenInputResult {
     target: number;
 }
 
-/** How often a held Work re-asks the machine, in ticks, while it is not working. */
-export const WORK_RETRY_TICKS = 4;
-
-/** Could a `wk on` at `cell` start? The machine's own `canWork`, read-only. */
-export function workable(state: KitchenState, grid: KitchenGrid, cell: number): boolean {
-    const at = grid.stationAt[cell] ?? -1;
-    if (at < 0) return false;
-    const station = grid.stations[at];
-    const held = state.cells[at];
-    if (!held) return false;
-    if (station.kind === 'sink') return held.count > 0;
-    if (station.kind !== 'board') return false;
-    const item = state.items[held.holds[0]];
-    return item?.kind === 'ing' && chopFits(state.menu, item.itemId ?? '', item.via ?? []);
-}
-
 export class KitchenInputMachine {
     private readonly edge = new InteractEdge();
-    /** Work must be seen UP once before a hold counts — the same arrival rule as interact. */
-    private workArmed = false;
-    /** The `wk on` last sent, and the tick it was sent on; null = off. */
-    private working: { cell: number; tick: number } | null = null;
+    private readonly work: KitchenWorkMachine;
 
-    constructor(private readonly self: number) {}
+    constructor(
+        private readonly self: number,
+        mode: WorkMode = 'hold',
+    ) {
+        this.work = new KitchenWorkMachine(self, mode);
+    }
+
+    /** The Work assist this machine plays. */
+    get mode(): WorkMode {
+        return this.work.mode;
+    }
+
+    /** Are ↑↓ chop strokes right now (the scene drops them from the walk)? */
+    gripping(): boolean {
+        return this.work.gripping();
+    }
+
+    /** The board the knife is gripped at, or -1. */
+    gripCell(): number {
+        return this.work.gripCell();
+    }
 
     step(frame: KitchenButtonsFrame, state: KitchenState, grid: KitchenGrid): KitchenInputResult {
         // The pad edge is fed every frame, captured or not, so a press made
@@ -97,24 +101,21 @@ export class KitchenInputMachine {
             reach = target;
         }
 
-        const held = frame.workKey || frame.workPad;
-        if (!held) this.workArmed = true;
-        const holding = live && held && this.workArmed;
-
-        if (this.working && (!holding || this.working.cell !== target)) {
-            intents.push({ kind: 'wk', on: 0, c: this.working.cell });
-            this.working = null;
-        }
-        if (holding && chef.move === 0 && chef.work !== target && workable(state, grid, target)) {
-            const due = !this.working || state.tick - this.working.tick >= WORK_RETRY_TICKS;
-            if (due) {
-                intents.push({ kind: 'wk', on: 1, c: target });
-                this.working = { cell: target, tick: state.tick };
-            }
-        } else if (holding && chef.work === target && !this.working) {
-            // Working already (a retry landed): remember it, so letting go says so.
-            this.working = { cell: target, tick: state.tick };
-        }
+        intents.push(
+            ...this.work.step(
+                {
+                    held: frame.workKey || frame.workPad,
+                    presses: frame.workPresses ?? 0,
+                    strokes: frame.strokes ?? [],
+                    nowMs: frame.nowMs ?? 0,
+                },
+                state,
+                grid,
+                target,
+                live,
+                reach !== null,
+            ),
+        );
         return { intents, reach, target };
     }
 }

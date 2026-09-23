@@ -50,13 +50,28 @@ export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
  * - `ia` is reliable and deduplicated: the cell the player FACED when they
  *   pressed, so a press made a cell ahead of the host's view still hits what
  *   was aimed at. Applied only within reach of the authoritative position.
- * - `wk` starts (`on: 1`) or stops (`on: 0`) work at a board or sink;
- *   superseded per chef.
+ * - `wk` starts or stops work at a board or sink; superseded per chef.
+ *   `on: 1` holds (hold-to-chop, washing, mopping), `on: 2` grips the knife
+ *   at a board so it moves on strokes only (doc 45 §16.2), `on: 0` lets go.
+ * - `st` is ONE chop stroke at the board the chef is engaged on (R13,
+ *   §16.2): `d` the direction in `KitchenDir` numbering (1 up, 5 down), `g`
+ *   the gap in ticks since the sender's previous stroke by its OWN clock (the
+ *   groove is judged on it, so link jitter cannot cost the bonus). Reliable
+ *   and COUNTED, never superseded — every stroke matters, which is why it is
+ *   its own kind rather than a field on `wk`.
  */
 export type KitchenIntent =
     | { kind: 'mv'; d: KitchenDir; x: number; y: number }
     | { kind: 'ia'; c: number }
-    | { kind: 'wk'; on: 0 | 1; c: number };
+    | { kind: 'wk'; on: 0 | 1 | 2; c: number }
+    | { kind: 'st'; c: number; d: 1 | 5; g: number };
+
+/**
+ * The intent kinds an outbox SUPERSEDES — only a chef's newest one matters
+ * (doc 39 `supersede`). Every other kind (`ia`, `st`) is reliable and sent in
+ * full. One list, so the outbox never has to read a payload to decide.
+ */
+export const SUPERSEDED_INTENT_KINDS: readonly KitchenIntent['kind'][] = ['mv', 'wk'];
 
 /**
  * What only the HOST injects into a frame (§3.2, §3.6). Unsequenced.
