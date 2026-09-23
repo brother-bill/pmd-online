@@ -28,6 +28,11 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    §6c) — and this branch has to know every name, or a windowed dialog's
  *    `[scroll]=` binding falls into the "no scroller ⇒ must not declare"
  *    branch below and fails for exactly the wrong reason.
+ * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
+ *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
+ *    scroller the frame cannot see — marks it itself. One that forgets is a
+ *    list the d-pad cannot scroll once nothing in it takes focus (the pond's
+ *    Rods & Prizes with no tickets, 2026-09-23).
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -55,6 +60,10 @@ const VERTICAL_SCROLLER = /overflow(?:-y)?\s*:\s*auto/;
 const DECLARES_CHILD_SCROLL = /(?:\sscroll="child"|\[scroll\]=)/;
 /** The frame is told nobody scrolls (static or bound form). */
 const DECLARES_NO_SCROLL = /(?:\sscroll="none"|\[scroll\]=)/;
+/** A static `scroll="child"` — the form whose scroller is the consumer's. */
+const STATIC_CHILD_SCROLL = /\sscroll="child"/;
+/** The consumer's scroller is marked as the frame's scroll region. */
+const MARKS_SCROLL_REGION = /<[a-z][^>]*\sappPmdDialogScroll[\s>]/;
 /** The dialog windows its rows instead of scrolling them — either pattern. */
 const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow|appPmdIconGrid/;
 
@@ -92,6 +101,12 @@ describe('dialog scroll ownership', () => {
         it('body mode: the body is the scroller and carries no override class', () => {
             const { frame } = render('body');
             expect(frame.classList.contains('scroll-child')).toBe(false);
+        });
+
+        it('only the scroll owner is a scroll region: the body in body mode, never otherwise', () => {
+            expect(render('body').body.hasAttribute('data-pmd-scroll-region')).toBe(true);
+            expect(render('child').body.hasAttribute('data-pmd-scroll-region')).toBe(false);
+            expect(render('none').body.hasAttribute('data-pmd-scroll-region')).toBe(false);
         });
 
         it('child mode: the frame marks the body non-scrollable', () => {
@@ -170,6 +185,11 @@ describe('dialog scroll ownership', () => {
                 it(`${name}: declares its own scroller, so it must hand the frame scroll ownership (scroll="child")`, () => {
                     expect(declaresChild).toBe(true);
                 });
+                if (STATIC_CHILD_SCROLL.test(source)) {
+                    it(`${name}: marks its scroller appPmdDialogScroll, so the keyboard and pad can scroll it`, () => {
+                        expect(MARKS_SCROLL_REGION.test(source)).toBe(true);
+                    });
+                }
             } else {
                 it(`${name}: has no scroller of its own, so the body must stay the scroll owner (no scroll="child")`, () => {
                     expect(declaresChild).toBe(false);
