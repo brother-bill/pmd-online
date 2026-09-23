@@ -1,12 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import {
-    requirePlayerPos,
-    waitForPlayerControl,
-    walkRoute,
-    walkTo,
-    walkerRested,
-} from '../helpers/walk';
+import { leanInto, requirePlayerPos, waitForPlayerControl, walkRoute } from '../helpers/walk';
+import { enterStallAlcove } from '../helpers/stall-alcove';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -34,7 +29,8 @@ import {
  * asserting on a number the input layer cannot deliver. What it CAN deliver
  * is a wall: the alcove is 24px wide, the walker parks against each side of
  * it, and which brother is nearest from there is decided by the collider
- * geometry rather than by how loaded the box is.
+ * geometry rather than by how loaded the box is. The way IN is walls as
+ * well, for the same reason (`helpers/stall-alcove.ts`).
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite.
@@ -45,14 +41,6 @@ import {
 
 /** Walk-up interaction radius — `BALANCE.walkUpPromptRadiusPx`. */
 const STATION_RADIUS = 56;
-
-/**
- * The alcove in front of the north-west stall, from `hub-obstacles.json`: a
- * 16px body can stand at sprite x 280…303 and nowhere either side of that,
- * from the counter down to the road at y 296. The walk aims for its middle
- * and then leans on each wall in turn.
- */
-const ALCOVE = { x: 293, y: 272 };
 
 /** The east–west road along the square's south side, clear from x 280 to 800. */
 const ROAD_Y = 300;
@@ -65,8 +53,6 @@ const ROAD_Y = 300;
  */
 const REGISTER_FRONT = { x: 773, y: 288 };
 
-
-
 /** The square's live station points and the prompt it resolved this frame. */
 function hubStations(page: Page): Promise<{
     stations: { key: string; x: number; y: number }[];
@@ -74,59 +60,6 @@ function hubStations(page: Page): Promise<{
     promptReady: boolean;
 }> {
     return page.evaluate(() => (window as any).__pmdTestApi.hubStations());
-}
-
-/**
- * Lean on a wall until the walker stops moving, and return where it parked.
- *
- * Deliberately NOT `walkTo`: this leg has no target point, it has a direction
- * and a collider, and `walkTo` calls a leg that stops moving "stalled" —
- * which is precisely the success condition here. An overlong hold cannot
- * overshoot a wall, so the bound is generous and the early exit is only an
- * optimisation.
- *
- * `MIN_BURSTS` is the part that had to be learned (this spec's first CI-profile
- * run): a burst issued in the frame a dialog finishes closing can land before
- * the scene is taking presses, and a walker that has not set off yet is
- * indistinguishable from one already against the wall. So "came to rest" is
- * only believed after the walker has been commanded far enough to have crossed
- * the whole 24px alcove several times over.
- */
-const MIN_BURSTS = 4;
-const MAX_BURSTS = 12;
-
-async function leanInto(
-    page: Page,
-    key: string,
-    label: string,
-): Promise<{ x: number; y: number }> {
-    const from = await requirePlayerPos(page, label);
-    const trail: string[] = [];
-    let at = from;
-    for (let burst = 0; burst < MAX_BURSTS; burst++) {
-        await page.keyboard.down(key);
-        try {
-            // The hold is a COMMAND — 220ms of walking — not a wait on state.
-            await page.waitForTimeout(220);
-        } finally {
-            await page.keyboard.up(key);
-        }
-        // Read the walker at REST rather than 80ms after the key went up:
-        // the pause was a guess at the body's stopping distance, and in slow
-        // motion it reads a walker that is still moving (`walkerRested`).
-        const next = (await walkerRested(page)) ?? (await requirePlayerPos(page, label));
-        trail.push(`(${next.x},${next.y})`);
-        const moved = Math.hypot(next.x - at.x, next.y - at.y);
-        at = next;
-        if (burst + 1 >= MIN_BURSTS && moved < 1) return at;
-    }
-    if (Math.hypot(at.x - from.x, at.y - from.y) < 1) {
-        throw new Error(
-            `${label}: holding ${key} moved the walker nowhere at all — ` +
-                `trail ${trail.join(' → ')}`,
-        );
-    }
-    return at;
 }
 
 /*
@@ -182,9 +115,10 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         expect(tms!.y).toBe(shop!.y);
 
         // ── into the alcove ────────────────────────────────────────────────
-        // The spawn is 30px east and 28px south of it, so this is one short
-        // leg, and the mouth is the only way in.
-        await walkTo(page, ALCOVE, 'the Kecleon stall alcove', 24);
+        // The road below the mouth, then Up+Left until the walls stop it —
+        // an alcove narrower than one key press on a slow box is entered by
+        // its walls, not aimed at (`helpers/stall-alcove.ts`).
+        await enterStallAlcove(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe(
             'HubWorldScene',
         );

@@ -211,11 +211,7 @@ export function mountDistrictMap(
     const obstacles = buildColliders(scene, data.colliders, { debug: opts.debug });
     scene.physics.world.setBounds(0, 0, data.widthPx, data.heightPx);
 
-    const spawnName = (opts.from && descriptor.spawns?.[opts.from]) || 'spawn';
-    const spawn =
-        data.anchors.get(spawnName) ??
-        (opts.from ? descriptor.spawnFallbacks?.[opts.from] : undefined) ??
-        descriptor.spawnDefault;
+    const { spawn, facing } = arrivalPoint(descriptor, data, opts.from);
 
     const exits = new Map<string, MapRect>();
     for (const [name, exit] of Object.entries(descriptor.exits)) {
@@ -224,6 +220,27 @@ export function mountDistrictMap(
         else console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
     }
 
-    const facing = (opts.from && descriptor.spawnFacings?.[opts.from]) || 'down';
     return { data, obstacles, exits, spawn, facing };
+}
+
+/**
+ * Where an arrival stands and which way it faces — `from` is the road (or
+ * door) the player came in by, and none at all is a first visit.
+ *
+ * Its own function because two callers need the same answer: the mount, and
+ * `DistrictScene.standOnDebugSpawn`, which puts a shared e2e page's walker
+ * back where a fresh arrival would be.
+ */
+export function arrivalPoint(
+    descriptor: DistrictDescriptor,
+    data: DistrictMapData,
+    from?: string,
+): { spawn: MapPoint; facing: Direction8 } {
+    const spawnName = (from && descriptor.spawns?.[from]) || 'spawn';
+    const spawn =
+        data.anchors.get(spawnName) ??
+        (from ? descriptor.spawnFallbacks?.[from] : undefined) ??
+        descriptor.spawnDefault;
+    const facing = (from && descriptor.spawnFacings?.[from]) || 'down';
+    return { spawn, facing };
 }
