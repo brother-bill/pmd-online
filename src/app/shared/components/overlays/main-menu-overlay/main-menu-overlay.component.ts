@@ -6,6 +6,8 @@ import type { Observable } from 'rxjs';
 import { Subject } from 'rxjs';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { map } from 'rxjs/operators';
+import { TranslationService } from '@singularity/ngx-utils';
+import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 
 import { Scenes } from '../../../enums/scenes';
 
@@ -21,6 +23,9 @@ import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.compo
 })
 export class MainMenuOverlayComponent implements OnDestroy {
     private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
+    private readonly trans = inject(TranslationService);
+    /** The corner label. Loaded at boot (app.config.ts); 'dev' until then. */
+    protected readonly buildVersion = inject(BuildVersionService);
 
     private destroy$ = new Subject<void>();
     borderStyle$: Observable<string | null>;
@@ -37,4 +42,8 @@ export class MainMenuOverlayComponent implements OnDestroy {
     }
 
     protected readonly Scenes = Scenes;
+
+    protected t(key: string): string {
+        return this.trans.instant(key) as string;
+    }
 }
