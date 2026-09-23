@@ -44,7 +44,8 @@ export type NorthStationKey =
     | 'yard-memory'
     | 'casino'
     | 'rps'
-    | 'stadium';
+    | 'stadium'
+    | 'restaurant';
 
 /**
  * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
@@ -335,6 +336,43 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // keeper on walkable ground to say so, and it caught this one.
         swappable: true,
     },
+    // Spinda's Café (doc 45 §5) — the door, with Spinda standing in it.
+    //
+    // Another ADDED marker, on the Stadium's terms and picked with the
+    // Stadium's harness: every point of the north-east lawn was flooded from
+    // both arrivals, and (800,122) is the one that clears all of it at once —
+    // eight of eight approach octants from `spawn-south` AND `entrance_west`,
+    // a clear straight lane down from the north gate, 72px from the nearest
+    // painted townsfolk (`NPC_Broke`, `NPC_Nonbeliever`), 240px from the
+    // nearest other station, and — the one the harness cannot read and a
+    // human had to — a 96×72 facade box above it with NO townsfolk, prop or
+    // marker inside it. The doc's first guess (≈750,160) fails that last
+    // one: its facade would stand on `NPC_Broke` and the picnic ground's
+    // stump chairs. Here the building backs into the tree line exactly as
+    // the club's marquee does on the west lawn, and the lawn in front of it
+    // is PMDO's own picnic ground, whose two stump tables become the café's
+    // outdoor seating (`restaurant-facade.ts`).
+    //
+    // Shuckle's painted juice counter (`juice`, 584,152) is the same lawn's
+    // west end: the food end of town, without a word of dialogue.
+    //
+    // `pnpm run emit:map-obstacles north` was re-run for the two markers.
+    {
+        key: 'restaurant',
+        anchor: 'restaurant',
+        x: 800,
+        y: 122,
+        labelKey: 'story.square.restaurant.name',
+        npcId: '0327',
+        npcName: 'Spinda',
+        feature: 'restaurant',
+        // The café shut is Spinda at a dark door, not an empty lawn: the
+        // facade is there either way, and a keeper tinted out in front of it
+        // is doc 19's "the town forgot" rather than a missing building.
+        forgottenAs: 'gray',
+        // Open lawn in front of the door, the Bellossom case.
+        swappable: true,
+    },
 ];
 
 /**
@@ -364,6 +402,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // is the way the player was looking when they walked in.
         [Scenes.Club]: 'down',
         [Scenes.PersonalityQuiz]: 'down',
+        [Scenes.Restaurant]: 'down',
     },
     spawns: {
         // Up the square's north road → in at the carved south opening.
@@ -391,6 +430,11 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // (`InteractEdge` is the other half, for every map). One step north
         // and the prompt is back.
         [Scenes.Club]: 'stadium-door',
+        // Out of the café and onto the picnic lawn, 58px south of Spinda's
+        // post — outside the walk-up radius for the `stadium-door` reason (a
+        // press held from inside must not walk you straight back in), one
+        // step from being back in it.
+        [Scenes.Restaurant]: 'restaurant-door',
         // The tent's name is still the square's idiom (see
         // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,
         // and the point below until it does.
