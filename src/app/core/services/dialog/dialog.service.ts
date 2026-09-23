@@ -41,6 +41,18 @@ export interface DialogInputClaim {
     readonly element: HTMLElement;
     /** What B does instead of closing the dialog. */
     readonly cancel: () => void;
+    /**
+     * Hold the confirm input to a yes/no prompt's rule (`ConfirmGrace`):
+     * nothing activates the panel for `BALANCE.confirmGraceMs` after the
+     * claim, and a pad A or a key held from before it has to be let go first.
+     *
+     * For a panel that appears in the middle of play on the button that was
+     * playing — fishing's result, where reeling IS holding A, and
+     * `LibGamepadService` re-emits "down" for as long as a button is held.
+     * Without it, the fish landing under a held A clicked "Cast again" on the
+     * next repeat and the catch card was gone before anybody read it.
+     */
+    readonly guardConfirm?: boolean;
 }
 
 export interface PmdDialogOptions {
@@ -161,6 +173,8 @@ export class DialogService {
     private lastClosedAt = 0;
     /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
+    /** The same gates for the claims that asked for one (`guardConfirm`). */
+    private readonly claimGraces = new WeakMap<DialogInputClaim, ConfirmGrace>();
     /**
      * Is the pad's A down right now? Tracked whether or not anything is open,
      * because a prompt has to know what it opened ONTO — an A held through
@@ -359,6 +373,9 @@ export class DialogService {
      */
     claimInput(claim: DialogInputClaim): () => void {
         this.inputClaims.push(claim);
+        if (claim.guardConfirm) {
+            this.claimGraces.set(claim, new ConfirmGrace(Date.now(), this.padConfirmHeld));
+        }
         return () => {
             const index = this.inputClaims.indexOf(claim);
             if (index >= 0) this.inputClaims.splice(index, 1);
@@ -366,11 +383,13 @@ export class DialogService {
     }
 
     /**
-     * The yes/no gate of whatever the input is driving now — none when a
-     * claimed panel is over it, or when the top dialog is not a prompt.
+     * The yes/no gate of whatever the input is driving now — a claimed
+     * panel's own (none unless it asked, `guardConfirm`), else the top
+     * dialog's when it is a prompt.
      */
     private topConfirmGrace(): ConfirmGrace | undefined {
-        if (this.inputClaims.length > 0) return undefined;
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        if (claim) return this.claimGraces.get(claim);
         const top = this.openRefs[this.openRefs.length - 1];
         return top ? this.confirmGraces.get(top) : undefined;
     }
@@ -387,8 +406,11 @@ export class DialogService {
         const now = Date.now();
         const top = this.topConfirmGrace();
         let answers = true;
-        for (const ref of this.openRefs) {
-            const grace = this.confirmGraces.get(ref);
+        const graces = [
+            ...this.openRefs.map(ref => this.confirmGraces.get(ref)),
+            ...this.inputClaims.map(claim => this.claimGraces.get(claim)),
+        ];
+        for (const grace of graces) {
             if (!grace) continue;
             const accepted = grace.pad(pressed, now);
             if (grace === top) answers = accepted;

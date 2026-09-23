@@ -3145,6 +3145,7 @@
                 "release": "It's pulling — let go!",
                 "log": "Pond log",
                 "hint": "{{strike}}: strike & reel · hold to reel, release on pulls · {{leave}}: leave",
+                "resultHint": "{{again}}: cast again · {{leave}}: leave",
                 "holdReel": "Hold to reel",
                 "strike": "Strike!",
                 "sizeCm": "{{n}} cm",

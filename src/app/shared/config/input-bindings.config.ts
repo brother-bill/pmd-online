@@ -62,6 +62,14 @@ export const INPUT_ACTIONS = {
      */
     DIALOG_PAGE_PREV: 'dialog.page-prev',
     DIALOG_PAGE_NEXT: 'dialog.page-next',
+    /**
+     * Fishing: strike on the bite, then hold to reel (doc 27 §3). Only
+     * while the line is out — the result panel is a menu and takes the
+     * dialog bridge's confirm instead (`FishingOverlayComponent`).
+     */
+    FISHING_STRIKE: 'fishing.strike',
+    /** Fishing: put the rod away, from any phase. */
+    FISHING_LEAVE: 'fishing.leave',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -116,6 +124,8 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // d-pad answer the owner was asking for.
     [INPUT_ACTIONS.DIALOG_PAGE_PREV]: { keys: ['PageUp'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: { keys: ['PageDown'], buttons: [LibGamepadButton.RT] },
+    [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
+    [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -163,6 +173,12 @@ export const DIALOG_TAB_ACTIONS: readonly InputAction[] = [
 export const DIALOG_PAGE_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DIALOG_PAGE_PREV,
     INPUT_ACTIONS.DIALOG_PAGE_NEXT,
+];
+
+/** The pond's pair, in the order its keyboard matcher resolves them. */
+export const FISHING_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.FISHING_STRIKE,
+    INPUT_ACTIONS.FISHING_LEAVE,
 ];
 
 /**
