@@ -1336,6 +1336,16 @@
             "name": "stadium-door",
             "x": 76,
             "y": 572
+        },
+        {
+            "name": "restaurant",
+            "x": 800,
+            "y": 122
+        },
+        {
+            "name": "restaurant-door",
+            "x": 800,
+            "y": 180
         }
     ],
     "exits": [

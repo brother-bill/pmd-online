@@ -256,6 +256,11 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // detour around the mission board's invisible collider". `N` is that
         // sentence, and it is now checked by the thing that files it.
         stadium: ['N', 'S'],
+        // Spinda's Café (doc 45 §5.1): a straight walk DOWN from the north
+        // gate. From the south gate and the west gate the walk-in ends in the
+        // picnic ground's stump table and the guildhall's east side, so those
+        // arrivals come round — the juice bar's situation, one lawn east.
+        restaurant: ['S'],
     };
 
     const SOUTH_LANES: Record<string, string[]> = {

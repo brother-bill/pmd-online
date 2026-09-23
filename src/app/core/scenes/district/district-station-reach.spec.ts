@@ -79,8 +79,10 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
         // The casino adds one anchor on the east edge of the Play Yard, and
         // `stadium-door` one on the road below the club (an arrival point,
-        // not a station — see `NORTH_DESCRIPTOR.spawns`).
-        expect(STATIONS).toHaveLength(24);
+        // not a station — see `NORTH_DESCRIPTOR.spawns`). Spinda's Café
+        // (doc 45 §5.1) adds two more the same way: `restaurant`, and
+        // `restaurant-door` on the picnic lawn below it.
+        expect(STATIONS).toHaveLength(26);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded
@@ -301,6 +303,28 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         expect(away).toBeLessThanOrEqual(STATION_RADIUS + 8);
         // South of the arch, so the y-sort draws the player in front of it.
         expect(back.y).toBeGreaterThan(door.y);
+    });
+
+    it('puts a player leaving the café on the lawn outside it, OUT of its range', () => {
+        // The Stadium's rule, for the same soft-lock: the press that walked
+        // out of the café must not find its door still in range.
+        const back = marker(NORTH_DESCRIPTOR.spawns![Scenes.Restaurant]);
+        const door = marker('restaurant');
+        const away = Math.hypot(back.x - door.x, back.y - door.y);
+        for (const body of BODIES) {
+            const reach = mapReach(FIXTURE, marker(NORTH_DESCRIPTOR.spawns!['hub']), body.box);
+            expect(
+                reach.standable(back),
+                `leaving the café at (${back.x},${back.y}) puts a ${body.id} ` +
+                    `(${body.frame[0]}×${body.frame[1]}px frame) somewhere it cannot stand`,
+            ).toBe(true);
+        }
+        expect(away, 'the café prompt is up where leaving it lands').toBeGreaterThanOrEqual(
+            STATION_RADIUS,
+        );
+        expect(away).toBeLessThanOrEqual(STATION_RADIUS + 8);
+        expect(back.y).toBeGreaterThan(door.y);
+        expect(NORTH_DESCRIPTOR.spawnFacings?.[Scenes.Restaurant]).toBe('down');
     });
 });
 

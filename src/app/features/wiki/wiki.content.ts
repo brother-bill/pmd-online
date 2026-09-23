@@ -660,6 +660,7 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     dojo: 'The dojo',
     plot: 'Your own plot',
     post: 'The Trade Post',
+    restaurant: "Spinda's Café",
 };
 
 export const REGION_TABLE: WikiTable = {
