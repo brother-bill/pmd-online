@@ -32,11 +32,13 @@ import { rankForRp } from '../../../lib/dungeon/progression';
 import { MarketService, refusalLine } from '../../../../core/services/market/market.service';
 import type {
     MarketKind,
+    MarketRefusal,
     MarketSort,
     MarketSource,
 } from '../../../../core/services/market/market.service';
+import { VaultWithdrawalService } from '../../../../core/services/market/vault-withdrawal.service';
+import type { WithdrawalDelivery } from '../../../../core/services/market/vault-withdrawal.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -125,8 +127,10 @@ function resolveItemId(text: string): string {
  * on every tab is a SERVER-side Vault good — the List and Compose pickers
  * read `market.vault()` and nothing else, so a bag stack or a roster member
  * is not merely disallowed here, it is unreachable. The only traffic in the
- * other direction is Withdraw, which hands the server's ack to
- * `SaveService.applyVaultWithdrawal` (idempotent by ack id).
+ * other direction is Withdraw, which hands the claimed withdrawal to
+ * `VaultWithdrawalService.deliver` — into the save at most once per id, then
+ * acked — and every visit starts by recovering any withdrawal an earlier one
+ * claimed but never acked.
  *
  * Offline the Post still opens: the Market shows the last page the server
  * really served, marked as such, with Pelipper's "the courier is delayed"
@@ -945,7 +949,7 @@ export class TradePostDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly market = inject(MarketService);
     private readonly save = inject(SaveService);
-    private readonly sync = inject(SyncService);
+    private readonly withdrawals = inject(VaultWithdrawalService);
     private readonly dialogService = inject(DialogService);
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
@@ -1110,7 +1114,11 @@ export class TradePostDialogComponent {
 
     constructor() {
         void this.loadRank();
-        void this.reload();
+        // Recovery starts with the visit, but is narrated only once the first
+        // load is in: that load clears the notice when it lands, and would
+        // otherwise wipe the line saying what arrived.
+        const recovering = this.withdrawals.recover();
+        void this.reload().then(async () => this.narrateRecovery(await recovering));
         // Dialog-scoped polling (doc 24 §6): the Post is a live market, but it
         // only breathes while a player is standing at the counter — nothing
         // polls once this dialog closes.
@@ -1264,6 +1272,23 @@ export class TradePostDialogComponent {
             name: this.itemName(listing.itemId ?? ''),
             qty: listing.qty,
         });
+    }
+
+    private withdrawalLabel(payload: Withdrawal['payload']): string {
+        switch (payload.kind) {
+            case 'item':
+                return this.t('story.market.good.item', {
+                    name: this.itemName(payload.itemId),
+                    qty: payload.qty,
+                });
+            case 'pokemon':
+                return this.pokemonLabel(
+                    payload.pokemon.species,
+                    payload.pokemon.mirror?.level ?? null,
+                );
+            case 'poke':
+                return this.t('story.market.good.poke', { amount: payload.poke });
+        }
     }
 
     protected sellerLabel(listing: Listing): string {
@@ -1442,7 +1467,10 @@ export class TradePostDialogComponent {
      */
     private failLine(fallbackKey: string): string {
         const refusal = this.market.refusal();
-        if (!refusal) return this.t(fallbackKey);
+        return refusal ? this.refusalText(refusal) : this.t(fallbackKey);
+    }
+
+    private refusalText(refusal: MarketRefusal): string {
         const line = refusalLine(refusal, isDevMode());
         return this.t(line.key, line.params);
     }
@@ -1564,31 +1592,56 @@ export class TradePostDialogComponent {
             await this.reload(true);
             return;
         }
-        const outcome = await this.save.applyVaultWithdrawal(withdrawal);
-        if (!outcome.applied) {
-            this.notice.set(
-                outcome.reason === 'duplicate'
-                    ? this.t('story.market.withdraw.duplicate')
-                    : outcome.reason === 'poke-gated'
-                      ? this.t('story.market.withdraw.gated')
-                      : this.t('story.market.withdraw.unsupported'),
-            );
-            await this.reload(true);
-            return;
-        }
-        // Checkpoint, never a push: markDirty coalesces into the ordinary
-        // save cadence (doc 09 §2). The market never pushes the save itself.
-        this.sync.markDirty();
-        this.notice.set(
-            outcome.kind === 'item'
-                ? outcome.toStorage > 0
-                    ? this.t('story.market.withdraw.ok.item-storage', { good })
-                    : this.t('story.market.withdraw.ok.item', { good })
-                : outcome.kind === 'pokemon'
-                  ? this.t('story.market.withdraw.ok.pokemon', { good })
-                  : this.t('story.market.withdraw.ok.poke', { amount: outcome.amount }),
-        );
+        const delivery = await this.withdrawals.deliver(withdrawal);
+        this.notice.set(this.withAckRefusal(this.deliveryLine(delivery, good), [delivery]));
         await this.reload(true);
+    }
+
+    private deliveryLine({ outcome }: WithdrawalDelivery, good: string): string {
+        if (!outcome.applied) {
+            return outcome.reason === 'duplicate'
+                ? this.t('story.market.withdraw.duplicate')
+                : outcome.reason === 'poke-gated'
+                  ? this.t('story.market.withdraw.gated')
+                  : this.t('story.market.withdraw.unsupported');
+        }
+        return outcome.kind === 'item'
+            ? outcome.toStorage > 0
+                ? this.t('story.market.withdraw.ok.item-storage', { good })
+                : this.t('story.market.withdraw.ok.item', { good })
+            : outcome.kind === 'pokemon'
+              ? this.t('story.market.withdraw.ok.pokemon', { good })
+              : this.t('story.market.withdraw.ok.poke', { amount: outcome.amount });
+    }
+
+    /**
+     * The goods are in the save by the time an ack can be refused, so the
+     * refusal is said AFTER the line that says so, never instead of it. Only a
+     * refusal that names a code is quoted: an unknown one's line reads
+     * "nothing changed hands", which is untrue here, and an unanswered ack is
+     * simply finished by the next visit's recovery.
+     */
+    private withAckRefusal(line: string, deliveries: readonly WithdrawalDelivery[]): string {
+        const refusal = deliveries
+            .map(({ ack }) => (ack && !ack.acked ? ack.refusal : null))
+            .find(said => said?.code);
+        return refusal ? `${line} ${this.refusalText(refusal)}` : line;
+    }
+
+    /**
+     * Entry-time recovery (doc 24 §3.5): a withdrawal an earlier visit claimed
+     * but never acked is finished now. Only goods that actually landed THIS
+     * time are news — a row the save already held is re-acked silently.
+     */
+    private narrateRecovery(deliveries: readonly WithdrawalDelivery[]): void {
+        const landed = deliveries.filter(({ outcome }) => outcome.applied);
+        if (landed.length === 0) return;
+        const goods = landed.map(({ withdrawal }) => this.withdrawalLabel(withdrawal.payload));
+        const line = this.withAckRefusal(
+            this.t('story.market.withdraw.recovered', { goods: goods.join(' · ') }),
+            landed,
+        );
+        this.notice.update(current => (current ? `${current} ${line}` : line));
     }
 
     protected async buyImport(offer: ImportStockRow): Promise<void> {

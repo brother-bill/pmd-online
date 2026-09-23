@@ -406,6 +406,79 @@ describe('MarketService (doc 24 §5)', () => {
         });
     });
 
+    describe('withdrawal phase two (ack + recovery list)', () => {
+        afterEach(() => vi.useRealTimers());
+
+        function keyOf(call: number): string | undefined {
+            const init = fetchMock.mock.calls[call][1] as RequestInit;
+            return (init.headers as Record<string, string>)['Idempotency-Key'];
+        }
+
+        it('acks by id with a keyed, bodiless POST', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+            expect(await market.ackWithdrawal(88)).toEqual({ acked: true });
+            const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+            expect(url).toMatch(/\/pmd\/vault\/withdrawals\/88\/ack$/);
+            expect(init.method).toBe('POST');
+            expect(init.body).toBeUndefined();
+            expect(keyOf(0)).toMatch(UUID);
+        });
+
+        it('retries an unknown outcome under the same key', async () => {
+            vi.useFakeTimers();
+            fetchMock.mockRejectedValueOnce(new Error('offline'));
+            fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+            const acking = market.ackWithdrawal(88);
+            await vi.runAllTimersAsync();
+            expect(await acking).toEqual({ acked: true });
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(keyOf(0)).toBe(keyOf(1));
+        });
+
+        it('does not retry a definite refusal, and hands back its code', async () => {
+            fetchMock.mockResolvedValue(
+                errorResponse(404, { statusCode: 404, message: 'withdrawal-gone' }),
+            );
+            const ack = await market.ackWithdrawal(88);
+            expect(ack).toEqual({
+                acked: false,
+                refusal: { status: 404, code: 'withdrawal-gone', raw: 'withdrawal-gone' },
+            });
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it(`stops after ${MARKET.ackAttempts} unanswered tries`, async () => {
+            vi.useFakeTimers();
+            fetchMock.mockRejectedValue(new Error('offline'));
+            const acking = market.ackWithdrawal(88);
+            await vi.runAllTimersAsync();
+            expect(await acking).toEqual({ acked: false, refusal: null });
+            expect(fetchMock).toHaveBeenCalledTimes(MARKET.ackAttempts);
+        });
+
+        it('reads the claimed-but-unacked list', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ rows: [withdrawal] }));
+            const rows = await market.pendingWithdrawals();
+            expect(rows.map(row => row.id)).toEqual([88]);
+            const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+            expect(url).toMatch(/\/pmd\/vault\/withdrawals$/);
+            expect(init.method).toBe('GET');
+        });
+
+        it('answers an unreadable list with nothing to recover, never a guess', async () => {
+            fetchMock.mockResolvedValue(jsonResponse({ rows: [{ id: 'nope' }] }));
+            expect(await market.pendingWithdrawals()).toEqual([]);
+        });
+
+        it('neither acks nor lists for a guest', async () => {
+            token = null;
+            configure();
+            expect(await market.ackWithdrawal(88)).toEqual({ acked: false, refusal: null });
+            expect(await market.pendingWithdrawals()).toEqual([]);
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+    });
+
     describe('refusals', () => {
         it('a 400 with a known code is a refusal, not a delayed courier', async () => {
             fetchMock.mockResolvedValue(
