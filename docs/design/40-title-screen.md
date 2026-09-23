@@ -176,9 +176,21 @@ small `Skip ▸` hint appears one second in.
 
 Skip, `ended` and a mid-playback `error` all want to start the same
 transition, and they can land on the same frame; `OneShot` is the latch that
-lets exactly one of them win. The end is a **400ms fade on the DOM layer**
-(picture and sound together) — a camera fade would black out the canvas,
-which is behind the film and which nobody can see.
+lets exactly one of them win. The end is a **fade to white on the DOM layer**
+(`fadeToWhiteMs`): a white plate comes up over the picture while the sound
+fades, the intro camera is painted white, the layer comes down, and the
+title screen fades in from the same white (`titleFadeInMs`) — one continuous
+wash, not a cut to black and a second picture popping in. A camera fade
+alone could not do it: the canvas is behind the film, where nobody can see
+it.
+
+**Loudness.** The film is the one sound with no `BASE_VOLUME` under it, and
+at gain 1 it played at ~13× the title theme that follows. It is now capped
+at `BALANCE.titleSequence.filmGainCap` (30 %) and, under the cap, follows
+the player's master×music sliders the way every BGM does (`filmGain` in
+`title-video.service.ts`; the cap is calibrated so the default sliders sit
+on it). The file itself is also mastered to one integrated loudness by the
+capture pipeline.
 
 **Every load. No "seen it" flag, no localStorage.**
 
@@ -188,9 +200,9 @@ which is behind the film and which nobody can see.
 |---|---|
 | Path | `video/title-intro.mp4`, under the CDN root — `TITLE_INTRO_VIDEO` in `shared/config/title-registry.ts` |
 | Aspect | 16:9 |
-| Length | ~19 seconds |
-| Audio | **Muxed in** — the intro song is part of the file. The game plays no separate BGM during it |
-| Subtitles | **Burned into the picture.** No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
+| Length | ~43 seconds; ends in white (the last 1.2 s fade to `#fff`) |
+| Audio | **Muxed in** — the song is part of the file, normalised to −16 LUFS. The game plays no separate BGM during it |
+| Text | One word, "MULTIPLAYER", burned into the last three shots. No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
 | Accessibility | `aria-label` from `title.intro.aria`; `playsinline`, `preload="auto"`, no controls, no picture-in-picture |
 
 Serve it with `Access-Control-Allow-Origin` (the R2 bucket sends `*` for
@@ -198,17 +210,24 @@ Serve it with `Access-Control-Allow-Origin` (the R2 bucket sends `*` for
 Without it the element is tainted and its audio cannot go through the gain
 node — see §2.1 for what the service does instead.
 
-**The file does not exist on the CDN yet** (a sibling ticket produces it).
-This branch is fully testable without it: a 404 resolves the prepare step
-`false`, the gate falls through to the title screen's music, and the player
-sees loading → title. That is the path this branch was verified on.
+The file is produced by `scripts/title-capture/` (its README is the cut's
+rulebook) and uploaded by the owner. The sequence is fully testable without
+it: a 404 resolves the prepare step `false`, the gate falls through to the
+title screen's music, and the player sees loading → title (from black).
 
 ## §4 The title screen
 
-`TitleScene` (`Scenes.Title`). The preloaded painting, darkened 45% so the
-prompt clears 4.5:1 over any of the six paintings rather than over whichever
-one happened to be tested; the game's name; one blinking prompt; a small
-legal line.
+`TitleScene` (`Scenes.Title`). Its **own** painting — one of the six, never
+the one the menu will show next (`pickTitleBackground`, preloaded alongside
+the menu's), drifting very slowly over its spare cover and darkened 50 % so
+the prompt clears 4.5:1 over any of them; the game's name as **title art**
+rather than a line of text — a gradient face on a seven-layer extruded
+body, a shine that sweeps the letters every few seconds, a gentle bob, and
+`title.by` ("by brotherbill") beneath it; one blinking prompt; a small legal
+line. It opens from white after the film and from black after the loading
+screen (`fadeFrom` in the scene's init data). Under
+`prefers-reduced-motion` nothing moves: no drift, no bob, no shine, no
+blink.
 
 `TITLE_BGM = 'blue_rescue_team/1-2-title-screen'` (31s, already on the CDN)
 loops through `MusicService.play(..., { loop: true, fadeInMs: 400 })`.
@@ -271,10 +290,9 @@ Every shared boot recipe passes it:
 
 ## §7 Open questions
 
-1. **Title art.** The title screen is the existing main-menu painting with
-   text on it. A real logo / wordmark is an owner call, and nothing else in
-   the sequence depends on which way it goes — `TitleScene` would change in
-   one place.
+1. **Title art.** Resolved 2026-09-22 with rendered type (the layered logo
+   in `TitleScene.drawLogo`) rather than a painted wordmark. A painted logo
+   would still replace it in one place if one is ever made.
 2. **The game's displayed name.** `title.game` is `"PMD Online"`, which is
    the repo's name rather than a decision. If the project has a title, that
    key is where it goes (and the loading screen picks it up for free).

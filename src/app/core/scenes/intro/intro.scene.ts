@@ -85,10 +85,14 @@ export class IntroScene extends BaseScene {
     private async leave(reason: string): Promise<void> {
         this.logger.info(`[Intro] ${reason}`);
         // The fade has to happen on the DOM layer: the canvas is behind it,
-        // so a camera fade would black out something nobody can see.
-        await this.video.fadeOut(BALANCE.titleSequence.fadeMs);
+        // so a camera fade would wash out something nobody can see. The film
+        // goes out through WHITE, and the title comes in from the same white.
+        await this.video.fadeOut(BALANCE.titleSequence.fadeToWhiteMs);
+        // The canvas under the layer is about to show: paint it white first
+        // so taking the layer down is invisible, then let the title fade in.
+        this.cameras.main.setBackgroundColor('#ffffff');
         this.video.teardown();
         // `Title` was registered by the preloader alongside this scene.
-        this.transitionToKey(Scenes.Title);
+        this.transitionToKey(Scenes.Title, { fadeFrom: 'white' });
     }
 }
