@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { BALANCE } from '../../../config/balance.config';
 
-/** Rank-only PMD cards: the saved deck has no suit identity (suits do not affect blackjack). */
+/**
+ * Rank-only PMD cards: the saved deck has no suit identity (suits do not affect blackjack).
+ *
+ * Its size is the table's: `CasinoTableComponent` publishes `--casino-card-h`
+ * and `--casino-card-w` (a share of the dialog's height cap, clamped — see
+ * `BALANCE.casino.layout`), and everything inside is drawn in proportion to
+ * the authored 42x60 card, so a 40px card on a phone is the same card smaller
+ * rather than a 60px card with its corners clipped.
+ */
 @Component({
     selector: 'app-casino-card',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,8 +32,8 @@ import { BALANCE } from '../../../config/balance.config';
         `
             :host {
                 display: inline-block;
-                width: 42px;
-                height: 60px;
+                width: var(--casino-card-w);
+                height: var(--casino-card-h);
                 perspective: 240px;
                 animation: deal var(--deal-ms) ease-out both;
             }
@@ -58,7 +66,8 @@ import { BALANCE } from '../../../config/balance.config';
                 justify-content: space-between;
                 font-family: system-ui, sans-serif;
                 font-weight: 800;
-                font-size: 12px;
+                /* The authored 12px rank at the authored 60px card. */
+                font-size: calc(var(--casino-card-h) * 12 / 60);
                 line-height: 1;
             }
             .back {
@@ -72,7 +81,7 @@ import { BALANCE } from '../../../config/balance.config';
             }
             .emblem {
                 align-self: center;
-                font-size: 16px;
+                font-size: calc(var(--casino-card-h) * 16 / 60);
             }
             .bottom {
                 align-self: flex-end;

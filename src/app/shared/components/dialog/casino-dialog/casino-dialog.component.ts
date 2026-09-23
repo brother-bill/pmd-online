@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -55,12 +56,26 @@ type CasinoGame = (typeof GAMES)[number];
  * hidden-but-alive panel would keep a ten-second round running in a tab
  * nobody is looking at. (It is also what `preserveContent: false` used to
  * buy, said in one fewer moving part.)
+ *
+ * ## The footer is the table's command row
+ *
+ * The paid table's buttons (Deal, Hit/Stand/Double/Split, heads/tails) are
+ * rendered in `[pmdDialogFooter]` next to Leave, from the `actions` template
+ * `CasinoTableComponent` exposes — so they are always on screen and the body
+ * only has to hold the table (owner, 2026-09-23: at 1440p "the coin-toss
+ * button needs scrolling"). The Dig keeps its controls in its own panel.
  */
 @Component({
     selector: 'app-casino-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent, CasinoTableComponent, DailyDigComponent],
+    imports: [
+        NgTemplateOutlet,
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        CasinoTableComponent,
+        DailyDigComponent,
+    ],
     template: `
         <app-pmd-dialog-frame [label]="t('title')">
             <h2 class="title" pmdDialogHeader>{{ t('title') }}</h2>
@@ -86,9 +101,14 @@ type CasinoGame = (typeof GAMES)[number];
                 }
             </div>
 
-            <button type="button" class="pmd-button" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('leave') }}
-            </button>
+            <div class="foot" pmdDialogFooter>
+                @if (table(); as paid) {
+                <ng-container [ngTemplateOutlet]="paid.actions()" />
+                }
+                <button type="button" class="pmd-button leave" (click)="dialogRef.close()">
+                    {{ t('leave') }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -99,12 +119,28 @@ type CasinoGame = (typeof GAMES)[number];
 
             .title {
                 font-size: calc(18px * var(--ui-font-scale, 1));
-                margin: 0 0 6px;
+                margin: 0 0 2px;
             }
 
             .tabs {
                 display: block;
-                margin-bottom: 8px;
+                margin-bottom: 4px;
+            }
+
+            /* One row: the table's commands, then Leave at the far end. It
+               wraps (Leave first to go) rather than clip on a narrow pane. */
+            .foot {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                margin-top: 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .leave {
+                margin-left: auto;
             }
         `,
     ],
@@ -114,6 +150,8 @@ export class CasinoDialogComponent {
     private readonly trans = inject(TranslationService);
 
     protected readonly game = signal<CasinoGame>('blackjack');
+    /** The paid table, when a paid tab is showing: its commands fill the footer. */
+    protected readonly table = viewChild(CasinoTableComponent);
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<CasinoGame>[] = GAMES.map(key => ({
         key,
