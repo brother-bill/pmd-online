@@ -3535,6 +3535,19 @@
                     "stormedQueue": "Un cliente de la cola se cansó y se fue.",
                     "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
                 }
+            },
+            "station": {
+                "crate": "Caja",
+                "crateOf": "Caja: {{item}}",
+                "counter": "Encimera",
+                "board": "Tabla de cortar",
+                "stove": "Fogón",
+                "press": "Exprimidor",
+                "rack": "Escurreplatos",
+                "sink": "Fregadero",
+                "bin": "Cubo de basura",
+                "pass": "Pasaplatos",
+                "table": "Mesa"
             }
         }
     },

@@ -4420,6 +4420,19 @@
                     "stormedQueue": "A customer in the queue gave up and left.",
                     "turnedAway": "The queue is full: {{count}} turned away at the door."
                 }
+            },
+            "station": {
+                "crate": "Crate",
+                "crateOf": "Crate: {{item}}",
+                "counter": "Counter",
+                "board": "Chopping board",
+                "stove": "Stove",
+                "press": "Juice press",
+                "rack": "Plate rack",
+                "sink": "Sink",
+                "bin": "Bin",
+                "pass": "Pass",
+                "table": "Table"
             }
         }
     },
