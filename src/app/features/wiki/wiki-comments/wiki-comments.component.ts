@@ -13,9 +13,11 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_COMMENT_LIMITS } from '@singularity/pmd-contracts';
-import type { WikiComment } from '@singularity/pmd-contracts';
+import type { PatchNote, WikiComment } from '@singularity/pmd-contracts';
 import { WikiCommentsService } from './wiki-comments.service';
 import type { WikiCommentRefusal } from './wiki-comments.service';
+import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
+import { DEV_BUILD_VERSION } from '../../../core/services/build-version/build-version.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 
@@ -60,6 +62,7 @@ const REFUSAL_KEYS: Record<WikiCommentRefusal, string> = {
     comment_deleted: 'story.wiki.comments.error.alreadyDeleted',
     comment_not_root: 'story.wiki.comments.error.failed',
     comment_html: 'story.wiki.comments.error.html',
+    patch_not_found: 'story.wiki.comments.error.patchNotFound',
     throttled: 'story.wiki.comments.error.throttled',
     signed_out: 'story.wiki.comments.error.signedOut',
     empty: 'story.wiki.comments.error.empty',
@@ -100,6 +103,13 @@ const YEAR = 365 * DAY;
  * thread comes oldest-first, each with its own cursor, and "load more" appends
  * rather than replacing — an offset page would repeat a row every time someone
  * else commented while this player was reading (see `paging.ts`).
+ *
+ * **Comments sort into the patch they were made in** (owner, 2026-09-23). A
+ * native `<select>` lists the releases from the patch notes endpoint plus
+ * "All"; choosing one re-reads the roots with `?patch=<tag>`, and every root
+ * that says which build its author was running wears that version as a chip.
+ * The section's heading is the Comments TAB (`WikiDiscussionComponent`), so
+ * this component draws no heading of its own.
  */
 @Component({
     selector: 'app-wiki-comments',
@@ -115,6 +125,7 @@ export class WikiCommentsComponent {
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
     private readonly portraits = inject(PortraitLoaderService);
+    private readonly patchNotes = inject(PatchNotesService);
 
     protected readonly bodyMax = WIKI_COMMENT_LIMITS.bodyMax;
     protected readonly lifetimeCap = WIKI_COMMENT_LIMITS.perUserLifetime;
@@ -128,6 +139,19 @@ export class WikiCommentsComponent {
     /** True once a read came back empty-handed; drives the retry line. */
     protected readonly unreachable = signal(false);
     private readonly threads = signal<Record<string, Thread>>({});
+    /**
+     * Bumped by every first-page read. A reader who flicks through the patch
+     * filter fires several reads, and only the LAST one may land — an earlier
+     * one arriving late would show one patch's comments under another's name.
+     */
+    private readSerial = 0;
+
+    // ─── the patch filter ───
+
+    /** Every release, newest first; empty until (and unless) they arrive. */
+    protected readonly releases = signal<readonly PatchNote[]>([]);
+    /** The tag the list is narrowed to; `''` is "All". */
+    protected readonly patch = signal('');
 
     // ─── composing ───
 
@@ -187,6 +211,7 @@ export class WikiCommentsComponent {
 
     constructor() {
         void this.reload();
+        void this.loadReleases();
 
         // One place that loads portraits, for every path that adds a comment
         // to the page — first page, "load more", an opened thread, a posted
@@ -335,8 +360,10 @@ export class WikiCommentsComponent {
 
     /** First page of roots — also the retry, which is why it resets the list. */
     protected async reload(): Promise<void> {
+        const serial = ++this.readSerial;
         this.loading.set(true);
-        const page = await this.comments.listComments();
+        const page = await this.comments.listComments(null, this.patch() || null);
+        if (serial !== this.readSerial) return;
         this.loading.set(false);
         if (!page) {
             this.unreachable.set(true);
@@ -351,8 +378,10 @@ export class WikiCommentsComponent {
     /** Next page of roots, appended. Never replaces: see the class header. */
     protected async loadMore(): Promise<void> {
         if (this.loading()) return;
+        const serial = this.readSerial;
         this.loading.set(true);
-        const page = await this.comments.listComments(this.cursor());
+        const page = await this.comments.listComments(this.cursor(), this.patch() || null);
+        if (serial !== this.readSerial) return;
         this.loading.set(false);
         if (!page) {
             this.unreachable.set(true);
@@ -362,6 +391,60 @@ export class WikiCommentsComponent {
         this.roots.update(current => [...current, ...page.items]);
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
+    }
+
+    /**
+     * The releases for the filter. Best-effort: without them the select
+     * offers "All" alone, which is exactly the list the page had before
+     * there was a filter.
+     */
+    private async loadReleases(): Promise<void> {
+        const releases = await this.patchNotes.listReleases();
+        if (releases) this.releases.set(releases);
+    }
+
+    /** "September 4, 2026 — Calmer dialog openings · 2026.09.04+37431dc". */
+    protected releaseLabel(release: PatchNote): string {
+        return release.title && release.title !== release.tag
+            ? `${release.title} · ${release.tag}`
+            : release.tag;
+    }
+
+    /** The chip's text: `v2026.09.23+abc1234`, the way the game's own label reads. */
+    protected versionLabel(version: string): string {
+        return version === DEV_BUILD_VERSION ? version : `v${version}`;
+    }
+
+    /**
+     * Narrow the list to one patch, or widen it back to all of them.
+     *
+     * Everything that hangs off a row is dropped with the rows — an open
+     * thread, a half-written reply, an edit — because the rows it hung off
+     * may not be in the next list at all.
+     */
+    protected onPatch(event: Event): void {
+        const tag = (event.target as HTMLSelectElement).value;
+        if (tag === this.patch()) return;
+        this.patch.set(tag);
+        this.threads.set({});
+        this.replyTo.set(null);
+        this.editing.set(null);
+        this.confirming.set(null);
+        this.roots.set([]);
+        this.cursor.set(null);
+        this.hasMore.set(false);
+        void this.reload();
+    }
+
+    /**
+     * Would a comment posted now belong in the list on screen? Yes under
+     * "All", and under the newest release — the window a comment posted today
+     * falls in. Under an older patch it would not, and splicing it in would
+     * show the reader a list the server will never serve.
+     */
+    private showsNewComments(): boolean {
+        const patch = this.patch();
+        return !patch || patch === this.releases()[0]?.tag;
     }
 
     protected toggleReplies(rootId: string): void {
@@ -430,9 +513,12 @@ export class WikiCommentsComponent {
         // Prepended, not refetched: the list is newest-first and keyset-paged,
         // so re-reading page one would show this comment twice — once here and
         // once in whatever the cursor next returns.
-        this.roots.update(current => [result.comment, ...current]);
+        const shown = this.showsNewComments();
+        if (shown) this.roots.update(current => [result.comment, ...current]);
         this.draft.set('');
-        this.announce(this.t('story.wiki.comments.posted'));
+        this.announce(
+            this.t(shown ? 'story.wiki.comments.posted' : 'story.wiki.comments.postedElsewhere'),
+        );
         this.focusAfterRender('#wiki-comment-body');
     }
 

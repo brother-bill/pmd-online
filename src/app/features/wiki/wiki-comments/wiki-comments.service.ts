@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
+    GameVersionSchema,
     WIKI_COMMENT_ERRORS,
     WIKI_COMMENT_ERROR_CODES,
     WIKI_COMMENT_LIMITS,
@@ -11,6 +12,10 @@ import type { WikiComment, WikiCommentErrorCode, WikiCommentPage } from '@singul
 import { environment } from '../../../../environments/environment';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import {
+    BuildVersionService,
+    DEV_BUILD_VERSION,
+} from '../../../core/services/build-version/build-version.service';
 
 /**
  * Why a write did not happen, in ONE union the UI switches on.
@@ -66,6 +71,7 @@ export type WikiCommentWrite =
 @Injectable({ providedIn: 'root' })
 export class WikiCommentsService {
     private readonly auth = inject(PmdAuthService);
+    private readonly build = inject(BuildVersionService);
 
     /** Does this player have an account to post with? */
     get signedIn(): boolean {
@@ -74,9 +80,18 @@ export class WikiCommentsService {
 
     // ─── reads ───
 
-    /** Top-level comments, newest first. `null` = the server did not answer. */
-    listComments(cursor: string | null = null): Promise<WikiCommentPage | null> {
-        return this.readPage('/pmd/wiki/comments', cursor);
+    /**
+     * Top-level comments, newest first. `null` = the server did not answer.
+     *
+     * `patch` narrows the list to one release's window (`?patch=<tag>`) — by
+     * when a comment was POSTED, not by the `gameVersion` it carries; the
+     * contract's `WikiCommentListQuerySchema` says why. `null` is every patch.
+     */
+    listComments(
+        cursor: string | null = null,
+        patch: string | null = null,
+    ): Promise<WikiCommentPage | null> {
+        return this.readPage('/pmd/wiki/comments', cursor, patch ? { patch } : {});
     }
 
     /**
@@ -93,9 +108,11 @@ export class WikiCommentsService {
     async postComment(body: string, parentId?: string): Promise<WikiCommentWrite> {
         const refusal = checkBody(body);
         if (refusal) return { ok: false, reason: refusal };
+        const gameVersion = this.gameVersion();
         return this.write('POST', '/pmd/wiki/comments', {
             body: body.trim(),
             ...(parentId ? { parentId } : {}),
+            ...(gameVersion ? { gameVersion } : {}),
         });
     }
 
@@ -115,6 +132,20 @@ export class WikiCommentsService {
      */
     deleteComment(id: string): Promise<WikiCommentWrite> {
         return this.write('DELETE', `/pmd/wiki/comments/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * The build this player is running, for the comment's version chip — or
+     * nothing. A local build (`dev`) says nothing, because "dev" groups no
+     * one's comments with anyone's. A stamp that does not match the
+     * contract's `GameVersionSchema` says nothing either: the server would
+     * refuse the WHOLE comment over it, and a version label is never worth a
+     * player's words.
+     */
+    private gameVersion(): string | null {
+        const version = this.build.version();
+        if (version === DEV_BUILD_VERSION) return null;
+        return GameVersionSchema.safeParse(version).success ? version : null;
     }
 
     // ─── transport ───
@@ -137,8 +168,15 @@ export class WikiCommentsService {
         }
     }
 
-    private async readPage(path: string, cursor: string | null): Promise<WikiCommentPage | null> {
-        const params = new URLSearchParams({ limit: String(WIKI_COMMENT_LIMITS.pageDefault) });
+    private async readPage(
+        path: string,
+        cursor: string | null,
+        query: Record<string, string> = {},
+    ): Promise<WikiCommentPage | null> {
+        const params = new URLSearchParams({
+            limit: String(WIKI_COMMENT_LIMITS.pageDefault),
+            ...query,
+        });
         if (cursor) params.set('cursor', cursor);
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);

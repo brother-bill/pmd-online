@@ -1,0 +1,44 @@
+<!--
+    The Patch notes tab's panel. No heading of its own: the tab names the
+    panel, and each note's title is an h3 under the section's h2.
+-->
+<div class="wiki-patch-notes" [attr.lang]="lang">
+    <p class="intro">{{ t('story.wiki.patchNotes.intro') }}</p>
+    <p class="notice" role="status">@if (loading()) { {{ t('story.wiki.patchNotes.loading') }} }</p>
+
+    @if (rendered().length > 0) {
+    <ol class="note-list">
+        @for (entry of rendered(); track entry.note.tag) {
+        <li>
+            <article class="note" [attr.aria-labelledby]="'pn-title-' + slug(entry.note.tag)">
+                <h3 [id]="'pn-title-' + slug(entry.note.tag)">{{ entry.note.title }}</h3>
+                <p class="meta">
+                    @if (showsTag(entry.note)) {
+                    <span class="tag">{{ entry.note.tag }}</span>
+                    }
+                    <time [attr.datetime]="entry.note.publishedAt">{{
+                        published(entry.note.publishedAt)
+                    }}</time>
+                </p>
+                <div class="note-body" [innerHTML]="entry.html"></div>
+            </article>
+        </li>
+        }
+    </ol>
+    @if (unreachable()) {
+    <p class="empty">{{ t('story.wiki.patchNotes.unreachable') }}</p>
+    } @if (hasMore()) {
+    <button type="button" class="pmd-button more" [disabled]="loading()" (click)="loadMore()">
+        {{ t('story.wiki.patchNotes.loadMore') }}
+    </button>
+    } } @else if (unreachable() && !loading()) {
+    <p class="empty">
+        <span>{{ t('story.wiki.patchNotes.unreachable') }}</span>
+        <button type="button" class="pmd-button" (click)="reload()">
+            {{ t('story.wiki.patchNotes.retry') }}
+        </button>
+    </p>
+    } @else if (!loading()) {
+    <p class="empty">{{ t('story.wiki.patchNotes.empty') }}</p>
+    }
+</div>
