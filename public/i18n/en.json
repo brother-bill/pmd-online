@@ -4509,6 +4509,30 @@
                     "uncookable": "This layout can't cook every dish on the menu.",
                     "crates": "This layout doesn't have crates for every ingredient on the menu."
                 }
+            },
+            "radio": {
+                "name": "Radio",
+                "today": "♪ Today: {{title}}",
+                "nowPlaying": "♪ {{title}}",
+                "track": {
+                    "spindasCafe": "Spinda's Café",
+                    "jobClear": "Job Clear!",
+                    "ludicoloDance": "Ludicolo Dance",
+                    "kecleonShopEos": "Kecleon's Shop (Explorers of Sky)",
+                    "pokemonSquareRt": "Pokémon Square (Rescue Team)",
+                    "kecleonShopDx": "Kecleon Shop (Rescue Team DX)",
+                    "shayminVillage": "Shaymin Village",
+                    "pokemonSquareDx": "Pokémon Square (Rescue Team DX)",
+                    "friendAreaFieldRt": "Friend Area: Field (Rescue Team)",
+                    "kecleonShopRt": "Kecleon Shop (Rescue Team)",
+                    "friendAreaFieldDx": "Friend Area: Field (Rescue Team DX)",
+                    "guildRemix": "Wigglytuff's Guild (Remix)",
+                    "beachAtDusk": "On the Beach at Dusk",
+                    "endOfTheDay": "At the End of the Day",
+                    "makuhitaDojo": "Makuhita Dojo",
+                    "stadiumRave": "Stadium Rave",
+                    "unknown": "a song"
+                }
             }
         }
     },

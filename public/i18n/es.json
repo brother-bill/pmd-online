@@ -3624,6 +3624,30 @@
                     "uncookable": "Esta distribución no puede cocinar todos los platos del menú.",
                     "crates": "Esta distribución no tiene cajas para todos los ingredientes del menú."
                 }
+            },
+            "radio": {
+                "name": "Radio",
+                "today": "♪ Hoy: {{title}}",
+                "nowPlaying": "♪ {{title}}",
+                "track": {
+                    "spindasCafe": "Café de Spinda",
+                    "jobClear": "¡Misión cumplida!",
+                    "ludicoloDance": "Baile de Ludicolo",
+                    "kecleonShopEos": "Tienda de Kecleon (Exploradores del Cielo)",
+                    "pokemonSquareRt": "Plaza Pokémon (Equipo de Rescate)",
+                    "kecleonShopDx": "Tienda de Kecleon (Equipo de Rescate DX)",
+                    "shayminVillage": "Aldea Shaymin",
+                    "pokemonSquareDx": "Plaza Pokémon (Equipo de Rescate DX)",
+                    "friendAreaFieldRt": "Zona Amiga: Pradera (Equipo de Rescate)",
+                    "kecleonShopRt": "Tienda de Kecleon (Equipo de Rescate)",
+                    "friendAreaFieldDx": "Zona Amiga: Pradera (Equipo de Rescate DX)",
+                    "guildRemix": "Gremio de Wigglytuff (remix)",
+                    "beachAtDusk": "En la playa al atardecer",
+                    "endOfTheDay": "Al final del día",
+                    "makuhitaDojo": "Dojo Makuhita",
+                    "stadiumRave": "Rave del Estadio",
+                    "unknown": "una canción"
+                }
             }
         }
     },

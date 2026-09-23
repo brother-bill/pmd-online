@@ -33,6 +33,7 @@ import { KitchenView } from './kitchen-view';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
+import { createRadioLayer } from './radio';
 import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
@@ -490,7 +491,11 @@ export class RestaurantScene extends DistrictScene {
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
         };
-        this.layers = [createStationsLayer(context), createCustomersLayer(context)];
+        this.layers = [
+            createStationsLayer(context),
+            createCustomersLayer(context),
+            createRadioLayer(context, this.musicService),
+        ];
         await view.mount(kitchen.state);
     }
 
