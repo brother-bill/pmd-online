@@ -13,6 +13,7 @@ import type {
 import type { YardAward } from '../../../shared/lib/minigames/yard-tickets';
 import type {
     TableEvent,
+    TableHostOptions,
     TableIntent,
     TableSnapshot,
     TableState,
@@ -55,6 +56,10 @@ export class TableSessionService {
 
     private def: MinigameDef<unknown, unknown> | null = null;
     private host: TableHost<unknown, unknown> | null = null;
+    /** The open table's host hooks (a proposing lobby's, doc 45 §3.8); `{}` for the yard. */
+    private hostOptions: TableHostOptions = {};
+    /** Yard tables pay tickets at `over`; a table opened with `openCustom` pays its own way. */
+    private paysYard = true;
     /** Peers who have said hello at this table (host election candidates). */
     private members = new Set<string>();
     /** peerId → first sweep that missed them; drives TABLE_LEAVE_GRACE_MS. */
@@ -94,9 +99,42 @@ export class TableSessionService {
     open(gameId: string, tableId = `yard:${gameId}`): void {
         const game = getYardGame(gameId);
         if (!game) return;
+        this.openWith(game.def as unknown as MinigameDef<unknown, unknown>, gameId, tableId, {}, true);
+    }
+
+    /**
+     * Sit down at a table that is not a yard game — Spinda's chef's table
+     * (doc 45 §3.8) is the first. Same transport, same election, same grace;
+     * the caller brings the def and the host hooks for its lobby, and the
+     * result is the caller's to pay (no yard tickets).
+     */
+    openCustom<S, M>(
+        def: MinigameDef<S, M>,
+        gameId: string,
+        tableId: string,
+        options: TableHostOptions<S> = {},
+    ): void {
+        this.openWith(
+            def as unknown as MinigameDef<unknown, unknown>,
+            gameId,
+            tableId,
+            options as TableHostOptions,
+            false,
+        );
+    }
+
+    private openWith(
+        def: MinigameDef<unknown, unknown>,
+        gameId: string,
+        tableId: string,
+        options: TableHostOptions,
+        paysYard: boolean,
+    ): void {
         this.close();
 
-        this.def = game.def as unknown as MinigameDef<unknown, unknown>;
+        this.def = def;
+        this.hostOptions = options;
+        this.paysYard = paysYard;
         this._gameId.set(gameId);
         this.paidOut = false;
         this._award.set(null);
@@ -107,7 +145,7 @@ export class TableSessionService {
         // their hello migrates us in a single event (doc 26 §2).
         const state = initialTableState(tableId, gameId, this.session.selfId);
         this._state.set(state);
-        this.host = new TableHost(this.def, tableId);
+        this.host = new TableHost(this.def, tableId, 0, this.hostOptions);
 
         this.installHandlers();
         this.session.announceTable(tableId, gameId, this.session.selfId, 0);
@@ -132,6 +170,8 @@ export class TableSessionService {
         this.clearHandlers();
         this.def = null;
         this.host = null;
+        this.hostOptions = {};
+        this.paysYard = true;
         this.members.clear();
         this.missingSince.clear();
         this._state.set(null);
@@ -170,14 +210,28 @@ export class TableSessionService {
     play(move: unknown): void {
         this.submit({ kind: 'move', move });
     }
+    /** Host: put a configuration on the table (doc 45 §3.8). */
+    propose(config: unknown): void {
+        this.submit({ kind: 'propose', config });
+    }
+    /** Seated, not the host: reject the live proposal (once per lobby). */
+    veto(): void {
+        this.submit({ kind: 'veto' });
+    }
+
+    /** A fresh table seed — outside every reducer, so the platform RNG is fine here. */
+    static drawSeed(): number {
+        return (Math.random() * 0x7fffffff) | 0;
+    }
 
     /**
      * Start the game. The seed is drawn here, once, by whoever presses Start
      * and then travels in the `started` event — so it is part of the ordered
-     * log like everything else and every peer deals the same board.
+     * log like everything else and every peer deals the same board. A lobby
+     * whose game needs more than a seed passes both (`setup`, doc 45 §3.8).
      */
-    start(): void {
-        this.submit({ kind: 'start', seed: (Math.random() * 0x7fffffff) | 0 });
+    start(seed = TableSessionService.drawSeed(), setup?: unknown): void {
+        this.submit(setup === undefined ? { kind: 'start', seed } : { kind: 'start', seed, setup });
     }
 
     /** True when the lobby is startable (seat count + everyone ready). */
@@ -223,7 +277,7 @@ export class TableSessionService {
         const next = applyTableEvent(this.def, state, event);
         if (next === state) return;
         this._state.set(next);
-        if (next.phase === 'over') void this.payOut(next);
+        if (next.phase === 'over' && this.paysYard) void this.payOut(next);
     }
 
     private installHandlers(): void {
@@ -313,7 +367,7 @@ export class TableSessionService {
         if (elected === state.hostId) return;
         this._state.set({ ...state, hostId: elected });
         if (elected === this.session.selfId && this.def) {
-            this.host = new TableHost(this.def, state.tableId, state.seq);
+            this.host = new TableHost(this.def, state.tableId, state.seq, this.hostOptions);
             const announce = this.host.announceHost(elected);
             this.session.broadcastTableEvents([announce]);
             this.applyLocal(announce);
