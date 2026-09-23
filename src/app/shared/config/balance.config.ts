@@ -2509,6 +2509,24 @@ export const BALANCE = {
             radioCooldownSeconds: 1,
             /** Tracks a run's radio playlist may carry: ten day tracks plus earned records. */
             playlistMax: 24,
+            /**
+             * A bank from a run you walked away from pays ×1.0 after this many
+             * local days, if you never start or join another run first (§16.4).
+             */
+            staleBankDays: 7,
+            /** Pay-once keys (`runId:day`, a service id) each player remembers (§7.3). */
+            paidKeysKept: 50,
+        },
+
+        // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──
+        tutorial: {
+            blueprintId: 'diner',
+            /** Two dishes: a board-only one and one that fries — crate → board → plate → serve → bus → wash. */
+            menu: ['apple_slices', 'sitrus_sizzle'],
+            /** One minute of service after the 3-2-1. */
+            seconds: 60,
+            /** `assist.patience` index: relaxed — nobody walks out on a first shift. */
+            patienceAssist: 3,
         },
 
         // ── assists (§6.4) — the wire carries an INDEX into each table ──

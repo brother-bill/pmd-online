@@ -2782,7 +2782,8 @@
                 "shop": "Kecleon is selling you a",
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
-                "fishing": "You reeled in a"
+                "fishing": "You reeled in a",
+                "restaurant": "パッチールから受け取った："
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -3535,6 +3536,106 @@
                     "stormedQueue": "列のお客さんが待ちきれずに帰りました。",
                     "turnedAway": "列がいっぱいです：{{count}}人が入れずに帰りました。"
                 }
+            },
+            "hud": {
+                "label": "カフェの営業",
+                "orders": "注文一覧",
+                "ticketLabel": "{{table}}番テーブル：{{dish}}、残りの我慢 {{seconds}}秒、{{mood}}。",
+                "table": "{{table}}番",
+                "critic": "評論家",
+                "step": {
+                    "raw": "{{item}}",
+                    "chopped": "切った{{item}}",
+                    "pot": "鍋で煮る",
+                    "pan": "フライパンで焼く",
+                    "press": "しぼってビンへ"
+                },
+                "patience": {
+                    "0": "ごきげん",
+                    "1": "イライラ",
+                    "2": "おこっている"
+                },
+                "noOrders": "まだ注文はありません。手を振るお客さんを待とう。",
+                "clockLabel": "営業時間の残り {{seconds}}秒",
+                "getReady": "準備して…",
+                "lastOrders": "ラストオーダー！",
+                "oneMinute": "残り1分。",
+                "score": "スコア",
+                "takings": "売上",
+                "tips": "チップ",
+                "combo": "コンボ",
+                "chefs": "シェフ",
+                "you": "あなた",
+                "host": "ホスト",
+                "parked": "離席中",
+                "emptyHands": "手ぶら",
+                "held": {
+                    "dirty": "よごれた皿 ×{{count}}",
+                    "burnt": "こげたもの",
+                    "plate": "皿（{{count}}つのせている）",
+                    "pot": "鍋（{{count}}つ入り）",
+                    "pan": "フライパン（{{count}}つ入り）",
+                    "bottle": "できたドリンク",
+                    "mix": "できた料理",
+                    "mop": "モップ"
+                }
+            },
+            "results": {
+                "title": "営業終了 — {{layout}}",
+                "runComplete": "10日間やりきった！",
+                "dayLost": "{{day}}日目 失敗",
+                "stars": "星 {{stars}} / 3",
+                "ledger": "提供 {{served}} ・ 帰った客 {{lost}} / 上限 {{limit}}",
+                "dishesCaption": "提供した料理",
+                "served": "提供",
+                "lost": "帰った客",
+                "burnt": "こがした",
+                "bestCombo": "最高コンボ",
+                "tips": "チップ",
+                "takings": "売上",
+                "alreadyPaid": "この日の支払いはすみました。",
+                "banked": "{{share}}ポケを営業期間の終わりまで積み立てました。",
+                "paid": "{{money}}ポケを手に入れた。",
+                "capped": "{{capped}}ポケはパッチールの1日の上限にかかりました（上限より上は半額）。",
+                "split": "売上を{{chefs}}人のシェフで分けました（パーティーボーナスつき）。",
+                "bank": "この営業期間の積立：{{bank}}ポケ。",
+                "runPaid": "営業期間の支払い：{{money}}ポケ（積立 {{banked}} × {{mult}}）。",
+                "stale": "前の営業期間の積立 {{money}}ポケが支払われた。",
+                "starItem": "星3つ！パッチールから{{item}}をもらった。",
+                "levelUp": "カフェがレベル{{level}}になった！",
+                "newBest": "このレイアウトの最高記録！",
+                "newBestRun": "営業期間の最高記録！",
+                "continue": "つづける",
+                "waitHost": "とじる",
+                "plan": "{{day}}日目の準備へ",
+                "saveLeave": "セーブして出る",
+                "leave": "カフェを出る"
+            },
+            "tutorial": {
+                "hud": "パッチールとの初仕事：手を振るテーブルで注文を取り、料理して、皿にのせて出そう。食べ終わったら皿を下げて洗おう。",
+                "resultsTitle": "はじめての営業",
+                "done": "ありがとう、パッチール！",
+                "pitch": {
+                    "0": "あら！新しい顔ね、ちょうどよかった。お昼のお客さんが来るのに、今日はフラフラなの。",
+                    "1": "1分間で2品：リンゴのスライスとオボンのソテー。注文を取って、箱から材料を出して、まな板で切って、皿にのせて出してね。",
+                    "2": "食べ終わったら皿を下げて洗ってね。きれいな皿がないと営業できないの！"
+                },
+                "title": "パッチールを手伝う？",
+                "body": "ダイナーで1分間のソロ営業。はじめての営業では、お客さんは怒って帰りません。",
+                "yes": "料理しよう",
+                "no": "今はやめる",
+                "thanks": "すばらしいわ！キッチンはいつでも使ってね。友だちも連れてきて！"
+            },
+            "spinda": {
+                "title": "パッチールのカフェ",
+                "level": "カフェレベル {{level}}（星 {{stars}}こ獲得）。",
+                "nextLevel": "レベル{{level}}まで あと星 {{stars}}こ。",
+                "topLevel": "カフェは最高レベル！",
+                "best": "{{layout}}の最高の日：売上 {{score}}、{{stars}}★。",
+                "bestRun": "最高の営業期間：{{days}}日、売上 {{takings}}。",
+                "noRecords": "まだ記録がありません。シェフのテーブルで営業しよう！",
+                "ok": "ありがとう",
+                "close": "とじる"
             }
         }
     },
