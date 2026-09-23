@@ -81,6 +81,9 @@ const GARDEN_KIT_CANS = 3;
                 <button class="debug-btn" (click)="run('Story reset (Act 1)', resetStoryAct1)">
                     Reset story — Act 1 only
                 </button>
+                <button class="debug-btn" (click)="run('Missions reset', resetMissions)">
+                    Reset missions — every accepted job
+                </button>
 
                 <div class="debug-section">Progression</div>
                 <button class="debug-btn" (click)="run('Dungeon progress reset', resetProgress)">
@@ -387,6 +390,12 @@ export class DebugMenuComponent {
 
     protected readonly resetStoryAct1 = async (): Promise<void> => {
         await this.storyState.resetStory('act1');
+    };
+
+    /** Clears a stuck board (2026-09-23) without touching the rest of the save. */
+    protected readonly resetMissions = async (): Promise<string> => {
+        const removed = await this.save.resetMissions();
+        return `Missions reset (${removed} removed)`;
     };
 
     protected readonly resetProgress = async (): Promise<void> => {

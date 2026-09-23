@@ -1136,6 +1136,12 @@ export class TestApiService {
             bagContents: () => this.save.getBag(),
             storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
+            /**
+             * Finish an accepted job without the dungeon — the same queued
+             * write the scene's outlaw/client/escort completions make, so
+             * the state machine applies (false = refused).
+             */
+            completeMission: (id: string) => this.save.completeMission(id, {}),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
@@ -1226,6 +1232,14 @@ export class TestApiService {
              * e.g. resetStory('act1'); no arg wipes everything story.
              */
             resetStory: (scope?: string) => this.storyState.resetStory(scope),
+            /**
+             * Mission-ledger reset (2026-09-23): drop one accepted/claimed
+             * mission doc by id, or all of them, keeping the rest of the
+             * profile — the way out of a stuck board without a save wipe.
+             *   await __pmdTestApi.resetMissions('daily-2026-09-23-3')
+             * Resolves how many docs were removed.
+             */
+            resetMissions: (id?: string) => this.save.resetMissions(id),
             /**
              * Everything a page RELOAD used to buy an e2e test, without the
              * reload (`e2e/helpers/fixtures.ts`).
