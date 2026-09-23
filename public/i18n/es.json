@@ -3359,6 +3359,26 @@
                 "loadMore": "Cargar notas del parche anteriores",
                 "opensInNewTab": "(se abre en una pestaña nueva)"
             }
+        },
+        "restaurant": {
+            "dish": {
+                "apple_slices": "Rodajas de manzana",
+                "oran_stew": "Guiso de baya Aranja",
+                "sitrus_sizzle": "Salteado de Zidra",
+                "dream_juice": "Zumo sueño",
+                "gummi_salad": "Ensalada de gominolas",
+                "cheri_chili": "Chili de Zreza",
+                "blaze_fritter": "Buñuelo llameante",
+                "aspear_sorbet": "Sorbete de Perasi",
+                "leppa_smoothie": "Batido de Zanama",
+                "lum_soup": "Sopa curalotodo Ziuela",
+                "wonder_parfait": "Parfait maravilla"
+            },
+            "blueprint": {
+                "diner": "Cafetería",
+                "split": "Cocina dividida",
+                "terrace": "Terraza"
+            }
         }
     },
     "species": {
