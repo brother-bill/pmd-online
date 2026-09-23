@@ -31,9 +31,16 @@ const SETUP = {
     species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
 };
 
+/**
+ * Re-pinned by R10 (doc 45 §16.1, §16.4): every blueprint gained its `radio`
+ * cell (a station, so `cells` grew and a floor cell went), and `ScoreState`
+ * gained the quests' `tally`. The service PLAYED identically — the same
+ * takings, tips, combo, served, lost and dishes as R1's pin — so only the
+ * hashes and the score's new field moved.
+ */
 const GOLDEN = {
     tick: 4860,
-    hash: 4031222105,
+    hash: 4150680268,
     score: {
         takings: 465,
         tips: 51,
@@ -44,8 +51,15 @@ const GOLDEN = {
         burnt: 0,
         perDish: { oran_stew: 5, apple_slices: 2 },
         stars: 1,
+        tally: {
+            species: { Fomantis: 1, Sunflora: 2, Wooloo: 1, Wurmple: 2 },
+            strokes: 0,
+            bussed: 5,
+            courses: 0,
+            critic: 0,
+        },
     },
-    hashes: { 1000: 1332223633, 2000: 3454715527, 3000: 1497325692, 4000: 207440694 },
+    hashes: { 1000: 3725721977, 2000: 465626485, 3000: 3284011508, 4000: 918162400 },
 };
 
 interface Played {

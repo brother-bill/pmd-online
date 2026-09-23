@@ -2,7 +2,11 @@ import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
 import { getDish } from '../../config/recipes.config';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, getBlueprint } from '../../config/restaurant/blueprints';
+import type { DayModifierKind } from '../../config/restaurant/days.config';
+import { DAY_MODIFIER_KINDS, RUN_DAYS } from '../../config/restaurant/days.config';
 import { compileKitchenGrid } from './kitchen-grid';
+import type { KitchenLayout } from './kitchen-layout';
+import { validateLayout } from './kitchen-layout';
 import type {
     Arrival,
     CellState,
@@ -15,11 +19,23 @@ import type {
     KitchenItem,
     KitchenItemKind,
     KitchenPhase,
+    KitchenRunSetup,
     KitchenSetup,
     KitchenState,
     Order,
     ScoreState,
+    ScoreTally,
 } from './kitchen-machine';
+import type {
+    DayResult,
+    DayToday,
+    Puddle,
+    RadioState,
+    RestaurantCheckpoint,
+    RunState,
+    RunStatus,
+} from './kitchen-run';
+import { runIdOf, UPGRADE_IDS, upgradeMax } from './kitchen-run';
 import type {
     CkByePayload,
     CkFramePayload,
@@ -48,7 +64,9 @@ import type {
  * than shape: every item a chef, cell or container names exists and is
  * named exactly once (no dangling ids, no cycles for `destroy` to chase),
  * the cells are the blueprint's own stations, and every cell index is on
- * the grid. A forged snapshot is dropped, never stepped.
+ * the grid. A forged snapshot is dropped, never stepped. A run's layout is
+ * re-validated with `validateLayout`, exactly as the reducer checks the
+ * host's `layout` input and a checkpoint is checked on load (§13.4).
  *
  * Authority (who may send what) is not decided here — that is the session's
  * (the transport's peer id, the host's frame order).
@@ -60,8 +78,13 @@ const MAX_ID_CHARS = 64;
 const MAX_CELL = BLUEPRINT_MAX_W * BLUEPRINT_MAX_H;
 const MAX_X = BLUEPRINT_MAX_W * BALANCE.restaurant.cellUnits;
 const MAX_Y = BLUEPRINT_MAX_H * BALANCE.restaurant.cellUnits;
-/** Longest service + countdown, in ticks, with room to spare. */
+/** Longest service + countdown, in ticks, with room to spare — the bound on every DURATION. */
 const MAX_TICK = 20 * 60 * BALANCE.restaurant.tickHz;
+/**
+ * The bound on an ABSOLUTE tick. A run's planning phase has no timer (§13.3)
+ * and its clock keeps counting, so the clock is bounded like a seq.
+ */
+const MAX_AT = 2 ** 31 - 1;
 const MAX_SEQ = 2 ** 31 - 1;
 /** One frame: four chefs pressing a few things in one tick, plus host inputs. */
 const MAX_FRAME_INPUTS = 64;
@@ -76,6 +99,13 @@ const MAX_COUNT = 64;
 const MAX_SPECIES = 64;
 
 const RUN_ID = /^ck[0-9a-z]{1,8}$/;
+/** A run's id (§16.6) — distinct from the per-service `ck` id. */
+const RESTAURANT_RUN_ID = /^rn[0-9a-z]{1,8}$/;
+const MAX_UNLOCKED_DISHES = 32;
+const MAX_OUTAGES = 16;
+const MAX_SPILLS = 256;
+const MAX_VESSELS = 16;
+const MAX_NAME_CHARS = 64;
 
 // ─── primitives ───
 
@@ -132,8 +162,16 @@ const itemKey = (value: unknown): string | null => {
     const key = id(value);
     return key !== null && getItemDef(key) !== undefined ? key : null;
 };
-const APPLIANCES = Object.keys(BALANCE.restaurant.appliances);
-const appliance = (value: unknown): string | null => oneOf(value, APPLIANCES);
+const appliance = (value: unknown): string | null => oneOf(value, UPGRADE_IDS);
+/** Most upgrades one run can own: one of each, but for the capped rows. */
+const MAX_UPGRADES = UPGRADE_IDS.reduce((sum, u) => sum + upgradeMax(u), 0);
+
+/** A run's upgrades: known ids, each at most its row's `max` times (§15.1). */
+function upgradeList(value: unknown): string[] | null {
+    const out = list(value, MAX_UPGRADES, appliance);
+    if (out === null) return null;
+    return UPGRADE_IDS.every(u => out.filter(v => v === u).length <= upgradeMax(u)) ? out : null;
+}
 
 /** `Record<number, number>` keyed by chef index. */
 function chefMap(value: unknown, parse: (raw: unknown) => number | null): Record<number, number> | null {
@@ -191,7 +229,61 @@ function parseHostInput(raw: unknown): KitchenHostInput | null {
         const to = id(raw['to']);
         return to === null ? null : { kind, to };
     }
-    return null;
+    // ── the run's (§16.6): shape here, the RULES in the reducer ──
+    switch (kind) {
+        case 'buy': {
+            const u = appliance(raw['u']);
+            return u === null ? null : { kind, u };
+        }
+        case 'layout': {
+            const layout = parseLayout(raw);
+            return layout === null ? null : { kind, rows: layout.rows, vessels: layout.vessels };
+        }
+        case 'menu': {
+            const add = optional(raw['add'], dishId);
+            const drop = optional(raw['drop'], dishId);
+            if (bad(add) || bad(drop) || (add === undefined && drop === undefined)) return null;
+            const out: { kind: 'menu'; add?: string; drop?: string } = { kind };
+            if (add !== undefined) out.add = add;
+            if (drop !== undefined) out.drop = drop;
+            return out;
+        }
+        case 'radio': {
+            const at = int(raw['at'], 0, BALANCE.restaurant.run.playlistMax);
+            return at === null ? null : { kind, at };
+        }
+        case 'open': {
+            const roster = list(raw['roster'], BALANCE.restaurant.maxChefs, parseChefSeat);
+            if (roster === null || roster.length < 1 || !unique(roster.map(seat => seat.peer))) return null;
+            return { kind, roster };
+        }
+        case 'next':
+        case 'retire':
+            return { kind };
+        case 'paused': {
+            const on = int(raw['on'], 0, 1) as 0 | 1 | null;
+            return on === null ? null : { kind, on };
+        }
+        default:
+            return null;
+    }
+}
+
+/** A layout's shape (§15.2): rows of the room, and the pot or pan on each stove. */
+function parseLayout(raw: unknown): KitchenLayout | null {
+    if (!isRecord(raw)) return null;
+    const rows = list(raw['rows'], BLUEPRINT_MAX_H, row =>
+        typeof row === 'string' && row.length > 0 && row.length <= BLUEPRINT_MAX_W ? row : null,
+    );
+    const rawVessels = raw['vessels'];
+    if (rows === null || !isRecord(rawVessels) || Object.keys(rawVessels).length > MAX_VESSELS) return null;
+    const vessels: Record<string, 'pot' | 'pan'> = {};
+    for (const key of Object.keys(rawVessels)) {
+        const vessel = oneOf(rawVessels[key], ['pot', 'pan'] as const);
+        if (!/^\d{1,2},\d{1,2}$/.test(key) || vessel === null) return null;
+        vessels[key] = vessel;
+    }
+    return { rows, vessels };
 }
 
 export function parseTickInput(raw: unknown): TickInput | null {
@@ -304,6 +396,19 @@ function parseChefSeat(raw: unknown): KitchenChefSeat | null {
     return peer === null || species === null ? null : { peer, species };
 }
 
+function parseRunSetup(raw: unknown): KitchenRunSetup | null {
+    if (!isRecord(raw)) return null;
+    const remix = optional(raw['remix'], flag);
+    const dishes = optional(raw['dishes'], v => list(v, MAX_UNLOCKED_DISHES, dishId));
+    const playlist = optional(raw['playlist'], v => list(v, BALANCE.restaurant.run.playlistMax, id));
+    if (bad(remix) || bad(dishes) || bad(playlist)) return null;
+    const out: KitchenRunSetup = {};
+    if (remix !== undefined) out.remix = remix;
+    if (dishes !== undefined) out.dishes = dishes;
+    if (playlist !== undefined) out.playlist = playlist;
+    return out;
+}
+
 /** The machine's slice of the lobby's `start` payload. */
 export function parseKitchenSetup(raw: unknown): KitchenSetup | null {
     if (!isRecord(raw)) return null;
@@ -312,13 +417,16 @@ export function parseKitchenSetup(raw: unknown): KitchenSetup | null {
     const menu = list(raw['menu'], 5, dishId);
     const chefs = list(raw['chefs'], BALANCE.restaurant.maxChefs, parseChefSeat);
     const assists = optional(raw['assists'], parseAssists);
-    const appliances = optional(raw['appliances'], v => list(v, APPLIANCES.length, appliance));
+    const appliances = optional(raw['appliances'], upgradeList);
     const special = optional(raw['special'], dishId);
     const species = optional(raw['species'], v => list(v, MAX_SPECIES, id));
     const serviceSeconds = optional(raw['serviceSeconds'], v =>
         int(v, 30, BALANCE.restaurant.serviceSecondsMax),
     );
     const countdownSeconds = optional(raw['countdownSeconds'], v => int(v, 0, 10));
+    const run = optional(raw['run'], parseRunSetup);
+    const resume = optional(raw['resume'], parseRestaurantCheckpoint);
+    if (bad(run) || bad(resume)) return null;
     if (
         seed === null ||
         blueprintId === null ||
@@ -331,7 +439,6 @@ export function parseKitchenSetup(raw: unknown): KitchenSetup | null {
         !unique(chefs.map(chef => chef.peer)) ||
         bad(assists) ||
         bad(appliances) ||
-        (appliances !== undefined && !unique(appliances)) ||
         bad(special) ||
         bad(species) ||
         bad(serviceSeconds) ||
@@ -346,18 +453,192 @@ export function parseKitchenSetup(raw: unknown): KitchenSetup | null {
     if (species !== undefined) setup.species = species;
     if (serviceSeconds !== undefined) setup.serviceSeconds = serviceSeconds;
     if (countdownSeconds !== undefined) setup.countdownSeconds = countdownSeconds;
+    if (run !== undefined) setup.run = run;
+    if (resume !== undefined) setup.resume = resume;
     return setup;
+}
+
+// ─── the run (§13.4, §16.6) ───
+
+function parseDayResult(raw: unknown): DayResult | null {
+    if (!isRecord(raw)) return null;
+    const day = int(raw['day'], 1, RUN_DAYS);
+    const takings = money(raw['takings']);
+    const served = int(raw['served'], 0, MAX_SEQ);
+    const lost = int(raw['lost'], 0, MAX_SEQ);
+    const limit = int(raw['limit'], 0, MAX_SEQ);
+    const stars = int(raw['stars'], 0, 3);
+    const mods = list(raw['mods'], DAY_MODIFIER_KINDS.length, v => oneOf<DayModifierKind>(v, DAY_MODIFIER_KINDS));
+    if (
+        day === null || takings === null || served === null || lost === null ||
+        limit === null || stars === null || mods === null
+    ) {
+        return null;
+    }
+    return { day, takings, served, lost, limit, stars, mods };
+}
+
+/** A ledger is one row per day played, days 1, 2, 3… in order. */
+function parseLedger(raw: unknown): DayResult[] | null {
+    const ledger = list(raw, RUN_DAYS, parseDayResult);
+    return ledger !== null && ledger.every((row, i) => row.day === i + 1) ? ledger : null;
+}
+
+function parseRadio(raw: unknown): RadioState | null {
+    if (!isRecord(raw)) return null;
+    const playlist = list(raw['playlist'], BALANCE.restaurant.run.playlistMax, id);
+    if (playlist === null) return null;
+    const at = int(raw['at'], 0, playlist.length);
+    return at === null ? null : { playlist, at };
+}
+
+const pal = (raw: unknown): { tileset: string; variant: string } | null => {
+    if (!isRecord(raw)) return null;
+    const tileset = id(raw['tileset']);
+    const variant = id(raw['variant']);
+    return tileset === null || variant === null ? null : { tileset, variant };
+};
+
+function parseCook(raw: unknown): { peer: string; name: string; species: string } | null {
+    if (!isRecord(raw)) return null;
+    const peer = id(raw['peer']);
+    const name = id(raw['name'], MAX_NAME_CHARS);
+    const species = id(raw['species']);
+    return peer === null || name === null || species === null ? null : { peer, name, species };
+}
+
+/**
+ * A checkpoint off a save or out of a `start` (§13.4), re-validated in full —
+ * known `v`, known upgrade and dish ids, a day within 1–10 that follows its
+ * ledger, and a layout `validateLayout` accepts. One that fails is dropped
+ * whole (the caller toasts), never half-loaded.
+ */
+export function parseRestaurantCheckpoint(raw: unknown): RestaurantCheckpoint | null {
+    try {
+        return parseCheckpointUnsafe(raw);
+    } catch {
+        return null;
+    }
+}
+
+function parseCheckpointUnsafe(raw: unknown): RestaurantCheckpoint | null {
+    if (!isRecord(raw) || raw['v'] !== 1) return null;
+    const runId = typeof raw['runId'] === 'string' && RESTAURANT_RUN_ID.test(raw['runId']) ? raw['runId'] : null;
+    const day = int(raw['day'], 1, RUN_DAYS);
+    const savedAt = int(raw['savedAt'], 0, Number.MAX_SAFE_INTEGER);
+    const remix = flag(raw['remix']);
+    const blueprintId = id(raw['blueprintId']);
+    const blueprint = blueprintId === null ? undefined : getBlueprint(blueprintId);
+    const palette = pal(raw['palette']);
+    const layout = parseLayout(raw['layout']);
+    const menu = list(raw['menu'], BALANCE.restaurant.run.menuMax, dishId);
+    const upgrades = upgradeList(raw['upgrades']);
+    const till = money(raw['till']);
+    const radio = parseRadio(raw['radio']);
+    const assists = parseAssists(raw['assists']);
+    const rng = int(raw['rng'], -(2 ** 31), 2 ** 31 - 1);
+    const ledger = parseLedger(raw['ledger']);
+    const cooks = list(raw['cooks'], BALANCE.restaurant.maxChefs, parseCook);
+    if (
+        runId === null || day === null || savedAt === null || remix === null || !blueprint ||
+        palette === null || layout === null || menu === null || menu.length < 1 || !unique(menu) ||
+        upgrades === null || till === null || radio === null || assists === null || rng === null ||
+        ledger === null || cooks === null
+    ) {
+        return null;
+    }
+    // The day to play next follows the days played.
+    if (ledger.length !== day - 1) return null;
+    if (!validateLayout(blueprint, layout, menu, upgrades).ok) return null;
+    return {
+        v: 1,
+        runId,
+        day,
+        savedAt,
+        remix,
+        blueprintId: blueprint.id,
+        palette,
+        layout,
+        menu,
+        upgrades,
+        till,
+        radio,
+        assists,
+        rng,
+        ledger,
+        cooks,
+    };
+}
+
+function parseToday(raw: unknown, cells: number): DayToday | null {
+    if (!isRecord(raw)) return null;
+    const outages = list(raw['outages'], MAX_OUTAGES * 2, at);
+    const spills = list(raw['spills'], MAX_SPILLS * 2, v => int(v, 0, MAX_AT));
+    const nextSpill = int(raw['nextSpill'], 0, MAX_SPILLS);
+    const short = raw['short'] === '' ? '' : itemKey(raw['short']);
+    const restockAt = at(raw['restockAt']);
+    const restock = count(raw['restock']);
+    const request = raw['request'] === '' ? '' : dishId(raw['request']);
+    if (
+        outages === null || outages.length % 2 !== 0 || spills === null || spills.length % 2 !== 0 ||
+        nextSpill === null || nextSpill * 2 > spills.length || short === null || restockAt === null ||
+        restock === null || request === null
+    ) {
+        return null;
+    }
+    // Every other `spills` entry is a cell the puddle lands on.
+    if (spills.some((v, i) => i % 2 === 1 && v >= cells)) return null;
+    return { outages, spills, nextSpill, short, restockAt, restock, request };
+}
+
+const RUN_STATUSES: readonly RunStatus[] = ['on', 'lost', 'complete', 'retired'];
+
+function parseRun(raw: unknown, cells: number): RunState | null {
+    if (!isRecord(raw)) return null;
+    const runId = typeof raw['id'] === 'string' && RESTAURANT_RUN_ID.test(raw['id']) ? raw['id'] : null;
+    const seed = int(raw['seed'], -(2 ** 31), 2 ** 31 - 1);
+    const day = int(raw['day'], 1, RUN_DAYS);
+    const remix = flag(raw['remix']);
+    const till = money(raw['till']);
+    const ledger = parseLedger(raw['ledger']);
+    const status = oneOf(raw['status'], RUN_STATUSES);
+    const dishes = list(raw['dishes'], MAX_UNLOCKED_DISHES, dishId);
+    const species = list(raw['species'], MAX_SPECIES, id);
+    const menuDone = flag(raw['menuDone']);
+    const today = optional(raw['today'], v => parseToday(v, cells));
+    if (
+        runId === null || seed === null || day === null || remix === null || till === null ||
+        ledger === null || status === null || dishes === null || species === null ||
+        menuDone === null || bad(today)
+    ) {
+        return null;
+    }
+    if (runIdOf(seed) !== runId) return null;
+    const out: RunState = { id: runId, seed, day, remix, till, ledger, status, dishes, species, menuDone };
+    if (today !== undefined) out.today = today;
+    return out;
+}
+
+function parsePuddle(raw: unknown): Puddle | null {
+    if (!isRecord(raw)) return null;
+    const c = cell(raw['c']);
+    const dry = at(raw['dry']);
+    const mop = tick(raw['mop']);
+    return c === null || dry === null || mop === null ? null : { c, dry, mop };
 }
 
 // ─── the whole state (snapshots) ───
 
-const PHASES: readonly KitchenPhase[] = ['countdown', 'service', 'lastOrders', 'ended'];
-const ITEM_KINDS: readonly KitchenItemKind[] = ['ing', 'plate', 'pot', 'pan', 'bottle', 'mix', 'dirty'];
+const PHASES: readonly KitchenPhase[] = ['countdown', 'service', 'lastOrders', 'ended', 'planning', 'over'];
+const ITEM_KINDS: readonly KitchenItemKind[] = ['ing', 'plate', 'pot', 'pan', 'bottle', 'mix', 'dirty', 'mop'];
 const CUSTOMER_PHASES: readonly CustomerPhase[] = [
     'queue', 'walking', 'waiting', 'ordered', 'eating', 'leaving',
 ];
 
+/** A duration in ticks. */
 const tick = (value: unknown): number | null => int(value, 0, MAX_TICK);
+/** A point in time, in ticks. */
+const at = (value: unknown): number | null => int(value, 0, MAX_AT);
 const count = (value: unknown): number | null => int(value, 0, MAX_COUNT);
 const itemRef = (value: unknown): number | null => int(value, 1, MAX_SEQ);
 const posX = (value: unknown): number | null => int(value, 0, MAX_X);
@@ -431,11 +712,29 @@ function parseMember(raw: unknown, menu: readonly string[]): CustomerMember | nu
     const y = posY(raw['y']);
     const path = list(raw['path'], MAX_PATH, cell);
     const seat = int(raw['seat'], -1, MAX_CELL - 1);
-    if (species === null || dish === null || x === null || y === null || path === null || seat === null) {
+    const change = optional(raw['change'], v => {
+        if (!isRecord(v)) return null;
+        const to = oneOf(v['dish'], menu);
+        const after = tick(v['after']);
+        return to === null || after === null ? null : { dish: to, after };
+    });
+    const next = optional(raw['next'], v => oneOf(v, menu));
+    const fallback = optional(raw['fallback'], v => oneOf(v, menu));
+    if (
+        species === null || dish === null || x === null || y === null || path === null || seat === null ||
+        bad(change) || bad(next) || bad(fallback)
+    ) {
         return null;
     }
-    return { species, dish, x, y, path, seat };
+    const member: CustomerMember = { species, dish, x, y, path, seat };
+    if (change !== undefined) member.change = change;
+    if (next !== undefined) member.next = next;
+    if (fallback !== undefined) member.fallback = fallback;
+    return member;
 }
+
+/** An optional `true` marker: absent, or exactly `true`. */
+const marker = (value: unknown): true | null => (value === true ? true : null);
 
 function parseCustomer(raw: unknown, menu: readonly string[], tables: number): CustomerState | null {
     if (!isRecord(raw)) return null;
@@ -447,24 +746,57 @@ function parseCustomer(raw: unknown, menu: readonly string[], tables: number): C
     const patienceMax = tick(raw['patienceMax']);
     const timer = tick(raw['timer']);
     const angry = flag(raw['angry']);
+    const critic = optional(raw['critic'], marker);
+    const rush = optional(raw['rush'], marker);
+    const course = optional(raw['course'], v => (v === 2 ? (2 as const) : null));
     if (
         groupId === null || phase === null || members === null || members.length < 1 ||
-        table === null || patience === null || patienceMax === null || timer === null || angry === null
+        table === null || patience === null || patienceMax === null || timer === null || angry === null ||
+        bad(critic) || bad(rush) || bad(course)
     ) {
         return null;
     }
-    return { id: groupId, phase, members, table, patience, patienceMax, timer, angry };
+    const group: CustomerState = { id: groupId, phase, members, table, patience, patienceMax, timer, angry };
+    if (critic !== undefined) group.critic = critic;
+    if (rush !== undefined) group.rush = rush;
+    if (course !== undefined) group.course = course;
+    return group;
 }
 
 function parseArrival(raw: unknown, menu: readonly string[]): Arrival | null {
     if (!isRecord(raw)) return null;
-    const t = tick(raw['tick']);
+    const t = at(raw['tick']);
     const size = int(raw['size'], 1, 2);
     const species = list(raw['species'], 2, id);
     const order = list(raw['order'], 2, v => oneOf(v, menu));
-    if (t === null || size === null || species === null || order === null) return null;
+    const critic = optional(raw['critic'], marker);
+    const rush = optional(raw['rush'], marker);
+    const change = optional(raw['change'], v => {
+        if (!isRecord(v)) return null;
+        const m = int(v['m'], 0, 1);
+        const to = oneOf(v['dish'], menu);
+        const after = tick(v['after']);
+        return m === null || to === null || after === null ? null : { m, dish: to, after };
+    });
+    const courses = optional(raw['courses'], v => list(v, 2, d => oneOf(d, menu)));
+    const request = optional(raw['request'], dishId);
+    if (
+        t === null || size === null || species === null || order === null ||
+        bad(critic) || bad(rush) || bad(change) || bad(courses) || bad(request)
+    ) {
+        return null;
+    }
     if (species.length !== size || order.length !== size) return null;
-    return { tick: t, size, species, order };
+    if ((change !== undefined && change.m >= size) || (courses !== undefined && courses.length !== size)) {
+        return null;
+    }
+    const arrival: Arrival = { tick: t, size, species, order };
+    if (critic !== undefined) arrival.critic = critic;
+    if (rush !== undefined) arrival.rush = rush;
+    if (change !== undefined) arrival.change = change;
+    if (courses !== undefined) arrival.courses = courses;
+    if (request !== undefined) arrival.request = request;
+    return arrival;
 }
 
 function parseOrder(raw: unknown, menu: readonly string[], stations: number): Order | null {
@@ -473,17 +805,45 @@ function parseOrder(raw: unknown, menu: readonly string[], stations: number): Or
     const group = itemRef(raw['group']);
     const table = int(raw['table'], 0, stations - 1);
     const dish = oneOf(raw['dish'], menu);
-    const placed = tick(raw['placed']);
+    const placed = at(raw['placed']);
     const served = flag(raw['served']);
     const pay = money(raw['pay']);
     const tip = money(raw['tip']);
+    const mult = optional(raw['mult'], v => int(v, 1, 100));
     if (
         orderId === null || group === null || table === null || dish === null ||
-        placed === null || served === null || pay === null || tip === null
+        placed === null || served === null || pay === null || tip === null || bad(mult)
     ) {
         return null;
     }
-    return { id: orderId, group, table, dish, placed, served, pay, tip };
+    const order: Order = { id: orderId, group, table, dish, placed, served, pay, tip };
+    if (mult !== undefined) order.mult = mult;
+    return order;
+}
+
+/** `Record<string, number>` of counts, keys passing `key`. */
+function counts(raw: unknown, key: (k: string) => boolean): Record<string, number> | null {
+    if (!isRecord(raw) || Object.keys(raw).length > MAX_SPECIES) return null;
+    const out: Record<string, number> = {};
+    for (const k of Object.keys(raw)) {
+        const n = int(raw[k], 0, MAX_SEQ);
+        if (!key(k) || n === null) return null;
+        out[k] = n;
+    }
+    return out;
+}
+
+function parseTally(raw: unknown): ScoreTally | null {
+    if (!isRecord(raw)) return null;
+    const species = counts(raw['species'], k => id(k) !== null);
+    const strokes = int(raw['strokes'], 0, MAX_SEQ);
+    const bussed = int(raw['bussed'], 0, MAX_SEQ);
+    const courses = int(raw['courses'], 0, MAX_SEQ);
+    const critic = int(raw['critic'], 0, MAX_SEQ);
+    if (species === null || strokes === null || bussed === null || courses === null || critic === null) {
+        return null;
+    }
+    return { species, strokes, bussed, courses, critic };
 }
 
 function parseScore(raw: unknown, menu: readonly string[]): ScoreState | null {
@@ -497,28 +857,23 @@ function parseScore(raw: unknown, menu: readonly string[]): ScoreState | null {
     const lost = int(raw['lost'], 0, MAX_SEQ);
     const burnt = int(raw['burnt'], 0, MAX_SEQ);
     const stars = int(raw['stars'], 0, 3);
-    const rawPerDish = raw['perDish'];
-    if (!isRecord(rawPerDish) || Object.keys(rawPerDish).some(key => !menu.includes(key))) return null;
-    const perDish: Record<string, number> = {};
-    for (const key of Object.keys(rawPerDish)) {
-        const n = int(rawPerDish[key], 0, MAX_SEQ);
-        if (n === null) return null;
-        perDish[key] = n;
-    }
+    const perDish = counts(raw['perDish'], k => menu.includes(k));
+    const tally = parseTally(raw['tally']);
     if (
         takings === null || tips === null || combo === null || bestCombo === null ||
-        served === null || lost === null || burnt === null || stars === null
+        served === null || lost === null || burnt === null || stars === null ||
+        perDish === null || tally === null
     ) {
         return null;
     }
-    return { takings, tips, combo, bestCombo, served, lost, burnt, perDish, stars };
+    return { takings, tips, combo, bestCombo, served, lost, burnt, perDish, stars, tally };
 }
 
 function parseClock(raw: unknown): KitchenState['clock'] | null {
     if (!isRecord(raw)) return null;
-    const start = tick(raw['start']);
-    const lastOrders = tick(raw['lastOrders']);
-    const end = tick(raw['end']);
+    const start = at(raw['start']);
+    const lastOrders = at(raw['lastOrders']);
+    const end = at(raw['end']);
     if (start === null || lastOrders === null || end === null) return null;
     if (!(start <= lastOrders && lastOrders <= end)) return null;
     return { start, lastOrders, end };
@@ -536,16 +891,29 @@ export function parseKitchenState(raw: unknown): KitchenState | null {
 function parseStateUnsafe(raw: unknown): KitchenState | null {
     if (!isRecord(raw)) return null;
     const blueprintId = id(raw['blueprintId']);
+    const blueprint = blueprintId === null ? undefined : getBlueprint(blueprintId);
     const menu = list(raw['menu'], MAX_MENU, dishId);
-    const appliances = list(raw['appliances'], APPLIANCES.length, appliance);
-    if (blueprintId === null || !getBlueprint(blueprintId) || menu === null || appliances === null) {
+    const appliances = upgradeList(raw['appliances']);
+    if (blueprintId === null || !blueprint || menu === null || appliances === null) {
         return null;
     }
-    if (!unique(menu) || !unique(appliances)) return null;
-    const grid = compileKitchenGrid(blueprintId, appliances, menu);
+    if (!unique(menu)) return null;
+    // A run's re-organised room must be one the reducer would have accepted.
+    const layout = optional(raw['layout'], parseLayout);
+    if (bad(layout)) return null;
+    if (layout !== undefined && !validateLayout(blueprint, layout, menu, appliances).ok) return null;
+    const cellCount = blueprint.rows.length * blueprint.rows[0].length;
+    const run = optional(raw['run'], v => parseRun(v, cellCount));
+    const radio = optional(raw['radio'], parseRadio);
+    const puddles = optional(raw['puddles'], v => list(v, MAX_CELL, parsePuddle));
+    if (bad(run) || bad(radio) || bad(puddles)) return null;
+    // The dishes today's recipe rules accept: the menu, and an off-menu request.
+    const request = run?.today?.request;
+    const cooking = request ? [...menu, request] : menu;
+    const grid = compileKitchenGrid(blueprintId, appliances, cooking, layout);
     const stations = grid.stations.length;
 
-    const tickNow = tick(raw['tick']);
+    const tickNow = at(raw['tick']);
     const rng = int(raw['rng'], -(2 ** 31), 2 ** 31 - 1);
     const phase = oneOf(raw['phase'], PHASES);
     const special = raw['special'] === '' ? '' : oneOf(raw['special'], menu);
@@ -558,6 +926,8 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     ) {
         return null;
     }
+    // Only a run plans or ends a run.
+    if ((phase === 'planning' || phase === 'over') && run === undefined) return null;
     const cells = list(raw['cells'], stations, c => parseCell(c, chefs.length));
     if (cells === null || cells.length !== stations) return null;
     if (cells.some((c, i) => c.c !== grid.stations[i].c)) return null;
@@ -572,10 +942,10 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     }
 
     const tables = stations;
-    const customers = list(raw['customers'], MAX_CUSTOMERS, c => parseCustomer(c, menu, tables));
-    const schedule = list(raw['schedule'], MAX_ARRIVALS, a => parseArrival(a, menu));
-    const orders = list(raw['orders'], MAX_ORDERS, o => parseOrder(o, menu, stations));
-    const score = parseScore(raw['score'], menu);
+    const customers = list(raw['customers'], MAX_CUSTOMERS, c => parseCustomer(c, cooking, tables));
+    const schedule = list(raw['schedule'], MAX_ARRIVALS, a => parseArrival(a, cooking));
+    const orders = list(raw['orders'], MAX_ORDERS, o => parseOrder(o, cooking, stations));
+    const score = parseScore(raw['score'], cooking);
     const seen = chefMap(raw['seen'], seq);
     const nextId = int(raw['nextId'], 1, MAX_SEQ);
     if (customers === null || schedule === null || orders === null || score === null || seen === null) {
@@ -587,10 +957,12 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     // ── referential integrity: the reducer dereferences all of these ──
     const cellOk = (c: number) => c >= 0 && c < grid.w * grid.h;
     const isTable = (t: number) => t === -1 || grid.stations[t]?.kind === 'table';
-    const isWorkable = (c: number) => c === -1 || grid.stationAt[c] >= 0;
+    const isPuddle = (c: number) => (puddles ?? []).some(p => p.c === c);
+    const isWorkable = (c: number) => c === -1 || grid.stationAt[c] >= 0 || isPuddle(c);
     if (chefs.some(chef => !isWorkable(chef.work) || chef.x > grid.w * 256 || chef.y > grid.h * 256)) {
         return null;
     }
+    if ((puddles ?? []).some(p => !cellOk(p.c))) return null;
     if (customers.some(g => !isTable(g.table))) return null;
     if (customers.some(g => g.members.some(m => !m.path.every(cellOk) || (m.seat !== -1 && !cellOk(m.seat))))) {
         return null;
@@ -606,7 +978,7 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     if (!unique(refs) || refs.some(ref => !items[ref])) return null;
     if (Object.values(items).some(item => item.id >= nextId)) return null;
 
-    return {
+    const state: KitchenState = {
         tick: tickNow,
         rng,
         phase,
@@ -627,4 +999,9 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
         seen,
         nextId,
     };
+    if (run !== undefined) state.run = run;
+    if (layout !== undefined) state.layout = layout;
+    if (radio !== undefined) state.radio = radio;
+    if (puddles !== undefined) state.puddles = puddles;
+    return state;
 }

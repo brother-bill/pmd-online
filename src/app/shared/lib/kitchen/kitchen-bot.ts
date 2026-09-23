@@ -65,9 +65,18 @@ export class KitchenBot {
     /** @param chefs the chef indices this bot plays (default: all of them). */
     constructor(private readonly chefs?: readonly number[]) {}
 
-    /** The inputs for the NEXT tick, given the state after the last one. */
+    /**
+     * The inputs for the NEXT tick, given the state after the last one.
+     * Outside a service (the countdown, a run's results, planning and its
+     * end) the crew stands still and forgets its jobs — the next day's room
+     * is a new room — but keeps counting its seqs, which the machine's
+     * watermarks carry across the day.
+     */
     plan(state: KitchenState): TickInput[] {
-        if (state.phase === 'ended' || state.phase === 'countdown') return [];
+        if (state.phase !== 'service' && state.phase !== 'lastOrders') {
+            this.forget();
+            return [];
+        }
         const grid = gridOf(state);
         const out: TickInput[] = [];
         const who = this.chefs ?? state.chefs.map((_, i) => i);
@@ -80,6 +89,27 @@ export class KitchenBot {
             }
         }
         return out;
+    }
+
+    /** Stamp `intent` as chef `c`'s next seq — for a script that presses beside the bot (a run's planning). */
+    press(c: number, intent: KitchenIntent): TickInput {
+        const mem = this.memory(c);
+        mem.seq += 1;
+        return { c, q: mem.seq, i: intent };
+    }
+
+    private forget(): void {
+        for (const mem of this.mem) {
+            if (!mem) continue;
+            mem.job?.return();
+            mem.job = null;
+            mem.cmd = null;
+            mem.sent = false;
+            mem.tries = 0;
+            mem.age = 0;
+        }
+        this.reserved.clear();
+        this.claimed.clear();
     }
 
     private memory(c: number): ChefMemory {
