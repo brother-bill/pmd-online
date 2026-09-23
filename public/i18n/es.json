@@ -2480,6 +2480,11 @@
                 "motionHint": "Desactiva los destellos de impacto de pantalla completa. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
                 "motionOn": "Sí",
                 "motionOff": "No"
+            },
+            "version": {
+                "label": "Versión",
+                "revision": "singularity {{singularity}}, pmd-online {{app}}",
+                "revisionSingularity": "singularity {{singularity}}"
             }
         },
         "cast": {

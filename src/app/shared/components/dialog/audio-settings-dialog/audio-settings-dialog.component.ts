@@ -5,6 +5,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
+import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
@@ -159,6 +160,19 @@ import {
                 <li><span class="ctrl">Message history</span><span class="desc">{{ inputDevice.choose('T', '', '') }}</span></li>
             </ul>
 
+            <!-- The build, exactly enough for a bug report: the same string
+                 as the main menu's corner, plus the two commits it was cut
+                 from (only a deployed build records them). -->
+            <p class="version-line" data-testid="settings-build-version">
+                <span class="ctrl">{{ t('story.settings.version.label') }}</span>
+                <span class="desc">
+                    {{ buildVersion.label() }}
+                    @if (revisionText(); as revision) {
+                        <span class="version-revision">({{ revision }})</span>
+                    }
+                </span>
+            </p>
+
             <div class="actions" pmdDialogFooter>
                 <button type="button" class="pmd-button" (click)="dialogRef.close()">Done</button>
             </div>
@@ -200,6 +214,28 @@ import {
             }
 
             .controls .desc {
+                opacity: 0.85;
+            }
+
+            .version-line {
+                display: grid;
+                grid-template-columns: 120px 1fr;
+                gap: 10px;
+                margin: 0 0 12px;
+                padding-top: 12px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .version-line .ctrl {
+                color: var(--pmd-gold-bright);
+            }
+
+            .version-line .desc {
+                overflow-wrap: anywhere;
+            }
+
+            .version-revision {
                 opacity: 0.85;
             }
 
@@ -274,6 +310,7 @@ export class AudioSettingsDialogComponent {
     protected readonly settings = inject(AudioSettingsService);
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly chat = inject(ChatService);
+    protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
 
@@ -322,6 +359,24 @@ export class AudioSettingsDialogComponent {
 
     private scaleText(key: string): string {
         return this.trans.instant(key, { pct: this.scalePct() }) as string;
+    }
+
+    /**
+     * The commits, as short SHAs — or null for a local build, which records
+     * none. A method for the same reason as `scaleValueText`: the language
+     * is not a signal.
+     */
+    protected revisionText(): string | null {
+        const revision = this.buildVersion.shortRevision();
+        if (!revision?.singularity) return null;
+        return revision.app
+            ? (this.trans.instant('story.settings.version.revision', {
+                  singularity: revision.singularity,
+                  app: revision.app,
+              }) as string)
+            : (this.trans.instant('story.settings.version.revisionSingularity', {
+                  singularity: revision.singularity,
+              }) as string);
     }
 
     protected t(key: string): string {

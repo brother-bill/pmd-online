@@ -2480,6 +2480,11 @@
                 "motionHint": "画面全体の衝撃フラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
                 "motionOn": "オン",
                 "motionOff": "オフ"
+            },
+            "version": {
+                "label": "バージョン",
+                "revision": "singularity {{singularity}}、pmd-online {{app}}",
+                "revisionSingularity": "singularity {{singularity}}"
             }
         },
         "cast": {
