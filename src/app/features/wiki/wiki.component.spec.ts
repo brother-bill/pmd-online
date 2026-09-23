@@ -3,11 +3,12 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WikiComponent } from './wiki.component';
 import { WIKI_SECTIONS } from './wiki.content';
 import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
+import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 
 describe('WikiComponent', () => {
     /**
-     * The page hosts the comment section, so rendering it constructs that
-     * component's dependencies too. Both are stubbed here rather than left
+     * The page hosts the comment section and the patch notes, so rendering it
+     * constructs their dependencies too. All are stubbed here rather than left
      * real: the transport would reach for `fetch` on every one of these
      * renders, and the translation service needs ngx-translate's providers,
      * which this TestBed deliberately does not have — the point of the first
@@ -22,6 +23,13 @@ describe('WikiComponent', () => {
                 signedIn: false,
                 listComments: async () => ({ items: [], nextCursor: null, hasMore: false }),
                 listReplies: async () => ({ items: [], nextCursor: null, hasMore: false }),
+            },
+        },
+        {
+            provide: PatchNotesService,
+            useValue: {
+                listNotes: async () => ({ items: [], nextCursor: null, hasMore: false }),
+                listReleases: async () => [],
             },
         },
         {
@@ -119,15 +127,16 @@ describe('WikiComponent', () => {
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
-    it('ends with the player comment section, inside the content landmark', async () => {
+    it('ends with the comments and patch notes tabs, inside the content landmark', async () => {
         await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
 
-        const comments = root.querySelector('app-wiki-comments')!;
+        const comments = root.querySelector('app-wiki-discussion')!;
         expect(comments).not.toBeNull();
+        expect(comments.querySelectorAll('[role="tab"]')).toHaveLength(2);
         // In `main`, so the skip link reaches it and it is not orphaned
         // outside every landmark…
         expect(comments.closest('main')).not.toBeNull();

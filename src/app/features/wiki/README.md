@@ -74,8 +74,8 @@ The bottom of the page is the one part of it players write (owner,
 rule, the 100-comment lifetime cap and the refusal codes come from
 `@singularity/pmd-contracts` (`wiki.ts`) — nothing about them is restated
 here, because a client copy of a server rule is a promise this app cannot
-keep. The one local number is `WIKI_COMMENTS.requestTimeoutMs` in
-`balance.config.ts`.
+keep. The local numbers are `WIKI_COMMENTS.requestTimeoutMs` and
+`WIKI_COMMENTS.releaseFilterMaxPages` in `balance.config.ts`.
 
 - **Reading is public, writing needs the Google account.** Both `GET`s are
   `@Public()`, so a visitor reads the whole list; a token is still attached
@@ -104,6 +104,29 @@ keep. The one local number is `WIKI_COMMENTS.requestTimeoutMs` in
   literal table (`REFUSAL_KEYS`) rather than an interpolated key, so
   `validate:story-keys` can see every one of them.
 
+## Comments | Patch notes (`wiki-discussion/`, `wiki-patch-notes/`)
+
+The foot of the page is two tabs, **Comments** and **Patch notes**
+(`WikiDiscussionComponent`, owner 2026-09-23): Angular Aria's `ngTabList`, so
+roles, `aria-selected`, roving tabindex and Left/Right/Home/End come from the
+library, with selection following focus and each panel deferred until first
+shown. The URL hash follows the selection (`history.replaceState`, so tab
+switches do not fill Back), and `/wiki#patch-notes` opens that tab — a tab's
+value is its element id, so the page's own direct-load focus-and-scroll lands
+on it with no special case. Nothing animates, so reduced motion has nothing to
+turn off. The Patch notes tab pages `GET /pmd/patch-notes` newest first; a
+note's body is the owner's markdown, unsanitised by contract, and reaches the
+page through `patch-note-markdown.ts` (escape everything, then write only
+headings, paragraphs, lists, emphasis, code and `rel="noopener"` links) and
+then Angular's `DomSanitizer` — no markdown dependency. In the Comments tab a
+native "Patch" select lists every release plus "All"; choosing one re-reads
+the roots with `?patch=<tag>` (the release's time window, not the comments'
+`gameVersion`), and a root whose author sent a `gameVersion` wears it as a
+chip. Posting sends `gameVersion` from `BuildVersionService`, omitted for
+`dev` and for any stamp `GameVersionSchema` would refuse. Strings are
+`story.wiki.discussion.*`, `story.wiki.patchNotes.*` and the `filter` /
+`version*` keys under `story.wiki.comments`.
+
 ## Rendering and accessibility
 
 The wiki is outside the game's transformed overlay. Its own scrolling host
@@ -114,7 +137,8 @@ navigation. Wide tables have named, keyboard-focusable scroll regions and
 render through one `ng-template`, so a topic's second table cannot drift
 from its first. No custom widget needs an ARIA imitation, and no roving
 model is introduced — `docs/design/29-retro-lists.md` §7a allows exactly two
-and this page needs neither.
+and this page needs neither. The one composite widget, the Comments | Patch
+notes tab list, is Angular Aria's own rather than a hand-rolled one.
 
 The route is lazy, so the content weight lands in its own chunk and never in
 the initial bundle.
