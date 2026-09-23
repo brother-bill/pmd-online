@@ -9,6 +9,14 @@
  * list overlap each other. Also drives the pointer placement route the
  * ticket's second defect is about and reports what came back.
  *
+ * Then it puts the mouse down and drives the editor from a SYNTHETIC PAD
+ * (owner, 2026-09-23: "pressing A on a controller does not place an item"):
+ * `navigator.getGamepads()` is replaced by one standard-mapping pad whose
+ * buttons this script presses, so the presses go through the real
+ * `LibGamepadService` poll — the same path a controller takes — rather than
+ * through any test hook. It reports which tab is showing and what the
+ * legend says after each press.
+ *
  *   node scripts/probe-home-editor.cjs [baseUrl]
  *
  * Not a spec: no assertions, just numbers. Run before and after and diff.
@@ -170,6 +178,30 @@ window.__probe = {
 };
 `;
 
+/**
+ * One fake standard-mapping pad. `getGamepads()` is what both input worlds
+ * poll each frame, so replacing it is the whole of "plugging one in".
+ */
+const FAKE_PAD = `
+(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+    const pad = {
+        id: 'probe pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard',
+        axes: [0, 0, 0, 0], buttons, timestamp: 0, vibrationActuator: null,
+    };
+    navigator.getGamepads = () => [pad, null, null, null];
+    window.__probePad = {
+        set(index, down) {
+            buttons[index] = { pressed: down, touched: down, value: down ? 1 : 0 };
+            pad.timestamp = performance.now();
+        },
+    };
+})();
+`;
+
+/** W3C standard-mapping indices, named once for the walk below. */
+const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+
 const GATE_HASH = 'eaa2bded32cc585d3f37c5319abe8890ad28a697ed66d5823f10536cc9c0fdb9';
 
 async function boot(page) {
@@ -177,7 +209,7 @@ async function boot(page) {
     await page.waitForSelector('app-root');
     await page.waitForFunction(() => !!window.__pmdTestApi, { timeout: 30000 });
     await page.evaluate(() => window.__pmdTestApi.completeQuiz('Docile', 'Charmander'));
-    await page.getByRole('option', { name: /^play/i }).click();
+    await page.getByRole('option', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(2500);
 }
 
@@ -288,6 +320,103 @@ async function probePlacement(page) {
     return { at: { x: Math.round(x), y: Math.round(y) }, before, firstClick, secondClick };
 }
 
+/** Let `n` animation frames go by — the pad is polled once per frame. */
+function frames(page, n) {
+    return page.evaluate(
+        count =>
+            new Promise(resolve => {
+                let left = count;
+                const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick));
+                requestAnimationFrame(tick);
+            }),
+        n,
+    );
+}
+
+/**
+ * A press: down for two frames (one is not enough — the poll's frame and
+ * ours are not ordered), then up. As short as the poll allows, because the
+ * service auto-repeats a held button after 250ms and a busy headless box
+ * can spend that on two frames.
+ */
+async function tap(page, button) {
+    await page.evaluate(b => window.__probePad.set(b, true), button);
+    await frames(page, 2);
+    await page.evaluate(b => window.__probePad.set(b, false), button);
+    await frames(page, 2);
+}
+
+/**
+ * Wait for the editor to finish saving: its action buttons are disabled
+ * for exactly as long as a commit is in flight, and a press made meanwhile
+ * is refused ("Finishing the previous change") rather than queued.
+ */
+async function settled(page) {
+    await page.waitForFunction(
+        () => {
+            const button = document.querySelector('app-home-editor .actions .action');
+            return !button || !button.disabled;
+        },
+        undefined,
+        { timeout: 10000 },
+    );
+}
+
+async function editorView(page) {
+    return page.evaluate(() => {
+        const root = document.querySelector('app-home-editor');
+        const state = window.__pmdTestApi.homeEditor.state();
+        return {
+            tab: root?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() ?? null,
+            cues: [...(root?.querySelectorAll('app-pmd-tab-strip .cue') ?? [])].map(c => c.textContent.trim()),
+            held: state.held ?? state.heldFurnitureId ?? null,
+            placed: state.placed.length,
+            validity: root?.querySelector('.validity')?.textContent?.trim() ?? null,
+            legend: [...(root?.querySelectorAll('.legend-entry') ?? [])].map(e =>
+                e.textContent.replace(/\s+/g, ' ').trim(),
+            ),
+            announce: root?.querySelector('.announce')?.textContent?.trim() ?? null,
+            open: !!root?.querySelector('.palette-frame'),
+        };
+    });
+}
+
+/**
+ * The pad loop, end to end through the real poll: into the palette, A to
+ * take (which must land on the Cursor pane), aim until the editor says it
+ * fits, A to place, SELECT to undo, RB/LB across the tabs, B back out.
+ */
+async function probeGamepad(page) {
+    const steps = [];
+    const step = async (label, button) => {
+        if (button !== undefined) await tap(page, button);
+        await settled(page);
+        steps.push({ label, ...(await editorView(page)) });
+    };
+    // Empty hands, palette showing: the state the editor opens in. The
+    // pointer probe before this leaves a save in flight.
+    await settled(page);
+    await page.evaluate(() => window.__pmdTestApi.homeEditor.select(null));
+    await step('start');
+    await step('d-pad down (into the palette)', BTN.DOWN);
+    await step('A (take)', BTN.A);
+    // Aim: walk right, then down, until the rules say yes.
+    for (let i = 0; i < 12; i++) {
+        const fits = await page.evaluate(
+            () => !document.querySelector('app-home-editor .validity.bad'),
+        );
+        if (fits) break;
+        await tap(page, i < 6 ? BTN.RIGHT : BTN.DOWN);
+    }
+    await step('aimed');
+    await step('A (place)', BTN.A);
+    await step('SELECT (undo)', BTN.SELECT);
+    await step('RB (next tab)', BTN.RB);
+    await step('LB (previous tab)', BTN.LB);
+    await step('B (back)', BTN.B);
+    return steps;
+}
+
 (async () => {
     const browser = await chromium.launch();
     const report = {};
@@ -298,6 +427,7 @@ async function probePlacement(page) {
         const page = await context.newPage();
         page.on('pageerror', e => console.error('  [pageerror]', e.message));
         await page.addInitScript(HELPERS);
+        await page.addInitScript(FAKE_PAD);
         await page.addInitScript(hash => {
             try {
                 localStorage.setItem('pmd:gate:ok', hash);
@@ -310,6 +440,7 @@ async function probePlacement(page) {
             await openEditor(page, STOCK);
             const res = { stocked: await measure(page) };
             res.placement = await probePlacement(page);
+            res.gamepad = await probeGamepad(page);
             report[vp.label] = res;
         } catch (err) {
             report[vp.label] = { error: String(err && err.message) };

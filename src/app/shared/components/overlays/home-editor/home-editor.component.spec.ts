@@ -180,10 +180,22 @@ class FakePad {
         return this.events.asObservable();
     }
 
-    /** Press the button that is bound to `button`, as hardware would. */
+    /** Press the button that is bound to `button`, as hardware would: down, then up. */
     press(button: number): void {
-        for (const [action, buttons] of this.registered) {
+        this.hold(button);
+        this.release(button);
+    }
+
+    /** Down only — and again, for the service's auto-repeat of a held button. */
+    hold(button: number): void {
+        for (const [action, buttons] of [...this.registered]) {
             if (buttons.includes(button)) this.events.next({ type: 'down', action });
+        }
+    }
+
+    release(button: number): void {
+        for (const [action, buttons] of [...this.registered]) {
+            if (buttons.includes(button)) this.events.next({ type: 'up', action });
         }
     }
 }
@@ -739,6 +751,49 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         expect(ui.store.open()).toBe(true);
         ui.press('Escape');
         expect(ui.store.open()).toBe(false);
+    });
+
+    /**
+     * `LibGamepadService` repeats EVERY held action after 250ms. Once A
+     * started carrying the player to the room, a long press on a palette
+     * row would take the piece and then place it wherever the cursor was —
+     * found by the synthetic-pad probe on its first run.
+     */
+    it('treats a held A as one press, and a held d-pad as a walk', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+
+        const place = vi.spyOn(ui.store, 'place');
+        ui.pad.hold(LibGamepadButton.A); // takes, and moves to the room
+        ui.fixture.detectChanges();
+        ui.pad.hold(LibGamepadButton.A); // the service's auto-repeat
+        ui.pad.hold(LibGamepadButton.A);
+        expect(ui.store.heldFurnitureId()).toBe('table');
+        expect(place).not.toHaveBeenCalled();
+        ui.pad.release(LibGamepadButton.A);
+
+        // The cursor, though, is SUPPOSED to walk while the d-pad is held.
+        const start = ui.store.cursor();
+        ui.pad.hold(LibGamepadButton.DPAD_RIGHT);
+        ui.pad.hold(LibGamepadButton.DPAD_RIGHT);
+        ui.pad.release(LibGamepadButton.DPAD_RIGHT);
+        expect(ui.store.cursor().x).toBe(start.x + 2);
+
+        // A fresh press after the release is a new command, and places.
+        ui.pad.press(LibGamepadButton.A);
+        expect(place).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a held Enter as one press too', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.press('ArrowDown');
+        ui.press('Enter');
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+        const place = vi.spyOn(ui.store, 'place');
+        const event = ui.press('Enter', { repeat: true });
+        expect(place).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
     });
 
     it('does not move to the room when the take is refused', async () => {
