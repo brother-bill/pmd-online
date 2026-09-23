@@ -115,6 +115,22 @@ Local-first video production desk (Electron + Angular + Python GPU sidecar)
   one typed IPC contract (`apps/mediabot/shared/bridge.ts`). Read
   `apps/mediabot/CLAUDE.md` before changing anything under it.
 
+### apps/brobot, apps/brobot-admin-ui, apps/brobot-client
+The Twitch bot (`bro_____bot`), its admin site and its streamer-side desktop
+client — three submodules, all being rebuilt in place from their 2022–2023
+code (NestJS 9 + Prisma, Angular 15 + Material, an iohook Node client). The
+charter, the target architecture, the Pokémon-transfer rules between brobot
+and pmd-online, and the ticket map are in
+[`guidelines/brobot/migration-plan.md`](../../guidelines/brobot/migration-plan.md). Until a
+rewrite lands, that app is **negated in `pnpm-workspace.yaml`** — see the
+comment there before adding it back.
+- `apps/brobot` — NestJS API + Twitch chat/EventSub bot. Target: NestJS 11,
+  MikroORM + Postgres (no Prisma), Hetzner instead of AWS EC2/RDS.
+- `apps/brobot-admin-ui` — Angular admin site. Target: Angular 21 zoneless
+  on `libs/ngx-ui`, nothing from the old Material UI kept.
+- `apps/brobot-client` — runs on the streamer's machine, executes
+  `!chatban` / `!voiceban` by driving the keyboard.
+
 ## Git Submodules
 
 This repo uses git submodules (`apps/api-time`, `apps/pmd-online`). After cloning, run:
