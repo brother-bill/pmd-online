@@ -2014,6 +2014,7 @@ export class HubWorldScene extends DistrictScene {
                     body: 'Your SOS will be withdrawn and the collapse penalty applies.',
                     confirmLabel: 'Give up',
                     cancelLabel: 'Keep waiting',
+                    defaultTo: 'cancel',
                 });
                 if (!giveUp) continue;
                 if (result.state.rescueJobId != null) {

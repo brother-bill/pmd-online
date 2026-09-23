@@ -1438,6 +1438,7 @@ export class TradePostDialogComponent {
             }),
             confirmLabel: this.t('story.market.action.buy'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) return;
         const bought = await this.market.buy(listing.id);
@@ -1468,6 +1469,7 @@ export class TradePostDialogComponent {
             }),
             confirmLabel: this.t('story.market.action.list'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) return;
         const listed = await this.market.list(
@@ -1534,6 +1536,7 @@ export class TradePostDialogComponent {
             body: this.t('story.market.withdraw.confirm.body', { good }),
             confirmLabel: this.t('story.market.action.withdraw'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
     }
 
@@ -1580,6 +1583,7 @@ export class TradePostDialogComponent {
             }),
             confirmLabel: this.t('story.market.action.import'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) return;
         const vault = await this.market.buyImport(offer.itemId, 1);
@@ -1599,6 +1603,7 @@ export class TradePostDialogComponent {
             body: this.t('story.market.imports.sell.confirm.body', { good: this.pickLabel(row) }),
             confirmLabel: this.t('story.market.action.sell'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) return;
         const vault = await this.market.sellImport(
@@ -1626,6 +1631,7 @@ export class TradePostDialogComponent {
             }),
             confirmLabel: this.t('story.market.parcels.send'),
             cancelLabel: this.t('story.market.action.dismiss'),
+            defaultTo: 'cancel',
         });
         if (!confirmed) return;
         // A one-sided parcel: the ask is empty, so this is a gift rather than

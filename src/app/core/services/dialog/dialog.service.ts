@@ -11,6 +11,7 @@ import {
     type ConfirmData,
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
+import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 
 /**
@@ -158,12 +159,21 @@ export class DialogService {
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
+    /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
+    private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
+    /**
+     * Is the pad's A down right now? Tracked whether or not anything is open,
+     * because a prompt has to know what it opened ONTO — an A held through
+     * the beat that raised it is not an answer (`ConfirmGrace`).
+     */
+    private padConfirmHeld = false;
 
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0);
 
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
+        this.documentRef.addEventListener('keyup', this.onKeyup, true);
         // …and taken off again with the injector that owns this service.
         //
         // In the app that is the end of the page, so this changes nothing.
@@ -177,6 +187,7 @@ export class DialogService {
         // `chat-widget.component.spec.ts` saw its panel move twice as far.
         inject(DestroyRef).onDestroy(() => {
             this.documentRef.removeEventListener('keydown', this.onKeydown, true);
+            this.documentRef.removeEventListener('keyup', this.onKeyup, true);
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -199,6 +210,8 @@ export class DialogService {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
         this.gamepad.buttonEvents().subscribe(event => {
+            const confirmAnswers =
+                event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving()) return;
             switch (event.action) {
                 case PAD_ACTIONS.UP:
@@ -219,6 +232,9 @@ export class DialogService {
                     this.moveFocus(1);
                     break;
                 case PAD_ACTIONS.CONFIRM: {
+                    // A prompt opened onto a held A, or pressed too soon
+                    // after it appeared, is not answered (`ConfirmGrace`)
+                    if (!confirmAnswers) break;
                     const active = this.documentRef.activeElement as HTMLElement | null;
                     if (active && this.topPane()?.contains(active)) {
                         active.click();
@@ -293,6 +309,12 @@ export class DialogService {
      * PMD-styled yes/no; resolves the player's pick. The scenes used to
      * each hand-wire ConfirmDialogComponent + closed-promise plumbing —
      * this is the one copy.
+     *
+     * Enter, Space and the pad's A cannot answer it until the grace window
+     * has passed and the input has been seen up since it opened
+     * (`ConfirmGrace`). A prompt that spends something passes
+     * `defaultTo: 'cancel'` so a press that does get through lands on the
+     * safe answer.
      */
     async confirm(
         data: ConfirmData,
@@ -309,6 +331,12 @@ export class DialogService {
             ...config,
             data,
         });
+        // Every prompt, not only the ones that spend something: the input
+        // that raised it is still under the player's thumb when it opens.
+        this.confirmGraces.set(
+            ref as DialogRef<unknown>,
+            new ConfirmGrace(Date.now(), this.padConfirmHeld),
+        );
         // DialogService types closed as the component; it emits close(boolean)
         return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
     }
@@ -335,6 +363,57 @@ export class DialogService {
             const index = this.inputClaims.indexOf(claim);
             if (index >= 0) this.inputClaims.splice(index, 1);
         };
+    }
+
+    /**
+     * The yes/no gate of whatever the input is driving now — none when a
+     * claimed panel is over it, or when the top dialog is not a prompt.
+     */
+    private topConfirmGrace(): ConfirmGrace | undefined {
+        if (this.inputClaims.length > 0) return undefined;
+        const top = this.openRefs[this.openRefs.length - 1];
+        return top ? this.confirmGraces.get(top) : undefined;
+    }
+
+    /**
+     * The pad's A went down or up. Every open prompt sees it — one stacked
+     * under another dialog still has to know A was let go — and the answer
+     * is the TOP prompt's: may this press answer it? True when no prompt is
+     * on top, so every other dialog's A is exactly what it was.
+     */
+    private trackPadConfirm(type: 'down' | 'up'): boolean {
+        const pressed = type === 'down';
+        this.padConfirmHeld = pressed;
+        const now = Date.now();
+        const top = this.topConfirmGrace();
+        let answers = true;
+        for (const ref of this.openRefs) {
+            const grace = this.confirmGraces.get(ref);
+            if (!grace) continue;
+            const accepted = grace.pad(pressed, now);
+            if (grace === top) answers = accepted;
+        }
+        return answers;
+    }
+
+    /**
+     * Enter or Space on a prompt's button that must not answer it — see
+     * `ConfirmGrace`. Returns true when it refused the key.
+     *
+     * Only the DEFAULT action is cancelled (the button's activation), never
+     * the dispatch: Phaser's window listener still has to see this key, or
+     * its `Key.isDown` sticks — the same reason `scope-phaser-keyboard.ts`
+     * scopes preventDefault and nothing else.
+     */
+    private refusesConfirmKey(event: KeyboardEvent): boolean {
+        if (!ConfirmGrace.activates(event.key)) return false;
+        const grace = this.topConfirmGrace();
+        if (!grace || !this.topPane()?.contains(event.target as Node | null)) return false;
+        const accepted =
+            event.type === 'keyup' ? grace.keyup(event) : grace.keydown(event, Date.now());
+        if (accepted) return false;
+        event.preventDefault();
+        return true;
     }
 
     /**
@@ -545,8 +624,13 @@ export class DialogService {
         return acceptsTypedText(target) ? null : mapped;
     }
 
+    private readonly onKeyup = (event: KeyboardEvent): void => {
+        if (this.driving()) this.refusesConfirmKey(event);
+    };
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (!this.driving()) return;
+        if (this.refusesConfirmKey(event)) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
             event.preventDefault();
             event.stopPropagation();
