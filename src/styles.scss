@@ -152,11 +152,17 @@
     padding: 6px 16px;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
         background: rgba(255, 255, 255, 0.25);
     }
 
-    &:disabled {
+    // `aria-disabled` is the disabled look on a button that must stay
+    // REACHABLE — one whose text is the point (a prize you cannot afford
+    // yet: the pond). A `disabled` button leaves the focus order, so the
+    // d-pad and a screen reader cannot land on it to read it. True no-op
+    // controls keep `disabled`.
+    &:disabled,
+    &[aria-disabled='true'] {
         opacity: 0.45;
         cursor: not-allowed;
     }
@@ -241,8 +247,13 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
     --pmd-ring-clearance: 6px;
 }
 
+// A dialog SCROLL REGION (`appPmdDialogScroll`) is the one `[tabindex]` left
+// out: it gains its tab stop only while it overflows, so clearance padding
+// here would appear the moment the content outgrew the box and shift the
+// very layout that was measured. It is a box, not a control — the inset ring
+// paints over its own edge, never through a label.
 :where(.pmd-dialog-pane, app-pmd-dialog-frame)
-    :where(button, input, select, textarea, [tabindex]),
+    :where(button, input, select, textarea, [tabindex]:not([data-pmd-scroll-region])),
 :where(.pmd-button) {
     padding: var(--pmd-ring-clearance);
 }
