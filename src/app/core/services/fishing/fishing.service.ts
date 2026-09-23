@@ -32,8 +32,10 @@ import {
     buyPrize,
     claimContest,
     awardTickets,
+    fishingCatchGrantId,
     fishingPrizeGrantId,
     furnitureOwed,
+    isFishingGrantId,
 } from '../../../shared/lib/fishing/fishing-records';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -59,6 +61,23 @@ export type FishingUiPhase = 'idle' | 'starting' | FishingPhase;
 export type FishingPurchase = 'refused' | 'bought' | 'owed';
 
 /**
+ * Where an ITEM catch ended up, once the save says so: the bag, Kangaskhan
+ * Storage, or neither — owed in the grant ledger, which the player is told
+ * as "Whiscash is holding it for you". There is no fourth answer; a catch
+ * that is none of these is the bug this type exists to rule out (owner,
+ * 2026-09-23: "the catch message plays, the item is nowhere").
+ */
+export type CatchDestination = 'bag' | 'storage' | 'held';
+
+/** An item Whiscash is holding (owed, no room yet) — the pond dialog's notice. */
+export interface FishingHeldItem {
+    itemId: string;
+    qty: number;
+    /** Already-translated display name. */
+    name: string;
+}
+
+/**
  * What the overlay puts on the catch card — a PRESENTATION projection of the
  * roll, never a second source of truth for it.
  *
@@ -81,9 +100,22 @@ export interface FishingCatchView {
     itemTexture?: string;
     /** Junk shape for the drawn fallback icon (pearl, crate, line). */
     junkKind?: FishingJunkKind;
+    /**
+     * Item catches only, and only once the save write it names has been
+     * AWAITED: absent while the landing is still settling, so the card never
+     * says "in your bag" ahead of the bag.
+     */
+    landedIn?: CatchDestination;
 }
 
 const TICK_MS = 33;
+
+/** A fresh per-landing token for a berry's grant id (`fishingCatchGrantId`). */
+function newLandingToken(): string {
+    const uuid = globalThis.crypto?.randomUUID;
+    if (typeof uuid === 'function') return globalThis.crypto.randomUUID();
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 /**
  * Whiscash Pond session orchestration (doc 27, T3). Owns the minigame
@@ -110,7 +142,20 @@ export class FishingService {
     private timer: ReturnType<typeof setInterval> | null = null;
     private pendingCatch: FishingCatch | null = null;
     private lastPhase: FishingPhase | null = null;
-    private resolving = false;
+    /**
+     * The landing still being written to the save, if any. Landings queue
+     * behind each other rather than the second being dropped (it used to be
+     * a `resolving` flag that returned early — a catch lost to timing), and
+     * the next cast and `leave()` both wait on it.
+     */
+    private resolution: Promise<void> | null = null;
+    /**
+     * An item caught this visit had no room and is owed. `leave()` offers the
+     * make-room panel for it once the overlay has handed the screen back —
+     * never mid-cast, where the overlay owns the screen and the panel would
+     * open under a player still holding the reel button.
+     */
+    private heldThisVisit = false;
 
     private readonly _phase = signal<FishingUiPhase>('idle');
     private readonly _snapshot = signal<FishingSnapshot | null>(null);
@@ -207,6 +252,11 @@ export class FishingService {
     }
 
     private async prepareCast(castId: number): Promise<void> {
+        // A "Cast again" pressed while the last landing is still writing:
+        // let it finish first, so its log lines land in ITS log and not in
+        // the fresh one this cast is about to start.
+        await this.settled();
+        if (castId !== this.castId) return;
         await this.progress.whenLoaded();
         if (castId !== this.castId) return;
         await this.loadSettings();
@@ -265,6 +315,32 @@ export class FishingService {
     release(): void {
         if (!this.machine) return;
         this.onPhase(this.machine.release(performance.now()));
+    }
+
+    /**
+     * The player walks away from the pond (Leave, Ⓑ, the leave key). Ends the
+     * session, then — once the landing has settled and the overlay is gone —
+     * offers the make-room panel if something caught this visit had nowhere
+     * to go. Declining it, or closing it, leaves the item owed: the pond
+     * dialog keeps saying Whiscash has it, hub entry offers it again, and
+     * freeing a slot at the storage counter delivers it.
+     */
+    async leave(): Promise<void> {
+        const settling = this.settled();
+        this.end();
+        await settling;
+        if (!this.heldThisVisit || this.active()) return;
+        this.heldThisVisit = false;
+        try {
+            await this.grants.drain({ interactive: true });
+        } catch (error) {
+            console.error('[Fishing] offering room for a held catch failed', error);
+        }
+    }
+
+    /** Resolves once every landing so far has been written to the save. */
+    settled(): Promise<void> {
+        return this.resolution ?? Promise.resolve();
     }
 
     /** Leave the pond / dismiss a result. Always safe to call. */
@@ -359,23 +435,36 @@ export class FishingService {
 
     // ─── Landing → save effects ───
 
-    private async resolveLanding(): Promise<void> {
+    private resolveLanding(): Promise<void> {
         const caught = this.pendingCatch;
         this.pendingCatch = null;
-        if (!caught || this.resolving) return;
+        if (!caught) return this.settled();
         // The card is published BEFORE the save work: everything below here
         // awaits RxDB, and a player who landed a Feebas should see it the
         // frame the line clears the water, not when the roster write returns.
-        this._lastCatch.set(this.toCatchView(caught));
-        this.resolving = true;
-        try {
-            if (caught.kind === 'junk') await this.resolveJunk(caught);
-            else await this.resolvePokemon(caught);
-        } catch (error) {
-            console.error('[Fishing] landing resolution failed', error);
-        } finally {
-            this.resolving = false;
-        }
+        const view = this.toCatchView(caught);
+        this._lastCatch.set(view);
+        const run = async () => {
+            try {
+                const landedIn =
+                    caught.kind === 'junk'
+                        ? await this.resolveJunk(caught)
+                        : (await this.resolvePokemon(caught), null);
+                // Where it went goes on the card only now, after the write,
+                // and only if the card is still this catch's.
+                if (landedIn && this._lastCatch() === view) {
+                    this._lastCatch.set({ ...view, landedIn });
+                }
+            } catch (error) {
+                console.error('[Fishing] landing resolution failed', error);
+            }
+        };
+        const next = this.settled().then(run);
+        this.resolution = next;
+        void next.finally(() => {
+            if (this.resolution === next) this.resolution = null;
+        });
+        return next;
     }
 
     /**
@@ -503,7 +592,23 @@ export class FishingService {
         await this.announceRodUnlocks();
     }
 
-    private async resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<void> {
+    /**
+     * Junk → save effects. Resolves to where an ITEM went (null for money
+     * and lines, which have no place to be looked for).
+     *
+     * Every item goes through the grant ledger, which is the only path that
+     * cannot lose one: bag if it fits, Kangaskhan Storage if the bag does
+     * not, and otherwise OWED — a durable row that survives a reload, shows
+     * on the pond dialog as held by Whiscash, and is delivered by the next
+     * drain (leaving the pond, hub entry, a freed slot at the storage
+     * counter). The berry used to call `addToBag` and, on a full bag, open
+     * the make-room panel mid-cast; a dismissed panel — or one that only
+     * found room in STORAGE, which the retry never tried — sent the berry
+     * "back into the pond" (owner, 2026-09-23).
+     */
+    private async resolveJunk(
+        caught: Extract<FishingCatch, { kind: 'junk' }>,
+    ): Promise<CatchDestination | null> {
         const { junk, berryItemId } = caught;
         switch (junk.kind) {
             case 'money': {
@@ -511,24 +616,25 @@ export class FishingService {
                 this.pushMessage(
                     this.t(junk.nameKey, { n: String(junk.money ?? 0) }),
                 );
-                break;
+                return null;
             }
             case 'berry': {
                 const itemId = berryItemId ?? 'oran_berry';
-                // A full bag offers the make-room panel before the catch is
-                // written off (owner, 2026-09-12) — the refusal line below
-                // is still there for a player who declines it.
-                let added = await this.save.addToBag(itemId, 1, { enforceCap: true });
-                if (!added && (await this.grants.offerRoomFor(itemId, 1, 'fishing'))) {
-                    added = await this.save.addToBag(itemId, 1, { enforceCap: true });
-                }
-                const name = getItemDef(itemId)?.name ?? itemId;
+                const grantId = fishingCatchGrantId(newLandingToken());
+                const placed = await this.grants.grant({ id: grantId, itemId, source: 'fishing' });
+                const landedIn = await this.destinationOf(placed, grantId);
+                const item = getItemDef(itemId)?.name ?? itemId;
                 this.pushMessage(
-                    added
-                        ? this.t(junk.nameKey, { item: name })
-                        : this.t('story.fishing.junk.berryFull', { item: name }),
+                    this.t(
+                        landedIn === 'bag'
+                            ? junk.nameKey
+                            : landedIn === 'storage'
+                              ? 'story.fishing.junk.berryStored'
+                              : 'story.fishing.junk.held',
+                        { item },
+                    ),
                 );
-                break;
+                return landedIn;
             }
             case 'furniture': {
                 const kept = await this.records.mutateFishing(rec => {
@@ -539,24 +645,7 @@ export class FishingService {
                         result: true,
                     };
                 });
-                if (kept) {
-                    // The receipt is written first and the piece handed over
-                    // second, on purpose: the grant ledger is durable and
-                    // keyed on the prize, so a tab that dies in the gap has
-                    // the piece re-offered by the next pond visit
-                    // (`reconcileFurniture`) rather than losing it.
-                    const placed = await this.grantFurniture(junk.id, junk.furnitureId);
-                    const item = this.furnitureName(junk.furnitureId);
-                    // No make-room panel mid-cast (the overlay owns the
-                    // screen), so a full bag AND a full storeroom means the
-                    // piece is owed rather than held — and the log says so
-                    // instead of claiming a bag it did not reach.
-                    this.pushMessage(
-                        placed === 'bag' || placed === 'storage' || placed === 'already-granted'
-                            ? this.t(junk.nameKey, { item })
-                            : this.t('story.fishing.junk.furnitureOwed', { item }),
-                    );
-                } else {
+                if (!kept) {
                     // A duplicate piece: Whiscash trades it for pearl money.
                     await this.save.earnMoney(BALANCE.fishPearlMoney);
                     this.pushMessage(
@@ -564,8 +653,30 @@ export class FishingService {
                             n: String(BALANCE.fishPearlMoney),
                         }),
                     );
+                    return null;
                 }
-                break;
+                // The receipt is written first and the piece handed over
+                // second, on purpose: the grant ledger is durable and keyed
+                // on the prize, so a tab that dies in the gap has the piece
+                // re-offered by the next pond visit (`reconcileFurniture`)
+                // rather than losing it.
+                const placed = await this.grantFurniture(junk.id, junk.furnitureId);
+                // `null` is a piece this build does not know — nothing was
+                // owed, so there is nowhere to name.
+                if (placed === null) return null;
+                const landedIn = await this.destinationOf(placed, fishingPrizeGrantId(junk.id));
+                const item = this.furnitureName(junk.furnitureId);
+                this.pushMessage(
+                    this.t(
+                        landedIn === 'bag'
+                            ? junk.nameKey
+                            : landedIn === 'storage'
+                              ? 'story.fishing.junk.furniture.stored'
+                              : 'story.fishing.junk.held',
+                        { item },
+                    ),
+                );
+                return landedIn;
             }
             case 'lines': {
                 const result = await this.records.mutateFishing(rec => {
@@ -592,9 +703,27 @@ export class FishingService {
                         }),
                     );
                 }
-                break;
+                return null;
             }
         }
+    }
+
+    /**
+     * A grant's answer as a place the player can look. `already-granted`
+     * cannot come from a fresh berry id; for a prize it means an earlier
+     * delivery settled it (a reconcile that ran first), so the place is read
+     * off the ledger row rather than guessed.
+     */
+    private async destinationOf(placed: GrantResult, grantId: string): Promise<CatchDestination> {
+        const outcome = placed === 'already-granted' ? await this.grants.outcomeOf(grantId) : placed;
+        if (outcome === 'bag' || outcome === 'storage') return outcome;
+        // `pending` is no room. `declined` cannot come from here (the pond
+        // never asks mid-cast), and a pruned tombstone reads as null — both
+        // are "not in the bag or storeroom", and saying held is the answer
+        // that sends the player to the pond dialog rather than a bag that
+        // does not have it.
+        this.heldThisVisit = true;
+        return 'held';
     }
 
     /** After a catch, tell the player when a better rod just opened. */
@@ -676,6 +805,21 @@ export class FishingService {
     }
 
     /**
+     * What Whiscash is holding for the player: every pond grant (a prize or a
+     * single catch) still owed because the bag and storeroom were full. Runs
+     * the backfill and a silent drain first, so anything that fits NOW is
+     * delivered rather than listed — the list is only ever what is genuinely
+     * waiting for room.
+     */
+    async heldForYou(): Promise<FishingHeldItem[]> {
+        await this.reconcileFurniture();
+        await this.grants.drain();
+        return (await this.grants.owed())
+            .filter(row => isFishingGrantId(row.id))
+            .map(row => ({ itemId: row.itemId, qty: row.qty, name: this.itemName(row.itemId) }));
+    }
+
+    /**
      * Deliver one furniture prize. A prize whose row names no piece — a rod
      * skin, an emote — is not furniture and never reaches here; an id that
      * names a piece this build does not have is skipped rather than granted
@@ -694,6 +838,11 @@ export class FishingService {
             source: 'fishing',
             interactive: opts.interactive ?? false,
         });
+    }
+
+    /** Any pond item's display name: a furniture piece's keyed name, else the registry's. */
+    private itemName(itemId: string): string {
+        return getFurnitureDef(itemId) ? this.furnitureName(itemId) : (getItemDef(itemId)?.name ?? itemId);
     }
 
     /** A piece's keyed display name, for the log line and the catch card. */

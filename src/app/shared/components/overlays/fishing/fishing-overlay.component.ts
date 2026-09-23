@@ -26,6 +26,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import {
     FishingService,
+    type CatchDestination,
     type FishingCatchView,
 } from '../../../../core/services/fishing/fishing.service';
 
@@ -224,6 +225,11 @@ const BOBBER_DEPTH = 12;
                                             }}</span>
                                         }
                                     </p>
+                                    @if (caught.landedIn) {
+                                        <p class="catch-where" [attr.data-where]="caught.landedIn">
+                                            {{ t(landedInKeys[caught.landedIn]) }}
+                                        </p>
+                                    }
                                     <p class="catch-tags">
                                         @if (caught.tier) {
                                             <span class="tag tier">{{ tierLabel(caught.tier) }}</span>
@@ -349,7 +355,7 @@ const BOBBER_DEPTH = 12;
                                 {{ holdLabel() }}
                             </button>
                         }
-                        <button type="button" class="pmd-button action" (click)="fishing.end()">
+                        <button type="button" class="pmd-button action" (click)="fishing.leave()">
                             {{ t('story.fishing.ui.leave') }}
                         </button>
                     </div>
@@ -747,6 +753,12 @@ const BOBBER_DEPTH = 12;
                 font-size: calc(8px * var(--ui-font-scale, 1));
                 color: #bcd6e6;
             }
+            /* Where an item catch went, written only after the save has it. */
+            .catch-where {
+                margin: 2px 0 0;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                color: #ffe9a8;
+            }
             .catch-tags {
                 margin: 3px 0 0;
                 display: flex;
@@ -1128,6 +1140,12 @@ export class FishingOverlayComponent {
         typeof window !== 'undefined' && window.location.search.includes('debug');
 
     protected readonly droplets = DROPLETS;
+    /** Spelled out whole so validate:story-keys can see every one. */
+    protected readonly landedInKeys: Record<CatchDestination, string> = {
+        bag: 'story.fishing.ui.landedIn.bag',
+        storage: 'story.fishing.ui.landedIn.storage',
+        held: 'story.fishing.ui.landedIn.held',
+    };
     protected readonly bobberX = BOBBER_X;
 
     /** Resolved CDN art for the current catch card (portrait or item). */
@@ -1173,7 +1191,7 @@ export class FishingOverlayComponent {
                     if (event.type === 'down') this.fishing.press();
                     else this.fishing.release();
                 } else if (event.action === INPUT_ACTIONS.FISHING_LEAVE && event.type === 'down') {
-                    this.fishing.end();
+                    void this.fishing.leave();
                 }
             });
         this.claimResultInput();
@@ -1275,7 +1293,7 @@ export class FishingOverlayComponent {
             if (!button || !panel) return;
             this.releaseClaim = this.dialogService.claimInput({
                 element: panel,
-                cancel: () => this.fishing.end(),
+                cancel: () => void this.fishing.leave(),
                 guardConfirm: true,
             });
             button.focus();
@@ -1294,7 +1312,7 @@ export class FishingOverlayComponent {
             this.fishing.press();
         } else if (action === INPUT_ACTIONS.FISHING_LEAVE) {
             event.preventDefault();
-            this.fishing.end();
+            void this.fishing.leave();
         }
     }
 
