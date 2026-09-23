@@ -1136,6 +1136,12 @@ export class TestApiService {
             bagContents: () => this.save.getBag(),
             storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
+            /**
+             * Finish an accepted job without the dungeon — the same queued
+             * write the scene's outlaw/client/escort completions make, so
+             * the state machine applies (false = refused).
+             */
+            completeMission: (id: string) => this.save.completeMission(id, {}),
             todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
