@@ -107,6 +107,23 @@ export class SyncService {
         return pass;
     }
 
+    /**
+     * Resolves once no reconciliation is in flight: true when this device's
+     * save is the one that stands, false while a restore/keep offer is still
+     * unanswered — the save may yet be replaced wholesale by the server's.
+     *
+     * For work that writes server-issued goods into the save and then tells
+     * the server so (the Trade Post's withdrawal recovery): doing it before
+     * the answer would put the goods into a save a restore then discards,
+     * after the server had already been told they arrived.
+     */
+    async settled(): Promise<boolean> {
+        // A failed pass still ends the wait; whether it left an offer is
+        // what the answer is about.
+        while (this.reconciling) await this.reconciling.catch(() => undefined);
+        return !this._conflict();
+    }
+
     private apiUrl(path: string): string {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }

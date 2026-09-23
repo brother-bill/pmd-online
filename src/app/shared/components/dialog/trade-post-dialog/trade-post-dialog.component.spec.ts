@@ -5,11 +5,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { MarketPage, VaultResponse } from '@singularity/pmd-contracts';
+import type { MarketPage, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import { TradePostDialogComponent } from './trade-post-dialog.component';
 import { MarketService } from '../../../../core/services/market/market.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { SyncService } from '../../../../core/services/sync/sync.service';
+import { VaultWithdrawalService } from '../../../../core/services/market/vault-withdrawal.service';
+import type { WithdrawalDelivery } from '../../../../core/services/market/vault-withdrawal.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { BALANCE, MARKET } from '../../../config/balance.config';
@@ -91,7 +92,27 @@ async function flush(fixture: { detectChanges(): void }): Promise<void> {
     }
 }
 
-async function render(market: ReturnType<typeof marketStub>, confirm = false) {
+/** The withdrawal door: nothing to recover, and every delivery lands and is acked. */
+function withdrawalsStub(overrides: Partial<Record<string, unknown>> = {}) {
+    return {
+        recover: async (): Promise<WithdrawalDelivery[]> => [],
+        deliver: async (withdrawal: Withdrawal): Promise<WithdrawalDelivery> => ({
+            withdrawal,
+            outcome:
+                withdrawal.payload.kind === 'poke'
+                    ? { applied: true, kind: 'poke', amount: withdrawal.payload.poke, bankMoney: 0 }
+                    : { applied: true, kind: 'item', itemId: 'reviver_seed', toBag: 1, toStorage: 0 },
+            ack: { acked: true },
+        }),
+        ...overrides,
+    };
+}
+
+async function render(
+    market: ReturnType<typeof marketStub>,
+    confirm = false,
+    withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
+) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [TradePostDialogComponent],
@@ -99,7 +120,7 @@ async function render(market: ReturnType<typeof marketStub>, confirm = false) {
             { provide: DialogRef, useValue: { close: () => undefined } },
             { provide: MarketService, useValue: market },
             { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: 0 }) } },
-            { provide: SyncService, useValue: { markDirty: () => undefined } },
+            { provide: VaultWithdrawalService, useValue: withdrawals },
             {
                 provide: DialogService,
                 // `drivesInput` is what the shared tab strip asks before it
@@ -252,6 +273,109 @@ describe('Trade Post dialog (doc 24 §8)', () => {
 
         it('keeps the counter’s own line when nothing came back to quote', async () => {
             expect(await withdrawWallet(null)).toBe(lookup('story.market.withdraw.fail'));
+        });
+    });
+
+    describe('withdrawal phase two (doc 24 §3.5)', () => {
+        const claimedPoke: Withdrawal = {
+            id: 88,
+            kind: 'poke',
+            payload: { kind: 'poke', poke: 250 },
+            status: 'claimed',
+            claimedAt: '2026-09-23T00:00:00.000Z',
+            ackedAt: null,
+        };
+
+        async function withdrawWallet(withdrawals: ReturnType<typeof withdrawalsStub>) {
+            const fixture = await render(
+                marketStub({
+                    signedIn: true,
+                    vault: async () => ({ data: { ...emptyVault, wallet: 250 }, source: 'server' }),
+                    withdrawPoke: async () => claimedPoke,
+                }),
+                true,
+                withdrawals,
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            tab(element, 'vault').click();
+            await flush(fixture);
+            element.querySelector<HTMLButtonElement>('.pane .rows button')!.click();
+            await flush(fixture);
+            return element.querySelector('.notice')!.textContent!.trim();
+        }
+
+        const landed = (ack: WithdrawalDelivery['ack']) =>
+            vi.fn(
+                async (withdrawal: Withdrawal): Promise<WithdrawalDelivery> => ({
+                    withdrawal,
+                    outcome: { applied: true, kind: 'poke', amount: 250, bankMoney: 250 },
+                    ack,
+                }),
+            );
+
+        it('hands the claimed withdrawal to the door and says it landed', async () => {
+            const deliver = landed({ acked: true });
+            const notice = await withdrawWallet(withdrawalsStub({ deliver }));
+            expect(deliver).toHaveBeenCalledWith(claimedPoke);
+            expect(notice).toBe(
+                lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
+            );
+        });
+
+        it('says a coded ack refusal AFTER the goods landed, never instead of it', async () => {
+            const deliver = landed({
+                acked: false,
+                refusal: { status: 404, code: 'withdrawal-gone', raw: 'withdrawal-gone' },
+            });
+            const notice = await withdrawWallet(withdrawalsStub({ deliver }));
+            expect(notice).toBe(
+                `${lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250')} ${lookup(
+                    'story.market.refusal.withdrawal-gone',
+                )}`,
+            );
+        });
+
+        it('keeps quiet about an ack that simply never came back — recovery finishes it', async () => {
+            const deliver = landed({ acked: false, refusal: null });
+            const notice = await withdrawWallet(withdrawalsStub({ deliver }));
+            expect(notice).toBe(
+                lookup('story.market.withdraw.ok.poke').replace('{{amount}}', '250'),
+            );
+        });
+
+        it('recovers on entry and names what arrived', async () => {
+            const recover = vi.fn(async (): Promise<WithdrawalDelivery[]> => [
+                {
+                    withdrawal: { ...claimedPoke, payload: { kind: 'item', itemId: 'reviver_seed', qty: 2 } },
+                    outcome: { applied: true, kind: 'item', itemId: 'reviver_seed', toBag: 2, toStorage: 0 },
+                    ack: { acked: true },
+                },
+                {
+                    // Already in the save — re-acked, not news.
+                    withdrawal: { ...claimedPoke, id: 87 },
+                    outcome: { applied: false, reason: 'duplicate' },
+                    ack: { acked: true },
+                },
+            ]);
+            const fixture = await render(marketStub({ signedIn: true }), false, withdrawalsStub({ recover }));
+            expect(recover).toHaveBeenCalledTimes(1);
+            const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice')!;
+            expect(notice.textContent!.trim()).toBe(
+                lookup('story.market.withdraw.recovered').replace('{{goods}}', 'Reviver Seed ×2'),
+            );
+        });
+
+        it('says nothing on entry when recovery only re-acked', async () => {
+            const recover = async (): Promise<WithdrawalDelivery[]> => [
+                {
+                    withdrawal: claimedPoke,
+                    outcome: { applied: false, reason: 'duplicate' },
+                    ack: { acked: true },
+                },
+            ];
+            const fixture = await render(marketStub({ signedIn: true }), false, withdrawalsStub({ recover }));
+            const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice');
+            expect(notice?.textContent?.trim() ?? '').toBe('');
         });
     });
 

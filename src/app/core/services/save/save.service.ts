@@ -2159,15 +2159,19 @@ export class SaveService {
      *   carries `bankMoney` (doc 21 M-A), because a withdrawal the next cloud
      *   restore would strip is worse than a withdrawal that waits.
      *
-     * Idempotent by ack id; never throws for a good the client can't place.
-     * Callers checkpoint with `SyncService.markDirty()` afterwards (SaveService
-     * deliberately doesn't inject SyncService — SyncService injects IT).
+     * Idempotent by withdrawal id; never throws for a good the client can't
+     * place. Its one caller is `VaultWithdrawalService.deliver`, which
+     * checkpoints with `SyncService.markDirty()` afterwards (SaveService
+     * deliberately doesn't inject SyncService — SyncService injects IT) and
+     * then acks the withdrawal to the Post.
      */
     async applyVaultWithdrawal(withdrawal: Withdrawal): Promise<VaultWithdrawalOutcome> {
         const { id, payload } = withdrawal;
 
-        // Validate BEFORE claiming the ack, so a good this build can't place
-        // stays in the Vault and can be withdrawn again after an update.
+        // Validate BEFORE claiming the id, so a good this build can't place
+        // stays unclaimed here: the Post never gets an ack for it, keeps the
+        // withdrawal on its recovery list, and a build that can place it
+        // finishes it on a later visit (VaultWithdrawalService.recover).
         if (payload.kind === 'item' && !getItemDef(payload.itemId)) {
             return { applied: false, reason: 'unsupported-item' };
         }
