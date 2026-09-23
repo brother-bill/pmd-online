@@ -186,4 +186,49 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
         expect(el.textContent).toContain(lookup('story.fishing.rod.good.gate'));
         expect(el.textContent).toContain(lookup('story.fishing.rod.super.gate'));
     });
+
+    /**
+     * Owner 2026-09-23 (WCAG 2.1.1): with no tickets, every prize button was
+     * `disabled`, the rods are plain rows, and so NOTHING in Rods & Prizes
+     * could take focus — the list below the fold was out of reach for the
+     * keyboard and the pad. The panel is now the frame's scroll region, and
+     * a prize you cannot afford yet is still a stop you can land on and read.
+     */
+    describe('Rods & Prizes with no tickets is reachable without a mouse', () => {
+        it('the tab panel is the dialog scroll region, and stays a tabpanel', async () => {
+            const { el, openTab } = await render();
+            openTab(lookup('story.fishing.ui.tab.rods'));
+            const panel = el.querySelector<HTMLElement>('.tab-panel')!;
+            expect(panel.hasAttribute('data-pmd-scroll-region')).toBe(true);
+            expect(panel.getAttribute('role')).toBe('tabpanel');
+            expect(panel.hasAttribute('aria-labelledby')).toBe(true);
+        });
+
+        it('an unaffordable prize is aria-disabled, not disabled — still a stop', async () => {
+            const { el, openTab } = await render();
+            openTab(lookup('story.fishing.ui.tab.rods'));
+            const prizes = [...el.querySelectorAll<HTMLButtonElement>('.tab-panel button')];
+            expect(prizes.length).toBeGreaterThan(0);
+            for (const prize of prizes) {
+                expect(prize.disabled).toBe(false);
+                expect(prize.getAttribute('aria-disabled')).toBe('true');
+                // What DialogService's walk selects: a disabled button is not.
+                expect(prize.matches('button:not([disabled])')).toBe(true);
+            }
+        });
+
+        it('pressing one says why, and spends nothing', async () => {
+            const buy = vi.spyOn(fishingStub, 'buyPrize');
+            const { fixture, el, openTab } = await render();
+            openTab(lookup('story.fishing.ui.tab.rods'));
+            el.querySelector<HTMLButtonElement>('.tab-panel button')!.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(buy).not.toHaveBeenCalled();
+            expect(el.querySelector('.notice')?.textContent?.trim()).toBe(
+                lookup('story.fishing.ui.cannotAfford'),
+            );
+            buy.mockRestore();
+        });
+    });
 });
