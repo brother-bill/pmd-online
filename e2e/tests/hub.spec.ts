@@ -262,4 +262,56 @@ test.describe('hub stations (doc 08)', () => {
         expect(missions[0].status).toBe('accepted');
         expect(daily.map((m: { id: string }) => m.id)).toContain(missions[0].id);
     });
+
+    /**
+     * Owner, 2026-09-23: two jobs to Mt. Thunder, ONE finished — and the
+     * claim made the other claimable too. The seam here is the real claim
+     * button over real RxDB; the pickup rule and the state machine
+     * themselves are unit-pinned (`mission-status.spec.ts`,
+     * `mission-ledger.spec.ts`).
+     */
+    test('bulletin board: claiming one of two Mt. Thunder jobs leaves the other accepted', async ({
+        game,
+    }) => {
+        const { page } = game;
+
+        const ids = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            const base = {
+                kind: 'daily',
+                type: 'find-item',
+                dungeonId: 'mt-thunder',
+                targetFloor: 3,
+                target: 'oran_berry',
+                difficulty: 2,
+                // 1 RP: no rank-up ceremony opening over the board
+                reward: { money: 100, rp: 1 },
+            };
+            const first = { ...base, id: 'e2e-thunder-1', client: 'Pichu' };
+            const second = { ...base, id: 'e2e-thunder-2', client: 'Elekid' };
+            await api.acceptMission(first);
+            await api.acceptMission(second);
+            await api.completeMission(first.id);
+            return [first.id, second.id];
+        });
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
+        const board = page.getByRole('dialog', { name: 'Bulletin board' });
+        await expect(board).toBeVisible();
+        await board.getByRole('tab', { name: 'Accepted' }).click();
+
+        // Only the finished job offers a claim
+        await expect(board.getByRole('button', { name: /^claim reward for /i })).toHaveCount(1);
+        await board.getByRole('button', { name: /^claim reward for pichu/i }).click();
+        await expect(board.getByText(/^Claimed 100P \+ 1 RP/)).toBeVisible();
+
+        // The other job is still on the tab, still Abandon — not Claim
+        await expect(board.getByRole('button', { name: /^claim reward for /i })).toHaveCount(0);
+        await expect(board.getByRole('button', { name: /^abandon elekid/i })).toBeVisible();
+
+        const missions = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
+        const status = (id: string) =>
+            missions.find((m: { id: string }) => m.id === id)?.status;
+        expect([status(ids[0]), status(ids[1])]).toEqual(['claimed', 'accepted']);
+    });
 });
