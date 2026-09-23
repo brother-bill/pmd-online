@@ -2335,6 +2335,20 @@ export const MARKET = {
     readMaxBackoffMs: 300_000,
     /** Give up on a market read this fast — the Post must never hang the hub. */
     requestTimeoutMs: 6_000,
+    /**
+     * Tries at a withdrawal ack whose answer never came back, and the base gap
+     * between them (×1, ×2 …). Every try is the same idempotent attempt; what
+     * three misses leave behind is a `claimed` row the next Post entry acks.
+     */
+    ackAttempts: 3,
+    ackRetryDelayMs: 1_000,
+    /**
+     * Recovered withdrawals one Post entry (or boot) delivers. Each costs an
+     * ack out of the same `writePerMinute` budget (20) the player's own
+     * trades spend, so a long tail drains over a few visits instead of
+     * locking the counter for a minute. Rows past it simply wait.
+     */
+    recoveryPerPass: 5,
 } as const;
 
 /**

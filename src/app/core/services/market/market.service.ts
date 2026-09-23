@@ -12,6 +12,7 @@ import {
     VaultSchema,
     WithdrawSchema,
     WithdrawalSchema,
+    WithdrawalsSchema,
 } from '@singularity/pmd-contracts';
 import type {
     CreateListingRequest,
@@ -104,6 +105,14 @@ export function parseRefusal(status: number, body: unknown): MarketRefusal {
     return { status, code: known, raw: said ?? `HTTP ${status}` };
 }
 
+/**
+ * How an ack ended. `acked: false` with a refusal is the Post's definite
+ * answer (a 4xx, or a 5xx that named a code); with `refusal: null` the courier
+ * never came back, every retry included, and the row is still `claimed` on
+ * the server — the next Post entry's recovery pass acks it.
+ */
+export type WithdrawalAck = { acked: true } | { acked: false; refusal: MarketRefusal | null };
+
 /** Bumped with the page shape: a v1 blob is keyset-less and cannot be shown. */
 const CACHE_KEY = 'pmd-market-cache-v2';
 
@@ -128,7 +137,7 @@ function emptyVault(): VaultResponse {
  *    sent — so the field vocabulary a request can carry is the contract's
  *    (vault item ids, register uuids, quantities, prices) and there is no
  *    deposit route to send a save payload to. Withdrawal is the one-way door
- *    back into the save, and SaveService.applyVaultWithdrawal owns that side.
+ *    back into the save, and VaultWithdrawalService owns that side.
  * 2. **Sign-in gated**, the same shape as `RescueService.request`: no token,
  *    no request. Guests get the read-only face.
  * 3. **Never throws, never blocks the hub.** Server-preferred with a hard
@@ -361,9 +370,9 @@ export class MarketService {
      * kind, because `WithdrawSchema` is one-kind-one-field-set and spelling
      * that out at the call site is what stops a half-filled body being sent.
      *
-     * The answer is the ack the caller hands to
-     * `SaveService.applyVaultWithdrawal`, which refuses to apply the same id
-     * twice.
+     * The answer is the claimed withdrawal the caller hands to
+     * `VaultWithdrawalService.deliver`, which applies it to the save (at most
+     * once per id) and then acks it.
      */
     async withdrawItem(itemId: string, qty: number): Promise<Withdrawal | null> {
         return this.withdraw({ kind: 'item', itemId, qty });
@@ -382,6 +391,45 @@ export class MarketService {
             const parsed = WithdrawalSchema.safeParse(body);
             return parsed.success ? parsed.data : null;
         });
+    }
+
+    /**
+     * Phase two (`POST /pmd/vault/withdrawals/:id/ack`): tell the Post the
+     * goods are in the save. Only `VaultWithdrawalService` calls this, and only
+     * once the apply has committed — an ack is a statement about the save.
+     *
+     * Retried here while the outcome is unknown (network, timeout, a 5xx), and
+     * every retry is the SAME attempt: `request()` keeps the key until the
+     * server answers definitely, so a retried ack is a replay, never a second
+     * write. The server treats a second ack as a no-op anyway; the key is what
+     * keeps a retry from costing the write budget a fresh entry.
+     */
+    async ackWithdrawal(withdrawalId: number): Promise<WithdrawalAck> {
+        const path = `/pmd/vault/withdrawals/${withdrawalId}/ack`;
+        for (let attempt = 1; ; attempt++) {
+            if (await this.command(path, parseAck)) return { acked: true };
+            const refusal = this.refusal();
+            const definite = refusal !== null && refusal.status < 500;
+            if (definite || attempt >= MARKET.ackAttempts || !this.signedIn) {
+                return { acked: false, refusal };
+            }
+            await new Promise(resolve => setTimeout(resolve, MARKET.ackRetryDelayMs * attempt));
+        }
+    }
+
+    /**
+     * Claimed-but-unacked withdrawals (`GET /pmd/vault/withdrawals`) — the
+     * crash-recovery list. The server windows it by `withdrawalReclaimMs`, so a
+     * withdrawal some tab is applying right now is not on it. Empty when
+     * signed out or when the Post could not be reached: recovery is retried on
+     * the next entry, never guessed at.
+     */
+    async pendingWithdrawals(): Promise<Withdrawal[]> {
+        const { data } = await this.read('/pmd/vault/withdrawals', body => {
+            const parsed = WithdrawalsSchema.safeParse(body);
+            return parsed.success ? parsed.data : null;
+        });
+        return data?.rows ?? [];
     }
 
     // ─── Kecleon Imports (the reference stall) ───
@@ -464,6 +512,12 @@ export class MarketService {
 function parseListing(body: unknown): Listing | null {
     const parsed = ListingSchema.safeParse(body);
     return parsed.success ? parsed.data : null;
+}
+
+function parseAck(body: unknown): true | null {
+    return typeof body === 'object' && body !== null && (body as { ok?: unknown }).ok === true
+        ? true
+        : null;
 }
 
 function parseParcel(body: unknown): Parcel | null {

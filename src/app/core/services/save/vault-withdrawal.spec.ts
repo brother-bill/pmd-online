@@ -4,6 +4,7 @@ import type { Withdrawal } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
+import { makeDb } from '../../../../testing/fake-save-db';
 
 /**
  * Trade Post withdrawal (doc 24 §5) — the ONE door from the server-side Vault
@@ -21,80 +22,6 @@ import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabil
  *  - every one of them is idempotent by ack id: a retried request, a replayed
  *    response or a second tab must never mint the goods twice.
  */
-
-// ─── an in-memory stand-in for the RxDB collections SaveService writes ───
-
-interface FakeDoc {
-    toJSON(): Record<string, unknown>;
-    incrementalPatch(patch: Record<string, unknown>): Promise<void>;
-    remove(): Promise<void>;
-    [key: string]: unknown;
-}
-
-class FakeCollection {
-    readonly rows = new Map<string, Record<string, unknown>>();
-
-    constructor(private readonly primaryKey: string) {}
-
-    private doc(id: string): FakeDoc | null {
-        const data = this.rows.get(id);
-        if (!data) return null;
-        return {
-            ...data,
-            toJSON: () => ({ ...this.rows.get(id) }),
-            incrementalPatch: async (patch: Record<string, unknown>) => {
-                this.rows.set(id, { ...this.rows.get(id), ...patch });
-            },
-            remove: async () => {
-                this.rows.delete(id);
-            },
-        };
-    }
-
-    findOne(id: string) {
-        return { exec: async () => this.doc(id) };
-    }
-
-    find() {
-        return {
-            exec: async () => [...this.rows.keys()].map(id => this.doc(id)!),
-        };
-    }
-
-    async insert(row: Record<string, unknown>) {
-        this.rows.set(String(row[this.primaryKey]), { ...row });
-        return row;
-    }
-
-    async upsert(row: Record<string, unknown>) {
-        return this.insert(row);
-    }
-}
-
-function makeDb() {
-    const collections = {
-        pmdProfile: new FakeCollection('id'),
-        pmdRoster: new FakeCollection('id'),
-        pmdBag: new FakeCollection('itemId'),
-        pmdStorage: new FakeCollection('itemId'),
-        pmdMissions: new FakeCollection('id'),
-        pmdProgress: new FakeCollection('id'),
-        pmdTownRecords: new FakeCollection('id'),
-    };
-    return {
-        collections,
-        service: {
-            collections: async () => collections,
-            listRunStates: async () => [],
-            getProgress: async () => ({
-                id: 'main',
-                highestUnlockedIndex: 1,
-                clearedIds: [],
-                updatedAt: '2026-09-10T00:00:00.000Z',
-            }),
-        },
-    };
-}
 
 /** The envelope every withdrawal shares; only `payload` differs by kind. */
 const ack = (id: number, payload: Withdrawal['payload']): Withdrawal => ({

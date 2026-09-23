@@ -642,10 +642,22 @@ means a farm of accounts mints only what one honest account mints each).
 
 ```
 open Vault tab ─▶ GET /pmd/vault ─▶ player picks Withdraw on a row:
-   POST /pmd/vault/withdraw ─▶ apply (applyVaultWithdrawal) ─▶ markDirty() ─▶ ack
-                             ─▶ record id in townRecords.collectedIds
-on open, also: GET /pmd/vault/withdrawals ─▶ finish any `claimed` row the same way
+   POST /pmd/vault/withdraw ─▶ VaultWithdrawalService.deliver:
+       applyVaultWithdrawal (claims the id in townRecords.collectedIds, then
+       writes the goods) ─▶ markDirty() ─▶ POST /pmd/vault/withdrawals/:id/ack
+on Post open AND at app boot (after the save's own reconciliation settles,
+and never while a restore offer is unanswered):
+   GET /pmd/vault/withdrawals ─▶ deliver each `claimed` row the same way
 ```
+
+The ack goes only after the apply has committed. A row the save already
+holds (applied, ack lost) comes back from `applyVaultWithdrawal` as
+`duplicate` and is acked without being applied again; a good this build
+cannot place (`unsupported-item`, gated Poké) is NOT acked and stays on the
+recovery list for a build that can. An ack whose answer never arrives is
+retried under the same idempotency key (`MARKET.ackAttempts`); one pass
+delivers at most `MARKET.recoveryPerPass` rows, because every ack spends the
+same `writePerMinute` budget as the player's trades.
 
 Items that do not fit the bag go to storage; storage overflow goes to the
 locked over-cap bin (`normalizeStorageOverflow`, `save.service.ts:436-479`) —
@@ -793,7 +805,7 @@ cached page.
 - [ ] Price bounds, stall size, fees, mint caps, expiry (lazy + sweep), throttles, freeze, audit flags
 - [~] Client: `applyVaultWithdrawal`, `addToRoster({id})`, roster `origin`/`vaultId`, `MarketService` — **shipped** (`core/services/market/market.service.ts`; roster `origin` is the `'quiz' | 'partner' | 'wild' | 'boss' | 'raid' | 'pond' | 'vault' | 'unfiled'` enum in contracts). **`PlayerCardService` is NOT built**
 - [ ] Trade Post dialog with five tabs (Market / My Stall / Vault / Imports / Parcels), guest and frozen faces, cached offline page
-- [ ] Two-phase withdrawal with `collectedIds`
+- [x] Two-phase withdrawal with `collectedIds` — client acks after apply and recovers `claimed` rows on Post entry and at boot (`core/services/market/vault-withdrawal.service.ts`)
 - [ ] `square.post` scene, chatter, notice, error keys in en/es/ja; `validate:story-keys` green
 - [ ] WCAG 2.2 AA per §8; keyboard + gamepad + touch parity
 - [ ] Depends on doc 21 **M-A** only for Poké withdrawal to `bankMoney` — stated in T6b; listing, buying and item/Pokémon withdrawal do not

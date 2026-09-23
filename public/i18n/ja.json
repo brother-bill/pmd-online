@@ -943,6 +943,7 @@
                 "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
                 "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
                 "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
+                "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
                 "fail": "The withdrawal did not go through. Nothing left the vault."
             },
             "vault": {

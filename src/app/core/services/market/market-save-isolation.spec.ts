@@ -136,12 +136,39 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         expect(dialog!.source).not.toMatch(/getStorage\s*\(/);
         expect(dialog!.source).not.toMatch(/getRoster\s*\(/);
         expect(dialog!.source).not.toMatch(/getParty\s*\(/);
-        // The one SaveService call it makes is the inbound door plus the
-        // rank lookup that sizes the stall — nothing outbound.
+        // Its one SaveService call is the rank lookup that sizes the stall —
+        // the inbound door is VaultWithdrawalService's, audited below.
         const saveCalls = [...dialog!.source.matchAll(/this\.save\.([A-Za-z]+)\(/g)].map(
             m => m[1],
         );
-        expect([...new Set(saveCalls)].sort()).toEqual(['applyVaultWithdrawal', 'getProfile']);
+        expect([...new Set(saveCalls)].sort()).toEqual(['getProfile']);
+    });
+
+    it('the withdrawal door is the ONE place a market answer meets a save write, and it only writes inward', () => {
+        // Where the door is opened: exactly one file.
+        const openers = FILES.filter(f => /\.applyVaultWithdrawal\s*\(/.test(f.source)).map(
+            f => f.name,
+        );
+        expect(openers).toEqual(['core/services/market/vault-withdrawal.service.ts']);
+
+        const door = FILES.find(f => f.name === 'core/services/market/vault-withdrawal.service.ts')!;
+        // …which makes that one call on the save and reads nothing out of it…
+        const saveCalls = [...door.source.matchAll(/this\.save\.([A-Za-z]+)\(/g)].map(m => m[1]);
+        expect([...new Set(saveCalls)]).toEqual(['applyVaultWithdrawal']);
+        for (const reader of SAVE_READERS) {
+            expect(door.source).not.toMatch(reader);
+        }
+        // …never pushes the save for market reasons (a checkpoint only)…
+        expect(door.source).not.toMatch(/pushSnapshot/);
+        // …and tells the Post only an id: the ack, never a body.
+        const marketCalls = [...door.source.matchAll(/this\.market\.([A-Za-z]+)\b/g)].map(
+            m => m[1],
+        );
+        expect([...new Set(marketCalls)].sort()).toEqual([
+            'ackWithdrawal',
+            'pendingWithdrawals',
+            'signedIn',
+        ]);
     });
 
     it('nothing sends the save blob anywhere but the sync route', () => {

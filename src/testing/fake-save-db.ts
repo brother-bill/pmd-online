@@ -1,0 +1,79 @@
+/**
+ * An in-memory stand-in for the RxDB collections SaveService writes — enough
+ * of `DatabaseService` for the Trade Post withdrawal door (bag, storage,
+ * roster, profile, town records) to run the REAL SaveService against.
+ * Provide `makeDb().service` as `DatabaseService`; `collections` is the raw
+ * rows, for a spec that wants to look underneath the service.
+ */
+
+interface FakeDoc {
+    toJSON(): Record<string, unknown>;
+    incrementalPatch(patch: Record<string, unknown>): Promise<void>;
+    remove(): Promise<void>;
+    [key: string]: unknown;
+}
+
+class FakeCollection {
+    readonly rows = new Map<string, Record<string, unknown>>();
+
+    constructor(private readonly primaryKey: string) {}
+
+    private doc(id: string): FakeDoc | null {
+        const data = this.rows.get(id);
+        if (!data) return null;
+        return {
+            ...data,
+            toJSON: () => ({ ...this.rows.get(id) }),
+            incrementalPatch: async (patch: Record<string, unknown>) => {
+                this.rows.set(id, { ...this.rows.get(id), ...patch });
+            },
+            remove: async () => {
+                this.rows.delete(id);
+            },
+        };
+    }
+
+    findOne(id: string) {
+        return { exec: async () => this.doc(id) };
+    }
+
+    find() {
+        return {
+            exec: async () => [...this.rows.keys()].map(id => this.doc(id)!),
+        };
+    }
+
+    async insert(row: Record<string, unknown>) {
+        this.rows.set(String(row[this.primaryKey]), { ...row });
+        return row;
+    }
+
+    async upsert(row: Record<string, unknown>) {
+        return this.insert(row);
+    }
+}
+
+export function makeDb() {
+    const collections = {
+        pmdProfile: new FakeCollection('id'),
+        pmdRoster: new FakeCollection('id'),
+        pmdBag: new FakeCollection('itemId'),
+        pmdStorage: new FakeCollection('itemId'),
+        pmdMissions: new FakeCollection('id'),
+        pmdProgress: new FakeCollection('id'),
+        pmdTownRecords: new FakeCollection('id'),
+    };
+    return {
+        collections,
+        service: {
+            collections: async () => collections,
+            listRunStates: async () => [],
+            getProgress: async () => ({
+                id: 'main',
+                highestUnlockedIndex: 1,
+                clearedIds: [],
+                updatedAt: '2026-09-10T00:00:00.000Z',
+            }),
+        },
+    };
+}
