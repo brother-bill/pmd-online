@@ -4634,6 +4634,153 @@
                 "noRecords": "No records yet — cook a service at the chef's table!",
                 "ok": "Thanks",
                 "close": "Close"
+            },
+            "planning": {
+                "title": "Planning",
+                "heading": "Planning — Day {{day}} next",
+                "dock": "Plan day {{day}}",
+                "open": "Open the doors — Day {{day}}",
+                "walk": "Walk the room",
+                "retire": "Close the café",
+                "retireTitle": "Close the café?",
+                "retireBody": "The run ends here and pays for the days you served. Losing a day never pays less than closing before it.",
+                "retireYes": "Close for good",
+                "retireNo": "Keep going",
+                "ready": "Ready",
+                "readyUp": "I'm ready",
+                "status": {
+                    "host": "{{till}} Poké in the till. Plan tomorrow, then open the doors.",
+                    "guest": "The host is planning. Walk the room, or press Ready when you're set.",
+                    "editing": "Rearranging the room — Done keeps it, Discard puts it back."
+                },
+                "tab": {
+                    "ledger": "Ledger",
+                    "tomorrow": "Tomorrow",
+                    "upgrades": "Upgrades",
+                    "layout": "Layout",
+                    "menu": "Menu",
+                    "radio": "Radio"
+                },
+                "ledger": {
+                    "till": "Till: {{till}} Poké",
+                    "tillNote": "The till pays for upgrades. Spending it never lowers anyone's pay.",
+                    "day": "Day",
+                    "takings": "Takings",
+                    "served": "Served",
+                    "lost": "Lost",
+                    "stars": "Stars",
+                    "total": "{{total}} Poké taken over {{days}} days.",
+                    "empty": "No days played yet.",
+                    "progress": "Day {{day}} of {{days}} is next."
+                },
+                "tomorrow": {
+                    "length": "Service: {{time}}",
+                    "limit": "Lose {{limit}} customers and the day is lost",
+                    "shortage": "Short on {{item}} tomorrow — change the menu if it hurts.",
+                    "mopDiscount": "The mop is half price tonight.",
+                    "answers": "What helps",
+                    "owned": "Owned",
+                    "notOwned": "Not bought"
+                },
+                "shop": {
+                    "suggested": "Helps tomorrow",
+                    "status": {
+                        "buy": "Buy — {{price}}",
+                        "owned": "Owned",
+                        "short": "{{price}} — not enough in the till",
+                        "locked": "Café level {{level}}"
+                    }
+                },
+                "layout": {
+                    "intro": "Move stations and tables. Walls, the door and the customers' path stay put.",
+                    "edit": "Rearrange the room",
+                    "how": "Pick a piece up, move the cursor over the room, and put it down. A seat lifts its whole table.",
+                    "palette": "Waiting to be placed",
+                    "legend": "Controls",
+                    "legendMove": "Move",
+                    "legendPick": "Pick up / put down",
+                    "touch": "Tap the room to pick a piece up and tap again to put it down.",
+                    "pick": "Pick up",
+                    "put": "Put down",
+                    "rotate": "Rotate",
+                    "putBack": "Put back",
+                    "holding": "Holding: {{piece}}.",
+                    "emptyHand": "Hands free.",
+                    "under": "Cursor at {{x}}, {{y}}: {{piece}}.",
+                    "problems": "Why the room can't open",
+                    "valid": "The room is ready to open.",
+                    "done": "Done",
+                    "discard": "Discard changes",
+                    "doneHeld": "Put the piece you are holding down first.",
+                    "doneInvalid": "Fix the problems listed above first.",
+                    "echo": {
+                        "picked": "Picked up the {{piece}}.",
+                        "placed": "Put down the {{piece}}.",
+                        "swapped": "Swapped the {{piece}} with the {{other}}.",
+                        "returned": "Put the {{piece}} back.",
+                        "stowed": "The {{piece}} waits in the palette.",
+                        "taken": "Took a {{piece}} from the palette.",
+                        "rotated": "Turned the table.",
+                        "fixed": "The {{piece}} can't move, and nothing goes on it.",
+                        "spawn": "Keep the chefs' starting spots clear.",
+                        "empty": "Nothing to pick up here.",
+                        "occupied": "The {{piece}} is in the way.",
+                        "outside": "That doesn't fit inside the room.",
+                        "handFull": "Put down what you're holding first.",
+                        "noneLeft": "None left to place.",
+                        "noRotate": "Only a table turns.",
+                        "nothingHeld": "You aren't holding anything."
+                    }
+                },
+                "guest": {
+                    "layout": "Only the host rearranges the room. You'll see it change when they're done."
+                },
+                "menu": {
+                    "how": "Add one dish tonight (up to {{max}}), or swap one out.",
+                    "spent": "Tonight's menu change is made.",
+                    "current": "On the menu ({{n}} of {{max}})",
+                    "candidates": "The café's other dishes",
+                    "swapOut": "Swap out",
+                    "swapping": "Swapping out",
+                    "swapIn": "Swap in",
+                    "add": "Add",
+                    "dropOnly": "Just take {{dish}} off",
+                    "noCandidates": "No other dishes unlocked yet.",
+                    "refusal": {
+                        "spent": "One change a night",
+                        "full": "A menu holds {{max}}",
+                        "last": "Keep at least one dish",
+                        "layout": "Can't be cooked in this room",
+                        "locked": "Not unlocked"
+                    }
+                },
+                "radio": {
+                    "how": "Pick tomorrow's song. Any chef can still turn the dial.",
+                    "today": "The day's own song"
+                },
+                "piece": {
+                    "wall": "wall",
+                    "floor": "floor",
+                    "crate": "crate",
+                    "stove": "stove",
+                    "board": "chopping board",
+                    "counter": "counter",
+                    "rack": "plate rack",
+                    "sink": "sink",
+                    "bin": "bin",
+                    "press": "juice press",
+                    "pass": "pass",
+                    "table": "table",
+                    "seat": "seat",
+                    "door": "door",
+                    "path": "customers' path",
+                    "stoveSlot": "spare stove spot",
+                    "boardSlot": "spare board spot",
+                    "radio": "radio",
+                    "hatch": "serving hatch",
+                    "bell": "call bell",
+                    "mop": "mop and bucket"
+                }
             }
         }
     },
