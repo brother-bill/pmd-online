@@ -2782,7 +2782,8 @@
                 "shop": "Kecleon is selling you a",
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
-                "fishing": "You reeled in a"
+                "fishing": "You reeled in a",
+                "restaurant": "Spinda te da un"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -3535,6 +3536,106 @@
                     "stormedQueue": "Un cliente de la cola se cansó y se fue.",
                     "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
                 }
+            },
+            "hud": {
+                "label": "Servicio del café",
+                "orders": "Pedidos abiertos",
+                "ticketLabel": "Mesa {{table}}: {{dish}}, quedan {{seconds}} segundos de paciencia, {{mood}}.",
+                "table": "Mesa {{table}}",
+                "critic": "Crítico",
+                "step": {
+                    "raw": "{{item}}",
+                    "chopped": "{{item}} picado",
+                    "pot": "Hervir en olla",
+                    "pan": "Freír en sartén",
+                    "press": "Prensar en botella"
+                },
+                "patience": {
+                    "0": "contento",
+                    "1": "impaciente",
+                    "2": "enfadado"
+                },
+                "noOrders": "Aún no hay pedidos: espera a que alguien salude.",
+                "clockLabel": "Quedan {{seconds}} segundos de servicio",
+                "getReady": "Preparados…",
+                "lastOrders": "¡Últimos pedidos!",
+                "oneMinute": "Queda un minuto.",
+                "score": "Puntuación",
+                "takings": "Caja",
+                "tips": "Propinas",
+                "combo": "Combo",
+                "chefs": "Cocineros",
+                "you": "Tú",
+                "host": "Anfitrión",
+                "parked": "Ausente",
+                "emptyHands": "Manos vacías",
+                "held": {
+                    "dirty": "Platos sucios ×{{count}}",
+                    "burnt": "Algo quemado",
+                    "plate": "Plato ({{count}} encima)",
+                    "pot": "Olla ({{count}} dentro)",
+                    "pan": "Sartén ({{count}} dentro)",
+                    "bottle": "Una bebida lista",
+                    "mix": "Un plato cocinado",
+                    "mop": "La fregona"
+                }
+            },
+            "results": {
+                "title": "Fin del servicio — {{layout}}",
+                "runComplete": "¡Diez días superados!",
+                "dayLost": "Día {{day}} perdido",
+                "stars": "{{stars}} de 3 estrellas",
+                "ledger": "Servidos {{served}} · perdidos {{lost}} de {{limit}} permitidos",
+                "dishesCaption": "Platos servidos",
+                "served": "Servidos",
+                "lost": "Perdidos",
+                "burnt": "Quemados",
+                "bestCombo": "Mejor combo",
+                "tips": "Propinas",
+                "takings": "Caja",
+                "alreadyPaid": "Este día ya se pagó.",
+                "banked": "{{share}} Poké ahorrados para el final de la racha.",
+                "paid": "Has ganado {{money}} Poké.",
+                "capped": "{{capped}} Poké se quedaron en el límite diario de Spinda: mitad de paga por encima.",
+                "split": "Caja repartida entre {{chefs}} cocineros, con bonificación de grupo.",
+                "bank": "Tus ahorros en esta racha: {{bank}} Poké.",
+                "runPaid": "La racha paga {{money}} Poké ({{banked}} ahorrados × {{mult}}).",
+                "stale": "Tus ahorros de una racha anterior pagaron {{money}} Poké.",
+                "starItem": "¡Tres estrellas! Spinda te da {{item}}.",
+                "levelUp": "¡El café ha llegado al nivel {{level}}!",
+                "newBest": "¡Nuevo mejor día en esta distribución!",
+                "newBestRun": "¡Nueva mejor racha!",
+                "continue": "Continuar",
+                "waitHost": "Cerrar",
+                "plan": "Planear el día {{day}}",
+                "saveLeave": "Guardar y salir",
+                "leave": "Salir del café"
+            },
+            "tutorial": {
+                "hud": "Primer turno con Spinda: toma el pedido de una mesa que saluda, cocínalo, emplátalo y sírvelo; luego recoge y friega el plato.",
+                "resultsTitle": "Tu primer turno",
+                "done": "¡Gracias, Spinda!",
+                "pitch": {
+                    "0": "¡Oh! Una cara nueva, y justo a tiempo. Viene la hora de comer y hoy estoy torpísima.",
+                    "1": "Un minuto, dos platos: Rodajas de manzana y Salteado de Zidra. Toma el pedido, coge de las cajas, pica en la tabla, emplata y sirve.",
+                    "2": "Y cuando terminen, trae el plato y friégalo: ¡sin platos limpios no hay servicio!"
+                },
+                "title": "¿Ayudas a Spinda?",
+                "body": "Un turno en solitario de un minuto en la Cafetería. En un primer turno nadie se va enfadado.",
+                "yes": "¡A cocinar!",
+                "no": "Ahora no",
+                "thanks": "¡Estupendo! La cocina es tuya cuando quieras. ¡Trae amigos también!"
+            },
+            "spinda": {
+                "title": "Café de Spinda",
+                "level": "Nivel del café {{level}} ({{stars}} estrellas ganadas).",
+                "nextLevel": "Faltan {{stars}} estrellas para el nivel {{level}}.",
+                "topLevel": "¡El café está en su nivel máximo!",
+                "best": "Mejor día en {{layout}}: {{score}} de caja, {{stars}}★.",
+                "bestRun": "Mejor racha: {{days}} días, {{takings}} de caja.",
+                "noRecords": "Aún no hay récords: ¡cocina un servicio en la mesa del chef!",
+                "ok": "Gracias",
+                "close": "Cerrar"
             }
         }
     },
