@@ -1226,6 +1226,33 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         }
     });
 
+    it("fits the main menu's build-version plate inside the column's bottom inset", () => {
+        // The plate hangs under the description panel instead of beside it
+        // (on a portrait phone the margin beside it is narrower than the
+        // string), so the two can only avoid each other vertically. Both
+        // numbers are design px at EVERY viewport — the font multiplier is
+        // the constant UI_DESIGN_FONT_SCALE, never the fit — so the
+        // comparison holds for every screen and every UI-size preference.
+        const menu = read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss');
+        const plate = read(
+            'src/app/shared/components/overlays/main-menu-overlay/main-menu-overlay.component.scss',
+        );
+        const rule = /\.build-version\s*\{([^}]*)\}/.exec(plate)?.[1] ?? '';
+        expect(rule, '.build-version rule').not.toBe('');
+        const inset = Number(/\.menu-overlay\s*\{[^}]*padding:\s*(\d+)px \d+px/.exec(menu)?.[1]);
+        const fontPx = Number(/font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/.exec(rule)?.[1]);
+        const lineHeight = Number(/line-height:\s*([\d.]+);/.exec(rule)?.[1]);
+        const padY = Number(/padding:\s*(\d+)px \d+px;/.exec(rule)?.[1]);
+        expect(rule).toMatch(/bottom:\s*0;/);
+        expect(lineHeight).toBe(UI_FONT_LINE_HEIGHT);
+
+        const height = fontPx * UI_DESIGN_FONT_SCALE * lineHeight + 2 * padY;
+        expect(height, `plate ${height}px vs inset ${inset}px`).toBeLessThan(inset);
+        // ...and not by shrinking the text under the app's smallest caption
+        // (the dialogs' hint lines are 10px too).
+        expect(fontPx).toBeGreaterThanOrEqual(10);
+    });
+
     it('lets the canvas fill its container, uncapped, so it stays the HUD box', () => {
         // proportional-rendering.spec's first catch: `max-width: 1920px` on
         // the canvas pinned it while the HUD (sized from the container) kept

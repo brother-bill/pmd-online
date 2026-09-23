@@ -3365,6 +3365,11 @@
                 "motionHint": "Turns off full-screen impact flashes. Starts from your system setting; changing it here is remembered.",
                 "motionOn": "On",
                 "motionOff": "Off"
+            },
+            "version": {
+                "label": "Version",
+                "revision": "singularity {{singularity}}, pmd-online {{app}}",
+                "revisionSingularity": "singularity {{singularity}}"
             }
         },
         "cast": {
