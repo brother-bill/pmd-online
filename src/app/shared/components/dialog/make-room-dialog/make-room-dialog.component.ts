@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import {
@@ -110,6 +111,7 @@ const SOURCE_KEYS: Record<string, string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
     ],
     template: `
@@ -119,7 +121,7 @@ const SOURCE_KEYS: Record<string, string> = {
             <p class="body">{{ headline() }}</p>
             <p class="state" role="status">{{ stateLine() }}</p>
 
-            <div class="lists">
+            <div class="lists" appPmdDialogScroll>
                 <h3 class="section">{{ t('story.grant.incomingSection') }}</h3>
                 <ul class="rows">
                     @for (row of incoming(); track row.key) {

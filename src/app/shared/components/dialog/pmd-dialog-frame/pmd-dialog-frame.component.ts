@@ -4,6 +4,7 @@ import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
+import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 
 /**
  * The one retro dialog panel. Every game dialog projects into this frame
@@ -88,6 +89,14 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
  * A `scroll="child"` consumer that wants the same behaviour puts the
  * directive on its own scroller; the frame cannot see inside projection.
  *
+ * …and the one scroller is also a KEYBOARD stop (WCAG 2.1.1): while it
+ * overflows it is a focusable, labelled region the d-pad and the arrow keys
+ * scroll (`PmdDialogScrollDirective`, `DialogService`). The frame binds that
+ * to the body the same way; a `scroll="child"` consumer marks its scroller
+ * `appPmdDialogScroll`, and `dialog-scroll-ownership.spec.ts` holds it to it.
+ * Before that, a panel whose every control was disabled — the pond's Rods &
+ * Prizes with no tickets — could not be scrolled without a mouse.
+ *
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
  * The frame owns look, never layout size.
@@ -119,8 +128,8 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 @Component({
     selector: 'app-pmd-dialog-frame',
     standalone: true,
-    imports: [PmdCursorRailComponent, AutoScrollOverflowDirective],
-    providers: [PmdDialogLists],
+    imports: [PmdCursorRailComponent, AutoScrollOverflowDirective, PmdDialogScrollDirective],
+    providers: [PmdDialogLists, PmdDialogFrameName],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
@@ -137,7 +146,10 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
             }
             <ng-content select="[pmdDialogHeader]" />
         </div>
-        <div class="frame-body" [appAutoScrollOverflow]="scroll() === 'body'">
+        <div
+            class="frame-body"
+            [appAutoScrollOverflow]="scroll() === 'body'"
+            [appPmdDialogScroll]="scroll() === 'body'">
             <ng-content />
         </div>
         <div class="frame-foot">
@@ -368,6 +380,8 @@ export class PmdDialogFrameComponent {
      */
     readonly size = input<'auto' | 'full'>('auto');
 
+    private readonly regionName = inject(PmdDialogFrameName);
+
     /** Null when the frame is used outside a CDK dialog (home editor). */
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {
         optional: true,
@@ -376,6 +390,11 @@ export class PmdDialogFrameComponent {
     constructor() {
         // An effect, not a one-shot: the name is usually an i18n lookup or a
         // signal (a match outcome), and it has to follow them.
-        effect(() => applyDialogName(this.dialogRef, this.label() || this.title()));
+        // The scroll region takes the same name (`appPmdDialogScroll`).
+        effect(() => {
+            const name = this.label() || this.title();
+            applyDialogName(this.dialogRef, name);
+            this.regionName.value.set(name);
+        });
     }
 }
