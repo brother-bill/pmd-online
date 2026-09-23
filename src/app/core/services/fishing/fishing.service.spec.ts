@@ -23,7 +23,7 @@ import { TownRecordsService } from '../town-records/town-records.service';
  *  SAVE effects (storage-full refusal, level-5 pond recruit, lines beat). */
 interface FishingSeams {
     resolvePokemon(caught: Extract<FishingCatch, { kind: 'pokemon' }>): Promise<void>;
-    resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<void>;
+    resolveJunk(caught: Extract<FishingCatch, { kind: 'junk' }>): Promise<unknown>;
     /** What the machine put on the hook, waiting for the landing to claim it. */
     pendingCatch: FishingCatch | null;
     resolveLanding(): Promise<void>;
@@ -237,12 +237,12 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     });
 
     it('a piece with nowhere to go is owed out loud, not claimed as bagged', async () => {
-        // No make-room panel mid-cast, so the honest line is "Whiscash keeps
-        // hold of it" — the grant stays owed and the next drain offers it.
+        // No make-room panel mid-cast, so the honest line is "Whiscash is
+        // holding it" — the grant stays owed and the next drain offers it.
         grant.mockResolvedValueOnce('pending' as never);
         const piece = FISHING_JUNK.find(j => j.kind === 'furniture')!;
         await seams.resolveJunk({ kind: 'junk', junk: piece, berryItemId: null });
-        expect(service.messages()).toContain('story.fishing.junk.furnitureOwed');
+        expect(service.messages()).toContain('story.fishing.junk.held');
         expect(service.messages()).not.toContain(piece.nameKey);
         // Still recorded as owned: the piece is owed, not lost.
         expect(savedRecord?.prizesOwned).toEqual([piece.id]);

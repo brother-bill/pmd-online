@@ -6,7 +6,10 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { PondDialogComponent } from './pond-dialog.component';
-import { FishingService } from '../../../../core/services/fishing/fishing.service';
+import {
+    FishingService,
+    type FishingHeldItem,
+} from '../../../../core/services/fishing/fishing.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { BALANCE } from '../../../config/balance.config';
 import { FISHING_RODS } from '../../../config/fishing.config';
@@ -56,6 +59,9 @@ const transStub = {
     },
 };
 
+/** What the stubbed pond says Whiscash is holding — empty unless a test sets it. */
+let held: FishingHeldItem[] = [];
+
 const fishingStub = {
     patientFishing: signal(false),
     simpleReel: signal(false),
@@ -69,7 +75,7 @@ const fishingStub = {
     }),
     start: async () => undefined,
     buyPrize: async () => 'refused' as const,
-    reconcileFurniture: async () => undefined,
+    heldForYou: async (): Promise<FishingHeldItem[]> => held,
     setPatientFishing: async () => undefined,
     setSimpleReel: async () => undefined,
 };
@@ -105,7 +111,29 @@ async function render() {
 }
 
 describe('Whiscash Pond dialog — "how does one fish?"', () => {
-    afterEach(() => TestBed.resetTestingModule());
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        held = [];
+    });
+
+    it('names what Whiscash is holding for you, and says nothing when he holds nothing', async () => {
+        // Owner 2026-09-23: "the catch message plays, the item is nowhere".
+        // An owed catch is somewhere — here, in words, on every tab.
+        const quiet = await render();
+        expect(quiet.el.querySelector<HTMLElement>('.held')!.hidden).toBe(true);
+        TestBed.resetTestingModule();
+
+        held = [
+            { itemId: 'driftwood_table', qty: 1, name: 'Driftwood Table' },
+            { itemId: 'oran_berry', qty: 2, name: 'Oran Berry' },
+        ];
+        const { el } = await render();
+        const line = el.querySelector<HTMLElement>('.held')!;
+        expect(line.hidden).toBe(false);
+        expect(line.textContent?.trim()).toBe(
+            lookup('story.fishing.ui.held').replace('{{items}}', 'Driftwood Table, Oran Berry ×2'),
+        );
+    });
 
     it('spells the whole cast → strike → reel → land loop out on the Fish tab', async () => {
         const { el } = await render();

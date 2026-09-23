@@ -5,6 +5,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import {
+    bagSlotsUsed,
     planGrants,
     readGrantSpace,
     storageShortfall,
@@ -144,7 +145,7 @@ const SOURCE_KEYS: Record<string, string> = {
 
                 <h3 class="section">
                     {{ t('story.grant.bagSection') }}
-                    <span class="usage">{{ space().bagItemIds.length }}/{{ space().bagCap }}</span>
+                    <span class="usage">{{ bagSlotsUsed(space()) }}/{{ space().bagCap }}</span>
                 </h3>
                 <ul class="rows">
                     @for (row of bag(); track row.itemId) {
@@ -361,8 +362,9 @@ export class MakeRoomDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly trans = inject(TranslationService);
 
+    protected readonly bagSlotsUsed = bagSlotsUsed;
     protected readonly space = signal<GrantSpace>({
-        bagItemIds: [],
+        bag: [],
         bagCap: 0,
         storageUsed: 0,
         storageCap: 0,
