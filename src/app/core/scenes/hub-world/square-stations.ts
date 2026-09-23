@@ -229,24 +229,31 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     // Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit
     // boxes a team carries out of a dungeon. EoS keeps him at the Treasure
     // Town crossroads with the rest of the daily loop, so he stays on this
-    // map, out in the south-east plaza: 162 px from the nearest station
-    // (the bulletin board) and approachable from all eight octants, which
-    // `hub-station-reach.spec.ts` asserts against the shipped obstacle
-    // layer rather than against a screenshot.
+    // map, at the red-domed house in the south-east plaza.
     //
-    // Standing in the open with no counter drawn in front of him, like
-    // Ampharos on the crossroads — so `swappable`, and the reach spec checks
-    // that BOTH ways (a keeper on standable ground must declare it; one
-    // inside the obstacle layer must not).
+    // Behind his counter, on the carpet (owner 2026-09-23: "above the carpet,
+    // where the other station keepers stand at their stations"). He stood at
+    // (628,512), out on the sand in front of the counter and 25px west of its
+    // centre line, with the counter between him and the carpet the painting
+    // laid for him. Held to the painting the way the others are: Persian and
+    // Chansey stand on their counters' centre line 4–5px above the counter's
+    // top edge, and the Kecleon brothers 3px above theirs. This counter runs
+    // world x 626–680 with its top edge at y 480, and the carpet behind it
+    // x 633–673, y 456–480 — so x 653 (the centre of both) and y 476.
+    //
+    // That makes him the sixth counter keeper served ACROSS a counter, and
+    // `hub-station-reach.spec.ts` holds him to their rules: inside the
+    // obstacle layer (so not `swappable`), and approached from the street in
+    // front of the counter rather than from all eight sides. 158px from the
+    // nearest station (the bulletin board).
     {
         key: 'appraisal',
         anchor: 'appraisal',
-        x: 628,
-        y: 512,
+        x: 653,
+        y: 476,
         labelKey: 'story.square.station.appraisal',
         npcId: '0178',
         npcName: 'Xatu',
-        swappable: true,
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The prompt name comes from the feature's own subtree.
