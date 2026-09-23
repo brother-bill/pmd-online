@@ -1,6 +1,6 @@
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { localDayKey } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
@@ -54,6 +54,10 @@ import {
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
+import {
+    canTransitionMission,
+    normaliseMissionDocs,
+} from '../../../shared/lib/missions/mission-status';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 
 const PROFILE_ID = 'main';
@@ -1712,10 +1716,58 @@ export class SaveService {
 
     // ─── missions (doc 05) ───
 
-    async getMissions(): Promise<PmdMissionDoc[]> {
+    /**
+     * Every mission read and write runs on this chain (2026-09-23). The
+     * dungeon's completion writes are issued from event handlers that cannot
+     * wait for them, and a claim at the board used to be able to overtake one
+     * — a `completed` landing after `claimed` re-opened the job for a second
+     * payout. Queued, a claim is ordered after every write issued before it,
+     * and `setMissionStatus`'s state machine refuses the rest.
+     */
+    private missionWrites: Promise<unknown> = Promise.resolve();
+    /** Cleared by `importBlob`: a restored snapshot gets normalised again. */
+    private missionsNormalised = false;
+
+    private queueMissionWrite<T>(run: () => Promise<T>): Promise<T> {
+        if (!this.missionsNormalised) {
+            this.missionsNormalised = true;
+            this.missionWrites = this.missionWrites
+                .then(() => this.normaliseMissions())
+                .catch(() => undefined);
+        }
+        const queued = this.missionWrites.then(run, run);
+        this.missionWrites = queued.then(
+            () => undefined,
+            () => undefined,
+        );
+        return queued;
+    }
+
+    /** The unqueued read. Callers must already hold the mission queue. */
+    private async readMissions(): Promise<PmdMissionDoc[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdMissions.find().exec();
         return docs.map(d => d.toJSON() as PmdMissionDoc);
+    }
+
+    /**
+     * The load-time repair (`normaliseMissionDocs`), once per session and
+     * again after a snapshot restore. Logs what it healed, once.
+     */
+    private async normaliseMissions(): Promise<void> {
+        const heals = normaliseMissionDocs(await this.readMissions());
+        if (heals.length === 0) return;
+        const collections = await this.db.collections();
+        for (const heal of heals) {
+            const doc = await collections.pmdMissions.findOne(heal.id).exec();
+            if (doc) await doc.incrementalPatch({ status: heal.to });
+        }
+        console.warn('[missions] healed inconsistent mission docs on load', heals);
+    }
+
+    /** Queued behind every mission write issued before it. */
+    getMissions(): Promise<PmdMissionDoc[]> {
+        return this.queueMissionWrite(() => this.readMissions());
     }
 
     /** Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active (doc 05 §1). */
@@ -1728,39 +1780,99 @@ export class SaveService {
         // Finish or abandon the expedition first. Applies to EVERY board
         // (daily/story/rescue all accept through here).
         if ((await this.db.listRunStates()).length > 0) return 'expedition';
-        const collections = await this.db.collections();
-        const missions = await this.getMissions();
-        if (missions.some(m => m.id === mission.id)) return 'duplicate';
-        const active = missions.filter(m => m.status !== 'claimed');
-        if (active.length >= BOARD.maxAcceptedMissions) return 'full';
-        await collections.pmdMissions.insert({
-            id: mission.id,
-            boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
-            missionJson: mission as unknown as Record<string, unknown>,
-            status: 'accepted',
-            progress: {},
-            acceptedAt: new Date().toISOString(),
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const missions = await this.readMissions();
+            if (missions.some(m => m.id === mission.id)) return 'duplicate';
+            const active = missions.filter(m => m.status !== 'claimed');
+            if (active.length >= BOARD.maxAcceptedMissions) return 'full';
+            await collections.pmdMissions.insert({
+                id: mission.id,
+                boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
+                missionJson: mission as unknown as Record<string, unknown>,
+                status: 'accepted',
+                progress: {},
+                acceptedAt: new Date().toISOString(),
+            });
+            return 'accepted';
         });
-        return 'accepted';
     }
 
-    async abandonMission(id: string): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdMissions.findOne(id).exec();
-        if (doc && doc.status !== 'claimed') await doc.remove();
+    abandonMission(id: string): Promise<void> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(id).exec();
+            if (doc && doc.status !== 'claimed') await doc.remove();
+        });
     }
 
-    async updateMissionProgress(id: string, patch: Record<string, boolean>): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdMissions.findOne(id).exec();
-        if (!doc || doc.status === 'claimed') return;
-        await doc.incrementalPatch({ progress: { ...doc.progress, ...patch } });
+    updateMissionProgress(id: string, patch: Record<string, boolean>): Promise<void> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(id).exec();
+            if (!doc || doc.status === 'claimed') return;
+            await doc.incrementalPatch({ progress: { ...doc.progress, ...patch } });
+        });
     }
 
-    async setMissionStatus(id: string, status: PmdMissionStatus): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdMissions.findOne(id).exec();
-        if (doc) await doc.incrementalPatch({ status });
+    /**
+     * Move a mission along its state machine (`canTransitionMission`):
+     * accepted → completed → claimed, nothing backwards, `claimed` terminal.
+     * Resolves true when the doc now holds `status` because of THIS call;
+     * false for a refusal, a missing doc, or a doc already there — so a claim
+     * that gets false must not pay.
+     */
+    setMissionStatus(id: string, status: PmdMissionStatus): Promise<boolean> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(id).exec();
+            if (!doc || !this.mayMoveMission(id, doc.status, status)) return false;
+            await doc.incrementalPatch({ status });
+            return true;
+        });
+    }
+
+    /**
+     * An objective finished in the dungeon: the progress flag and the
+     * `completed` status in ONE queued write, so the board can never read
+     * one without the other. Same refusals as `setMissionStatus`.
+     */
+    completeMission(id: string, progress: Record<string, boolean>): Promise<boolean> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(id).exec();
+            if (!doc || !this.mayMoveMission(id, doc.status, 'completed')) return false;
+            await doc.incrementalPatch({
+                status: 'completed',
+                progress: { ...doc.progress, ...progress },
+            });
+            return true;
+        });
+    }
+
+    /**
+     * Debug escape hatch (`__pmdTestApi.resetMissions`): drop one mission doc
+     * — or every one — whatever its status, `claimed` included, and nothing
+     * else in the profile. Resolves the number removed.
+     */
+    resetMissions(id?: string): Promise<number> {
+        return this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const docs = await collections.pmdMissions.find().exec();
+            const doomed = docs.filter(doc => id === undefined || doc.id === id);
+            await Promise.all(doomed.map(doc => doc.remove()));
+            return doomed.length;
+        });
+    }
+
+    /** The state-machine gate; warns (dev) on a real refusal, not a repeat. */
+    private mayMoveMission(id: string, from: PmdMissionStatus, to: PmdMissionStatus): boolean {
+        if (from === to) return false;
+        if (canTransitionMission(from, to)) return true;
+        if (isDevMode()) {
+            console.warn(`[missions] refused ${id}: ${from} → ${to}`);
+        }
+        return false;
     }
 
     // ─── rank points (doc 04) ───
@@ -1906,7 +2018,6 @@ export class SaveService {
         await wipe(collections.pmdRoster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
-        await wipe(collections.pmdMissions);
         await wipe(collections.pmdProgress);
 
         for (const entry of blob.roster) {
@@ -1918,9 +2029,16 @@ export class SaveService {
         for (const entry of blob.storage ?? []) {
             await collections.pmdStorage.insert(entry);
         }
-        for (const mission of blob.missions ?? []) {
-            await collections.pmdMissions.insert(mission as PmdMissionDoc);
-        }
+        // On the mission queue, so a write already in flight lands on the
+        // save it was issued against rather than on the restored one; and
+        // the restored docs get the load-time normaliser like any other load.
+        await this.queueMissionWrite(async () => {
+            await wipe(collections.pmdMissions);
+            for (const mission of blob.missions ?? []) {
+                await collections.pmdMissions.insert(mission as PmdMissionDoc);
+            }
+        });
+        this.missionsNormalised = false;
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
         // Opaque extras last: their collections may not exist in this build,
