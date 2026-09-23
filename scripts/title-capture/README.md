@@ -158,7 +158,7 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
 
 ## Uploading
 
-Owner step — the capture machine has no bucket credentials. The bucket is
+Owner step — the capture machine has no bucket credentials. **Then bump `TITLE_INTRO_VIDEO_VERSION` in `src/app/shared/config/title-registry.ts`**: the edge caches the mp4 for a day and the version query is its cache key, so the bump is what makes clients fetch the new cut (the 2026-09-23 upload sat behind the old cut for hours without it). The bucket is
 `pmd-online-images` behind `assets.tahatime.com` (`docs/asset-cdn.md`). The
 `r2-prod` AWS profile is set up by `pipeline/bin/r2-auth.sh`
 (`docs/handoffs/2026-09-15-districts-and-west.md` §4), and it carries the R2

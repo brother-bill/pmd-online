@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
     MENU_BACKGROUND_COUNT,
+    TITLE_INTRO_VIDEO,
+    TITLE_INTRO_VIDEO_VERSION,
     menuBackgroundPath,
     pickMenuBackground,
     pickTitleBackground,
+    titleIntroVideoPath,
 } from './title-registry';
 
 /**
@@ -42,5 +45,12 @@ describe('pickTitleBackground', () => {
 
     it('is the same shape of path as the menu pick', () => {
         expect(pickTitleBackground(pickMenuBackground(() => 0), () => 0)).toMatch(/^feature\/main-menu\/\d\.png$/);
+    });
+});
+
+describe('titleIntroVideoPath', () => {
+    it('carries the version as a query so a replaced film is a new cache key', () => {
+        expect(titleIntroVideoPath()).toBe(`${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`);
+        expect(titleIntroVideoPath()).toMatch(/^video\/title-intro\.mp4\?v=\d{4}-\d{2}-\d{2}$/);
     });
 });
