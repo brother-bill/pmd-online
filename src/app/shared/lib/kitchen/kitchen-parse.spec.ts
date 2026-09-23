@@ -1,6 +1,7 @@
 import { KitchenBot } from './kitchen-bot';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';
 import { initKitchen, stepKitchen } from './kitchen-machine';
+import { STROKE_GAP_MAX } from './kitchen-work';
 import {
     parseCkBye,
     parseCkFrame,
@@ -50,6 +51,9 @@ describe('kitchen-parse — intents and frames', () => {
             { kind: 'ia', c: 25 },
             { kind: 'wk', on: 1, c: 37 },
             { kind: 'wk', on: 0, c: 37 },
+            { kind: 'wk', on: 2, c: 37 },
+            { kind: 'st', c: 37, d: 1, g: 0 },
+            { kind: 'st', c: 37, d: 5, g: STROKE_GAP_MAX },
         ]) {
             expect(parseKitchenIntent(wire(intent))).toEqual(intent);
         }
@@ -64,8 +68,16 @@ describe('kitchen-parse — intents and frames', () => {
             { kind: 'ia', c: -1 },
             { kind: 'ia', c: 24 * 14 },
             { kind: 'ia', c: '25' },
-            { kind: 'wk', on: 2, c: 1 },
+            { kind: 'wk', on: 3, c: 1 },
             { kind: 'wk', on: true, c: 1 },
+            // A stroke is up or down only, and its gap is bounded (§16.2).
+            { kind: 'st', c: 1, d: 3, g: 5 },
+            { kind: 'st', c: 1, d: 0, g: 5 },
+            { kind: 'st', c: 1, d: 1, g: -1 },
+            { kind: 'st', c: 1, d: 1, g: STROKE_GAP_MAX + 1 },
+            { kind: 'st', c: 1, d: 1, g: 2.5 },
+            { kind: 'st', c: 1, d: 1 },
+            { kind: 'st', d: 1, g: 5 },
         ]) {
             expect(parseKitchenIntent(bad)).toBeNull();
         }
