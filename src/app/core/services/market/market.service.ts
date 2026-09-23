@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
+    MARKET_ERROR_CODES,
     CreateListingSchema,
     CreateParcelSchema,
     ImportStockSchema,
@@ -17,6 +18,7 @@ import type {
     CreateParcelRequest,
     ImportStockResponse,
     Listing,
+    MarketErrorCode,
     MarketPage,
     MarketQuery,
     Parcel,
@@ -25,6 +27,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { MARKET } from '../../../shared/config/balance.config';
+import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../pmd-read/pmd-read.service';
@@ -51,6 +54,55 @@ export type MarketKind = NonNullable<MarketQuery['kind']>;
  * client's business (`MARKET.pageSize`) and not the caller's.
  */
 export type MarketBrowseQuery = Omit<Partial<MarketQuery>, 'limit'>;
+
+/**
+ * What the Post said when it refused a write (a 4xx, or a 5xx that named a
+ * code). `code` is one of the contract's `MARKET_ERROR_CODES` or null when
+ * the server answered with something this client does not know; `raw` is
+ * whatever it did say, for the dev-build line and the console.
+ */
+export interface MarketRefusal {
+    status: number;
+    code: MarketErrorCode | null;
+    raw: string;
+}
+
+/** A refusal as a line for the notice: a `story.market.refusal.*` key plus params. */
+export interface MarketRefusalLine {
+    key: string;
+    params?: Record<string, string | number>;
+}
+
+/**
+ * The key a refusal is narrated with. A known code has its own line; an
+ * unknown one gets the generic line, which in a dev build also quotes what the
+ * server said — the difference between a bug report and "it didn't work".
+ */
+export function refusalLine(refusal: MarketRefusal, dev: boolean): MarketRefusalLine {
+    if (refusal.code) return { key: `story.market.refusal.${refusal.code}` };
+    return dev
+        ? { key: 'story.market.refusal.unknownDev', params: { code: refusal.raw } }
+        : { key: 'story.market.refusal.unknown' };
+}
+
+/**
+ * Pull the refusal out of an error body. The api answers
+ * `{ statusCode, message: '<code>' }` for a bare `HttpException('<code>')`
+ * and `{ statusCode, code, message }` when it throws an object, so both are
+ * read; a 429 from the throttler carries no code of ours and is named here.
+ */
+export function parseRefusal(status: number, body: unknown): MarketRefusal {
+    const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+    const said = [fields['code'], fields['message']].find(
+        (value): value is string => typeof value === 'string' && value.length > 0,
+    );
+    const known = (MARKET_ERROR_CODES as readonly string[]).includes(said ?? '')
+        ? (said as MarketErrorCode)
+        : status === 429
+          ? 'rate-limited'
+          : null;
+    return { status, code: known, raw: said ?? `HTTP ${status}` };
+}
 
 /** Bumped with the page shape: a v1 blob is keyset-less and cannot be shown. */
 const CACHE_KEY = 'pmd-market-cache-v2';
@@ -100,14 +152,38 @@ export class MarketService {
     /** True after any read failed this session — drives the delayed-courier line. */
     readonly degraded = signal(false);
 
+    /**
+     * Why the LAST write was refused, or null (it succeeded, it never left, or
+     * the courier failed). Reset at the start of every write, so the dialog
+     * reads it straight after the await it belongs to.
+     */
+    readonly refusal = signal<MarketRefusal | null>(null);
+
+    /** Idempotency keys of writes whose outcome is still unknown, by path + body. */
+    private readonly attempts = new Map<string, string>();
+
     private apiUrl(path: string): string {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }
 
     /**
-     * One authenticated request. Null on every failure path — signed out,
+     * One authenticated WRITE. Null on every failure path — signed out,
      * offline, timed out, non-2xx, or a body that doesn't match the contract
      * (a deployment skew must degrade, not feed half a listing into the UI).
+     *
+     * Every write carries an `Idempotency-Key` (doc 24 §5.1 — the server
+     * answers a write without one `400 idempotency-required`). The key names
+     * one logical attempt: it is minted the first time this exact write
+     * (path + body) is sent, REUSED if the same write is sent again while the
+     * last answer was unknown (network error, timeout, 5xx — the server may
+     * have done it), and forgotten the moment the server gives a definite
+     * answer, so the next press is a new attempt with a new key. A reused key
+     * is what turns a withdrawal whose reply was lost into a replay of the
+     * first answer instead of a second withdrawal.
+     *
+     * How it failed is reported two ways: a 4xx is a REFUSAL (`refusal`, the
+     * server's code) and never sets `degraded`; a network failure or a 5xx is
+     * the courier being delayed and does.
      */
     private async request<T>(
         path: string,
@@ -115,24 +191,45 @@ export class MarketService {
         parse: (body: unknown) => T | null,
         body?: unknown,
     ): Promise<T | null> {
+        this.refusal.set(null);
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
+        // Serialised once: the same string is the wire body and the attempt's name.
+        const payload = body === undefined ? undefined : JSON.stringify(body);
+        const attempt = `${path}\n${payload ?? ''}`;
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return null;
+            let key = this.attempts.get(attempt);
+            if (!key) {
+                key = newIdempotencyKey();
+                this.attempts.set(attempt, key);
+            }
             const res = await fetch(this.apiUrl(path), {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
+                    'Idempotency-Key': key,
                 },
-                body: body === undefined ? undefined : JSON.stringify(body),
+                body: payload,
                 signal: controller.signal,
             });
             if (!res.ok) {
-                this.degraded.set(true);
+                const refusal = parseRefusal(res.status, await res.json().catch(() => null));
+                console.warn(`[Market] ${path} refused: ${res.status} ${refusal.raw}`);
+                if (res.status >= 500) {
+                    // Unknown outcome: keep the key for the retry. A 503 can
+                    // still name why (`market-paused`), so say it if it did.
+                    this.degraded.set(true);
+                    if (refusal.code) this.refusal.set(refusal);
+                } else {
+                    this.attempts.delete(attempt);
+                    this.refusal.set(refusal);
+                }
                 return null;
             }
+            this.attempts.delete(attempt);
             this.reads.invalidate();
             const parsed = parse(await res.json());
             if (parsed === null) {
