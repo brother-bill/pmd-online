@@ -29,4 +29,9 @@ export enum Scenes {
      * walkable map, reached from whichever district ends up holding its door.
      */
     Club = 'ClubScene',
+    /**
+     * Spinda's Café (doc 45 §4.1) — a generated one-screen room on the
+     * district lineage, reached from its door on the Guild Grounds.
+     */
+    Restaurant = 'RestaurantScene',
 }

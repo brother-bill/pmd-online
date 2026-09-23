@@ -656,6 +656,16 @@
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu"
+            },
+            "restaurant": {
+                "name": "Café de Spinda",
+                "hint": "¡Un café! ¡Aquí mismo, en el pueblo! Zumos, guisos, de todo… en cuanto el pueblo recuerde dónde dejé la tetera. ¡Que alguien despeje el bosque y vuelva con hambre! —Spinda",
+                "open": "Spinda tiene los fogones encendidos y la tetera cantando en el Recinto del Gremio. En la cocina caben cuatro.",
+                "closed": "La puerta del café está cerrada. Por la ventana se ve a Spinda dando vueltas despacio, intentando recordar dónde van las sartenes.",
+                "soon": "Spinda aún está pensando cuánto cobrar por un segundo fogón. Los récords y las mejoras llegarán con una expedición futura; por ahora, la mesa del chef es toda tuya.",
+                "notice": "AVISO: ¡El Café de Spinda ha abierto en el Recinto del Gremio! Cocina con amigos, da de comer al pueblo y cobra en Poké. —Spinda",
+                "special": "Hoy: {{dish}}",
+                "busy": "Ocupado: {{count}} dentro"
             }
         },
         "daily": {
@@ -2444,7 +2454,8 @@
                 "north": "Recinto del Gremio",
                 "south": "El Embarcadero",
                 "club": "El Estadio",
-                "floor": "B{{floor}}F"
+                "floor": "B{{floor}}F",
+                "restaurant": "Café de Spinda"
             },
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
@@ -3378,6 +3389,16 @@
                 "diner": "Cafetería",
                 "split": "Cocina dividida",
                 "terrace": "Terraza"
+            },
+            "room": {
+                "chefTable": "Mesa del chef",
+                "spinda": "Spinda",
+                "start": {
+                    "title": "¿Abrir la cocina?",
+                    "body": "Un servicio en solitario de cuatro minutos en el {{layout}}. Los clientes empiezan a llegar en cuanto se encienden las luces.",
+                    "yes": "Abrir",
+                    "no": "Todavía no"
+                }
             }
         }
     },

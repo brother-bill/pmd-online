@@ -70,6 +70,8 @@ export type SpriteAnimationSet = readonly string[] | undefined;
  */
 export const ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = {
     Idle: ['Walk'],
+    // A café customer eats (doc 45 §4.3); a sheet with no Eat sits there idle.
+    Eat: ['Idle'],
 };
 
 /**
@@ -84,6 +86,16 @@ export const ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = 
  * repairs itself through `PMDAnimationDriver` → `loadAnimations()`.
  */
 export const HUB_STATION_ANIMATIONS: readonly string[] = ['Idle'];
+
+/**
+ * Spinda's Café customers (doc 45 §4.3): they walk in, stand or sit, and eat
+ * — three animations, and never a move flourish, because a customer has no
+ * moveset and nothing in the kitchen asks one to fight. `Eat` falls back to
+ * `Idle` (`ANIMATION_FALLBACKS`) for the sheets that have none. At most six
+ * species a service (`BALANCE.restaurant.maxSpeciesPerService`), preloaded
+ * during the countdown.
+ */
+export const CUSTOMER_ANIMATIONS: readonly string[] = ['Idle', 'Walk', 'Eat'];
 
 /**
  * Hub bodies that MOVE without a moveset to read: peer ghosts walking the
