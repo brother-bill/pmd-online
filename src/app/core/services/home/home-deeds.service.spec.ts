@@ -179,25 +179,15 @@ describe('HomeDeedsService (doc 22 §1.1)', () => {
     });
 
     it('keeps a paid-for deed even if the story record throws', async () => {
-        const save = new FakeSave();
-        save.profile.bankMoney = BALANCE.homeLoanTier1;
-        TestBed.configureTestingModule({
-            providers: [
-                HomeDeedsService,
-                { provide: SaveService, useValue: save },
-                { provide: SyncService, useValue: { markDirty: vi.fn() } },
-                {
-                    provide: StoryStateService,
-                    useValue: {
-                        markBeat: vi.fn().mockRejectedValue(new Error('nope')),
-                        hasBeat: vi.fn().mockResolvedValue(false),
-                    },
-                },
-            ],
-        });
-        const result = await TestBed.inject(HomeDeedsService).buy(1);
+        // Through `setup()`, not a hand-rolled TestBed: one without the fake
+        // DatabaseService spent the ledger's 2s budget twice (snapshot, then
+        // record) on a jsdom database that never opens — 4.0s of a 5s limit.
+        const { save, markBeat, deeds } = setup(s => (s.profile.bankMoney = BALANCE.homeLoanTier1));
+        markBeat.mockRejectedValue(new Error('nope'));
+        const result = await deeds.buy(1);
         expect(result.ok).toBe(true);
         expect(save.home['tier']).toBe(1);
+        expect(markBeat).toHaveBeenCalledWith('home.deed.1');
     });
 
     // The campsite's gate is `beat square.plot`; it used to be evaluated
