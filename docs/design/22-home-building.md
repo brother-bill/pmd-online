@@ -415,18 +415,32 @@ is a signal: the pad registration is rebuilt by an `effect`, so a remap
 applies without reopening the editor. (A Controls settings screen is still
 missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 
-- **Keyboard** (defaults): arrows move the cursor, `R` rotates, Enter places /
-  picks up, `P` cycles panes (`Shift+P` back), Backspace undoes, Esc backs out
-  — the piece in hand goes back to the palette, and with empty hands the
-  editor closes. `F` opens and closes the editor from inside the house. Tab is
-  the browser's, never bindable (2.1.2).
+- **The loop** (owner, 2026-09-23 — "pressing A on a controller does not
+  place an item"): taking a palette row carries the player to the Cursor pane
+  with the piece in hand, so the pad loop is A, aim, A. Back (B / Esc) walks
+  out one step at a time: from the Cursor pane the piece goes back and the
+  player lands on its palette row; on a list pane a piece in hand goes back;
+  with empty hands on a list pane the editor closes.
+- **Panes are tabs of the shared strip** (`PmdTabStripComponent`,
+  `owner="overlay"`), so LB/RB and `Q`/`E` switch them exactly as they switch
+  tabs in every dialog, with the same device-following cue beside them.
+- **Keyboard** (defaults): arrows move the cursor, `R` rotates, Enter takes /
+  places / picks up, `Q`/`E` switch panes, `H` walks the rooms, Backspace
+  undoes, Esc backs out. `F` opens and closes the editor from inside the
+  house. Tab is the browser's, never bindable (2.1.2).
 - **Gamepad**: `LibGamepadService` action registration, the action ids doubling
   as the binding ids so they cannot collide with another overlay's
   (`hub-menu.component.ts:28` `PAD_ACTIONS` pattern): d-pad/stick moves, A
-  places, B backs out, X rotates, Y opens the editor and then cycles the
-  panes, L/R are pane-back and undo (both of which had no pad route at all
-  before), START is done. Every default sits on a button the on-screen virtual
-  pad actually renders, so touch players reach all of them.
+  takes / places / picks up, B backs out, X rotates, Y opens the editor and
+  then walks the rooms, LB/RB switch panes, LT/RT page a list, SELECT undoes
+  (it was RB until the shoulders became the tab pair), START is done.
+- **Touch**: every verb is a named button in the editor's action bar or a
+  tappable tab / room, and the deck's buttons send the pad's. SELECT is the
+  one editor default the deck does not render; the Undo button is its twin.
+- **The footer legend** is built from the bindings on the device in hand
+  (`InputDeviceService.binding()`), per pane and per state — A reads "Take" on
+  the palette, "Place" with a piece in hand, "Pick up" with empty hands — so
+  a remap or a device switch re-labels it on the spot.
 - The Phaser side does *not* poll the pad while the editor owns input — the
   editor is UI, so it lives in the Angular input world. This line was aspirational
   for a while: `PlotScene` polled button 3 for "toggle the editor" while the

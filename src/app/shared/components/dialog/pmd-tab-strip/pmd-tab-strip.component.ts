@@ -139,13 +139,23 @@ const FOCUSABLE_SELECTOR = [
  * in the new panel — the grid's own roving cell. Landing on the tab instead
  * would cost a press to get back to the list on every switch.
  *
- * ## The two surfaces that deliberately do NOT use this
+ * ## Outside a dialog: `owner="overlay"`
  *
- * The home editor's palette (`home-editor.component.ts`) has a tablist whose
- * tabs are its PANES, and it already cycles them on its own bindings —
- * `HOME_PANE_NEXT`/`HOME_PANE_PREV`, one of which is LB. It is an overlay
- * over the canvas, not a dialog, so `DialogService.drivesInput` would never
- * say yes for it anyway. The `?debug` asset gallery is not a game surface.
+ * The home editor (`home-editor.component.ts`) is an overlay over the
+ * canvas, not a CDK pane, so `DialogService.drivesInput` never says yes for
+ * it — which is why it once opted out and cycled its panes on bindings of
+ * its own, one of them LB and undo on RB. The owner asked for the same
+ * LB/RB there as everywhere else (2026-09-23), so the strip learned the one
+ * difference an overlay has: it owns the pad and the keyboard while it is
+ * up, with nothing to ask but "is a dialog open over me?". In that mode the
+ * strip also hands Up/Down back to its host instead of to the dialog walk
+ * (there is no dialog to walk), and leaves focus after a shoulder switch to
+ * the host, which knows which row of its new pane the player belongs on —
+ * the strip's "first focusable in the panel" would be row one, and focusing
+ * a roving row MOVES the list's cursor there.
+ *
+ * The `?debug` asset gallery still does not use this; it is not a game
+ * surface.
  */
 @Component({
     selector: 'app-pmd-tab-strip',
@@ -305,6 +315,12 @@ export class PmdTabStripComponent<K extends string = string> {
      */
     readonly selectedChange = output<K>();
     readonly ariaLabel = input('');
+    /**
+     * Who the strip answers to: a CDK dialog (the default — only the dialog
+     * the pad is driving) or an overlay that owns input while it is up (any
+     * time no dialog is open over it). See "Outside a dialog" above.
+     */
+    readonly owner = input<'dialog' | 'overlay'>('dialog');
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
@@ -354,7 +370,7 @@ export class PmdTabStripComponent<K extends string = string> {
             // Pad actions are global and every strip in the app sees this
             // one, so the dialog that the pad is actually driving is the
             // only one allowed to answer.
-            if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+            if (!this.drives()) return;
             this.cycle(event.action === PAD.NEXT ? 1 : -1);
         });
 
@@ -410,6 +426,9 @@ export class PmdTabStripComponent<K extends string = string> {
                 break;
             case 'ArrowUp':
             case 'ArrowDown':
+                // An overlay steers its own lists with these; left unhandled
+                // they bubble to it, which is the whole of "handed back".
+                if (this.owner() === 'overlay') return;
                 this.dialogs.walkFocus(event.key === 'ArrowDown' ? 1 : -1);
                 break;
             default:
@@ -432,7 +451,7 @@ export class PmdTabStripComponent<K extends string = string> {
      */
     private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
         if (event.defaultPrevented || event.isComposing) return;
-        if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+        if (!this.drives()) return;
         if (acceptsTypedText(event.target)) return;
         const action = this.bindings.actionFor(event, DIALOG_TAB_ACTIONS);
         if (!action) return;
@@ -469,12 +488,21 @@ export class PmdTabStripComponent<K extends string = string> {
         this.blip();
         // After the next render, never now: the panel to focus into does not
         // exist yet — this press is what builds it.
+        // An overlay re-homes focus itself (see "Outside a dialog").
+        if (!keepInStrip && this.owner() === 'overlay') return;
         afterNextRender(() => (keepInStrip ? this.focusSelectedTab() : this.focusPanel(key)), {
             injector: this.injector,
         });
     }
 
     // ─── internals ───
+
+    /** Is this strip the one the player's input is for right now? */
+    private drives(): boolean {
+        return this.owner() === 'overlay'
+            ? !this.dialogs.hasOpenDialogs()
+            : this.dialogs.drivesInput(this.host.nativeElement);
+    }
 
     private holdsFocus(): boolean {
         return this.host.nativeElement.contains(this.documentRef.activeElement);

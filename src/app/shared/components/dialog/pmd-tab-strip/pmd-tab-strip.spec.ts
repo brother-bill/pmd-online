@@ -279,3 +279,123 @@ describe('PmdTabStripComponent', () => {
         expect(root().querySelector('[role="tablist"]')!.getAttribute('aria-describedby')).toBeNull();
     });
 });
+
+/**
+ * `owner="overlay"` — the home editor's panes (owner, 2026-09-23: LB/RB
+ * there "like the other dialogs"). An overlay over the canvas is never
+ * inside a CDK pane, so `drivesInput` is the wrong question; the strip asks
+ * "is a dialog open over me?" instead, hands Up/Down back to its host, and
+ * leaves a shoulder switch's focus to the host.
+ */
+@Component({
+    standalone: true,
+    imports: [PmdTabStripComponent],
+    template: `
+        <app-pmd-tab-strip
+            #strip="pmdTabStrip"
+            owner="overlay"
+            [tabs]="tabs"
+            [selected]="tab()"
+            (selectedChange)="tab.set($event)"
+            ariaLabel="Panes" />
+        <div class="panel" role="tabpanel" [id]="strip.panelId(tab())">
+            <button type="button" class="first">first in {{ tab() }}</button>
+            <button type="button" class="second">second in {{ tab() }}</button>
+        </div>
+    `,
+})
+class OverlayHostComponent {
+    readonly tabs = [
+        { key: 'palette' as const, label: 'Furniture' },
+        { key: 'cursor' as const, label: 'Cursor' },
+    ];
+    readonly tab = signal<'palette' | 'cursor'>('palette');
+}
+
+describe('PmdTabStripComponent — owner="overlay"', () => {
+    let fixture: ComponentFixture<OverlayHostComponent>;
+    let pad: Subject<{ type: string; action: string }>;
+    let dialogOpen = false;
+    const walkFocus = vi.fn();
+    const drivesInput = vi.fn(() => false);
+
+    beforeEach(async () => {
+        pad = new Subject();
+        dialogOpen = false;
+        walkFocus.mockReset();
+        await TestBed.configureTestingModule({
+            imports: [OverlayHostComponent],
+            providers: [
+                { provide: TranslationService, useValue: transStub },
+                {
+                    provide: DialogService,
+                    useValue: { walkFocus, drivesInput, hasOpenDialogs: () => dialogOpen },
+                },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        registerAction: vi.fn(),
+                        unregisterAction: vi.fn(),
+                        buttonEvents: () => pad,
+                    },
+                },
+            ],
+        }).compileComponents();
+        fixture = TestBed.createComponent(OverlayHostComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+        await fixture.whenStable();
+    });
+
+    afterEach(() => {
+        (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    it('answers the shoulders with no dialog around it, and not under one', async () => {
+        pad.next({ type: 'down', action: PAD_NEXT });
+        await settle();
+        expect(fixture.componentInstance.tab()).toBe('cursor');
+        // Never asked the dialog question — there is no pane to be inside.
+        expect(drivesInput).not.toHaveBeenCalled();
+
+        dialogOpen = true; // a confirm over the overlay owns the pad now
+        pad.next({ type: 'down', action: PAD_NEXT });
+        await settle();
+        expect(fixture.componentInstance.tab()).toBe('cursor');
+    });
+
+    it('leaves focus to the host after a switch from outside the strip', async () => {
+        const second = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+            '.second',
+        )!;
+        second.focus();
+        second.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }),
+        );
+        await settle();
+        expect(fixture.componentInstance.tab()).toBe('cursor');
+        // In a dialog the strip would have put focus on the panel's FIRST
+        // focusable. Here it does not touch it: which row the player
+        // belongs on is the host's call, and focusing a roving row moves
+        // that list's cursor.
+        expect(document.activeElement).toBe(second);
+    });
+
+    it('hands Up/Down back to the host instead of the dialog walk', async () => {
+        const tab = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+            '[role="tab"]',
+        )!;
+        tab.focus();
+        const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+        tab.dispatchEvent(event);
+        expect(walkFocus).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(false);
+    });
+});

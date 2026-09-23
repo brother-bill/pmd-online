@@ -64,12 +64,14 @@ describe('InputBindingsService', () => {
 
     it('prefers the modified binding, and lets an incidental Shift through', () => {
         const bindings = freshService();
-        // Shift+P is its own action; P alone is the other one.
-        expect(bindings.actionFor(keydown('P', { shiftKey: true }), HOME_EDITOR_ACTIONS)).toBe(
-            INPUT_ACTIONS.HOME_PANE_PREV,
+        // Shift+R is its own action once a player binds it; R alone is still
+        // the other one.
+        bindings.setBinding(INPUT_ACTIONS.HOME_UNDO, { keys: ['shift+r'] });
+        expect(bindings.actionFor(keydown('R', { shiftKey: true }), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_UNDO,
         );
-        expect(bindings.actionFor(keydown('p'), HOME_EDITOR_ACTIONS)).toBe(
-            INPUT_ACTIONS.HOME_PANE_NEXT,
+        expect(bindings.actionFor(keydown('r'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
         );
         // Nothing claims Shift+ArrowUp, so the cursor still moves — a player
         // holding Shift to run does not lose the d-pad's twin.
