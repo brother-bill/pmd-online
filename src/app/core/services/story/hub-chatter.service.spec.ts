@@ -28,6 +28,12 @@ const transStub = {
     },
 };
 
+/** The recorded pair: quiz starter + post-quiz pick. */
+const ORIGINAL_PAIR = {
+    hero: { rosterId: 'r0', species: 'Pikachu', dexNo: 25, name: 'Pikachu' },
+    partner: { rosterId: 'r1', species: 'Eevee', dexNo: 133, name: 'Eevee' },
+};
+
 interface FakeSave {
     rankPoints?: number;
     teamName?: string;
@@ -36,6 +42,8 @@ interface FakeSave {
     standing?: Record<string, number>;
     party?: string[];
     cast?: boolean;
+    /** The party's slot-1 Partner when it is no longer the recorded pick. */
+    currentPartner?: { species: string; dexNo: number };
     /** Simulates an unreadable local save (RxDB not open, corrupt doc, …). */
     throws?: boolean;
 }
@@ -80,8 +88,17 @@ function configure(fake: FakeSave = {}) {
                         fake.cast === false
                             ? null
                             : {
-                                  hero: { rosterId: 'r0', species: 'Pikachu', dexNo: 25, name: 'Pikachu' },
-                                  partner: { rosterId: 'r1', species: 'Eevee', dexNo: 133, name: 'Eevee' },
+                                  original: ORIGINAL_PAIR,
+                                  current: fake.currentPartner
+                                      ? {
+                                            hero: ORIGINAL_PAIR.hero,
+                                            partner: {
+                                                rosterId: 'r2',
+                                                ...fake.currentPartner,
+                                                name: fake.currentPartner.species,
+                                            },
+                                        }
+                                      : ORIGINAL_PAIR,
                               },
                     speciesName: (species: string) => species,
                 },
@@ -203,6 +220,18 @@ describe('HubChatterService', () => {
             expect(text).not.toContain('{{');
             expect(text.startsWith('story.')).toBe(false);
         }
+    });
+
+    it('{{partner}} names the Partner in the party now, not the recorded pick', async () => {
+        const service = configure({
+            teamName: 'Team Ember',
+            rankPoints: 100,
+            currentPartner: { species: 'Riolu', dexNo: 447 },
+        });
+        await service.refresh(DAY);
+        const texts = drainText(service);
+        expect(texts.some(text => text.includes('Riolu'))).toBe(true);
+        expect(texts.some(text => text.includes('Eevee'))).toBe(false);
     });
 
     it('the overheard log records only what was shown, and is capped', async () => {
