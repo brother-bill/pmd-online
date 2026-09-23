@@ -187,7 +187,7 @@ export function budgetedShare(takings: number, chefs: number, pokeToday: number)
 /** Upgrade ids the till can buy (§15.1). */
 export const UPGRADE_IDS: readonly string[] = Object.keys(BALANCE.restaurant.upgrades);
 
-type UpgradeRow = { price: number; level: number; max?: number; spillDayPriceMult?: number };
+interface UpgradeRow { price: number; level: number; max?: number; spillDayPriceMult?: number }
 
 export function upgradeRow(id: string): UpgradeRow | undefined {
     return (BALANCE.restaurant.upgrades as Record<string, UpgradeRow>)[id];
