@@ -9,13 +9,16 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
+    viewChild,
 } from '@angular/core';
+import type { TemplateRef } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/casino/casino.service';
 import { BALANCE } from '../../../config/balance.config';
+import { uiDialogHeightCap } from '../../../config/ui-scale.config';
 import {
     blackjackHands,
     blackjackActionCost,
@@ -46,32 +49,65 @@ import { AssetService } from '../../../../core/services/asset.service';
  *
  * It renders no heading of its own: it lives in a tabpanel of
  * `CasinoDialogComponent`, and the tab is the heading (doc 34 §Tabs).
+ *
+ * ## It fits the frame, and its buttons live in the frame's footer
+ *
+ * The dialog gets ~331 authored px of height on every 16:9 desktop and ~276
+ * on a landscape phone (`UI_DIALOG_HEIGHT_FRACTION`), and a table built from
+ * fixed px (60px cards on a 112px coin stage, 1.5 line boxes) needed 476. So
+ * the hands sit side by side, cards are a share of that height
+ * (`BALANCE.casino.layout`), and the commands are not in the body at all:
+ * `actions` is a template the dialog stamps into `[pmdDialogFooter]`, so Hit,
+ * Stand and the bets stay on screen even where a portrait body scrolls. It
+ * is declared HERE because every binding in it is this table's state; the
+ * DOM order (tabs, rules, stake slider, commands, Leave) is the one the
+ * dialog walk and Tab always followed.
  */
 @Component({
     selector: 'app-casino-table',
     standalone: true,
     imports: [CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[style.--casino-card-h]': 'cardHeight',
+        '[style.--casino-card-w]': 'cardWidth',
+        '[style.--casino-card-fan]': 'cardFan',
+    },
     template: `
-        <details>
-            <summary tabindex="0">{{ t('table-rules') }}</summary>
-            <p>{{ rulesLine() }}</p>
-            <p>{{ t('limits', { min: rules.minBet, max: rules.maxBet, step: rules.betStep }) }}</p>
-        </details>
-        <p>{{ t('carried', { money: state().money }) }}</p>
+        <div class="meta">
+            <details>
+                <summary tabindex="0">{{ t('table-rules') }}</summary>
+                <p>{{ rulesLine() }}</p>
+                <p>{{ t('limits', { min: rules.minBet, max: rules.maxBet, step: rules.betStep }) }}</p>
+            </details>
+            @if (game() === 'blackjack' && displayRound()?.game === 'blackjack' && !activeOther()) {
+            <p class="turn">{{ turnLabel() }}</p>
+            }
+            <p class="carried">{{ t('carried', { money: state().money }) }}</p>
+        </div>
         @if (activeOther()) {
         <p>{{ t('resume-other') }}</p>
         } @else { @if (game() === 'coin') {
-        <app-coin-toss
-            [side]="flight()?.side ?? displayRound()?.side ?? 'heads'"
-            [spinning]="!!flight()"
-            [reduced]="flight()?.reduced ?? false"
-            [duration]="flight()?.duration ?? 0" />
-        @if (flight(); as toss) {
-        <p class="stake">{{ t('in-air', { bet: toss.bet, side: t(toss.choice) }) }}</p>
+        <div class="coin-row">
+            <app-coin-toss
+                [side]="flight()?.side ?? displayRound()?.side ?? 'heads'"
+                [spinning]="!!flight()"
+                [reduced]="flight()?.reduced ?? false"
+                [duration]="flight()?.duration ?? 0" />
+            <div class="coin-text">
+                @if (flight(); as toss) {
+                <p class="stake">{{ t('in-air', { bet: toss.bet, side: t(toss.choice) }) }}</p>
+                } @else {
+                <p class="coin-face">{{ t(displayRound()?.side ?? 'heads') }}</p>
+                }
+                <!-- The coin's live region is also its visible result line. -->
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true">
+                    {{ notice() }}
+                </p>
+            </div>
+        </div>
         } @else {
-        <p class="coin-face">{{ t(displayRound()?.side ?? 'heads') }}</p>
-        } } @for (hand of displayRounds(); track hand.id) { @if (hand.game === 'blackjack') {
+        @for (hand of displayRounds(); track hand.id) { @if (hand.game === 'blackjack') {
         <section
             class="table"
             [style.--deal-ms]="rules.dealMs + 'ms'"
@@ -95,7 +131,6 @@ import { AssetService } from '../../../../core/services/asset.service';
                     }
                 </div>
             </div>
-            <p class="turn">{{ turnLabel() }}</p>
             @for (player of hands(hand); track $index; let index = $index) {
             <div
                 class="hand"
@@ -130,99 +165,158 @@ import { AssetService } from '../../../../core/services/asset.service';
             }
         </section>
         } }
-        <!-- A stable live region announces cards/results after every move. -->
-        <p role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
-        @if (active()) {
-        <p>{{ t('resume') }}</p>
-        <div class="actions">
-            <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('hit')">
-                {{ t('hit') }}
-            </button>
-            <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('stand')">
-                {{ t('stand') }}
-            </button>
-            <button
-                type="button"
-                class="pmd-button"
-                [disabled]="!canAct('double')"
-                (click)="act('double')">
-                {{ t('double', { bet: actionCost('double') }) }}
-            </button>
-            <button
-                type="button"
-                class="pmd-button"
-                [disabled]="!canAct('split')"
-                (click)="act('split')">
-                {{ t('split', { bet: actionCost('split') }) }}
-            </button>
-        </div>
+        <!-- A stable live region announces cards/results after every move.
+             Visually hidden here: everything it says is already on the table. -->
+        <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+        } @if (active()) {
+        <p class="note">{{ t('resume') }}</p>
         } @else {
-        <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ bet() }} Poké</label>
-        <input
-            [id]="'casino-bet-' + game()"
-            type="range"
-            [min]="rules.minBet"
-            [max]="rules.maxBet"
-            [step]="rules.betStep"
-            [value]="bet()"
-            [disabled]="busy()"
-            (input)="setBet($event)" />
-        <div class="actions">
-            @if (game() === 'coin') {
-            <button
-                type="button"
-                class="pmd-button"
-                [disabled]="!canBet()"
-                (click)="start('heads')">
-                {{ t('bet-heads') }}
-            </button>
-            <button
-                type="button"
-                class="pmd-button"
-                [disabled]="!canBet()"
-                (click)="start('tails')">
-                {{ t('bet-tails') }}
-            </button>
-            } @else {
-            <button type="button" class="pmd-button" [disabled]="!canBet()" (click)="start()">
-                {{ t('deal') }}
-            </button>
-            }
+        <div class="bet">
+            <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ bet() }} Poké</label>
+            <input
+                [id]="'casino-bet-' + game()"
+                type="range"
+                [min]="rules.minBet"
+                [max]="rules.maxBet"
+                [step]="rules.betStep"
+                [value]="bet()"
+                [disabled]="busy()"
+                (input)="setBet($event)" />
         </div>
         } } @if (error()) {
         <p role="alert">{{ error() }}</p>
         }
+
+        <!-- The table's commands. Declared here, where their state lives, and
+             stamped into the dialog frame's FOOTER by CasinoDialogComponent,
+             so they stay on screen whatever the body is doing. -->
+        <ng-template #actions>
+            @if (!activeOther()) {
+            <div class="actions" #actionRow>
+                @if (active()) {
+                <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('hit')">
+                    {{ t('hit') }}
+                </button>
+                <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('stand')">
+                    {{ t('stand') }}
+                </button>
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [disabled]="!canAct('double')"
+                    (click)="act('double')">
+                    {{ t('double', { bet: actionCost('double') }) }}
+                </button>
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [disabled]="!canAct('split')"
+                    (click)="act('split')">
+                    {{ t('split', { bet: actionCost('split') }) }}
+                </button>
+                } @else if (game() === 'coin') {
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [disabled]="!canBet()"
+                    (click)="start('heads')">
+                    {{ t('bet-heads') }}
+                </button>
+                <button
+                    type="button"
+                    class="pmd-button"
+                    [disabled]="!canBet()"
+                    (click)="start('tails')">
+                    {{ t('bet-tails') }}
+                </button>
+                } @else {
+                <button type="button" class="pmd-button" [disabled]="!canBet()" (click)="start()">
+                    {{ t('deal') }}
+                </button>
+                }
+            </div>
+            }
+        </ng-template>
     `,
     styles: [
         `
+            /* Every length here is spent against the frame's height cap
+               (~331 authored px at 1080p, ~276 on a landscape phone), which
+               is why line boxes are tight: the game font's glyphs fill
+               0.625em, so the old line-height: 1.5 was mostly air. */
             :host {
                 display: block;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.5;
+                line-height: 1.2;
             }
             p {
-                margin: 0 0 8px;
+                margin: 0 0 4px;
             }
-            input {
-                display: block;
-                width: 100%;
-                margin: 8px 0;
-                min-height: 24px;
+            :host > :last-child {
+                margin-bottom: 0;
             }
-            details {
-                margin-bottom: 8px;
+            /* Rules, whose turn it is, and the carried purse: one row. */
+            .meta {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                column-gap: 12px;
+                margin-bottom: 2px;
             }
+            .meta > p {
+                margin: 0;
+            }
+            /* Open, the rules take the whole row and push the rest under. */
+            details[open] {
+                flex-basis: 100%;
+            }
+            details p {
+                line-height: 1.3;
+            }
+            /* No min-height: the dialog's focus-ring clearance already pads
+               every [tabindex] by 6px a side, which with this line box is a
+               28px target. A 24px min-height on top of it was 36. */
             summary {
                 cursor: pointer;
+            }
+            .meta > .carried {
+                margin-left: auto;
+            }
+            .bet {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .bet label {
+                white-space: nowrap;
+            }
+            input {
+                flex: 1 1 auto;
+                min-width: 0;
+                margin: 0;
                 min-height: 24px;
             }
+            .coin-row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 4px;
+            }
+            .coin-text {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
             .table {
-                margin: 12px 0;
+                display: grid;
+                grid-auto-flow: column;
+                grid-auto-columns: minmax(0, 1fr);
+                gap: 6px;
+                margin: 0 0 4px;
             }
             .hand {
-                padding: 8px;
-                margin-bottom: 8px;
+                padding: 0 6px;
                 border-left: 3px solid transparent;
+                min-width: 0;
             }
             .hand.current {
                 border-left-color: var(--pmd-gold);
@@ -231,12 +325,12 @@ import { AssetService } from '../../../../core/services/asset.service';
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 8px;
-                margin: 0 0 8px;
+                gap: 6px;
+                margin: 0 0 3px;
                 font-size: inherit;
             }
             .total {
-                padding: 2px 6px;
+                padding: 1px 5px;
                 border: 1px solid currentColor;
                 border-radius: 3px;
             }
@@ -247,34 +341,52 @@ import { AssetService } from '../../../../core/services/asset.service';
             .cards {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 5px;
-                min-height: 60px;
+                min-height: var(--casino-card-h);
+            }
+            /* A fanned hand: each card tucks under the next one's left edge,
+               leaving its own rank corner in view. */
+            .cards app-casino-card + app-casino-card {
+                margin-left: var(--casino-card-fan);
             }
             .turn {
                 color: var(--pmd-gold-bright);
                 font-weight: bold;
             }
             .stake {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 4px;
-                margin-top: 6px;
+                margin: 3px 0 0;
+                line-height: 1.1;
             }
+            /* Inline, so the purse icon wraps WITH its text instead of
+               taking a line of its own when the result is long. */
             .stake img {
+                width: 1.2em;
+                height: 1.2em;
+                vertical-align: middle;
                 image-rendering: pixelated;
                 object-fit: contain;
+            }
+            .stake,
+            .coin-face {
+                color: var(--pmd-gold-bright);
+            }
+            .note {
+                font-size: calc(11px * var(--ui-font-scale, 1));
             }
             .actions {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 8px;
-                margin-bottom: 12px;
+                gap: 6px;
             }
-            .stake,
-            .coin-face {
-                text-align: center;
-                color: var(--pmd-gold-bright);
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+                border: 0;
             }
         `,
     ],
@@ -285,6 +397,16 @@ export class CasinoTableComponent {
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly rules = BALANCE.casino;
+    private readonly layout = BALANCE.casino.layout;
+    protected readonly cardHeight = `clamp(${this.layout.cardMinPx}px, ${uiDialogHeightCap(
+        this.layout.cardHeightShare,
+    )}, ${this.layout.cardMaxPx}px)`;
+    protected readonly cardWidth = `calc(var(--casino-card-h) * ${this.layout.cardAspect})`;
+    protected readonly cardFan = `calc(var(--casino-card-w) * ${-this.layout.cardFanOverlap})`;
+    /** The table's commands, for the dialog to render in its footer. */
+    readonly actions = viewChild.required<TemplateRef<unknown>>('actions');
+    /** Where the commands actually are (the footer), for focus restoration. */
+    private readonly actionRow = viewChild<ElementRef<HTMLElement>>('actionRow');
     private readonly destroyRef = inject(DestroyRef);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
@@ -439,7 +561,7 @@ export class CasinoTableComponent {
     }
 
     private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
-        const restoreFocus = this.element.nativeElement.contains(document.activeElement);
+        const restoreFocus = this.owns(document.activeElement);
         this.busy.set(true);
         this.error.set('');
         try {
@@ -477,14 +599,23 @@ export class CasinoTableComponent {
             afterNextRender(
                 () => {
                     const active = document.activeElement;
-                    if (active === document.body || this.element.nativeElement.contains(active))
-                        this.element.nativeElement
-                            .querySelector<HTMLElement>('button:not([disabled])')
+                    if (active === document.body || this.owns(active))
+                        this.actionRow()
+                            ?.nativeElement.querySelector<HTMLElement>('button:not([disabled])')
                             ?.focus();
                 },
                 { injector: this.injector },
             );
         }
+    }
+
+    /** In the body, or among the commands the dialog footer is showing. */
+    private owns(element: Element | null): boolean {
+        return (
+            !!element &&
+            (this.element.nativeElement.contains(element) ||
+                !!this.actionRow()?.nativeElement.contains(element))
+        );
     }
 
     protected totalLabel(cards: readonly number[]): string {
