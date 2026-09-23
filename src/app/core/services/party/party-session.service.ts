@@ -29,6 +29,9 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
     factory: () => joinRoom,
 });
 import { SaveService } from '../save/save.service';
+import type { KitchenMessage } from '../restaurant/kitchen-transport';
+import { parseKitchenMessage } from '../restaurant/kitchen-transport';
+import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from './share-code';
@@ -439,6 +442,14 @@ export class PartySessionService {
      *  so it can refuse one that did not come from the host (F3). */
     onTableSnapshot?: (snapshot: TableSnapshot, fromPeerId: string) => void;
 
+    // ─── the café (doc 45 §3.3) ───
+    /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
+    onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
+    /** A peer's connection went — the café parks their chef (§3.6). */
+    onKitchenPeerLeave?: (peerId: string) => void;
+    /** A peer connected — the café says hello, which unparks a returning chef. */
+    onKitchenPeerJoin?: (peerId: string) => void;
+
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
     private sendFloorHistoryRequestAction?: (payload: FloorHistoryRequest, to: string) => void;
@@ -456,6 +467,7 @@ export class PartySessionService {
     private sendTableByeAction?: (payload: TableByePayload) => void;
     private sendTableSnapReqAction?: (payload: TableSnapshotRequestPayload) => void;
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
+    private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
     private sendHomeSnapAction?: (payload: unknown, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
@@ -585,6 +597,25 @@ export class PartySessionService {
             const snapshot = parseTableSnapshot(payload);
             if (snapshot) this.onTableSnapshot?.(snapshot, context.peerId);
         };
+        // The café (doc 45 §3.3): eight `ck*` actions, beside the `tbl*` family
+        // and for the same reason — a 20 Hz service must never queue behind a
+        // combat round or a table move. Every payload goes through
+        // `kitchen-parse.ts` (via `parseKitchenMessage`) or goes nowhere; the
+        // floor's `protocol.ts` / `parse.ts` are not touched.
+        const kitchenSenders = new Map<string, (payload: unknown, to?: string) => void>();
+        for (const action of Object.values(KITCHEN_ACTIONS)) {
+            const channel = this.room.makeAction(action);
+            kitchenSenders.set(action, (payload, to) =>
+                to
+                    ? void channel.send(payload as never, { target: to } as never)
+                    : void channel.send(payload as never),
+            );
+            channel.onMessage = (payload, context) => {
+                const message = parseKitchenMessage(action, payload);
+                if (message) this.onKitchenMessage?.(message, context.peerId);
+            };
+        }
+        this.sendKitchenAction = (message, to) => kitchenSenders.get(message.a)?.(message.p, to);
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -643,9 +674,10 @@ export class PartySessionService {
             if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
         };
 
-        this.room.onPeerJoin = () => {
+        this.room.onPeerJoin = peerId => {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
+            this.onKitchenPeerJoin?.(peerId);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
             // (ChatService parks a line from an unknown peer; this keeps that
@@ -655,6 +687,7 @@ export class PartySessionService {
 
         this.room.onPeerLeave = peerId => {
             this.onSparDisconnect?.(peerId);
+            this.onKitchenPeerLeave?.(peerId);
             const next = new Map(this._peers());
             next.delete(peerId);
             this._peers.set(next);
@@ -725,6 +758,7 @@ export class PartySessionService {
         this.sendTableByeAction = undefined;
         this.sendTableSnapReqAction = undefined;
         this.sendTableSnapAction = undefined;
+        this.sendKitchenAction = undefined;
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
@@ -992,6 +1026,11 @@ export class PartySessionService {
     /** Table host → one requester: the authoritative table state. */
     sendTableSnapshot(snapshot: TableSnapshot, toPeerId: string): void {
         this.sendTableSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** One `ck*` message (doc 45 §3.3): broadcast, or targeted when `toPeerId` is given. */
+    sendKitchen(message: KitchenMessage, toPeerId?: string): void {
+        this.sendKitchenAction?.(message, toPeerId);
     }
 
     /** Broadcast a shared-seed run start so the party generates identical floors. */

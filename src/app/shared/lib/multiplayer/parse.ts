@@ -1086,6 +1086,11 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
  * `move` rides through untouched: contract rule 5 makes `def.legal()` the
  * sole judge of a move, and a shape check here would be a second validator
  * on one question. Everything the PROTOCOL reads is parsed.
+ *
+ * A proposal's `config` and a start's `setup` (doc 45 §3.8) ride through
+ * the same way and for the same reason: they belong to the GAME, the host's
+ * `acceptConfig` / `acceptSetup` judge them, and every reader re-parses them
+ * with the game's own parser (`restaurant-lobby.ts`) before acting on one.
  */
 function parseTableIntent(raw: unknown): TableIntent | null {
     if (!isRecord(raw)) return null;
@@ -1122,8 +1127,15 @@ function parseTableIntent(raw: unknown): TableIntent | null {
         case 'start': {
             const seed = int(raw['seed'], -0x80000000, 0x7fffffff);
             if (seed === null) return null;
-            return { kind: 'start', seed };
+            return raw['setup'] === undefined
+                ? { kind: 'start', seed }
+                : { kind: 'start', seed, setup: raw['setup'] };
         }
+        case 'propose':
+            if (raw['config'] === undefined) return null;
+            return { kind: 'propose', config: raw['config'] };
+        case 'veto':
+            return { kind: 'veto' };
         case 'move':
             if (!('move' in raw)) return null;
             return { kind: 'move', move: raw['move'] };
@@ -1178,7 +1190,17 @@ function parseTableEventBody(raw: unknown): TableEventBody | null {
         case 'started': {
             const seed = int(raw['seed'], -0x80000000, 0x7fffffff);
             if (seed === null) return null;
-            return { kind: 'started', seed };
+            return raw['setup'] === undefined
+                ? { kind: 'started', seed }
+                : { kind: 'started', seed, setup: raw['setup'] };
+        }
+        case 'configured':
+            if (raw['config'] === undefined) return null;
+            return { kind: 'configured', config: raw['config'] };
+        case 'vetoed': {
+            const seatId = id(raw['id']);
+            if (!seatId) return null;
+            return { kind: 'vetoed', id: seatId };
         }
         case 'moved': {
             const seat = int(raw['seat'], 0, MAX_SEATS);
@@ -1253,9 +1275,11 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
     const moveCount = int(rawState['moveCount'], 0, Number.MAX_SAFE_INTEGER);
     const drawOfferSeat = nullable(rawState['drawOfferSeat'], v => int(v, 0, MAX_SEATS));
     const result = nullable(rawState['outcome'], outcome);
+    const vetoes = optional(rawState['vetoes'], v => list(v, MAX_SEATS, entry => id(entry)));
+    const vetoSpent = optional(rawState['vetoSpent'], v => list(v, MAX_SEATS, entry => id(entry)));
     if (!stateTableId || !gameId || seq === null || hostId === null || seed === null) return null;
     if (!seats || !spectators || !phase || moveCount === null) return null;
-    if (broken(drawOfferSeat) || broken(result)) return null;
+    if (broken(drawOfferSeat) || broken(result) || bad(vetoes) || bad(vetoSpent)) return null;
     // A snapshot that names a different table than its envelope is not a
     // payload this build can place.
     if (stateTableId !== tableId) return null;
@@ -1274,6 +1298,12 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
         drawOfferSeat: drawOfferSeat ?? null,
         outcome: result ?? null,
     };
+    // The lobby's proposal fields (doc 45 §3.8) — only where the table has them,
+    // so a board game's snapshot adopts to the exact shape it always had.
+    if (rawState['config'] !== undefined) state.config = rawState['config'];
+    if (vetoes) state.vetoes = vetoes;
+    if (vetoSpent) state.vetoSpent = vetoSpent;
+    if (rawState['setup'] !== undefined) state.setup = rawState['setup'];
     return { tableId, state };
 }
 

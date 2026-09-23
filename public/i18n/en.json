@@ -4403,6 +4403,113 @@
                     "desc": "One more counter to place."
                 }
             },
+            "customer": {
+                "bubble": {
+                    "wave": "!",
+                    "cross": "Hmph!",
+                    "paid": "+{{amount}}"
+                },
+                "line": {
+                    "wave": "Table {{table}} is ready to order.",
+                    "order": "Table {{table}} orders {{dish}}.",
+                    "changed": "Table {{table}} changed their order to {{dish}}.",
+                    "served": "Table {{table}} is served {{dish}} and pays {{amount}} Poké.",
+                    "impatient": "Table {{table}} is getting impatient.",
+                    "cross": "Table {{table}} is about to walk out!",
+                    "stormed": "Table {{table}} stormed off.",
+                    "stormedQueue": "A customer in the queue gave up and left.",
+                    "turnedAway": "The queue is full: {{count}} turned away at the door."
+                }
+            },
+            "station": {
+                "crate": "Crate",
+                "crateOf": "Crate: {{item}}",
+                "counter": "Counter",
+                "board": "Chopping board",
+                "stove": "Stove",
+                "press": "Juice press",
+                "rack": "Plate rack",
+                "sink": "Sink",
+                "bin": "Bin",
+                "pass": "Pass",
+                "table": "Table"
+            },
+            "lobby": {
+                "title": "Chef's table",
+                "tab": {
+                    "blueprint": "Blueprint",
+                    "menu": "Menu",
+                    "chefs": "Chefs",
+                    "continue": "Continue"
+                },
+                "status": {
+                    "pick": "Pick a layout and a menu, then cook solo or together.",
+                    "propose": "Propose your picks to the table.",
+                    "waitCard": "Waiting for {{host}} to pick.",
+                    "vetoes": "{{n}} of {{m}} vetoes against these picks.",
+                    "allReadyHost": "Everyone's ready. Start when you like.",
+                    "allReady": "Everyone's ready. Waiting for {{host}} to start.",
+                    "ready": "{{n}} of {{m}} chefs ready."
+                },
+                "layout": "Layout",
+                "palette": "Walls and floor",
+                "palettePrev": "Previous walls and floor",
+                "paletteNext": "Next walls and floor",
+                "assists": "Assists",
+                "assistsNote": "Assists are shared by every chef and never reduce pay.",
+                "assist": {
+                    "patience": "Customer patience",
+                    "patience0": "×1",
+                    "patience1": "×1.5",
+                    "patience2": "×2",
+                    "patience3": "Relaxed",
+                    "speed": "Kitchen speed",
+                    "speed0": "×1",
+                    "speed1": "×0.85",
+                    "speed2": "×0.7",
+                    "burn": "Burn grace",
+                    "burn0": "×1",
+                    "burn1": "×2",
+                    "burn2": "Off"
+                },
+                "menuCount": "{{n}} dishes on the menu ({{min}}–{{max}}).",
+                "quickStart": "Quick start",
+                "lockedLevel": "Café level {{level}}",
+                "uncookable": "Can't be cooked here",
+                "newRun": "New run",
+                "remix": "Remix days 2–9",
+                "continueDay": "Continue — Day {{day}}",
+                "noCheckpoints": "No saved runs yet.",
+                "waitingForCard": "Waiting for {{host}} to pick.",
+                "host": "(host)",
+                "you": "You",
+                "ready": "Ready",
+                "waiting": "Waiting",
+                "vetoedBy": "Vetoed",
+                "noChefs": "Nobody is seated.",
+                "notAtTable": "Press Cook together to sit at the table.",
+                "spectators": "{{n}} watching",
+                "sit": "Sit",
+                "stand": "Stand up",
+                "spectate": "Watch",
+                "solo": "Solo",
+                "together": "Cook together",
+                "readyUp": "Ready",
+                "unready": "Not ready",
+                "veto": "Veto",
+                "propose": "Propose",
+                "start": "Start",
+                "leave": "Leave the table",
+                "close": "Close",
+                "problem": {
+                    "layout": "Pick a layout.",
+                    "palette": "Pick walls and a floor.",
+                    "menuShort": "Pick at least three dishes.",
+                    "menuLong": "A menu holds at most five dishes.",
+                    "uncookable": "This layout can't cook every dish on the menu.",
+                    "crates": "This layout doesn't have crates for every ingredient on the menu."
+                }
+            },
             "radio": {
                 "name": "Radio",
                 "today": "♪ Today: {{title}}",
