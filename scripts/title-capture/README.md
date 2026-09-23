@@ -167,10 +167,21 @@ https://<ACCOUNT_ID>.r2.cloudflarestorage.com --profile r2-prod`, per
 `apps/fleet-runner/README.md`), so from `apps/pmd-online/local-assets/video/`:
 
 ```bash
-aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4
-aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm
-aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg
+CC="public, max-age=31536000, immutable"
+aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm --cache-control "$CC"
+aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
 ```
+
+## Caching, in one paragraph
+
+The same cut is meant to be cached — at the edge and in the browser — for as
+long as possible, which is why the upload sets a year and `immutable`: a
+returning player never re-fetches 13 MB. A NEW cut must not be served from
+that cache, and the version query is what guarantees it: the app requests
+`video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, the query string is
+part of both Cloudflare's and the browser's cache key, so bumping the
+version is a new URL nobody has cached. Upload, bump, ship; never purge.
 
 Add `--endpoint-url https://<ACCOUNT_ID>.r2.cloudflarestorage.com` if your
 profile does not set one. A **replaced** file keeps being served from the edge
