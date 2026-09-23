@@ -292,6 +292,23 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         );
     });
 
+    it('a pinned catch replaces exactly one roll (probe seam)', async () => {
+        const piece = FISHING_JUNK.find(j => j.kind === 'furniture')!;
+        const pinned: FishingCatch = { kind: 'junk', junk: piece, berryItemId: null };
+        const rolls = service as unknown as {
+            _rod: { set(rod: string): void };
+            rollAtBite(): Promise<void>;
+        };
+        rolls._rod.set('old');
+        service.pinNextCatch(pinned);
+        await rolls.rollAtBite();
+        expect(seams.pendingCatch).toBe(pinned);
+        // The next bite rolls normally again.
+        await rolls.rollAtBite();
+        expect(seams.pendingCatch).not.toBe(pinned);
+        expect(seams.pendingCatch).not.toBeNull();
+    });
+
     it('pearls pay out on the spot', async () => {
         const pearl = FISHING_JUNK.find(j => j.id === 'pearl')!;
         await seams.resolveJunk({ kind: 'junk', junk: pearl, berryItemId: null });

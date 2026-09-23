@@ -156,6 +156,12 @@ export class FishingService {
      * open under a player still holding the reel button.
      */
     private heldThisVisit = false;
+    /**
+     * Catches a probe queued for the next bites (`__pmdTestApi.pinFishingCatch`,
+     * debug/e2e builds only). Each replaces ONE roll outright — no seeded
+     * draw is taken for it — so nothing a player can reach ever fills this.
+     */
+    private readonly pinnedCatches: FishingCatch[] = [];
 
     private readonly _phase = signal<FishingUiPhase>('idle');
     private readonly _snapshot = signal<FishingSnapshot | null>(null);
@@ -415,12 +421,22 @@ export class FishingService {
             common: FISHING_POOLS.common,
             uncommon: FISHING_POOLS.uncommon,
         });
+        const pinned = this.pinnedCatches.shift();
+        if (pinned) {
+            this.pendingCatch = pinned;
+            return;
+        }
         this.pendingCatch = rollBite({
             rod,
             pools: FISHING_POOLS,
             isKeeperFreed: id => this.progress.isCleared(id),
             contestSpecies: contest?.species ?? null,
         });
+    }
+
+    /** Test seam: the next bite lands exactly this (see `pinnedCatches`). */
+    pinNextCatch(caught: FishingCatch): void {
+        this.pinnedCatches.push(caught);
     }
 
     /** Today's contest species (Log tab shows it; identical offline). */
