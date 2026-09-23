@@ -50,6 +50,8 @@ import type {
     KitchenIntent,
     TickInput,
 } from './kitchen-protocol';
+import type { StrokeDir, StrokeState } from './kitchen-work';
+import { STROKE_GAP_MAX, STROKE_QUARTERS } from './kitchen-work';
 
 /**
  * The café's parse gate (doc 45 §3.3) — `multiplayer/parse.ts`'s rules, for
@@ -154,6 +156,8 @@ const runId = (value: unknown): string | null =>
 const seq = (value: unknown): number | null => int(value, 0, MAX_SEQ);
 const cell = (value: unknown): number | null => int(value, 0, MAX_CELL - 1);
 const dir = (value: unknown): KitchenDir | null => int(value, 0, 8) as KitchenDir | null;
+/** A chop stroke's direction: up (1) or down (5) only. */
+const strokeDir = (value: unknown): StrokeDir | null => (value === 1 || value === 5 ? value : null);
 const dishId = (value: unknown): string | null => {
     const key = id(value);
     return key !== null && getDish(key) !== undefined ? key : null;
@@ -209,9 +213,15 @@ export function parseKitchenIntent(raw: unknown): KitchenIntent | null {
             return c === null ? null : { kind: 'ia', c };
         }
         case 'wk': {
-            const on = int(raw['on'], 0, 1) as 0 | 1 | null;
+            const on = int(raw['on'], 0, 2) as 0 | 1 | 2 | null;
             const c = cell(raw['c']);
             return on === null || c === null ? null : { kind: 'wk', on, c };
+        }
+        case 'st': {
+            const c = cell(raw['c']);
+            const d = strokeDir(raw['d']);
+            const g = int(raw['g'], 0, STROKE_GAP_MAX);
+            return c === null || d === null || g === null ? null : { kind: 'st', c, d, g };
         }
         default:
             return null;
@@ -657,13 +667,35 @@ function parseChef(raw: unknown, cells: number): ChefState | null {
     const work = int(raw['work'], -1, cells - 1);
     const parked = flag(raw['parked']);
     const bonk = int(raw['bonk'], 0, MAX_SEQ);
+    const stroke = optional(raw['stroke'], parseStroke);
     if (
         peer === null || species === null || x === null || y === null || face === null ||
-        move === null || held === null || work === null || parked === null || bonk === null
+        move === null || held === null || work === null || parked === null || bonk === null ||
+        bad(stroke)
     ) {
         return null;
     }
-    return { peer, species, x, y, face, move, held, work, parked, bonk };
+    const chef: ChefState = { peer, species, x, y, face, move, held, work, parked, bonk };
+    // A knife is only ever in the hand of a chef at a board.
+    if (stroke !== undefined) {
+        if (work < 0) return null;
+        chef.stroke = stroke;
+    }
+    return chef;
+}
+
+/** The knife (§16.2, `kitchen-work.ts`): a queue no deeper than the cap allows. */
+function parseStroke(raw: unknown): StrokeState | null {
+    if (!isRecord(raw)) return null;
+    const grip = int(raw['grip'], 0, 1) as 0 | 1 | null;
+    const d = raw['d'] === 0 ? 0 : strokeDir(raw['d']);
+    const g = int(raw['g'], -1, STROKE_GAP_MAX);
+    const last = int(raw['at'], -1, MAX_AT);
+    const quarters = (value: unknown): number | null =>
+        value === STROKE_QUARTERS || value === BALANCE.restaurant.grooveQuarters ? (value as number) : null;
+    const q = list(raw['q'], BALANCE.restaurant.strokeQueueMax + 1, quarters);
+    if (grip === null || d === null || g === null || last === null || q === null) return null;
+    return { grip, d, g, at: last, q };
 }
 
 function parseCell(raw: unknown, chefs: number): CellState | null {
