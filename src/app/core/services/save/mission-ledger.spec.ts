@@ -1,0 +1,168 @@
+import { TestBed } from '@angular/core/testing';
+import type { Mission } from '@singularity/pmd-contracts';
+import { SaveService } from './save.service';
+import { DatabaseService } from '../database/database.service';
+import type { PmdMissionDoc } from '../database/database.service';
+import { fakeDatabaseService } from '../database/database.testing';
+import { missionForPickup } from '../../../shared/lib/missions/mission-status';
+
+/**
+ * The accepted-mission ledger through SaveService (owner, 2026-09-23): two
+ * Mt. Thunder jobs, one finished, both claimable. Every write below goes
+ * through the service's mission queue and its state machine.
+ */
+
+function mission(id: string, over: Partial<Mission> = {}): Mission {
+    return {
+        id,
+        kind: 'daily',
+        type: 'find-item',
+        dungeonId: 'mt-thunder',
+        targetFloor: 3,
+        client: 'Pichu',
+        target: 'oran_berry',
+        difficulty: 2,
+        reward: { money: 200, rp: 20 },
+        ...over,
+    };
+}
+
+function missionDoc(id: string, over: Partial<PmdMissionDoc> = {}): PmdMissionDoc {
+    return {
+        id,
+        boardDate: '2026-09-23',
+        missionJson: mission(id) as unknown as Record<string, unknown>,
+        status: 'accepted',
+        progress: {},
+        acceptedAt: '2026-09-23T08:00:00.000Z',
+        ...over,
+    };
+}
+
+function harness(missions: PmdMissionDoc[] = []) {
+    const db = fakeDatabaseService({ missions: missions as never[] });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [SaveService, { provide: DatabaseService, useValue: db.service }],
+    });
+    const statusOf = (id: string) =>
+        (db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).find(m => m.id === id)
+            ?.status;
+    return { save: TestBed.inject(SaveService), db, statusOf };
+}
+
+describe('mission ledger — one pickup completes one job', () => {
+    it('two same-dungeon find-item jobs + one pickup → exactly one completed', async () => {
+        const { save, statusOf } = harness();
+        expect(await save.acceptMission(mission('daily-2026-09-23-1'))).toBe('accepted');
+        expect(await save.acceptMission(mission('daily-2026-09-23-2'))).toBe('accepted');
+
+        // What the dungeon scene does: load the run's jobs, take ONE pickup…
+        const entries = (await save.getMissions()).map(doc => ({
+            doc,
+            mission: doc.missionJson as unknown as Mission,
+        }));
+        const hit = missionForPickup(entries, 'oran_berry')!;
+        void save.updateMissionProgress(hit.mission.id, { found: true });
+
+        // …then leave: the run-end block, found flags read from a fresh load.
+        const fresh = await save.getMissions();
+        for (const { mission: m } of entries) {
+            if (fresh.find(d => d.id === m.id)?.progress['found']) {
+                await save.setMissionStatus(m.id, 'completed');
+            }
+        }
+
+        expect([statusOf('daily-2026-09-23-1'), statusOf('daily-2026-09-23-2')]).toEqual([
+            'completed',
+            'accepted',
+        ]);
+    });
+});
+
+describe('mission ledger — the status state machine', () => {
+    it('refuses illegal transitions and warns about them', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { save, statusOf } = harness([
+            missionDoc('fresh'),
+            missionDoc('paid', { status: 'claimed' }),
+        ]);
+
+        // accepted → claimed skips the run
+        expect(await save.setMissionStatus('fresh', 'claimed')).toBe(false);
+        // nothing goes back to accepted — that state is entered by insert only
+        expect(await save.setMissionStatus('paid', 'accepted')).toBe(false);
+        expect(statusOf('fresh')).toBe('accepted');
+        expect(statusOf('paid')).toBe('claimed');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('fresh: accepted → claimed'));
+
+        expect(await save.setMissionStatus('fresh', 'completed')).toBe(true);
+        expect(await save.setMissionStatus('fresh', 'claimed')).toBe(true);
+        // A second claim is refused, so a board that asks twice pays once
+        expect(await save.setMissionStatus('fresh', 'claimed')).toBe(false);
+        warn.mockRestore();
+    });
+
+    it('refuses a late `completed` write that lands after the claim', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { save, statusOf } = harness([missionDoc('outlaw', { status: 'completed' })]);
+
+        expect(await save.setMissionStatus('outlaw', 'claimed')).toBe(true);
+        // The dungeon's fire-and-forget completion, arriving too late
+        expect(await save.completeMission('outlaw', { defeated: true })).toBe(false);
+        expect(await save.setMissionStatus('outlaw', 'completed')).toBe(false);
+
+        expect(statusOf('outlaw')).toBe('claimed');
+        warn.mockRestore();
+    });
+
+    it('orders a claim after a completion issued before it and not awaited', async () => {
+        const { save, statusOf } = harness([missionDoc('client')]);
+
+        // A bus handler cannot await; the board's claim comes next.
+        void save.completeMission('client', { reached: true });
+        expect(await save.setMissionStatus('client', 'claimed')).toBe(true);
+
+        expect(statusOf('client')).toBe('claimed');
+    });
+
+    it('writes progress and status together', async () => {
+        const { save } = harness([missionDoc('escort')]);
+
+        await save.completeMission('escort', { escorted: true });
+
+        const [doc] = await save.getMissions();
+        expect(doc).toMatchObject({ status: 'completed', progress: { escorted: true } });
+    });
+});
+
+describe('mission ledger — load-time normaliser and the debug reset', () => {
+    it('repairs an unknown status on first access and logs it once', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { save, statusOf } = harness([
+            missionDoc('odd', { status: 'done' as never }),
+            missionDoc('fine', { status: 'claimed' }),
+        ]);
+
+        await save.getMissions();
+        await save.getMissions();
+
+        expect(statusOf('odd')).toBe('accepted');
+        expect(statusOf('fine')).toBe('claimed');
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
+
+    it('resetMissions drops one doc, or all of them, claimed included', async () => {
+        const { save } = harness([
+            missionDoc('a', { status: 'claimed' }),
+            missionDoc('b'),
+            missionDoc('c', { status: 'completed' }),
+        ]);
+
+        expect(await save.resetMissions('a')).toBe(1);
+        expect((await save.getMissions()).map(m => m.id)).toEqual(['b', 'c']);
+        expect(await save.resetMissions()).toBe(2);
+        expect(await save.getMissions()).toEqual([]);
+    });
+});
