@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -196,11 +196,14 @@ interface SetupOptions {
     remap?: (bindings: InputBindingsService) => void;
     /** Leave the editor closed — for the "open it by pad" tests. */
     open?: boolean;
+    /** The house's tier; 3 is the first with a second room. */
+    tier?: number;
 }
 
 async function setup(stocked: { itemId: string; qty: number }[] = [], options: SetupOptions = {}) {
     const save = new FakeSave();
     for (const row of stocked) save.storage.push({ ...row, lockedQty: 0 });
+    if (options.tier !== undefined) save.home = { ...save.home, tier: options.tier };
     const pad = new FakePad();
 
     TestBed.configureTestingModule({
@@ -214,6 +217,7 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
     });
 
@@ -251,6 +255,13 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
     };
 }
 
+/** The footer legend, one normalised "glyph label" string per entry. */
+function legendOf(root: HTMLElement): string[] {
+    return Array.from(root.querySelectorAll('.legend-entry')).map(entry =>
+        (entry.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+}
+
 afterEach(() => {
     TestBed.resetTestingModule();
     // A remap is persisted, and specs share a worker: leaving one behind
@@ -268,12 +279,13 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
         ui.press('ArrowDown');
         expect(document.activeElement).toBe(ui.rows()[0]);
 
-        // Enter on the highlighted row is the route that did not exist.
+        // Enter on the highlighted row is the route that did not exist — and
+        // it carries the piece to the cursor pane, focus and all.
         ui.press('Enter');
         expect(ui.store.heldFurnitureId()).toBe('table');
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
 
-        // P to the cursor pane, arrows to aim, Enter to put it down.
-        ui.press('p');
+        // Arrows to aim, Enter to put it down.
         ui.press('ArrowDown');
         ui.press('ArrowRight');
         const cursor = ui.store.cursor();
@@ -293,11 +305,12 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
 
         ui.pad.press(LibGamepadButton.DPAD_DOWN); // walk the palette
         ui.fixture.detectChanges();
-        ui.pad.press(LibGamepadButton.A); // A takes the row
+        ui.pad.press(LibGamepadButton.A); // A takes the row…
         expect(ui.store.heldFurnitureId()).toBe('pot');
-
-        ui.pad.press(LibGamepadButton.Y); // Y cycles to the cursor pane
         ui.fixture.detectChanges();
+        // …and carries it to the room: no second button to find first.
+        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+
         ui.pad.press(LibGamepadButton.DPAD_RIGHT);
         ui.pad.press(LibGamepadButton.A); // A now means "place"
         await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
@@ -406,6 +419,7 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
                 { provide: TranslationService, useValue: fakeTranslate },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
                     const input = new InputDeviceService();
                     input.use('touch');
@@ -438,8 +452,8 @@ describe('HomeEditorComponent — the palette without a mouse (WCAG 2.1.1)', () 
         );
         expect(options).toHaveLength(0);
         // The held piece is a pressed toggle instead, which a button may be.
-        ui.press('ArrowDown');
-        ui.press('Enter');
+        ui.store.select('table');
+        ui.fixture.detectChanges();
         expect(ui.rows()[0].getAttribute('aria-pressed')).toBe('true');
     });
 });
@@ -502,6 +516,7 @@ async function setupWithEnglish(stocked: { itemId: string; qty: number }[] = [])
             { provide: TranslationService, useValue: realTranslate },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
             { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         ],
     });
     const store = TestBed.inject(HomeEditorStore);
@@ -523,12 +538,12 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         const input = TestBed.inject(InputDeviceService);
         input.use('gamepad');
         ui.sync();
-        expect(ui.root.querySelector('.hint')?.textContent).toContain('Ⓐ picks or places');
-        expect(ui.root.querySelector('.hint')?.textContent).not.toContain('ENTER');
+        expect(legendOf(ui.root)).toContain('Ⓐ Take');
+        expect(ui.root.querySelector('.hint')?.textContent).not.toContain('Enter');
         input.use('keyboard');
         TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['k'] });
         ui.sync();
-        expect(ui.root.querySelector('.hint')?.textContent).toContain('K picks or places');
+        expect(legendOf(ui.root)).toContain('K Take');
         input.use('touch');
         ui.sync();
         expect(ui.root.querySelector('.hint')?.textContent).toContain(lookupEn('story.home.editor.hint.touch'));
@@ -564,18 +579,48 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
         // …and both the "what for" line and the key list are legible from it.
         expect(ui.root.textContent).toContain(lookupEn('story.home.editor.how'));
-        expect(ui.root.textContent).toContain('↑/↓ choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done');
+        expect(legendOf(ui.root)).toEqual([
+            '↑↓ Choose',
+            'Enter Take',
+            'Backspace Undo',
+            'H Next room',
+            'Esc Close',
+        ]);
+        // The pane switch is labelled where it happens, by the strip's cue.
+        expect(ui.root.querySelector('app-pmd-tab-strip')?.textContent).toContain('Q');
+        expect(ui.root.querySelector('app-pmd-tab-strip')?.textContent).toContain('E');
     });
 
-    it('keeps the control list visible on every pane, not just the cursor one', async () => {
+    it('keeps a control list on every pane, in that pane\'s own verbs', async () => {
         const ui = await setupWithEnglish([{ itemId: 'table', qty: 1 }]);
+        const seen: Record<string, string[]> = {};
         for (const pane of ['palette', 'cursor', 'swatches'] as const) {
             ui.fixture.componentInstance['activePane'].set(pane);
             ui.sync();
-            expect(ui.root.querySelector('.hint')?.textContent, `hint missing on ${pane}`).toContain(
-                '↑/↓ choose · Enter picks or places · R turns · P switches pane · Backspace undoes · Esc is done',
-            );
+            seen[pane] = legendOf(ui.root);
         }
+        expect(seen['palette']).toContain('Enter Take');
+        expect(seen['swatches']).toContain('Enter Apply');
+        expect(seen['cursor']).toEqual([
+            '↑↓←→ Move',
+            'Enter Pick up',
+            'Backspace Undo',
+            'H Next room',
+            'Esc Back',
+        ]);
+
+        // With a piece in hand the same buttons mean place, turn, put back.
+        ui.fixture.componentInstance['activePane'].set('cursor');
+        ui.store.select('table');
+        ui.sync();
+        expect(legendOf(ui.root)).toEqual([
+            '↑↓←→ Move',
+            'Enter Place',
+            'R Rotate',
+            'Backspace Undo',
+            'H Next room',
+            'Esc Put back',
+        ]);
     });
 
     it('says in words which row is in hand, not only in blue (WCAG 1.4.1)', async () => {
@@ -616,10 +661,8 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
 
         ui.pad.press(LibGamepadButton.DPAD_DOWN); // into the palette
         ui.fixture.detectChanges();
-        ui.pad.press(LibGamepadButton.A); // choose the row
+        ui.pad.press(LibGamepadButton.A); // choose the row, and go to the room
         expect(ui.store.heldFurnitureId()).toBe('table');
-
-        ui.pad.press(LibGamepadButton.Y); // next pane
         ui.fixture.detectChanges();
         expect(pane()).toBe('cursor');
 
@@ -634,10 +677,10 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         ui.pad.press(LibGamepadButton.A); // place
         await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
 
-        // Undo and "previous pane" had NO pad route at all before this
-        // ticket: the shoulders are where they went.
+        // Undo is SELECT: the shoulders are the tab pair now, as in every
+        // dialog (owner, 2026-09-23).
         const undo = vi.spyOn(ui.store, 'undo');
-        ui.pad.press(LibGamepadButton.RB);
+        ui.pad.press(LibGamepadButton.SELECT);
         // The optimistic room changes before undo finishes saving. Await the
         // operation itself before asking the pad to close the editor.
         await undo.mock.results[0].value;
@@ -651,22 +694,165 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         expect(ui.store.open()).toBe(false);
     });
 
-    it('backs out of a held piece with B, and leaves with B again', async () => {
-        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+    it('backs out one step at a time with B: to the palette, then out', async () => {
+        const ui = await setup([
+            { itemId: 'bed', qty: 1 },
+            { itemId: 'table', qty: 1 },
+        ]);
+        const pane = () => ui.fixture.componentInstance['activePane']();
+        const table = ui.store.catalogue().findIndex(r => r.furnitureId === 'table');
+        expect(table).toBeGreaterThan(0);
 
         ui.pad.press(LibGamepadButton.DPAD_DOWN);
         ui.fixture.detectChanges();
+        for (let i = 0; i < table; i++) {
+            ui.pad.press(LibGamepadButton.DPAD_DOWN);
+            ui.fixture.detectChanges();
+        }
         ui.pad.press(LibGamepadButton.A);
+        ui.fixture.detectChanges();
         expect(ui.store.heldFurnitureId()).toBe('table');
+        expect(pane()).toBe('cursor');
 
-        // Cancel: the piece goes back, and the editor stays up — there was
-        // no way to put something down again without placing it somewhere.
+        // Cancel: the piece goes back, the player is returned to the palette
+        // ON that piece's row, and the editor stays up — there was no way
+        // to put something down again without placing it somewhere.
         ui.pad.press(LibGamepadButton.B);
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
         expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(pane()).toBe('palette');
         expect(ui.store.open()).toBe(true);
+        expect(ui.fixture.componentInstance['highlight']()).toBe(table);
+        expect(document.activeElement).toBe(ui.rows()[table]);
 
         ui.pad.press(LibGamepadButton.B);
         expect(ui.store.open()).toBe(false);
+    });
+
+    it('steps back to the palette from an empty-handed cursor pane before leaving', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.fixture.componentInstance['activePane'].set('cursor');
+        ui.fixture.detectChanges();
+        ui.press('Escape');
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.open()).toBe(true);
+        ui.press('Escape');
+        expect(ui.store.open()).toBe(false);
+    });
+
+    it('does not move to the room when the take is refused', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        ui.pad.press(LibGamepadButton.DPAD_DOWN);
+        ui.fixture.detectChanges();
+        // Somebody else's session spent the last one: the row is still
+        // drawn, the store refuses, and the refusal is read where the row is.
+        vi.spyOn(ui.store, 'select').mockImplementation(() => undefined);
+        ui.pad.press(LibGamepadButton.A);
+        ui.fixture.detectChanges();
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+    });
+
+    it('cycles the panes on LB/RB like every tabbed dialog, wrapping at the ends', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        const pane = () => ui.fixture.componentInstance['activePane']();
+        const shoulder = (button: number) => {
+            ui.pad.press(button);
+            ui.fixture.detectChanges();
+            return pane();
+        };
+        expect(pane()).toBe('palette');
+        expect(shoulder(LibGamepadButton.RB)).toBe('cursor');
+        expect(shoulder(LibGamepadButton.RB)).toBe('swatches');
+        expect(shoulder(LibGamepadButton.RB)).toBe('palette');
+        expect(shoulder(LibGamepadButton.LB)).toBe('swatches');
+
+        // RB used to be undo. It is not any more, and nothing else answers it.
+        const undo = vi.spyOn(ui.store, 'undo');
+        shoulder(LibGamepadButton.RB);
+        expect(undo).not.toHaveBeenCalled();
+        // The strip's own pair, not a copy of it in the editor.
+        expect(ui.pad.registered.get('pmdTabStripNext')).toEqual([LibGamepadButton.RB]);
+        expect(ui.pad.registered.get('pmdTabStripPrev')).toEqual([LibGamepadButton.LB]);
+    });
+
+    it('cycles the panes on Q/E from the keyboard, and puts focus in the new pane', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        const pane = () => ui.fixture.componentInstance['activePane']();
+        ui.press('ArrowDown'); // focus on the first row
+        ui.press('e');
+        await ui.fixture.whenStable();
+        expect(pane()).toBe('cursor');
+        // Focus followed, so Enter here is the editor's, not a stale row's.
+        expect((document.activeElement as HTMLElement).classList).toContain('cursor-pane');
+        ui.press('q');
+        await ui.fixture.whenStable();
+        expect(pane()).toBe('palette');
+        expect(document.activeElement).toBe(ui.rows()[0]);
+    });
+
+    it('undoes on Backspace and on SELECT', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 2 }]);
+        ui.store.select('table');
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+
+        const undo = vi.spyOn(ui.store, 'undo');
+        ui.press('Backspace');
+        await undo.mock.results[0].value;
+        expect(ui.store.room()!.placed).toHaveLength(0);
+
+        ui.store.setCursor({ x: 2, y: 2 });
+        expect(await ui.store.place()).toBe(true);
+        ui.pad.press(LibGamepadButton.SELECT);
+        await undo.mock.results[1].value;
+        expect(ui.store.room()!.placed).toHaveLength(0);
+    });
+
+    it('walks the rooms on Y (H), which had no pad or key route at all', async () => {
+        const ui = await setup([], { tier: 3 }); // house, back room and yard
+        const rooms = ui.store.rooms();
+        expect(rooms.length).toBeGreaterThan(1);
+        expect(ui.store.activeRoomIndex()).toBe(0);
+
+        ui.pad.press(LibGamepadButton.Y);
+        ui.fixture.detectChanges();
+        expect(ui.store.activeRoomIndex()).toBe(1);
+        // Said out loud, by name: the canvas changing is silent to a reader.
+        expect(ui.store.announcement()).toMatchObject({
+            key: 'story.home.editor.room-shown',
+            itemKey: `story.home.room.${rooms[1].id}`,
+        });
+
+        for (let i = 1; i < rooms.length; i++) ui.press('h');
+        expect(ui.store.activeRoomIndex()).toBe(0); // wraps
+
+        // Only offered when there is somewhere to go.
+        TestBed.inject(InputDeviceService).use('gamepad');
+        ui.fixture.detectChanges();
+        expect(legendOf(ui.fixture.nativeElement)).toContain('Ⓨ story.home.editor.legend.room');
+    });
+
+    it('reads the legend off the player\'s bindings, never a typed glyph', async () => {
+        const ui = await setup([{ itemId: 'table', qty: 1 }]);
+        const input = TestBed.inject(InputDeviceService);
+        input.use('gamepad');
+        ui.fixture.detectChanges();
+        const root = ui.fixture.nativeElement as HTMLElement;
+        expect(legendOf(root)).toContain('SELECT story.home.editor.action.undo');
+        expect(legendOf(root)).toContain('START story.home.editor.action.done');
+
+        ui.bindings.setBinding(INPUT_ACTIONS.HOME_UNDO, { buttons: [LibGamepadButton.LT] });
+        ui.bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { buttons: [LibGamepadButton.RT] });
+        ui.fixture.detectChanges();
+        expect(legendOf(root)).toContain('LT story.home.editor.action.undo');
+        expect(legendOf(root)).toContain('RT story.home.editor.legend.take');
+        expect(legendOf(root).join(' ')).not.toContain('SELECT');
+
+        // Nothing bound on this device: no blank chip.
+        input.use('keyboard');
+        ui.fixture.detectChanges();
+        expect(legendOf(root).some(line => line.endsWith('action.done'))).toBe(false);
     });
 
     /**
@@ -685,10 +871,14 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
         await vi.waitFor(() => expect(ui.store.open()).toBe(true));
         ui.fixture.detectChanges();
 
+        // Inside, the same button walks the rooms (house → yard); it never
+        // closes the editor and never switches its pane.
+        const room = ui.store.activeRoomIndex();
         ui.pad.press(LibGamepadButton.Y);
         ui.fixture.detectChanges();
         expect(ui.store.open()).toBe(true);
-        expect(ui.fixture.componentInstance['activePane']()).toBe('cursor');
+        expect(ui.fixture.componentInstance['activePane']()).toBe('palette');
+        expect(ui.store.activeRoomIndex()).not.toBe(room);
     });
 
     it('honours a remapped KEY rather than the one it shipped with', async () => {
@@ -772,6 +962,7 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
                 { provide: TranslationService, useValue: fakeTranslate },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: vi.fn() } },
                 { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
                 { provide: InputDeviceService, useFactory: () => {
                     const input = new InputDeviceService();
                     input.use('touch');
@@ -1048,11 +1239,12 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
             expect(line.className).not.toContain('sr-only');
         }
         // …and the overlay no longer keeps a SECOND, hidden copy of it. (The
-        // rail has its own sr-only spans for the page counter; those are the
-        // cursor list's, not the editor's, and they say something else.)
+        // rail has its own sr-only spans for the page counter, and the tab
+        // strip one for its shortcut sentence; those are theirs, not the
+        // editor's, and they say something else.)
         expect(
             [...ui.root.querySelectorAll('.sr-only')].filter(
-                el => !el.closest('app-pmd-cursor-rail'),
+                el => !el.closest('app-pmd-cursor-rail, app-pmd-tab-strip'),
             ),
         ).toEqual([]);
     });

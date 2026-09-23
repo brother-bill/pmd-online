@@ -1886,7 +1886,6 @@
                     "decorate": "Decorate"
                 },
                 "hint": {
-                    "controls": "{{move}}で選択 · {{confirm}}で取る・置く · {{rotate}}で回転 · {{pane}}で切替 · {{undo}}で戻す · {{back}}で終了",
                     "touch": "Tap a square to move the cursor, then use the buttons below."
                 },
                 "blocked": {
@@ -1908,7 +1907,19 @@
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
                 "under-cursor": "Under the cursor: {{item}}",
                 "under-cursor-empty": "Under the cursor: bare floor",
-                "in-hand": "in hand"
+                "in-hand": "in hand",
+                "room-shown": "{{item}}を模様替え中。",
+                "legend": {
+                    "label": "操作",
+                    "move": "移動",
+                    "choose": "選択",
+                    "take": "取る",
+                    "apply": "適用",
+                    "room": "次の部屋",
+                    "back": "戻る",
+                    "put-back": "しまう",
+                    "close": "閉じる"
+                }
             },
             "deed": {
                 "benefit1": "小屋：奥の壁を含めて{{w}}×{{h}}マス。",
