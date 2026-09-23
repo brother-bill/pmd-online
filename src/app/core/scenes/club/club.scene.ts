@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { inject } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 
@@ -57,6 +57,7 @@ import {
     spotlightAngleDeg,
     spotlightCone,
     stoolSpots,
+    resolveClubVisit,
     wardrobePresence,
     type FloorTile,
 } from './club-stage';
@@ -455,9 +456,18 @@ export class ClubScene extends BaseScene {
     }
 
     protected override onInit(data?: object): void {
-        const payload = (data ?? {}) as ClubSceneData;
-        if (payload.from) this.returnTo = payload.from;
-        if (payload.chartId) this.chartId = payload.chartId;
+        // Every entry sets both, from its own payload (`resolveClubVisit`):
+        // a "set it when given" field on a reused scene is the previous
+        // visit's answer to where the door leads.
+        const visit = resolveClubVisit(data as ClubSceneData | undefined);
+        if (visit.missingFrom && isDevMode()) {
+            console.warn(
+                `[Club] entered without a 'from' — leaving will go to ${visit.returnTo}. ` +
+                    'Pass { from: this.scene.key } from whatever opened the Stadium.',
+            );
+        }
+        this.returnTo = visit.returnTo;
+        this.chartId = visit.chartId;
     }
 
     protected override onPreload(): void {}
