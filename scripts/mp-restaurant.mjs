@@ -147,12 +147,26 @@ function installTap() {
 
     const bytesOf = data =>
         data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+    // Trystero 0.25 shares one peer connection across rooms and wraps every
+    // action chunk in a ROOM frame (`shared-peer`'s wrapRoomFrame: version 1,
+    // a 2-byte token length, the token); version 2 is a presence frame with
+    // no action inside. The bytes counted are the whole frame — what the
+    // channel carried.
+    const unwrap = bytes => {
+        if (bytes[0] === 1 && bytes.byteLength >= 3) {
+            const header = 3 + ((bytes[1] << 8) | bytes[2]);
+            return bytes.byteLength > header ? bytes.subarray(header) : null;
+        }
+        if (bytes[0] === 2) return null;
+        return bytes;
+    };
     const read = data => {
-        const bytes = bytesOf(data);
+        const raw = bytesOf(data);
+        const bytes = raw && unwrap(raw);
         if (!bytes || bytes.byteLength < HEADER) return null;
         const type = decoder.decode(bytes.subarray(0, TYPE_BYTES)).replace(/\0+$/, '');
         const tag = bytes[34];
-        return { type, bytes, size: bytes.byteLength, single: (tag & 1) === 1 && (tag & 2) === 0 && (tag & 8) === 8 };
+        return { type, bytes, size: raw.byteLength, single: (tag & 1) === 1 && (tag & 2) === 0 && (tag & 8) === 8 };
     };
     const json = msg => {
         try {
@@ -450,6 +464,9 @@ async function sample(c) {
             served: state?.served ?? 0,
             rttMs: state?.rttMs ?? null,
             syncTrouble: state?.syncTrouble ?? false,
+            self: state?.self ?? -1,
+            bot: state?.bot ?? null,
+            parked: (state?.chefs ?? []).map(chef => chef.parked),
             tick: state?.tick ?? 0,
             hash: state?.hash ?? 0,
             desyncs: state?.desyncs ?? 0,
@@ -472,7 +489,7 @@ function line(tag, s, prev, dt) {
             .join(' ');
     return (
         `${tag} d${s.day} t=${String(s.tick).padStart(5)} ${s.phase?.padEnd(10)} hash=${String(s.hash).padStart(10)} served=${s.served} ` +
-        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
+        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} bot=${s.bot ? `${s.bot.attached ? 'on' : 'off'}/${s.bot.pressed}` : '-'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
         `out/s: ${rate(s.out, prev?.out) || '—'}`
     );
 }

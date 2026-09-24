@@ -558,10 +558,16 @@ export class RestaurantLobbyDialogComponent {
         if (!this.lobby.atTable()) this.lobby.resetDraft(this.data.blueprintId, this.data.palette);
 
         // The table started: every seated chef's dialog closes on the same
-        // payload, read off the same `started` event.
+        // payload, read off the same `started` event. Closed from a microtask:
+        // closing destroys this view, and doing that from inside its own
+        // effect, mid change detection, left Angular walking a destroyed
+        // view ("view[EFFECTS] is not iterable" on every chef at Start).
+        let closing = false;
         effect(() => {
             const start = this.lobby.start();
-            if (start) this.dialogRef.close(start);
+            if (!start || closing) return;
+            closing = true;
+            queueMicrotask(() => this.dialogRef.close(start));
         });
 
         // Walking away from the table is standing up from it — unless it has
