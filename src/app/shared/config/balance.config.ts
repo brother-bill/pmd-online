@@ -1704,6 +1704,14 @@ export const BALANCE = {
      * hub scene collapse into a real `Gate` and this can be deleted.
      */
     fishingEnabled: true,
+    /**
+     * Master switch for the pond dialog's Lakeside 3D tab (doc 44, F3D-1).
+     * Off hides the tab everywhere; on still needs the device to pass the
+     * capability gate (`features/fishing-3d/lakeside-capability.ts`). The
+     * 2D pond is the default either way. The view's own tunables live in
+     * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
+     */
+    fish3dEnabled: true,
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,

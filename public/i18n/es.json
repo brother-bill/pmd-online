@@ -2253,7 +2253,8 @@
                 "tab": {
                     "fish": "Fish",
                     "log": "Log",
-                    "rods": "Rods & Prizes"
+                    "rods": "Rods & Prizes",
+                    "lake": "Lago 3D"
                 },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "currentRod": "Rod",
@@ -2324,7 +2325,25 @@
                 "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
-                "prizesHelp": "Bought with pond tickets — one per catch you land."
+                "prizesHelp": "Bought with pond tickets — one per catch you land.",
+                "lake": {
+                    "loading": "Preparando el lago…",
+                    "loadFailed": "No se pudo cargar la vista del lago. El estanque 2D sigue funcionando.",
+                    "interrupted": "La vista del lago se interrumpió.",
+                    "back2d": "Volver al estanque 2D",
+                    "scene": {
+                        "day": "Un embarcadero de madera que se adentra en un lago de día, con árboles en la orilla cercana y colinas en la bruma.",
+                        "twilight": "Un embarcadero de madera que se adentra en un lago al atardecer, con el cielo entre el día y la noche.",
+                        "night": "Un embarcadero de madera que se adentra en un lago de noche, bajo la luna y las estrellas."
+                    },
+                    "time": {
+                        "label": "Hora del día",
+                        "clock": "Reloj",
+                        "day": "Día",
+                        "night": "Noche",
+                        "hint": "Reloj sigue la hora de este dispositivo. Día y Noche fijan el cielo. Solo cambia la vista, nunca lo que pica."
+                    }
+                }
             }
         },
         "quickchat": {
