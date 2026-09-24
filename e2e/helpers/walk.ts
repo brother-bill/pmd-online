@@ -569,6 +569,18 @@ export async function walkRoute(page: Page, legs: readonly Leg[]): Promise<Point
  * down across the transition; what it must NOT do is stay down for 60s while
  * nothing happens. Bounded, and it reports the clock and the last position on
  * the way out.
+ *
+ * One key walks one line, so the exit has to lie on that line from ANYWHERE
+ * the leg before could have stopped: `walkTo` calls a leg arrived within
+ * `ARRIVED_PX`, or within one measured step when that is more
+ * (`INPUT_STEP_PX`, ~32px on a loaded box). The café's first spec
+ * (5106df59) aimed a leg at the Diner's aisle, one 16px row, and then held
+ * ArrowRight at its door. It failed 1 run in 2: the leg "arrived" at
+ * (216,104), 32px above the aisle's (216,136), and the walker slid
+ * along row 6 into the east wall at (360,104) for the full timeout. That walk
+ * was removed in 811a0ada. So aim this at a road or a gap wider than that
+ * band, or square up against walls first (`leanInto`). Never a one-tile
+ * doorway reached by `walkTo` alone.
  */
 export async function walkIntoExit(
     page: Page,
