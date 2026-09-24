@@ -1,0 +1,139 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The lazy-load boundary (doc 44 §8), held by a spec rather than by care.
+ *
+ * 1. **The chunk's size.** The Lakeside view is bundled the way the app
+ *    build does it (esbuild, minified, tree-shaken, ES2022) with everything
+ *    the MAIN chunk already carries marked external — Angular, the app's
+ *    services and configs — so what is measured is exactly what opening the
+ *    tab downloads: three.js plus this folder. The doc measured the spike's
+ *    chunk at 145,785 B gzip; the shell has to stay under 150 KB.
+ * 2. **Nothing else imports three.** A stray `import * as THREE` in a shared
+ *    file would put the renderer in the main chunk for every player; the
+ *    `@defer` in the pond dialog is the only door, so this folder is the
+ *    only place allowed to hold the key.
+ *
+ * esbuild is borrowed from `@angular/build`, the builder these specs run
+ * under, so the measurement uses the same bundler version the build does.
+ * The bundler's measure of gzip is level 9, as the doc's was.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
+const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
+const ENTRY = join(FEATURE_DIR, 'lakeside-view.component.ts');
+
+/** Doc 44 §9.1 measured 145,785 B gzip for three + the spike. */
+const MAX_GZIP_BYTES = 150 * 1024;
+/** Doc 44 §8.5: warn at 700 KB raw. */
+const MAX_RAW_BYTES = 700 * 1024;
+
+/**
+ * Bundle in a plain Node child: esbuild refuses to load under jsdom (its
+ * TextEncoder invariant fails across realms), and a child is also the
+ * honest environment for a build step. It prints `{ raw, gzip }` in bytes.
+ */
+const BUNDLE_SCRIPT = String.raw`
+const { createRequire } = require('node:module');
+const { join, sep } = require('node:path');
+const { gzipSync } = require('node:zlib');
+const { APP_ROOT, FEATURE_DIR, ENTRY } = process.env;
+const fromApp = createRequire(join(APP_ROOT, 'package.json'));
+const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
+esbuild.build({
+    entryPoints: [ENTRY],
+    bundle: true,
+    write: false,
+    minify: true,
+    treeShaking: true,
+    format: 'esm',
+    target: 'es2022',
+    platform: 'browser',
+    logLevel: 'silent',
+    tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
+    plugins: [{
+        name: 'main-chunk-is-external',
+        setup(build) {
+            build.onResolve({ filter: /.*/ }, args => {
+                if (args.kind === 'entry-point') return undefined;
+                if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
+                if (!args.path.startsWith('.')) return { path: args.path, external: true };
+                if (join(args.resolveDir, args.path).startsWith(FEATURE_DIR + sep)) return undefined;
+                return { path: args.path, external: true };
+            });
+        },
+    }],
+}).then(result => {
+    const bytes = result.outputFiles[0].contents;
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }));
+}, error => {
+    process.stderr.write(String(error));
+    process.exit(1);
+});
+`;
+
+/**
+ * Only this folder and three are the chunk's own; everything else resolves
+ * to the main chunk and is marked external, so it is not counted.
+ */
+function measureLakesideChunk(): { raw: number; gzip: number } {
+    const out = execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
+        env: { ...process.env, APP_ROOT, FEATURE_DIR, ENTRY },
+        encoding: 'utf-8',
+        timeout: 60_000,
+    });
+    return JSON.parse(out) as { raw: number; gzip: number };
+}
+
+function sourceFiles(dir: string): string[] {
+    return readdirSync(dir).flatMap(name => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return sourceFiles(path);
+        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+    });
+}
+
+describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
+    it('three.js plus the lakeside view stays under the measured 150 KB gzip', () => {
+        const { raw, gzip } = measureLakesideChunk();
+        // Sanity: three really is in there, so a broken plugin cannot pass
+        // by measuring an empty file.
+        expect(raw).toBeGreaterThan(200 * 1024);
+        expect(raw).toBeLessThan(MAX_RAW_BYTES);
+        expect(gzip).toBeLessThan(MAX_GZIP_BYTES);
+    }, 60_000);
+
+    it('only features/fishing-3d (and the parked spike) import three', () => {
+        const appDir = join(APP_ROOT, 'src');
+        const spikeDir = join(APP_ROOT, 'src/app/features/fishing-3d-spike');
+        const importsThree = /from\s+['"]three(?:\/[^'"]*)?['"]|import\(\s*['"]three/;
+        const offenders = sourceFiles(appDir)
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(spikeDir + sep))
+            .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
+            .map(path => relative(APP_ROOT, path));
+        expect(offenders).toEqual([]);
+    });
+
+    it('the view is imported by the pond dialog alone, which keeps it inside @defer', () => {
+        const appDir = join(APP_ROOT, 'src');
+        const importers = sourceFiles(appDir)
+            .filter(path => dirname(path) !== FEATURE_DIR)
+            .filter(path => /fishing-3d\/lakeside-(view\.component|scene|shaders)['"]/.test(readFileSync(path, 'utf-8')))
+            .map(path => relative(APP_ROOT, path));
+        expect(importers).toEqual([
+            join('src', 'app', 'shared', 'components', 'dialog', 'pond-dialog', 'pond-dialog.component.ts'),
+        ]);
+        const pond = readFileSync(join(APP_ROOT, importers[0]), 'utf-8');
+        // Used in the template only inside the defer block: a second use
+        // outside it would make the compiler import it eagerly.
+        const uses = pond.match(/<app-lakeside-view\b/g) ?? [];
+        expect(uses.length).toBe(1);
+        expect(pond.indexOf('@defer')).toBeGreaterThan(-1);
+        expect(pond.indexOf('@defer')).toBeLessThan(pond.indexOf('<app-lakeside-view'));
+    });
+});
