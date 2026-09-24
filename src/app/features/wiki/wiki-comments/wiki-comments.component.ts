@@ -683,7 +683,9 @@ export class WikiCommentsComponent {
         const left = Math.max(0, comment.replyCount - 1);
         if (next) {
             this.roots.update(current =>
-                current.map(item => (item.id === comment.id ? { ...next, replyCount: left } : item)),
+                current.map(item =>
+                    item.id === comment.id ? { ...next, replyCount: left } : item,
+                ),
             );
             this.patchThread(threadId, { items: rest, open: thread.open && left > 0 });
         } else if (comment.replyCount > 0) {
