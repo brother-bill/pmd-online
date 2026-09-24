@@ -27,8 +27,9 @@ import type { KitchenRunSetup } from '../../../shared/lib/kitchen/kitchen-machin
 import { kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '../../../shared/lib/kitchen/kitchen-parse';
 import { KitchenAutopilot } from '../../../shared/lib/kitchen/kitchen-autopilot';
+import { botWonCheckpoint } from '../../../shared/lib/kitchen/kitchen-bot';
 import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
-import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
+import type { CheckpointMeta, RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
 import { cafeLevel, unlockedDishes } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdRestaurantRecord, RestaurantPayout } from '../../../shared/lib/economy/restaurant-records';
 import { cafeStyle } from '../../../shared/lib/economy/restaurant-rewards';
@@ -192,6 +193,9 @@ function rosterKey(state: KitchenState): string {
 const WALK_IN_ASK_MS = 3000;
 /** How long a spectator waits for the host's snapshot before giving up on the run. */
 const WATCH_SNAPSHOT_MS = 8000;
+
+/** Fresh seeds `debugPlantRun` tries for a won day 1 — the bot wins the probe's card on every one tried. */
+const PLANT_SEEDS = 8;
 
 /**
  * `kitchenHash` per applied state: the test API is polled every animation
@@ -1381,14 +1385,7 @@ export class RestaurantScene extends DistrictScene {
     /** A run reached planning: keep its checkpoint on this player's save (§13.4). */
     private async savePlanningCheckpoint(kitchen: KitchenLink): Promise<void> {
         // A spectator has not cooked in this run: it is not theirs to continue.
-        const checkpoint = kitchen.self < 0 ? null : checkpointOf(kitchen.state, {
-            savedAt: Date.now(),
-            palette: {
-                tileset: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.tileset ?? '',
-                variant: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.variant ?? '',
-            },
-            names: { [this.session.selfId]: this.storyText('story.restaurant.hud.you') },
-        });
+        const checkpoint = kitchen.self < 0 ? null : checkpointOf(kitchen.state, this.checkpointMeta());
         if (checkpoint) {
             this.savedCheckpoint = checkpoint;
             if (this.restartFrom) this.restartFrom = { setup: { ...this.restartFrom.setup, resume: checkpoint }, open: true };
@@ -1401,6 +1398,16 @@ export class RestaurantScene extends DistrictScene {
             this.endService();
             this.walkOut();
         }
+    }
+
+    /** What a checkpoint saved from this room knows that the machine does not: when, the palette, our name. */
+    private checkpointMeta(): CheckpointMeta {
+        const swatch = atlasSwatch(this.palette.wallpaper ?? this.palette.floor);
+        return {
+            savedAt: Date.now(),
+            palette: { tileset: swatch?.tileset ?? '', variant: swatch?.variant ?? '' },
+            names: { [this.session.selfId]: this.storyText('story.restaurant.hud.you') },
+        };
     }
 
     // ─── the day card and the solo pause (§12, §13.2) ───
@@ -1765,6 +1772,36 @@ export class RestaurantScene extends DistrictScene {
         this.detachAutopilot = undefined;
         if (on && this.kitchen) this.attachAutopilot();
         return true;
+    }
+
+    /**
+     * `__pmdTestApi.restaurantPlantRun()`: day 1 of the last run on screen
+     * (its card, its chefs, its café's dishes and playlist) cooked again by
+     * the crew bot in the pure machine on a fresh seed until one is WON, and
+     * that run's day-2 checkpoint kept on this save — the Continue tab's row
+     * (`botWonCheckpoint`). The run lost here keeps its own id and its payout;
+     * the planted one is a different run. Null without a run to copy, or when
+     * no seed tried is won.
+     */
+    async debugPlantRun(): Promise<{ runId: string; day: number } | null> {
+        const state = (this.kitchen ?? this.lastKitchen)?.state;
+        const run = state?.run;
+        if (!state || !run) return null;
+        const setup: KitchenSetup = {
+            seed: run.seed,
+            blueprintId: state.blueprintId,
+            menu: [...state.menu],
+            chefs: state.chefs.map(chef => ({ peer: chef.peer, species: chef.species })),
+            assists: { ...state.assists },
+            species: [...run.species],
+            run: { remix: run.remix, dishes: [...run.dishes], playlist: [...(state.radio?.playlist ?? [])] },
+        };
+        if (state.special) setup.special = state.special;
+        const seeds = Array.from({ length: PLANT_SEEDS }, (_, i) => (run.seed + 1 + i) | 0);
+        const checkpoint = botWonCheckpoint(setup, this.checkpointMeta(), seeds);
+        if (!checkpoint) return null;
+        await this.records.saveCheckpoint(checkpoint);
+        return { runId: checkpoint.runId, day: checkpoint.day };
     }
 
     private attachAutopilot(): void {

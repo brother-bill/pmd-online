@@ -43,6 +43,10 @@ class FakeCollection {
         };
     }
 
+    count() {
+        return { exec: async () => this.rows.size };
+    }
+
     async insert(row: Record<string, unknown>) {
         this.rows.set(String(row[this.primaryKey]), { ...row });
         return row;

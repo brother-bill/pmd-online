@@ -320,6 +320,19 @@ export class KitchenSession {
         return this.outbox.entries.filter(entry => entry.payload.kind !== 'mv').length;
     }
 
+    /**
+     * The heading our newest unacked `mv` carries — what the host has yet to
+     * apply — or null when every `mv` is acked. Superseding rewrites every
+     * older unacked `mv` to the newest, so the newest speaks for them all.
+     */
+    get pendingMove(): KitchenDir | null {
+        for (let i = this.outbox.entries.length - 1; i >= 0; i--) {
+            const payload = this.outbox.entries[i].payload;
+            if (payload.kind === 'mv') return payload.d;
+        }
+        return null;
+    }
+
     /** The last applied authoritative state (null until a late joiner's snapshot lands). */
     current(): KitchenState | null {
         return this.state;
