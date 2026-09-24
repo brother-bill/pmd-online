@@ -1,0 +1,161 @@
+/**
+ * Every number the Lakeside 3D view (doc 44) renders by — the spike's
+ * `spike-tuning.ts`, promoted, plus the palettes and the clock the spike kept
+ * inline.
+ *
+ * Deliberately free of three.js: the pond dialog and the settings read this
+ * file, and neither may pull the renderer into the main chunk. Colours are
+ * plain display-space RGB triples (0..1); the scene turns them into
+ * `THREE.Color`s inside the lazy chunk.
+ *
+ * GAMEPLAY knobs (the timing bar's reps, sweep and window, the wrangle) are
+ * `balance.config.ts`'s, and move there with F3D-4. The `timing` block below
+ * is the spike's starting point, kept only so F3D-4 has one place to read it.
+ */
+
+/** Display-space RGB, 0..1 per channel. */
+export type Rgb = readonly [number, number, number];
+
+/** One lighting state of the lake. Day and night today; dawn/dusk are F3D-6. */
+export interface LakePalette {
+    readonly zenith: Rgb;
+    readonly horizon: Rgb;
+    /** Towards the sun or moon, world space; normalised by the scene. */
+    readonly lightDir: readonly [number, number, number];
+    readonly lightColor: Rgb;
+    /** Disc radius as `1 - cos(angle)`, the sky shader's unit. */
+    readonly discSize: number;
+    readonly deep: Rgb;
+    readonly shallow: Rgb;
+    readonly foam: Rgb;
+    readonly hemiSky: Rgb;
+    readonly hemiGround: Rgb;
+    /** Multiples of PI: three's Lambert divides irradiance by PI. */
+    readonly hemiIntensity: number;
+    readonly sunIntensity: number;
+    /** Multiplies the leader billboard (F3D-2). */
+    readonly spriteTint: Rgb;
+    readonly fogNear: number;
+    readonly fogFar: number;
+    readonly specular: number;
+}
+
+const DAY: LakePalette = {
+    zenith: [0.24, 0.5, 0.9],
+    horizon: [0.78, 0.88, 0.97],
+    // Low, 9 degrees up and 10 left of straight out over the lake, so the
+    // default camera has the sun and its glitter path in frame (doc 44 §7).
+    lightDir: [-0.17, 0.16, -0.97],
+    lightColor: [1, 0.95, 0.85],
+    discSize: 0.0008,
+    deep: [0.04, 0.2, 0.33],
+    shallow: [0.14, 0.46, 0.5],
+    foam: [0.95, 0.97, 1],
+    hemiSky: [0.8, 0.88, 1],
+    hemiGround: [0.45, 0.4, 0.3],
+    hemiIntensity: 0.5,
+    sunIntensity: 0.75,
+    spriteTint: [1, 1, 1],
+    fogNear: 60,
+    fogFar: 190,
+    specular: 1.4,
+};
+
+const NIGHT: LakePalette = {
+    zenith: [0.01, 0.02, 0.07],
+    horizon: [0.07, 0.1, 0.22],
+    lightDir: [-0.42, 0.17, -0.89],
+    lightColor: [0.75, 0.82, 1],
+    discSize: 0.0018,
+    deep: [0.01, 0.03, 0.07],
+    shallow: [0.03, 0.09, 0.13],
+    foam: [0.45, 0.52, 0.65],
+    hemiSky: [0.35, 0.42, 0.7],
+    hemiGround: [0.1, 0.1, 0.14],
+    hemiIntensity: 0.22,
+    sunIntensity: 0.3,
+    spriteTint: [0.58, 0.64, 0.86],
+    fogNear: 40,
+    fogFar: 170,
+    specular: 0.9,
+};
+
+export const FISHING_3D = {
+    /** One sprite texel in world units: 24 texels to a tile, as in the 2D game. */
+    worldPerTexel: 1 / 24,
+    cameraFovDeg: 45,
+    cameraNear: 0.1,
+    cameraFar: 1000,
+    /** Drawing-buffer pixel ratio cap; phones report 3, and 3 costs 2.25x of 2. */
+    maxPixelRatio: 2,
+    /**
+     * The spike's camera, which the owner called great (2026-09-24) — kept
+     * as it was. Input (drag, sticks, pinch) is F3D-3's; the shell only
+     * places the camera at the start pose.
+     */
+    orbit: {
+        /** Radians. 0 = directly behind the leader, looking over their shoulder. */
+        startAzimuth: 0.35,
+        /** Radians from straight down. */
+        startPolar: 1.3,
+        startDistance: 9,
+        minDistance: 4,
+        maxDistance: 18,
+        minPolar: 0.35,
+        maxPolar: 1.45,
+        /** Pivot height above the leader's feet: orbiting the CHARACTER. */
+        pivotRise: 0.7,
+        /** World units the camera aims past the pivot, and how far above. */
+        lookAhead: 2.5,
+        lookRise: 0.6,
+        /** The lens never dips below this, so it stays above the swell. */
+        minCameraY: 0.4,
+        dragRadPerPx: 0.006,
+        stickRadPerSec: 2.2,
+        keyRadPerSec: 1.6,
+        zoomPerWheelPx: 0.01,
+        zoomPerSec: 8,
+        /** Exponential smoothing rate (1/s). Reduced motion snaps instead. */
+        damping: 12,
+    },
+    /** Where the leader stands: the end of the jetty, facing the water (-z). */
+    leaderAnchor: [0, 0.45, -2.9] as readonly [number, number, number],
+    /** Day <-> night cross-fade. Reduced motion cuts instead (doc 44 §3.1). */
+    dayNightBlendMs: 1200,
+    /**
+     * The device-clock day (D3): dusk 18:00-20:00, night 20:00-06:00, dawn
+     * 06:00-08:00. Dusk and dawn ramp the day/night blend linearly across
+     * their two hours until F3D-6 gives them palettes of their own.
+     */
+    clock: { duskStartHour: 18, nightStartHour: 20, dawnStartHour: 6, dayStartHour: 8 },
+    /** How often the clock is re-read while the lake is open. */
+    clockCheckMs: 60_000,
+    water: {
+        waveAmp: 1,
+        /** Reduced motion keeps calm swells: frozen water reads as a bug (§3.1). */
+        reducedMotionWaveAmp: 0.35,
+        rippleStrength: 1,
+        shininess: 180,
+        specular: 1.4,
+        /** Plane size and segments (doc 44 §6); the ladder's step 3 is 96. */
+        size: 300,
+        segments: 150,
+    },
+    palettes: { day: DAY, night: NIGHT },
+    /** Seed for the tree and hill scatter, so every screenshot has the same bank. */
+    sceneryScatterSeed: 44,
+    treeCount: 70,
+    hillCount: 14,
+    /** Spike starting point for F3D-4 — gameplay, moves to balance.config.ts. */
+    timing: {
+        reps: 3,
+        sweepMs: 1100,
+        zoneFraction: 0.18,
+        windowScales: [1, 1.5, 2] as readonly number[],
+        resultHoldMs: 1400,
+    },
+} as const;
+
+/** The player's answer to "what time is it at the lake?" (D3). */
+export type LakeTimeMode = 'clock' | 'day' | 'night';
+export const LAKE_TIME_MODES: readonly LakeTimeMode[] = ['clock', 'day', 'night'];
