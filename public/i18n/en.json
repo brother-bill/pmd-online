@@ -4741,6 +4741,62 @@
                 "cloth_berry": "Berry-print cloth",
                 "sign_painted": "Painted sign",
                 "sign_chalk": "Chalkboard sign"
+            },
+            "title": {
+                "name": "Spinda's Café",
+                "tagline": "Ten days. One kitchen. Keep the customers happy.",
+                "menu": "Café menu",
+                "continue": "Continue — Day {{day}}",
+                "newRun": "New run",
+                "firstShift": "Help Spinda out",
+                "together": "Cook together",
+                "records": "Records",
+                "settings": "Settings",
+                "lookAround": "Look around",
+                "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!"
+            },
+            "daycard": {
+                "hint": "Press any key or tap to start.",
+                "go": "Let's cook!",
+                "request": "Off-menu today: {{dish}}.",
+                "badge": "Today's rule: {{title}}",
+                "powerOut": "Power cut!",
+                "rushSoon": "A crowd is gathering…",
+                "rush": "Rush!"
+            },
+            "pause": {
+                "title": "Paused",
+                "hint": "The kitchen waits while you're away.",
+                "resume": "Resume",
+                "settings": "Settings",
+                "restart": "Restart the day",
+                "saveLeave": "Save & leave",
+                "leave": "Leave",
+                "no": "Not now",
+                "restartTitle": "Restart the day?",
+                "restartBody": "Day {{day}} starts again from the top — the same customers, in the same order.",
+                "restartYes": "Restart",
+                "leaveTitle": "Leave the café?",
+                "leaveSavedBody": "Your run is saved at the start of day {{day}}. Continue it from the title card next time.",
+                "leaveUnsavedBody": "Nothing has been saved yet, so leaving now ends this run.",
+                "leaveYes": "Leave"
+            },
+            "records": {
+                "station": "Records board",
+                "title": "Café records",
+                "level": "Café level {{level}} — {{stars}} stars earned.",
+                "next": "{{stars}} more stars to the next level.",
+                "bestRunHeading": "Best run",
+                "bestRun": "{{days}} of {{of}} days, {{takings}} takings.",
+                "noRun": "No run yet — start one from the title card.",
+                "runsCompleted": "Runs completed: {{runs}}",
+                "bestDayHeading": "Best day on each layout",
+                "stars": "{{stars}} of 3 stars",
+                "takings": "{{takings}} takings",
+                "notYet": "Not cooked here yet",
+                "trophies": "Milestones",
+                "noTrophies": "No milestones yet.",
+                "close": "Close"
             }
         }
     },
