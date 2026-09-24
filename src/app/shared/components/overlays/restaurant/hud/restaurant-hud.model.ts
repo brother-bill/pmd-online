@@ -19,7 +19,7 @@ import { lostLimit } from '../../../../lib/kitchen/kitchen-run';
 /** What the scene hands the HUD each applied tick. */
 export interface RestaurantHudFeed {
     state: KitchenState;
-    /** The local chef's index in the roster. */
+    /** The local chef's index in the roster, -1 for a spectator. */
     self: number;
     /** `KitchenGrid.tables` — station index → table number (index + 1). */
     tables: readonly number[];
@@ -29,6 +29,12 @@ export interface RestaurantHudFeed {
     host: number;
     /** Spinda's tutorial shift: the rail explains itself a little more. */
     tutorial?: boolean;
+    /**
+     * This client is only watching (doc 45 §3.6): a spectator — walked in
+     * mid-service, or reloaded — or its chef parked after dropping out past
+     * the grace. Either way it cooks again when the doors next open.
+     */
+    watching?: 'spectator' | 'parked';
     /** A party's link to the host (doc 45 §3.4) — the sync chip. Absent solo. */
     sync?: HudSyncFeed;
 }
@@ -236,6 +242,18 @@ export function hudChefs(feed: RestaurantHudFeed): HudChefChip[] {
         parked: chef.parked,
         held: chef.held >= 0 ? heldText(feed.state, chef.held) : null,
     }));
+}
+
+/**
+ * The watching banner (§3.6): what this client is doing instead of cooking,
+ * and when that ends — in a run, the next planning's *Open the doors*; in
+ * the run's last day or a one-day service, never, so it says only what is.
+ */
+export function hudWatching(feed: RestaurantHudFeed): HudText | null {
+    if (!feed.watching) return null;
+    const run = feed.state.run;
+    const later = run?.status === 'on' && run.day < BALANCE.restaurant.run.days;
+    return { key: `story.restaurant.hud.watching.${feed.watching}${later ? 'Next' : ''}` };
 }
 
 /**
