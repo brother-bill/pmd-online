@@ -123,6 +123,59 @@
                 "name": "忠義の三匹",
                 "blurb": "かつては彼女のために。今は自らのために。"
             }
+        },
+        "dialog_label": "ダンジョンを選ぶ",
+        "info": {
+            "band": "{{band}}ランク",
+            "rules_heading": "ルール",
+            "party_heading": "きみのチーム",
+            "party_online": "いっしょに入る",
+            "party_online_note": "オンライン探検ではなかまはお留守番です。",
+            "party_none": "チームがいません — まず診断を終えよう！",
+            "your_leader": "きみのリーダー",
+            "slot_leader": "リーダー",
+            "slot_ally": "なかま",
+            "slot_you": "きみ",
+            "slot_online": "オンライン",
+            "member_level": "Lv {{level}}",
+            "bag_heading": "バッグ",
+            "bag_summary": "{{used}}/{{cap}}枠使用 ・ 道具{{items}}個",
+            "cancel": "キャンセル",
+            "enter": "入る！",
+            "under_level": "きみのチームはLv {{team}}です。このダンジョンの推奨はLv {{recommended}}以上です。",
+            "under_level_raid": "きみのチームはLv {{team}}です。このレイドの推奨はLv {{recommended}}以上です。",
+            "label": {
+                "recommended": "推奨",
+                "enemies": "敵",
+                "floors": "フロア",
+                "boss": "ボス",
+                "boss_type": "ボスのタイプ",
+                "weak_to": "弱点",
+                "entry_level": "きみのレベル"
+            },
+            "value": {
+                "recommended": "Lv {{level}}以上",
+                "enemies": "Lv {{min}}〜{{max}}",
+                "floors": "{{floors}} + ボスフロア",
+                "floors_endless": "終わりなし",
+                "boss": "{{species}} ・ Lv {{level}}",
+                "boss_swarm": "{{species}} ×{{count}} ・ Lv {{level}}",
+                "boss_hidden": "??? ・ Lv {{level}}（初クリアで判明）",
+                "boss_shiny": "色違いの{{species}} ・ Lv {{level}}",
+                "pit_level": "全員Lv {{level}}で入る",
+                "pit_boss": "{{interval}}フロアごとに色違いの伝説"
+            },
+            "pit_rule": {
+                "copies": "チームはLv {{level}}のコピーとして入る — 中で上がったレベルは持ち帰れない。",
+                "segments": "{{floors}}フロアごとに、次のダンジョンの地形とポケモンに変わる。",
+                "items": "道具は本物：バッグはふつうの探検と同じように出入りする。"
+            },
+            "raid_rule": {
+                "claim": "勝てば、今週まだ受け取っていない仲間ひとりが{{boss}}を連れて帰れる。",
+                "claimed": "今週の{{boss}}は受取済み — それでもチームを手伝いに入れる。",
+                "hp": "ボスのHPはフロアにいる仲間の数だけ増える。",
+                "enrage": "HPが{{percent}}%を切るとボスは怒り、攻撃が強くなる。"
+            }
         }
     },
     "world_map": {

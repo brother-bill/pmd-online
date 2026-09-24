@@ -125,6 +125,59 @@
                 "name": "The Loyal Three",
                 "blurb": "They answered for her once. Now they answer for themselves."
             }
+        },
+        "dialog_label": "Choose a dungeon",
+        "info": {
+            "band": "{{band}} band",
+            "rules_heading": "Rules",
+            "party_heading": "Your party",
+            "party_online": "Entering together",
+            "party_online_note": "Partners stay home during online expeditions.",
+            "party_none": "No party — complete the quiz first!",
+            "your_leader": "Your leader",
+            "slot_leader": "Leader",
+            "slot_ally": "Ally",
+            "slot_you": "You",
+            "slot_online": "Online",
+            "member_level": "Lv {{level}}",
+            "bag_heading": "Bag",
+            "bag_summary": "{{used}}/{{cap}} slots used · {{items}} items carried",
+            "cancel": "Cancel",
+            "enter": "Enter!",
+            "under_level": "Your team is Lv {{team}}; this dungeon is recommended for Lv {{recommended}}+.",
+            "under_level_raid": "Your team is Lv {{team}}; this raid is recommended for Lv {{recommended}}+.",
+            "label": {
+                "recommended": "Recommended",
+                "enemies": "Enemies",
+                "floors": "Floors",
+                "boss": "Boss",
+                "boss_type": "Boss type",
+                "weak_to": "Weak to",
+                "entry_level": "Your level"
+            },
+            "value": {
+                "recommended": "Lv {{level}}+",
+                "enemies": "Lv {{min}}–{{max}}",
+                "floors": "{{floors}} + boss floor",
+                "floors_endless": "Endless",
+                "boss": "{{species}} · Lv {{level}}",
+                "boss_swarm": "{{species}} ×{{count}} · Lv {{level}}",
+                "boss_hidden": "??? · Lv {{level}} (revealed on your first clear)",
+                "boss_shiny": "Shiny {{species}} · Lv {{level}}",
+                "pit_level": "Everyone enters at Lv {{level}}",
+                "pit_boss": "A shiny legendary every {{interval}} floors"
+            },
+            "pit_rule": {
+                "copies": "Your team goes in as Lv {{level}} copies — levels gained inside do not come back out.",
+                "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
+                "items": "Items are real: your bag goes in and comes out like any other run."
+            },
+            "raid_rule": {
+                "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
+                "claimed": "You already claimed this week's {{boss}} — you can still go in to help your team.",
+                "hp": "The boss's HP grows with every teammate on the floor.",
+                "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
+            }
         }
     },
     "world_map": {
