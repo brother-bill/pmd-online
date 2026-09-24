@@ -60,8 +60,18 @@ function isFile(url) {
     }
 }
 
+/** App source imports JSON bare (`import DINER from './diner.json'`) — the bundler needs no attribute. */
+const JSON_SPECIFIER = /\.json$/;
+
 registerHooks({
     resolve(specifier, context, nextResolve) {
+        // Node refuses a JSON module without `with { type: 'json' }`; the app
+        // never writes one, so a relative `.json` is given the attribute the
+        // bundler implies. Nothing else about its resolution changes.
+        if (RELATIVE.test(specifier) && JSON_SPECIFIER.test(specifier) && !context.importAttributes?.type) {
+            const importAttributes = { ...context.importAttributes, type: 'json' };
+            return { ...nextResolve(specifier, { ...context, importAttributes }), importAttributes };
+        }
         // Only extensionless relative specifiers with a parent to resolve
         // against are candidates; everything else goes straight through so
         // this hook cannot change how a package is resolved.
@@ -76,7 +86,11 @@ registerHooks({
         try {
             return nextResolve(specifier, context);
         } catch (error) {
-            if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+            // A DIRECTORY with a sibling `.ts` of the same name
+            // (`config/restaurant/blueprints/` beside `blueprints.ts`) is
+            // what the bundler means by `./blueprints`; node refuses the
+            // directory rather than missing it, so it gets the same retry.
+            if (error?.code !== 'ERR_MODULE_NOT_FOUND' && error?.code !== 'ERR_UNSUPPORTED_DIR_IMPORT') throw error;
 
             for (const suffix of ['.ts', '/index.ts']) {
                 const candidate = new URL(specifier + suffix, context.parentURL);
