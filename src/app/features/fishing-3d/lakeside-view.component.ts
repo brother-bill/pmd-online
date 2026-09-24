@@ -888,8 +888,8 @@ export class LakesideViewComponent {
         this.setWrangling(phase === 'wrangle');
         if (phase !== 'timing') this.lastStops = 0;
         const key = LAKE_PHASE_SCENE_KEYS[phase];
-        const caught = this.fishing.lastCatch();
-        this.phaseLine.set(key ? this.t(key, { catch: caught?.label ?? '' }) : null);
+        const params = phase === 'landed' ? { catch: this.fishing.lastCatch()?.label ?? '' } : undefined;
+        this.phaseLine.set(key ? this.t(key, params) : null);
         switch (phase) {
             case 'bite':
                 this.playSfx('menuConfirm', UI_SFX_VOLUME.textConfirm);

@@ -422,8 +422,10 @@ describe('fishing machine 3D (doc 44 §2)', () => {
             expect(window('uncommon')).toBe(312);
             expect(window('rare')).toBe(264);
             expect(window('veryRare')).toBe(220);
-            expect(window('legendary')).toBe(180);
-            expect(window('legendary', 2)).toBe(360);
+            // F3D-5's parity run moved legendary from 1000 ms × 0.18 (180 ms)
+            // to veryRare's pass: its five stops are what make it harder.
+            expect(window('legendary')).toBe(220);
+            expect(window('legendary', 2)).toBe(440);
         });
     });
 

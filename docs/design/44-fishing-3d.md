@@ -257,11 +257,17 @@ real time window depend on where the zone sits (`spike-logic.ts`
 | uncommon | 2 | 1300 ms | 0.24 | 312 ms |
 | rare | 3 | 1200 ms | 0.22 | 264 ms |
 | veryRare | 4 | 1100 ms | 0.20 | 220 ms |
-| legendary | 5 | 1000 ms | 0.18 | 180 ms |
+| legendary | 5 | 1100 ms | 0.20 | 220 ms |
 
 The window is `sweep × zone`: the marker crosses the zone once per pass
 (`timingWindowMs`, spec'd). The spike's stub uses 1100 ms and 0.18, which is
 198 ms, between rare and veryRare.
+
+**F3D-5 retuned the legendary row** (it was 1000 ms × 0.18 = 180 ms). The
+parity spec (`features/fishing-3d/reel-parity.spec.ts`, below) put the
+typical simulated player's legendary land rate 7 points under the 2D reel's
+with it; at veryRare's pass the gap is about 2.5, and the five stops alone
+are what make a legendary the hardest fish.
 
 **Decision for the owner (D5), the miss rule.** The options:
 
@@ -330,8 +336,8 @@ fish3dWrangleGainPerSec: 0.35,
 fish3dWrangleTensionPerSec: 0.8,
 fish3dWrangleSlackPerSec: 0.1,
 fish3dTimingReps: { junk: 1, common: 1, uncommon: 2, rare: 3, veryRare: 4, legendary: 5 },
-fish3dTimingSweepMs: { junk: 1_500, common: 1_400, uncommon: 1_300, rare: 1_200, veryRare: 1_100, legendary: 1_000 },
-fish3dTimingZoneFraction: { junk: 0.3, common: 0.26, uncommon: 0.24, rare: 0.22, veryRare: 0.2, legendary: 0.18 },
+fish3dTimingSweepMs: { junk: 1_500, common: 1_400, uncommon: 1_300, rare: 1_200, veryRare: 1_100, legendary: 1_100 },
+fish3dTimingZoneFraction: { junk: 0.3, common: 0.26, uncommon: 0.24, rare: 0.22, veryRare: 0.2, legendary: 0.2 },
 fish3dTimingMaxMisses: 2,             // D5 (b)
 fish3dTimingWindowScales: [1, 1.5, 2],
 fish3dLeapMs: 800,
