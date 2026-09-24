@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FISHING_3D as F, type LakePalette, type Rgb } from '../../shared/config/fishing-3d.config';
+import { FISHING_3D as F, type LakePalette, type LakeQuality, type Rgb } from '../../shared/config/fishing-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { FISHING_ANIMATIONS, FISHING_CATCH_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import type { FishingUiPhase } from '../../core/services/fishing/fishing.service';
@@ -153,6 +153,13 @@ function mulberry32(seed: number): () => number {
     };
 }
 
+/** The lake's surface: a flat square of `segments` quads a side, lying in xz. */
+function waterGeometry(segments: number): THREE.PlaneGeometry {
+    const geo = new THREE.PlaneGeometry(F.water.size, F.water.size, segments, segments);
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+}
+
 /** Height of the land at (x, z): the beach slope, then rolling inland. */
 function landHeight(x: number, z: number): number {
     const s = z - shoreZ(x);
@@ -172,6 +179,10 @@ export class LakesideScene {
     private readonly sun = new THREE.DirectionalLight();
     private readonly skyUniforms;
     private readonly waterUniforms;
+    private readonly water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    private quality: LakeQuality = 'full';
+    /** The last `resize()`, re-applied when the quality step changes the ratio cap. */
+    private lastSize: [number, number, number] | null = null;
 
     private readonly day = livePalette(F.palettes.day);
     private readonly nightPalette = livePalette(F.palettes.night);
@@ -286,10 +297,8 @@ export class LakesideScene {
             uFogNear: { value: 60 },
             uFogFar: { value: 190 },
         };
-        const waterGeo = new THREE.PlaneGeometry(w.size, w.size, w.segments, w.segments);
-        waterGeo.rotateX(-Math.PI / 2);
         const water = new THREE.Mesh(
-            waterGeo,
+            waterGeometry(w.segments),
             new THREE.ShaderMaterial({
                 uniforms: this.waterUniforms,
                 vertexShader: WATER_VERTEX,
@@ -297,6 +306,7 @@ export class LakesideScene {
             }),
         );
         water.position.set(0, 0, -140);
+        this.water = water;
         this.scene.add(water);
 
         // ── land, lit (Lambert: the cheapest lit material three has) ──
@@ -319,7 +329,9 @@ export class LakesideScene {
      */
     resize(deviceWidth: number, deviceHeight: number, devicePixelRatio: number): void {
         if (this.disposed || deviceWidth <= 0 || deviceHeight <= 0) return;
-        const cap = Math.min(1, F.maxPixelRatio / Math.max(devicePixelRatio, 1));
+        this.lastSize = [deviceWidth, deviceHeight, devicePixelRatio];
+        const maxRatio = this.quality === 'light' ? F.light.maxPixelRatio : F.maxPixelRatio;
+        const cap = Math.min(1, maxRatio / Math.max(devicePixelRatio, 1));
         this.renderer.setPixelRatio(1);
         this.renderer.setSize(
             Math.max(1, Math.round(deviceWidth * cap)),
@@ -442,6 +454,23 @@ export class LakesideScene {
         this.tackle.setReducedMotion(on);
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
+    }
+
+    /**
+     * D9's quality step (F3D-7). Light draws the water on a coarser plane
+     * with its ripple layers and sky lookup compiled out, into a drawing
+     * buffer at half the ratio cap; Full is the lake as designed. The
+     * shader recompiles once, on the change.
+     */
+    setQuality(quality: LakeQuality): void {
+        if (this.disposed || quality === this.quality) return;
+        this.quality = quality;
+        const light = quality === 'light';
+        this.water.geometry.dispose();
+        this.water.geometry = waterGeometry(light ? F.light.waterSegments : F.water.segments);
+        this.water.material.defines = light ? { LAKE_LIGHT: '' } : {};
+        this.water.material.needsUpdate = true;
+        if (this.lastSize) this.resize(...this.lastSize);
     }
 
     /** Start drawing (three's rAF loop). */

@@ -2355,6 +2355,14 @@
                         "night": "Noche",
                         "hint": "Reloj sigue la hora de este dispositivo. Día y Noche fijan el cielo. Solo cambia la vista, nunca lo que pica."
                     },
+                    "quality": {
+                        "label": "Detalle",
+                        "auto": "Auto",
+                        "full": "Completo",
+                        "light": "Ligero",
+                        "hint": "Ligero dibuja el agua de forma más sencilla, para una imagen más fluida en dispositivos lentos. Solo cambia la vista, nunca lo que pica.",
+                        "autoPicked": "Auto usa {{mode}} en este dispositivo."
+                    },
                     "recentre": "Centrar",
                     "controls": {
                         "keyboard": "Espacio o Intro lanza, tira y detiene el marcador. Mientras un pez lucha, las flechas o A y D tiran de la caña, y S tira hacia atrás. Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",

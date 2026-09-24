@@ -3240,6 +3240,14 @@
                         "night": "Night",
                         "hint": "Clock follows this device. Day and Night pin the sky. It changes the view only, never what bites."
                     },
+                    "quality": {
+                        "label": "Detail",
+                        "auto": "Auto",
+                        "full": "Full",
+                        "light": "Light",
+                        "hint": "Light draws the water more simply, for a smoother picture on slower devices. It changes the view only, never what bites.",
+                        "autoPicked": "Auto is using {{mode}} on this device."
+                    },
                     "recentre": "Recentre",
                     "controls": {
                         "keyboard": "Space or Enter casts, strikes and stops the marker. While a fish fights, the arrows or A and D pull the rod, and S pulls it back. Camera, with the lake selected: arrows or WASD turn it, Q and E zoom out and in, R puts it back. Or drag with the mouse and scroll to zoom.",
