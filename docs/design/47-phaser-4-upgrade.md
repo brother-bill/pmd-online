@@ -644,3 +644,49 @@ after P4-6 has soaked, so a rollback never has to undo a feature.
 - It did not boot v4 in a browser, run Playwright, or measure frame time
   (§4.5).
 - It does not re-open doc 44's decisions.
+
+
+## §13 Owner decision (2026-09-24) and what the web adds
+
+**Decision:** wait until pmd-online settles (the 3D fishing epic F3D-5…7 and
+the playtest follow-ups land), then upgrade **sooner rather than later** — the
+owner wants the performance benefits, not only the maintenance argument. The
+order stays P4-0 → P4-1 → P4-2 → the upgrade tickets, and none of it runs
+beside the fishing work.
+
+**Performance, from Phaser's own material** (no numbers for a game like ours;
+measure with P4-1's reference scenes):
+- The v3 pipelines are replaced by render nodes that own WebGL state; drawing
+  uses GL element drawing with index buffers; the shader no longer performs
+  vertex rounding, so batches break less often; shaders request only the
+  texture units they need (a mobile win). Filters: "16x or more" on a game
+  bottlenecked by filters on mobile. Sources: phaser.io/news/2026/04
+  (Phaser 4 renderer), phaser.io/news/2026/05 (3 vs 4).
+- New `SpriteGPULayer` (one draw call for massive counts) and
+  `TilemapGPULayer` (fixed cost per screen pixel regardless of zoom). The
+  dungeon floor and the DTEF café walls are candidates AFTER the move, not
+  part of it.
+- PCT atlas format, 90–95 % smaller than JSON atlases: relevant to the
+  SpriteCollab manifests later, not now.
+
+**Migration-guide items that touch our patched seams** (MIGRATION-GUIDE.md,
+v4.0.0):
+- §16 Round Pixels: `roundPixels` now defaults to **false** and "only operates
+  when objects are axis-aligned and unscaled"; per-object
+  `GameObject#vertexRoundMode` (`off` / `safe` / `safeAuto` default / `full` /
+  `fullAuto`). **R22's crisp text and name labels depend on camera-level
+  rounding and integer texel scale — P4-2's spike must test `full` /
+  `fullAuto` on the text sprites, and the device-pixel canvas patch must be
+  rewritten against `Camera#matrix` (now includes scroll;
+  `matrixExternal` / `matrixCombined` removed).**
+- §1 Pipelines → render nodes: every v3 pipeline hook we cast into is gone;
+  "do not make direct WebGL gl calls".
+- §3/§4: BitmapMask → `filters.internal.addMask()`; the title logo mask and
+  `setTintFill` → `setTint().setTintMode(Phaser.TintModes.FILL)`.
+- Not covered by the guide: ESM / global `Phaser` (P4-0 stands), Text
+  resolution, Scale manager and DPR, tweens/timers/random — the local
+  measurement branch (§4.2) is the evidence for those.
+
+**Docs for agents:** there is no Phaser API MCP usable here. The "Phaser Game
+Agent MCP" (`npx @phaserjs/game-agent`) is a paid cloud game builder
+(credits), and the Phaser Editor MCP needs Phaser Editor. `https://docs.phaser.io/llms.txt` (HTTP 404) and `llms-full.txt` (HTTP 404) — not served; use the API docs at `https://docs.phaser.io/api-documentation/api-documentation` and the migration guide.
