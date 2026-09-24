@@ -6,6 +6,7 @@ import type { FishingUiPhase } from '../../core/services/fishing/fishing.service
 import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
+import { type LakeBench, summariseBench } from './lake-bench';
 import { stepNightBlend } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
 import { LakesideTackle } from './lakeside-tackle';
@@ -200,6 +201,8 @@ export class LakesideScene {
     private readonly startedAt = performance.now();
     private last = this.startedAt;
     private disposed = false;
+    /** Frame intervals (ms) while a `bench()` is open; null otherwise. */
+    private benchFrames: number[] | null = null;
     private readonly onLost: (e: Event) => void;
 
     constructor(canvas: HTMLCanvasElement, options: LakesideSceneOptions) {
@@ -453,6 +456,33 @@ export class LakesideScene {
     }
 
     /**
+     * Frame statistics over the next `ms` (doc 44 §9.2): the rate, the
+     * interval spread, the buffer and the draw cost. Instrumentation only —
+     * reached through `__pmdTestApi.lakeside` behind the debug-hooks gate.
+     * Null when the lake closes first.
+     */
+    bench(ms: number): Promise<LakeBench | null> {
+        if (this.disposed) return Promise.resolve(null);
+        const frames: number[] = [];
+        this.benchFrames = frames;
+        const from = performance.now();
+        return new Promise(resolve =>
+            setTimeout(() => {
+                if (this.benchFrames === frames) this.benchFrames = null;
+                if (this.disposed) {
+                    resolve(null);
+                    return;
+                }
+                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                const { calls, triangles } = this.renderer.info.render;
+                resolve(
+                    summariseBench(frames, performance.now() - from, { width: buffer.x, height: buffer.y }, calls, triangles),
+                );
+            }, ms),
+        );
+    }
+
+    /**
      * Free the GPU side: every geometry and material, the renderer, and the
      * context itself (`forceContextLoss`) — iOS Safari caps live contexts
      * and reclaims abandoned ones late (doc 44 §8.3). Idempotent.
@@ -490,6 +520,7 @@ export class LakesideScene {
 
     private frame(): void {
         const now = performance.now();
+        this.benchFrames?.push(now - this.last);
         const dtMs = Math.min(now - this.last, 100);
         this.last = now;
         const dt = dtMs / 1000;

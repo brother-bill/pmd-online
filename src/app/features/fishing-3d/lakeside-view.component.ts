@@ -773,11 +773,13 @@ export class LakesideViewComponent {
         });
 
         let unbindInput = (): void => undefined;
+        let uninstallProbe = (): void => undefined;
 
         let observer: ResizeObserver | null = null;
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
             unbindInput = this.bindInput(canvas);
+            uninstallProbe = this.installProbe();
             try {
                 this.scene = new LakesideScene(canvas, {
                     night: this.nightTarget(),
@@ -809,6 +811,7 @@ export class LakesideViewComponent {
             if (this.fishing.reel() === '3d' && this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
             unbindInput();
+            uninstallProbe();
             observer?.disconnect();
             this.scene?.dispose();
             this.scene = null;
@@ -1141,6 +1144,26 @@ export class LakesideViewComponent {
             win.removeEventListener('keydown', keydown, true);
             win.removeEventListener('keyup', keyup, true);
             win.removeEventListener('blur', release);
+        };
+    }
+
+    /**
+     * `__pmdTestApi.lakeside` while the lake is up (F3D-7): the frame bench
+     * (doc 44 §9.2) and what a reader would hear. Rides the test API's own
+     * gate — dev builds, the e2e build's `debugHooks`, `?debug` — by only
+     * attaching where that API already exists; a shipped build has none.
+     */
+    private installProbe(): () => void {
+        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
+        if (!api) return () => undefined;
+        const probe = {
+            bench: (ms = 5_000) => this.scene?.bench(ms) ?? Promise.resolve(null),
+            phase: () => this.phase(),
+            description: () => this.description(),
+        };
+        api['lakeside'] = probe;
+        return () => {
+            if (api['lakeside'] === probe) delete api['lakeside'];
         };
     }
 
