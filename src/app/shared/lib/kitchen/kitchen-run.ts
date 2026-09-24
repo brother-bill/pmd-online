@@ -163,7 +163,16 @@ export function lostLimit(chefs: number): number {
  * room's size, not the team's failing.
  */
 export function isDayLost(stars: number, lost: number, chefs: number, relaxed = false): boolean {
-    return stars === 0 || (!relaxed && lost >= lostLimit(chefs));
+    return stars === 0 || lostLimitReached(lost, chefs, relaxed);
+}
+
+/**
+ * The half of the rule a service can trip mid-day (R19): the lost-customer
+ * limit. Stars are only counted at the close, so 0★ waits for the clock; the
+ * limit does not — the machine closes the day on the tick it is reached.
+ */
+export function lostLimitReached(lost: number, chefs: number, relaxed = false): boolean {
+    return !relaxed && lost >= lostLimit(chefs);
 }
 
 /**

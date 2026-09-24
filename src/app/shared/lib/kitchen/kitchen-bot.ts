@@ -99,17 +99,21 @@ const COMMAND_TIMEOUT = 1200;
  * to clear it (`debris`) rather than stand there for a minute.
  */
 const LAGGED_COMMAND_TIMEOUT = 400;
-/** Arrival tolerance around a cell centre, units — under half a tick of travel. */
-const CENTRE_SLACK = 25;
 const U = BALANCE.restaurant.cellUnits;
 const STRAIGHT = BALANCE.restaurant.chefSpeedStraight;
+/**
+ * Arrival tolerance around a cell centre, units — half a tick of travel, so
+ * the window (2 × slack + 1) is wider than one step and a walker always lands
+ * in it rather than stepping back and forth over it.
+ */
+const CENTRE_SLACK = Math.floor(STRAIGHT / 2);
 /**
  * A lagged leg is a whole number of ticks, so it ends within half a tick's
  * travel of where it aimed: that is the arrival tolerance there (just over
  * `CENTRE_SLACK`, which a leg could miss by half a unit and walk back and
  * forth over forever).
  */
-const LEG_SLACK = Math.ceil(STRAIGHT / 2);
+const LEG_SLACK = CENTRE_SLACK + 1;
 /** A lagged press waits this long for its effect before it is pressed again (2 s: any sane round trip). */
 const ACK_TICKS = 40;
 /** A lagged walk never seen to land within this many ticks of its stop was lost on the wire. */
