@@ -104,7 +104,7 @@ const BOBBER_DEPTH = 12;
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (fishing.active()) {
+        @if (fishing.pondActive()) {
             <div class="fishing" role="group" [attr.aria-label]="t('story.fishing.ui.title')">
                 <!-- The vignette is decorative: every word in it (species,
                      size, shiny, rarity, outcome) is also pushed to the log's
@@ -1182,7 +1182,7 @@ export class FishingOverlayComponent {
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
-                if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
+                if (!this.fishing.pondActive() || this.dialogService.hasOpenDialogs()) return;
                 if (event.action === INPUT_ACTIONS.FISHING_STRIKE) {
                     // While the result panel holds the claim, Ⓐ is the
                     // dialog bridge's "activate the focused button" — the
@@ -1196,8 +1196,9 @@ export class FishingOverlayComponent {
             });
         this.claimResultInput();
         // Phase-edge feedback: SFX on bite/land/lose, pad rumble on the bite.
+        // A Lakeside 3D cast plays its own (features/fishing-3d).
         effect(() => {
-            const phase = this.fishing.phase();
+            const phase = this.fishing.pondActive() ? this.fishing.phase() : 'idle';
             if (phase === this.lastPhase) return;
             this.lastPhase = phase;
             if (phase === 'bite') {
@@ -1302,7 +1303,7 @@ export class FishingOverlayComponent {
 
     @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
-        if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
+        if (!this.fishing.pondActive() || this.dialogService.hasOpenDialogs()) return;
         if (event.repeat) return;
         const action = this.bindings.actionFor(event, FISHING_ACTIONS);
         if (action === INPUT_ACTIONS.FISHING_STRIKE) {
@@ -1318,7 +1319,7 @@ export class FishingOverlayComponent {
 
     @HostListener('document:keyup', ['$event'])
     onKeyup(event: KeyboardEvent): void {
-        if (!this.fishing.active() || this.dialogService.hasOpenDialogs()) return;
+        if (!this.fishing.pondActive() || this.dialogService.hasOpenDialogs()) return;
         if (this.bindings.actionFor(event, FISHING_ACTIONS) !== INPUT_ACTIONS.FISHING_STRIKE) return;
         if (this.activatesFocusedButton(event)) return;
         event.preventDefault();

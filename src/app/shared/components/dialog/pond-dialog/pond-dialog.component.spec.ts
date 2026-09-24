@@ -9,6 +9,8 @@ import { PondDialogComponent } from './pond-dialog.component';
 import {
     FishingService,
     type FishingHeldItem,
+    type FishingReel,
+    type FishingUiPhase,
 } from '../../../../core/services/fishing/fishing.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { BALANCE } from '../../../config/balance.config';
@@ -66,6 +68,8 @@ let held: FishingHeldItem[] = [];
 const fishingStub = {
     patientFishing: signal(false),
     simpleReel: signal(false),
+    phase: signal<FishingUiPhase>('idle'),
+    reel: signal<FishingReel>('2d'),
     loadSettings: async () => undefined,
     contestSpeciesToday: () => null,
     gateContext: async () => ({
@@ -121,6 +125,8 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         held = [];
+        fishingStub.reel.set('2d');
+        fishingStub.phase.set('idle');
     });
 
     it('names what Whiscash is holding for you, and says nothing when he holds nothing', async () => {
@@ -275,6 +281,23 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
             const panel = el.querySelector<HTMLElement>('.tab-panel')!;
             expect(panel.getAttribute('role')).toBe('tabpanel');
             expect(panel.classList.contains('lake')).toBe(true);
+        });
+
+        /** Doc 44 §1.1 (F3D-5): no switching views mid-cast — the reels test different skills. */
+        it('holds the lake tab while its line is out, says why, and lets go once the cast is over', async () => {
+            const { fixture, el, openTab } = await render({ lakeAvailable: true });
+            openTab(lookup('story.fishing.ui.tab.lake'));
+            fishingStub.reel.set('3d');
+            fishingStub.phase.set('wrangle');
+            openTab(lookup('story.fishing.ui.tab.fish'));
+            fixture.detectChanges();
+            expect(lakeTab(el)!.getAttribute('aria-selected')).toBe('true');
+            expect(el.querySelector('.notice')?.textContent).toContain(lookup('story.fishing.ui.lake.lineOut'));
+
+            fishingStub.phase.set('landed');
+            openTab(lookup('story.fishing.ui.tab.fish'));
+            fixture.detectChanges();
+            expect(lakeTab(el)!.getAttribute('aria-selected')).toBe('false');
         });
     });
 });

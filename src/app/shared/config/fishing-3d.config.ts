@@ -9,8 +9,8 @@
  * `THREE.Color`s inside the lazy chunk.
  *
  * GAMEPLAY knobs (the timing bar's reps, sweep and window, the wrangle) are
- * `balance.config.ts`'s, and move there with F3D-4. The `timing` block below
- * is the spike's starting point, kept only so F3D-4 has one place to read it.
+ * `balance.config.ts`'s (`fish3d*`); the `reel` block here is only how the
+ * reel LOOKS on the lake.
  */
 
 /** Display-space RGB, 0..1 per channel. */
@@ -154,13 +154,53 @@ export const FISHING_3D = {
     sceneryScatterSeed: 44,
     treeCount: 70,
     hillCount: 14,
-    /** Spike starting point for F3D-4 — gameplay, moves to balance.config.ts. */
-    timing: {
-        reps: 3,
-        sweepMs: 1100,
-        zoneFraction: 0.18,
-        windowScales: [1, 1.5, 2] as readonly number[],
-        resultHoldMs: 1400,
+    /**
+     * The reel's PRESENTATION on the lake (F3D-5, doc 44 §2.1, §2.5): where
+     * the bobber sits, how the tackle moves, how the fish swims. None of it
+     * changes an outcome — the reel's rules are `balance.config.ts`'s
+     * `fish3d*` knobs and `FishingMachine3d`'s.
+     */
+    reel: {
+        /** Where the bobber floats, world XZ: about seven tiles out, a touch right. */
+        bobberRest: [0.9, -9.8] as readonly [number, number],
+        /** The cast: the bobber's flight from the rod tip, and the throw's hold. */
+        castMs: 700,
+        castArcHeight: 2.2,
+        /** The bite yanks the bobber this far under. */
+        biteDepth: 0.28,
+        /** Fake nibbles while waiting: a dip this deep, once per period (cosmetic, unseeded). */
+        nibbleDepth: 0.06,
+        nibblePeriodMs: 2_600,
+        /** The rod, from the hand: out over the water and up, world units. */
+        rodVector: [0.2, 1.05, -0.75] as readonly [number, number, number],
+        /** How far the rod tip leans with the pull in the wrangle (world units at full pull). */
+        rodLean: 0.45,
+        /** Line sag at rest and on a slack line (world units at mid-span). */
+        lineSag: 0.35,
+        slackSag: 1.1,
+        /** The fish's swim speed in the wrangle, and the box it stays in around the bobber. */
+        fishSpeed: 1.6,
+        fishRangeX: 3.2,
+        fishRangeAway: 3,
+        /** The fish's shadow just under the surface: radius, and how far under. */
+        fishRadius: 0.42,
+        fishDepth: 0.08,
+        /** Escape: the wake heads out and fades over this long. */
+        escapeFadeMs: 1_200,
+        /** Splash rings: final radius and life. */
+        ringRadius: 0.9,
+        ringMs: 750,
+        /** The leap's apex over the straight line from the water to the jetty. */
+        leapArcHeight: 2.6,
+        /** Where the catch lands: beside the leader, on the deck. */
+        catchLanding: [0.55, 0.45, -2.3] as readonly [number, number, number],
+        /** The "!" over the leader on the bite: how high over the feet, and for how long. */
+        emoteRise: 1.45,
+        emoteMs: 900,
+        /** An item catch's icon, world units across. */
+        itemSize: 0.45,
+        /** A stick or key pull counts past this share of full travel. */
+        pullThreshold: 0.35,
     },
 } as const;
 
