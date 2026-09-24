@@ -52,8 +52,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` and **says why in its header** (grep `COLD BOOT` — eight do:
-    the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone,
-    `dungeon-run`, `quiz`). Every one of those is a page load back on the bill.
+    the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone
+    and its three DPRs, `dungeon-run`, `quiz`). Every one of those is a page
+    load back on the bill.
+  - **A real DPR needs its own BROWSER, not just a context.** In
+    chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
+    Playwright's `deviceScaleFactor` (the same call) change
+    `devicePixelRatio` only; the canvas's `device-pixel-content-box` stays at
+    CSS px. Only a launch with `--force-device-scale-factor` moves it
+    (`ui-scale-probe`'s R22 cases, measured 2026-09-24). A DPR spec asserts
+    device box = viewport x DPR, or it is measuring DPR 1.
   - `enterDungeon()` is `HubWorldScene.launchRun` without the gate dialog —
     the SOS refusal, the parked expedition and the rescue seed all still
     happen. Seeds go through its `seed` option (`pinNextRunSeed`), never
