@@ -14,6 +14,8 @@ import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
 import type { FishingSnapshot3d } from '../../shared/lib/fishing/fishing-machine-3d';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { LakeQualitySettingService } from './lake-quality-setting.service';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakesideViewComponent } from './lakeside-view.component';
 
@@ -142,6 +144,29 @@ describe('LakesideViewComponent (doc 44 F3D-1)', () => {
         expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
         expect(TestBed.inject(LakeTimeSettingService).mode()).toBe('night');
         expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('story.fishing.ui.lake.scene.night');
+    });
+
+    it('the detail setting (D9) is a named group too: Auto until picked, and Auto says what it chose', () => {
+        const { fixture, el } = render();
+        const group = [...el.querySelectorAll('[role="group"]')].find(
+            g => g.getAttribute('aria-label') === 'story.fishing.ui.lake.quality.label',
+        )!;
+        expect(group.getAttribute('aria-describedby')).toBe('lake-quality-hint');
+        const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
+        expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+        const hint = () => el.querySelector('#lake-quality-hint')!.textContent!.trim();
+        expect(hint()).toBe('story.fishing.ui.lake.quality.hint');
+
+        TestBed.inject(LakeQualitySettingService).recordAuto('light');
+        fixture.detectChanges();
+        expect(hint()).toContain('story.fishing.ui.lake.quality.autoPicked');
+        expect(hint()).toContain('story.fishing.ui.lake.quality.light');
+
+        buttons[1].click();
+        fixture.detectChanges();
+        expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+        expect(TestBed.inject(LakeQualitySettingService).mode()).toBe('full');
+        expect(hint()).toBe('story.fishing.ui.lake.quality.hint');
     });
 });
 
@@ -370,6 +395,26 @@ describe('LakesideViewComponent — the reel (doc 44 F3D-5)', () => {
         const pips = [...el.querySelectorAll('.pip')].map(p => p.getAttribute('data-pip'));
         expect(pips).toEqual(['hit', 'owed', 'owed', 'miss']);
         expect(el.querySelector('.timing')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('a timing hit pulses the bar once, and never under reduced motion (§3.1, §3.2)', () => {
+        // The pulse is armed on the next frame: hold the frames, run them once.
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => frames.push(cb));
+        for (const reduce of [false, true]) {
+            const { fixture, el } = render();
+            TestBed.inject(UiSettingsService).setReduceMotion(reduce);
+            fishing.reel.set('3d');
+            fishing.phase.set('timing');
+            fishing.snapshot3d.set(snap());
+            fixture.detectChanges();
+            fishing.snapshot3d.set(snap({ stopsLeft: 2, lastStop: 'hit' }));
+            fixture.detectChanges();
+            frames.splice(0).forEach(cb => cb(0));
+            fixture.detectChanges();
+            expect(el.querySelector('.timing')!.classList.contains('flash'), `reduce=${reduce}`).toBe(!reduce);
+            TestBed.resetTestingModule();
+        }
     });
 
     it('announces through the session log — only lines the service added — and the bite assertively (§3.4)', () => {
