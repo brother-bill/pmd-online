@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test';
 import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
 import { computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
-import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
+import {
+    assetsReachable,
+    enterDungeon,
+    openApp,
+    playFromMenu,
+    waitForChatLayer,
+} from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 
 /**
@@ -27,6 +33,13 @@ import { expect, test } from '../helpers/fixtures';
  *   cap would part the canvas from the HUD. A resize is a real thing a player
  *   does, so measuring after `setViewportSize` is not a compromise — the
  *   fixture puts the viewport back for the next test.
+ * - **World text at four DPRs** (R22), on the shared page: a chat bubble and
+ *   the square's labels, measured off the quad Phaser hands the GPU against
+ *   the canvas's device-pixel box (`__pmdTestApi.worldTextPixelGrid()`).
+ *   DPR is a context option in Playwright, so it is switched with CDP's
+ *   `Emulation.setDeviceMetricsOverride` instead of four cold boots — which
+ *   is also the live path a player takes dragging the window to another
+ *   monitor.
  * - **Portrait phone, 390x844**: COLD BOOT (opts out of the shared page in
  *   `helpers/fixtures.ts`). `isMobile`/`hasTouch` are CONTEXT options, and
  *   the touch media queries they switch on are what shape the portrait
@@ -272,6 +285,127 @@ test.describe('desktop, 2560x1440', () => {
     });
 });
 
+/** One world label's R22 numbers (`world-text-probe.ts`). */
+interface TextGrid {
+    text: string;
+    resolution: number;
+    resting: boolean;
+    texelToDeviceX: number;
+    texelToDeviceY: number;
+    offsetX: number;
+    offsetY: number;
+}
+interface GridReport {
+    dpr: number;
+    device: { width: number; height: number };
+    backing: { width: number; height: number };
+    renderScale: { x: number; y: number };
+    texts: TextGrid[];
+}
+
+/**
+ * Probe until the backing store has caught up with the device box (the
+ * ResizeObserver lands a frame after a DPR change), then hand back the frame.
+ */
+async function settledGrid(page: Page, dpr: number): Promise<GridReport> {
+    let report: GridReport | null = null;
+    await expect
+        .poll(
+            async () => {
+                report = (await page.evaluate(() =>
+                    (window as any).__pmdTestApi.worldTextPixelGrid(),
+                )) as GridReport | null;
+                if (!report) return 'no scene';
+                if (report.dpr !== dpr) return `dpr still ${report.dpr}`;
+                return report.backing.width === report.device.width &&
+                    report.backing.height === report.device.height
+                    ? 'settled'
+                    : `backing ${report.backing.width}x${report.backing.height}, device ${report.device.width}x${report.device.height}`;
+            },
+            { message: 'the backing store never followed the device box', timeout: 10_000 },
+        )
+        .toBe('settled');
+    return report!;
+}
+
+/**
+ * Crisp is exactly 1 device px per texel and 0 offset — float32 slack only —
+ * for every label at rest (a pop-in or a caller's pulse resamples on purpose).
+ */
+function expectCrisp(report: GridReport, where: string): void {
+    for (const t of report.texts.filter(text => text.resting)) {
+        const at = `${where} "${t.text.slice(0, 24)}"`;
+        expect(t.texelToDeviceX, `${at} texel→device x`).toBeCloseTo(1, 4);
+        expect(t.texelToDeviceY, `${at} texel→device y`).toBeCloseTo(1, 4);
+        expect(t.offsetX, `${at} sub-pixel x`).toBeLessThan(1e-3);
+        expect(t.offsetY, `${at} sub-pixel y`).toBeLessThan(1e-3);
+    }
+}
+
+test.describe('world text at every DPR (R22)', () => {
+    const VIEWPORT = { width: 1280, height: 720 };
+    const LINE = 'R22 probe';
+
+    test('a chat bubble and the square labels draw one texel per device pixel, on one', async ({
+        game,
+    }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        await waitForChatLayer(page);
+        const cdp = await page.context().newCDPSession(page);
+        try {
+            for (const dpr of [1, 1.25, 1.5, 2]) {
+                await cdp.send('Emulation.setDeviceMetricsOverride', {
+                    ...VIEWPORT,
+                    deviceScaleFactor: dpr,
+                    mobile: false,
+                });
+                await settledGrid(page, dpr);
+                await page.evaluate(line => (window as any).__pmdTestApi.sendChat(line), LINE);
+                // The pop-in has to finish: its 0.6→1 scale is a resample by
+                // design, and the rule is stated for the resting bubble.
+                await expect
+                    .poll(
+                        () =>
+                            page.evaluate(
+                                () =>
+                                    ((window as any).__pmdTestApi.chatBubbles() as {
+                                        metrics: { scale: number } | null;
+                                    }[])[0]?.metrics?.scale ?? 0,
+                            ),
+                        { message: `dpr ${dpr}: no resting bubble`, timeout: 5_000 },
+                    )
+                    .toBe(1);
+                const report = await settledGrid(page, dpr);
+                // Printed for the PR table: these are the measured numbers.
+                console.log(
+                    `[R22] dpr ${dpr} device ${report.device.width}x${report.device.height} ` +
+                        `backing ${report.backing.width}x${report.backing.height} ` +
+                        report.texts
+                            .map(
+                                t =>
+                                    `"${t.text.slice(0, 16)}" ${t.texelToDeviceX.toFixed(4)}/${t.texelToDeviceY.toFixed(4)} ` +
+                                    `off ${t.offsetX.toFixed(3)}/${t.offsetY.toFixed(3)}`,
+                            )
+                            .join('; '),
+                );
+                expect(
+                    report.texts.some(t => t.text === LINE && t.resting),
+                    `dpr ${dpr}: the bubble was not drawn at rest`,
+                ).toBe(true);
+                expect(
+                    report.texts.filter(t => t.resting).length,
+                    `dpr ${dpr}: no square label drew beside the bubble`,
+                ).toBeGreaterThan(1);
+                expectCrisp(report, `dpr ${dpr}`);
+            }
+        } finally {
+            await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+            await cdp.detach().catch(() => undefined);
+        }
+    });
+});
+
 test.describe('portrait phone, 390x844', () => {
     const VIEWPORT = { width: 390, height: 844 };
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
@@ -398,5 +532,12 @@ test.describe('portrait phone, 390x844', () => {
             // and the rail may scroll below the fold by design.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
+
+        // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
+        // nearest-neighbour DOWNscale of every glyph. The backing store is the
+        // strip's device box now, and whatever world text the floor draws
+        // reaches it 1:1.
+        const phoneGrid = await settledGrid(page, await page.evaluate(() => window.devicePixelRatio));
+        expectCrisp(phoneGrid, 'portrait phone');
     });
 });

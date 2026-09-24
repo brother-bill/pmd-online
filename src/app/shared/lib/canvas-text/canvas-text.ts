@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import { RENDER_SCALE_CHANGED, UNIT_RENDER_SCALE, renderScaleOf } from './device-pixel-canvas';
+import type { RenderScale } from './device-pixel-canvas';
 
 /**
  * World-space labels rendered on the Phaser canvas were noticeably blurrier
@@ -34,8 +36,14 @@ export const RASTER_GRID_PX = 16;
 export interface WorldTextRaster {
     /** Phaser `Text.resolution` — texels per authored 16px-grid pixel. */
     resolution: number;
-    /** `setScale()` for the 16px raster. */
+    /** `setScale()` x for the 16px raster. */
     scale: number;
+    /**
+     * `setScale()` y. Equal to `scale` unless the canvas's device box is not
+     * exactly the game's aspect — it is snapped to whole device pixels on
+     * each axis, so the two render scales can differ by one pixel's worth.
+     */
+    scaleY: number;
     /** The world-px size actually used (snapped — see below). */
     sizeWorldPx: number;
 }
@@ -43,30 +51,17 @@ export interface WorldTextRaster {
 /**
  * Resolve the one number that decides whether world text is crisp or smeared:
  * how densely to rasterise a 16px-grid label so its texels land 1:1 on the
- * pixels of the game's backing store.
+ * pixels of the SCREEN.
  *
- * **There is no `devicePixelRatio` term here, and that is the fix.** The game
- * canvas is a FIXED backing store — `scale: { width: 1920, height: 1080,
- * mode: FIT }` in `phaser-game.component.ts`, and Phaser's ScaleManager never
- * reads `devicePixelRatio` (grep it: the string does not appear in
- * `scale/ScaleManager.js`). CSS stretches that 1920×1080 canvas to whatever
- * the monitor is. So the camera zoom is the *entire* world-px → canvas-px
- * conversion, and multiplying by dpr the way this file's callers used to
- * (`Math.round(zoom * scale * dpr)`) asks for a raster DENSER than the canvas
- * can hold. `pixelArt: true` pins every Text raster to NEAREST filtering, so
- * that surplus is not downsampled, it is *dropped* — whole texel rows thrown
- * away on the blit, which is the "a little blurry" the owner reported on
- * 2026-09-15. The remaining canvas→screen stretch is the browser's, and
- * nothing inside Phaser can sharpen it.
- *
- * So: `resolution = zoom × (size / 16)`, and it must come out an INTEGER —
- * `Text.updateText()` does `canvas.width = w * resolution` and the DOM
- * truncates that to a whole number while `frame.setSize()` keeps the
- * fractional one, so a fractional resolution leaves the quad sampling past
+ * One world px covers `zoom` game px (the camera), and one game px covers
+ * `renderScale` device px (the canvas's backing store — `device-pixel-canvas.ts`,
+ * R22). So `resolution = zoom × renderScale × (size / 16)`, and it must come
+ * out an INTEGER — `Text.updateText()` does `canvas.width = w * resolution`
+ * and the DOM truncates that to a whole number while `frame.setSize()` keeps
+ * the fractional one, so a fractional resolution leaves the quad sampling past
  * the texture's last column forever. Rather than make that the caller's
- * problem (doc 32 §2's "pick sizes where zoom × size/16 is an integer" rule,
- * which the districts' own size-8-at-zoom-3 labels quietly broke), the
- * requested size is SNAPPED to the nearest size that satisfies it:
+ * problem, the requested size is SNAPPED to the nearest size that satisfies
+ * it (render scale 1 shown; the rule is the same in device px):
  *
  * | zoom | requested | resolution | used  |
  * |------|-----------|-----------|-------|
@@ -75,21 +70,132 @@ export interface WorldTextRaster {
  * | 5    | 8         | 3         | 9.6   |
  *
  * The used size is allowed to be fractional; only the raster has to be whole.
+ * It never goes below one texel per 16px-grid pixel: a Pokemon-MD glyph under
+ * 16 device px is broken whatever else is true, so on a very low-density
+ * screen the label grows in world px instead.
+ *
+ * #302 left `renderScale` out on the grounds that the backing store was a
+ * fixed 1920×1080 — true then, and exactly why the text still reached the
+ * screen resampled (see `device-pixel-canvas.ts`). The canvas now has one
+ * pixel per device pixel, so the device term is back, measured instead of
+ * guessed from `devicePixelRatio`.
  */
-export function worldTextRaster(zoom: number, requestedSizeWorldPx: number): WorldTextRaster {
-    const resolution = Math.max(1, Math.round((zoom * requestedSizeWorldPx) / RASTER_GRID_PX));
-    const scale = resolution / zoom;
-    return { resolution, scale, sizeWorldPx: RASTER_GRID_PX * scale };
+export function worldTextRaster(
+    zoom: number,
+    requestedSizeWorldPx: number,
+    renderScale: RenderScale = UNIT_RENDER_SCALE,
+): WorldTextRaster {
+    const densityX = zoom * renderScale.x;
+    const resolution = Math.max(1, Math.round((densityX * requestedSizeWorldPx) / RASTER_GRID_PX));
+    const scale = resolution / densityX;
+    const scaleY = resolution / (zoom * renderScale.y);
+    return { resolution, scale, scaleY, sizeWorldPx: RASTER_GRID_PX * scale };
 }
 
 /**
- * Canvas pixels per text texel for a raster drawn under `zoom`:
- * `scale × zoom / resolution`. `worldTextRaster` exists to make this exactly 1
- * — one texel on one pixel of the backing store — and the speech bubble's
- * metrics report it so a probe can assert it rather than re-derive it.
+ * Device pixels per text texel for a raster drawn under `zoom` on a canvas at
+ * `renderScale`: `scale × zoom × renderScale / resolution`, per axis.
+ * `worldTextRaster` exists to make both exactly 1 — one texel on one pixel of
+ * the screen — and the speech bubble's metrics report it so a probe can
+ * assert it rather than re-derive it.
  */
-export function textureScreenScale(raster: WorldTextRaster, zoom: number): number {
-    return (raster.scale * zoom) / raster.resolution;
+export function textureScreenScale(
+    raster: WorldTextRaster,
+    zoom: number,
+    renderScale: RenderScale = UNIT_RENDER_SCALE,
+): number {
+    return (raster.scale * zoom * renderScale.x) / raster.resolution;
+}
+
+/** `textureScreenScale` on the y axis. */
+export function textureScreenScaleY(
+    raster: WorldTextRaster,
+    zoom: number,
+    renderScale: RenderScale = UNIT_RENDER_SCALE,
+): number {
+    return (raster.scaleY * zoom * renderScale.y) / raster.resolution;
+}
+
+/** The game a scene (or a spec's scene double) belongs to, if any. */
+export function gameOf(scene: Phaser.Scene): unknown {
+    const s = scene as unknown as { game?: unknown; sys?: { game?: unknown } };
+    return s.game ?? s.sys?.game;
+}
+
+interface GameEventsLike {
+    events?: {
+        on(event: string, fn: (...args: unknown[]) => void): unknown;
+        off(event: string, fn: (...args: unknown[]) => void): unknown;
+    };
+}
+
+/** What a world label was asked for, and the raster it is drawn at now. */
+interface WorldTextState {
+    zoom: number;
+    sizeWorldPx: number;
+    raster: WorldTextRaster;
+}
+
+/**
+ * Every label `addWorldText` made — what the R22 probe measures, and how it
+ * tells a label at rest (its scale IS the raster scale) from one a caller is
+ * pulsing or popping in.
+ */
+const worldTextStates = new WeakMap<object, WorldTextState>();
+
+export function isWorldText(object: unknown): boolean {
+    return !!object && typeof object === 'object' && worldTextStates.has(object);
+}
+
+/** The raster a world label is drawn at right now; null for any other object. */
+export function worldTextRasterOf(object: unknown): WorldTextRaster | null {
+    if (!object || typeof object !== 'object') return null;
+    return worldTextStates.get(object)?.raster ?? null;
+}
+
+/**
+ * A caller that re-rasters its own label (the speech bubble follows the LIVE
+ * camera zoom) records what it applied, so the render-scale follower below
+ * re-rasters from the same zoom and size rather than the creation-time ones.
+ */
+export function noteWorldTextRaster(
+    label: Phaser.GameObjects.Text,
+    zoom: number,
+    sizeWorldPx: number,
+    raster: WorldTextRaster,
+): void {
+    const state = worldTextStates.get(label);
+    if (!state) return;
+    state.zoom = zoom;
+    state.sizeWorldPx = sizeWorldPx;
+    state.raster = raster;
+}
+
+/**
+ * Keep a world label 1:1 with the screen when the canvas's render scale moves
+ * (a window resize, a browser zoom, a drag to another monitor): re-raster at
+ * the new density and rescale, preserving any multiplier the caller applied
+ * on top of the raster scale.
+ */
+function followRenderScale(
+    label: Phaser.GameObjects.Text,
+    game: unknown,
+    state: WorldTextState,
+): void {
+    worldTextStates.set(label, state);
+    const events = (game as GameEventsLike | undefined)?.events;
+    if (!events || typeof label.once !== 'function') return;
+    const onScale = (...args: unknown[]): void => {
+        if (!label.active) return;
+        const next = worldTextRaster(state.zoom, state.sizeWorldPx, args[0] as RenderScale);
+        const kx = label.scaleX / state.raster.scale;
+        const ky = label.scaleY / state.raster.scaleY;
+        if (label.style.resolution !== next.resolution) label.setResolution(next.resolution);
+        label.setScale(next.scale * kx, next.scaleY * ky);
+        state.raster = next;
+    };
+    events.on(RENDER_SCALE_CHANGED, onScale);
+    label.once('destroy', () => events.off(RENDER_SCALE_CHANGED, onScale));
 }
 
 /**
@@ -109,14 +215,52 @@ export function addWorldText(
     sizeWorldPx: number,
     overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
-    const raster = worldTextRaster(zoom, sizeWorldPx);
-    return addCrispText(scene, x, y, text, {
+    const game = gameOf(scene);
+    const raster = worldTextRaster(zoom, sizeWorldPx, renderScaleOf(game));
+    const label = addCrispText(scene, x, y, text, {
         fontSize: `${RASTER_GRID_PX}px`,
         resolution: raster.resolution,
         stroke: '#1d1f3e',
         strokeThickness: 3,
         ...overrides,
-    }).setScale(raster.scale);
+    }).setScale(raster.scale, raster.scaleY);
+    followRenderScale(label, game, { zoom, sizeWorldPx, raster });
+    return label;
+}
+
+/**
+ * Land a text quad's top-left corner on a whole device pixel whenever the
+ * camera rounds at all (`roundPixels`), not only when zoom × render scale is
+ * whole.
+ *
+ * Phaser rounds a quad's corner after the camera matrix, and it switches that
+ * off unless the zoom is an integer — the right call for TILES, which are
+ * rounded one by one and would part by a pixel at a fractional scale. A text
+ * quad is on its own, so rounding it cannot open a seam, and without it a
+ * 1:1 raster sits at a fractional device offset: every texel straddles two
+ * pixels. With the backing store on device pixels (`device-pixel-canvas.ts`)
+ * the render scale is fractional on most screens, so this is the case that
+ * matters. Instance-level, so only world text is touched.
+ */
+function snapTextToDevicePixels(label: Phaser.GameObjects.Text): void {
+    const base = (label as { renderWebGL?: unknown }).renderWebGL;
+    if (typeof base !== 'function') return;
+    interface Camera { roundPixels: boolean; renderRoundPixels: boolean }
+    (label as { renderWebGL?: unknown }).renderWebGL = function (
+        this: unknown,
+        renderer: unknown,
+        src: unknown,
+        camera: Camera,
+        ...rest: unknown[]
+    ): unknown {
+        const before = camera.renderRoundPixels;
+        camera.renderRoundPixels = camera.roundPixels;
+        try {
+            return base.call(this, renderer, src, camera, ...rest);
+        } finally {
+            camera.renderRoundPixels = before;
+        }
+    };
 }
 
 export function addCrispText(
@@ -141,6 +285,7 @@ export function addCrispText(
     // canvasToTexture hard-codes NEAREST for every Text raster regardless of
     // the source scaleMode (setFilter would be a silent no-op) — and NEAREST
     // on a resolution-matched raster is precisely the pixel-crisp look we want.
+    snapTextToDevicePixels(label);
 
     // Keep metrics honest across text changes (e.g. the hub interact prompt)
     const baseSetText = label.setText.bind(label);
