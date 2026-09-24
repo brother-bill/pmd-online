@@ -1741,6 +1741,21 @@ export class TestApiService {
             },
 
             /**
+             * Plant a WON run on this save for the Continue tab: day 1 of the
+             * last run on screen, re-cooked by the crew bot in the pure machine
+             * on a fresh seed until won, its day-2 checkpoint kept (doc 45
+             * §13.4). The two-client probe's way past a day its bots lost over
+             * a slow link, without an easier card or a softer rule. Resolves
+             * `{ runId, day }`, or null without a run to copy.
+             */
+            restaurantPlantRun: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugPlantRun?: () => Promise<{ runId: string; day: number } | null>;
+                };
+                return (await scene?.debugPlantRun?.()) ?? null;
+            },
+
+            /**
              * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's

@@ -25,10 +25,22 @@
  * (`restaurant-sync.spec.ts` plays the same run in a fake room), and loses the
  * Diner's default menu on some.
  *
+ * …on an ideal clock. At 3–5 fps under software GL the live crews lose day 1
+ * about one time in two, and a lost day ends the run. So a lost day 1 is a
+ * PATH, not a failure (`continuePlantedRun`): the lost run closes as a player
+ * sees it, the host's save is given the run the same crew wins on the same
+ * card in the pure machine (`__pmdTestApi.restaurantPlantRun`, a fresh seed,
+ * nothing eased), and the party continues it through the lobby's Continue
+ * tab into day 2's planning. Nothing the game pays or judges changes; the
+ * summary says which day 2 was played. `--lose-day-1` keeps both crews idle
+ * on day 1 so the path runs on demand.
+ *
  * Per second it prints, for each client: the machine's tick and hash, the
  * scene's `desyncs`, the intent round-trip p50/p95 (a guest's `ckIntent`
  * leaving its data channel → the `ckFrame` that carries it arriving back),
- * and bytes sent per `ck*` action. The two clients' hashes are ALSO compared
+ * and bytes sent per `ck*` action — and at the end each client's `ckIntent`
+ * bytes taken apart into first sends and outbox resends, by intent kind
+ * (§3.7's chef upload). The two clients' hashes are ALSO compared
  * tick for tick (both pages keep the hash at every 20th tick), which is the
  * desync check that does not trust either client's own counter.
  *
@@ -41,6 +53,7 @@
  *   node scripts/mp-restaurant.mjs --headless
  *   node scripts/mp-restaurant.mjs --headless --json out.json   # + the samples, for the PR body
  *   node scripts/mp-restaurant.mjs --url http://localhost:4201 --seconds 300
+ *   node scripts/mp-restaurant.mjs --headless --lose-day-1   # day 2 through the Continue tab
  *   MP_ERR_LEN=3000 node scripts/mp-restaurant.mjs …   # whole page-error stacks (default: 200 chars)
  *
  * For a readable stack, serve an unminified e2e build: `ng build --configuration
@@ -97,6 +110,8 @@ const opt = (n, d) => {
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const JSON_OUT = opt('json', '');
+/** Keep both crews' hands in their pockets on day 1, so it is lost and the lost-day path runs. */
+const LOSE_DAY_1 = flag('lose-day-1');
 
 /** Hard stop for the run part, seconds (two Diner days are ~490 of service). */
 const SECONDS = Number(opt('seconds', '720'));
@@ -143,6 +158,14 @@ function installTap() {
         out: {},
         in: {},
         sentAt: new Map(),
+        /**
+         * Every `run:from:seq` this page put on a channel — a second send of
+         * one is the outbox's resend. The run is in the key because a new
+         * service (a continued run) numbers its intents from 1 again.
+         */
+        intentKeys: new Set(),
+        /** `ckIntent` bytes by intent kind, first sends and resends apart. */
+        intents: { first: {}, resend: {} },
         rtt: [],
         hashes: {},
         lastPhase: null,
@@ -193,8 +216,15 @@ function installTap() {
             count(tap.out, msg.type, msg.size);
             if (msg.type === 'ckIntent' && msg.single) {
                 const p = json(msg);
-                const key = p && `${p.from}:${p.seq}`;
-                if (key && !tap.sentAt.has(key)) tap.sentAt.set(key, performance.now());
+                const key = p && `${p.run}:${p.from}:${p.seq}`;
+                if (key) {
+                    const again = tap.intentKeys.has(key);
+                    count(again ? tap.intents.resend : tap.intents.first, p.i?.kind ?? '?', msg.size);
+                    if (!again) {
+                        tap.intentKeys.add(key);
+                        tap.sentAt.set(key, performance.now());
+                    }
+                }
             }
         }
         return send.call(this, data);
@@ -217,7 +247,7 @@ function installTap() {
                               if (msg.type === 'ckFrame' && msg.single && tap.sentAt.size > 0) {
                                   const frame = json(msg);
                                   for (const input of frame?.in ?? []) {
-                                      const key = `${input.c}:${input.q}`;
+                                      const key = `${frame.run}:${input.c}:${input.q}`;
                                       const at = tap.sentAt.get(key);
                                       if (at === undefined) continue;
                                       tap.rtt.push(performance.now() - at);
@@ -340,15 +370,15 @@ async function intoTheKitchen(c) {
 /** Where each client stands at the chef's table (`restaurantState().lobby`). */
 const lobbyOf = c => c.page.evaluate(() => window.__pmdTestApi.restaurantState()?.lobby ?? null);
 
+const dialog = c => c.page.getByRole('dialog');
+const btn = (c, name) => dialog(c).getByRole('button', { name, exact: true });
+
 /**
  * Both at the chef's table: Cook together on each (joining seats you), then
- * BOTH lobbies must show both chefs — the merge that failed before R6b. The
- * table host (the lower peer id, whoever sat first) picks the card, proposes
- * it; both ready; the host starts. Returns [host, guest].
+ * BOTH lobbies must show both chefs — the merge that failed before R6b.
+ * Returns [host, guest]: the table host is the lower peer id.
  */
-async function sitAndStart(a, b) {
-    const dialog = c => c.page.getByRole('dialog');
-    const btn = (c, name) => dialog(c).getByRole('button', { name, exact: true });
+async function sitTogether(a, b) {
     for (const c of [a, b]) {
         await c.page.evaluate(() => void window.__pmdTestApi.openDistrictStation('chef-table'));
         await btn(c, 'Cook together').click();
@@ -366,7 +396,32 @@ async function sitAndStart(a, b) {
     }
     const [host, guest] = la.host === a.selfId ? [a, b] : [b, a];
     note(`${host.tag} hosts the table`);
+    return [host, guest];
+}
 
+/** Both ready on the card the host proposed; the crews go on (or off); the host starts. */
+async function readyAndStart(host, guest, { bots = true } = {}) {
+    for (const c of [host, guest]) {
+        await btn(c, 'Ready').waitFor({ state: 'visible', timeout: 30_000 });
+        await btn(c, 'Ready').click();
+    }
+    await until(
+        host.page,
+        () => [...document.querySelectorAll('[role=dialog] button')].some(el => el.textContent?.trim() === 'Start' && el.getAttribute('aria-disabled') !== 'true'),
+        { label: 'Start enabled', timeout: 30_000 },
+    );
+    // The crews start together: both bots on before the doors open.
+    for (const c of [host, guest]) await c.page.evaluate(on => window.__pmdTestApi.restaurantBot(on), bots);
+    await btn(host, 'Start').click();
+    note(`${host.tag} started the run`);
+}
+
+/**
+ * A fresh run: the table host picks the card and proposes it; both ready; the
+ * host starts, and day 1's doors open. Returns [host, guest].
+ */
+async function sitAndStart(a, b, { bots = true } = {}) {
+    const [host, guest] = await sitTogether(a, b);
     // The card: Relaxed patience, and Dream Juice in for Oran Stew.
     await dialog(host).getByRole('tab', { name: 'Blueprint' }).click();
     for (let i = 0; i < 4; i++) {
@@ -380,19 +435,7 @@ async function sitAndStart(a, b) {
     await btn(host, 'Propose').click();
     await until(host.page, () => window.__pmdTestApi.restaurantState()?.lobby?.proposed === true, { label: 'card proposed' });
     note(`${host.tag} proposed the card (Apple Slices, Dream Juice, Sitrus Sizzle; Relaxed patience)`);
-    for (const c of [host, guest]) {
-        await btn(c, 'Ready').waitFor({ state: 'visible', timeout: 30_000 });
-        await btn(c, 'Ready').click();
-    }
-    await until(
-        host.page,
-        () => [...document.querySelectorAll('[role=dialog] button')].some(el => el.textContent?.trim() === 'Start' && el.getAttribute('aria-disabled') !== 'true'),
-        { label: 'Start enabled', timeout: 30_000 },
-    );
-    // The crews start together: both bots on before the doors open.
-    for (const c of [host, guest]) await c.page.evaluate(() => window.__pmdTestApi.restaurantBot(true));
-    await btn(host, 'Start').click();
-    note(`${host.tag} started the run`);
+    await readyAndStart(host, guest, { bots });
     for (const c of [host, guest]) {
         await until(c.page, () => ['countdown', 'service'].includes(window.__pmdTestApi.restaurantState()?.phase), {
             label: `${c.tag} service`,
@@ -428,6 +471,47 @@ async function continueFromResults(c) {
     const label = (await button.innerText()).trim();
     await button.click();
     return label;
+}
+
+/**
+ * Day 1 was lost — at 3–5 fps under software GL the crew bots lose it about
+ * one day in two, and a lost day ends the run (§13.1), so there is no day 2
+ * to plan. The way on changes nothing the game pays or judges: the lost run
+ * closes as a player sees it (results, the run summary, the title card), the
+ * host's save is given a run the SAME crew won on an ideal clock
+ * (`restaurantPlantRun`: day 1 of this card and these two chefs, re-cooked
+ * in the pure machine on a fresh seed — no easier card, no softer rule), and
+ * the party continues it through the lobby's Continue tab, which is the
+ * path a player's saved run takes. Both clients land in day 2's planning,
+ * where `planDay2` picks up. Returns the planted run.
+ */
+async function continuePlantedRun(host, guest) {
+    await Promise.all(
+        [host, guest].map(async c => {
+            const label = await continueFromResults(c);
+            const summary = c.page.locator('app-restaurant-summary');
+            await summary.waitFor({ state: 'visible', timeout: 30_000 });
+            await summary.locator('button[cdkfocusinitial]').first().click();
+            const title = c.page.locator('app-restaurant-title');
+            await title.waitFor({ state: 'visible', timeout: 30_000 });
+            await title.getByRole('button', { name: 'Look around', exact: true }).click();
+            await title.waitFor({ state: 'detached', timeout: 10_000 });
+            note(`${c.tag} closed the lost run ("${label}", the summary, the title card)`);
+        }),
+    );
+    const planted = await host.page.evaluate(() => window.__pmdTestApi.restaurantPlantRun());
+    if (!planted) throw new Error('no seed tried gave the crew a won day 1 to plant — nothing to continue');
+    note(`${host.tag}'s save holds a won run to continue: ${planted.runId}, day ${planted.day}`);
+
+    const [again] = await sitTogether(host, guest);
+    if (again !== host) throw new Error(`the table changed hosts between runs (${host.tag} → ${again.tag})`);
+    await dialog(host).getByRole('tab', { name: 'Continue', exact: true }).click();
+    await dialog(host).getByRole('button', { name: new RegExp(`Continue — Day ${planted.day}`) }).click();
+    await btn(host, 'Propose').click();
+    await until(host.page, () => window.__pmdTestApi.restaurantState()?.lobby?.proposed === true, { label: 'continue proposed' });
+    note(`${host.tag} proposed continuing ${planted.runId} at day ${planted.day}`);
+    await readyAndStart(host, guest);
+    return planted;
 }
 
 /**
@@ -517,6 +601,7 @@ async function sample(c) {
             out: ck(tap.out),
             in: ck(tap.in),
             hashes: tap.hashes,
+            intents: tap.intents,
             frames: tap.frames,
         };
     });
@@ -571,10 +656,14 @@ async function main() {
         const b = await openClient(browsers[1], 'B', 'Piplup');
         await pair(a, b);
         await Promise.all([intoTheKitchen(a), intoTheKitchen(b)]);
-        const [host, guest] = await sitAndStart(a, b);
-        note('both crews cooking; per-second report follows\n');
+        const [host, guest] = await sitAndStart(a, b, { bots: !LOSE_DAY_1 });
+        note(`${LOSE_DAY_1 ? 'both crews idle on day 1 (--lose-day-1)' : 'both crews cooking'}; per-second report follows\n`);
 
         let prev = {};
+        // Service seconds only — the whole-run rates below also divide by an
+        // idle lost day, a lobby and planning, which is not §3.7's number.
+        const SERVING = ['service', 'lastOrders'];
+        const inService = { secs: 0, a: {}, b: {} };
         const deadline = Date.now() + SECONDS * 1000;
         let last = Date.now();
         const report = async () => {
@@ -586,7 +675,21 @@ async function main() {
             const sb = await sample(b);
             console.log(line('A', sa, prev.a, dt));
             console.log(line('B', sb, prev.b, dt));
-            samples.push({ at: (now - t0) / 1000, a: { ...sa, rtt: undefined, hashes: undefined }, b: { ...sb, rtt: undefined, hashes: undefined } });
+            if (prev.a && [prev.a, prev.b, sa, sb].every(x => SERVING.includes(x.phase))) {
+                inService.secs += dt;
+                for (const [key, now_, then] of [['a', sa, prev.a], ['b', sb, prev.b]]) {
+                    for (const [type, row] of Object.entries(now_.out)) {
+                        const acc = (inService[key][type] ??= { bytes: 0, messages: 0 });
+                        acc.bytes += row.bytes - (then.out[type]?.bytes ?? 0);
+                        acc.messages += row.messages - (then.out[type]?.messages ?? 0);
+                    }
+                }
+            }
+            samples.push({
+                at: (now - t0) / 1000,
+                a: { ...sa, rtt: undefined, hashes: undefined, intents: undefined },
+                b: { ...sb, rtt: undefined, hashes: undefined, intents: undefined },
+            });
             prev = { a: sa, b: sb };
             if (now > deadline) throw new Error(`the run did not finish inside --seconds ${SECONDS}`);
             return [sa, sb];
@@ -598,9 +701,13 @@ async function main() {
         while (!dayOver(1, await report()));
         const d1 = await sample(host);
         note(`day 1 closed: ${d1.runStatus}, ${d1.served} served`);
-        if (d1.runStatus !== 'on') throw new Error(`day 1 was lost (${d1.runStatus}) — no day 2 to play`);
-        const [hostLabel, guestLabel] = await Promise.all([continueFromResults(host), continueFromResults(guest)]);
-        note(`results: ${host.tag} pressed "${hostLabel}", ${guest.tag} pressed "${guestLabel}"`);
+        let planted = null;
+        if (d1.runStatus === 'on') {
+            const [hostLabel, guestLabel] = await Promise.all([continueFromResults(host), continueFromResults(guest)]);
+            note(`results: ${host.tag} pressed "${hostLabel}", ${guest.tag} pressed "${guestLabel}"`);
+        } else {
+            planted = await continuePlantedRun(host, guest);
+        }
 
         // ── planning ──
         const planned = await planDay2(host, guest);
@@ -614,16 +721,39 @@ async function main() {
         const [fa, fb] = [await sample(a), await sample(b)];
         const cmp = compareHashes(fa, fb);
         console.log('\n  ── summary ──');
+        console.log(
+            planted
+                ? `  day 1 was lost live (${d1.served} served); day 2 is ${planted.runId}'s, continued from the host's save`
+                : `  day 1 was won live (${d1.served} served); day 2 is the same run's`,
+        );
         console.log(`  hashes compared at ${cmp.shared} shared ticks; ${cmp.differ.length} disagree${cmp.differ.length ? ` (first at tick ${cmp.differ[0]})` : ''}`);
         console.log(`  desyncs counted by the scenes: A=${fa.desyncs} B=${fb.desyncs}`);
         console.log(`  chefs in each machine: A=${fa.chefs} B=${fb.chefs}; hosts: A=${fa.isHost} B=${fb.isHost}`);
         const all = [...fa.rtt, ...fb.rtt].sort((x, y) => x - y);
         console.log(`  intent round trip (guest ckIntent → ckFrame back): p50 ${pct(all, 50).toFixed(0)} ms, p95 ${pct(all, 95).toFixed(0)} ms, n=${all.length}`);
         const secs = samples.length || 1;
+        const perService = (book, type) => {
+            const row = book[type] ?? { bytes: 0, messages: 0 };
+            return `${type} ${kb(row.bytes / (inService.secs || 1))}/s (${(row.messages / (inService.secs || 1)).toFixed(1)} msgs/s)`;
+        };
+        console.log(
+            `  during service (${inService.secs.toFixed(0)} s): ${host.tag} host sends ${perService(inService[host === a ? 'a' : 'b'], 'ckFrame')}; ` +
+                `${guest.tag} guest sends ${perService(inService[guest === a ? 'a' : 'b'], 'ckIntent')}`,
+        );
         for (const [tag, s] of [['A', fa], ['B', fb]]) {
             for (const [dir, book] of [['sent', s.out], ['received', s.in]]) {
                 const rows = Object.entries(book).map(([type, row]) => `${type} ${row.messages} msgs ${kb(row.bytes)} (${kb(row.bytes / secs)}/s, ${Math.round(row.bytes / row.messages)} B/msg)`);
                 console.log(`  ${tag} ${dir}: ${rows.join(' · ') || 'nothing on ck*'}`);
+            }
+            // The `ckIntent` line above, taken apart: what the chef pressed
+            // (first sends) and what the outbox sent again because no frame
+            // had acked it inside `outboxIntervalMs` (§3.4) — by intent kind.
+            for (const [what, book] of [['first sends', s.intents.first], ['resends', s.intents.resend]]) {
+                const rows = Object.entries(book)
+                    .sort(([, x], [, y]) => y.bytes - x.bytes)
+                    .map(([kind, row]) => `${kind} ${row.messages} (${kb(row.bytes / secs)}/s)`);
+                const total = Object.values(book).reduce((sum, row) => ({ bytes: sum.bytes + row.bytes, messages: sum.messages + row.messages }), { bytes: 0, messages: 0 });
+                if (total.messages) console.log(`  ${tag} ckIntent ${what}: ${total.messages} msgs ${kb(total.bytes / secs)}/s — ${rows.join(' · ')}`);
             }
         }
 
@@ -642,7 +772,7 @@ async function main() {
             if (!(await resultsUp(c))) failures.push(`${c.tag}: no results dialog once day 2's doors closed — no payout`);
         }
         if (JSON_OUT) {
-            writeFileSync(JSON_OUT, JSON.stringify({ samples, final: { a: fa, b: fb }, hashes: cmp }, null, 2));
+            writeFileSync(JSON_OUT, JSON.stringify({ samples, final: { a: fa, b: fb }, hashes: cmp, inService, planted }, null, 2));
             note(`samples written to ${JSON_OUT}`);
         }
     } catch (error) {

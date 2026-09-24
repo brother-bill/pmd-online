@@ -81,6 +81,11 @@ export class RestaurantSessionService {
         return this.session?.pendingPresses ?? 0;
     }
 
+    /** The heading of our newest unacked `mv`, or null. */
+    get pendingMove(): KitchenDir | null {
+        return this.session?.pendingMove ?? null;
+    }
+
     /** The seq of the last frame applied (live, unlike `stats`). */
     get frameSeq(): number {
         return this.session?.appliedSeq ?? 0;
