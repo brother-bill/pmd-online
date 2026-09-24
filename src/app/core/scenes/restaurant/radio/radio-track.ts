@@ -8,6 +8,19 @@ import {
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 
 /**
+ * A lost day's results (R19): EoS's "Jingle ~ Dungeon K.O." — the team-fainted
+ * cue, played once. The won day's job-clear theme was the same cue for both,
+ * and a lost day sounded like a party. It is one of the CDN's fanfares, which
+ * live under `sound/fanfare/<game>/` (not beside the soundtrack), so its id
+ * carries the `fanfare/` folder and `musicTrackPath` resolves it like any
+ * track.
+ */
+export const RESTAURANT_LOST_STING = 'fanfare/explorers_of_sky/2-10-jingle-dungeon-k-o';
+
+/** The lost sting's length on the CDN (320 kbps, measured 2026-09-24: 2.98 s). */
+export const RESTAURANT_LOST_STING_SECONDS = 3;
+
+/**
  * What the café is playing, read off the machine's state (doc 45 §16.1).
  *
  * Pure, so the music is SYNCED STATE rather than a local choice: two clients
@@ -16,7 +29,8 @@ import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machin
  * of that needs a message beyond the `ia` (or planning's `radio { at }`)
  * that moved `state.radio`.
  *
- * - `ended` / `over` — the results sting, whatever the dial says (§D1).
+ * - `ended` / `over` — the results sting, whatever the dial says (§D1):
+ *   the lost sting when the run's day was lost, the job-clear theme otherwise.
  * - the dial on 1…n — that entry of the run's playlist.
  * - the dial on 0 ("today's track") — in planning, the café's own lobby
  *   theme; in a day, that day's row of `RESTAURANT_DAY_TRACKS`; a one-day
@@ -27,7 +41,9 @@ import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machin
  * than asking the CDN for whatever a peer wrote.
  */
 export function radioTrack(state: Pick<KitchenState, 'phase' | 'run' | 'radio'>): string {
-    if (state.phase === 'ended' || state.phase === 'over') return RESTAURANT_RESULTS_STING;
+    if (state.phase === 'ended' || state.phase === 'over') {
+        return state.run?.status === 'lost' ? RESTAURANT_LOST_STING : RESTAURANT_RESULTS_STING;
+    }
     const radio = state.radio;
     const picked = radio && radio.at > 0 ? radio.playlist[radio.at - 1] : undefined;
     if (picked !== undefined && isRadioTrack(picked)) return picked;
@@ -73,6 +89,7 @@ export function runPlaylist(earnedRecords: readonly string[] = []): string[] {
 export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'explorers_of_sky/1-27-spinda-s-cafe': 'story.restaurant.radio.track.spindasCafe',
     'explorers_of_sky/1-13-job-clear': 'story.restaurant.radio.track.jobClear',
+    [RESTAURANT_LOST_STING]: 'story.restaurant.radio.track.dungeonKo',
     'explorers_of_sky/1-28-ludicolo-dance': 'story.restaurant.radio.track.ludicoloDance',
     'explorers_of_sky/1-25-kecleon-s-shop': 'story.restaurant.radio.track.kecleonShopEos',
     'blue_rescue_team/1-14-pokemon-square': 'story.restaurant.radio.track.pokemonSquareRt',

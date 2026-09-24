@@ -266,7 +266,7 @@ describe('kitchen machine — the clock and the schedule', () => {
 });
 
 describe('kitchen machine — movement', () => {
-    it('moves 51 units a tick straight and 36 per axis diagonally', () => {
+    it('moves 70 units a tick straight and 49 per axis diagonally (≈ 5.5 cells/s, R19)', () => {
         const s = quiet();
         stand(s, 0, 4, 3);
         const x0 = s.chefs[0].x;
@@ -274,7 +274,8 @@ describe('kitchen machine — movement', () => {
         const right = stepKitchen(s, [mv(0, 3)]);
         expect(right.chefs[0].x - x0).toBe(R.chefSpeedStraight);
         const diag = stepKitchen(s, [mv(0, 4)]);
-        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([36, 36]);
+        expect(R.chefSpeedStraight).toBe(70);
+        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([49, 49]);
         expect(diag.chefs[0].face).toBe(4);
     });
 
@@ -288,11 +289,23 @@ describe('kitchen machine — movement', () => {
         expect(slide.chefs[0].y).toBeGreaterThan(s.chefs[0].y);
     });
 
+    it('never steps through a counter at full speed, from any offset: it stops flush', () => {
+        // The counter (11,1) sits over chef floor at (11,2); walk up into it
+        // from every sub-cell offset a tick of travel can leave a chef on.
+        for (let off = 0; off < R.chefSpeedStraight; off++) {
+            const s = quiet();
+            stand(s, 0, 11, 3);
+            s.chefs[0].y += off;
+            const up = run(s, 12, [mv(0, 1)]);
+            expect(up.chefs[0].y).toBe(2 * U + R.chefHalfBody);
+        }
+    });
+
     it('keeps moving until told to stop — mv is state, not a step', () => {
         const s = quiet();
         stand(s, 0, 4, 3);
         const moving = run(s, 3, [mv(0, 3)]);
-        expect(moving.chefs[0].x).toBe(s.chefs[0].x + 3 * 51);
+        expect(moving.chefs[0].x).toBe(s.chefs[0].x + 3 * 70);
         const stopped = run(moving, 3, [mv(0, 0)]);
         expect(stopped.chefs[0].x).toBe(moving.chefs[0].x);
     });
