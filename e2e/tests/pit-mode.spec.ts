@@ -50,7 +50,7 @@ test.describe('the pit (endless mode)', () => {
         expect(before.level).toBe(23);
 
         // Enter through the real gate: hub → Enter → the world map's Pit
-        // node (doc 41 §2.3 — a node now, and still no confirm).
+        // node (doc 41 §2.3), then the info pane's Enter!.
         // Wait for the square to be STAGED first (#102's rule — engine state,
         // not a clock): `currentScene()` flips at scene START, which on a cold
         // CDN is a map read, a walker and eleven keepers before any key is
@@ -64,6 +64,13 @@ test.describe('the pit (endless mode)', () => {
         );
         const map = await openGateMap(page);
         await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
+        // The node opens the Pit's info pane (player feedback 2026-09-24:
+        // nothing enters on the press that selected it) — Enter! is the
+        // second, explicit press.
+        await page
+            .locator('app-dungeon-select-dialog')
+            .getByRole('button', { name: /enter!/i })
+            .click();
 
         // Floor 1: pit run live, wearing the FIRST registry dungeon, and
         // the player is a level-5 copy — not the level-23 original.

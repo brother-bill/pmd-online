@@ -471,11 +471,8 @@ interface EntryInfo {
                  warning that decides between them never scroll out of view.
                  A top-level node (projection only sees those); it is hidden
                  rather than removed in list mode so the slot stays put. -->
-            <div
-                class="entry-confirm"
-                pmdDialogFooter
-                [style.display]="info() ? null : 'none'">
-                @if (info(); as entry) { @if (underLevel()) {
+            <div class="entry-confirm" pmdDialogFooter [hidden]="!info()">
+                @if (info()) { @if (underLevel()) {
                 <!-- Described-by from BOTH buttons: focus opens on Cancel,
                      so a screen reader reads the warning with the first
                      thing it lands on, and again from Enter. -->
@@ -1436,7 +1433,9 @@ export class DungeonSelectDialogComponent {
             }));
             return;
         }
-        this.listCursor = this.list()?.cursor() ?? 0;
+        // The row's own index, not the list's cursor: a tap does not focus
+        // a button on every browser (Safari), so the cursor can be elsewhere.
+        this.listCursor = Math.max(0, this.rows().findIndex(r => r.id === row.id));
         // Negated against 'dungeon' rather than tested for each special:
         // SpecialRow's own discriminant is a union, so excluding 'pit' and
         // then 'raid' one at a time never narrows the union away.

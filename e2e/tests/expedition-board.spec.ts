@@ -52,9 +52,14 @@ test.describe('expedition board (multi-run parking)', () => {
         await board.getByRole('button', { name: /^later/i }).click();
 
         // Run 2: enter the pit, descend to floor 2, then Rest there too
-        // (The Pit is a node on the gate's world map — doc 41 §2.3.)
+        // (The Pit is a node on the gate's world map — doc 41 §2.3. The node
+        // opens its info pane; the pane's Enter! is the second press.)
         const map = await openGateMap(page);
         await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
+        await page
+            .locator('app-dungeon-select-dialog')
+            .getByRole('button', { name: /enter!/i })
+            .click();
         await waitForDungeonLive(page);
         await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
         await page.waitForFunction(
