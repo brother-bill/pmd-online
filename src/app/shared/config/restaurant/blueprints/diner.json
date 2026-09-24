@@ -37,7 +37,8 @@
         "M": "radio",
         "W": "hatch",
         "Q": "bell",
-        "O": "mop"
+        "O": "mop",
+        "=": "partition"
     },
     "vessels": {
         "7,1": "pot",

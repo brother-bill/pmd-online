@@ -1,4 +1,5 @@
 import DINER from './blueprints/diner.json';
+import OPEN from './blueprints/open.json';
 import SPLIT from './blueprints/split.json';
 import TERRACE from './blueprints/terrace.json';
 
@@ -46,12 +47,18 @@ export type CellKind =
     /** the call bell, */
     | 'bell'
     /** and the mop and bucket. No launch blueprint authors one; a layout may. */
-    | 'mop';
+    | 'mop'
+    /**
+     * An inside wall segment (legend `=`, R21): drawn and walked as a wall,
+     * but the planning editor may move it or put it away (§15.2). The outer
+     * ring stays `wall`, which never moves.
+     */
+    | 'partition';
 
 export const CELL_KINDS: readonly CellKind[] = [
     'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
     'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
-    'radio', 'hatch', 'bell', 'mop',
+    'radio', 'hatch', 'bell', 'mop', 'partition',
 ];
 
 export interface BlueprintDef {
@@ -84,7 +91,17 @@ export interface BlueprintDef {
 export const BLUEPRINT_MAX_W = 24;
 export const BLUEPRINT_MAX_H = 14;
 
-export const BLUEPRINTS: readonly BlueprintDef[] = [DINER, SPLIT, TERRACE];
+/**
+ * The Open Kitchen leads (R21): the room a player walks into and the lobby's
+ * first pick. One room, the kitchen along the back wall, a short pass
+ * between it and an open dining floor, the door in the street wall. The
+ * Diner — the same kitchen behind one long counter — stays as a layout of
+ * its own (it is also the tutorial's and every machine golden's room).
+ */
+export const BLUEPRINTS: readonly BlueprintDef[] = [OPEN, DINER, SPLIT, TERRACE];
+
+/** The layout a café is drawn in when nobody has picked one. */
+export const DEFAULT_BLUEPRINT_ID = OPEN.id;
 
 const BY_ID = new Map(BLUEPRINTS.map(blueprint => [blueprint.id, blueprint]));
 

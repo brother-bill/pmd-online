@@ -137,8 +137,31 @@ export class DungeonTileSelector {
     constructor() {}
 
     public getTileIndexFromNeighbors(x: number, y: number, tileMap: Tile[][]): number {
-        const neighborBits = this.getTileNeighborBits(x, y, tileMap);
+        return this.getTileIndexFor(x, y, (nx, ny) => this.isSameType(nx, ny, x, y, tileMap));
+    }
 
+    /**
+     * The DTEF frame index for any grid: `same(nx, ny)` answers whether that
+     * neighbour is the cell's own terrain (the caller decides what the edge
+     * of its grid counts as). The café's room (`restaurant-map.ts`
+     * `roomTiles`) autotiles through this, so there is one 47-rule table in
+     * the app, not two.
+     */
+    public getTileIndexFor(x: number, y: number, same: (nx: number, ny: number) => boolean): number {
+        let neighborBits = 0;
+        if (same(x - 1, y - 1)) neighborBits |= DmaNeighbor.NORTH_WEST;
+        if (same(x, y - 1)) neighborBits |= DmaNeighbor.NORTH;
+        if (same(x + 1, y - 1)) neighborBits |= DmaNeighbor.NORTH_EAST;
+        if (same(x + 1, y)) neighborBits |= DmaNeighbor.EAST;
+        if (same(x + 1, y + 1)) neighborBits |= DmaNeighbor.SOUTH_EAST;
+        if (same(x, y + 1)) neighborBits |= DmaNeighbor.SOUTH;
+        if (same(x - 1, y + 1)) neighborBits |= DmaNeighbor.SOUTH_WEST;
+        if (same(x - 1, y)) neighborBits |= DmaNeighbor.WEST;
+        return this.getTileIndexFromMask(neighborBits);
+    }
+
+    /** The frame index for an 8-neighbour `DmaNeighbor` mask. */
+    public getTileIndexFromMask(neighborBits: number): number {
         for (const [baseRule, derivedRules] of this.ruleVariationsCache.entries()) {
             if (derivedRules.has(neighborBits)) {
                 return this.REMAP_RULES.indexOf(baseRule);
@@ -161,22 +184,6 @@ export class DungeonTileSelector {
             tileMap[checkX][checkY].terrain_flags.terrain_type ===
             tileMap[x][y].terrain_flags.terrain_type
         );
-    }
-
-    private getTileNeighborBits(x: number, y: number, tileMap: Tile[][]): number {
-        let neighborBits = 0;
-
-        // Check all 8 neighbors
-        if (this.isSameType(x - 1, y - 1, x, y, tileMap)) neighborBits |= DmaNeighbor.NORTH_WEST;
-        if (this.isSameType(x, y - 1, x, y, tileMap)) neighborBits |= DmaNeighbor.NORTH;
-        if (this.isSameType(x + 1, y - 1, x, y, tileMap)) neighborBits |= DmaNeighbor.NORTH_EAST;
-        if (this.isSameType(x + 1, y, x, y, tileMap)) neighborBits |= DmaNeighbor.EAST;
-        if (this.isSameType(x + 1, y + 1, x, y, tileMap)) neighborBits |= DmaNeighbor.SOUTH_EAST;
-        if (this.isSameType(x, y + 1, x, y, tileMap)) neighborBits |= DmaNeighbor.SOUTH;
-        if (this.isSameType(x - 1, y + 1, x, y, tileMap)) neighborBits |= DmaNeighbor.SOUTH_WEST;
-        if (this.isSameType(x - 1, y, x, y, tileMap)) neighborBits |= DmaNeighbor.WEST;
-
-        return neighborBits;
     }
 
     /**
