@@ -3,6 +3,7 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
     computed,
     effect,
@@ -27,7 +28,14 @@ import {
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { FISHING_3D, LAKE_TIME_MODES, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
+import {
+    FISHING_3D,
+    LAKE_QUALITY_MODES,
+    LAKE_TIME_MODES,
+    type LakeQuality,
+    type LakeQualityMode,
+    type LakeTimeMode,
+} from '../../shared/config/fishing-3d.config';
 import type { FishTier } from '../../shared/config/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../shared/config/ui-sfx.config';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
@@ -42,8 +50,10 @@ import {
     lakeActionIdle,
     rodPullFromVector,
 } from './lake-reel';
+import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
 import { LakeTimeSettingService } from './lake-time-setting.service';
+import { LakeQualitySettingService, autoLakeQuality } from './lake-quality-setting.service';
 import { LakesideCamera } from './lakeside-camera';
 import { LakesideScene } from './lakeside-scene';
 
@@ -52,6 +62,12 @@ const TIME_LABEL_KEYS: Record<LakeTimeMode, string> = {
     clock: 'story.fishing.ui.lake.time.clock',
     day: 'story.fishing.ui.lake.time.day',
     night: 'story.fishing.ui.lake.time.night',
+};
+
+const QUALITY_LABEL_KEYS: Record<LakeQualityMode, string> = {
+    auto: 'story.fishing.ui.lake.quality.auto',
+    full: 'story.fishing.ui.lake.quality.full',
+    light: 'story.fishing.ui.lake.quality.light',
 };
 
 /** The help line under the scene follows the device in the player's hands. */
@@ -123,8 +139,9 @@ interface ParkableLoop {
  *   anyway, because the pond dialog already holds the UI capture.
  * - **Resize:** a ResizeObserver on the canvas, in DEVICE pixels. The dialog
  *   is a CDK pane (screen space, zoomed by `--ui-magnification`), so CSS
- *   pixels are not what the canvas covers; `devicePixelContentBoxSize` is,
- *   with the painted rect as the fallback where a browser lacks it.
+ *   pixels are not what the canvas covers. The painted rect times the DPR
+ *   is, and `devicePixelContentBoxSize` is taken where it agrees with that
+ *   (`lake-canvas-size.ts` — it does not always, F3D-7).
  * - **Close:** the scene disposes every geometry, material and texture, the
  *   renderer, and the context itself; Phaser wakes.
  * - **Context loss:** "The lake view was interrupted", and a button back to
@@ -191,9 +208,45 @@ interface ParkableLoop {
                 role="img"
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
-            <button type="button" class="pmd-button recentre" (click)="camera.recentre()">
-                {{ t('story.fishing.ui.lake.recentre') }}
-            </button>
+            <div class="stage-tools">
+                <!-- The controls help, one press away rather than under the
+                     fold (owner, 2026-09-24): a disclosure over the scene. -->
+                <button
+                    #controlsButton
+                    type="button"
+                    class="pmd-button stage-button"
+                    aria-controls="lake-controls-panel"
+                    [attr.aria-expanded]="controlsOpen()"
+                    (click)="toggleControls()">
+                    {{ t('story.fishing.ui.lake.controls.button') }}
+                </button>
+                <button type="button" class="pmd-button stage-button recentre" (click)="camera.recentre()">
+                    {{ t('story.fishing.ui.lake.recentre') }}
+                </button>
+            </div>
+            <!-- Always in the DOM, hidden when shut: the canvas's
+                 aria-describedby still reads the controls line from it, and
+                 a reader hears the same sentence the panel shows. Escape
+                 (and the pad's B, through the input claim) shuts it and puts
+                 focus back on the Controls button. -->
+            <div
+                #controlsPanel
+                id="lake-controls-panel"
+                class="controls-panel"
+                role="dialog"
+                aria-labelledby="lake-controls-title"
+                aria-describedby="lake-controls-hint"
+                [hidden]="!controlsOpen()">
+                <!-- Close in the header, first: focusing it on open brings the
+                     TOP of the panel into view where the scene is short. -->
+                <div class="controls-head">
+                    <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
+                    <button #controlsClose type="button" class="pmd-button stage-button" (click)="closeControls()">
+                        {{ t('story.fishing.ui.lake.controls.close') }}
+                    </button>
+                </div>
+                <p id="lake-controls-hint" class="controls-text">{{ t(controlsKey()) }}</p>
+            </div>
             <!-- The session log (§3.4): the service's lines, newest last.
                  Tracked by an id, not an index, so a full log dropping its
                  oldest line does not re-announce the ones still on show. -->
@@ -347,28 +400,58 @@ interface ParkableLoop {
             }
         </div>
         <p id="lake-time-hint" class="time-hint">{{ t('story.fishing.ui.lake.time.hint') }}</p>
-        <p id="lake-controls-hint" class="time-hint">{{ t(controlsKey()) }}</p>
+        <!-- D9's quality step (F3D-7): Auto measures, Full and Light pin. -->
+        <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.quality.label')" aria-describedby="lake-quality-hint">
+            <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.quality.label') }}</span>
+            @for (mode of qualityModes; track mode) {
+                <button
+                    type="button"
+                    class="pmd-button time-button"
+                    [attr.aria-pressed]="lakeQuality.mode() === mode"
+                    (click)="lakeQuality.setMode(mode)">
+                    {{ t(qualityLabelKeys[mode]) }}
+                </button>
+            }
+        </div>
+        <p id="lake-quality-hint" class="time-hint">{{ qualityHint() }}</p>
     `,
     styles: [
         `
             /* Screen space: this lives in a CDK pane, so lengths are real
                authored px and text sizes are explicit, with an explicit
                unitless line-height (the pane zoom re-rounds normal). */
+            /* The view scrolls itself rather than being clipped (1.4.4, 1.4.10):
+               the pond's panel is a fixed 48dvh and hides overflow for the
+               lake, and at 200% the time row and the two hints outgrew it —
+               the Cast button and half the controls hint were cut off, with
+               no way to reach them (F3D-7). */
             :host {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
                 height: 100%;
                 min-height: 0;
+                overflow-x: hidden;
+                overflow-y: auto;
             }
+            /* The scene never gives way to the text under it: it keeps the
+               larger of most of the panel and a floor it stays playable at
+               (the timing bar, the action button and the reel pad all live
+               on it). Before this it was squeezed to a 16px strip at 200%,
+               and to a letterbox at 1080p. The rest scrolls beneath. */
             .stage {
                 position: relative;
-                flex: 1;
-                min-height: 0;
+                flex: 1 0 auto;
+                min-height: max(70%, 132px);
                 background: #0b1422;
                 border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
             }
+            /* Out of flow, so the stage sizes the canvas and never the other
+               way round: in flow, its intrinsic height is the drawing
+               buffer's, which the ResizeObserver sets from its height. */
             .lake-canvas {
+                position: absolute;
+                inset: 0;
                 display: block;
                 width: 100%;
                 height: 100%;
@@ -378,14 +461,62 @@ interface ParkableLoop {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
             }
-            .recentre {
+            .stage-tools {
                 position: absolute;
                 top: 6px;
                 right: 6px;
+                display: flex;
+                gap: 6px;
+            }
+            /* Every button on the scene: sized to its words, never under a
+               44 x 44 CSS px target for touch (2.5.8 asks 24). The pane is
+               zoomed by the magnification, so the floor is divided by it —
+               a plain 44px would be 132 real px at 1080p. */
+            .stage-button,
+            .lake-action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 padding: 4px 10px;
-                min-height: 24px;
+                min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
+                min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
+            }
+            .controls-panel {
+                position: absolute;
+                top: calc(14px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
+                right: 6px;
+                z-index: 2;
+                max-width: min(300px, calc(100% - 12px));
+                /* No height cap: where the scene is short (200% on a small
+                   screen) the panel runs past it into the view's own scroll,
+                   rather than scrolling inside itself behind a lone button. */
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+                padding: 8px 10px;
+                background: rgba(8, 14, 28, 0.92);
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+            }
+            .controls-panel[hidden] {
+                display: none;
+            }
+            .controls-head {
+                align-self: stretch;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .controls-title {
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .controls-text {
+                margin: 0;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.35;
             }
             .reel-pad {
                 position: absolute;
@@ -454,7 +585,7 @@ interface ParkableLoop {
             }
             .wrangle {
                 position: absolute;
-                top: 40px;
+                top: calc(14px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
                 right: 6px;
                 width: 150px;
                 padding: 6px;
@@ -598,11 +729,6 @@ interface ParkableLoop {
                 position: absolute;
                 right: 8px;
                 bottom: 8px;
-                min-width: 96px;
-                min-height: 32px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                padding: 6px 14px;
             }
             .lake-action[aria-disabled='true'] {
                 opacity: 0.6;
@@ -668,6 +794,7 @@ export class LakesideViewComponent {
     readonly leave = output<void>();
 
     protected readonly lakeTime = inject(LakeTimeSettingService);
+    protected readonly lakeQuality = inject(LakeQualitySettingService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly scenes = inject(SceneService);
     private readonly save = inject(SaveService);
@@ -680,6 +807,10 @@ export class LakesideViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
+    private readonly controlsButton = viewChild.required<ElementRef<HTMLButtonElement>>('controlsButton');
+    private readonly controlsPanel = viewChild.required<ElementRef<HTMLElement>>('controlsPanel');
+    private readonly controlsClose = viewChild.required<ElementRef<HTMLButtonElement>>('controlsClose');
+    private readonly injector = inject(Injector);
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
     protected readonly pullKeys = LAKE_PULL_KEYS;
@@ -722,6 +853,21 @@ export class LakesideViewComponent {
 
     protected readonly modes = LAKE_TIME_MODES;
     protected readonly timeLabelKeys = TIME_LABEL_KEYS;
+    protected readonly qualityModes = LAKE_QUALITY_MODES;
+    protected readonly qualityLabelKeys = QUALITY_LABEL_KEYS;
+    /** What the lake draws at: the pinned choice, or Auto's verdict (Full until it has one). */
+    private readonly quality = computed<LakeQuality>(() => {
+        const mode = this.lakeQuality.mode();
+        return mode === 'auto' ? (this.lakeQuality.autoPicked() ?? 'full') : mode;
+    });
+    /** The detail hint, and under Auto what it settled on. */
+    protected readonly qualityHint = computed(() => {
+        const hint = this.t('story.fishing.ui.lake.quality.hint');
+        const picked = this.lakeQuality.mode() === 'auto' ? this.lakeQuality.autoPicked() : null;
+        if (!picked) return hint;
+        return `${hint} ${this.t('story.fishing.ui.lake.quality.autoPicked', { mode: this.t(QUALITY_LABEL_KEYS[picked]) })}`;
+    });
+    private autoMeasuring = false;
     protected readonly interrupted = signal(false);
 
     /**
@@ -733,6 +879,10 @@ export class LakesideViewComponent {
     /** The reel pad's knob, 0..100% across, centred at rest. */
     protected readonly reelKnob = signal(50);
     protected readonly controlsKey = computed(() => CONTROLS_KEYS[this.inputDevice.device()]);
+    /** The controls help panel over the scene (owner, 2026-09-24). */
+    protected readonly controlsOpen = signal(false);
+    /** While the panel is open the pad's B shuts it, not the pond. */
+    private releaseControlsClaim: (() => void) | null = null;
 
     /** Re-read every `clockCheckMs`, so dusk arrives while the tab is open. */
     private readonly now = signal(new Date());
@@ -767,6 +917,18 @@ export class LakesideViewComponent {
             this.scene?.setNightTarget(target, twilight);
         });
 
+        effect(() => {
+            const quality = this.quality();
+            this.scene?.setQuality(quality);
+        });
+        // Auto with no verdict yet (the first lake of the session, or a
+        // player who had pinned a choice from the start going back to Auto).
+        effect(() => {
+            if (this.lakeQuality.mode() === 'auto' && this.lakeQuality.autoPicked() === null) {
+                untracked(() => this.measureAuto());
+            }
+        });
+
         // Both answers count (§3.1): the setting defaults from
         // prefers-reduced-motion and follows the in-game toggle once touched,
         // and a change while the lake is open lands at once.
@@ -777,11 +939,13 @@ export class LakesideViewComponent {
         });
 
         let unbindInput = (): void => undefined;
+        let uninstallProbe = (): void => undefined;
 
         let observer: ResizeObserver | null = null;
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
             unbindInput = this.bindInput(canvas);
+            uninstallProbe = this.installProbe();
             try {
                 this.scene = new LakesideScene(canvas, {
                     night: this.nightTarget(),
@@ -796,6 +960,7 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.scene.setQuality(this.quality());
             this.parkPhaser();
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -803,6 +968,7 @@ export class LakesideViewComponent {
                 observer.observe(canvas);
             }
             this.scene.start();
+            this.measureAuto();
             void this.showLeader();
         });
 
@@ -814,6 +980,9 @@ export class LakesideViewComponent {
             if (this.fishing.reel() === '3d' && this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
             unbindInput();
+            uninstallProbe();
+            this.releaseControlsClaim?.();
+            this.releaseControlsClaim = null;
             observer?.disconnect();
             this.scene?.dispose();
             this.scene = null;
@@ -862,6 +1031,37 @@ export class LakesideViewComponent {
                 // Starting, or the wrangle: the button says so and does nothing.
                 return;
         }
+    }
+
+    // ─── the controls help ───
+
+    protected toggleControls(): void {
+        if (this.controlsOpen()) this.closeControls();
+        else this.openControls();
+    }
+
+    /**
+     * Show the help and move into it: focus on its Close button, where a
+     * reader hears the panel's name and the controls sentence (its label and
+     * description), and the pad's walk and A are scoped to it by the claim.
+     */
+    private openControls(): void {
+        this.controlsOpen.set(true);
+        this.releaseControlsClaim?.();
+        this.releaseControlsClaim = this.dialogs.claimInput({
+            element: this.controlsPanel().nativeElement,
+            cancel: () => this.closeControls(),
+        });
+        afterNextRender(() => this.controlsClose().nativeElement.focus(), { injector: this.injector });
+    }
+
+    /** Shut it — Close, Escape, the pad's B, or Controls again — and return focus to Controls. */
+    protected closeControls(): void {
+        if (!this.controlsOpen()) return;
+        this.controlsOpen.set(false);
+        this.releaseControlsClaim?.();
+        this.releaseControlsClaim = null;
+        this.controlsButton().nativeElement.focus();
     }
 
     /** The hint names the settings by the labels the Fish tab shows them with. */
@@ -1102,7 +1302,17 @@ export class LakesideViewComponent {
             camera.wheel(event.deltaY * scale);
         };
         const action = this.actionButton().nativeElement;
+        const host = this.host.nativeElement;
         const keydown = (event: KeyboardEvent): void => {
+            // Escape shuts the controls help first, from anywhere in the
+            // view — stopped here, on the window's capture phase, so the
+            // dialog's own Escape (the CDK's, on the document) never sees it.
+            if (event.key === 'Escape' && this.controlsOpen() && host.contains(event.target as Node)) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.closeControls();
+                return;
+            }
             // The scene's keys work from the action button too: after a
             // cast the focus is there, and the wrangle's arrows must pull
             // the rod rather than walk the dialog's focus away from it.
@@ -1149,6 +1359,49 @@ export class LakesideViewComponent {
         };
     }
 
+    /**
+     * `__pmdTestApi.lakeside` while the lake is up (F3D-7): the frame bench
+     * (doc 44 §9.2) and what a reader would hear. Rides the test API's own
+     * gate — dev builds, the e2e build's `debugHooks`, `?debug` — by only
+     * attaching where that API already exists; a shipped build has none.
+     */
+    private installProbe(): () => void {
+        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
+        if (!api) return () => undefined;
+        const probe = {
+            bench: (ms = 5_000) => this.scene?.bench(ms) ?? Promise.resolve(null),
+            phase: () => this.phase(),
+            description: () => this.description(),
+        };
+        api['lakeside'] = probe;
+        return () => {
+            if (api['lakeside'] === probe) delete api['lakeside'];
+        };
+    }
+
+    /**
+     * Auto's measurement (D9): let the lake settle, bench its first seconds
+     * at Full, and keep the verdict for the session — once, whichever lake
+     * or visit gets there first. Nothing while a choice is pinned.
+     */
+    private measureAuto(): void {
+        if (!this.scene || this.autoMeasuring) return;
+        if (this.lakeQuality.mode() !== 'auto' || this.lakeQuality.autoPicked() !== null) return;
+        this.autoMeasuring = true;
+        const { warmupMs, sampleMs } = FISHING_3D.autoQuality;
+        setTimeout(() => {
+            const scene = this.scene;
+            if (!scene) {
+                this.autoMeasuring = false;
+                return;
+            }
+            void scene.bench(sampleMs).then(bench => {
+                this.autoMeasuring = false;
+                if (bench && this.lakeQuality.mode() === 'auto') this.lakeQuality.recordAuto(autoLakeQuality(bench));
+            });
+        }, warmupMs);
+    }
+
     /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
     private async showLeader(): Promise<void> {
         try {
@@ -1170,13 +1423,12 @@ export class LakesideViewComponent {
 
     private fit(canvas: HTMLCanvasElement, entry?: ResizeObserverEntry): void {
         const dpr = window.devicePixelRatio || 1;
-        const device = entry?.devicePixelContentBoxSize?.[0];
-        if (device) {
-            this.scene?.resize(device.inlineSize, device.blockSize, dpr);
-            return;
-        }
-        const rect = canvas.getBoundingClientRect();
-        this.scene?.resize(rect.width * dpr, rect.height * dpr, dpr);
+        const size = lakeCanvasDevicePixels(
+            canvas.getBoundingClientRect(),
+            dpr,
+            entry?.devicePixelContentBoxSize?.[0],
+        );
+        this.scene?.resize(size.width, size.height, dpr);
     }
 
     private parkPhaser(): void {

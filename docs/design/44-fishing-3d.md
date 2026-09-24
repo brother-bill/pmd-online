@@ -830,6 +830,34 @@ To take them (about two minutes, on any machine or phone):
 
 Until someone runs the steps above, treat all three as guesses.
 
+### 9.3 What F3D-7 measured (2026-09-24)
+
+The shipped view, not the spike: the e2e build, `__pmdTestApi.lakeside.bench(10000)`
+(the spike's `bench()`, promoted), headless Chromium on SwiftShader (ANGLE,
+Vulkan, Subzero) — the software floor, never a phone. Day scene, idle line.
+
+| Viewport | Quality | Buffer (device px) | fps | p50 / p95 frame ms | Triangles |
+|---|---|---|---|---|---|
+| 1920×1080 @1x | Full | 874×396 | 26.1 | 15.9 / 83.3 | 59,712 |
+| 1920×1080 @1x | Light | 874×396 | 40.5 | 16.6 / 64.2 | 22,904 |
+| 390×844 @3x | Full | 637×567 | 28.0 | 16.1 / 80.3 | 59,656 |
+| 390×844 @3x | Light | 318×284 | 54.7 | 16.6 / 44.8 | 22,848 |
+
+- **The water is the whole cost.** Hiding it took the phone profile from 26
+  to 54 fps; of the §6 ladder, a 64×64 plane alone gave 35, dropping the
+  ripples alone 29, half the fragments alone 34.
+- **So D9's step exists** (`LakeQualitySettingService`, the lake's "Detail"
+  row): **Auto** (the default) benches the first two seconds after a one
+  second warm-up and steps down to **Light** under 30 fps for the session;
+  **Full** and **Light** can be pinned. Light is a 64×64 plane, the ripple
+  layers and the reflected-sky lookup compiled out (`LAKE_LIGHT`), and the
+  pixel-ratio cap at 1 instead of 2. On SwiftShader Auto picks Light at both
+  sizes; on a GPU it should keep Full, but no real phone has been measured.
+- **Fixed on the way:** the phone's buffer was 203×185 for a canvas covering
+  955×877 device px — `devicePixelContentBoxSize` inside the zoomed pane
+  under-reported by 3× (`lake-canvas-size.ts`), and the earlier 44–48 fps
+  phone reading was that bug, not the lake.
+
 ---
 
 ## §10 Ticket breakdown (if the owner says go)
