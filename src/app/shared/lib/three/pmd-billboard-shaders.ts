@@ -39,14 +39,33 @@ void main() {
 }
 `;
 
-/** Alpha-tested, not blended (doc 44 §5.3): the sprite writes depth and needs no sorting. */
+/**
+ * Alpha-tested, not blended (doc 44 §5.3): the sprite writes depth and needs
+ * no sorting.
+ *
+ * The rim light (§5.4, F3D-6) is drawn from the sprite's own alpha: an
+ * opaque texel whose neighbour one texel along `uRimStep` (towards the sun
+ * or moon, `rimTexelStep`) is empty, or outside this frame's cell, is on the
+ * lit edge and gets `uRim` added. The neighbour is fetched at exactly one
+ * texel's offset, so the rim is one texel wide at whatever integer scale the
+ * sprite is drawn — pixel-exact, like the rest of it. `uRim` black is off.
+ */
 export const BILLBOARD_FRAGMENT = /* glsl */ `
 uniform sampler2D uMap;
 uniform vec3 uTint;
+uniform vec3 uRim;
+uniform vec2 uRimStep;
+uniform vec2 uTexelUv;
+uniform vec4 uUvRect;
 varying vec2 vUv;
 void main() {
     vec4 c = texture2D(uMap, vUv);
     if (c.a < 0.5) discard;
-    gl_FragColor = vec4(c.rgb * uTint, 1.0);
+    vec3 col = c.rgb * uTint;
+    vec2 n = vUv + uRimStep * uTexelUv;
+    float inside = step(uUvRect.x, n.x) * step(n.x, uUvRect.z) * step(uUvRect.y, n.y) * step(n.y, uUvRect.w);
+    float open = 1.0 - inside * step(0.5, texture2D(uMap, n).a);
+    col += uRim * open;
+    gl_FragColor = vec4(col, 1.0);
 }
 `;

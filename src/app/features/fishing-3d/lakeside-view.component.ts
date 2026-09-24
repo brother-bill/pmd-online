@@ -50,7 +50,7 @@ import {
     rodPullFromVector,
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
-import { lakeLightingPhase, lakeNightTarget } from './lake-time';
+import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakeQualitySettingService, autoLakeQuality } from './lake-quality-setting.service';
 import { LakesideCamera } from './lakeside-camera';
@@ -110,7 +110,8 @@ const WHEEL_LINE_PX = 16;
 
 const SCENE_KEYS = {
     day: 'story.fishing.ui.lake.scene.day',
-    twilight: 'story.fishing.ui.lake.scene.twilight',
+    dawn: 'story.fishing.ui.lake.scene.dawn',
+    dusk: 'story.fishing.ui.lake.scene.dusk',
     night: 'story.fishing.ui.lake.scene.night',
 } as const;
 
@@ -799,6 +800,8 @@ export class LakesideViewComponent {
     /** Re-read every `clockCheckMs`, so dusk arrives while the tab is open. */
     private readonly now = signal(new Date());
     private readonly nightTarget = computed(() => lakeNightTarget(this.lakeTime.mode(), this.now()));
+    /** Which twilight the blend passes through: dawn before noon, dusk after. */
+    private readonly twilight = computed(() => lakeTwilightAt(this.now()));
     private readonly sceneLine = signal<string | null>(null);
 
     /**
@@ -809,7 +812,7 @@ export class LakesideViewComponent {
     protected readonly description = computed(() => {
         const override = this.sceneLine();
         if (override !== null) return override;
-        const setting = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget())]);
+        const setting = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget(), this.twilight())]);
         const phase = this.phaseLine();
         return phase ? `${setting} ${phase}` : setting;
     });
@@ -823,7 +826,8 @@ export class LakesideViewComponent {
 
         effect(() => {
             const target = this.nightTarget();
-            this.scene?.setNightTarget(target);
+            const twilight = this.twilight();
+            this.scene?.setNightTarget(target, twilight);
         });
 
         effect(() => {
@@ -858,6 +862,7 @@ export class LakesideViewComponent {
             try {
                 this.scene = new LakesideScene(canvas, {
                     night: this.nightTarget(),
+                    twilight: this.twilight(),
                     reducedMotion: this.uiSettings.reduceMotion(),
                     camera: { step: dt => this.frame(dt) },
                     onContextLost: () => this.interrupt(),

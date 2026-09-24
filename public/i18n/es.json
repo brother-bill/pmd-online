@@ -2344,8 +2344,9 @@
                     "interrupted": "La vista del lago se interrumpió.",
                     "back2d": "Volver al estanque 2D",
                     "scene": {
-                        "day": "Un embarcadero de madera que se adentra en un lago de día, con árboles en la orilla cercana y colinas en la bruma.",
-                        "twilight": "Un embarcadero de madera que se adentra en un lago al atardecer, con el cielo entre el día y la noche.",
+                        "day": "Un embarcadero de madera que se adentra en un lago de día, con juncos y rocas en la orilla cercana, árboles detrás y una orilla lejana boscosa en la bruma.",
+                        "dawn": "Un embarcadero de madera que se adentra en un lago al amanecer, con el sol recién salido a la izquierda y una neblina rosada sobre la orilla lejana.",
+                        "dusk": "Un embarcadero de madera que se adentra en un lago al atardecer, con el sol poniéndose tras la orilla lejana y el agua color cobre.",
                         "night": "Un embarcadero de madera que se adentra en un lago de noche, bajo la luna y las estrellas."
                     },
                     "time": {

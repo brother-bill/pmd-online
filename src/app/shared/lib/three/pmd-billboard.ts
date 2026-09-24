@@ -28,6 +28,8 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *   with the same integer scale as the sprite (`handWorld`).
  * - **Night tint (§5.4):** the caller hands in the sky palette's sprite tint
  *   every frame, so the sprite darkens with the lake instead of glowing.
+ * - **Rim light (§5.4, F3D-6):** and, optionally, a rim colour and the texel
+ *   step towards the light, lighting the one-texel edge that faces it.
  *
  * The texture belongs to the `PmdSpriteSheets` registry that loaded it;
  * `dispose()` here frees the quad's geometry and material only.
@@ -44,6 +46,11 @@ export interface BillboardView {
     readonly tint: THREE.Color;
     /** One sprite texel in world units. */
     readonly worldPerTexel: number;
+    /**
+     * The rim light: its colour (already scaled; black = none) and the
+     * whole-texel step towards the light (`rimTexelStep`). Absent, no rim.
+     */
+    readonly rim?: { readonly color: THREE.Color; readonly step: THREE.Vector2 };
 }
 
 /**
@@ -79,6 +86,9 @@ export class PmdBillboard {
         uUvRect: THREE.IUniform<THREE.Vector4>;
         uDepthNudge: THREE.IUniform<number>;
         uTint: THREE.IUniform<THREE.Color>;
+        uRim: THREE.IUniform<THREE.Color>;
+        uRimStep: THREE.IUniform<THREE.Vector2>;
+        uTexelUv: THREE.IUniform<THREE.Vector2>;
     };
     private anim: PmdAnimationSheet;
     private animStartMs = 0;
@@ -106,6 +116,9 @@ export class PmdBillboard {
             uUvRect: { value: new THREE.Vector4(0, 0, 1, 1) },
             uDepthNudge: { value: PMD_BILLBOARD_DEPTH_NUDGE },
             uTint: { value: new THREE.Color(1, 1, 1) },
+            uRim: { value: new THREE.Color(0, 0, 0) },
+            uRimStep: { value: new THREE.Vector2(0, 1) },
+            uTexelUv: { value: new THREE.Vector2(1 / first.imageSize.w, 1 / first.imageSize.h) },
         };
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0); // corners: x in [-0.5, 0.5], y in [0, 1]
@@ -155,6 +168,7 @@ export class PmdBillboard {
         this.uniforms.uMap.value = next.texture;
         this.uniforms.uFrameTexels.value.set(next.frameSize.w, next.frameSize.h);
         this.uniforms.uFeetTexels.value = next.feetTexels;
+        this.uniforms.uTexelUv.value.set(1 / next.imageSize.w, 1 / next.imageSize.h);
         return true;
     }
 
@@ -178,6 +192,12 @@ export class PmdBillboard {
         );
         this.uniforms.uViewport.value.copy(view.viewportPx);
         this.uniforms.uTint.value.copy(view.tint);
+        if (view.rim) {
+            this.uniforms.uRim.value.copy(view.rim.color);
+            this.uniforms.uRimStep.value.copy(view.rim.step);
+        } else {
+            this.uniforms.uRim.value.setRGB(0, 0, 0);
+        }
     }
 
     /**
