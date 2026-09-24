@@ -3912,6 +3912,153 @@
                 "trophies": "Hitos",
                 "noTrophies": "Aún no hay hitos.",
                 "close": "Cerrar"
+            },
+            "planning": {
+                "title": "Planificación",
+                "heading": "Planificación — mañana, día {{day}}",
+                "dock": "Planificar el día {{day}}",
+                "open": "Abrir las puertas — día {{day}}",
+                "walk": "Pasear por el local",
+                "retire": "Cerrar la cafetería",
+                "retireTitle": "¿Cerrar la cafetería?",
+                "retireBody": "La racha termina aquí y se pagan los días servidos. Perder un día nunca paga menos que cerrar antes.",
+                "retireYes": "Cerrar del todo",
+                "retireNo": "Seguir",
+                "ready": "Listo",
+                "readyUp": "Estoy listo",
+                "status": {
+                    "host": "{{till}} Poké en la caja. Planifica mañana y abre las puertas.",
+                    "guest": "El anfitrión está planificando. Pasea por el local o pulsa Listo cuando estés preparado.",
+                    "editing": "Reorganizando el local — Hecho lo guarda, Descartar lo deshace."
+                },
+                "tab": {
+                    "ledger": "Libro",
+                    "tomorrow": "Mañana",
+                    "upgrades": "Mejoras",
+                    "layout": "Distribución",
+                    "menu": "Menú",
+                    "radio": "Radio"
+                },
+                "ledger": {
+                    "till": "Caja: {{till}} Poké",
+                    "tillNote": "La caja paga las mejoras. Gastarla nunca reduce la paga de nadie.",
+                    "day": "Día",
+                    "takings": "Ingresos",
+                    "served": "Servidos",
+                    "lost": "Perdidos",
+                    "stars": "Estrellas",
+                    "total": "{{total}} Poké en {{days}} días.",
+                    "empty": "Aún no se ha jugado ningún día.",
+                    "progress": "Toca el día {{day}} de {{days}}."
+                },
+                "tomorrow": {
+                    "length": "Servicio: {{time}}",
+                    "limit": "Si pierdes {{limit}} clientes, pierdes el día",
+                    "shortage": "Mañana faltará {{item}}: cambia el menú si te perjudica.",
+                    "mopDiscount": "La fregona está a mitad de precio esta noche.",
+                    "answers": "Qué ayuda",
+                    "owned": "Comprado",
+                    "notOwned": "Sin comprar"
+                },
+                "shop": {
+                    "suggested": "Ayuda mañana",
+                    "status": {
+                        "buy": "Comprar — {{price}}",
+                        "owned": "Comprado",
+                        "short": "{{price}} — no alcanza la caja",
+                        "locked": "Nivel de cafetería {{level}}"
+                    }
+                },
+                "layout": {
+                    "intro": "Mueve puestos y mesas. Las paredes, la puerta y el pasillo de los clientes no se mueven.",
+                    "edit": "Reorganizar el local",
+                    "how": "Coge una pieza, mueve el cursor por el local y déjala. Un asiento levanta toda su mesa.",
+                    "palette": "Por colocar",
+                    "legend": "Controles",
+                    "legendMove": "Mover",
+                    "legendPick": "Coger / dejar",
+                    "touch": "Toca el local para coger una pieza y vuelve a tocar para dejarla.",
+                    "pick": "Coger",
+                    "put": "Dejar",
+                    "rotate": "Girar",
+                    "putBack": "Devolver",
+                    "holding": "Llevas: {{piece}}.",
+                    "emptyHand": "Manos libres.",
+                    "under": "Cursor en {{x}}, {{y}}: {{piece}}.",
+                    "problems": "Por qué el local no puede abrir",
+                    "valid": "El local está listo para abrir.",
+                    "done": "Hecho",
+                    "discard": "Descartar cambios",
+                    "doneHeld": "Primero deja la pieza que llevas.",
+                    "doneInvalid": "Primero arregla los problemas de arriba.",
+                    "echo": {
+                        "picked": "Has cogido: {{piece}}.",
+                        "placed": "Has dejado: {{piece}}.",
+                        "swapped": "Has intercambiado {{piece}} y {{other}}.",
+                        "returned": "Has devuelto: {{piece}}.",
+                        "stowed": "{{piece}}: espera por colocar.",
+                        "taken": "Has cogido del almacén: {{piece}}.",
+                        "rotated": "Has girado la mesa.",
+                        "fixed": "{{piece}}: no se mueve y no se le puede poner nada encima.",
+                        "spawn": "Deja libres los puntos de salida de los cocineros.",
+                        "empty": "Aquí no hay nada que coger.",
+                        "occupied": "Estorba: {{piece}}.",
+                        "outside": "Eso no cabe dentro del local.",
+                        "handFull": "Primero deja lo que llevas.",
+                        "noneLeft": "No queda ninguna por colocar.",
+                        "noRotate": "Solo se giran las mesas.",
+                        "nothingHeld": "No llevas nada."
+                    }
+                },
+                "guest": {
+                    "layout": "Solo el anfitrión reorganiza el local. Verás el cambio cuando termine."
+                },
+                "menu": {
+                    "how": "Añade un plato esta noche (hasta {{max}}) o cambia uno.",
+                    "spent": "Ya se ha hecho el cambio de menú de esta noche.",
+                    "current": "En el menú ({{n}} de {{max}})",
+                    "candidates": "Otros platos de la cafetería",
+                    "swapOut": "Cambiar",
+                    "swapping": "Se cambia",
+                    "swapIn": "Poner en su lugar",
+                    "add": "Añadir",
+                    "dropOnly": "Solo quitar {{dish}}",
+                    "noCandidates": "Aún no hay más platos desbloqueados.",
+                    "refusal": {
+                        "spent": "Un cambio por noche",
+                        "full": "Un menú lleva {{max}} como máximo",
+                        "last": "Deja al menos un plato",
+                        "layout": "No se puede cocinar en este local",
+                        "locked": "No desbloqueado"
+                    }
+                },
+                "radio": {
+                    "how": "Elige la canción de mañana. Cualquier cocinero puede girar el dial.",
+                    "today": "La canción del día"
+                },
+                "piece": {
+                    "wall": "pared",
+                    "floor": "suelo",
+                    "crate": "caja",
+                    "stove": "fogón",
+                    "board": "tabla de cortar",
+                    "counter": "encimera",
+                    "rack": "escurreplatos",
+                    "sink": "fregadero",
+                    "bin": "cubo",
+                    "press": "exprimidor",
+                    "pass": "pase",
+                    "table": "mesa",
+                    "seat": "asiento",
+                    "door": "puerta",
+                    "path": "pasillo de clientes",
+                    "stoveSlot": "hueco para fogón",
+                    "boardSlot": "hueco para tabla",
+                    "radio": "radio",
+                    "hatch": "ventanilla",
+                    "bell": "campanilla",
+                    "mop": "fregona y cubo"
+                }
             }
         }
     },
