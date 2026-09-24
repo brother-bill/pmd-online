@@ -42,6 +42,7 @@ import {
     lakeActionIdle,
     rodPullFromVector,
 } from './lake-reel';
+import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget } from './lake-time';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakesideCamera } from './lakeside-camera';
@@ -122,8 +123,9 @@ interface ParkableLoop {
  *   anyway, because the pond dialog already holds the UI capture.
  * - **Resize:** a ResizeObserver on the canvas, in DEVICE pixels. The dialog
  *   is a CDK pane (screen space, zoomed by `--ui-magnification`), so CSS
- *   pixels are not what the canvas covers; `devicePixelContentBoxSize` is,
- *   with the painted rect as the fallback where a browser lacks it.
+ *   pixels are not what the canvas covers. The painted rect times the DPR
+ *   is, and `devicePixelContentBoxSize` is taken where it agrees with that
+ *   (`lake-canvas-size.ts` — it does not always, F3D-7).
  * - **Close:** the scene disposes every geometry, material and texture, the
  *   renderer, and the context itself; Phaser wakes.
  * - **Context loss:** "The lake view was interrupted", and a button back to
@@ -1188,13 +1190,12 @@ export class LakesideViewComponent {
 
     private fit(canvas: HTMLCanvasElement, entry?: ResizeObserverEntry): void {
         const dpr = window.devicePixelRatio || 1;
-        const device = entry?.devicePixelContentBoxSize?.[0];
-        if (device) {
-            this.scene?.resize(device.inlineSize, device.blockSize, dpr);
-            return;
-        }
-        const rect = canvas.getBoundingClientRect();
-        this.scene?.resize(rect.width * dpr, rect.height * dpr, dpr);
+        const size = lakeCanvasDevicePixels(
+            canvas.getBoundingClientRect(),
+            dpr,
+            entry?.devicePixelContentBoxSize?.[0],
+        );
+        this.scene?.resize(size.width, size.height, dpr);
     }
 
     private parkPhaser(): void {
