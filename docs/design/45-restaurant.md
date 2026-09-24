@@ -433,7 +433,7 @@ export function kitchenHash(state: KitchenState): number;
 ```
 
 - **Integer maths only.** Positions are in 1/16-pixel units (a cell = 256);
-  a chef moves 51 units a tick straight and 36 diagonally (≈ 4 cells/s) from
+  a chef moves 70 units a tick straight and 49 diagonally (≈ 5.5 cells/s; R19 — 51/36 before) from
   a lookup table. JavaScript's `+ − × ÷` on doubles are deterministic across
   engines, but `Math.sin`/`cos`/`pow` are implementation-defined, and two
   browsers disagreeing in the 15th digit is a desync. So no floats cross a
