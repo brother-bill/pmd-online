@@ -1,4 +1,4 @@
-import { EnvironmentInjector, Injector } from '@angular/core';
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
 import { localDayKey } from '@singularity/pmd-contracts';
@@ -6,10 +6,16 @@ import { emptyYardRecords, recordYardResult } from '../../../shared/lib/minigame
 import type { YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { TableSnapshot } from '../../../shared/lib/multiplayer/seq-table';
-import { tableStateHash } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
+import {
+    RESTAURANT_GAME_ID,
+    RESTAURANT_TABLE_DEF,
+    RESTAURANT_TABLE_ID,
+    RESTAURANT_TABLE_OPTIONS,
+    quickStartConfig,
+} from '../restaurant/restaurant-lobby';
 
 /**
  * The Play Yard's OFFLINE end-to-end path (doc 19 §7 / doc 21 §6): open a
@@ -286,79 +292,89 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
 });
 
 /**
- * Two peers on one in-memory link. Delivery is synchronous and to every
- * other peer; the table code itself decides who acts on what (only the host
- * validates an intent, only the host's events and snapshots are adopted).
+ * Two clients over one room (doc 45 R6b): a table hello is broadcast once, at
+ * open, so whoever opened FIRST never heard it from whoever came later — and
+ * both went on hosting a table of one (two cafés each showing "Chefs 1").
+ * The bus below delivers every table message to the other peers, queued and
+ * in order, so the merge is the real handler code, not a stub's say-so.
  */
-class LinkedParty {
-    readonly others: LinkedParty[] = [];
-    onTableIntent?: (envelope: unknown, from: string) => void;
-    onTableEvent?: (event: unknown, from: string) => void;
-    onTableHello?: (payload: unknown, from: string) => void;
-    onTableBye?: (payload: unknown, from: string) => void;
-    onTableSnapshotRequest?: (tableId: string, from: string) => void;
-    onTableSnapshot?: (snapshot: TableSnapshot, from: string) => void;
-
-    constructor(readonly selfId: string) {}
-
-    peers = () => this.others.map(peer => ({ peerId: peer.selfId }));
-    announceTable = (tableId: string, gameId: string, hostId: string, seq: number) => {
-        for (const peer of this.others) peer.onTableHello?.({ tableId, gameId, hostId, seq }, this.selfId);
-    };
-    leaveTable = (tableId: string) => {
-        for (const peer of this.others) peer.onTableBye?.({ tableId }, this.selfId);
-    };
-    sendTableIntent = (envelope: unknown) => {
-        for (const peer of this.others) peer.onTableIntent?.(envelope, this.selfId);
-    };
-    broadcastTableEvents = (events: readonly unknown[]) => {
-        for (const event of events) for (const peer of this.others) peer.onTableEvent?.(event, this.selfId);
-    };
-    requestTableSnapshot = (tableId: string) => {
-        for (const peer of this.others) peer.onTableSnapshotRequest?.(tableId, this.selfId);
-    };
-    sendTableSnapshot = (snapshot: TableSnapshot, to: string) => {
-        this.others.find(peer => peer.selfId === to)?.onTableSnapshot?.(snapshot, this.selfId);
-    };
-}
-
-describe('TableSessionService — two peers open the same table (doc 26 §2, doc 45 §3.8)', () => {
-    // Either order: the first opener may be the one with the lower id (the
-    // newcomer yields) or the higher (the first opener yields to the newcomer).
-    it.each([
-        ['aaa', 'bbb'],
-        ['bbb', 'aaa'],
-    ])("opened by %s then %s: the one that yields adopts the other's table and sits down at it", (first, second) => {
-        const one = new LinkedParty(first);
-        const two = new LinkedParty(second);
-        one.others.push(two);
-        two.others.push(one);
-        const parent = TestBed.inject(EnvironmentInjector);
-        const tableFor = (party: LinkedParty) =>
-            Injector.create({
-                parent,
-                providers: [
-                    { provide: PartySessionService, useValue: party },
-                    { provide: SaveService, useValue: new FakeSave() },
-                    { provide: TableSessionService },
-                ],
-            }).get(TableSessionService);
-        const tableOne = tableFor(one);
-        const tableTwo = tableFor(two);
-
-        // The first walks up while the second is not at the table, so its
-        // hello goes nowhere. The second opens — and hosts — its own copy and
-        // says hello naming itself host. Whoever has the higher id yields: it
-        // elects the other, asks for its snapshot and sits down at it.
-        tableOne.open('gummi-drop');
-        tableTwo.open('gummi-drop');
-
-        for (const table of [tableOne, tableTwo]) {
-            expect(table.state()!.hostId).toBe('aaa');
-            expect([...table.state()!.seats.map(seat => seat.id)].sort()).toEqual(['aaa', 'bbb']);
+describe('TableSessionService — two clients merge into one table', () => {
+    type Handler = ((...args: unknown[]) => void) | undefined;
+    class Bus {
+        readonly peers = new Map<string, BusSession>();
+        readonly queue: (() => void)[] = [];
+        flush(): void {
+            for (let guard = 0; this.queue.length > 0 && guard < 10_000; guard++) this.queue.shift()!();
         }
-        expect(tableStateHash(tableTwo.state()!)).toBe(tableStateHash(tableOne.state()!));
-        tableOne.close();
-        tableTwo.close();
-    });
+        others(self: string): BusSession[] {
+            return [...this.peers.values()].filter(peer => peer.selfId !== self);
+        }
+    }
+    class BusSession {
+        onTableIntent?: Handler;
+        onTableEvent?: Handler;
+        onTableHello?: Handler;
+        onTableBye?: Handler;
+        onTableSnapshotRequest?: Handler;
+        onTableSnapshot?: Handler;
+        constructor(
+            readonly selfId: string,
+            private readonly bus: Bus,
+        ) {
+            bus.peers.set(selfId, this);
+        }
+        peers = () => this.bus.others(this.selfId).map(peer => ({ peerId: peer.selfId }));
+        private post(to: BusSession[], deliver: (peer: BusSession) => void): void {
+            for (const peer of to) this.bus.queue.push(() => deliver(peer));
+        }
+        announceTable = (tableId: string, gameId: string, hostId: string, seq: number) =>
+            this.post(this.bus.others(this.selfId), peer => peer.onTableHello?.({ tableId, gameId, hostId, seq }, this.selfId));
+        leaveTable = (tableId: string) =>
+            this.post(this.bus.others(this.selfId), peer => peer.onTableBye?.({ tableId }, this.selfId));
+        sendTableIntent = (envelope: unknown) =>
+            this.post(this.bus.others(this.selfId), peer => peer.onTableIntent?.(envelope, this.selfId));
+        broadcastTableEvents = (events: unknown[]) =>
+            this.post(this.bus.others(this.selfId), peer => {
+                for (const event of events) peer.onTableEvent?.(event, this.selfId);
+            });
+        requestTableSnapshot = (tableId: string) =>
+            this.post(this.bus.others(this.selfId), peer => peer.onTableSnapshotRequest?.(tableId, this.selfId));
+        sendTableSnapshot = (snapshot: unknown, to: string) =>
+            this.post(this.bus.others(this.selfId).filter(peer => peer.selfId === to), peer => peer.onTableSnapshot?.(snapshot, this.selfId));
+    }
+
+    function client(id: string, bus: Bus): TableSessionService {
+        const injector = Injector.create({
+            providers: [
+                { provide: PartySessionService, useValue: new BusSession(id, bus) },
+                { provide: SaveService, useValue: new FakeSave() },
+                { provide: TableSessionService },
+            ],
+        });
+        return injector.get(TableSessionService);
+    }
+
+    const sitDown = (table: TableSessionService) =>
+        table.openCustom(RESTAURANT_TABLE_DEF, RESTAURANT_GAME_ID, RESTAURANT_TABLE_ID, RESTAURANT_TABLE_OPTIONS);
+
+    for (const [first, second] of [['aaa', 'bbb'], ['bbb', 'aaa']] as const) {
+        it(`${first} sits first, ${second} second: one table, both seated, the lower id hosting`, () => {
+            const bus = new Bus();
+            const tables = { aaa: client('aaa', bus), bbb: client('bbb', bus) };
+            sitDown(tables[first]);
+            bus.flush();
+            tables[first].propose(quickStartConfig('diner'));
+            bus.flush();
+            sitDown(tables[second]);
+            bus.flush();
+
+            const [a, b] = [tables.aaa.state()!, tables.bbb.state()!];
+            expect(a.hostId).toBe('aaa');
+            expect(b.hostId).toBe('aaa');
+            expect(a.seats.map(seat => seat.id).sort()).toEqual(['aaa', 'bbb']);
+            expect(b.seats).toEqual(a.seats);
+            expect(b.seq).toBe(a.seq);
+            for (const table of Object.values(tables)) table.close();
+        });
+    }
 });

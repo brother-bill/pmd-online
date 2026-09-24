@@ -5,6 +5,11 @@ import { initKitchen, kitchenHash, stepKitchen } from '../app/shared/lib/kitchen
 import { checkpointOf } from '../app/shared/lib/kitchen/kitchen-run';
 import type { CkFramePayload } from '../app/shared/lib/kitchen/kitchen-protocol';
 import { isHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
+import { layoutOf } from '../app/shared/lib/kitchen/kitchen-layout';
+import { getBlueprint } from '../app/shared/config/restaurant/blueprints';
+import { KitchenSession } from '../app/core/services/restaurant/restaurant-session';
+import { LoopbackKitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
+import { KitchenAutopilot } from '../app/shared/lib/kitchen/kitchen-autopilot';
 import type { RandomChefTally } from './restaurant-sync.harness';
 import { FakeKitchenRoom, SyncRig, fetchSomething, hostTick, iaCount, randomChef } from './restaurant-sync.harness';
 
@@ -192,6 +197,86 @@ describe('restaurant sync — joins and drops (§3.6)', () => {
     });
 });
 
+describe('restaurant sync — the run (§16.6)', () => {
+    it('two days over the room: the host\'s next, a layout commit, a radio turn and open reach every chef in frames', () => {
+        const room = new FakeKitchenRoom({ seed: 7, drop: { ckIntent: 0.05, ckFrame: 0.02 }, latencyMs: [5, 20] });
+        const rig = new SyncRig(room);
+        // A run's day has to be WON to see a second one, so the crew cooks
+        // for real: the easy tier-0 card under the relaxed-patience assist,
+        // which the autopilot crew wins on every seed tried.
+        const start: KitchenSetup = {
+            ...setup(60),
+            menu: ['apple_slices', 'dream_juice', 'sitrus_sizzle'],
+            chefs: CHEFS.slice(0, 2),
+            assists: { patience: 3, speed: 0, burn: 0 },
+            run: { playlist: ['a', 'b', 'c', 'd'] },
+        };
+        rig.add('aaa', { setup: start });
+        rig.add('bbb', { setup: start });
+        const [host, guest] = [rig.session('aaa'), rig.session('bbb')];
+        for (const session of [host, guest]) {
+            const pilot = new KitchenAutopilot();
+            session.onApplied = state => pilot.applied(state, session);
+        }
+        const both = (phase: string) => () => [host, guest].every(s => s.stats().phase === phase);
+
+        expect(rig.runUntil(both('ended'), 400_000)).toBe(true);
+        expect(host.current()!.run!.status).toBe('on');
+        expect(guest.current()!.score.served).toBeGreaterThan(0);
+        // A guest cannot move the run on; the host's `next` rides a frame
+        // even though no tick passes in a run's `ended`.
+        expect(guest.host({ kind: 'next' })).toBe(false);
+        expect(host.host({ kind: 'next' })).toBe(true);
+        expect(rig.runUntil(both('planning'), 5_000)).toBe(true);
+
+        const moved = layoutOf(getBlueprint('diner')!);
+        moved.rows[5] = '#.PPPPPPPPP...PPPPPPPPP#';
+        host.host({ kind: 'layout', ...moved });
+        host.host({ kind: 'radio', at: 3 });
+        expect(rig.runUntil(() => guest.current()!.radio?.at === 3, 5_000)).toBe(true);
+        expect(guest.current()!.layout).toEqual(moved);
+        const chefs = host.current()!.chefs.map(chef => ({ peer: chef.peer, species: chef.species }));
+        host.host({ kind: 'open', roster: chefs });
+        expect(rig.runUntil(both('ended'), 400_000)).toBe(true);
+
+        const [a, b] = hashes(rig, ['aaa', 'bbb']);
+        expect(b).toBe(a);
+        expect(host.current()!.run!.day).toBe(2);
+        expect(replay(start, room.framesBy.get('aaa')!)).toBe(a);
+        for (const s of [host, guest]) expect(s.stats().desyncs).toBe(0);
+        expect(guest.stats().rttMs).not.toBeNull();
+        // Two whole four-minute days of a cooking crew: ~9 s of real
+        // stepKitchen on this box, over vitest's 5 s default.
+    }, 60_000);
+
+    it('solo is the same session on the loopback: host, one tick per 50 ms, and the pause holds time', () => {
+        let now = 0;
+        const solo = new KitchenSession({
+            transport: new LoopbackKitchenTransport('me'),
+            clock: () => now,
+            setup: { ...setup(30), chefs: [{ peer: 'me', species: '0025' }] },
+        });
+        solo.start();
+        expect(solo.isHost).toBe(true);
+        expect(solo.stats().solo).toBe(true);
+        const step = (ms: number) => {
+            now += ms;
+            solo.tick();
+        };
+        for (let i = 0; i < 3; i++) step(50);
+        expect(solo.current()!.tick).toBe(3);
+        solo.submit({ kind: 'mv', d: 3, x: 0, y: 0 });
+        step(50);
+        expect(solo.current()!.seen[0]).toBe(1);
+        solo.setPaused(true);
+        for (let i = 0; i < 10; i++) step(50);
+        expect(solo.current()!.tick).toBe(4);
+        solo.setPaused(false);
+        step(50);
+        expect(solo.current()!.tick).toBe(5);
+    });
+});
+
 describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
     const pair = CHEFS.slice(0, 2);
     const runSetup = (): KitchenSetup => ({
@@ -208,18 +293,18 @@ describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
         const host = rig.add('aaa', { setup: start, hostId: 'aaa' });
 
         expect(rig.runUntil(ended(rig, ['aaa']), 300_000)).toBe(true);
-        const frozenAt = room.framesBy.get('aaa')!.length;
+        const frozenAt = host.current()!.tick;
         // A teammate's tab joins over the results, from the host's snapshot.
+        // Frames keep flowing there (framesFlow), but no tick passes.
         const late = rig.add('bbb', { runId: host.run });
         expect(rig.runUntil(() => late.current()?.phase === 'ended', 5_000)).toBe(true);
-        expect(room.framesBy.get('aaa')!.length).toBe(frozenAt);
+        expect(host.current()!.tick).toBe(frozenAt);
 
         expect(late.host({ kind: 'next' })).toBe(false);
         expect(host.host({ kind: 'next' })).toBe(true);
         // Nobody cooked, so the day is lost and `next` ends the run; a won
         // day goes on to planning (below).
         expect(rig.runUntil(() => phases(rig, ['aaa', 'bbb']).every(phase => phase === 'over'), 10_000)).toBe(true);
-        expect(room.framesBy.get('aaa')!.length).toBe(frozenAt + 1);
         expect(late.stats().hash).toBe(host.stats().hash);
         expect(replay(start, room.framesBy.get('aaa')!)).toBe(host.stats().hash);
         expect(late.stats().desyncs).toBe(0);

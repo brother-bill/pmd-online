@@ -218,34 +218,32 @@ describe('restaurant lobby — every start is a run (doc 45 §13, §17 "Amends R
     const chefs = [{ peer: HOST, species: '0001' }];
 
     it("carries the HOST's dish pool and playlist, so every reducer is handed the same run", () => {
-        const unlocks = { level: 1, dishes: ['dream_juice'], playlist: ['a', 'b'] };
-        const start = buildRestaurantStart(DINER, 1, chefs, DAY, unlocks);
-        // Catalogue order: every dish at or under level 1, and the prize.
-        const pool = RECIPES.filter(dish => dish.tier <= 1 || dish.id === 'dream_juice').map(dish => dish.id);
-        expect(start.setup.run).toEqual({ dishes: pool, playlist: ['a', 'b'] });
+        const run = { dishes: ['apple_slices', 'dream_juice'], playlist: ['a', 'b'] };
+        const start = buildRestaurantStart(DINER, 1, chefs, DAY, run);
+        expect(start.setup.run).toEqual({ ...run, remix: false });
         expect(start.setup.resume).toBeUndefined();
         // Over the wire and back, as a guest reads it.
         expect(parseRestaurantStart(JSON.parse(JSON.stringify(start)))).toEqual(start);
         expect(initKitchen(start.setup).run?.day).toBe(1);
     });
 
-    it('a new player plays the tier-0 pool and the ten day tracks; Remix rides along', () => {
-        const start = buildRestaurantStart({ ...DINER, run: { remix: true } }, 1, chefs, DAY);
-        expect(start.setup.run!.dishes).toEqual(RECIPES.filter(dish => dish.tier === 0).map(dish => dish.id));
-        expect(start.setup.run!.playlist).toEqual([...RESTAURANT_DAY_TRACKS]);
-        expect(start.setup.run!.remix).toBe(true);
+    it("Remix rides along; with no run facts it is one service", () => {
+        const run = { dishes: RECIPES.filter(dish => dish.tier === 0).map(dish => dish.id), playlist: [...RESTAURANT_DAY_TRACKS] };
+        expect(buildRestaurantStart({ ...DINER, run: { remix: true } }, 1, chefs, DAY, run).setup.run!.remix).toBe(true);
+        expect(buildRestaurantStart(DINER, 1, chefs, DAY).setup.run).toBeUndefined();
     });
 
     it("Continue deals the checkpoint as the setup's resume — into that day's planning — and a bad one starts fresh", () => {
         const checkpoint = wonDayCheckpoint(1);
         const card: RestaurantConfig = { ...DINER, run: { resume: checkpoint as unknown as Record<string, unknown> } };
-        const start = buildRestaurantStart(card, 1, chefs, DAY);
+        const run = { dishes: ['apple_slices', 'sitrus_sizzle'], playlist: ['d1', 'd2'] };
+        const start = buildRestaurantStart(card, 1, chefs, DAY, run);
         expect(start.setup.resume).toEqual(checkpoint);
         const state = initKitchen(start.setup);
         expect(state.phase).toBe('planning');
         expect(state.run!.day).toBe(2);
 
-        const broken = buildRestaurantStart({ ...DINER, run: { resume: { ...checkpoint, day: 99 } } }, 1, chefs, DAY);
+        const broken = buildRestaurantStart({ ...DINER, run: { resume: { ...checkpoint, day: 99 } } }, 1, chefs, DAY, run);
         expect(broken.setup.resume).toBeUndefined();
         expect(initKitchen(broken.setup).run!.day).toBe(1);
     });

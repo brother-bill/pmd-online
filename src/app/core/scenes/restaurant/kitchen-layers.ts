@@ -32,7 +32,7 @@ export interface KitchenLayerContext {
     grid: KitchenGrid;
     /** The room the grid is drawn in: cell size, origin, the unit conversion. */
     layout: RestaurantLayout;
-    /** The local chef's roster index; -1 for a spectator, who has none. */
+    /** The local chef's roster index. */
     self: number;
     reducedMotion: boolean;
     /** Crisp world text at the room's zoom. */

@@ -75,22 +75,13 @@ export class KitchenView {
         );
     }
 
-    /**
-     * Once a frame, from the last two applied ticks. `own` is the local
-     * chef's PREDICTED position in a party (§3.5 — the frames trail our own
-     * presses by a round trip); it is drawn there instead of interpolated.
-     */
-    render(
-        state: KitchenState,
-        prev: KitchenState,
-        alpha: number,
-        own: { index: number; at: { x: number; y: number } } | null = null,
-    ): void {
+    /** Once a frame, from the last two applied ticks. */
+    render(state: KitchenState, prev: KitchenState, alpha: number): void {
         for (const [index, body] of this.bodies) {
             const to = state.chefs[index];
             if (!to) continue;
             const from = prev.chefs[index] ?? to;
-            const units = own?.index === index ? own.at : chefAt(from, to, alpha);
+            const units = chefAt(from, to, alpha);
             const at = unitsToWorld(units.x, units.y);
             body.sprite.setPosition(at.x, at.y);
             body.shadow.setPosition(at.x, at.y);

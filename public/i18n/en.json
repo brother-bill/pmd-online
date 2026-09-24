@@ -4602,7 +4602,11 @@
                     "bottle": "A finished drink",
                     "mix": "A cooked dish",
                     "mop": "The mop"
-                }
+                },
+                "syncing": "Resyncing…",
+                "synced": "In sync",
+                "syncRtt": "In sync · {{ms}} ms",
+                "desyncs": "Resynced ×{{count}}"
             },
             "results": {
                 "title": "Service over — {{layout}}",

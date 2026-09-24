@@ -1711,29 +1711,33 @@ export class TestApiService {
             },
 
             /**
-             * One of the café's HOST inputs (doc 45 §16.6) — `{ kind: 'radio',
-             * at }`, `{ kind: 'layout', rows, vessels }`, `{ kind: 'open',
-             * roster }`, `{ kind: 'next' }` … — parsed like a frame's and sent
-             * down the planning panel's own sink. False when malformed, when
-             * nothing is running, or when this client does not host.
+             * One HOST input, as the planning panel or the results' Continue
+             * would send it (doc 45 §16.6): `{ kind: 'layout', rows, vessels }`,
+             * `{ kind: 'radio', at }`, `{ kind: 'buy', u }`, `{ kind: 'open',
+             * roster }`, `{ kind: 'next' }`, `{ kind: 'retire' }`. Parsed like
+             * a frame's host input and framed on the next tick; false when
+             * malformed, when no service runs, or on a guest (only the host
+             * frames).
              */
-            restaurantHostInput: (input: unknown) => {
+            restaurantHost: (input: unknown) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    debugRestaurantHostInput?: (raw: unknown) => boolean;
+                    debugRestaurantHost?: (raw: unknown) => boolean;
                 };
-                return scene?.debugRestaurantHostInput?.(input) ?? false;
+                return scene?.debugRestaurantHost?.(input) ?? false;
             },
 
             /**
-             * Put a won day 1 on this save (the run golden's card, cooked by
-             * the bot offline) — so the chef's table's *Continue* tab offers a
-             * run at its planning. Resolves the run id, or null off the café.
+             * Let the crew bot cook this client's chef (`KitchenAutopilot`):
+             * every service from now on, the running one included, until
+             * `restaurantBot(false)`. In a party, turn it on on EVERY client
+             * before the doors open — each runs the whole crew over the same
+             * frames and presses only its own chef (doc 45 §8.3).
              */
-            restaurantPlantCheckpoint: async () => {
+            restaurantBot: (on: boolean) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    debugPlantCheckpoint?: () => Promise<string | null>;
+                    debugRestaurantBot?: (on: boolean) => boolean;
                 };
-                return (await scene?.debugPlantCheckpoint?.()) ?? null;
+                return scene?.debugRestaurantBot?.(on === true) ?? false;
             },
 
             /**

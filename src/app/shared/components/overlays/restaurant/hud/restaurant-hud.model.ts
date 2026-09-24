@@ -29,6 +29,18 @@ export interface RestaurantHudFeed {
     host: number;
     /** Spinda's tutorial shift: the rail explains itself a little more. */
     tutorial?: boolean;
+    /** A party's link to the host (doc 45 §3.4) — the sync chip. Absent solo. */
+    sync?: HudSyncFeed;
+}
+
+/** What the session says about the link: the chip's inputs (doc 39 §2.12). */
+export interface HudSyncFeed {
+    /** An intent was given up on, or a resync is in flight. */
+    trouble: boolean;
+    /** Hash mismatches this service (each one resynced from a snapshot). */
+    desyncs: number;
+    /** Median press → applied round trip, ms; null until one came back. */
+    rttMs: number | null;
 }
 
 export interface HudText {
@@ -224,4 +236,21 @@ export function hudChefs(feed: RestaurantHudFeed): HudChefChip[] {
         parked: chef.parked,
         held: chef.held >= 0 ? heldText(feed.state, chef.held) : null,
     }));
+}
+
+/**
+ * The sync chip (doc 39 §2.12, doc 45 §3.4): the round trip while the link is
+ * healthy, "Resyncing" while it is not, and the desync count once there has
+ * been one. Null solo — there is nobody to be out of step with.
+ */
+export function hudSync(feed: RestaurantHudFeed): { text: HudText; desyncs: HudText | null; trouble: boolean } | null {
+    const sync = feed.sync;
+    if (!sync) return null;
+    const text: HudText = sync.trouble
+        ? { key: 'story.restaurant.hud.syncing' }
+        : sync.rttMs === null
+          ? { key: 'story.restaurant.hud.synced' }
+          : { key: 'story.restaurant.hud.syncRtt', params: { ms: sync.rttMs } };
+    const desyncs = sync.desyncs > 0 ? { key: 'story.restaurant.hud.desyncs', params: { count: sync.desyncs } } : null;
+    return { text, desyncs, trouble: sync.trouble };
 }

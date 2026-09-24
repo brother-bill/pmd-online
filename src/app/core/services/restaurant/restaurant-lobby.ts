@@ -7,7 +7,7 @@ import { BLUEPRINTS, getBlueprint } from '../../../shared/config/restaurant/blue
 import type { BlueprintDef } from '../../../shared/config/restaurant/blueprints';
 import { getSwatchDef } from '../../../shared/config/swatch-registry';
 import { compileKitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
-import type { KitchenAssists, KitchenChefSeat, KitchenSetup } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenAssists, KitchenChefSeat, KitchenRunSetup, KitchenSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { NO_ASSISTS } from '../../../shared/lib/kitchen/kitchen-machine';
 import { parseKitchenSetup, parseRestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-parse';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
@@ -375,18 +375,17 @@ export function speciesForPalette(palette: string): string[] {
  * order. `dayKey` picks today's special (§1.5) — decided by the host, here,
  * once, and carried in the payload so no peer's clock ever gets a vote.
  *
- * Every lobby start is a run (§13): its dish pool and playlist are the
- * HOST's `unlocks` — their café — written into `setup.run` so that every
- * reducer is handed the same ones. A continued run's checkpoint rides as
- * `setup.resume`, re-validated here; one that fails starts a fresh run
- * rather than a half-loaded one (§13.4).
+ * `run` makes it a RUN (§12, §13.1 — Solo and Cook together both start one):
+ * the dealer's café dishes and radio playlist, the card's remix, and — on the
+ * Continue tab — the card's checkpoint as the machine's `resume`. Absent, it
+ * is one service.
  */
 export function buildRestaurantStart(
     config: RestaurantConfig,
     seed: number,
     chefs: readonly KitchenChefSeat[],
     dayKey: string,
-    unlocks: RestaurantUnlocks = NEW_PLAYER_UNLOCKS,
+    run?: KitchenRunSetup,
 ): RestaurantStart {
     const special = dailySpecial(dayKey).id;
     const setup: KitchenSetup = {
@@ -398,13 +397,11 @@ export function buildRestaurantStart(
         species: speciesForPalette(config.palette),
     };
     if (config.menu.includes(special)) setup.special = special;
-    setup.run = {
-        dishes: RECIPES.filter(dish => dishUnlocked(dish, unlocks)).map(dish => dish.id),
-        playlist: [...(unlocks.playlist ?? runPlaylist())],
-    };
-    if (config.run?.remix) setup.run.remix = true;
-    const resume = config.run?.resume ? parseRestaurantCheckpoint(config.run.resume) : null;
-    if (resume) setup.resume = resume;
+    if (run) {
+        setup.run = { ...run, remix: config.run?.remix === true };
+        const resume = parseRestaurantCheckpoint(config.run?.resume);
+        if (resume) setup.resume = resume;
+    }
     const start: RestaurantStart = { setup, palette: config.palette };
     if (config.run) start.run = { ...config.run };
     return start;
@@ -426,6 +423,11 @@ export function acceptRestaurantSetup(state: TableState, raw: unknown, seed: num
     if (moveKey(setup.menu) !== moveKey(config.menu)) return false;
     if (moveKey(setup.assists ?? NO_ASSISTS) !== moveKey(config.assists)) return false;
     if (moveKey(start.run ?? null) !== moveKey(config.run ?? null)) return false;
+    // A run's facts (dishes, playlist) are the dealer's to state; its remix
+    // and its checkpoint are the card's, which everyone readied on.
+    if (setup.run && setup.run.remix !== (config.run?.remix === true)) return false;
+    const resume = parseRestaurantCheckpoint(config.run?.resume);
+    if (moveKey(setup.resume ?? null) !== moveKey(resume ?? null)) return false;
     const seated = state.seats.filter(seat => seat.kind === 'peer').map(seat => seat.id);
     return moveKey(setup.chefs.map(chef => chef.peer)) === moveKey(seated);
 }
