@@ -72,6 +72,8 @@ export class RestaurantPlanningService {
     readonly menu = computed(() => (this.active() ? menuView(this.state()!) : null));
     readonly radio = computed(() => (this.active() ? radioRows(this.state()!) : []));
     readonly radioAt = computed(() => this.state()?.radio?.at ?? 0);
+    /** The run's sign (R18) — null for Spinda's own name. */
+    readonly sign = computed(() => this.state()?.run?.sign ?? null);
 
     // ─── the layout editor ───
 

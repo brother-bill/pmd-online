@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getItemDef } from '../../../../config/item-registry';
 import type { RestaurantResultsChoice, RestaurantResultsData } from './restaurant-results.model';
@@ -29,6 +31,7 @@ import type { RestaurantResultsChoice, RestaurantResultsData } from './restauran
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
+            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <div class="body">
                 <p class="stars">
@@ -98,6 +101,13 @@ import type { RestaurantResultsChoice, RestaurantResultsData } from './restauran
                 overflow: hidden;
                 clip-path: inset(50%);
                 white-space: nowrap;
+            }
+            .cafe-name {
+                margin: 0 0 2px;
+                font-size: 12px;
+                line-height: 1.3;
+                letter-spacing: 1px;
+                color: var(--pmd-gold, #f8d030);
             }
             .title {
                 margin: 0 0 6px;
@@ -169,6 +179,11 @@ export class RestaurantResultsComponent {
     protected readonly dialogRef = inject<DialogRef<RestaurantResultsChoice>>(DialogRef);
     protected readonly data = inject<RestaurantResultsData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
+    /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
+    }
 
     protected readonly s = this.data.summary;
 

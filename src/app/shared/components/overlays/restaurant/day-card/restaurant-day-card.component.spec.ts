@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantDayCardComponent, type DayCardDialogData } from './restaurant-day-card.component';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
 
 /**
  * The day card's two voices, rendered against the REAL en.json. Solo, the
@@ -32,7 +34,7 @@ const transStub = {
         lookup(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`)),
 };
 
-function render(party: boolean): HTMLElement {
+function render(party: boolean, cafeName: string | null = null): HTMLElement {
     const data: DayCardDialogData = {
         day: 1,
         titleKey: 'story.restaurant.day.1.title',
@@ -50,6 +52,7 @@ function render(party: boolean): HTMLElement {
             { provide: DIALOG_DATA, useValue: data },
             { provide: DialogRef, useValue: { close: () => undefined } },
             { provide: TranslationService, useValue: transStub },
+            { provide: RestaurantRecordsService, useValue: { cafeName: signal(cafeName) } },
         ],
     });
     const fixture = TestBed.createComponent(RestaurantDayCardComponent);
@@ -65,6 +68,11 @@ describe('RestaurantDayCardComponent', () => {
         const el = render(false);
         expect(hint(el)).toBe(lookup('story.restaurant.daycard.hint'));
         expect(button(el)).toBe(lookup('story.restaurant.daycard.go'));
+    });
+
+    it('heads the card with the café’s name — Spinda’s until the host hangs another (R18)', () => {
+        expect(render(false).querySelector('.cafe-name')!.textContent!.trim()).toBe(lookup('story.restaurant.title.name'));
+        expect(render(true, 'Marill’s Diner').querySelector('.cafe-name')!.textContent!.trim()).toBe('Marill’s Diner');
     });
 
     it('a party: says when the doors open, and claims to start nothing', () => {

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { titleOptions } from './restaurant-title.model';
 import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-title.model';
@@ -25,9 +27,9 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.restaurant.title.name')">
+        <app-pmd-dialog-frame [label]="cafeName()">
             <div class="logo" pmdDialogHeader>
-                <h2 class="logotype">{{ t('story.restaurant.title.name') }}</h2>
+                <h2 class="logotype">{{ cafeName() }}</h2>
                 <p class="tagline">{{ t('story.restaurant.title.tagline') }}</p>
             </div>
             <div class="menu" role="group" [attr.aria-label]="t('story.restaurant.title.menu')">
@@ -67,6 +69,7 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
                 font-size: 30px;
                 line-height: 1.1;
                 letter-spacing: 2px;
+                overflow-wrap: anywhere;
                 color: var(--pmd-gold, #f8d030);
                 text-shadow:
                     -2px 0 0 #3a2410,
@@ -112,8 +115,14 @@ export class RestaurantTitleComponent {
     protected readonly dialogRef = inject<DialogRef<RestaurantTitleChoice>>(DialogRef);
     private readonly data = inject<RestaurantTitleData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
 
     protected readonly rows = titleOptions(this.data);
+
+    /** The logotype is the café's own name (R18) — Spinda's until the player hangs another. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
+    }
 
     protected pick(choice: RestaurantTitleChoice): void {
         this.dialogRef.close(choice);

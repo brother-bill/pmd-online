@@ -31,6 +31,8 @@ import { INPUT_ACTIONS } from '../../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { RestaurantSignFieldComponent } from '../sign/restaurant-sign-field.component';
 
 /** The pad's rotate, namespaced (doc 10's two input worlds): the home editor's X, read from the bindings. */
 const PAD_ROTATE = 'pmdPlanningRotate';
@@ -71,7 +73,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     selector: 'app-restaurant-planning',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.planning.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -169,6 +171,14 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     }
                                 </ul>
                             }
+                            <!-- The café's name (R18): the host hangs it as a host input,
+                                 so every chef's sign changes on the same frame. -->
+                            <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
+                            <app-restaurant-sign-field
+                                [name]="planning.sign()"
+                                [editable]="planning.isHost()"
+                                [hint]="t(planning.isHost() ? 'story.restaurant.sign.hostNote' : 'story.restaurant.sign.guestNote')"
+                                (commit)="hangSign($event)" />
                         }
                     }
                     @case ('upgrades') {
@@ -625,6 +635,7 @@ export class RestaurantPlanningComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly planning = inject(RestaurantPlanningService);
+    private readonly records = inject(RestaurantRecordsService);
 
     private readonly cursorPane = viewChild<ElementRef<HTMLButtonElement>>('cursorPane');
     private releaseClaim: (() => void) | null = null;
@@ -836,6 +847,16 @@ export class RestaurantPlanningComponent {
 
     protected tune(at: number): void {
         if (this.planning.isHost()) this.planning.act({ kind: 'radio', at });
+    }
+
+    /**
+     * Hang a new sign (R18): one `sign` host input, so every chef sees it on
+     * the frame it lands — and the host's own save keeps the name, since the
+     * café is theirs and the next run they host carries it.
+     */
+    protected hangSign(name: string): void {
+        if (!this.planning.isHost() || !this.planning.act({ kind: 'sign', name })) return;
+        void this.records.renameCafe(name);
     }
 
     protected openDoors(): void {

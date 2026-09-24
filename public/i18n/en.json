@@ -4607,7 +4607,8 @@
                 "syncing": "Resyncing…",
                 "synced": "In sync",
                 "syncRtt": "In sync · {{ms}} ms",
-                "desyncs": "Resynced ×{{count}}"
+                "desyncs": "Resynced ×{{count}}",
+                "labelNamed": "{{name}} — café service"
             },
             "results": {
                 "title": "Service over — {{layout}}",
@@ -4997,6 +4998,26 @@
                     "on": "On",
                     "off": "Off",
                     "note": "These are yours alone: they change nothing for the other chefs."
+                }
+            },
+            "sign": {
+                "heading": "The sign",
+                "label": "Café name",
+                "hang": "Hang the sign",
+                "count": "{{n}} / {{max}}",
+                "hint": "Up to {{max}} characters. Leave it empty for Spinda's Café.",
+                "keyboard": "On-screen keyboard",
+                "hideKeyboard": "Hide the keyboard",
+                "hung": "The sign now reads {{name}}.",
+                "hostNote": "Every chef sees the new sign as soon as you hang it.",
+                "guestNote": "The host names the café.",
+                "lobbyNote": "Your café's name, on the sign over the door. You can change it every evening in planning.",
+                "lobbyPartyNote": "You're hosting, so your café's name hangs over the door for every chef.",
+                "saveFailed": "The new sign couldn't be saved. Try again.",
+                "refusal": {
+                    "long": "Too long for the sign — {{max}} characters at most.",
+                    "control": "The sign can't show some of those characters.",
+                    "filtered": "Spinda won't paint that on her sign. Try another name."
                 }
             }
         }

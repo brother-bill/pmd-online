@@ -50,6 +50,7 @@ export type PlanningAction =
     | { kind: 'buy'; u: string }
     | { kind: 'menu'; add?: string; drop?: string }
     | { kind: 'radio'; at: number }
+    | { kind: 'sign'; name: string }
     | { kind: 'layout'; layout: KitchenLayout }
     | { kind: 'open' }
     | { kind: 'retire' };
@@ -71,6 +72,8 @@ export function hostInputFor(action: PlanningAction, state: KitchenState): Kitch
         }
         case 'radio':
             return { kind: 'radio', at: action.at };
+        case 'sign':
+            return { kind: 'sign', name: action.name };
         case 'layout':
             return { kind: 'layout', rows: [...action.layout.rows], vessels: { ...action.layout.vessels } };
         case 'open':

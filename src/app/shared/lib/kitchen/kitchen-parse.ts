@@ -36,6 +36,7 @@ import type {
     RunStatus,
 } from './kitchen-run';
 import { runIdOf, UPGRADE_IDS, upgradeMax } from './kitchen-run';
+import { cafeNameOf } from './cafe-sign';
 import type {
     CkByePayload,
     CkFramePayload,
@@ -122,6 +123,11 @@ function int(value: unknown, min: number, max: number): number | null {
 
 function id(value: unknown, max = MAX_ID_CHARS): string | null {
     return typeof value === 'string' && value.length > 0 && value.length <= max ? value : null;
+}
+
+/** Free text a person typed (a café's name): a string, possibly empty, bounded. Its rules are the reducer's. */
+function text(value: unknown): string | null {
+    return typeof value === 'string' && value.length <= MAX_NAME_CHARS ? value : null;
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | null {
@@ -261,6 +267,10 @@ function parseHostInput(raw: unknown): KitchenHostInput | null {
         case 'radio': {
             const at = int(raw['at'], 0, BALANCE.restaurant.run.playlistMax);
             return at === null ? null : { kind, at };
+        }
+        case 'sign': {
+            const name = text(raw['name']);
+            return name === null ? null : { kind, name };
         }
         case 'open': {
             const roster = list(raw['roster'], BALANCE.restaurant.maxChefs, parseChefSeat);
@@ -411,11 +421,13 @@ function parseRunSetup(raw: unknown): KitchenRunSetup | null {
     const remix = optional(raw['remix'], flag);
     const dishes = optional(raw['dishes'], v => list(v, MAX_UNLOCKED_DISHES, dishId));
     const playlist = optional(raw['playlist'], v => list(v, BALANCE.restaurant.run.playlistMax, id));
-    if (bad(remix) || bad(dishes) || bad(playlist)) return null;
+    const sign = optional(raw['sign'], text);
+    if (bad(remix) || bad(dishes) || bad(playlist) || bad(sign)) return null;
     const out: KitchenRunSetup = {};
     if (remix !== undefined) out.remix = remix;
     if (dishes !== undefined) out.dishes = dishes;
     if (playlist !== undefined) out.playlist = playlist;
+    if (sign !== undefined) out.sign = sign;
     return out;
 }
 
@@ -616,16 +628,19 @@ function parseRun(raw: unknown, cells: number): RunState | null {
     const species = list(raw['species'], MAX_SPECIES, id);
     const menuDone = flag(raw['menuDone']);
     const today = optional(raw['today'], v => parseToday(v, cells));
+    // Only a name the reducer itself could have hung (R18) — the state is trusted once parsed.
+    const sign = optional(raw['sign'], v => cafeNameOf(v) ?? null);
     if (
         runId === null || seed === null || day === null || remix === null || till === null ||
         ledger === null || status === null || dishes === null || species === null ||
-        menuDone === null || bad(today)
+        menuDone === null || bad(today) || bad(sign)
     ) {
         return null;
     }
     if (runIdOf(seed) !== runId) return null;
     const out: RunState = { id: runId, seed, day, remix, till, ledger, status, dishes, species, menuDone };
     if (today !== undefined) out.today = today;
+    if (sign !== undefined) out.sign = sign;
     return out;
 }
 
