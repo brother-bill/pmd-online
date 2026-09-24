@@ -24,11 +24,14 @@ import {
  * are printed beside it: the 2D reel is the same fight whatever bit, while
  * the 3D one grows harder by tier on purpose (reps, window, turn rate), so a
  * slow player's rare fish are where the two reels part, and a reviewer
- * should see by how much.
+ * should see by how much. That is accepted (owner, 2026-09-24) because
+ * Patient fishing and Simple reel give the same odds without the fight, and
+ * the lake names them after two rare-or-better losses
+ * (`FishingService.settingsHint`); the fights are not to be lengthened.
  */
 
-/** "Within a few points" (§2.3), as a number. */
-const AGREED_GAP_PTS = 5;
+/** "Within a few points" (§2.3), as the owner set it on 2026-09-24. */
+const AGREED_GAP_PTS = 3;
 /** Enough casts that one lucky cast moves a rate by a quarter point. */
 const CASTS_PER_TIER = 400;
 const TIERS: readonly Fish3dTier[] = ['junk', 'common', 'uncommon', 'rare', 'veryRare', 'legendary'];

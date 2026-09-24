@@ -71,6 +71,17 @@ export type FishingReel = '2d' | '3d';
  */
 export type FishingUiPhase = 'idle' | 'starting' | FishingPhase | FishingPhase3d;
 
+/**
+ * The settings hint (owner, 2026-09-24): rarer fish stay genuinely harder on
+ * the Lakeside reel for a slower player BECAUSE Patient fishing and Simple
+ * reel give the same odds without the fight — so after this many rare-or-
+ * better fish lost on the 3D reel in one session, the lake says so.
+ */
+const SETTINGS_HINT_AFTER_LOSSES = 2;
+const HINT_TIERS: readonly Fish3dTier[] = ['rare', 'veryRare', 'legendary'];
+/** Profile settings key: the hint was dismissed, and never comes back. */
+const SETTINGS_HINT_DISMISSED = 'fish3dSettingsHintDismissed';
+
 /** Explicit, so every key is greppable (validate:story-keys). */
 const SWIM_KEYS: Readonly<Record<SwimDir3d, string>> = {
     left: 'story.fishing.msg.lake.swim.left',
@@ -210,6 +221,9 @@ export class FishingService {
     private readonly _simpleReel = signal(false);
     private readonly _timingWindowScale = signal<number>(BALANCE.fish3dTimingWindowScales[0]);
     private readonly _lastCatch = signal<FishingCatchView | null>(null);
+    /** Rare-or-better fish lost on the 3D reel since the app loaded (not saved). */
+    private readonly _rareLost3d = signal(0);
+    private readonly _settingsHintDismissed = signal(false);
 
     /** The minigame is on screen (hub scene locks player input on this). */
     readonly active = computed(() => this._phase() !== 'idle');
@@ -235,6 +249,20 @@ export class FishingService {
     readonly timingWindowScale = this._timingWindowScale.asReadonly();
     /** What the last landing put on the hook — the overlay's catch card. */
     readonly lastCatch = this._lastCatch.asReadonly();
+    /**
+     * The Lakeside view's one-line hint that Patient fishing and Simple reel
+     * give the same odds without the timing fight: shown after
+     * `SETTINGS_HINT_AFTER_LOSSES` rare-or-better fish lost on the 3D reel
+     * this session, and never once it has been dismissed or either setting
+     * is on.
+     */
+    readonly settingsHint = computed(
+        () =>
+            this._rareLost3d() >= SETTINGS_HINT_AFTER_LOSSES &&
+            !this._settingsHintDismissed() &&
+            !this._patient() &&
+            !this._simpleReel(),
+    );
 
     constructor() {
         this.destroyRef.onDestroy(() => this.stopTimer());
@@ -259,6 +287,7 @@ export class FishingService {
                 : coarse,
         );
         this._simpleReel.set(settings['simpleReel'] === true);
+        this._settingsHintDismissed.set(settings[SETTINGS_HINT_DISMISSED] === true);
         this._timingWindowScale.set(
             resolveTimingWindowScale(settings['fish3dTimingWindowScale'], coarse),
         );
@@ -267,6 +296,12 @@ export class FishingService {
     async setPatientFishing(on: boolean): Promise<void> {
         this._patient.set(on);
         await this.persistSetting('patientFishing', on);
+    }
+
+    /** The player closed the settings hint: it is not shown again, on any device. */
+    async dismissSettingsHint(): Promise<void> {
+        this._settingsHintDismissed.set(true);
+        await this.persistSetting(SETTINGS_HINT_DISMISSED, true);
     }
 
     async setSimpleReel(on: boolean): Promise<void> {
@@ -553,12 +588,14 @@ export class FishingService {
             }
             case 'missed':
                 this.stopTimer();
+                this.countRareLoss();
                 this.pendingCatch = null;
                 this.pushMessage(this.t('story.fishing.msg.missed'));
                 this.session.updateLocalStatus({ fs: 1 });
                 break;
             case 'escaped':
                 this.stopTimer();
+                this.countRareLoss();
                 this.pendingCatch = null;
                 this.pushMessage(this.t('story.fishing.msg.escaped'));
                 this.session.updateLocalStatus({ fs: 1 });
@@ -571,6 +608,16 @@ export class FishingService {
             default:
                 break;
         }
+    }
+
+    /**
+     * A fish that got away on the 3D reel — a missed strike or a lost fight
+     * — counts towards the settings hint when it was rare or better. What
+     * bit is known from the bite, so a missed strike counts as well.
+     */
+    private countRareLoss(): void {
+        if (!this.machine3d || !this.pendingCatch) return;
+        if (HINT_TIERS.includes(catchTier(this.pendingCatch))) this._rareLost3d.update(n => n + 1);
     }
 
     private async rollAtBite(): Promise<void> {

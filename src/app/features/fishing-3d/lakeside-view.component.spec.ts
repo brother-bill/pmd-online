@@ -52,6 +52,8 @@ function fakeFishing() {
         leave: vi.fn(async () => undefined),
         advance: vi.fn(),
         setPull: vi.fn(),
+        settingsHint: signal(false),
+        dismissSettingsHint: vi.fn(async () => undefined),
     };
 }
 
@@ -426,6 +428,27 @@ describe('LakesideViewComponent — the reel (doc 44 F3D-5)', () => {
         expect(result.textContent).toContain('story.fishing.ui.landedIn.storage');
         expect(el.querySelector('canvas')!.getAttribute('aria-label')).toContain('Oran Berry');
         expect(soundFx.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+
+    it('the settings hint is a status line naming the Fish tab’s own labels, and dismissible', () => {
+        const { fixture, el } = render();
+        const status = el.querySelector('.settings-hint [role="status"]')!;
+        // The live region exists, empty, before the line arrives.
+        expect(status).not.toBeNull();
+        expect(status.textContent?.trim()).toBe('');
+        expect(el.querySelector('.hint-dismiss')).toBeNull();
+
+        fishing.settingsHint.set(true);
+        fixture.detectChanges();
+        expect(status.textContent).toContain('story.fishing.ui.lake.settingsHint.text');
+        expect(status.textContent).toContain('story.fishing.ui.patient');
+        expect(status.textContent).toContain('story.fishing.ui.simpleReel');
+        const dismiss = el.querySelector<HTMLButtonElement>('.hint-dismiss')!;
+        // The button is not part of the announced sentence.
+        expect(status.contains(dismiss)).toBe(false);
+        dismiss.click();
+        expect(fishing.dismissSettingsHint).toHaveBeenCalledOnce();
+        expect(document.activeElement).toBe(el.querySelector('button.lake-action'));
     });
 
     it('closing the lake mid-cast reels the line in, as walking off the 2D pond does', () => {

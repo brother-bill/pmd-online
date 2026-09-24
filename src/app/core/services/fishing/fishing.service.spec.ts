@@ -74,6 +74,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                         addToBag: async () => true,
                         getProfile: async () => ({ rankPoints: 0, settings: {} }),
                         updateProfile: async () => ({}),
+                        mutateProfile: async () => null,
                     },
                 },
                 {
@@ -484,6 +485,85 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             expect(service.messages()).toContain('story.fishing.msg.escaped');
             await service.settled();
             expect(addToRoster).not.toHaveBeenCalled();
+        });
+
+        /** Lose the cast now on the bite: let the strike window lapse. */
+        async function lose3d(pinned: FishingCatch, settings: Record<string, unknown> = {}) {
+            const { at } = await cast3d(pinned, settings);
+            at(BALANCE.fishWaitMaxMs + BALANCE.fishStrikeWindowMs + 2);
+            expect(service.phase()).toBe('missed');
+            service.end();
+        }
+
+        describe('the settings hint (owner, 2026-09-24)', () => {
+            it('appears after two rare-or-better fish lost on the 3D reel, not before', async () => {
+                await lose3d(pokemonCatch({ tier: 'rare' }));
+                expect(service.settingsHint()).toBe(false);
+                await lose3d(pokemonCatch({ tier: 'legendary' }));
+                expect(service.settingsHint()).toBe(true);
+            });
+
+            it('a lost fight counts as well as a missed strike', async () => {
+                await lose3d(pokemonCatch({ tier: 'veryRare' }));
+                const { at, now } = await cast3d(pokemonCatch({ tier: 'rare' }));
+                service.press();
+                const WITH = { left: 'left', right: 'right', away: 'forward' } as const;
+                for (let i = 0; i < 5_000 && service.phase() === 'wrangle'; i++) {
+                    service.setPull(WITH[service.snapshot3d()!.swim!]);
+                    at(now() + FRAME);
+                }
+                expect(service.phase()).toBe('escaped');
+                expect(service.settingsHint()).toBe(true);
+            });
+
+            it('commoner fish, junk, and fish lost on the 2D reel do not count', async () => {
+                const berry = FISHING_JUNK.find(j => j.kind === 'berry')!;
+                await lose3d(pokemonCatch({ tier: 'uncommon' }));
+                await lose3d({ kind: 'junk', junk: berry, berryItemId: 'oran_berry' });
+                await lose3d(pokemonCatch({ tier: 'common' }));
+                // A 2D cast that misses a rare bite.
+                const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+                service.pinNextCatch(pokemonCatch({ tier: 'rare' }));
+                await service.start();
+                clock.mockReturnValue(BALANCE.fishWaitMaxMs + 1);
+                service.advance();
+                clock.mockReturnValue(BALANCE.fishWaitMaxMs + BALANCE.fishStrikeWindowMs + 2);
+                service.advance();
+                expect(service.phase()).toBe('missed');
+                service.end();
+                expect(service.settingsHint()).toBe(false);
+            });
+
+            it('is never shown while Patient fishing or Simple reel is on', async () => {
+                await lose3d(pokemonCatch({ tier: 'rare' }));
+                await lose3d(pokemonCatch({ tier: 'rare' }));
+                expect(service.settingsHint()).toBe(true);
+                await service.setPatientFishing(true);
+                expect(service.settingsHint()).toBe(false);
+                await service.setPatientFishing(false);
+                await service.setSimpleReel(true);
+                expect(service.settingsHint()).toBe(false);
+            });
+
+            it('once dismissed it is saved, and a later load keeps it away', async () => {
+                const save = TestBed.inject(SaveService) as unknown as {
+                    mutateProfile: (fn: (p: { settings: Record<string, unknown> }) => { result: unknown }) => Promise<unknown>;
+                };
+                let stored: Record<string, unknown> = {};
+                save.mutateProfile = vi.fn(async fn => {
+                    const out = fn({ settings: stored }) as { patch?: { settings?: Record<string, unknown> }; result: unknown };
+                    stored = out.patch?.settings ?? stored;
+                    return out.result;
+                });
+                await lose3d(pokemonCatch({ tier: 'rare' }));
+                await lose3d(pokemonCatch({ tier: 'rare' }));
+                expect(service.settingsHint()).toBe(true);
+                await service.dismissSettingsHint();
+                expect(service.settingsHint()).toBe(false);
+                expect(stored['fish3dSettingsHintDismissed']).toBe(true);
+                await lose3d(pokemonCatch({ tier: 'rare' }), stored);
+                expect(service.settingsHint()).toBe(false);
+            });
         });
 
         it('ending the session puts the reel back to 2D and drops the 3D snapshot', async () => {

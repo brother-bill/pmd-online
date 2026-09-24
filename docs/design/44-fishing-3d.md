@@ -293,15 +293,25 @@ or harder, the fix is its knobs, never the roll.
 reels through `src/testing/fishing-reel-sim.ts`: the player notices the
 screen once a 60 Hz frame, reacts after a jittered latency (bite, pull
 bursts, the fish turning), and aims each timing stop at the zone's centre
-with a normal error. "A few points" is asserted as **5**, per tier, for the
+with a normal error. "A few points" is asserted as **3**, per tier, for the
 `typical` player (reaction 280 ± 50 ms, aim ± 60 ms); `sharp` (200 ± 30,
 ± 35) and `slow` (400 ± 80, ± 90) are printed beside it. The 2D reel is the
 same fight whatever bit, so it lands ~99–100% for all three; the 3D reel is
 tiered on purpose, and for the slow player it parts from the 2D one from
 rare up (about −6 / −22 / −35 points for rare / veryRare / legendary at
 ×1, still −5 / −7 / −19 at ×1.5, where the wrangle's turn rate rather than
-the timing bar is the limit). Whether parity has to hold for that player
-too is an open question for the owner.
+the timing bar is the limit).
+
+**Owner, 2026-09-24:** that is accepted, and the fights are not lengthened.
+Rarer fish may stay genuinely harder on the 3D reel for a slower player
+*because* Patient fishing and Simple reel give the same odds without the
+timing fight — so they have to be findable: after two rare-or-better fish
+lost on the 3D reel in one session (a missed strike or a lost fight), the
+lake shows a one-line, dismissible hint naming them
+(`story.fishing.ui.lake.settingsHint.*`, a `role="status"` line). It never
+shows again once dismissed (`fish3dSettingsHintDismissed` in the profile
+settings) or while either setting is on. The slow-player table stays in the
+F3D-5 PR body to be revisited with playtest numbers.
 
 ### 2.4 The accessibility setting: timing window scale
 
