@@ -4773,6 +4773,8 @@
             "daycard": {
                 "hint": "Press any key or tap to start.",
                 "go": "Let's cook!",
+                "partyHint": "The doors open when the countdown ends.",
+                "partyGo": "Got it!",
                 "request": "Off-menu today: {{dish}}.",
                 "badge": "Today's rule: {{title}}",
                 "powerOut": "Power cut!",
