@@ -152,6 +152,8 @@ export interface RestaurantStateSnapshot {
     /** The radio's track index (§16.1) and the room's layout rows (§15.2) — what planning changes. */
     radioAt: number | null;
     layout: { rows: readonly string[]; vessels: Readonly<Record<string, 'pot' | 'pan'>> } | null;
+    /** The crew bot (`restaurantBot`): on, riding this service, states it read, intents it pressed. */
+    bot: { on: boolean; attached: boolean; states: number; pressed: number };
     /** The chef's table this client sits at (doc 45 §3.8): seats in order, who hosts it, a live card. */
     lobby: { seats: string[]; ready: boolean[]; host: string; proposed: boolean } | null;
     blueprintId: string;
@@ -166,6 +168,21 @@ export interface RestaurantStateSnapshot {
 }
 
 const DEFAULT_BLUEPRINT = 'diner';
+
+/**
+ * `kitchenHash` per applied state: the test API is polled every animation
+ * frame by the two-client probe, and hashing the whole kitchen 60 times a
+ * second per page was load enough to show up in the round trip it measures.
+ */
+const HASHES = new WeakMap<KitchenState, number>();
+function hashOf(state: KitchenState): number {
+    let hash = HASHES.get(state);
+    if (hash === undefined) {
+        hash = kitchenHash(state);
+        HASHES.set(state, hash);
+    }
+    return hash;
+}
 
 /**
  * The blueprint's static cells, as flat colour — what the room IS before
@@ -290,6 +307,8 @@ export class RestaurantScene extends DistrictScene {
     /** `__pmdTestApi.restaurantBot(true)`: every service this visit is cooked by the crew bot. */
     private autopilot = false;
     private detachAutopilot?: () => void;
+    /** What the crew bot did this visit — the probe's evidence that both clients cooked. */
+    private autopilotTally = { states: 0, pressed: 0 };
     private lastMove: KitchenDir = 0;
     /** The one-day service's pay-once id (`kitchenRunId(seed)`); a run keys itself per day. */
     private serviceKey = '';
@@ -1508,7 +1527,7 @@ export class RestaurantScene extends DistrictScene {
         return structuredClone({
             phase: state ? state.phase : 'lobby',
             tick: state?.tick ?? 0,
-            hash: state ? kitchenHash(state) : 0,
+            hash: state ? hashOf(state) : 0,
             desyncs: stats?.desyncs ?? 0,
             isHost: kitchen ? kitchen.isHost : true,
             self: kitchen ? kitchen.self : -1,
@@ -1520,6 +1539,7 @@ export class RestaurantScene extends DistrictScene {
             run: state?.run ? { day: state.run.day, status: state.run.status, till: state.run.till } : null,
             radioAt: state?.radio?.at ?? null,
             layout: state?.layout ?? null,
+            bot: { on: this.autopilot, attached: this.detachAutopilot !== undefined, ...this.autopilotTally },
             lobby: this.lobby.atTable()
                 ? {
                       seats: this.lobby.seats().map(seat => seat.id),
@@ -1588,7 +1608,11 @@ export class RestaurantScene extends DistrictScene {
     private attachAutopilot(): void {
         const pilot = new KitchenAutopilot();
         const session = this.kitchenSession;
-        this.detachAutopilot = session.onEveryApplied(state => pilot.applied(state, session));
+        const tally = this.autopilotTally;
+        this.detachAutopilot = session.onEveryApplied(state => {
+            tally.states += 1;
+            tally.pressed += pilot.applied(state, session).length;
+        });
     }
 
     protected override onShutdown(): void {
