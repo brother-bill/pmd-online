@@ -64,6 +64,12 @@ export class TableSessionService {
     private members = new Set<string>();
     /** peerId → first sweep that missed them; drives TABLE_LEAVE_GRACE_MS. */
     private missingSince = new Map<string, number>();
+    /**
+     * This client means to hold a seat (it opened the table, or pressed Sit
+     * since it last stood or spectated) — so a merge that hands us another
+     * table's state without our seat in it sits us down again.
+     */
+    private wantsSeat = false;
     private sweep?: ReturnType<typeof setInterval>;
     /** Pending persona move (see maybeTakeNpcTurn) — cleared when the table closes. */
     private npcTimer?: ReturnType<typeof setTimeout>;
@@ -149,6 +155,7 @@ export class TableSessionService {
 
         this.installHandlers();
         this.session.announceTable(tableId, gameId, this.session.selfId, 0);
+        this.wantsSeat = true;
         this.submit({ kind: 'sit' });
         this.startSweep();
     }
@@ -174,6 +181,7 @@ export class TableSessionService {
         this.paysYard = true;
         this.members.clear();
         this.missingSince.clear();
+        this.wantsSeat = false;
         this._state.set(null);
         this._gameId.set(null);
     }
@@ -181,12 +189,15 @@ export class TableSessionService {
     // ─── player actions ───
 
     sit(): void {
+        this.wantsSeat = true;
         this.submit({ kind: 'sit' });
     }
     stand(): void {
+        this.wantsSeat = false;
         this.submit({ kind: 'stand' });
     }
     spectate(): void {
+        this.wantsSeat = false;
         this.submit({ kind: 'spectate' });
     }
     setReady(ready: boolean): void {
@@ -306,12 +317,20 @@ export class TableSessionService {
         this.session.onTableHello = (payload, from) => {
             const state = this._state();
             if (!state || payload.tableId !== state.tableId) return;
+            const fresh = !this.members.has(from);
             this.members.add(from);
             this.missingSince.delete(from);
+            // A hello is broadcast once, at open — so whoever opened the table
+            // FIRST never heard it from anybody who came later, and both went
+            // on hosting a table of one (two cafés each showing "Chefs 1",
+            // doc 45 R6b). Answer a stranger's hello with ours: each side
+            // then knows the other, and the election below agrees.
+            if (fresh) this.session.announceTable(state.tableId, state.gameId, state.hostId, state.seq);
             this.reelectHost();
             // A newcomer needs the board, not just the news that we exist.
-            if (state.hostId === this.session.selfId && payload.seq < state.seq) {
-                this.session.sendTableSnapshot({ tableId: state.tableId, state }, from);
+            const now = this._state()!;
+            if (now.hostId === this.session.selfId && payload.seq < now.seq) {
+                this.session.sendTableSnapshot({ tableId: now.tableId, state: now }, from);
             }
         };
 
@@ -343,6 +362,17 @@ export class TableSessionService {
             this._state.set(snapshot.state);
             this._desynced.set(false);
             this.host?.resumeFrom(snapshot.state.seq);
+            // A merge: the host's table did not have us in it (we were
+            // sitting at a table of our own until we heard of theirs).
+            const self = this.session.selfId;
+            if (
+                this.wantsSeat &&
+                snapshot.state.phase === 'lobby' &&
+                seatIndexOf(snapshot.state, self) < 0 &&
+                !snapshot.state.spectators.includes(self)
+            ) {
+                this.submit({ kind: 'sit' });
+            }
         };
     }
 
@@ -365,6 +395,7 @@ export class TableSessionService {
         if (!state) return;
         const elected = electTableHost([...this.members, this.session.selfId]);
         if (elected === state.hostId) return;
+        const wasHost = state.hostId === this.session.selfId;
         this._state.set({ ...state, hostId: elected });
         if (elected === this.session.selfId && this.def) {
             this.host = new TableHost(this.def, state.tableId, state.seq, this.hostOptions);
@@ -372,6 +403,12 @@ export class TableSessionService {
             this.session.broadcastTableEvents([announce]);
             this.applyLocal(announce);
             this.maybeTakeNpcTurn();
+        } else if (wasHost) {
+            // We were hosting a table of our own until we heard of this one:
+            // the elected host's log is the table now, so take its state
+            // (and our seat back, in the snapshot handler) rather than keep
+            // a log nobody else is reducing.
+            this.session.requestTableSnapshot(state.tableId);
         }
     }
 
