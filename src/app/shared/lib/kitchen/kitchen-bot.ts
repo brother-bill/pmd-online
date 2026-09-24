@@ -3,10 +3,12 @@ import type { DishDef, IngredientStep } from '../../config/recipes.config';
 import { getDish, isCookedStep } from '../../config/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
 import { cellChebyshev, isChefFloor } from './kitchen-grid';
-import type { KitchenState } from './kitchen-machine';
-import { chefCell, gridOf, isCooked } from './kitchen-machine';
+import type { KitchenSetup, KitchenState } from './kitchen-machine';
+import { chefCell, gridOf, initKitchen, isCooked, stepKitchen } from './kitchen-machine';
 import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
 import { cookTicks } from './kitchen-recipes';
+import type { CheckpointMeta, RestaurantCheckpoint } from './kitchen-run';
+import { checkpointOf } from './kitchen-run';
 
 /**
  * A scripted kitchen crew: reads a `KitchenState`, writes the intents its
@@ -557,6 +559,35 @@ export class KitchenBot {
             this.releaseAll(c);
         }
     }
+}
+
+/**
+ * Day 1 of a run as this crew cooks it in the pure machine, on the first of
+ * `seeds` whose day is WON — and that run's checkpoint for day 2's planning
+ * (§13.4), the very one a won day saves. Null when no seed's day is won, or
+ * `setup` is not a run.
+ *
+ * It is how the two-client probe gets past a day its bots lost over a slow
+ * link (`__pmdTestApi.restaurantPlantRun`): the day is earned by the same
+ * crew under the same rules on an ideal clock, so nothing in the economy
+ * moves to make it — no easier card, no softer loss rule, no gift in the
+ * till. `setup.resume` is ignored: this plays a day, it does not load one.
+ */
+export function botWonCheckpoint(
+    setup: KitchenSetup,
+    meta: CheckpointMeta,
+    seeds: readonly number[],
+): RestaurantCheckpoint | null {
+    if (!setup.run) return null;
+    for (const seed of seeds) {
+        const bot = new KitchenBot();
+        let s = initKitchen({ ...setup, seed, resume: undefined });
+        while (s.phase !== 'ended') s = stepKitchen(s, bot.plan(s));
+        if (s.run?.status !== 'on') continue;
+        const checkpoint = checkpointOf(stepKitchen(s, [{ h: { kind: 'next' } }]), meta);
+        if (checkpoint) return checkpoint;
+    }
+    return null;
 }
 
 // ─── walking ───
