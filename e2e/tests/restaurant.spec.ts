@@ -187,7 +187,7 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('chef-table');
         });
-        const lobby = page.getByRole('dialog');
+        const lobby = page.locator('app-restaurant-lobby-dialog');
         await click(lobby.getByRole('button', { name: 'Solo', exact: true }));
         await expect(lobby).toBeHidden();
 
@@ -221,7 +221,7 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
 
         // ── out, from the pause: Leave, and yes (day 1 has no checkpoint to keep) ──
         await click(pause.getByRole('button', { name: 'Leave', exact: true }));
-        const ask = page.getByRole('dialog').filter({ hasText: 'Leave the café?' });
+        const ask = page.getByRole('alertdialog', { name: 'Leave the café?' });
         await click(ask.getByRole('button', { name: 'Leave', exact: true }));
         await waitForScene(page, 'DistrictNorthScene');
         const out = await requirePlayerPos(page, 'the Guild Grounds');
