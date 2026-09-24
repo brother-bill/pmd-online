@@ -184,17 +184,36 @@
         },
         "wardrobe": {
             "title": "アクセサリー",
-            "hint": "このポケモンの帽子とネックレスを選びましょう。保存すると身につけます。",
+            "hint": "このポケモンの帽子・顔のアクセサリー・ネックレスを選びましょう。保存すると身につけます。",
             "hat": "帽子",
+            "face": "顔",
             "neck": "ネックレス",
             "none_hat": "帽子なし",
+            "none_face": "顔のアクセサリーなし",
             "none_neck": "ネックレスなし",
             "save": "見た目を保存",
             "cancel": "キャンセル",
             "error": "見た目を読み込み、または保存できませんでした。もう一度お試しください。",
             "straw-hat": "麦わら帽子",
             "ribbon-hat": "青いリボンの帽子",
-            "gold-pendant": "金のペンダント"
+            "gold-pendant": "金のペンダント",
+            "chef-toque": "コック帽",
+            "golden-toque": "金のコック帽",
+            "top-hat": "シルクハット",
+            "party-hat": "パーティー帽",
+            "critic-beret": "評論家のベレー帽",
+            "daisy-pin": "デイジーのピン",
+            "monocle": "モノクル",
+            "sunglasses": "サングラス",
+            "bow-tie": "蝶ネクタイ",
+            "locked": "未入手 — {{how}}",
+            "earn": {
+                "cafe-day-5": "パッチールのカフェで5日目を乗り切る",
+                "cafe-critic": "パッチールのカフェで評論家に料理を出す",
+                "cafe-three-stars": "パッチールのカフェで1回の営業期間に3日★3を取る",
+                "cafe-day-10": "パッチールのカフェで10日目をクリアする",
+                "cafe-remix": "パッチールのカフェでリミックスをクリアする"
+            }
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",

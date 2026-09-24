@@ -12,6 +12,27 @@ const HIDE_PRONE: readonly AccessoryFrameRule[] = ['Sleep', 'Faint', 'Tumble'].m
     animation, placement: { hidden: true },
 }));
 
+/** The chef's toque (doc 45 §16.7): tall, pleated, one crease run — the golden toque recolours it. */
+const TOQUE_PIXELS: readonly string[] = [
+    '..0000000..',
+    '.088888880.',
+    '08883888880',
+    '08838883880',
+    '.088888880.',
+    '..0888880..',
+    '..0833380..',
+    '..0888880..',
+    '..0000000..',
+];
+
+/** Behind the head on the three back facings; a slight roll on the sides. */
+const TOQUE_DIRECTIONS: AccessoryDefinition['directions'] = {
+    'down-right': { rotation: 4 }, right: { rotation: 6 },
+    'up-right': { rotation: 4, layer: 'behind' }, up: { layer: 'behind' },
+    'up-left': { rotation: -4, layer: 'behind' }, left: { rotation: -6 },
+    'down-left': { rotation: -4 },
+};
+
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
 export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
@@ -74,7 +95,155 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
             '....0....',
         ],
     },
+
+    // ── Spinda's Café (doc 45 §16.7): the chef's toque, its rewards, and what customers wear ──
+    {
+        id: 'chef-toque', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
+        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        directions: TOQUE_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: TOQUE_PIXELS,
+    },
+    {
+        // The day-10 prize: the toque's shape in gold.
+        id: 'golden-toque', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
+        unlock: 'earned', earnedBy: 'cafe-day-10',
+        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        directions: TOQUE_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: TOQUE_PIXELS.map(row => row.replace(/3/g, '2').replace(/8/g, 'B')),
+    },
+    {
+        id: 'top-hat', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
+        unlock: 'earned', earnedBy: 'cafe-remix',
+        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        directions: { 'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' } },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '..0000000..',
+            '..09A9990..',
+            '..09A9990..',
+            '..0999990..',
+            '..0999990..',
+            '..0444440..',
+            '..0999990..',
+            '00999999900',
+            '.000000000.',
+        ],
+    },
+    {
+        id: 'party-hat', slot: 'hat', anchor: 'head', pivot: { x: 3.5, y: 8 },
+        unlock: 'earned', earnedBy: 'cafe-three-stars',
+        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        directions: { 'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' } },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '..333..',
+            '..030..',
+            '..050..',
+            '.07770.',
+            '.05550.',
+            '0777770',
+            '0555550',
+            '0222220',
+            '0000000',
+        ],
+    },
+    {
+        id: 'critic-beret', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 4 },
+        unlock: 'earned', earnedBy: 'cafe-critic',
+        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        directions: {
+            'down-right': { rotation: 6 }, right: { rotation: 10 }, 'up-right': { rotation: 6 },
+            'up-left': { rotation: -6 }, left: { rotation: -10 }, 'down-left': { rotation: -6 },
+        },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.....0.....',
+            '...00400...',
+            '.004555400.',
+            '04555555540',
+            '.000000000.',
+        ],
+    },
+    {
+        // Tucked over an ear, so it moves to whichever side faces the camera.
+        id: 'daisy-pin', slot: 'hat', anchor: 'head', pivot: { x: 2.5, y: 4 },
+        placement: { offset: { x: 3, y: -3 }, rotation: 0, layer: 'front', hidden: false },
+        directions: {
+            'down-left': { offset: { x: -3, y: -3 } }, left: { offset: { x: -3, y: -3 } },
+            'up-left': { offset: { x: -3, y: -3 } }, up: { hidden: true },
+        },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.080.',
+            '08280',
+            '.080.',
+            '..D..',
+            '..D..',
+        ],
+    },
+    {
+        // On the right eye: gone whenever that eye faces away.
+        id: 'monocle', slot: 'face', anchor: 'head', pivot: { x: 2, y: 2 },
+        placement: { offset: { x: 2, y: 1 }, rotation: 0, layer: 'front', hidden: false },
+        directions: {
+            left: { hidden: true }, 'up-left': { hidden: true }, up: { hidden: true }, 'up-right': { hidden: true },
+        },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.222.',
+            '27772',
+            '27772',
+            '.222.',
+            '...2.',
+            '....2',
+        ],
+    },
+    {
+        id: 'sunglasses', slot: 'face', anchor: 'head', pivot: { x: 5.5, y: 1 },
+        placement: { offset: { x: 0, y: 1 }, rotation: 0, layer: 'front', hidden: false },
+        directions: { 'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true } },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.000...000.',
+            '09960009960',
+            '.000...000.',
+        ],
+    },
+    {
+        id: 'bow-tie', slot: 'neck', anchor: 'body', pivot: { x: 4.5, y: 0 },
+        unlock: 'earned', earnedBy: 'cafe-day-5',
+        placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
+        directions: {
+            right: { offset: { x: 3, y: 0 }, rotation: -15 },
+            left: { offset: { x: -3, y: 0 }, rotation: 15 },
+            'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
+        },
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '00.....00',
+            '055404550',
+            '055404550',
+            '00.....00',
+        ],
+    },
 ];
+
+/** Earned pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */
+export function isEarnedAccessory(def: AccessoryDefinition): boolean {
+    return def.unlock === 'earned';
+}
+
+/** May the LOCAL player equip it? Never asked of a peer's piece — peers are drawn as sent. */
+export function canWearAccessory(def: AccessoryDefinition, owned: ReadonlySet<string>): boolean {
+    return !isEarnedAccessory(def) || owned.has(def.id);
+}
+
+/** Every earned piece a milestone grants — one call per milestone, whoever reached it. */
+export function accessoriesEarnedBy(milestone: string): string[] {
+    return ACCESSORIES.filter(def => isEarnedAccessory(def) && def.earnedBy === milestone).map(def => def.id);
+}
 
 /** Ignore unknown ids, dedupe, and allow only one accessory in each slot. */
 export function selectAccessories(ids: readonly string[]): AccessoryDefinition[] {
