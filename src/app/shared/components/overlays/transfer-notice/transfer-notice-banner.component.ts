@@ -1,0 +1,86 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
+import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
+
+/**
+ * The travelling-Pokémon banner (doc 46 §5): one line, raised from outside
+ * any dialog, for the two things that happen to a player's brobot Pokémon
+ * without them standing at Kangaskhan's counter —
+ *
+ * - a save push found Pokémon that are now in brobot (sent back from another
+ *   device) and took them off this roster, and
+ * - the Twitch link flow came back to the game with an outcome.
+ *
+ * Screen space, a sibling of the canvas in `phaser-game.component.html`, in
+ * the rejoin banner's idiom and one row below it so the two never cover each
+ * other. `role="status"`: a report, not an alarm, and dismissed by the
+ * player rather than timed out — a line that vanishes on a timer is one a
+ * slow reader never finishes (WCAG 2.2.1).
+ */
+@Component({
+    selector: 'app-transfer-notice-banner',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (notices.notice(); as notice) {
+        <div class="banner" role="status">
+            <span class="text">{{ t(notice.key, notice.params) }}</span>
+            <button type="button" class="pmd-button action" (click)="notices.dismiss()">
+                {{ t('transfer.banner.dismiss') }}
+            </button>
+        </div>
+        }
+    `,
+    styles: [
+        `
+            .banner {
+                position: fixed;
+                /* One banner row below the rejoin banner (top 12px). */
+                top: 60px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 70;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                max-width: min(560px, 92vw);
+                padding: 8px 12px;
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.4));
+                border-radius: 6px;
+                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                color: #fff;
+            }
+
+            /* Explicit unitless line-height, as screen-space text must have;
+               1.3 rather than the game font's 0.625 because the line can
+               carry a species name with a glyph Pokemon-MD lacks. */
+            .text {
+                font-size: 14px;
+                line-height: 1.3;
+                white-space: normal;
+            }
+
+            .action {
+                flex: 0 0 auto;
+                font-size: 12px;
+                line-height: 1;
+            }
+        `,
+    ],
+})
+export class TransferNoticeBannerComponent {
+    protected readonly notices = inject(TransferNoticeService);
+    private readonly trans = inject(TranslateService);
+
+    constructor() {
+        // The banner is what reads the link outcome off the URL: it is
+        // mounted once per page load, as soon as the overlay is ready, which
+        // is exactly when there is somewhere to show it.
+        inject(BrobotTransferService).consumeLinkResult();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params) as string;
+    }
+}
