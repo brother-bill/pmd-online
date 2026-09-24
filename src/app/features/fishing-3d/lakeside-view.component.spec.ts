@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { FISHING_3D } from '../../shared/config/fishing-3d.config';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakesideViewComponent } from './lakeside-view.component';
 
@@ -94,5 +95,121 @@ describe('LakesideViewComponent (doc 44 F3D-1)', () => {
         expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
         expect(TestBed.inject(LakeTimeSettingService).mode()).toBe('night');
         expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('story.fishing.ui.lake.scene.night');
+    });
+});
+
+/**
+ * F3D-3's seam: the DOM events reach `LakesideCamera`, and the keys are
+ * taken before the dialog's own listeners (the tab strip's Q/E and the arrow
+ * walk live on the DOCUMENT's capture phase). What each input MEANS is
+ * `lakeside-camera.spec.ts`'s; this only proves the wiring.
+ */
+describe('LakesideViewComponent — input (doc 44 F3D-3)', () => {
+    const O = FISHING_3D.orbit;
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    function pointer(type: string, init: { id: number; x: number; y: number; kind?: string; button?: number }): Event {
+        const event = new MouseEvent(type, { bubbles: true, clientX: init.x, clientY: init.y, button: init.button ?? 0 });
+        Object.defineProperty(event, 'pointerId', { value: init.id });
+        Object.defineProperty(event, 'pointerType', { value: init.kind ?? 'mouse' });
+        return event;
+    }
+
+    async function mounted() {
+        const view = render();
+        await view.fixture.whenStable();
+        const canvas = view.el.querySelector('canvas')!;
+        return { ...view, canvas, camera: view.fixture.componentInstance.camera };
+    }
+
+    it('keys on the focused canvas steer the camera and never reach the document (tab strip, arrow walk)', async () => {
+        const { canvas, camera } = await mounted();
+        const documentHeard = vi.fn();
+        document.addEventListener('keydown', documentHeard, true);
+        try {
+            const q = new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true });
+            canvas.dispatchEvent(q);
+            expect(q.defaultPrevented).toBe(true);
+            camera.step(0.5);
+            canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
+            expect(camera.goal.dist).toBeCloseTo(O.startDistance + O.zoomPerSec * 0.5, 6);
+
+            canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+            camera.step(0.25);
+            canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
+            expect(camera.goal.az).toBeCloseTo(O.startAzimuth + O.keyRadPerSec * 0.25, 6);
+
+            expect(documentHeard).not.toHaveBeenCalled();
+        } finally {
+            document.removeEventListener('keydown', documentHeard, true);
+        }
+    });
+
+    it('keys elsewhere in the dialog are not the camera’s, and Tab/Esc pass through the canvas', async () => {
+        const { el, canvas, camera } = await mounted();
+        const button = el.querySelector<HTMLButtonElement>('.time button')!;
+        const q = new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true });
+        button.dispatchEvent(q);
+        expect(q.defaultPrevented).toBe(false);
+        const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        canvas.dispatchEvent(esc);
+        expect(esc.defaultPrevented).toBe(false);
+        camera.step(1);
+        expect(camera.goal.dist).toBe(O.startDistance);
+    });
+
+    it('a mouse drag and a finger drag orbit alike; a right-button drag does not', async () => {
+        const { canvas, camera } = await mounted();
+        canvas.dispatchEvent(pointer('pointerdown', { id: 1, x: 0, y: 0, button: 2 }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 1, x: 100, y: 0 }));
+        expect(camera.goal.az).toBe(O.startAzimuth);
+
+        canvas.dispatchEvent(pointer('pointerdown', { id: 2, x: 0, y: 0 }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 50, y: 0 }));
+        canvas.dispatchEvent(pointer('pointerup', { id: 2, x: 50, y: 0 }));
+        canvas.dispatchEvent(pointer('pointerdown', { id: 3, x: 0, y: 0, kind: 'touch' }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 3, x: 50, y: 0, kind: 'touch' }));
+        canvas.dispatchEvent(pointer('pointerup', { id: 3, x: 50, y: 0, kind: 'touch' }));
+        expect(camera.goal.az).toBeCloseTo(O.startAzimuth - 100 * O.dragRadPerPx, 9);
+        expect(camera.dragging).toBe(false);
+    });
+
+    it('the wheel zooms the camera and not the dialog', async () => {
+        const { canvas, camera } = await mounted();
+        const wheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+        canvas.dispatchEvent(wheel);
+        expect(wheel.defaultPrevented).toBe(true);
+        expect(camera.goal.dist).toBeCloseTo(O.startDistance * (1 + 100 * O.zoomPerWheelPx), 6);
+    });
+
+    it('the recentre button puts the camera back, and the help line names the controls', async () => {
+        const { el, canvas, camera } = await mounted();
+        canvas.dispatchEvent(pointer('pointerdown', { id: 1, x: 0, y: 0 }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 1, x: 80, y: 20 }));
+        el.querySelector<HTMLButtonElement>('button.recentre')!.click();
+        expect(camera.goal).toEqual({ az: O.startAzimuth, polar: O.startPolar, dist: O.startDistance });
+        expect(el.querySelector('button.recentre')!.textContent).toContain('story.fishing.ui.lake.recentre');
+        expect(canvas.getAttribute('aria-describedby')).toBe('lake-controls-hint');
+        expect(el.querySelector('#lake-controls-hint')!.textContent).toMatch(/^story\.fishing\.ui\.lake\.controls\./);
+    });
+
+    it('the reel pad appears for the wrangle only, and a press on its end is a full pull', async () => {
+        const { fixture, el, camera } = await mounted();
+        expect(el.querySelector('.reel-pad')).toBeNull();
+        fixture.componentInstance.setWrangling(true);
+        fixture.detectChanges();
+        const reel = el.querySelector<HTMLElement>('.reel-pad')!;
+        vi.spyOn(reel, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 200 } as DOMRect);
+        reel.dispatchEvent(pointer('pointerdown', { id: 4, x: 0, y: 10, kind: 'touch' }));
+        expect(camera.pull()).toEqual({ x: -1, y: 0 });
+        reel.dispatchEvent(pointer('pointerup', { id: 4, x: 0, y: 10, kind: 'touch' }));
+        expect(camera.pull()).toEqual({ x: 0, y: 0 });
+        fixture.componentInstance.setWrangling(false);
+        fixture.detectChanges();
+        expect(el.querySelector('.reel-pad')).toBeNull();
     });
 });
