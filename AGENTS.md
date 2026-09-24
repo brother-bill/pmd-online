@@ -121,13 +121,16 @@ client — three submodules, all being rebuilt in place from their 2022–2023
 code (NestJS 9 + Prisma, Angular 15 + Material, an iohook Node client). The
 charter, the target architecture, the Pokémon-transfer rules between brobot
 and pmd-online, and the ticket map are in
-[`guidelines/brobot/migration-plan.md`](../../guidelines/brobot/migration-plan.md). Until a
-rewrite lands, that app is **negated in `pnpm-workspace.yaml`** — see the
-comment there before adding it back.
+[`guidelines/brobot/migration-plan.md`](../../guidelines/brobot/migration-plan.md). All three
+rewrites have landed and all three are workspace members; the comment in
+`pnpm-workspace.yaml` records when each negation came off.
 - `apps/brobot` — NestJS API + Twitch chat/EventSub bot. Target: NestJS 11,
   MikroORM + Postgres (no Prisma), Hetzner instead of AWS EC2/RDS.
-- `apps/brobot-admin-ui` — Angular admin site. Target: Angular 21 zoneless
-  on `libs/ngx-ui`, nothing from the old Material UI kept.
+- `apps/brobot-admin-ui` — the public site and admin controls (Angular 21
+  zoneless on `libs/ngx-ui`; a workspace member since ticket U1): commands
+  and their switches, the Pokémon leaderboard, team search, the last battles,
+  and the OBS stream overlay. Server-side features only. Read
+  `apps/brobot-admin-ui/CLAUDE.md` before changing it.
 - `apps/brobot-client` — a Windows 11 tray app on the streamer's machine
   (Electron + Angular 21 on `libs/ngx-ui`, the same shape as mediabot; a
   workspace member since ticket C1). Executes `!chatban` / `!voiceban` by
