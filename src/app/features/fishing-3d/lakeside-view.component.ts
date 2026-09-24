@@ -237,11 +237,15 @@ interface ParkableLoop {
                 aria-labelledby="lake-controls-title"
                 aria-describedby="lake-controls-hint"
                 [hidden]="!controlsOpen()">
-                <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
+                <!-- Close in the header, first: focusing it on open brings the
+                     TOP of the panel into view where the scene is short. -->
+                <div class="controls-head">
+                    <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
+                    <button #controlsClose type="button" class="pmd-button stage-button" (click)="closeControls()">
+                        {{ t('story.fishing.ui.lake.controls.close') }}
+                    </button>
+                </div>
                 <p id="lake-controls-hint" class="controls-text">{{ t(controlsKey()) }}</p>
-                <button #controlsClose type="button" class="pmd-button stage-button" (click)="closeControls()">
-                    {{ t('story.fishing.ui.lake.controls.close') }}
-                </button>
             </div>
             <!-- The session log (§3.4): the service's lines, newest last.
                  Tracked by an id, not an index, so a full log dropping its
@@ -482,8 +486,9 @@ interface ParkableLoop {
                 right: 6px;
                 z-index: 2;
                 max-width: min(300px, calc(100% - 12px));
-                max-height: calc(100% - 22px - max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
-                overflow-y: auto;
+                /* No height cap: where the scene is short (200% on a small
+                   screen) the panel runs past it into the view's own scroll,
+                   rather than scrolling inside itself behind a lone button. */
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
@@ -494,6 +499,13 @@ interface ParkableLoop {
             }
             .controls-panel[hidden] {
                 display: none;
+            }
+            .controls-head {
+                align-self: stretch;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
             }
             .controls-title {
                 margin: 0;
