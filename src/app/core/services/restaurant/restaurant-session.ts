@@ -9,7 +9,7 @@ import type {
     KitchenIntent,
     TickInput,
 } from '../../../shared/lib/kitchen/kitchen-protocol';
-import { isHostInput, kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
+import { SUPERSEDED_INTENT_KINDS, isHostInput, kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { KitchenRunner } from '../../../shared/lib/kitchen/kitchen-runner';
 import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
 import { record } from '../../../shared/lib/multiplayer/intent-seen';
@@ -422,7 +422,9 @@ export class KitchenSession {
         const me = this.me;
         if (me < 0) return;
         const now = this.clock();
-        const kind = intent.kind === 'ia' ? undefined : intent.kind;
+        // Only `mv` and `wk` are superseded; an `ia` or an `st` stroke is
+        // counted, so every one is delivered (kitchen-protocol.ts).
+        const kind = SUPERSEDED_INTENT_KINDS.includes(intent.kind) ? intent.kind : undefined;
         if (kind) this.outbox = supersede(this.outbox, kind, intent);
         const { box, entry } = allocate(this.outbox, intent, now, kind);
         this.outbox = box;

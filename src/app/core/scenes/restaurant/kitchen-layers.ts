@@ -5,17 +5,22 @@ import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitc
 import type { RestaurantLayout } from './restaurant-map';
 
 /**
- * The two layer SLOTS the restaurant scene exposes (doc 45 §4.1), so the
- * tickets that draw into the kitchen never edit the scene:
+ * The layers the restaurant scene draws the kitchen in (doc 45 §4.1, §17),
+ * one subdirectory each, so the tickets that draw into the kitchen never
+ * edited each other's code:
  *
- * - `stations/index.ts` — R4: every station from primitives plus the real
- *   sprites, what each one holds, progress rings, burning; held items over
- *   the chefs; and the `input/` that turns presses into `ia` / `wk`.
- * - `customers/index.ts` — R5: customers as state-driven stage actors, the
- *   wave, the order bubble, patience, eating, coins and dirty plates.
+ * - `stations/` — R4: every station from primitives plus the real sprites,
+ *   what each one holds, progress rings, burning; held items over the chefs;
+ *   the `input/` that turns presses into `ia` / `wk` / `st` (R13's `work/`)
+ *   and R13's `prompts/`.
+ * - `customers/` — R5: customers as state-driven stage actors, the wave, the
+ *   order bubble, patience, eating, coins and dirty plates.
+ * - `radio/` (R12), `planning/` (R11), `modifiers/` (R15), `fx/` (R8) and
+ *   `cosmetics/` (R16).
  *
- * Each slot exports one `KitchenLayerFactory`. The scene builds both when a
- * service starts and destroys them when it ends; between the two it calls
+ * Each exports one factory. The scene builds them all, in ONE list
+ * (`RestaurantScene.buildLayers`), when a service starts, rebuilds them on a
+ * new grid, and destroys them when it ends; between the two it calls
  * `render` once a frame with the last two applied ticks, so a layer can
  * interpolate exactly as the chefs do. A layer READS the state and never
  * writes it — a press goes out through `submit`, which is the same path
@@ -59,9 +64,3 @@ export interface KitchenLayer {
 }
 
 export type KitchenLayerFactory = (context: KitchenLayerContext) => KitchenLayer;
-
-/** What an unfilled slot draws: nothing, and costs nothing. */
-export const EMPTY_KITCHEN_LAYER: KitchenLayer = {
-    render: () => undefined,
-    destroy: () => undefined,
-};

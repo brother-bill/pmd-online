@@ -81,6 +81,8 @@ async function setup() {
     TestBed.overrideComponent(BaseUiOverlayComponent, {
         set: { template: '<div class="overlay-wrapper"></div>', imports: [], styles: [] },
     });
+    // The real template @defers the café's HUD, which makes the metadata async.
+    await TestBed.compileComponents();
 
     const settings = TestBed.inject(UiSettingsService);
     const fixture = TestBed.createComponent(BaseUiOverlayComponent);

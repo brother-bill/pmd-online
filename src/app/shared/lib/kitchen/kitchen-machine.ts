@@ -403,7 +403,7 @@ export function initKitchen(setup: KitchenSetup): KitchenState {
     const rng = kitchenRng(holder);
 
     const serviceSeconds = Math.max(
-        30,
+        R.serviceSecondsFloor,
         Math.min(R.serviceSecondsMax, setup.serviceSeconds ?? grid.blueprint.service.seconds),
     );
     const start = secs(setup.countdownSeconds ?? R.countdownSeconds);
@@ -656,7 +656,7 @@ function openDay(s: KitchenState, roster: readonly KitchenChefSeat[], countdownS
     s.seen = seen;
 
     const seconds = Math.max(
-        30,
+        R.serviceSecondsFloor,
         Math.min(R.serviceSecondsMax, def.serviceSeconds ?? grid.blueprint.service.seconds),
     );
     const start = s.tick + secs(countdownSeconds ?? R.countdownSeconds);
@@ -912,6 +912,43 @@ function scheduleTools(
 // ─── step ───
 
 /**
+ * A deep copy of plain data (the state is JSON-shaped by contract): what
+ * `structuredClone` returns for it — `undefined` fields and holes kept, key
+ * order kept — at a sixth of the cost, and it runs on every tick of every
+ * client (`cloneState`, below).
+ */
+function clonePlain<T>(value: T): T {
+    if (value === null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) {
+        const out: unknown[] = new Array(value.length);
+        for (let i = 0; i < value.length; i++) if (i in value) out[i] = clonePlain(value[i]);
+        return out as T;
+    }
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) out[key] = clonePlain((value as Record<string, unknown>)[key]);
+    return out as T;
+}
+
+/**
+ * The fields a step never edits in place — each is replaced whole when it
+ * changes (`s.schedule = …` at the doors' opening, `s.layout = …` by a
+ * layout commit) — so every tick SHARES them with the one before rather
+ * than copying them. `kitchen-run.golden.spec.ts` deep-freezes both
+ * through a three-day run: an in-place edit there throws. A shared layout also
+ * keeps its grid-cache key (`layoutHash`) computed once.
+ */
+const SHARED_FIELDS: ReadonlySet<string> = new Set<keyof KitchenState>(['schedule', 'layout']);
+
+function cloneState(state: KitchenState): KitchenState {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(state)) {
+        const value = (state as unknown as Record<string, unknown>)[key];
+        out[key] = SHARED_FIELDS.has(key) ? value : clonePlain(value);
+    }
+    return out as unknown as KitchenState;
+}
+
+/**
  * One tick: apply `inputs` in the order given, then advance every timer by
  * one tick (movement, work, stoves, the press), then customers, then the
  * floor. Returns a new state; `state` is not touched.
@@ -928,7 +965,7 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
     if (state.phase === 'over') return state;
     if (state.phase === 'ended') {
         if (!state.run || inputs.length === 0) return state;
-        const s = structuredClone(state) as KitchenState;
+        const s = cloneState(state);
         for (const input of inputs) {
             if (isHostInput(input)) applyHostInput(s, gridOf(s), input.h);
             else if (s.phase !== 'ended') applyInput(s, gridOf(s), input);
@@ -936,7 +973,7 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
         }
         return s;
     }
-    const s = structuredClone(state) as KitchenState;
+    const s = cloneState(state);
     s.tick += 1;
     if (s.phase === 'planning') {
         for (const input of inputs) applyInput(s, gridOf(s), input);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { KitchenSetup } from '../app/shared/lib/kitchen/kitchen-machine';
+import { KitchenBot } from '../app/shared/lib/kitchen/kitchen-bot';
 import { initKitchen, kitchenHash, stepKitchen } from '../app/shared/lib/kitchen/kitchen-machine';
+import { checkpointOf } from '../app/shared/lib/kitchen/kitchen-run';
 import type { CkFramePayload } from '../app/shared/lib/kitchen/kitchen-protocol';
 import { isHostInput } from '../app/shared/lib/kitchen/kitchen-protocol';
 import { layoutOf } from '../app/shared/lib/kitchen/kitchen-layout';
@@ -45,10 +47,12 @@ function replay(start: KitchenSetup, frames: readonly CkFramePayload[]): number 
     return kitchenHash(s);
 }
 
+// Polled every rig step, so it reads `current()` and `pending` — not
+// `stats()`, which hashes the whole state and was most of this file's time.
 const ended = (rig: SyncRig, ids: readonly string[]) => () =>
     ids.every(id => {
-        const stats = rig.session(id).stats();
-        return stats.phase === 'ended' && stats.pending === 0;
+        const session = rig.session(id);
+        return session.current()?.phase === 'ended' && session.pending === 0;
     });
 
 const hashes = (rig: SyncRig, ids: readonly string[]) => ids.map(id => rig.session(id).stats().hash);
@@ -270,5 +274,100 @@ describe('restaurant sync — the run (§16.6)', () => {
         solo.setPaused(false);
         step(50);
         expect(solo.current()!.tick).toBe(5);
+    });
+});
+
+describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
+    const pair = CHEFS.slice(0, 2);
+    const runSetup = (): KitchenSetup => ({
+        ...setup(60),
+        chefs: pair,
+        run: { dishes: ['apple_slices', 'oran_stew', 'sitrus_sizzle'], playlist: ['d1', 'd2', 'd3'] },
+    });
+    const phases = (rig: SyncRig, ids: readonly string[]) => ids.map(id => rig.session(id).current()?.phase);
+
+    it("a day's results are frozen until the host's next, which a client that joined during them applies too", () => {
+        const room = new FakeKitchenRoom({ seed: 6, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
+        const rig = new SyncRig(room);
+        const start: KitchenSetup = { ...runSetup(), chefs: [pair[0]] };
+        const host = rig.add('aaa', { setup: start, hostId: 'aaa' });
+
+        expect(rig.runUntil(ended(rig, ['aaa']), 300_000)).toBe(true);
+        const frozenAt = host.current()!.tick;
+        // A teammate's tab joins over the results, from the host's snapshot.
+        // Frames keep flowing there (framesFlow), but no tick passes.
+        const late = rig.add('bbb', { runId: host.run });
+        expect(rig.runUntil(() => late.current()?.phase === 'ended', 5_000)).toBe(true);
+        expect(host.current()!.tick).toBe(frozenAt);
+
+        expect(late.host({ kind: 'next' })).toBe(false);
+        expect(host.host({ kind: 'next' })).toBe(true);
+        // Nobody cooked, so the day is lost and `next` ends the run; a won
+        // day goes on to planning (below).
+        expect(rig.runUntil(() => phases(rig, ['aaa', 'bbb']).every(phase => phase === 'over'), 10_000)).toBe(true);
+        expect(late.stats().hash).toBe(host.stats().hash);
+        expect(replay(start, room.framesBy.get('aaa')!)).toBe(host.stats().hash);
+        expect(late.stats().desyncs).toBe(0);
+    });
+
+    it('from planning, a radio turn and open reach every client, into day 2', () => {
+        // A won day 1 in the pure machine — KitchenBot cooks, on the run
+        // golden's card (kitchen-run.golden.spec.ts) — then its planning checkpoint.
+        const solo: KitchenSetup = {
+            ...runSetup(),
+            seed: 6,
+            menu: ['apple_slices', 'sitrus_sizzle'],
+            chefs: [pair[0]],
+            assists: { patience: 3, speed: 0, burn: 0 },
+            species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+        };
+        const bot = new KitchenBot();
+        let s = initKitchen(solo);
+        while (s.phase !== 'ended') s = stepKitchen(s, bot.plan(s));
+        s = stepKitchen(s, [{ h: { kind: 'next' } }]);
+        expect(s.phase).toBe('planning');
+        const checkpoint = checkpointOf(s, { savedAt: 0, palette: { tileset: 'TinyWoods', variant: '0' } })!;
+
+        const room = new FakeKitchenRoom({ seed: 8, drop: { ckIntent: 0.2, ckFrame: 0.1 } });
+        const rig = new SyncRig(room);
+        const start: KitchenSetup = { ...solo, chefs: pair, resume: checkpoint };
+        for (const chef of pair) rig.add(chef.peer, { setup: start, hostId: 'aaa' });
+        const ids = pair.map(chef => chef.peer);
+        const host = rig.session('aaa');
+        expect(phases(rig, ids)).toEqual(['planning', 'planning']);
+
+        expect(host.host({ kind: 'radio', at: 2 })).toBe(true);
+        expect(rig.runUntil(() => ids.every(id => rig.session(id).current()?.radio?.at === 2), 10_000)).toBe(true);
+        expect(host.host({ kind: 'open', roster: pair.map(chef => ({ ...chef })) })).toBe(true);
+        expect(rig.runUntil(() => phases(rig, ids).every(phase => phase === 'countdown'), 10_000)).toBe(true);
+        expect(rig.runUntil(() => phases(rig, ids).every(phase => phase !== 'countdown'), 10_000)).toBe(true);
+
+        // Mid-service the host is a round trip ahead: the guest is checked
+        // against the host's frames up to the one it has applied.
+        const guest = rig.session('bbb');
+        const applied = room.framesBy.get('aaa')!.filter(frame => frame.s <= guest.stats().frameSeq);
+        expect(replay(start, applied)).toBe(guest.stats().hash);
+        expect(host.current()!.run!.day).toBe(2);
+        expect(host.current()!.chefs.map(chef => chef.peer)).toEqual(['aaa', 'bbb']);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+    });
+
+    it("a guest's chop strokes are each delivered — st is counted, never superseded (kitchen-protocol.ts)", () => {
+        const room = new FakeKitchenRoom({ seed: 7, latencyMs: [200, 200] });
+        const rig = new SyncRig(room);
+        const start = setup(30);
+        for (const chef of pair) rig.add(chef.peer, { setup: start, hostId: 'aaa' });
+        const guest = rig.session('bbb');
+        expect(rig.runUntil(() => (guest.current()?.tick ?? 0) > guest.current()!.clock.start, 10_000)).toBe(true);
+
+        // Three strokes inside one round trip: all three are unacked at once.
+        for (const d of [1, 5, 1] as const) guest.submit({ kind: 'st', c: 0, d, g: 0 });
+        expect(guest.pending).toBe(3);
+        expect(rig.runUntil(() => guest.pending === 0, 5_000)).toBe(true);
+        const strokes = room.framesBy
+            .get('aaa')!
+            .flatMap(frame => frame.in)
+            .flatMap(input => ('c' in input && input.c === 1 && input.i.kind === 'st' ? [input.i.d] : []));
+        expect(strokes).toEqual([1, 5, 1]);
     });
 });
