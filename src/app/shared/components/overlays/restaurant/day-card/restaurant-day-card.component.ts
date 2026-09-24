@@ -12,6 +12,14 @@ import type { DayCardText, DayCardView } from './restaurant-day-card.model';
 const DISMISS_GRACE_MS = 250;
 
 /**
+ * What the scene opens the card with: the day's card, and whether this is a
+ * party's. A party's countdown runs whatever anyone presses (§12), so its
+ * card says when the doors open rather than offering to open them, and the
+ * scene closes it for the player when they do.
+ */
+export type DayCardDialogData = DayCardView & { readonly party: boolean };
+
+/**
  * The day's intro card (doc 45 §13.2): "Day 4 — The Critic", its one line
  * of rule, the icon, and — when the team bought nothing that answers the day
  * — a tip naming the upgrade that does. The rule stays on the HUD badge all
@@ -42,11 +50,11 @@ const DISMISS_GRACE_MS = 250;
                 @if (card.tip; as tip) {
                     <p class="tip">{{ t(tip) }}</p>
                 }
-                <p class="hint">{{ t({ key: 'story.restaurant.daycard.hint' }) }}</p>
+                <p class="hint">{{ t({ key: card.party ? 'story.restaurant.daycard.partyHint' : 'story.restaurant.daycard.hint' }) }}</p>
             </div>
             <div class="actions" pmdDialogFooter>
                 <button type="button" class="pmd-button" cdkFocusInitial (click)="dismiss()">
-                    {{ t({ key: 'story.restaurant.daycard.go' }) }}
+                    {{ t({ key: card.party ? 'story.restaurant.daycard.partyGo' : 'story.restaurant.daycard.go' }) }}
                 </button>
             </div>
         </app-pmd-dialog-frame>
@@ -120,7 +128,7 @@ const DISMISS_GRACE_MS = 250;
 })
 export class RestaurantDayCardComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    protected readonly card = inject<DayCardView>(DIALOG_DATA);
+    protected readonly card = inject<DayCardDialogData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly openedAt = Date.now();
 
