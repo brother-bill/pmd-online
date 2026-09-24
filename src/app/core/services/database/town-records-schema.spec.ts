@@ -5,6 +5,7 @@ import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
+import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 
 /**
  * Every field the `PmdTownRecords` type can carry must be declared in the
@@ -36,6 +37,7 @@ const everyField: Required<PmdTownRecords> = {
     daily: {} as PmdDailyRecord,
     home: {} as PmdHomeRecord,
     restaurant: {} as PmdRestaurantRecord,
+    wardrobe: {} as PmdWardrobeRecord,
     shopRefreshes: { dateUtc: '2026-09-22', counts: { items: 1 } },
     pendingRegistrations: [],
     pendingReleases: [],
@@ -53,9 +55,10 @@ describe('pmdTownRecordsSchema', () => {
         expect(missing).toEqual([]);
     });
 
-    it('is at version 4, the bump that added restaurant (v3 added shopRefreshes)', () => {
-        expect(pmdTownRecordsSchema.version).toBe(4);
+    it('is at version 5, the bump that added wardrobe (v4 restaurant, v3 shopRefreshes)', () => {
+        expect(pmdTownRecordsSchema.version).toBe(5);
         expect(pmdTownRecordsSchema.properties.shopRefreshes).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.restaurant).toEqual({ type: 'object' });
+        expect(pmdTownRecordsSchema.properties.wardrobe).toEqual({ type: 'object' });
     });
 });

@@ -47,6 +47,8 @@ import type {
     RestaurantResultsData,
 } from '../../../shared/components/overlays/restaurant/results/restaurant-results.model';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
+import { WardrobeOwnershipService } from '../../services/wardrobe/wardrobe-ownership.service';
+import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { RestaurantStart } from '../../services/restaurant/restaurant-lobby';
@@ -83,6 +85,7 @@ import { createPlanningLayer } from './planning';
 import { RestaurantPlanningService } from '../../services/restaurant/restaurant-planning.service';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
 import { createRadioLayer } from './radio';
+import { createCosmeticsLayer } from './cosmetics';
 import { createFxLayer } from './fx';
 import { runPlaylist } from './radio/radio-track';
 import { createModifiersLayer } from './modifiers';
@@ -228,6 +231,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
 
@@ -884,6 +888,12 @@ export class RestaurantScene extends DistrictScene {
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
             createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
+            createCosmeticsLayer(context, {
+                self: kitchen.self,
+                chefDriver: index => this.view!.driverOf(index),
+                chefWears: index => this.chefWears(kitchen, index),
+                ownership: this.wardrobeOwnership,
+            }),
         ];
         await view.mount(kitchen.state);
     }
@@ -922,10 +932,23 @@ export class RestaurantScene extends DistrictScene {
             createStationsLayer(context),
             createCustomersLayer(context),
             createRadioLayer(context, this.musicService),
+            createCosmeticsLayer(context, {
+                self: kitchen.self,
+                chefDriver: index => this.view!.driverOf(index),
+                chefWears: index => this.chefWears(kitchen, index),
+                ownership: this.wardrobeOwnership,
+            }),
             createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
         ];
+    }
+
+    /** What a chef wears in the wardrobe (doc 45 §16.7): the walker's own for this client, presence for a peer. */
+    private chefWears(kitchen: KitchenLoopback, index: number): readonly string[] {
+        if (index === kitchen.self) return this.player?.driver?.getAccessories() ?? [];
+        const peer = kitchen.state.chefs[index]?.peer;
+        return parseAccessoryIds(this.session.peers().find(p => p.peerId === peer)?.accessories);
     }
 
     /** One of the local chef's intents, as if pressed (`__pmdTestApi.restaurantIntent`). */

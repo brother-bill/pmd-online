@@ -6,6 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { WardrobeDialogComponent } from './wardrobe-dialog.component';
 
 async function settle(): Promise<void> {
@@ -20,6 +21,16 @@ function key(element: HTMLElement, value: string): void {
     element.dispatchEvent(event);
     // jsdom omits native button key activation. Model it only if uncancelled.
     if (!event.defaultPrevented && (value === ' ' || value === 'Enter')) element.click();
+}
+/** The row for `id`, walking the cursor down until the list's window shows it. */
+async function reveal(id: string): Promise<HTMLButtonElement> {
+    for (let i = 0; i < 20; i++) {
+        const found = choices().find(button => button.textContent?.includes(`story.wardrobe.${id}`));
+        if (found) return found;
+        key(document.activeElement as HTMLElement, 'ArrowDown');
+        await settle();
+    }
+    throw new Error(`no row for ${id}`);
 }
 
 describe('wardrobe input and saving', () => {
@@ -37,6 +48,7 @@ describe('wardrobe input and saving', () => {
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         TestBed.configureTestingModule({ providers: [
             { provide: AppearanceService, useValue: { get: async () => ['straw-hat'], set } },
+            { provide: WardrobeOwnershipService, useValue: { load: async () => new Set<string>() } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: TranslationService, useValue: { instant: (value: string) => value } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
@@ -67,11 +79,13 @@ describe('wardrobe input and saving', () => {
         await settle();
         expect(document.activeElement).toBe(choices()[2]);
         key(choices()[2], ' ');
-        choices()[4].click();
         await settle();
         expect(choices()[1].getAttribute('aria-pressed')).toBe('false');
         expect(choices()[2].getAttribute('aria-pressed')).toBe('true');
-        expect(choices()[4].getAttribute('aria-pressed')).toBe('true');
+        const pendant = await reveal('gold-pendant');
+        pendant.click();
+        await settle();
+        expect(pendant.getAttribute('aria-pressed')).toBe('true');
         expect(set).not.toHaveBeenCalled();
         document.querySelector<HTMLButtonElement>('.actions button')!.click();
         await settle();
@@ -91,7 +105,9 @@ describe('wardrobe input and saving', () => {
         await settle();
         pad.next({ type: 'down', action: 'pmdDialogRight' });
         await settle();
-        expect(document.activeElement).toBe(document.querySelector('.actions button'));
+        // Out of the list: the catalogue pages now, so Right lands on the rail's page control first.
+        expect(choices()).not.toContain(document.activeElement);
+        expect(document.querySelector('cdk-dialog-container')?.contains(document.activeElement)).toBe(true);
         pad.next({ type: 'down', action: 'pmdDialogCancel' });
         await settle();
         expect(set).not.toHaveBeenCalled();
@@ -106,5 +122,26 @@ describe('wardrobe input and saving', () => {
         expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.error');
         expect(document.querySelector('cdk-dialog-container')).not.toBeNull();
         expect(markDirty).not.toHaveBeenCalled();
+    });
+
+    it('lists an unowned earned piece as locked, says what earns it, and never equips it', async () => {
+        const golden = choices().find(button => button.textContent?.includes('story.wardrobe.golden-toque'))!;
+        expect(golden.getAttribute('aria-disabled')).toBe('true');
+        expect(golden.hasAttribute('aria-pressed')).toBe(false);
+        expect(golden.textContent).toContain('story.wardrobe.locked');
+        expect(golden.querySelector('svg.swatch')?.getAttribute('aria-hidden')).toBe('true');
+        golden.click();
+        await settle();
+        expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.locked');
+        document.querySelector<HTMLButtonElement>('.actions button')!.click();
+        await settle();
+        expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat']);
+    });
+
+    it('offers the face slot between hat and neck', async () => {
+        choices()[0].focus();
+        const monocle = await reveal('monocle');
+        expect(monocle.textContent).toContain('story.wardrobe.face');
+        expect(monocle.hasAttribute('aria-disabled')).toBe(false);
     });
 });

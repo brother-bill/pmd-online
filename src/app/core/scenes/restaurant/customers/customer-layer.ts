@@ -155,7 +155,7 @@ export class CustomerLayer implements KitchenLayer {
             group.members.forEach((member, index) => {
                 const key = memberKey(group.id, index);
                 live.add(key);
-                const body = this.bodyFor(key, group, index, member);
+                const body = this.bodyFor(key, group, index, member, state);
                 if (!body) return;
                 this.place(body, group, member, was?.members[index] ?? member, alpha);
                 const cue = cues[index];
@@ -222,7 +222,13 @@ export class CustomerLayer implements KitchenLayer {
     // ─── bodies ───
 
     /** The member's body, spawning it on first sight. Null while its sheet loads (or if it never does). */
-    private bodyFor(key: string, group: CustomerState, index: number, member: CustomerMember): CustomerBody | null {
+    private bodyFor(
+        key: string,
+        group: CustomerState,
+        index: number,
+        member: CustomerMember,
+        state: KitchenState,
+    ): CustomerBody | null {
         const body = this.bodies.get(key);
         if (body) return body;
         if (!this.stage || !this.castReady || this.spawning.has(key)) return null;
@@ -238,7 +244,7 @@ export class CustomerLayer implements KitchenLayer {
                     return;
                 }
                 sortMonByFeet(actor.sprite, actor.shadow);
-                applyLooks(actor, group, index);
+                applyLooks(actor, group, index, state);
                 this.bodies.set(key, { actor, facing: 'down', mode: 'idle' });
             })
             .catch(() => this.spawning.delete(key));

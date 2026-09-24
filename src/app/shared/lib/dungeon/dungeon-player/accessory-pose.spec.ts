@@ -1,4 +1,11 @@
-import { ACCESSORIES, ACCESSORY_PALETTE, selectAccessories } from '../../../config/accessories.config';
+import {
+    ACCESSORIES,
+    ACCESSORY_PALETTE,
+    accessoriesEarnedBy,
+    canWearAccessory,
+    parseAccessoryIds,
+    selectAccessories,
+} from '../../../config/accessories.config';
 import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, OffsetData } from './accessory-pose';
 import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offsets.json';
@@ -63,8 +70,10 @@ describe('accessory poses from PMD offset data', () => {
         expect(selectAccessories([])).toEqual([]);
     });
 
-    it('ships three nonempty rectangular pixel assets using the declared palette', () => {
-        expect(ACCESSORIES).toHaveLength(3);
+    it('ships twelve nonempty rectangular pixel assets using the declared palette', () => {
+        // 3 originals + doc 45 §16.7's nine café pieces.
+        expect(ACCESSORIES).toHaveLength(12);
+        expect(new Set(ACCESSORIES.map(def => def.id)).size).toBe(ACCESSORIES.length);
         for (const def of ACCESSORIES) {
             expect(def.pixels.every(row => row.length === def.pixels[0].length)).toBe(true);
             expect(def.pixels.join('')).toMatch(/[0-7]/);
@@ -72,5 +81,47 @@ describe('accessory poses from PMD offset data', () => {
                 expect(pixel === '.' || pixel in ACCESSORY_PALETTE).toBe(true);
             }
         }
+    });
+
+    it('fits every pivot inside its art, as the rig sets the origin from it', () => {
+        for (const def of ACCESSORIES) {
+            expect(def.pivot.x).toBeGreaterThanOrEqual(0);
+            expect(def.pivot.x).toBeLessThanOrEqual(def.pixels[0].length);
+            expect(def.pivot.y).toBeGreaterThanOrEqual(0);
+            expect(def.pivot.y).toBeLessThanOrEqual(def.pixels.length);
+        }
+    });
+
+    it('wears the monocle on the right eye only, and keeps one piece per slot across hat, face and neck', () => {
+        const monocle = ACCESSORIES.find(def => def.id === 'monocle')!;
+        expect(monocle.slot).toBe('face');
+        // Directions 5, 6, 3, 4 are up-left, left, up-right, up.
+        for (let direction = 0; direction < 8; direction++) {
+            const frame = accessoryFrame(`Walk-Anim_00${direction}_000.png`)!;
+            expect(resolveAccessoryPose(monocle, frame, walkOffsets) === null).toBe([3, 4, 5, 6].includes(direction));
+        }
+        const down = resolveAccessoryPose(monocle, accessoryFrame('Walk-Anim_000_000.png')!, walkOffsets)!;
+        expect(down.x).toBe(walkOffsets[0].frames[0].black[0].x + 2);
+        expect(down.y).toBe(walkOffsets[0].frames[0].black[0].y - 3);
+        expect(selectAccessories(['sunglasses', 'monocle', 'chef-toque', 'bow-tie', 'gold-pendant']).map(def => def.id))
+            .toEqual(['gold-pendant', 'chef-toque', 'monocle']);
+        expect(parseAccessoryIds('sunglasses,golden-toque,bow-tie')).toEqual(['golden-toque', 'sunglasses', 'bow-tie']);
+    });
+
+    it('keeps every piece that was free free, and gives every earned piece a milestone', () => {
+        const none = new Set<string>();
+        for (const id of ['straw-hat', 'ribbon-hat', 'gold-pendant', 'chef-toque']) {
+            expect(canWearAccessory(ACCESSORIES.find(def => def.id === id)!, none)).toBe(true);
+        }
+        const earned = ACCESSORIES.filter(def => def.unlock === 'earned');
+        expect(earned.map(def => def.id).sort())
+            .toEqual(['bow-tie', 'critic-beret', 'golden-toque', 'party-hat', 'top-hat']);
+        for (const def of earned) {
+            expect(def.earnedBy).toBeTruthy();
+            expect(canWearAccessory(def, none)).toBe(false);
+            expect(canWearAccessory(def, new Set([def.id]))).toBe(true);
+        }
+        expect(accessoriesEarnedBy('cafe-day-10')).toEqual(['golden-toque']);
+        expect(accessoriesEarnedBy('nobody')).toEqual([]);
     });
 });

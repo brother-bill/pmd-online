@@ -2592,6 +2592,14 @@ export const BALANCE = {
         outboxMaxTries: 20,
         /** A dropped chef is parked; past this their held item goes to a counter. */
         leaveGraceMs: 15_000,
+
+        // ── cosmetics (§16.7) ──
+        /** A customer wears a hat — and, separately, a face-or-neck piece — this often (a hash, never an RNG draw). */
+        customerLookChance: 0.35,
+        /** "3★ on three days of one run" — the party hat's milestone (§16.4). */
+        threeStarDaysForPartyHat: 3,
+        /** "Survive day 5" — the bow tie's milestone (§16.4). */
+        surviveDayForBowTie: 5,
     },
 } as const;
 
