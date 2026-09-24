@@ -273,7 +273,11 @@ export class GuildGroundsScene extends DistrictScene {
         void this.cafeRecords
             .load()
             .then(record => {
-                if (this.cafe === cafe) cafe.restyle(cafeFacadeStyle(record));
+                if (this.cafe !== cafe) return;
+                cafe.restyle(cafeFacadeStyle(record));
+                // The name this player hung on their café (R18) — Spinda's until they do.
+                const name = this.cafeRecords.cafeName();
+                if (name) cafe.rename(name);
             })
             .catch(() => undefined);
         const tick = (time: number): void => this.cafe?.update(time);

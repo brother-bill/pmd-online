@@ -650,6 +650,8 @@ export class RestaurantScene extends DistrictScene {
         if (this.kitchen || this.dialogBusy || !this.scene.isActive()) return;
         const record = await this.records.load().catch(() => this.records.record());
         if (this.kitchen || this.dialogBusy || !this.scene.isActive()) return;
+        // Between runs the sign is this save's own again (R18).
+        this.records.showRunSign(undefined);
         this.dialogBusy = true;
         const ref = this.dialogService.open<RestaurantTitleComponent, RestaurantTitleData>(RestaurantTitleComponent, {
             data: titleDataOf(record.runs, record.tutorialDone === true),
@@ -686,11 +688,15 @@ export class RestaurantScene extends DistrictScene {
 
     /**
      * What a run fixes at its start from THIS save (§13, §16.1): the café's
-     * unlocked dishes and the radio's playlist with its earned records. The
-     * lobby's start carries the host's (it is their café, §1.2).
+     * unlocked dishes, the radio's playlist with its earned records, and the
+     * name on its sign (R18). The lobby's start carries the host's (it is
+     * their café, §1.2) — the lobby reads the sign again as it deals, since
+     * its Blueprint tab can rename the café after this was taken.
      */
     private runFacts(record: PmdRestaurantRecord): KitchenRunSetup {
-        return { dishes: unlockedDishes(record), playlist: runPlaylist(record.records ?? []) };
+        const facts: KitchenRunSetup = { dishes: unlockedDishes(record), playlist: runPlaylist(record.records ?? []) };
+        if (record.cafeName) facts.sign = record.cafeName;
+        return facts;
     }
 
     /**
@@ -1040,6 +1046,8 @@ export class RestaurantScene extends DistrictScene {
         const state = kitchen.state;
         if (state === this.publishedState) return;
         this.publishedState = state;
+        // The café's name on every surface is the run's sign — the host's (R18).
+        this.records.showRunSign(state.run ? (state.run.sign ?? null) : undefined);
         const names: Record<string, string> = {};
         if (this.session.isActive()) {
             for (const peer of this.session.peers()) names[peer.peerId] = peer.name;
@@ -1215,6 +1223,7 @@ export class RestaurantScene extends DistrictScene {
     private async showRunSummary(state: KitchenState, pay: RestaurantSummaryPay): Promise<void> {
         const run = state.run;
         if (!run) return;
+        this.records.showRunSign(run.sign ?? null);
         const data = runSummaryOf(
             state,
             pay,
@@ -1634,6 +1643,7 @@ export class RestaurantScene extends DistrictScene {
             species: [...run.species],
             run: { remix: run.remix, dishes: [...run.dishes], playlist: [...(state.radio?.playlist ?? [])] },
         };
+        if (run.sign) setup.run!.sign = run.sign;
         if (state.special) setup.special = state.special;
         const seeds = Array.from({ length: PLANT_SEEDS }, (_, i) => (run.seed + 1 + i) | 0);
         const checkpoint = botWonCheckpoint(setup, this.checkpointMeta(), seeds);
@@ -1655,6 +1665,7 @@ export class RestaurantScene extends DistrictScene {
     protected override onShutdown(): void {
         this.hud.clear();
         this.planning.clear();
+        this.records.showRunSign(undefined);
         this.detachPlanning?.();
         this.detachPlanning = undefined;
         for (const layer of this.layers) layer.destroy();

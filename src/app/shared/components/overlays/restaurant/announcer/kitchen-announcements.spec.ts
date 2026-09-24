@@ -160,6 +160,20 @@ describe('kitchenAnnouncements', () => {
         expect(resolveCustomerLine(lines[0], en)).toMatch(/^Day 1: /);
     });
 
+    it('says the new sign to every chef when the host hangs one in planning (R18)', () => {
+        const planning = stepKitchen(openOn(2), []);
+        const eve = structuredClone(planning);
+        eve.phase = 'planning';
+        const named = stepKitchen(eve, [{ h: { kind: 'sign', name: 'Marill’s Diner' } }]);
+        const said = kitchenAnnouncements(eve, named).filter(line => line.key === 'story.restaurant.sign.hung');
+        expect(said.map(line => resolveCustomerLine(line, en))).toEqual(['The sign now reads Marill’s Diner.']);
+        // Taken down again: Spinda's own name, translated when it is spoken.
+        const plain = stepKitchen(named, [{ h: { kind: 'sign', name: '' } }]);
+        const back = kitchenAnnouncements(named, plain).filter(line => line.key === 'story.restaurant.sign.hung');
+        expect(back.map(line => resolveCustomerLine(line, en))).toEqual(['The sign now reads Spinda\'s Café.']);
+        expect(kitchenAnnouncements(plain, stepKitchen(plain, []))).toEqual([]);
+    });
+
     it('a one-day service has no rule to read, and an unchanged state says nothing', () => {
         const s = initKitchen(setup());
         expect(kitchenAnnouncements(undefined, s)).toEqual([]);

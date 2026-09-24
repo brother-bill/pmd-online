@@ -6,6 +6,7 @@ import {
     emptyRestaurantRecord,
     payRun,
     payStaleBanks,
+    renameCafe,
     restaurantRecordOf,
     settleDay,
     starGrantItem,
@@ -123,6 +124,19 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(read.xp).toBe(0);
         expect(read.dishes).toEqual(['x']);
         expect(read.best['diner']).toEqual({ score: 0, stars: 3 });
+    });
+
+    it('names the café (R18): kept across a reload, refused by the sign’s rule, empty for Spinda’s own', () => {
+        const named = renameCafe(emptyRestaurantRecord(), '  Marill’s  Diner ');
+        expect(named).toMatchObject({ cafeName: 'Marill’s Diner' });
+        expect(reload(named as PmdRestaurantRecord).cafeName).toBe('Marill’s Diner');
+        expect(renameCafe(emptyRestaurantRecord(), 'x'.repeat(R.run.signMaxChars + 1))).toBe('long');
+        expect(renameCafe(emptyRestaurantRecord(), 'Shit Shack')).toBe('filtered');
+        const plain = renameCafe(named as PmdRestaurantRecord, '');
+        expect(plain).not.toHaveProperty('cafeName');
+        // A stored name no sign would hang reads as the default, not as a broken record.
+        expect(restaurantRecordOf({ v: 1, cafeName: 'x'.repeat(40) })).not.toHaveProperty('cafeName');
+        expect(restaurantRecordOf({ v: 1, cafeName: 7 })).not.toHaveProperty('cafeName');
     });
 
     it('unlocks dishes and layouts by café level', () => {

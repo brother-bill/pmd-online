@@ -12,6 +12,7 @@ import { layoutOf, owned, validateLayout } from './kitchen-layout';
 import { applyDay, modOf, shortageStock } from './kitchen-modifiers';
 import type { KitchenDir, KitchenHostInput, KitchenIntent, TickInput } from './kitchen-protocol';
 import { isHostInput } from './kitchen-protocol';
+import { checkCafeName } from './cafe-sign';
 import {
     chopFits,
     cookTicks,
@@ -120,6 +121,8 @@ export interface KitchenRunSetup {
     dishes?: readonly string[];
     /** The radio's playlist: the ten day tracks, then the host's earned records. */
     playlist?: readonly string[];
+    /** The dealer's café name (R18); one `checkCafeName` refuses reads as the default. */
+    sign?: string;
 }
 
 export const NO_ASSISTS: KitchenAssists = { patience: 0, speed: 0, burn: 0 };
@@ -582,6 +585,7 @@ function planningState(o: PlanningFacts): KitchenState {
 function startRun(setup: KitchenSetup, run: KitchenRunSetup): KitchenState {
     const blueprint = getBlueprint(setup.blueprintId);
     if (!blueprint) throw new Error(`unknown blueprint ${setup.blueprintId}`);
+    const sign = signOf(run.sign);
     const s = planningState({
         rng: setup.seed,
         blueprintId: setup.blueprintId,
@@ -601,6 +605,7 @@ function startRun(setup: KitchenSetup, run: KitchenRunSetup): KitchenState {
             dishes: [...(run.dishes ?? [])],
             species: [...(setup.species ?? [])],
             menuDone: false,
+            ...sign,
         },
         layout: layoutOf(blueprint),
         radio: { playlist: [...(run.playlist ?? [])], at: 0 },
@@ -611,6 +616,8 @@ function startRun(setup: KitchenSetup, run: KitchenRunSetup): KitchenState {
 }
 
 function resumeRun(setup: KitchenSetup, cp: RestaurantCheckpoint): KitchenState {
+    // The sign is not the checkpoint's: whoever deals the run on is its host now (§13.4).
+    const sign = signOf(setup.run?.sign);
     return planningState({
         rng: cp.rng,
         blueprintId: cp.blueprintId,
@@ -630,6 +637,7 @@ function resumeRun(setup: KitchenSetup, cp: RestaurantCheckpoint): KitchenState 
             dishes: [...(setup.run?.dishes ?? [])],
             species: [...(setup.species ?? [])],
             menuDone: false,
+            ...sign,
         },
         layout: cp.layout,
         radio: cp.radio,
@@ -763,11 +771,31 @@ function nextDay(s: KitchenState): void {
                 dishes: run.dishes,
                 species: run.species,
                 menuDone: false,
+                ...signOf(run.sign),
             },
             layout: s.layout!,
             radio: s.radio!,
         }),
     );
+}
+
+/**
+ * A name as the run carries it: `{ sign }` when it is one a sign would hang
+ * and not the default, else nothing — spread into a `RunState`, so an
+ * unnamed café adds no key and hashes as it always did.
+ */
+function signOf(raw: string | undefined): { sign?: string } {
+    if (raw === undefined) return {};
+    const check = checkCafeName(raw);
+    return check.ok && check.name !== '' ? { sign: check.name } : {};
+}
+
+/** The host hangs a new sign (R18): refused (a no-op everywhere) unless `checkCafeName` takes it. */
+function hangSign(run: RunState, raw: string): void {
+    const check = checkCafeName(raw);
+    if (!check.ok) return;
+    if (check.name === '') delete run.sign;
+    else run.sign = check.name;
 }
 
 /** Buy an upgrade from the till (§15.1). One of each, but for the capped rows. */
@@ -1066,6 +1094,9 @@ function applyHostInput(s: KitchenState, grid: KitchenGrid, h: KitchenHostInput)
             return;
         case 'menu':
             changeMenu(s, h.add, h.drop);
+            return;
+        case 'sign':
+            hangSign(s.run, h.name);
             return;
         case 'open': {
             const peers = h.roster.map(seat => seat.peer);

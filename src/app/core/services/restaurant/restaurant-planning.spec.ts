@@ -169,6 +169,11 @@ describe('planning — the panel reads the machine (doc 45 §13.3)', () => {
         expect(act(state, { kind: 'radio', at: 2 }).radio!.at).toBe(2);
     });
 
+    it('Tomorrow’s Sign field: a name is one sign host input (R18)', () => {
+        expect(hostInputFor({ kind: 'sign', name: 'Marill’s Diner' }, state)).toEqual({ kind: 'sign', name: 'Marill’s Diner' });
+        expect(act(state, { kind: 'sign', name: 'Marill’s Diner' }).run!.sign).toBe('Marill’s Diner');
+    });
+
     it('Open the doors carries the roster that sits; Close the café ends the run', () => {
         const input = hostInputFor({ kind: 'open' }, state);
         expect(input).toEqual({ kind: 'open', roster: [{ peer: 'aaa', species: 'Pikachu' }] });
@@ -247,5 +252,30 @@ describe("planning — R11's done cases", () => {
         expect(carrying?.t).toBe(committed);
         rig.runUntil(same, 5_000);
         expect(same()).toBe(true);
+    });
+
+    it("two clients: the host hangs a new sign and the guest's changes on the same tick (R18)", () => {
+        const room = new FakeKitchenRoom({ seed: 12 });
+        const rig = new SyncRig(room);
+        const start = { ...planning(PAIR), run: { dishes: DISHES, sign: 'Marill’s Diner' } };
+        const host = rig.add('aaa', { setup: start, hostId: 'aaa' });
+        const guest = rig.add('bbb', { setup: start, hostId: 'aaa' });
+        rig.runUntil(() => (host.current()?.tick ?? 0) >= 10 && guest.current()!.tick === host.current()!.tick, 5_000);
+        // The dealer's name is up on both from the start.
+        expect(guest.current()!.run!.sign).toBe('Marill’s Diner');
+
+        const before = host.current()!;
+        const sign = hostInputFor({ kind: 'sign', name: 'Azurill’s Kitchen' }, before);
+        // Only the host hangs signs: a guest's panel is read-only.
+        expect(guest.host(sign)).toBe(false);
+        expect(host.host(sign)).toBe(true);
+
+        const committed = before.tick + 1;
+        expect(rig.runUntil(() => (host.current()?.tick ?? 0) >= committed, 5_000)).toBe(true);
+        expect(host.current()!.run!.sign).toBe('Azurill’s Kitchen');
+        expect(rig.runUntil(() => guest.current()!.tick >= committed, 5_000)).toBe(true);
+        expect(guest.current()!.run!.sign).toBe('Azurill’s Kitchen');
+        rig.runUntil(() => kitchenHash(host.current()!) === kitchenHash(guest.current()!), 5_000);
+        expect(kitchenHash(guest.current()!)).toBe(kitchenHash(host.current()!));
     });
 });

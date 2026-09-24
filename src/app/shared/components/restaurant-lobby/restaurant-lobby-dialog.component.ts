@@ -22,6 +22,8 @@ import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-
 import { PmdDialogFrameComponent } from '../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { RestaurantAssistsComponent } from '../overlays/restaurant/assists/restaurant-assists.component';
+import { RestaurantSignFieldComponent } from '../overlays/restaurant/sign/restaurant-sign-field.component';
+import { RestaurantRecordsService } from '../../../core/services/restaurant/restaurant-records.service';
 import type { PmdTab } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
 
 export interface RestaurantLobbyDialogData {
@@ -103,7 +105,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
     selector: 'app-restaurant-lobby-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.lobby.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.lobby.title') }}</h2>
@@ -238,6 +240,21 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                     }
                     <p class="note">{{ t('story.restaurant.lobby.assistsNote') }}</p>
                     <app-restaurant-assists />
+
+                    <!-- The café's name before day 1 (R18): this save's own sign,
+                         which a run dealt from here carries — so only whoever deals
+                         (solo, or the table's host) is offered it. -->
+                    @if (editable()) {
+                        <h3 class="section">{{ t('story.restaurant.sign.heading') }}</h3>
+                        <app-restaurant-sign-field
+                            [name]="records.record().cafeName ?? null"
+                            [hint]="t(lobby.atTable() ? 'story.restaurant.sign.lobbyPartyNote' : 'story.restaurant.sign.lobbyNote')"
+                            [announce]="true"
+                            (commit)="renameCafe($event)" />
+                        @if (signFailed()) {
+                            <p class="note" role="alert">{{ t('story.restaurant.sign.saveFailed') }}</p>
+                        }
+                    }
                 } @else if (tab() === 'menu') {
                     <p class="note">
                         {{ t('story.restaurant.lobby.menuCount', { n: shown()!.menu.length, min: menuMin, max: menuMax }) }}
@@ -497,6 +514,8 @@ export class RestaurantLobbyDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
+    protected readonly records = inject(RestaurantRecordsService);
+    protected readonly signFailed = signal(false);
 
     protected readonly blueprints = blueprintChoices();
     protected readonly dishes = dishChoices();
@@ -703,8 +722,28 @@ export class RestaurantLobbyDialogComponent {
         if (!this.seatsFull()) this.lobby.sit();
     }
 
+    /** This save's café, renamed from the Blueprint tab (R18). */
+    protected async renameCafe(name: string): Promise<void> {
+        const result = await this.records.renameCafe(name);
+        this.signFailed.set(!result.ok);
+    }
+
+    /**
+     * Our café's run facts as they stand NOW: the sign may have been renamed
+     * on the Blueprint tab since the scene opened this dialog.
+     */
+    private runFacts(): KitchenRunSetup | undefined {
+        const run = this.data.run;
+        if (!run) return undefined;
+        const facts: KitchenRunSetup = { ...run };
+        delete facts.sign;
+        const sign = this.records.record().cafeName;
+        if (sign) facts.sign = sign;
+        return facts;
+    }
+
     protected solo(): void {
-        const start = this.lobby.solo(this.data.selfSpecies, this.data.run);
+        const start = this.lobby.solo(this.data.selfSpecies, this.runFacts());
         if (start) this.dialogRef.close(start);
     }
 
@@ -714,7 +753,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected startTogether(): void {
-        this.lobby.startTogether(this.data.selfSpecies, this.data.run);
+        this.lobby.startTogether(this.data.selfSpecies, this.runFacts());
     }
 
     protected close(): void {
