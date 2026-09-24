@@ -24,6 +24,16 @@ import { kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { parseKitchenIntent } from '../../../shared/lib/kitchen/kitchen-parse';
 import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
 import { cafeLevel, starsToNextLevel } from '../../../shared/lib/economy/restaurant-records';
+import { cafeStyle } from '../../../shared/lib/economy/restaurant-rewards';
+import type { CafeCosmeticDef } from '../../../shared/config/restaurant-quests.config';
+import { SpindaShopComponent } from '../../../shared/components/overlays/restaurant/spinda-shop/spinda-shop.component';
+import type { SpindaShopChoice } from '../../../shared/components/overlays/restaurant/spinda-shop/spinda-shop.component';
+import { RestaurantSummaryComponent } from '../../../shared/components/overlays/restaurant/summary/restaurant-summary.component';
+import { runSummaryOf } from '../../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
+import type {
+    RestaurantSummaryData,
+    RestaurantSummaryPay,
+} from '../../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
 import type { RestaurantPayout } from '../../../shared/lib/economy/restaurant-records';
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import { RestaurantHudStore } from '../../../shared/components/overlays/restaurant/hud/restaurant-hud.store';
@@ -116,6 +126,30 @@ const CELL_FILL: Partial<Record<CellKind, { fill: number; edge: number }>> = {
     table: { fill: 0x8d6e4a, edge: 0x53381f },
 };
 const WALL_FLAT = 0x6b5a48;
+
+/**
+ * A café tablecloth (§16.4) over a table cell: a palette choice on the
+ * block the room already draws, with a hem so it reads as cloth on wood.
+ */
+function drawTablecloth(g: Phaser.GameObjects.Graphics, x: number, y: number, cloth: CafeCosmeticDef): void {
+    const [base, mark] = cloth.colours;
+    const inset = 1.5;
+    const size = ROOM_CELL_PX - inset * 2;
+    g.fillStyle(base, 1).fillRect(x + inset, y + inset, size, size);
+    if (cloth.pattern === 'check') {
+        const step = size / 4;
+        for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+                if ((i + j) % 2 === 0) g.fillStyle(mark, 0.8).fillRect(x + inset + i * step, y + inset + j * step, step, step);
+            }
+        }
+    } else if (cloth.pattern === 'berry') {
+        for (const [dx, dy] of [[4, 4], [11, 5], [6, 11], [12, 12]] as const) {
+            g.fillStyle(mark, 1).fillCircle(x + dx, y + dy, 1.4);
+        }
+    }
+    g.lineStyle(1, mark, 1).strokeRect(x + inset + 0.5, y + inset + 0.5, size - 1, size - 1);
+}
 const PATH_TINT = { colour: 0x5a3a28, alpha: 0.18 };
 const SEAT_COLOUR = 0x7a5536;
 const DOORMAT_COLOUR = 0x3a2c20;
@@ -189,6 +223,10 @@ export class RestaurantScene extends DistrictScene {
     private checkpointKey?: string;
     /** *Leave* on a live run's results: walk out once planning's checkpoint is saved. */
     private leaveAtPlanning = false;
+    /** The run whose summary has opened, so a frozen `over` shows it once. */
+    private summaryShownFor?: string;
+    /** The tablecloth the room was last drawn in (§16.4) — redrawn when Spinda's shop changes it. */
+    private drawnCloth = '';
     /** The state last handed to the HUD — it publishes on a new tick, not on every frame. */
     private publishedState?: KitchenState;
     private moveKeys?: {
@@ -227,6 +265,8 @@ export class RestaurantScene extends DistrictScene {
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
+        this.summaryShownFor = undefined;
+        this.drawnCloth = '';
         this.publishedState = undefined;
     }
 
@@ -258,6 +298,14 @@ export class RestaurantScene extends DistrictScene {
 
     protected override async onDistrictCreate(): Promise<void> {
         this.drawRoom();
+        // The record may not be read yet on a first visit; the tablecloth
+        // (§16.4) catches up the moment it is.
+        void this.records
+            .load()
+            .then(record => {
+                if (this.scene.isActive() && cafeStyle(record).cloth.id !== this.drawnCloth) this.drawRoom();
+            })
+            .catch(() => undefined);
         this.frameRoom();
         await this.createStations();
         // The palette's atlas LAST and un-awaited: the room is complete in
@@ -335,6 +383,9 @@ export class RestaurantScene extends DistrictScene {
         });
 
         const wallFrame = this.atlasFrame(this.palette.wallpaper, 'wall');
+        // The tablecloth is this player's own choice at Spinda's shop (§16.4).
+        const cloth = cafeStyle(this.records.record()).cloth;
+        this.drawnCloth = cloth.id;
         const blocks = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer);
         this.roomObjects.push(blocks);
         kinds.forEach((kind, c) => {
@@ -376,6 +427,7 @@ export class RestaurantScene extends DistrictScene {
             // row of counters reads as a row of counters and not one slab.
             blocks.lineStyle(1, fill.edge, 1).strokeRect(x + 0.5, y + 0.5, ROOM_CELL_PX - 1, ROOM_CELL_PX - 1);
             blocks.fillStyle(0xffffff, 0.18).fillRect(x + 1, y + 1, ROOM_CELL_PX - 2, 2);
+            if (kind === 'table' && cloth.pattern) drawTablecloth(blocks, x, y, cloth);
         });
         // The interior set painted ITS door at the bottom middle; on a layout
         // whose door is elsewhere that cell is wall, and was just redrawn as
@@ -467,13 +519,25 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * Spinda: the tutorial shift until it is worked, then the café's records
-     * — its level and the best day on each layout (§1.5). Appliances are
-     * not hers to sell any more (D4: upgrades are per run, from the till);
-     * the records board and her cosmetics shop are R15's and R14's.
+     * Spinda: the tutorial shift until it is worked, then her board (R14,
+     * §16.4) — today's quests, the milestones and the café cosmetics shop —
+     * with the café's records one button away. Appliances are not hers to
+     * sell any more (D4: upgrades are per run, from the till).
      */
     private async openSpinda(): Promise<void> {
         if (await this.offerTutorialFirst()) return;
+        this.dialogBusy = true;
+        const ref = this.dialogService.open<SpindaShopComponent>(SpindaShopComponent, {});
+        const choice = (await firstValueFrom(ref.closed)) as SpindaShopChoice | undefined;
+        this.dialogBusy = false;
+        if (!this.scene.isActive()) return;
+        // A tablecloth bought or worn at her board shows on the tables at once.
+        if (cafeStyle(this.records.record()).cloth.id !== this.drawnCloth) this.drawRoom();
+        if (choice === 'records') await this.showRecords();
+    }
+
+    /** The café's records — its level and the best day on each layout (§1.5) — until R15's board. */
+    private async showRecords(): Promise<void> {
         const record = this.records.record();
         const level = cafeLevel(record.xp);
         const next = starsToNextLevel(record.xp);
@@ -697,7 +761,10 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (state.phase === 'over') {
-            if (run?.status === 'retired') void this.records.settleRetired(state);
+            if (run?.status === 'retired' && this.summaryShownFor !== run.id) {
+                this.summaryShownFor = run.id;
+                void this.closeRetiredRun(state);
+            }
             this.endService();
         }
     }
@@ -760,7 +827,51 @@ export class RestaurantScene extends DistrictScene {
             await this.sayStory([this.storyText('story.restaurant.tutorial.thanks')]);
             return;
         }
+        if (run && (run.status === 'lost' || run.status === 'complete') && this.summaryShownFor !== run.id) {
+            this.summaryShownFor = run.id;
+            await this.showRunSummary(state, {
+                pay: payout.run?.pay ?? 0,
+                banked: payout.run?.banked ?? 0,
+                mult: payout.run?.mult ?? 1,
+                newBestRun: payout.run?.newBestRun ?? false,
+            });
+            if (!this.scene.isActive()) return;
+        }
         if (choice === 'leave') this.walkOut();
+    }
+
+    /** *Close the café* (§13.1): pay the bank for the days served, then the summary. */
+    private async closeRetiredRun(state: KitchenState): Promise<void> {
+        let pay: RestaurantSummaryPay = { pay: 0, banked: 0, mult: 1, newBestRun: false };
+        try {
+            const paid = await this.records.settleRetired(state);
+            pay = { pay: paid.pay, banked: paid.banked, mult: paid.mult, newBestRun: paid.newBestRun };
+        } catch (error) {
+            console.error('[restaurant] settling the retired run failed', error);
+        }
+        if (!this.scene.isActive()) return;
+        await this.showRunSummary(state, pay);
+    }
+
+    /** The run summary (§16.5) — the whole run, your pay, its quests and milestones. */
+    private async showRunSummary(state: KitchenState, pay: RestaurantSummaryPay): Promise<void> {
+        const run = state.run;
+        if (!run) return;
+        const data = runSummaryOf(
+            state,
+            pay,
+            this.records.runNotesFor(run.id),
+            this.records.record(),
+            utcDayKey(new Date()),
+        );
+        if (!data) return;
+        this.dialogBusy = true;
+        const ref = this.dialogService.open<RestaurantSummaryComponent, RestaurantSummaryData>(
+            RestaurantSummaryComponent,
+            { data, disableClose: true },
+        );
+        await firstValueFrom(ref.closed);
+        this.dialogBusy = false;
     }
 
     /** A run reached planning: keep its checkpoint on this player's save (§13.4). */

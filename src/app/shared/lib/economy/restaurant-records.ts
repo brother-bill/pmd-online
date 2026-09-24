@@ -4,6 +4,7 @@ import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RECIPES } from '../../config/recipes.config';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
 import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
+import { sanitizeRewardFields } from './restaurant-rewards';
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -130,6 +131,14 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
         runs: Array.isArray(raw['runs']) ? (raw['runs'].filter(isRecord) as unknown as RestaurantCheckpoint[]) : [],
         runsCompleted: count(raw['runsCompleted']),
     };
+    // The reward fields (§16.4) are read clean or not at all: the spread above
+    // copied whatever was stored under them.
+    const rewards = sanitizeRewardFields(raw);
+    delete record.quests;
+    delete record.milestones;
+    delete record.records;
+    delete record.cosmetics;
+    Object.assign(record, rewards);
     if (typeof raw['dayKey'] !== 'string') delete record.dayKey;
     if (raw['tutorialDone'] !== true) delete record.tutorialDone;
     return record;
@@ -413,4 +422,8 @@ export interface RestaurantPayout {
     levelBefore: number;
     levelAfter: number;
     newBest: boolean;
+    /** Today's quests this day completed (§16.4) — R14; absent when nothing moved. */
+    questsDone?: string[];
+    /** Milestones this day (or run end) earned. */
+    milestones?: string[];
 }
