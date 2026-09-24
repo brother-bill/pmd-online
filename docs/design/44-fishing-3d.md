@@ -298,9 +298,11 @@ with a normal error. "A few points" is asserted as **3**, per tier, for the
 ± 35) and `slow` (400 ± 80, ± 90) are printed beside it. The 2D reel is the
 same fight whatever bit, so it lands ~99–100% for all three; the 3D reel is
 tiered on purpose, and for the slow player it parts from the 2D one from
-rare up (about −6 / −22 / −35 points for rare / veryRare / legendary at
-×1, still −5 / −7 / −19 at ×1.5, where the wrangle's turn rate rather than
-the timing bar is the limit).
+rare up (the committed seeds give −4.2 / −19.8 / −33.0 points for rare /
+veryRare / legendary at ×1, and −2.7 / −9.3 / −21.3 at ×1.5; an earlier
+seed set gave −6 / −22 / −35, which is the sampling noise of 400 casts).
+The 2D reel is played once per player and stands in every row, because its
+machine takes no tier.
 
 **Owner, 2026-09-24:** that is accepted, and the fights are not lengthened.
 Rarer fish may stay genuinely harder on the 3D reel for a slower player
