@@ -14,6 +14,7 @@ import {
     restaurantDescriptor,
     restaurantLayout,
     restaurantMap,
+    recordsBoardWall,
     restaurantStations,
     roomZoom,
     standOnCell,
@@ -98,6 +99,7 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         expect(map.anchors.get('spawn')).toEqual(layout.spawn);
         expect(map.anchors.get('chef-table')).toEqual(layout.anchors['chef-table']);
         expect(map.anchors.get('spinda')).toEqual(layout.anchors.spinda);
+        expect(map.anchors.get('records')).toEqual(layout.anchors.records);
         expect(map.exits.get('door')).toEqual(layout.exit);
     });
 
@@ -145,11 +147,14 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         const flood = lobbyFlood(layout);
         const anchors = LOBBY_ANCHORS[id];
         const [tx, ty] = anchors.chefTable;
-        for (const [x, y] of [anchors.chefTable, [tx + 1, ty], anchors.spinda] as const) {
+        for (const [x, y] of [anchors.chefTable, [tx + 1, ty], anchors.spinda, anchors.records] as const) {
             expect(layout.kinds[y * layout.w + x], `${x},${y}`).toBe('floor');
         }
         // Spinda stands on floor the walker reaches (she is `swappable`)…
         expect(flood.has(anchors.spinda[1] * layout.w + anchors.spinda[0])).toBe(true);
+        // …and so is the records board's spot, beside the wall it hangs on.
+        expect(flood.has(anchors.records[1] * layout.w + anchors.records[0])).toBe(true);
+        expect(layout.kinds[recordsBoardWall(layout)]).toBe('wall');
         // …and the table, which is solid, has floor in reach of its prompt.
         const table = layout.anchors['chef-table'];
         const near = [...flood].some(c => {
@@ -158,9 +163,12 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         });
         expect(near).toBe(true);
         const stations = restaurantStations(layout);
-        expect(stations.map(s => s.key)).toEqual(['chef-table', 'spinda']);
-        const [a, b] = stations;
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(64);
+        expect(stations.map(s => s.key)).toEqual(['chef-table', 'spinda', 'records']);
+        for (const a of stations) {
+            for (const b of stations) {
+                if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key}–${b.key}`).toBeGreaterThanOrEqual(64);
+            }
+        }
         for (const station of stations) {
             expect(
                 Math.hypot(station.x - layout.spawn.x, station.y - layout.spawn.y),

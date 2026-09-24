@@ -317,6 +317,16 @@ export interface FacadeHost {
     cameras: { main?: { worldView: { x: number; y: number; width: number; height: number } } };
 }
 
+/**
+ * The café's cosmetics as the facade wears them (doc 45 §16.4): the awning's
+ * two stripe colours and the sign's board and lettering. Absent = Spinda's
+ * own cream-and-red with the painted sign.
+ */
+export interface FacadeStyle {
+    awning: readonly [number, number];
+    sign: readonly [number, number];
+}
+
 export interface FacadeOptions {
     /** The town has remembered the café (doc 19): lit, open, a special on the board. */
     open: boolean;
@@ -345,6 +355,8 @@ export class RestaurantFacade {
     private readonly smoke: Phaser.GameObjects.Graphics;
     private readonly texts: Phaser.GameObjects.Text[] = [];
     private readonly busyText?: Phaser.GameObjects.Text;
+    private readonly signText?: Phaser.GameObjects.Text;
+    private style?: FacadeStyle;
     private frontAlpha = 1;
     private lastInside = -1;
     /** Reduced motion draws its wisp once; the redraw is skipped until `inside` changes. */
@@ -369,7 +381,7 @@ export class RestaurantFacade {
             }
             return made;
         };
-        text(this.layout.signText, opts.name, def.signSizeWorldPx, def.signTextColour);
+        this.signText = text(this.layout.signText, opts.name, def.signSizeWorldPx, def.signTextColour);
         if (opts.open) {
             text(this.layout.boardText, opts.special, def.boardSizeWorldPx, def.boardTextColour);
         }
@@ -404,6 +416,14 @@ export class RestaurantFacade {
             this.smoke.fillStyle(this.def.smokeColour, puff.alpha).fillCircle(puff.x, puff.y, puff.r);
         }
         if (this.opts.reducedMotion) this.smokeParked = true;
+    }
+
+    /** Wear the café's cosmetics (§16.4): the front is redrawn once, and the sign's lettering recoloured. */
+    restyle(style: FacadeStyle): void {
+        this.style = style;
+        this.front.clear();
+        this.drawFront();
+        this.signText?.setColor('#' + style.sign[1].toString(16).padStart(6, '0'));
     }
 
     destroy(): void {
@@ -480,10 +500,11 @@ export class RestaurantFacade {
             roof.eavesY,
         );
 
-        // The awning: Spinda's cream and red, with a scalloped lip.
+        // The awning: Spinda's cream and red (or the stripes bought from her), with a scalloped lip.
+        const [stripeA, stripeB] = this.style?.awning ?? [def.redColour, def.creamColour];
         const stripe = awning.w / def.awningStripes;
         for (let i = 0; i < def.awningStripes; i++) {
-            g.fillStyle(i % 2 === 0 ? def.redColour : def.creamColour, 1);
+            g.fillStyle(i % 2 === 0 ? stripeA : stripeB, 1);
             g.fillRect(awning.x + i * stripe, awning.y, stripe, awning.h);
             g.fillCircle(awning.x + i * stripe + stripe / 2, awning.y + awning.h, stripe / 2);
         }
@@ -508,7 +529,7 @@ export class RestaurantFacade {
         );
 
         // The sign, hung on the roof's face, with the spiral at its end.
-        g.fillStyle(def.signColour, 1).fillRoundedRect(sign.x, sign.y, sign.w, sign.h, 2);
+        g.fillStyle(this.style?.sign[0] ?? def.signColour, 1).fillRoundedRect(sign.x, sign.y, sign.w, sign.h, 2);
         g.lineStyle(1, def.creamColour, 1).strokeRoundedRect(sign.x, sign.y, sign.w, sign.h, 2);
         g.fillStyle(def.creamColour, 1).fillCircle(spiral.x, spiral.y, def.spiralRadius);
         g.lineStyle(1, def.redColour, 1)

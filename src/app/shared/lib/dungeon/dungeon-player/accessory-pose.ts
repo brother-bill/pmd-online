@@ -3,6 +3,9 @@ import { DIR_ORDER } from '../grid-util';
 
 export interface SnapPoint { x: number; y: number }
 export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';
+export type AccessorySlot = 'hat' | 'face' | 'neck';
+/** Every slot, in the order the wardrobe lists them. */
+export const ACCESSORY_SLOTS: readonly AccessorySlot[] = ['hat', 'face', 'neck'];
 export type OffsetFrame = Partial<Record<'black' | 'green' | 'red' | 'blue', readonly SnapPoint[]>>;
 export type OffsetData = readonly { direction: number; frames: readonly OffsetFrame[] }[];
 
@@ -27,8 +30,18 @@ export interface AccessoryFrameRule {
 
 export interface AccessoryDefinition {
     id: string;
-    slot: 'hat' | 'neck';
+    /** One piece per slot. `face` rides the HEAD dot with an offset — approximate by design (doc 45 §16.7). */
+    slot: AccessorySlot;
     anchor: AccessoryAnchor;
+    /**
+     * Who may wear it (doc 45 §16.7, settling doc 42 §10.3). `'free'` — the
+     * default — is in every wardrobe; `'earned'` is a reward, worn only once
+     * it is in the player's owned set (`PmdTownRecords.wardrobe`). A peer's
+     * piece is drawn whatever the viewer owns.
+     */
+    unlock?: 'free' | 'earned';
+    /** For an earned piece: the milestone that grants it — its hint is `story.wardrobe.earn.<earnedBy>`. */
+    earnedBy?: string;
     placement: AccessoryPlacement;
     directions?: Partial<Record<Direction8, Partial<AccessoryPlacement>>>;
     /** Applied in order after the direction override. */
