@@ -1,7 +1,7 @@
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import type { RestaurantTutorialCoachStore } from '../../../../shared/components/overlays/restaurant/tutorial-coach/restaurant-tutorial-coach.store';
-import { readKitchenPad } from '../input/kitchen-bindings';
+import { KITCHEN_KEYS, readKitchenPad } from '../input/kitchen-bindings';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { verbGlyph } from '../stations/prompts';
 import { TutorialCoach, coachKey } from './tutorial-coach';
@@ -12,12 +12,16 @@ import { TutorialCoach, coachKey } from './tutorial-coach';
  * state into `TutorialCoach` and hands the step to the DOM card through
  * `RestaurantTutorialCoachStore`.
  *
- * A / Enter / a tap put the card away. A is the pad's (and the touch deck's)
+ * A / E / a tap put the card away. A is the pad's (and the touch deck's)
  * interact, read here from the same poll the stations' input reads, as a
  * rising edge so an A still held from the confirm that started the shift
- * does not eat the first card. Enter is a `keydown-ENTER` listener — an
- * event, so nothing is captured. Both are ignored while a dialog or the
- * menu holds input. The tap is the card's own.
+ * does not eat the first card. E is the keyboard's interact
+ * (`KITCHEN_KEYS.interact`), a keydown listener — an event, so nothing is
+ * captured. Not Enter: the Restaurant leaves Enter to chat
+ * (`scene-registry.ts`, the 2026-09-21 rule), and the interact key doing
+ * the step AND putting its hint away is what the pad's A already does.
+ * Both are ignored while a dialog or the menu holds input. The tap is the
+ * card's own.
  */
 export function createTutorialLayer(context: KitchenLayerContext, store: RestaurantTutorialCoachStore): KitchenLayer {
     const coach = new TutorialCoach();
@@ -44,12 +48,12 @@ export function createTutorialLayer(context: KitchenLayerContext, store: Restaur
         coach.dismiss();
         publish();
     };
-    const onEnter = (event?: KeyboardEvent): void => {
+    const onInteractKey = (event?: KeyboardEvent): void => {
         if (event?.repeat || context.inputCaptured() || !coach.current) return;
         dismiss();
     };
     const keyboard = context.scene.input.keyboard;
-    keyboard?.on('keydown-ENTER', onEnter);
+    keyboard?.on(`keydown-${KITCHEN_KEYS.interact}`, onInteractKey);
 
     return {
         render(state) {
@@ -63,7 +67,7 @@ export function createTutorialLayer(context: KitchenLayerContext, store: Restaur
             padWasDown = padDown;
         },
         destroy() {
-            keyboard?.off('keydown-ENTER', onEnter);
+            keyboard?.off(`keydown-${KITCHEN_KEYS.interact}`, onInteractKey);
             store.clear();
         },
     };
