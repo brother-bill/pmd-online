@@ -12,6 +12,8 @@ import {
 import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RestaurantFacade, picnicBaskets } from './restaurant-facade';
+import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
+import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
@@ -97,6 +99,7 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly featureGates = inject(FeatureGateService);
+    private readonly cafeRecords = inject(RestaurantRecordsService);
 
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
@@ -264,6 +267,15 @@ export class GuildGroundsScene extends DistrictScene {
             busyLabel: count =>
                 this.storyText('story.square.restaurant.busy', { count: String(count) }),
         });
+        // The awning and sign this player bought at Spinda's shop (doc 45
+        // §16.4) — read after the front is up, so the door is never held for a save read.
+        const cafe = this.cafe;
+        void this.cafeRecords
+            .load()
+            .then(record => {
+                if (this.cafe === cafe) cafe.restyle(cafeFacadeStyle(record));
+            })
+            .catch(() => undefined);
         const tick = (time: number): void => this.cafe?.update(time);
         this.events.on('update', tick);
         this.events.once('shutdown', () => this.events.off('update', tick));

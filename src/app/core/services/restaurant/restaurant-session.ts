@@ -362,6 +362,18 @@ export class KitchenSession {
         this.submit({ kind: 'wk', on, c });
     }
 
+    /**
+     * One HOST input (doc 45 §16.6) — the planning panel's `buy`, `layout`,
+     * `menu`, `radio`, `open`, `retire`. Only the host frames, so anywhere else
+     * it is refused (false); on the host it rides the next tick it closes, and
+     * every client applies it on that same tick.
+     */
+    host(input: KitchenHostInput): boolean {
+        if (!this.isHost || this.disposed) return false;
+        this.hostInputs.push(input);
+        return true;
+    }
+
     /** Any intent, as if pressed (`__pmdTestApi.restaurantIntent`, the bots). */
     submit(intent: KitchenIntent): void {
         if (!this.state || this.disposed) return;

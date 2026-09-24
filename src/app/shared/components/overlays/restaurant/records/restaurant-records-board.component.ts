@@ -1,0 +1,197 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import type { RecordsBoardView } from './restaurant-records-board.model';
+
+/**
+ * Spinda's records board (doc 45 §16.5) — the café's walk-up station of
+ * bests: the level, the best run, the best day on each layout, runs
+ * completed, and the milestones as a trophy grid. It reports what
+ * `recordsBoardOf` read off the save and computes nothing.
+ *
+ * A CDK dialog in the `PmdDialogFrame` chrome (screen space); its one
+ * control is Close, so the pad's A, B, Escape and a tap all end it. Stars
+ * are drawn AND counted in words (1.4.1), like the results dialog's.
+ */
+@Component({
+    selector: 'app-restaurant-records-board',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
+            <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.records.title') }}</h2>
+            <div class="body">
+                <p class="level">
+                    {{ t('story.restaurant.records.level', { level: v.level, stars: v.xp }) }}
+                    @if (v.next !== null) {
+                        <span class="next">{{ t('story.restaurant.records.next', { stars: v.next }) }}</span>
+                    }
+                </p>
+
+                <section aria-labelledby="records-run">
+                    <h3 id="records-run">{{ t('story.restaurant.records.bestRunHeading') }}</h3>
+                    @if (v.bestRun; as run) {
+                        <p>{{ t('story.restaurant.records.bestRun', { days: run.days, of: run.of, takings: run.takings }) }}</p>
+                    } @else {
+                        <p class="none">{{ t('story.restaurant.records.noRun') }}</p>
+                    }
+                    <p>{{ t('story.restaurant.records.runsCompleted', { runs: v.runsCompleted }) }}</p>
+                </section>
+
+                <section aria-labelledby="records-days">
+                    <h3 id="records-days">{{ t('story.restaurant.records.bestDayHeading') }}</h3>
+                    <table class="days">
+                        <tbody>
+                            @for (row of v.layouts; track row.blueprintId) {
+                                <tr>
+                                    <th scope="row">{{ t(row.nameKey) }}</th>
+                                    @if (row.best; as best) {
+                                        <td>
+                                            <span class="glyphs" aria-hidden="true">{{ stars(best.stars) }}</span>
+                                            <span class="sr-only">{{ t('story.restaurant.records.stars', { stars: best.stars }) }}</span>
+                                        </td>
+                                        <td class="num">{{ t('story.restaurant.records.takings', { takings: best.score }) }}</td>
+                                    } @else {
+                                        <td colspan="2" class="none">{{ t('story.restaurant.records.notYet') }}</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+
+                <section aria-labelledby="records-trophies">
+                    <h3 id="records-trophies">{{ t('story.restaurant.records.trophies') }}</h3>
+                    @if (v.milestones.length > 0) {
+                        <ul class="trophies">
+                            @for (id of v.milestones; track id) {
+                                <li class="trophy">
+                                    <span class="cup" aria-hidden="true">🏆</span>
+                                    <span>{{ milestoneName(id) }}</span>
+                                </li>
+                            }
+                        </ul>
+                    } @else {
+                        <p class="none">{{ t('story.restaurant.records.noTrophies') }}</p>
+                    }
+                </section>
+            </div>
+            <div class="actions" pmdDialogFooter>
+                <button type="button" class="pmd-button" cdkFocusInitial (click)="close()">
+                    {{ t('story.restaurant.records.close') }}
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: min(500px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
+            }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+            }
+            .title {
+                margin: 0 0 6px;
+                font-size: 18px;
+            }
+            .body {
+                display: grid;
+                gap: 10px;
+                font-size: 13px;
+                line-height: 1.4;
+            }
+            h3 {
+                margin: 0 0 4px;
+                font-size: 14px;
+                line-height: 1.3;
+                color: var(--pmd-gold, #f8d030);
+            }
+            p {
+                margin: 0;
+            }
+            .next {
+                display: block;
+                opacity: 0.85;
+            }
+            .none {
+                opacity: 0.75;
+            }
+            .days {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .days th {
+                text-align: left;
+                font-weight: normal;
+            }
+            .days .num {
+                text-align: right;
+            }
+            .glyphs {
+                color: var(--pmd-gold, #f8d030);
+                letter-spacing: 2px;
+                line-height: 1.2;
+            }
+            .trophies {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 6px;
+            }
+            .trophy {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 6px;
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.35));
+                border-radius: 4px;
+            }
+            .cup {
+                line-height: 1.2;
+            }
+            .actions {
+                display: flex;
+                justify-content: flex-end;
+            }
+        `,
+    ],
+})
+export class RestaurantRecordsBoardComponent {
+    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly v = inject<RecordsBoardView>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+
+    protected stars(count: number): string {
+        const n = Math.max(0, Math.min(3, count));
+        return '★'.repeat(n) + '☆'.repeat(3 - n);
+    }
+
+    /**
+     * A milestone's name — R14 owns the ids and their `story.restaurant.reward.*`
+     * rows; one this build has no row for reads as its id, never as a raw key.
+     */
+    protected milestoneName(id: string): string {
+        const key = `story.restaurant.reward.${id}.name`;
+        const name = this.t(key);
+        return name === key ? id.replace(/[_-]+/g, ' ') : name;
+    }
+
+    protected close(): void {
+        this.dialogRef.close();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}
