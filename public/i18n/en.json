@@ -4306,8 +4306,6 @@
                 "delete": "Delete",
                 "deleteConfirm": "Delete this comment? Any replies to it stay.",
                 "deleteYes": "Yes, delete it",
-                "deletedBody": "[deleted]",
-                "deletedArticle": "Deleted comment",
                 "compose": {
                     "label": "Add a comment",
                     "placeholder": "A tip, a correction, or a question.",
