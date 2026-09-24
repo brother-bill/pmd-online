@@ -63,15 +63,22 @@ const MOVED = [
     '########################',
 ];
 
+/**
+ * Re-pinned by R19: chefs walk 70/49 units a tick (≈ 5.5 cells/s) instead of
+ * 51/36, so the lone bot gets more out each day — 8/9/8 dishes where it
+ * served 6/8/6 — and day 3, one dish short of a star before, now makes it.
+ * The ledger, till and hash all move with that. R19's lost-day rule cannot
+ * touch this pin: the run plays under relaxed patience, which has no
+ * lost-customer limit, and no day lost a customer anyway.
+ */
 const GOLDEN = {
-    // 263 − 150 (the plate rack) + 338 + 244.
-    till: 695,
-    hash: 2245103905,
+    // 387 − 150 (the plate rack) + 396 + 403.
+    till: 1036,
+    hash: 1103739479,
     ledger: [
-        { day: 1, takings: 263, served: 6, lost: 0, limit: 4, stars: 1, mods: [] },
-        { day: 2, takings: 338, served: 8, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
-        // The bot, alone and adding a pot dish on an outage day, serves one short of a star.
-        { day: 3, takings: 244, served: 6, lost: 0, limit: 4, stars: 0, mods: ['outage'] },
+        { day: 1, takings: 387, served: 8, lost: 0, limit: 4, stars: 1, mods: [] },
+        { day: 2, takings: 396, served: 9, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
+        { day: 3, takings: 403, served: 8, lost: 0, limit: 4, stars: 1, mods: ['outage'] },
     ],
 };
 

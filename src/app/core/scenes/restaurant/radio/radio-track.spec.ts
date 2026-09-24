@@ -10,6 +10,7 @@ import {
     RESTAURANT_RECORD_TRACKS,
     RESTAURANT_RESULTS_STING,
     SOUTH_BGM,
+    musicTrackPath,
 } from '../../../../shared/config/music-registry';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { initKitchen, stepKitchen } from '../../../../shared/lib/kitchen/kitchen-machine';
@@ -18,7 +19,15 @@ import { parseKitchenState } from '../../../../shared/lib/kitchen/kitchen-parse'
 import type { KitchenIntent, TickInput } from '../../../../shared/lib/kitchen/kitchen-protocol';
 import type { RestaurantCheckpoint } from '../../../../shared/lib/kitchen/kitchen-run';
 import { runIdOf } from '../../../../shared/lib/kitchen/kitchen-run';
-import { RADIO_TRACK_TITLE_KEYS, dayTrack, radioTitleKey, radioTrack, runPlaylist } from './radio-track';
+import {
+    RADIO_TRACK_TITLE_KEYS,
+    RESTAURANT_LOST_STING,
+    dayTrack,
+    isRadioTrack,
+    radioTitleKey,
+    radioTrack,
+    runPlaylist,
+} from './radio-track';
 
 /**
  * The café's music is read off the machine's state (doc 45 §16.1, R12), so
@@ -141,6 +150,18 @@ describe('radioTrack — the café music is state (§16.1)', () => {
         expect(radioTrack({ ...s, phase: 'over' })).toBe(RESTAURANT_RESULTS_STING);
     });
 
+    it('a lost day\'s results play the lost sting — a fanfare off the CDN, never the job-clear theme (R19)', () => {
+        const s = planning(2);
+        s.radio!.at = 3;
+        const lost = { ...s, run: { ...s.run!, status: 'lost' as const } };
+        expect(radioTrack({ ...lost, phase: 'ended' })).toBe(RESTAURANT_LOST_STING);
+        expect(radioTrack({ ...lost, phase: 'over' })).toBe(RESTAURANT_LOST_STING);
+        expect(radioTrack({ ...s, phase: 'ended' })).toBe(RESTAURANT_RESULTS_STING);
+        expect(RESTAURANT_LOST_STING).not.toBe(RESTAURANT_RESULTS_STING);
+        expect(musicTrackPath(RESTAURANT_LOST_STING)).toBe('sound/fanfare/explorers_of_sky/2-10-jingle-dungeon-k-o.mp3');
+        expect(isRadioTrack(RESTAURANT_LOST_STING)).toBe(false);
+    });
+
     it('a playlist entry the registry does not know is never played', () => {
         const s = planning(2, ['https://example.invalid/x', ...runPlaylist()]);
         s.radio!.at = 1;
@@ -170,7 +191,7 @@ describe('the restaurant rows (§16.1)', () => {
     });
 
     it('every track the radio can play has a title key', () => {
-        for (const track of [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RECORD_TRACKS, RESTAURANT_LOBBY_BGM, RESTAURANT_RESULTS_STING]) {
+        for (const track of [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RECORD_TRACKS, RESTAURANT_LOBBY_BGM, RESTAURANT_RESULTS_STING, RESTAURANT_LOST_STING]) {
             expect(RADIO_TRACK_TITLE_KEYS[track]).toMatch(/^story\.restaurant\.radio\.track\./);
         }
         expect(radioTitleKey('nope')).toBe('story.restaurant.radio.track.unknown');

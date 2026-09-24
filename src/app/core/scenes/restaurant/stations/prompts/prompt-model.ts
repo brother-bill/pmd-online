@@ -1,7 +1,8 @@
 import type { KitchenGrid } from '../../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../../shared/lib/kitchen/kitchen-machine';
 import { burnOffsets, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { chopFits, cookTicks } from '../../../../../shared/lib/kitchen/kitchen-recipes';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { chopFits, cookTicks, ingredientKey, vesselFits } from '../../../../../shared/lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../../../shared/lib/kitchen/kitchen-work';
 import type { WorkMode } from '../../input/work/work-mode';
 
@@ -17,7 +18,11 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | Station | State | Prompt |
  * |---|---|---|
  * | board | a raw ingredient to chop | **↑↓**, the notch count, and the *work* glyph until the knife is gripped |
- * | stove | done / warning | **✓** / **!** and the *interact* glyph (take it off) |
+ * | stove | empty | "empty pan" / "empty pot" — what it is, so a player knows where frying happens |
+ * | stove | a fitting ingredient in hand | the *interact* glyph and "fry" / "boil" |
+ * | stove | an ingredient that is not chopped yet | **!** and "chop it first" |
+ * | stove | cooking | "cooking…" — wait for the ring's green done window |
+ * | stove | done / warning | **✓** / **!**, the *interact* glyph and "take off" (hands free) or "plate up" (a plate in hand) |
  * | press | a bottle ready | **✓** and *interact* |
  * | sink | dirty plates | the *work* glyph and "hold" (or "toggle") |
  * | table | a group waving to order | **!** and *interact* |
@@ -106,14 +111,8 @@ export function stationPrompt(
             }
             return { verb: 'work', mark: null, word: mode, notches };
         }
-        case 'stove': {
-            const vessel = state.items[here.holds[0]];
-            if (!vessel || !handsFree) return null;
-            const stage = vesselStage(state, vessel);
-            if (stage === 'done') return { verb: 'interact', mark: '✓', word: null };
-            if (stage === 'warning') return { verb: 'interact', mark: '!', word: null };
-            return null;
-        }
+        case 'stove':
+            return stovePrompt(state, state.items[here.holds[0]], handsFree ? undefined : state.items[chef.held]);
         case 'press':
             return handsFree && here.holds.length > 0 && here.progress >= cookTicks('press', here.holds.length)
                 ? { verb: 'interact', mark: '✓', word: null }
@@ -131,4 +130,45 @@ export function stationPrompt(
         default:
             return null;
     }
+}
+
+/**
+ * A stove's prompt (R20: "I can't fry in a pan, or don't understand how
+ * to"). A stove says what it is while it waits, what the ingredient in hand
+ * would do there, that it is cooking, and — in the done window — how to get
+ * it off: the ring alone was the only signal, and it needed the player to
+ * already know the pan was the place to go.
+ */
+function stovePrompt(
+    state: KitchenState,
+    vessel: KitchenItem | undefined,
+    held: KitchenItem | undefined,
+): StationPrompt | null {
+    if (!vessel || (vessel.kind !== 'pan' && vessel.kind !== 'pot')) return null;
+    const stage = vesselStage(state, vessel);
+    if (stage === 'burnt') return null;
+    if (stage === 'done' || stage === 'warning') {
+        const mark = stage === 'done' ? '✓' : '!';
+        if (!held) return { verb: 'interact', mark, word: 'take' };
+        return held.kind === 'plate' ? { verb: 'interact', mark, word: 'plate' } : null;
+    }
+    if (held?.kind === 'ing') {
+        const itemId = held.itemId ?? '';
+        const via = held.via ?? [];
+        const keys = [...(vessel.contents ?? []).map(id => contentKey(state, id)), ingredientKey(itemId, via)];
+        if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(state.menu, vessel.kind, keys)) {
+            return { verb: 'interact', mark: null, word: vessel.kind === 'pan' ? 'fry' : 'boil' };
+        }
+        if (chopFits(state.menu, itemId, via)) return { verb: null, mark: '!', word: 'chopFirst' };
+        return null;
+    }
+    if (held) return null;
+    if (stage === 'cooking') return { verb: null, mark: null, word: 'cooking' };
+    return { verb: null, mark: null, word: vessel.kind === 'pan' ? 'emptyPan' : 'emptyPot' };
+}
+
+/** An ingredient already in a vessel, as the recipe graph names it. */
+function contentKey(state: KitchenState, id: number): string {
+    const item = state.items[id];
+    return ingredientKey(item?.itemId ?? '', item?.via ?? []);
 }
