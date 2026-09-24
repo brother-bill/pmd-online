@@ -320,6 +320,14 @@ async function intoTheKitchen(c) {
     await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('restaurant'));
     await until(page, () => window.__pmdTestApi.restaurantState()?.phase === 'lobby', { label: `${c.tag} café`, timeout: 90_000 });
     note(`${c.tag} is in the café; working Spinda's shift`);
+    // Walking in is the title card (§16.5), and it is modal: a player looks
+    // around before they can walk up to anything. The station hook below
+    // does not wait for it, so without this the card could open under
+    // Spinda's pitch and sit there, doubling every button the lobby has.
+    const title = page.locator('app-restaurant-title');
+    await title.waitFor({ state: 'visible', timeout: 30_000 });
+    await title.getByRole('button', { name: 'Look around', exact: true }).click();
+    await title.waitFor({ state: 'detached', timeout: 10_000 });
     await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('chef-table'));
     await readStory(page);
     await page.getByRole('button', { name: "Let's cook" }).click();

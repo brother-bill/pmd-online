@@ -28,7 +28,7 @@ import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '.
 import { KitchenAutopilot } from '../../../shared/lib/kitchen/kitchen-autopilot';
 import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
-import { cafeLevel, starsToNextLevel, unlockedDishes } from '../../../shared/lib/economy/restaurant-records';
+import { cafeLevel, unlockedDishes } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdRestaurantRecord, RestaurantPayout } from '../../../shared/lib/economy/restaurant-records';
 import { cafeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { CafeCosmeticDef } from '../../../shared/config/restaurant-quests.config';
@@ -40,7 +40,6 @@ import type {
     RestaurantSummaryData,
     RestaurantSummaryPay,
 } from '../../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
-import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import { RestaurantHudStore } from '../../../shared/components/overlays/restaurant/hud/restaurant-hud.store';
 import { RestaurantResultsComponent } from '../../../shared/components/overlays/restaurant/results/restaurant-results.component';
 import { resultsSummary } from '../../../shared/components/overlays/restaurant/results/restaurant-results.model';
@@ -54,6 +53,7 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { RestaurantStart } from '../../services/restaurant/restaurant-lobby';
+import { checkpointEntriesOf, unlocksOfRecord } from '../../services/restaurant/restaurant-lobby';
 import { RestaurantLobbyDialogComponent } from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { RestaurantTitleComponent } from '../../../shared/components/overlays/restaurant/title/restaurant-title.component';
@@ -298,6 +298,8 @@ export class RestaurantScene extends DistrictScene {
     private lastKitchen?: KitchenLink;
     private view?: KitchenView;
     private layers: KitchenLayer[] = [];
+    /** The radio among `layers` — kept across a grid rebuild (`buildLayers`). */
+    private radio?: KitchenLayer;
     /** The grid the room and the grid-bound layers were drawn for — a buy or a layout commit replaces it. */
     private layerGrid?: KitchenGrid;
     /** The cells the room's flat colour is drawn from: the blueprint's, or a run's re-organised room. */
@@ -320,6 +322,13 @@ export class RestaurantScene extends DistrictScene {
     private checkpointKey?: string;
     /** *Leave* on a live run's results: walk out once planning's checkpoint is saved. */
     private leaveAtPlanning = false;
+    /**
+     * This client's results are still open. A guest reads them at their own
+     * pace, and the host's `next` can put the run in planning first — the
+     * planning panel waits for them to be closed rather than opening over
+     * them (the dock opens it once, as planning is published).
+     */
+    private readingResults = false;
     /** The run whose summary has opened, so a frozen `over` shows it once. */
     private summaryShownFor?: string;
     /** The tablecloth the room was last drawn in (§16.4) — redrawn when Spinda's shop changes it. */
@@ -366,6 +375,7 @@ export class RestaurantScene extends DistrictScene {
         this.kitchen = undefined;
         this.view = undefined;
         this.layers = [];
+        this.radio = undefined;
         this.layerGrid = undefined;
         this.roomKinds = undefined;
         this.detachPlanning = undefined;
@@ -376,6 +386,7 @@ export class RestaurantScene extends DistrictScene {
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
+        this.readingResults = false;
         this.summaryShownFor = undefined;
         this.drawnCloth = '';
         this.publishedState = undefined;
@@ -734,6 +745,10 @@ export class RestaurantScene extends DistrictScene {
         if (await this.offerTutorialFirst()) return;
         const record = await this.records.load().catch(() => this.records.record());
         if (!this.scene.isActive()) return;
+        // The lobby offers from this save's café: its level and prizes on the
+        // menu and layout tabs, its checkpoints on the Continue tab.
+        this.lobby.setUnlocks(unlocksOfRecord(record));
+        this.lobby.setCheckpoints(checkpointEntriesOf(record.runs, this.palette.dungeonId));
         this.dialogBusy = true;
         const ref = this.dialogService.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
             RestaurantLobbyDialogComponent,
@@ -791,51 +806,7 @@ export class RestaurantScene extends DistrictScene {
         if (!this.scene.isActive()) return;
         // A tablecloth bought or worn at her board shows on the tables at once.
         if (cafeStyle(this.records.record()).cloth.id !== this.drawnCloth) this.drawRoom();
-        if (choice === 'records') await this.showRecords();
-    }
-
-    /** The café's records — its level and the best day on each layout (§1.5) — until R15's board. */
-    private async showRecords(): Promise<void> {
-        const record = this.records.record();
-        const level = cafeLevel(record.xp);
-        const next = starsToNextLevel(record.xp);
-        const lines = [
-            this.storyText('story.restaurant.spinda.level', { level: String(level), stars: String(record.xp) }),
-            next === null
-                ? this.storyText('story.restaurant.spinda.topLevel')
-                : this.storyText('story.restaurant.spinda.nextLevel', { stars: String(next), level: String(level + 1) }),
-        ];
-        for (const [id, best] of Object.entries(record.best)) {
-            const blueprint = getBlueprint(id);
-            if (!blueprint) continue;
-            lines.push(
-                this.storyText('story.restaurant.spinda.best', {
-                    layout: this.storyText(blueprint.nameKey),
-                    score: String(best.score),
-                    stars: String(best.stars),
-                }),
-            );
-        }
-        if (record.bestRun) {
-            lines.push(
-                this.storyText('story.restaurant.spinda.bestRun', {
-                    days: String(record.bestRun.days),
-                    takings: String(record.bestRun.takings),
-                }),
-            );
-        }
-        if (Object.keys(record.best).length === 0) lines.push(this.storyText('story.restaurant.spinda.noRecords'));
-        this.dialogBusy = true;
-        await this.dialogService.confirm(
-            {
-                title: this.storyText('story.restaurant.spinda.title'),
-                body: lines.join(' '),
-                confirmLabel: this.storyText('story.restaurant.spinda.ok'),
-                cancelLabel: this.storyText('story.restaurant.spinda.close'),
-            },
-            { disableClose: false },
-        );
-        this.dialogBusy = false;
+        if (choice === 'records') await this.openRecordsBoard();
     }
 
     /**
@@ -922,6 +893,7 @@ export class RestaurantScene extends DistrictScene {
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
+        this.readingResults = false;
         this.publishedState = undefined;
         this.holdRunner = false;
         this.restartFrom = { setup, open: setup.resume !== undefined };
@@ -942,10 +914,23 @@ export class RestaurantScene extends DistrictScene {
             this.roomKinds = grid.kinds;
             this.drawRoom();
         }
-        this.layers = [
+        this.radio = createRadioLayer(context, this.musicService);
+        this.layers = this.buildLayers(kitchen, context, this.radio);
+        await view.mount(kitchen.state);
+    }
+
+    /**
+     * Every layer, in draw-call order — ONE list, for the service's start and
+     * for every rebuild on a new grid. The radio is handed in rather than
+     * built: it follows the grid itself (`place`), and rebuilding it would
+     * hand the music back to the lobby and restart the day's track on every
+     * planning buy or layout commit.
+     */
+    private buildLayers(kitchen: KitchenLink, context: KitchenLayerContext, radio: KitchenLayer): KitchenLayer[] {
+        return [
             createStationsLayer(context),
             createCustomersLayer(context),
-            createRadioLayer(context, this.musicService),
+            radio,
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
             createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
@@ -956,7 +941,6 @@ export class RestaurantScene extends DistrictScene {
                 ownership: this.wardrobeOwnership,
             }),
         ];
-        await view.mount(kitchen.state);
     }
 
     private layerContext(kitchen: KitchenLink, grid: KitchenGrid): KitchenLayerContext {
@@ -988,21 +972,8 @@ export class RestaurantScene extends DistrictScene {
         this.roomKinds = grid.kinds;
         this.drawRoom();
         const context = this.layerContext(kitchen, grid);
-        for (const layer of this.layers) layer.destroy();
-        this.layers = [
-            createStationsLayer(context),
-            createCustomersLayer(context),
-            createRadioLayer(context, this.musicService),
-            createCosmeticsLayer(context, {
-                self: kitchen.self,
-                chefDriver: index => this.view!.driverOf(index),
-                chefWears: index => this.chefWears(kitchen, index),
-                ownership: this.wardrobeOwnership,
-            }),
-            createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
-            createPlanningLayer(context, this.planning),
-            createModifiersLayer(context),
-        ];
+        for (const layer of this.layers) if (layer !== this.radio) layer.destroy();
+        this.layers = this.buildLayers(kitchen, context, this.radio ?? createRadioLayer(context, this.musicService));
     }
 
     /** What a chef wears in the wardrobe (doc 45 §16.7): the walker's own for this client, presence for a peer. */
@@ -1107,7 +1078,8 @@ export class RestaurantScene extends DistrictScene {
         if (state.phase === 'planning' && run) {
             // Once per applied tick, like the HUD: the panel derives every row
             // from it. Not on the way out (Save & leave): nobody is planning.
-            if (this.planning.state() !== state && !this.leaveAtPlanning) {
+            // Not over this client's own results either, until they close.
+            if (this.planning.state() !== state && !this.leaveAtPlanning && !this.readingResults) {
                 this.planning.publish({
                     state,
                     host: kitchen.isHost,
@@ -1158,6 +1130,7 @@ export class RestaurantScene extends DistrictScene {
         if (!this.scene.isActive() || this.kitchen !== kitchen) return;
 
         this.dialogBusy = true;
+        this.readingResults = true;
         const ref = this.dialogService.open<RestaurantResultsComponent, RestaurantResultsData>(
             RestaurantResultsComponent,
             {
@@ -1172,6 +1145,7 @@ export class RestaurantScene extends DistrictScene {
         );
         const choice = ((await firstValueFrom(ref.closed)) as RestaurantResultsChoice | undefined) ?? 'continue';
         this.dialogBusy = false;
+        this.readingResults = false;
         if (!this.scene.isActive() || this.kitchen !== kitchen) return;
 
         const run = state.run;
@@ -1494,6 +1468,7 @@ export class RestaurantScene extends DistrictScene {
         const chef = kitchen.state.chefs[kitchen.self];
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
+        this.radio = undefined;
         this.layerGrid = undefined;
         this.view?.destroy();
         this.view = undefined;
@@ -1622,6 +1597,7 @@ export class RestaurantScene extends DistrictScene {
         this.detachPlanning = undefined;
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
+        this.radio = undefined;
         this.view?.destroy();
         this.view = undefined;
         this.detachAutopilot?.();

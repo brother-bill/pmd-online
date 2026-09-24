@@ -151,9 +151,13 @@ export function tomorrowView(state: KitchenState): TomorrowView | null {
     if (!run) return null;
     const def = runDay(run);
     const blueprint = getBlueprint(state.blueprintId);
-    const seconds = Math.min(
-        BALANCE.restaurant.serviceSecondsMax,
-        def.serviceSeconds ?? blueprint?.service.seconds ?? 240,
+    // The machine's own rule (`openDay`), so the card says what the day will do.
+    const seconds = Math.max(
+        BALANCE.restaurant.serviceSecondsFloor,
+        Math.min(
+            BALANCE.restaurant.serviceSecondsMax,
+            def.serviceSeconds ?? blueprint?.service.seconds ?? BALANCE.restaurant.serviceSeconds,
+        ),
     );
     const short = modOf(def, 'shortage') ? shortageItem(run.seed, run.day, state.menu) : '';
     return {

@@ -103,8 +103,20 @@ export function layoutOf(blueprint: BlueprintDef): KitchenLayout {
 
 /** FNV-1a of the canonical layout — the grid cache's key (§15.2). */
 export function layoutHash(layout: KitchenLayout): number {
-    return hashSerializable({ rows: layout.rows, vessels: layout.vessels });
+    let hash = layoutHashes.get(layout);
+    if (hash === undefined) {
+        hash = hashSerializable({ rows: layout.rows, vessels: layout.vessels });
+        layoutHashes.set(layout, hash);
+    }
+    return hash;
 }
+
+/**
+ * By object: a state's layout is replaced whole, never edited (the machine
+ * shares it from tick to tick), and the grid cache asks for its hash
+ * several times a tick.
+ */
+const layoutHashes = new WeakMap<KitchenLayout, number>();
 
 /** How many of `id` the run owns (the two capped rows may repeat). */
 export function owned(upgrades: readonly string[], id: string): number {

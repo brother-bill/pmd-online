@@ -118,6 +118,18 @@ function play(): Played {
     return { frames, states, day3Planning, final: s };
 }
 
+function deepFreeze<T>(value: T): T {
+    if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    for (const inner of Object.values(value)) deepFreeze(inner);
+    return Object.freeze(value);
+}
+
+function deepFreezeShared(state: KitchenState): KitchenState {
+    deepFreeze(state.schedule);
+    if (state.layout) deepFreeze(state.layout);
+    return state;
+}
+
 describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)', () => {
     const played = play();
 
@@ -164,14 +176,16 @@ describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)',
     });
 
     it('two reducers fed the same frames agree at every hash point, planning included', () => {
-        let a = initKitchen(SETUP);
-        let b = initKitchen(SETUP);
+        // The first reducer is the one that played (`played.states`); the
+        // second replays its frames from scratch — with the fields a step
+        // SHARES with the tick before (`cloneState`: the schedule, the
+        // layout) deep-frozen, so an in-place edit of either throws here.
+        let b = deepFreezeShared(initKitchen(SETUP));
         played.frames.forEach((frame, i) => {
-            a = stepKitchen(a, frame);
-            b = stepKitchen(b, frame);
-            if (i % R.hashEveryTicks === 0) expect(kitchenHash(b), `frame ${i}`).toBe(kitchenHash(a));
+            b = deepFreezeShared(stepKitchen(b, frame));
+            if (i % R.hashEveryTicks === 0) expect(kitchenHash(b), `frame ${i}`).toBe(kitchenHash(played.states[i]));
         });
-        expect(b).toEqual(a);
-        expect(kitchenHash(a)).toBe(kitchenHash(played.final));
+        expect(b).toEqual(played.final);
+        expect(kitchenHash(b)).toBe(kitchenHash(played.final));
     });
 });

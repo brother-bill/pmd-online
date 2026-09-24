@@ -7,6 +7,14 @@ import {
     vetoThreshold,
 } from '../../../shared/lib/multiplayer/seq-table';
 import { parseTableEvent, parseTableSnapshot } from '../../../shared/lib/multiplayer/parse';
+import { RECIPES } from '../../../shared/config/recipes.config';
+import { RESTAURANT_DAY_TRACKS, RESTAURANT_RECORD_TRACKS } from '../../../shared/config/music-registry';
+import { emptyRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
+import { KitchenBot } from '../../../shared/lib/kitchen/kitchen-bot';
+import type { KitchenSetup } from '../../../shared/lib/kitchen/kitchen-machine';
+import { initKitchen, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
+import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
 import type { RestaurantConfig, RestaurantTableGame } from './restaurant-lobby';
 import {
     RESTAURANT_GAME_ID,
@@ -14,9 +22,12 @@ import {
     RESTAURANT_TABLE_ID,
     RESTAURANT_TABLE_OPTIONS,
     buildRestaurantStart,
+    checkpointEntriesOf,
     configProblem,
+    parseRestaurantStart,
     quickStartConfig,
     restaurantStartOf,
+    unlocksOfRecord,
 } from './restaurant-lobby';
 
 /**
@@ -182,5 +193,85 @@ describe('restaurant lobby — propose / veto on seq-table', () => {
         const plain = initialTableState('t', 'chess', HOST);
         const withEmpty: TableState = { ...plain, vetoes: [], vetoSpent: [] };
         expect(tableStateHash(withEmpty)).toBe(tableStateHash(plain));
+    });
+});
+
+/** A planning checkpoint off a won day 1 — KitchenBot cooks, on the run golden's card. */
+function wonDayCheckpoint(savedAt: number, tileset = 'TinyWoods'): RestaurantCheckpoint {
+    const setup: KitchenSetup = {
+        seed: 6,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'sitrus_sizzle'],
+        chefs: [{ peer: HOST, species: '0001' }],
+        assists: { patience: 3, speed: 0, burn: 0 },
+        species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+        run: { dishes: ['apple_slices', 'sitrus_sizzle'], playlist: ['d1', 'd2'] },
+    };
+    const bot = new KitchenBot();
+    let s = initKitchen(setup);
+    while (s.phase !== 'ended') s = stepKitchen(s, bot.plan(s));
+    s = stepKitchen(s, [{ h: { kind: 'next' } }]);
+    return checkpointOf(s, { savedAt, palette: { tileset, variant: '0' }, names: { [HOST]: 'Ada' } })!;
+}
+
+describe('restaurant lobby — every start is a run (doc 45 §13, §17 "Amends R3")', () => {
+    const chefs = [{ peer: HOST, species: '0001' }];
+
+    it("carries the HOST's dish pool and playlist, so every reducer is handed the same run", () => {
+        const run = { dishes: ['apple_slices', 'dream_juice'], playlist: ['a', 'b'] };
+        const start = buildRestaurantStart(DINER, 1, chefs, DAY, run);
+        expect(start.setup.run).toEqual({ ...run, remix: false });
+        expect(start.setup.resume).toBeUndefined();
+        // Over the wire and back, as a guest reads it.
+        expect(parseRestaurantStart(JSON.parse(JSON.stringify(start)))).toEqual(start);
+        expect(initKitchen(start.setup).run?.day).toBe(1);
+    });
+
+    it("Remix rides along; with no run facts it is one service", () => {
+        const run = { dishes: RECIPES.filter(dish => dish.tier === 0).map(dish => dish.id), playlist: [...RESTAURANT_DAY_TRACKS] };
+        expect(buildRestaurantStart({ ...DINER, run: { remix: true } }, 1, chefs, DAY, run).setup.run!.remix).toBe(true);
+        expect(buildRestaurantStart(DINER, 1, chefs, DAY).setup.run).toBeUndefined();
+    });
+
+    it("Continue deals the checkpoint as the setup's resume — into that day's planning — and a bad one starts fresh", () => {
+        const checkpoint = wonDayCheckpoint(1);
+        const card: RestaurantConfig = { ...DINER, run: { resume: checkpoint as unknown as Record<string, unknown> } };
+        const run = { dishes: ['apple_slices', 'sitrus_sizzle'], playlist: ['d1', 'd2'] };
+        const start = buildRestaurantStart(card, 1, chefs, DAY, run);
+        expect(start.setup.resume).toEqual(checkpoint);
+        const state = initKitchen(start.setup);
+        expect(state.phase).toBe('planning');
+        expect(state.run!.day).toBe(2);
+
+        const broken = buildRestaurantStart({ ...DINER, run: { resume: { ...checkpoint, day: 99 } } }, 1, chefs, DAY, run);
+        expect(broken.setup.resume).toBeUndefined();
+        expect(initKitchen(broken.setup).run!.day).toBe(1);
+    });
+
+    it("offers from the save's café: level from its stars, its prizes, its earned records on the playlist", () => {
+        const record = {
+            ...emptyRestaurantRecord(),
+            xp: 9,
+            dishes: ['wonder_gummi'],
+            blueprints: ['terrace'],
+            records: [RESTAURANT_RECORD_TRACKS[0]],
+        };
+        expect(unlocksOfRecord(record)).toEqual({
+            level: 2,
+            dishes: ['wonder_gummi'],
+            blueprints: ['terrace'],
+            playlist: [...RESTAURANT_DAY_TRACKS, RESTAURANT_RECORD_TRACKS[0]],
+        });
+    });
+
+    it('lists checkpoints newest first, drops one that fails validation, and names its palette and cooks', () => {
+        const older = wonDayCheckpoint(100);
+        const newer = { ...older, runId: 'rnzz', savedAt: 200, palette: { tileset: 'NoSuchTileset', variant: '0' } };
+        const entries = checkpointEntriesOf([older, { ...older, day: 0 }, newer], 'thunderwave-cave');
+        expect(entries.map(entry => entry.runId)).toEqual(['rnzz', older.runId]);
+        expect(entries[0].palette).toBe('thunderwave-cave');
+        expect(entries[1].palette).toBe('tiny-woods');
+        expect(entries[1]).toMatchObject({ day: 2, blueprintId: 'diner', cooks: ['Ada'] });
+        expect(checkpointEntriesOf(undefined)).toEqual([]);
     });
 });
