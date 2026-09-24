@@ -30,9 +30,8 @@ import type { HudText } from './restaurant-hud.model';
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
-    imports: [RestaurantAnnouncerComponent],
+    imports: [RestaurantAnnouncerComponent, RestaurantDayBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RestaurantDayBadgeComponent],
     template: `
         @if (feed(); as f) {
             <section class="hud" [attr.aria-label]="t({ key: 'story.restaurant.hud.label' })">

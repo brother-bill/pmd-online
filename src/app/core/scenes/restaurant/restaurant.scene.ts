@@ -925,7 +925,6 @@ export class RestaurantScene extends DistrictScene {
             createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
-            createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
         ];
     }
 
