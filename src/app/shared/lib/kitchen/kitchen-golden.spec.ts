@@ -37,10 +37,19 @@ const SETUP = {
  * gained the quests' `tally`. The service PLAYED identically — the same
  * takings, tips, combo, served, lost and dishes as R1's pin — so only the
  * hashes and the score's new field moved.
+ *
+ * Re-pinned by R13 (doc 45 §16.2): a board's chop progress is kept in
+ * quarter-ticks (a hold adds 4 a tick, so strokes and holding share one
+ * integer bar) and the done windows widened to 10 s / 7 s with the warning
+ * at 60%. The bot still chops by holding, at R1's rate, and nothing it
+ * cooks reaches the old or new burn — so the service PLAYED identically
+ * again: the same score to the last tally field, the same hashes at 1 000,
+ * 2 000 and 3 000. Only states that caught an ingredient mid-chop (tick
+ * 4 000 and the final one) hash differently.
  */
 const GOLDEN = {
     tick: 4860,
-    hash: 4150680268,
+    hash: 3278105727,
     score: {
         takings: 465,
         tips: 51,
@@ -59,7 +68,7 @@ const GOLDEN = {
             critic: 0,
         },
     },
-    hashes: { 1000: 3725721977, 2000: 465626485, 3000: 3284011508, 4000: 918162400 },
+    hashes: { 1000: 3725721977, 2000: 465626485, 3000: 3284011508, 4000: 911417857 },
 };
 
 interface Played {

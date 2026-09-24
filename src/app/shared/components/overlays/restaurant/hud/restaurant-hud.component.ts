@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
+import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
 import { hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
-/** A face per patience stage, beside its word — colour is never the only signal (§6.3). */
-const FACES = [':)', ':|', '>:('] as const;
 
 /**
  * Spinda's Café's HUD (doc 45 §4.5) — DOM over the kitchen, in DESIGN space
@@ -29,6 +30,7 @@ const FACES = [':)', ':|', '>:('] as const;
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
+    imports: [RestaurantAnnouncerComponent, RestaurantDayBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (feed(); as f) {
@@ -46,7 +48,7 @@ const FACES = [':)', ':|', '>:('] as const;
                                         table: ticket.table,
                                         dish: t(ticket.dish),
                                         seconds: ticket.seconds,
-                                        mood: t({ key: 'story.restaurant.hud.patience.' + ticket.stage }),
+                                        mood: t({ key: patience[ticket.stage].word }),
                                     },
                                 })
                             "
@@ -68,8 +70,8 @@ const FACES = [':)', ':|', '>:('] as const;
                             <div class="patience" aria-hidden="true">
                                 <span class="bar"><span class="fill" [style.width.%]="ticket.patience"></span></span>
                                 <span class="secs">{{ ticket.seconds }}s</span>
-                                <span class="face">{{ faces[ticket.stage] }}</span>
-                                <span class="mood">{{ t({ key: 'story.restaurant.hud.patience.' + ticket.stage }) }}</span>
+                                <span class="face">{{ patience[ticket.stage].face }}</span>
+                                <span class="mood">{{ t({ key: patience[ticket.stage].word }) }}</span>
                             </div>
                         </li>
                     } @empty {
@@ -106,7 +108,7 @@ const FACES = [':)', ':|', '>:('] as const;
                     @if (f.tutorial) {
                         <div class="banner tutorial">{{ t({ key: 'story.restaurant.tutorial.hud' }) }}</div>
                     }
-                    <!-- R15's day badge mounts here, by the clock (doc 45 §16.5). -->
+                    <app-restaurant-day-badge></app-restaurant-day-badge>
                 </div>
 
                 <dl class="score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">
@@ -142,9 +144,7 @@ const FACES = [':)', ':|', '>:('] as const;
                         </li>
                     }
                 </ul>
-                <!-- R8's announcer mounts here (doc 45 §6.2); until then the
-                     clock's milestones are the one live line. -->
-                <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+                <app-restaurant-announcer />
             </section>
         }
     `,
@@ -153,14 +153,6 @@ const FACES = [':)', ':|', '>:('] as const;
             :host {
                 display: block;
                 pointer-events: none;
-            }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
             }
             /* Design space: .overlay-wrapper already applied the UI scale, so
                raw px are scaled px and only font sizes take the font scale.
@@ -292,9 +284,11 @@ const FACES = [':)', ':|', '>:('] as const;
                 text-align: center;
                 font-size: calc(36px * var(--ui-font-scale, 1));
             }
+            /* Urgent is a heavier, doubled frame as well as gold: colour is
+               never the only signal (doc 45 section 6.3). */
             .clock.urgent {
                 color: var(--pmd-gold, #f8d030);
-                border-color: var(--pmd-gold, #f8d030);
+                border: 4px double var(--pmd-gold, #f8d030);
             }
             .banner {
                 padding: 2px 12px;
@@ -389,7 +383,8 @@ export class RestaurantHudComponent {
     private readonly store = inject(RestaurantHudStore);
     private readonly trans = inject(TranslationService);
 
-    protected readonly faces = FACES;
+    /** A face and a word per patience stage — colour is never the only signal (§6.3, the audit's table). */
+    protected readonly patience = PATIENCE_SIGNALS;
     protected readonly feed = this.store.feed;
 
     protected readonly clock = computed(() => {
@@ -411,18 +406,6 @@ export class RestaurantHudComponent {
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];
-    });
-
-    /**
-     * The clock's two milestones, as one polite line — a minute left, and
-     * last orders. It changes twice a service, so a screen reader hears it
-     * without the HUD talking over the kitchen (R8 brings the rest).
-     */
-    protected readonly announcement = computed(() => {
-        const clock = this.clock();
-        if (clock.phase === 'lastOrders') return this.t({ key: 'story.restaurant.hud.lastOrders' });
-        if (clock.phase === 'service' && clock.urgent) return this.t({ key: 'story.restaurant.hud.oneMinute' });
-        return '';
     });
 
     protected t(text: HudText): string {
