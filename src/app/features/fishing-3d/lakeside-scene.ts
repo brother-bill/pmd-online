@@ -4,6 +4,7 @@ import { FISHING_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { stepNightBlend } from './lake-time';
+import type { OrbitPose } from './lakeside-camera';
 import {
     shoreZ,
     SKY_FRAGMENT,
@@ -25,9 +26,9 @@ import {
  * The leader stands at the end of the jetty facing the water, idling
  * (`showLeader`, F3D-2): a `PmdBillboard` from `shared/lib/three/`, its sheet
  * fetched by this scene's own `PmdSpriteSheets` and freed with it. The
- * partner is not shown (doc 44 §1.2). The bobber and line arrive with
- * F3D-5. The camera sits at the spike's start pose, which the owner approved
- * as it was; F3D-3 adds the input that moves it.
+ * partner is not shown (doc 44 §1.2). The bobber and line arrive with F3D-5.
+ * The camera is placed from whatever pose `LakesideCamera` (F3D-3) hands back
+ * each frame; this file only turns a pose into a lens.
  */
 
 export interface LakesideSceneOptions {
@@ -35,11 +36,22 @@ export interface LakesideSceneOptions {
     readonly night: number;
     /** Reduced motion: calm swells, no twinkle, day/night cuts (§3.1). */
     readonly reducedMotion: boolean;
+    /**
+     * Asked for the pose once per frame, with the frame's seconds. Absent,
+     * the camera stays at the start pose.
+     */
+    readonly camera?: { step(dtSec: number): Readonly<OrbitPose> };
     /** Fired once when the browser takes the GL context away. */
     readonly onContextLost?: () => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
 }
+
+const START_POSE: Readonly<OrbitPose> = {
+    az: F.orbit.startAzimuth,
+    polar: F.orbit.startPolar,
+    dist: F.orbit.startDistance,
+};
 
 /** Who stands on the jetty: the party leader's sprite id and coat. */
 export interface LakesideLeader {
@@ -50,12 +62,7 @@ export interface LakesideLeader {
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
 const LEADER_FACING = { x: 0, z: -1 } as const;
 
-/** Orbit pose: radians, radians from straight down, world units. */
-export interface OrbitPose {
-    az: number;
-    polar: number;
-    dist: number;
-}
+export type { OrbitPose } from './lakeside-camera';
 
 interface LivePalette {
     zenith: THREE.Color;
@@ -155,16 +162,10 @@ export class LakesideScene {
     private readonly palette = livePalette(F.palettes.day);
     private night: number;
     private nightTarget: number;
-    private readonly reducedMotion: boolean;
+    private reducedMotion: boolean;
 
     private readonly pivot: THREE.Vector3;
-    /** Where F3D-3's input steers to; `pose` eases towards it. */
-    readonly goal: OrbitPose = {
-        az: F.orbit.startAzimuth,
-        polar: F.orbit.startPolar,
-        dist: F.orbit.startDistance,
-    };
-    private readonly pose: OrbitPose = { ...this.goal };
+    private readonly orbit: LakesideSceneOptions['camera'];
     private readonly look = new THREE.Vector3();
 
     private readonly sprites: PmdSpriteSheets;
@@ -182,6 +183,7 @@ export class LakesideScene {
         // is ours alone in this app.
         THREE.ColorManagement.enabled = false;
         this.reducedMotion = options.reducedMotion;
+        this.orbit = options.camera;
         this.night = this.nightTarget = THREE.MathUtils.clamp(options.night, 0, 1);
 
         this.renderer = new THREE.WebGLRenderer({
@@ -252,7 +254,7 @@ export class LakesideScene {
             uFoam: { value: new THREE.Color() },
             uShininess: { value: w.shininess },
             uSpecular: { value: w.specular as number },
-            uRipple: { value: w.rippleStrength },
+            uRipple: { value: this.reducedMotion ? w.reducedMotionRippleStrength : w.rippleStrength },
             uFogNear: { value: 60 },
             uFogFar: { value: 190 },
         };
@@ -277,7 +279,7 @@ export class LakesideScene {
         this.buildScenery();
 
         this.applyPalette();
-        this.placeCamera();
+        this.placeCamera(START_POSE);
     }
 
     /**
@@ -327,6 +329,18 @@ export class LakesideScene {
     /** Head towards `night` (0..1); fades over `dayNightBlendMs` unless reduced. */
     setNightTarget(night: number): void {
         this.nightTarget = THREE.MathUtils.clamp(night, 0, 1);
+    }
+
+    /**
+     * The in-game setting can change while the lake is open (§3.1): the
+     * swell calms and the stars stop at once, and the next day/night change
+     * cuts. The camera's half is `LakesideCamera.setReducedMotion`.
+     */
+    setReducedMotion(on: boolean): void {
+        this.reducedMotion = on;
+        this.skyUniforms.uTwinkle.value = on ? 0 : 1;
+        this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
+        this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
     }
 
     /** Start drawing (three's rAF loop). */
@@ -380,11 +394,7 @@ export class LakesideScene {
         this.last = now;
         const dt = dtMs / 1000;
 
-        const k = this.reducedMotion ? 1 : 1 - Math.exp(-F.orbit.damping * dt);
-        this.pose.az += (this.goal.az - this.pose.az) * k;
-        this.pose.polar += (this.goal.polar - this.pose.polar) * k;
-        this.pose.dist += (this.goal.dist - this.pose.dist) * k;
-        this.placeCamera();
+        this.placeCamera(this.orbit?.step(dt) ?? START_POSE);
 
         if (this.night !== this.nightTarget) {
             this.night = stepNightBlend(
@@ -402,11 +412,9 @@ export class LakesideScene {
         this.renderer.render(this.scene, this.camera);
     }
 
-    private placeCamera(): void {
+    private placeCamera(pose: Readonly<OrbitPose>): void {
         const o = F.orbit;
-        this.goal.polar = THREE.MathUtils.clamp(this.goal.polar, o.minPolar, o.maxPolar);
-        this.goal.dist = THREE.MathUtils.clamp(this.goal.dist, o.minDistance, o.maxDistance);
-        const { az, polar, dist } = this.pose;
+        const { az, polar, dist } = pose;
         const sp = Math.sin(polar);
         const cam = this.camera.position;
         cam.set(
