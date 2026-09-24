@@ -27,7 +27,14 @@ import {
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { FISHING_3D, LAKE_TIME_MODES, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
+import {
+    FISHING_3D,
+    LAKE_QUALITY_MODES,
+    LAKE_TIME_MODES,
+    type LakeQuality,
+    type LakeQualityMode,
+    type LakeTimeMode,
+} from '../../shared/config/fishing-3d.config';
 import type { FishTier } from '../../shared/config/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../shared/config/ui-sfx.config';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
@@ -45,6 +52,7 @@ import {
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget } from './lake-time';
 import { LakeTimeSettingService } from './lake-time-setting.service';
+import { LakeQualitySettingService, autoLakeQuality } from './lake-quality-setting.service';
 import { LakesideCamera } from './lakeside-camera';
 import { LakesideScene } from './lakeside-scene';
 
@@ -53,6 +61,12 @@ const TIME_LABEL_KEYS: Record<LakeTimeMode, string> = {
     clock: 'story.fishing.ui.lake.time.clock',
     day: 'story.fishing.ui.lake.time.day',
     night: 'story.fishing.ui.lake.time.night',
+};
+
+const QUALITY_LABEL_KEYS: Record<LakeQualityMode, string> = {
+    auto: 'story.fishing.ui.lake.quality.auto',
+    full: 'story.fishing.ui.lake.quality.full',
+    light: 'story.fishing.ui.lake.quality.light',
 };
 
 /** The help line under the scene follows the device in the player's hands. */
@@ -348,6 +362,20 @@ interface ParkableLoop {
             }
         </div>
         <p id="lake-time-hint" class="time-hint">{{ t('story.fishing.ui.lake.time.hint') }}</p>
+        <!-- D9's quality step (F3D-7): Auto measures, Full and Light pin. -->
+        <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.quality.label')" aria-describedby="lake-quality-hint">
+            <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.quality.label') }}</span>
+            @for (mode of qualityModes; track mode) {
+                <button
+                    type="button"
+                    class="pmd-button time-button"
+                    [attr.aria-pressed]="lakeQuality.mode() === mode"
+                    (click)="lakeQuality.setMode(mode)">
+                    {{ t(qualityLabelKeys[mode]) }}
+                </button>
+            }
+        </div>
+        <p id="lake-quality-hint" class="time-hint">{{ qualityHint() }}</p>
         <p id="lake-controls-hint" class="time-hint">{{ t(controlsKey()) }}</p>
     `,
     styles: [
@@ -686,6 +714,7 @@ export class LakesideViewComponent {
     readonly leave = output<void>();
 
     protected readonly lakeTime = inject(LakeTimeSettingService);
+    protected readonly lakeQuality = inject(LakeQualitySettingService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly scenes = inject(SceneService);
     private readonly save = inject(SaveService);
@@ -740,6 +769,21 @@ export class LakesideViewComponent {
 
     protected readonly modes = LAKE_TIME_MODES;
     protected readonly timeLabelKeys = TIME_LABEL_KEYS;
+    protected readonly qualityModes = LAKE_QUALITY_MODES;
+    protected readonly qualityLabelKeys = QUALITY_LABEL_KEYS;
+    /** What the lake draws at: the pinned choice, or Auto's verdict (Full until it has one). */
+    private readonly quality = computed<LakeQuality>(() => {
+        const mode = this.lakeQuality.mode();
+        return mode === 'auto' ? (this.lakeQuality.autoPicked() ?? 'full') : mode;
+    });
+    /** The detail hint, and under Auto what it settled on. */
+    protected readonly qualityHint = computed(() => {
+        const hint = this.t('story.fishing.ui.lake.quality.hint');
+        const picked = this.lakeQuality.mode() === 'auto' ? this.lakeQuality.autoPicked() : null;
+        if (!picked) return hint;
+        return `${hint} ${this.t('story.fishing.ui.lake.quality.autoPicked', { mode: this.t(QUALITY_LABEL_KEYS[picked]) })}`;
+    });
+    private autoMeasuring = false;
     protected readonly interrupted = signal(false);
 
     /**
@@ -782,6 +826,18 @@ export class LakesideViewComponent {
             this.scene?.setNightTarget(target);
         });
 
+        effect(() => {
+            const quality = this.quality();
+            this.scene?.setQuality(quality);
+        });
+        // Auto with no verdict yet (the first lake of the session, or a
+        // player who had pinned a choice from the start going back to Auto).
+        effect(() => {
+            if (this.lakeQuality.mode() === 'auto' && this.lakeQuality.autoPicked() === null) {
+                untracked(() => this.measureAuto());
+            }
+        });
+
         // Both answers count (§3.1): the setting defaults from
         // prefers-reduced-motion and follows the in-game toggle once touched,
         // and a change while the lake is open lands at once.
@@ -812,6 +868,7 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.scene.setQuality(this.quality());
             this.parkPhaser();
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -819,6 +876,7 @@ export class LakesideViewComponent {
                 observer.observe(canvas);
             }
             this.scene.start();
+            this.measureAuto();
             void this.showLeader();
         });
 
@@ -1184,6 +1242,29 @@ export class LakesideViewComponent {
         return () => {
             if (api['lakeside'] === probe) delete api['lakeside'];
         };
+    }
+
+    /**
+     * Auto's measurement (D9): let the lake settle, bench its first seconds
+     * at Full, and keep the verdict for the session — once, whichever lake
+     * or visit gets there first. Nothing while a choice is pinned.
+     */
+    private measureAuto(): void {
+        if (!this.scene || this.autoMeasuring) return;
+        if (this.lakeQuality.mode() !== 'auto' || this.lakeQuality.autoPicked() !== null) return;
+        this.autoMeasuring = true;
+        const { warmupMs, sampleMs } = FISHING_3D.autoQuality;
+        setTimeout(() => {
+            const scene = this.scene;
+            if (!scene) {
+                this.autoMeasuring = false;
+                return;
+            }
+            void scene.bench(sampleMs).then(bench => {
+                this.autoMeasuring = false;
+                if (bench && this.lakeQuality.mode() === 'auto') this.lakeQuality.recordAuto(autoLakeQuality(bench));
+            });
+        }, warmupMs);
     }
 
     /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
