@@ -644,6 +644,35 @@ slow painter no longer sets the room's clock; the café's paint cost itself
 rendering ticket, not a sync one. Hashes agreed at every frame both clients
 sampled, and neither counted a desync.
 
+**Why later runs measured the guest at 3.9–4.9 KB/s** (2026-09-24). The
+chef-upload row above was the crew bot's traffic, not a player's, and the
+bot scaled with the round trip. `KitchenBot` steers from the APPLIED state.
+On a guest, its own `mv` shows there only a round trip after the press, so
+until the ack the bot saw the old heading every tick and pressed the same
+`mv` again, each time under a fresh seq. The outbox then resent every
+unacked seq on its own 150 ms timer. At the p50 round trips this box
+produces under software GL (300–400 ms, 6–8 ticks), a guest's crew pressed
+2,931 intents in one day against the host crew's 299. That was **25 msgs/s,
+4.44 KB/s** in service, more resends than first sends, and 7 `ia` in the
+whole day. The host reads only `d` off an `mv`, so none of the repeats
+carried anything. `KitchenAutopilot` now skips an `mv` whose heading an
+unacked one already carries (`pendingMove`), which is what a held key does.
+Re-measured on the same box, the guest sent **0.75–1.14 KB/s (4.3–6.5
+msgs/s)** in service. About half of that is resends, because a 300 ms round
+trip is past the 150 ms interval (§3.4); on a 40–170 ms link it would not
+be.
+
+The same lag is why the probe's crews lose days at 4 fps. The bot stops a
+guest's chef off a position 6–8 ticks old. At 51 units a tick, that
+overshoots its ±25-unit centring window by up to ~400 units, so the chef
+swings back and forth, rarely arrives, and the host's copy of the crew
+waits on jobs it assigned to the guest. In the fake room (no renderer),
+with the same seeds and the tier-0 Relaxed card: at a ~40 ms round trip the
+crew wins every day tried; at ~300 ms it loses all three without the fix
+above and two of three with it. Steering a guest's chef from its PREDICTED
+position (§3.5) is the fix, and a bot ticket: it has to stay one crew on
+every client. Until then the probe takes the lost-day path (§8.3).
+
 ### §3.8 The lobby rides the table protocol
 
 The lobby is seats, spectators, ready flags, a host and a start — which is
@@ -1090,6 +1119,13 @@ scripted bot on each drives `restaurantIntent` through a full Diner service.
 It prints, per second: both hashes, `desyncs`, intent round-trip p50/p95, and
 bytes sent per channel — and exits non-zero on any desync or a missing
 payout. Timings are printed, never asserted.
+
+A day the bots lose (§3.7: the guest's chef over a slow round trip) is a
+path, not a failure. The lost run closes as a player sees it, and
+`__pmdTestApi.restaurantPlantRun` gives the host's save the run the same
+crew wins on the same card in the pure machine (`botWonCheckpoint`, a fresh
+seed, nothing eased). The party then continues it through the lobby's
+Continue tab into day 2's planning. `--lose-day-1` forces the path.
 
 ### §8.4 e2e (R9) — one spec
 
