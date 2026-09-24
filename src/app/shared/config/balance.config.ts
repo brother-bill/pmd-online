@@ -2643,6 +2643,22 @@ export const MARKET = {
 } as const;
 
 /**
+ * Travelling Pokémon (doc 46): how this client talks to the brobot transfer
+ * routes. The level cap and the XP floor are the contract's
+ * (`TRANSFER_CONFIG`, `pmdXpForLevel` in @singularity/pmd-contracts) because
+ * the server applies them; only the client's own patience lives here.
+ */
+export const TRANSFER = {
+    /**
+     * Give up on a transfer request this fast. Longer than the Post's 6s: a
+     * bring or send-back is api-time calling brobot while the player waits,
+     * two hops rather than one — but still short enough that a dead link
+     * reads as "needs a connection" rather than as a frozen dialog.
+     */
+    requestTimeoutMs: 10_000,
+} as const;
+
+/**
  * Guild Register client pacing (doc 28 §5; prod 429 loop, 2026-09-22).
  *
  * The register's WRITE bucket is 30 per hour per account (`REGISTRY_WRITE`,

@@ -181,7 +181,7 @@ describe('StorageDialogComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         expect(el.querySelector('.grid.vault')).not.toBeNull();
-        const vaultTab = el.querySelector<HTMLButtonElement>('[role="tab"]:last-child')!;
+        const vaultTab = el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')!;
         expect(document.activeElement).toBe(vaultTab);
         vaultTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         expect(walk).toHaveBeenCalledWith(1);
@@ -189,6 +189,25 @@ describe('StorageDialogComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         expect(el.querySelector('.grid.bag')).not.toBeNull();
+    });
+
+    it('puts the travelling Pokémon on a third tab, in place of the item grid (doc 46)', async () => {
+        const el = await render();
+        const travelTab = el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!;
+        expect(travelTab.textContent).toContain('transfer.pane.tab');
+        travelTab.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const panel = el.querySelector('[role="tabpanel"]')!;
+        expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
+        expect(panel.querySelector('.grid')).toBeNull();
+        // The kind filter and the item preview are about items.
+        expect(el.querySelector('.filter')).toBeNull();
+        expect(el.querySelector('.footer .info')).toBeNull();
+        // Signed out in this fixture: the pane says so rather than fetching.
+        expect(panel.textContent).toContain('transfer.pane.signedOut');
     });
 
     it('pages only the active grid and starts the other side at its first cell', async () => {

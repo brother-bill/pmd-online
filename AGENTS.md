@@ -128,8 +128,11 @@ comment there before adding it back.
   MikroORM + Postgres (no Prisma), Hetzner instead of AWS EC2/RDS.
 - `apps/brobot-admin-ui` — Angular admin site. Target: Angular 21 zoneless
   on `libs/ngx-ui`, nothing from the old Material UI kept.
-- `apps/brobot-client` — runs on the streamer's machine, executes
-  `!chatban` / `!voiceban` by driving the keyboard.
+- `apps/brobot-client` — a Windows 11 tray app on the streamer's machine
+  (Electron + Angular 21 on `libs/ngx-ui`, the same shape as mediabot; a
+  workspace member since ticket C1). Executes `!chatban` / `!voiceban` by
+  blocking Enter and muting the microphone through a PowerShell shim. Read
+  `apps/brobot-client/CLAUDE.md` before changing it.
 
 ## Git Submodules
 

@@ -1,8 +1,8 @@
 /**
- * Story i18n validation (doc 14 §3) — every `story.*` and `dungeon.log.*`
- * key referenced in TS must exist (as a string) in en.json; es/ja gaps only
- * warn (English values at launch is the documented policy, but the KEYS must
- * exist).
+ * Story i18n validation (doc 14 §3) — every `story.*`, `dungeon.log.*` and
+ * `transfer.*` key referenced in TS must exist (as a string) in en.json;
+ * es/ja gaps only warn (English values at launch is the documented policy,
+ * but the KEYS must exist).
  *
  * `dungeon.log.*` is the combat log (doc 30 §1.7). It is scanned by the same
  * pass and for the same reason: the log store carries a key, the HUD resolves
@@ -150,7 +150,12 @@ function walk(dir: string, out: string[] = []): string[] {
     return out;
 }
 
-const KEY_RE = /['"`]((?:story|dungeon\.log)\.[a-zA-Z0-9_.$&{}-]+)['"`]/g;
+/**
+ * `transfer.*` is the travelling-Pokémon copy (doc 46) — not story text, so
+ * it has its own namespace, but it fails the same way when a key is missing
+ * (the UI prints the key), so it is checked by the same pass.
+ */
+const KEY_RE = /['"`]((?:story|dungeon\.log|transfer)\.[a-zA-Z0-9_.$&{}-]+)['"`]/g;
 const referenced = new Map<string, string>(); // key → first referencing file
 for (const file of walk(SRC)) {
     const text = readFileSync(file, 'utf-8');
@@ -323,7 +328,7 @@ const VARIANTS = [
         `story.register.hint.${tab}`,
     ]),
     ...['any', 'registered', 'unregistered'].map(o => `story.register.filter.seal_${o}`),
-    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'].map(
+    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled'].map(
         o => `story.register.origin.${o}`,
     ),
     ...[

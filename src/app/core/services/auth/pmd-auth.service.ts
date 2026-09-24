@@ -28,6 +28,17 @@ export interface PmdUser {
     email: string;
 }
 
+/**
+ * The Twitch account linked to this player's account, as `current-user`'s
+ * `links.twitch` reports it (brobot migration plan §3). The login is shown to
+ * the player on their own settings row and nowhere else — the same rule as
+ * the email above; the Twitch id itself is api-time's business, not the app's.
+ */
+export interface PmdTwitchLink {
+    login: string;
+    displayName: string;
+}
+
 interface StoredTokens {
     accessToken: string;
     refreshToken: string;
@@ -59,6 +70,15 @@ function decodeJwtExpiryMs(token: string): number | null {
     }
 }
 
+/** `links.twitch`, when it is the shape A1 serves; anything else is unlinked. */
+function twitchLinkOf(
+    link: { login?: unknown; displayName?: unknown } | undefined,
+): PmdTwitchLink | null {
+    if (!link || typeof link.login !== 'string' || link.login === '') return null;
+    const displayName = typeof link.displayName === 'string' ? link.displayName : link.login;
+    return { login: link.login, displayName };
+}
+
 @Injectable({ providedIn: 'root' })
 export class PmdAuthService {
     private tokens: StoredTokens | null = null;
@@ -73,8 +93,16 @@ export class PmdAuthService {
     private readonly _session = signal(false);
     private readonly _resolving = signal(false);
 
+    private readonly _twitchLink = signal<PmdTwitchLink | null>(null);
+
     /** The signed-in player's profile, or null until it has been fetched. */
     readonly user = this._user.asReadonly();
+    /**
+     * The linked Twitch account, or null — unlinked, signed out, or
+     * `current-user` has not answered yet. Read alongside `user()`: null with
+     * a null user means "not known", not "not linked".
+     */
+    readonly twitchLink = this._twitchLink.asReadonly();
     /**
      * True while a restored session is still being validated. Only surfaces
      * that show the profile ITSELF need this; a gate asking "does this player
@@ -212,6 +240,7 @@ export class PmdAuthService {
         this.tokens = null;
         this._session.set(false);
         this._user.set(null);
+        this._twitchLink.set(null);
         try {
             localStorage.removeItem(TOKEN_STORAGE_KEY);
         } catch {
@@ -254,9 +283,13 @@ export class PmdAuthService {
                 return;
             }
             // Destructured rather than spread: whatever else the endpoint
-            // grows, only these two fields enter the app.
-            const { id, email } = (await res.json()) as PmdUser;
+            // grows, only these fields enter the app.
+            const body = (await res.json()) as PmdUser & {
+                links?: { twitch?: { login?: unknown; displayName?: unknown } };
+            };
+            const { id, email } = body;
             this._user.set({ id, email });
+            this._twitchLink.set(twitchLinkOf(body.links?.twitch));
         } catch {
             /* offline — stay signed out until reachable */
         }
