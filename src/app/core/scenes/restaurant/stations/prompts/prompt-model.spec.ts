@@ -63,10 +63,38 @@ describe('station prompts (§16.3)', () => {
         expect(stationPrompt(s, grid, at(7, 1), 0, 'alternate', false)).toEqual({
             verb: 'interact',
             mark: '✓',
-            word: null,
+            word: 'take',
         });
         pot.progress += Math.round(R.potDoneWindowSeconds * R.doneWarnFraction * R.tickHz);
         expect(stationPrompt(s, grid, at(7, 1), 0, 'alternate', false)?.mark).toBe('!');
+    });
+
+    it('the pan says what it is, what the food in hand does there, that it cooks, and how to plate it (R20)', () => {
+        const s = kitchen();
+        const grid = gridOf(s);
+        const PAN = at(8, 1);
+        const pan = s.items[s.cells[grid.stationAt[PAN]].holds[0]];
+        expect(pan.kind).toBe('pan');
+        // Empty, hands free: where frying happens.
+        expect(stationPrompt(s, grid, PAN, 0, 'alternate', false)).toEqual({ verb: null, mark: null, word: 'emptyPan' });
+        // A raw Sitrus in hand: the pan will not take it — chop it first.
+        const berry = s.nextId++;
+        s.items[berry] = { id: berry, kind: 'ing', itemId: 'sitrus_berry', via: [], progress: 0 };
+        s.chefs[0].held = berry;
+        expect(stationPrompt(s, grid, PAN, 0, 'alternate', false)).toEqual({ verb: null, mark: '!', word: 'chopFirst' });
+        // Chopped: interact to fry.
+        s.items[berry].via = ['chop'];
+        expect(stationPrompt(s, grid, PAN, 0, 'alternate', false)).toEqual({ verb: 'interact', mark: null, word: 'fry' });
+        // In the pan, cooking: wait for the ring.
+        s.chefs[0].held = -1;
+        pan.contents = [berry];
+        expect(stationPrompt(s, grid, PAN, 0, 'alternate', false)).toEqual({ verb: null, mark: null, word: 'cooking' });
+        // The done window, a plate in hand: plate up.
+        pan.progress = R.frySeconds * R.tickHz;
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(stationPrompt(s, grid, PAN, 0, 'alternate', false)).toEqual({ verb: 'interact', mark: '✓', word: 'plate' });
     });
 
     it('a sink with dirty plates shows the work glyph and "hold"; an empty one says nothing', () => {
