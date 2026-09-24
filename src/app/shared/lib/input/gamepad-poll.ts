@@ -86,3 +86,18 @@ export function padVector(pad: Gamepad | null, deadzone = 0.15): { x: number; y:
     if (padButtonPressed(pad, LibGamepadButton.DPAD_DOWN)) y = 1;
     return { x, y };
 }
+
+/**
+ * One analog stick, radially deadzoned, with NO d-pad fallback: for a
+ * gameplay view that sits inside a dialog, where the d-pad already belongs
+ * to the dialog's focus walk (`DialogService`) and reading it here too would
+ * make one press both move focus and steer. `padVector()` is the walker's.
+ * Standard mapping: axes 0/1 are the left stick, 2/3 the right.
+ */
+export function padStick(pad: Gamepad | null, stick: 'left' | 'right', deadzone = 0.15): { x: number; y: number } {
+    if (!pad) return { x: 0, y: 0 };
+    const base = stick === 'left' ? 0 : 2;
+    const x = pad.axes[base] ?? 0;
+    const y = pad.axes[base + 1] ?? 0;
+    return Math.hypot(x, y) > deadzone ? { x, y } : { x: 0, y: 0 };
+}
