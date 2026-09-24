@@ -14,9 +14,16 @@ import type { PlayOptions } from '../../../services/music/music.service';
 import { DISTRICT_DEPTHS, districtActorDepth } from '../../district/district-plumbing';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX } from '../restaurant-map';
-import { radioTitleKey, radioTrack } from './radio-track';
+import { RESTAURANT_LOST_STING, RESTAURANT_LOST_STING_SECONDS, radioTitleKey, radioTrack } from './radio-track';
 
-export { dayTrack, isRadioTrack, radioTitleKey, radioTrack, runPlaylist } from './radio-track';
+export {
+    RESTAURANT_LOST_STING,
+    dayTrack,
+    isRadioTrack,
+    radioTitleKey,
+    radioTrack,
+    runPlaylist,
+} from './radio-track';
 
 /**
  * The RADIO layer (doc 45 §16.1, R12): the set on the dining side and the
@@ -41,6 +48,12 @@ export interface RadioMusic {
     play(track: string, opts?: PlayOptions): Promise<unknown>;
     current(): string | null;
 }
+
+/** The results stings, and how long each runs before the room's music may come back. */
+const STING_SECONDS: Readonly<Record<string, number>> = {
+    [RESTAURANT_RESULTS_STING]: RESTAURANT_RESULTS_STING_SECONDS,
+    [RESTAURANT_LOST_STING]: RESTAURANT_LOST_STING_SECONDS,
+};
 
 const BOX_FILL = 0x8d5a3b;
 const BOX_EDGE = 0x5b3620;
@@ -117,11 +130,38 @@ class RadioLayer implements KitchenLayer {
     private playTrack(track: string): void {
         if (track === this.playing) return;
         this.playing = track;
-        const sting = track === RESTAURANT_RESULTS_STING;
+        const sting = STING_SECONDS[track] !== undefined;
+        // One MusicService channel: the sting crossfades the day's track out,
+        // which is the radio ducked for as long as it plays.
         void this.music.play(track, {
             crossfadeMs: RESTAURANT_RADIO_CROSSFADE_MS,
             fadeInMs: RESTAURANT_RADIO_CROSSFADE_MS,
             loop: !sting,
+        });
+        // The lost jingle is three seconds, not a song: once it has run, the
+        // room's own music fades back in under the results rather than
+        // leaving a lost day in silence.
+        if (track === RESTAURANT_LOST_STING) this.afterSting(track);
+    }
+
+    /** The café's lobby theme, unless it is already on. */
+    private lobby(): void {
+        if (this.music.current() !== RESTAURANT_LOBBY_BGM) {
+            void this.music.play(RESTAURANT_LOBBY_BGM, {
+                crossfadeMs: RESTAURANT_RADIO_CROSSFADE_MS,
+                fadeInMs: RESTAURANT_RADIO_CROSSFADE_MS,
+            });
+        }
+    }
+
+    /**
+     * The lobby theme once `sting` has run — on the scene's own clock, so it
+     * is cleared with the scene, and whatever replaced the sting meanwhile
+     * (a new service, the planning radio) keeps the room.
+     */
+    private afterSting(sting: string): void {
+        this.scene.time.delayedCall(STING_SECONDS[sting] * 1000, () => {
+            if (this.music.current() === sting) this.lobby();
         });
     }
 
@@ -134,24 +174,13 @@ class RadioLayer implements KitchenLayer {
     private handBack(): void {
         if (!this.scene.scene.isActive()) return;
         const ended = this.lastPhase === 'ended' || this.lastPhase === 'over';
-        const lobby = () => {
-            if (this.music.current() !== RESTAURANT_LOBBY_BGM) {
-                void this.music.play(RESTAURANT_LOBBY_BGM, {
-                    crossfadeMs: RESTAURANT_RADIO_CROSSFADE_MS,
-                    fadeInMs: RESTAURANT_RADIO_CROSSFADE_MS,
-                });
-            }
-        };
-        if (!ended) {
-            lobby();
+        const sting = this.playing !== undefined && STING_SECONDS[this.playing] !== undefined ? this.playing : undefined;
+        if (!ended || !sting) {
+            this.lobby();
             return;
         }
-        this.playTrack(RESTAURANT_RESULTS_STING);
-        // The scene's own clock: it is cleared with the scene, and a new
-        // service (or anything else) that replaced the sting keeps the room.
-        this.scene.time.delayedCall(RESTAURANT_RESULTS_STING_SECONDS * 1000, () => {
-            if (this.music.current() === RESTAURANT_RESULTS_STING) lobby();
-        });
+        // The lost sting scheduled its own hand-back when it started.
+        if (sting !== RESTAURANT_LOST_STING) this.afterSting(sting);
     }
 
     // ─── the set ───
@@ -237,10 +266,13 @@ class RadioLayer implements KitchenLayer {
         const near =
             !!chef && cellChebyshev(grid, chefCell(grid, chef), this.cell) <= BALANCE.restaurant.reachCells;
         const today = !state.radio || state.radio.at === 0;
-        const wanted = `${this.playing}|${today}`;
-        if (near && this.playing && this.labelFor !== wanted) {
+        // What the room is actually playing: past the lost sting that is the
+        // lobby theme, while `playing` still names the sting the state asked for.
+        const playing = this.music.current() ?? this.playing;
+        const wanted = `${playing}|${today}`;
+        if (near && playing && this.labelFor !== wanted) {
             this.labelFor = wanted;
-            const title = this.context.storyText(radioTitleKey(this.playing));
+            const title = this.context.storyText(radioTitleKey(playing));
             this.label.setText(
                 this.context.storyText(
                     today ? 'story.restaurant.radio.today' : 'story.restaurant.radio.nowPlaying',

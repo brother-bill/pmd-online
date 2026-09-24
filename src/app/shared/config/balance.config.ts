@@ -2349,13 +2349,19 @@ export const BALANCE = {
         // ── the room (§2.1, §3.1) ──
         /** Sub-pixel units per cell: 16 px × 16. Positions are integers in these. */
         cellUnits: 256,
-        /** Chef speed, units a tick: straight, and PER AXIS on a diagonal (≈ 4 cells/s). */
-        chefSpeedStraight: 51,
-        chefSpeedDiagonal: 36,
+        /**
+         * Chef speed, units a tick: straight, and PER AXIS on a diagonal
+         * (≈ 5.5 cells/s — R19, up from 51/36 ≈ 4; the diagonal keeps the old
+         * 0.7 ratio). A tick's travel stays far short of a cell plus a body
+         * (256 + 128), so no step can carry a box clean over a counter.
+         */
+        chefSpeedStraight: 70,
+        chefSpeedDiagonal: 49,
         /**
          * Half the chef's collision box, units. 64 (an 8 px body in a 16 px
-         * cell) lets a body up to 64 off-centre still fit a one-cell gap, which
-         * is more than one tick of travel — so a walker never snags a doorway
+         * cell) lets a body up to 64 off-centre still fit a one-cell gap: a
+         * window 129 units wide, which is more than one tick of travel — so a
+         * walker always lands in it on some tick, and never snags a doorway
          * it is visibly lined up with.
          */
         chefHalfBody: 64,

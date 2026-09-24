@@ -29,6 +29,7 @@ import type { Puddle, RadioState, RestaurantCheckpoint, RunState } from './kitch
 import {
     isDayLost,
     lostLimit,
+    lostLimitReached,
     runDay,
     runIdOf,
     runSeedOf,
@@ -1028,8 +1029,20 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
     }
     coolDown(s, grid);
 
-    if (s.tick >= s.clock.end) closeService(s, grid);
+    if (s.tick >= s.clock.end || dayLostNow(s)) closeService(s, grid);
     return s;
+}
+
+/**
+ * A run's day ends on the tick its lost customers reach the limit (R19): the
+ * day is lost then and nothing after it can save it, so the service does not
+ * play on to the clock. Here, in the reducer, so every client closes on the
+ * same tick. A one-day service has no lost-day rule and always runs its clock.
+ */
+function dayLostNow(s: KitchenState): boolean {
+    if (!s.run || s.phase === 'countdown') return false;
+    const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;
+    return lostLimitReached(s.score.lost, s.chefs.length, relaxed);
 }
 
 /** FNV-1a over the canonical (key-sorted) state — every 20 ticks on the wire. */
