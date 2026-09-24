@@ -206,6 +206,36 @@ export const CUTSCENE_WALK_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 export const DECOY_ANIMATIONS: readonly string[] = ['Idle', 'Walk', 'Hurt'];
 
 /**
+ * The Lakeside 3D leader (doc 44 §5.4): it stands on the jetty (`Idle`),
+ * casts (`Throw`) and strains against the fish in the wrangle (`Pull`).
+ * Never a full variant, and not through `PokemonSpriteManager`: the 3D view
+ * fetches its own copy of these atlases (D8) with `PmdSpriteSheets`
+ * (`shared/lib/three/`), which resolves the set against the manifest the same
+ * way `loadVariant` does — `ANIMATION_FALLBACKS` first, then
+ * `FISHING_ANIMATION_FALLBACKS`.
+ */
+export const FISHING_ANIMATIONS: readonly string[] = ['Idle', 'Throw', 'Pull'];
+
+/**
+ * The catch, leaping from the bobber to the jetty (doc 44 §2.5): `Hop`, and
+ * `Idle` for the moment it lands. Loaded by the same 3D loader as the leader.
+ */
+export const FISHING_CATCH_ANIMATIONS: readonly string[] = ['Idle', 'Hop'];
+
+/**
+ * The 3D view's own substitutions, doc 44 §5.4's fallback chains: a sheet
+ * with no `Throw` casts with `Attack`, no `Pull` strains with `Hurt` (else
+ * stands), no `Hop` leaps with `Jump` (else stands). Kept apart from
+ * `ANIMATION_FALLBACKS`, which has to stay in step with the 2D
+ * `PMDAnimationDriver` — nothing in 2D plays these three names.
+ */
+export const FISHING_ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = {
+    Throw: ['Attack'],
+    Pull: ['Hurt', 'Idle'],
+    Hop: ['Jump', 'Idle'],
+};
+
+/**
  * Everything in the manifest.
  *
  * One caller left, on purpose: the Pokémon selector dialog, which IS the
