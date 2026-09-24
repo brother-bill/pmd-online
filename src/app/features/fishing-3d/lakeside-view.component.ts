@@ -28,6 +28,7 @@ import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { FISHING_3D, LAKE_TIME_MODES, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
+import type { FishTier } from '../../shared/config/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../shared/config/ui-sfx.config';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
@@ -67,8 +68,21 @@ const LANDED_IN_KEYS: Record<CatchDestination, string> = {
     held: 'story.fishing.ui.landedIn.held',
 };
 
-/** The result line's glyph and word: never colour alone (1.4.1). */
-const RESULT_GLYPHS: Partial<Record<FishingUiPhase, string>> = { landed: '★', escaped: '✕', missed: '○' };
+/** The result line's glyph and word (the overlay's words): never colour alone (1.4.1). */
+const RESULTS: Partial<Record<FishingUiPhase, { glyph: string; key: string }>> = {
+    landed: { glyph: '★', key: 'story.fishing.ui.phase.landed' },
+    escaped: { glyph: '✕', key: 'story.fishing.ui.phase.escaped' },
+    missed: { glyph: '○', key: 'story.fishing.ui.phase.missed' },
+};
+
+/** The catch card's rarity words, spelled out for validate:story-keys. */
+const TIER_KEYS: Record<FishTier, string> = {
+    common: 'story.fishing.ui.tier.common',
+    uncommon: 'story.fishing.ui.tier.uncommon',
+    rare: 'story.fishing.ui.tier.rare',
+    veryRare: 'story.fishing.ui.tier.veryRare',
+    legendary: 'story.fishing.ui.tier.legendary',
+};
 
 /** Visible log lines on the stage; the whole session log is the service's. */
 const LOG_LINES_SHOWN = 3;
@@ -242,11 +256,11 @@ interface ParkableLoop {
                     </div>
                 </div>
             }
-            @if (resultGlyph(); as glyph) {
+            @if (result(); as result) {
                 <div class="result" [attr.data-phase]="phase()">
                     <p class="result-head">
-                        <span aria-hidden="true">{{ glyph }}</span>
-                        {{ t('story.fishing.ui.phase.' + phase()) }}
+                        <span aria-hidden="true">{{ result.glyph }}</span>
+                        {{ t(result.key) }}
                     </p>
                     @if (phase() === 'landed' && fishing.lastCatch(); as caught) {
                         <p class="result-name">
@@ -255,7 +269,7 @@ interface ParkableLoop {
                                 {{ t('story.fishing.ui.sizeCm', { n: caught.sizeCm }) }}
                             }
                             @if (caught.tier) {
-                                · {{ t('story.fishing.ui.tier.' + caught.tier) }}
+                                · {{ t(tierKeys[caught.tier]) }}
                             }
                             @if (caught.shiny) {
                                 · ✦ {{ t('story.fishing.ui.shinyBadge') }}
@@ -635,7 +649,8 @@ export class LakesideViewComponent {
     protected readonly reel3d = computed(() => (this.fishing.reel() === '3d' ? this.fishing.snapshot3d() : null));
     protected readonly action = computed(() => lakeActionFor(this.phase()));
     protected readonly actionIdle = computed(() => lakeActionIdle(this.phase()));
-    protected readonly resultGlyph = computed(() => RESULT_GLYPHS[this.phase()] ?? null);
+    protected readonly result = computed(() => RESULTS[this.phase()] ?? null);
+    protected readonly tierKeys = TIER_KEYS;
     /** The bite's assertive line: set on the edge, cleared when it passes. */
     protected readonly biteAlert = computed(() =>
         this.phase() === 'bite' ? this.t('story.fishing.msg.bite') : '',
