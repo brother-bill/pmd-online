@@ -349,6 +349,12 @@ trigger changes removed, and the operator flow that replaced them (re-label the
 release PR `ci` to re-check it) are in
 [`guidelines/workflow/actions-minutes.md`](../../guidelines/workflow/actions-minutes.md).
 
+Since 2026-09-23 the spend is **capped at $15/month on top of the free
+allowance — about 125 billed minutes a day, deploys included** — and the account
+refuses every workflow, deploys too, once it is reached. The plan that fits
+under it, and what each lever is worth, is
+[`guidelines/workflow/actions-budget-2026-09.md`](../../guidelines/workflow/actions-budget-2026-09.md).
+
 ## Flaky tests
 
 A test that fails intermittently gets **fixed, not managed around**. The
