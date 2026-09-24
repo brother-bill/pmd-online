@@ -4,6 +4,7 @@ import { BLUEPRINTS } from '../../../shared/config/restaurant/blueprints';
 import { Scenes } from '../../../shared/enums/scenes';
 import { initKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid, isChefFloor } from '../../../shared/lib/kitchen/kitchen-grid';
+import { DmaNeighbor, DungeonTileSelector } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector';
 import { readDistrictMap } from '../district/district-map';
 import {
     LOBBY_ANCHORS,
@@ -16,6 +17,7 @@ import {
     restaurantMap,
     recordsBoardWall,
     restaurantStations,
+    roomTiles,
     roomZoom,
     standOnCell,
     unitsToWorld,
@@ -222,5 +224,48 @@ describe('the café palette (doc 45 §4.2)', () => {
 
     it('falls back to flat colour, never a throw, for a dungeon it does not know', () => {
         expect(paletteFor('nowhere')).toEqual({ dungeonId: 'nowhere', wallpaper: undefined, floor: undefined });
+    });
+});
+
+/**
+ * Walls and floor autotile (R21) through the dungeon renderer's own DTEF
+ * rule: every cell names the frame its 8 neighbours pick, so corners, edges,
+ * inside walls and the doorway join rather than repeating one tile.
+ */
+describe('the café\'s walls and floor (DTEF, R21)', () => {
+    const { NORTH: N, SOUTH: S, EAST: E, WEST: Wt, NORTH_EAST: NE, NORTH_WEST: NW, SOUTH_EAST: SE, SOUTH_WEST: SW } =
+        DmaNeighbor;
+    const frame = (mask: number) => new DungeonTileSelector().getTileIndexFromMask(mask);
+    const layout = restaurantLayout('open');
+    const tiles = roomTiles(layout.w, layout.h, layout.kinds);
+    const tile = (x: number, y: number) => tiles[y * layout.w + x];
+
+    it('paints walls from the wall section and everything else — furniture stands on it — from the floor', () => {
+        layout.kinds.forEach((kind, c) => {
+            expect(tiles[c].section, `${kind} at ${c}`).toBe(kind === 'wall' || kind === 'partition' ? 'wall' : 'floor');
+        });
+    });
+
+    it('resolves the open floor, the back wall, a corner and the doorway to their own frames', () => {
+        expect(tile(12, 6).index).toBe(frame(N | NE | E | SE | S | SW | Wt | NW));
+        // Past the edge is more wall, so the back wall faces the room.
+        expect(tile(5, 0).index).toBe(frame(NW | N | NE | Wt | E));
+        expect(tile(0, 0).index).toBe(frame(NW | N | NE | Wt | E | SW | S));
+        // The doorway's floor runs on out into the street: a corridor.
+        const door = { x: layout.door % layout.w, y: Math.floor(layout.door / layout.w) };
+        expect(tile(door.x, door.y)).toEqual({ section: 'floor', index: frame(N | S) });
+        // …the floor along the side wall shows its edge, and under a counter
+        // it is plain floor: furniture stands ON the floor.
+        expect(tile(1, 5).index).toBe(frame(N | NE | E | SE | S));
+        expect(tile(12, 2).index).toBe(tile(12, 6).index);
+        expect(new Set(tiles.map(t => `${t.section}${t.index}`)).size).toBeGreaterThan(6);
+    });
+
+    it('tiles an inside wall as wall, joined to the ring it meets', () => {
+        const split = restaurantLayout('split');
+        const at = (x: number, y: number) => roomTiles(split.w, split.h, split.kinds)[y * split.w + x];
+        expect(split.kinds[5 * split.w + 5]).toBe('partition');
+        expect(at(5, 5)).toEqual({ section: 'wall', index: frame(Wt | E) });
+        expect(at(11, 1)).toEqual({ section: 'wall', index: frame(NW | N | NE) });
     });
 });

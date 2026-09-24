@@ -767,7 +767,10 @@ The scene exposes **two empty layer slots** (`stations/index.ts`,
   the machine assigns the service's ingredients to them in a fixed order —
   a layout does not have to be authored per menu.
 - **Palette** = a `{ tileset, variant }` pair from any cleared dungeon,
-  applied to walls and floor through `interior-set.ts`
+  applied to walls and floor AUTOTILED since R21 — `restaurant-map.ts`
+  `roomTiles` resolves each cell's 8-neighbour mask through the dungeon
+  renderer's own `DungeonTileSelector` (DTEF), and furniture is the home
+  catalogue's object sheets (`config/restaurant/cafe-furniture.ts`)
   (`tileset_<variant>_<section>_<index>` frames, fetched like
   `plot.scene.ts:2797 loadSwatchAtlases`). An atlas that has not loaded
   draws as flat colour — both paths are correct, one prettier, as that file
@@ -777,10 +780,11 @@ The scene exposes **two empty layer slots** (`stations/index.ts`,
   path never crosses chef floor except at the door, and every launch dish
   cookable.
 
-**Three launch layouts:**
+**Launch layouts** (four since R21 — the Open Kitchen is the default room):
 
 | Layout | Shape | What it teaches | Unlock |
 |---|---|---|---|
+| **Open Kitchen** (R21, the default) | one room: the kitchen along the back wall, a short 8-cell pass, an open dining floor, the door in the street wall | the loop, in a room that reads as a room | tier 0 |
 | **Diner** | open plan, one long counter between kitchen and 6 two-seat tables | the loop; everyone can reach everything | tier 0 |
 | **Split Kitchen** | a wall down the middle with two **passes**; crates and sink on one side, stoves and plates on the other | hand-offs (Overcooked's split-kitchen levels) | café level 3 |
 | **Terrace** | kitchen in the middle, tables on both sides, the sink far away | the washing loop and running | café level 5 |
@@ -1697,8 +1701,13 @@ rather than the component, because home placement is footprint furniture
   counter, press, rack, sink, bin, radio, and the placeable upgrades), and
   **tables with their seats** as one piece (rotation 0/1: seats beside or
   above-and-below).
-- **Fixed:** walls, the door, **customer path cells and the queue**, the
-  Split Kitchen's wall and passes, chef spawns. Customers only ever walk the
+- **Fixed:** the outer walls, the door, **customer path cells and the
+  queue**, the Split Kitchen's passes, chef spawns.
+- **Inside walls (R21)** are their own cell kind, `partition` (legend `=`;
+  the Split Kitchen's dividing wall): they move like any piece, *Cancel* on
+  a held one puts it in the palette (that is how a wall comes down) and
+  *take* puts it back up. `validateLayout` allows fewer, never more, and
+  the floor and reach rules gate where one may stand. Customers only ever walk the
   authored `,` cells (§4.2), so fixing the path is what keeps every route
   valid by construction.
 - A station picked up leaves **floor**; a piece can be put on floor or

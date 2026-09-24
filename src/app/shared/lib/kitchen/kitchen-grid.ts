@@ -84,7 +84,7 @@ export interface KitchenGrid {
 const LEGEND_KINDS: ReadonlySet<string> = new Set<CellKind>([
     'wall', 'floor', 'crate', 'stove', 'board', 'counter', 'rack', 'sink', 'bin',
     'press', 'pass', 'table', 'seat', 'door', 'path', 'stoveSlot', 'boardSlot',
-    'radio', 'hatch', 'bell', 'mop',
+    'radio', 'hatch', 'bell', 'mop', 'partition',
 ]);
 
 const STATION_KINDS: ReadonlySet<CellKind> = new Set<CellKind>([
@@ -108,6 +108,11 @@ export function cellChebyshev(grid: { w: number }, a: number, b: number): number
 /** Chefs walk here. */
 export function isChefFloor(kind: CellKind | undefined): boolean {
     return kind === 'floor';
+}
+
+/** Walls, and the inside wall segments a layout may move (R21): drawn and walked as one. */
+export function isWallKind(kind: CellKind | undefined): boolean {
+    return kind === 'wall' || kind === 'partition';
 }
 
 /** Customers walk here (seats are destinations, not thoroughfares — see `route`). */
