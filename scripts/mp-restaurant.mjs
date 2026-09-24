@@ -97,6 +97,7 @@ const opt = (n, d) => {
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const JSON_OUT = opt('json', '');
+
 /** Hard stop for the run part, seconds (two Diner days are ~490 of service). */
 const SECONDS = Number(opt('seconds', '720'));
 
@@ -521,23 +522,29 @@ function compareHashes(a, b) {
 // ─── main ───
 
 async function main() {
-    const browser = await chromium.launch({
-        headless: HEADLESS,
-        args: [
-            '--autoplay-policy=no-user-gesture-required',
-            // A hidden host tab stalls the room (doc 45 §3.2): two headless
-            // pages are two background tabs as far as the throttler knows.
-            '--disable-background-timer-throttling',
-            '--disable-renderer-backgrounding',
-            '--disable-backgrounding-occluded-windows',
-        ],
-    });
+    // ONE Chrome per client. Two pages in one browser share one GPU process,
+    // and under software GL that process was the whole machine's bottleneck:
+    // 270% CPU, both pages painting at 4-5 fps with their main threads parked
+    // on it, and the round trip measured was a paint, not the link.
+    const launch = () =>
+        chromium.launch({
+            headless: HEADLESS,
+            args: [
+                '--autoplay-policy=no-user-gesture-required',
+                // A hidden host tab stalls the room (doc 45 §3.2): two headless
+                // pages are two background tabs as far as the throttler knows.
+                '--disable-background-timer-throttling',
+                '--disable-renderer-backgrounding',
+                '--disable-backgrounding-occluded-windows',
+            ],
+        });
+    const browsers = [await launch(), await launch()];
     const failures = [];
     const samples = [];
     try {
         note(`server: ${URL}`);
-        const a = await openClient(browser, 'A', 'Charmander');
-        const b = await openClient(browser, 'B', 'Piplup');
+        const a = await openClient(browsers[0], 'A', 'Charmander');
+        const b = await openClient(browsers[1], 'B', 'Piplup');
         await pair(a, b);
         await Promise.all([intoTheKitchen(a), intoTheKitchen(b)]);
         const [host, guest] = await sitAndStart(a, b);
@@ -618,7 +625,7 @@ async function main() {
         failures.push(String(error?.message ?? error));
         // Where each client stood when it broke: the scene, the machine, and
         // whatever dialog was up with its buttons — the first thing to read.
-        for (const page of browser.contexts().flatMap(context => context.pages())) {
+        for (const page of browsers.flatMap(browser => browser.contexts()).flatMap(context => context.pages())) {
             const where = await page
                 .evaluate(() => ({
                     scene: window.__pmdTestApi?.currentScene?.(),
@@ -634,7 +641,7 @@ async function main() {
             console.log(`  at failure: ${JSON.stringify(where)}`);
         }
     } finally {
-        await browser.close();
+        await Promise.all(browsers.map(browser => browser.close()));
     }
     if (failures.length) {
         console.log(`\n  ✗ ${failures.length} failure(s):`);

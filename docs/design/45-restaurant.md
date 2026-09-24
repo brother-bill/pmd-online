@@ -611,23 +611,38 @@ reuse them as they are.
 
 ### §3.7 Bandwidth
 
-Frames are JSON over WebRTC data channels; estimate ~50 B of SCTP/DTLS
-overhead per message.
+**Measured** (R6b, 2026-09-24): `scripts/mp-restaurant.mjs`, two headless
+clients over a real Trystero room on one machine, a two-day Diner run (day 1,
+planning with a layout commit and a radio turn, day 2) with the crew bot
+cooking on both; the tap counts every byte that left an `RTCDataChannel`,
+Trystero's 36-byte chunk header and its room frame included. 578 s of run:
 
-| Traffic | Per message | Rate | Per link |
+| Traffic | Per message (on the wire) | Rate | Per link |
 |---|---|---|---|
-| `ckFrame`, typical (0–2 inputs) | 40–110 B | 20/s | ≈ 1.2–3.2 KB/s incl. overhead |
-| hash field | +10 B | 1/s | — |
-| keyframe snapshot (4 chefs, 12 customers, ~60 cells) | 5–8 KB | 1/10 s | ≈ 0.6 KB/s |
-| `ckIntent` from one chef (mv changes + interacts + work) | 60–90 B | 6–12/s | ≈ 0.7–1.7 KB/s up |
+| `ckFrame` (0–2 inputs, `w` when an ack moved, `h` every 20th) | **184 B** | 17/s (see below) | **3.1 KB/s** |
+| keyframe `ckSnap` (2 chefs, the Diner, mid-service) | **7.5 KB** | 1/10 s | **0.8 KB/s** |
+| `ckIntent` from one chef (the bot: ~11/s, busier than a player) | **182 B** | 10.9/s | **2.0 KB/s up** |
+| `ckHello` | 133 B | once | — |
 | **customers** | **0 B** — simulated from the seed on every client | | |
 
-**Host upload** at four chefs and four spectators (seven receivers):
-≈ 7 × 3.8 KB/s ≈ **27 KB/s**; at four chefs only, ≈ 11 KB/s. A chef's
-upload is under 2 KB/s. For comparison, streaming state instead (16 moving
-bodies × 20 Hz × ~24 B) would be ≈ 8 KB/s per link before overhead, grow with
-every customer, and still need a reliable channel for events — replicating
-the simulation is both smaller and simpler.
+So the host sends each guest **≈ 3.9 KB/s** and a chef sends **≈ 2 KB/s** —
+the estimate's 1.2–3.2 KB/s for frames was light by the headers (a frame's
+JSON is ~120 B; the rest is Trystero's), and its 5–8 KB keyframe was right.
+Host upload at four chefs and four spectators is therefore ≈ 7 × 3.9 ≈
+**27 KB/s**, as estimated.
+
+The intent round trip (a guest's `ckIntent` leaving its channel → the
+`ckFrame` carrying it arriving back) was **p50 208 ms, p95 299 ms** — and
+that is the renderer, not the link: under software GL (a GPU-less box) the
+café's room costs the GPU process ~100 ms a paint, both pages painted at
+4–5 fps, and the host stamped intents only as often as it painted. That is
+also why frames ran at 17/s: `KitchenRunner` catches up at most 4 ticks a
+frame (§3.2), so a 4 fps host slowed the service rather than skipping it.
+`RestaurantSessionService` now also steps the session on a 10 ms timer, so a
+slow painter no longer sets the room's clock; the café's paint cost itself
+(11 fps in the lobby on the same box, against 52 fps on the square) is a
+rendering ticket, not a sync one. Hashes agreed at every frame both clients
+sampled, and neither counted a desync.
 
 ### §3.8 The lobby rides the table protocol
 
