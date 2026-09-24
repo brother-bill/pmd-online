@@ -151,3 +151,56 @@ describe('the grid follows the layout (§15.2)', () => {
         expect(compileKitchenGrid('diner', [], MENU, layoutOf(DINER)).kinds).toEqual(base.kinds);
     });
 });
+
+/**
+ * Inside walls (R21): the Split Kitchen's dividing wall is `partition`
+ * (legend `=`), so planning may move it or take it down, never add one —
+ * and the same floor rule as any other piece keeps a moved wall honest.
+ *
+ *      0         1         2
+ *      012345678901234567890123
+ *   0  ########################
+ *   1  #CCCCCCCCCC=SSZJPPRPXPP#
+ *   2  #..........H...........#
+ *   3  #.........X=...........#
+ *   4  #.BBYKR....H...........#
+ *   5  #.==========PPP....PPPP#
+ *   6  #......................#
+ */
+describe('validateLayout — inside walls (partition, R21)', () => {
+    const SPLIT = getBlueprint('split')!;
+    const splitMenu = SPLIT.defaultMenu;
+    const splitEdit = (...cells: [number, number, string][]): KitchenLayout => {
+        const layout = layoutOf(SPLIT);
+        for (const [x, y, ch] of cells) {
+            const row = layout.rows[y];
+            layout.rows[y] = row.slice(0, x) + ch + row.slice(x + 1);
+        }
+        return layout;
+    };
+    const splitCodes = (layout: KitchenLayout) => validateLayout(SPLIT, layout, splitMenu, []).errors.map(e => e.code);
+
+    it('reads the dividing wall as partitions inside a ring of fixed walls', () => {
+        const grid = compileKitchenGrid('split', [], splitMenu);
+        expect(grid.kinds[5 * W + 5]).toBe('partition');
+        expect(grid.kinds[0]).toBe('wall');
+    });
+
+    it('takes the wall down, or moves a stretch of it, and the café still opens', () => {
+        const down = splitEdit(...[3, 4, 5, 6, 7, 8, 9, 10].map((x): [number, number, string] => [x, 5, '.']));
+        expect(splitCodes(down)).toEqual([]);
+        expect(splitCodes(splitEdit([3, 5, '.'], [20, 7, '=']))).toEqual([]);
+    });
+
+    it('never builds a new one', () => {
+        expect(splitCodes(splitEdit([20, 7, '=']))).toEqual(['count']);
+    });
+
+    it('refuses a wall moved to cut the kitchen off from the room', () => {
+        expect(splitCodes(splitEdit([5, 5, '.'], [1, 5, '=']))).toContain('floor');
+    });
+
+    it('lets nothing cover an outer wall', () => {
+        expect(splitCodes(splitEdit([0, 6, '=']))).toContain('fixed');
+    });
+});
