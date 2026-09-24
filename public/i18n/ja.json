@@ -1334,6 +1334,7 @@
                 "wild": "Wild recruit",
                 "boss": "Boss recruit",
                 "raid": "Raid prize",
+                "brobot": "brobot から",
                 "unfiled": "Unfiled"
             },
             "cap": {
@@ -4719,6 +4720,96 @@
             "keyboard": "Press Enter",
             "gamepad": "Press START",
             "touch": "Tap to start"
+        }
+    },
+    "transfer": {
+        "pane": {
+            "tab": "たびするポケモン",
+            "loading": "brobot にポケモンのことを たずねています…",
+            "signedOut": "Twitch ボットの brobot から ポケモンを つれてくるには、メインメニューで サインインしてください。",
+            "offline": "brobot とのあいだで ポケモンを うごかすには 接続が ひつようです。ほかの あそびは 接続なしで できます。",
+            "unavailable": "いま brobot が こたえないので うごかせません。しばらくしてから もういちど ためしてください。",
+            "retry": "もういちど",
+            "unlinked": "Twitch の brobot で そだてた ポケモンは ここへ きて、また もどれます。ポケモンの もちぬしの Twitch アカウントを 連携すると ここに ひょうじされます。",
+            "capNote": "ここでは レベル {{cap}} より うえは {{cap}} になります。brobot に もどる ポケモンは 2つの レベルの たかいほうを たもちます。",
+            "listLabel": "brobot の ポケモン",
+            "empty": "この Twitch アカウントには まだ brobot の ポケモンが いません。"
+        },
+        "row": {
+            "level": "Lv {{level}}",
+            "levelCapped": "Lv {{level}}(brobot では Lv {{brobot}})",
+            "shiny": "いろちがい",
+            "male": "オス",
+            "female": "メス"
+        },
+        "state": {
+            "here": "ここ",
+            "inBrobot": "brobot"
+        },
+        "action": {
+            "bring": "つれてくる",
+            "sendBack": "おくりかえす",
+            "bringAria": "{{species}} を つれてくる",
+            "sendBackAria": "{{species}} を brobot に おくりかえす"
+        },
+        "confirm": {
+            "bringTitle": "{{species}} を つれてきますか?",
+            "bringBody": "{{species}} は Lv {{level}} で あずかりボックスに はいります。ここに いるあいだは brobot で たたかえません。",
+            "bringBodyCapped": "{{species}} は ここでの さいこう レベル、Lv {{level}} で あずかりボックスに はいります。brobot では Lv {{brobot}} のままで、もどるときも そのままです。ここに いるあいだは brobot で たたかえません。",
+            "sendBackTitle": "{{species}} を brobot に おくりかえしますか?",
+            "sendBackBody": "{{species}} は なかまの リストから はなれます。brobot では 自分の レベルと ここでの Lv {{level}} の たかいほうに なります。いつでも また つれてこられます。",
+            "cancel": "やめる"
+        },
+        "done": {
+            "brought": "{{species}} が やってきた! あずかりボックスで まっています。チームカウンターで チームに くわえてください。",
+            "sentBack": "{{species}} は brobot へ むかっています。"
+        },
+        "refusal": {
+            "signedOut": "まず メインメニューで サインインしてください。",
+            "offline": "接続が ひつようです。なにも うごいていません。",
+            "unavailable": "brobot が こたえなかったので なにも うごいていません。しばらくしてから ためしてください。",
+            "rosterFull": "なかまの リストが いっぱいです。チームカウンターで ポケモンを にがして {{species}} の ばしょを あけてください。",
+            "inParty": "{{species}} は パーティに います。おくりかえす まえに チームカウンターで あずけてください。",
+            "notLinked": "まず Twitch アカウントを 連携してください。",
+            "notFound": "この Twitch アカウントの brobot には もう その ポケモンが いません。",
+            "refused": "いま brobot が {{species}} を はなしません。バトルちゅう かもしれません。あとで ためしてください。",
+            "inProgress": "{{species}} は もう いどうちゅうです。すこし まってください。",
+            "heldByMarket": "トレードポストに 出品ちゅうか 小包の なかです。さきに ポストから とりもどしてください。",
+            "registerClosed": "ギルドの 登録が とじているので たびが できません。",
+            "awayElsewhere": "べつの アカウントで PMD に います。その アカウントを 連携すると うごかせます。",
+            "failed": "うまく いかず、なにも うごいていません。もういちど ためしてください。"
+        },
+        "link": {
+            "button": "Twitch アカウントを 連携",
+            "start": {
+                "signedOut": "Twitch を 連携する まえに メインメニューで サインインしてください。",
+                "offline": "Twitch の 連携には 接続が ひつようです。",
+                "unavailable": "いまは Twitch と 連携できません。あとで ためしてください。"
+            },
+            "result": {
+                "linked": "Twitch アカウントを 連携しました! brobot の ポケモンが ガルーラの あずかりどころで まっています。",
+                "denied": "Twitch の 連携を とりやめました。なにも かわっていません。",
+                "alreadyLinked": "その Twitch アカウントは ほかの プレイヤーに 連携されています。",
+                "linkExists": "この アカウントには べつの Twitch アカウントが 連携されています。",
+                "notConfigured": "いまは Twitch と 連携できません。",
+                "failed": "Twitch の 連携が おわりませんでした。あとで ためしてください。"
+            }
+        },
+        "settings": {
+            "title": "Twitch",
+            "linkedAs": "Twitch: {{login}} と 連携ずみ",
+            "notLinked": "Twitch: 未連携",
+            "signedOut": "Twitch: サインインすると 連携できます",
+            "unknown": "Twitch: いまは たしかめられません",
+            "relink": "もういちど 連携",
+            "hint": "brobot の ポケモンを つれてきたい Twitch アカウントを 連携します。接続が ひつようです。"
+        },
+        "banner": {
+            "dismiss": "とじる"
+        },
+        "sync": {
+            "droppedOne": "{{species}} は べつの 端末から brobot に もどったので、この リストから はなれました。",
+            "droppedMany": "{{count}} ひきの ポケモンが べつの 端末から brobot に もどったので、この リストから はなれました。"
         }
     }
 }

@@ -32,6 +32,7 @@ import { TouchControlsComponent } from '../../../shared/components/overlays/touc
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
+import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
@@ -50,6 +51,7 @@ import { TitleVideoService } from '../../services/title-video/title-video.servic
         ChatWidgetComponent,
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
+        TransferNoticeBannerComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

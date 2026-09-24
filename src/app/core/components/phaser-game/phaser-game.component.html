@@ -39,3 +39,10 @@
 @if (uiOverlayReady$ | async) {
     <app-party-rejoin-banner></app-party-rejoin-banner>
 }
+<!-- Travelling Pokémon (doc 46 §5): the Twitch link's outcome on the way
+     back in, and Pokémon a save push found are now in brobot. Screen space
+     for the rejoin banner's reason — it reports on the account, not on a
+     scene. -->
+@if (uiOverlayReady$ | async) {
+    <app-transfer-notice-banner></app-transfer-notice-banner>
+}

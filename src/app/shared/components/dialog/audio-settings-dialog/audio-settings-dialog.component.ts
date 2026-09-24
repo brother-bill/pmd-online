@@ -1,11 +1,16 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import {
+    BrobotTransferService,
+    linkStartKey,
+} from '../../../../core/services/transfer/brobot-transfer.service';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
@@ -149,6 +154,30 @@ import {
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
             }
 
+            <!-- Travelling Pokémon (doc 46 §4): the account half of the link.
+                 The storage counter's pane starts the same flow; this is where
+                 a player looks for "which Twitch account is this". A native
+                 button, so the dialog's own walk reaches it from keyboard
+                 and pad like every other control here. -->
+            <h2 class="title controls-title">{{ t('transfer.settings.title') }}</h2>
+            <div class="account-row">
+                <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
+                @if (auth.isSignedIn()) {
+                <button
+                    type="button"
+                    class="pmd-button"
+                    aria-describedby="twitch-status"
+                    [attr.aria-disabled]="linking() ? 'true' : null"
+                    (click)="linkTwitch()">
+                    {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
+                </button>
+                }
+            </div>
+            <p class="chat-hint">{{ t('transfer.settings.hint') }}</p>
+            @if (linkNotice()) {
+            <p class="chat-hint" role="status">{{ linkNotice() }}</p>
+            }
+
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">
                 <li><span class="ctrl">Move</span><span class="desc">{{ inputDevice.choose('Arrow keys / WASD', 'Left stick / d-pad', 'On-screen stick') }}</span></li>
@@ -283,6 +312,20 @@ import {
                 margin-bottom: 8px;
             }
 
+            .account-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                margin-bottom: 12px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .account-status {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
             .scale-actions {
                 display: flex;
                 justify-content: flex-start;
@@ -313,6 +356,45 @@ export class AudioSettingsDialogComponent {
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
+    protected readonly auth = inject(PmdAuthService);
+    private readonly injector = inject(Injector);
+
+    /** A link start that did not leave the page, and why. */
+    protected readonly linkNotice = signal('');
+    protected readonly linking = signal(false);
+
+    /**
+     * "Twitch: linked as <login>" / "not linked" (doc 46 §4). A method, not a
+     * `computed`, for the same reason as `scaleValueText`: the language is not
+     * a signal. The profile is what knows the link, so a session whose profile
+     * has not answered yet (offline, or still booting) says it cannot tell
+     * rather than claiming "not linked".
+     */
+    protected twitchStatus(): string {
+        if (!this.auth.isSignedIn()) return this.t('transfer.settings.signedOut');
+        if (!this.auth.user()) return this.t('transfer.settings.unknown');
+        const link = this.auth.twitchLink();
+        return link
+            ? (this.trans.instant('transfer.settings.linkedAs', { login: link.login }) as string)
+            : this.t('transfer.settings.notLinked');
+    }
+
+    /**
+     * The same flow the storage pane starts. The transfer service is fetched
+     * on the press rather than injected up front: it brings the save and sync
+     * services with it, and a settings dialog that only ever adjusts a slider
+     * has no business constructing them.
+     */
+    protected async linkTwitch(): Promise<void> {
+        if (this.linking()) return;
+        this.linking.set(true);
+        this.linkNotice.set('');
+        const outcome = await this.injector.get(BrobotTransferService).startTwitchLink();
+        if (outcome !== 'navigating') {
+            this.linking.set(false);
+            this.linkNotice.set(this.t(linkStartKey(outcome)));
+        }
+    }
 
     /**
      * The slider works in whole percent, like the volume rows above it — so

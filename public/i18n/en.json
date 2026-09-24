@@ -2219,6 +2219,7 @@
                 "wild": "Wild recruit",
                 "boss": "Boss recruit",
                 "raid": "Raid prize",
+                "brobot": "From brobot",
                 "unfiled": "Unfiled"
             },
             "cap": {
@@ -5598,6 +5599,96 @@
             "keyboard": "Press Enter",
             "gamepad": "Press START",
             "touch": "Tap to start"
+        }
+    },
+    "transfer": {
+        "pane": {
+            "tab": "Travelling Pokémon",
+            "loading": "Asking brobot about your Pokémon…",
+            "signedOut": "Sign in from the main menu to bring your Pokémon over from brobot, the Twitch bot.",
+            "offline": "Moving Pokémon between brobot and here needs a connection. Everything else in the game works without one.",
+            "unavailable": "brobot isn't answering right now, so nothing can move. Try again in a little while.",
+            "retry": "Try again",
+            "unlinked": "Pokémon you raised with brobot on Twitch can travel here and back. Link the Twitch account that owns them to see them here.",
+            "capNote": "Levels above {{cap}} are capped at {{cap}} here. A Pokémon going back to brobot keeps the higher of its two levels.",
+            "listLabel": "Your Pokémon from brobot",
+            "empty": "This Twitch account has no Pokémon in brobot yet."
+        },
+        "row": {
+            "level": "Lv {{level}}",
+            "levelCapped": "Lv {{level}} (Lv {{brobot}} in brobot)",
+            "shiny": "shiny",
+            "male": "male",
+            "female": "female"
+        },
+        "state": {
+            "here": "here",
+            "inBrobot": "in brobot"
+        },
+        "action": {
+            "bring": "Bring here",
+            "sendBack": "Send back",
+            "bringAria": "Bring {{species}} here",
+            "sendBackAria": "Send {{species}} back to brobot"
+        },
+        "confirm": {
+            "bringTitle": "Bring {{species}} here?",
+            "bringBody": "{{species}} will join your storage at Lv {{level}}. While it is here, it can't battle in brobot.",
+            "bringBodyCapped": "{{species}} will join your storage at Lv {{level}}, the highest level here. It is still Lv {{brobot}} in brobot and keeps that when it goes back. While it is here, it can't battle in brobot.",
+            "sendBackTitle": "Send {{species}} back to brobot?",
+            "sendBackBody": "{{species}} will leave your roster. brobot keeps whichever level is higher, its own or Lv {{level}} from here. You can bring it back any time.",
+            "cancel": "Not now"
+        },
+        "done": {
+            "brought": "{{species}} arrived! It is waiting in storage. Add it to your team at the team desk.",
+            "sentBack": "{{species}} is on its way back to brobot."
+        },
+        "refusal": {
+            "signedOut": "Sign in from the main menu first.",
+            "offline": "That needs a connection. Nothing moved.",
+            "unavailable": "brobot didn't answer, so nothing moved. Try again in a little while.",
+            "rosterFull": "Your roster is full. Set a Pokémon free at the team desk to make room for {{species}}.",
+            "inParty": "{{species}} is in your party. Move it to storage at the team desk before sending it back.",
+            "notLinked": "Link your Twitch account first.",
+            "notFound": "brobot no longer has that Pokémon on this Twitch account.",
+            "refused": "brobot won't let {{species}} go right now. It may be in a battle. Try again later.",
+            "inProgress": "{{species}} is already on the move. Give it a moment.",
+            "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
+            "registerClosed": "Its Guild Register record is closed, so it can't travel.",
+            "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
+            "failed": "Something went wrong and nothing moved. Try again."
+        },
+        "link": {
+            "button": "Link Twitch account",
+            "start": {
+                "signedOut": "Sign in from the main menu before linking Twitch.",
+                "offline": "Linking Twitch needs a connection.",
+                "unavailable": "Twitch linking isn't available right now. Try again later."
+            },
+            "result": {
+                "linked": "Twitch account linked! Your brobot Pokémon are waiting at Kangaskhan Storage.",
+                "denied": "Twitch linking was cancelled. Nothing changed.",
+                "alreadyLinked": "That Twitch account is already linked to a different player.",
+                "linkExists": "Your account already has a different Twitch account linked.",
+                "notConfigured": "Twitch linking isn't available right now.",
+                "failed": "Twitch linking didn't finish. Try again later."
+            }
+        },
+        "settings": {
+            "title": "Twitch",
+            "linkedAs": "Twitch: linked as {{login}}",
+            "notLinked": "Twitch: not linked",
+            "signedOut": "Twitch: sign in to link an account",
+            "unknown": "Twitch: can't check right now",
+            "relink": "Link again",
+            "hint": "Link the Twitch account whose brobot Pokémon you want to bring here. Needs a connection."
+        },
+        "banner": {
+            "dismiss": "Dismiss"
+        },
+        "sync": {
+            "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
+            "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster."
         }
     }
 }

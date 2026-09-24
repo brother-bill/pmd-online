@@ -1251,7 +1251,7 @@ export class TeamManagementDialogComponent {
         key => ({ key, label: this.tabLabel(key) }),
     );
     protected readonly types = filterableTypes();
-    protected readonly origins = ['quiz', 'partner', 'wild', 'boss', 'raid', 'unfiled'] as const;
+    protected readonly origins = ['quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled'] as const;
     protected readonly sealOptions = ['any', 'registered', 'unregistered'] as const;
     protected readonly sortOptions: readonly RosterSort[] = [
         'registered-first',
