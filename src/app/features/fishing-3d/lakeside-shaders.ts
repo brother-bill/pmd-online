@@ -186,8 +186,8 @@ void main() {
     float cellShore = shoreZ(cell.x) - cell.y;
     float band = 1.0 - step(1.4, cellShore + (hash2(cell) - 0.5) * 0.3);
     col = mix(col, mix(uShallow, uFoam, 0.35), band * 0.35);
-    float foam = (1.0 - step(0.55, cellShore)) * step(0.42, vnoise(cell * 2.5 + uTime * 0.3));
-    col = mix(col, uFoam, foam * 0.7);
+    float foam = (1.0 - step(0.5, cellShore)) * step(0.5, vnoise(cell * 2.5 + uTime * 0.3));
+    col = mix(col, uFoam, foam * 0.6);
 
     col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, dist));
     gl_FragColor = vec4(col, 1.0);
