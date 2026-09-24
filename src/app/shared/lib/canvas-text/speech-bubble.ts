@@ -2,10 +2,14 @@ import type Phaser from 'phaser';
 import {
     RASTER_GRID_PX,
     addWorldText,
+    gameOf,
     textureScreenScale,
+    textureScreenScaleY,
     worldTextRaster,
 } from './canvas-text';
 import type { WorldTextRaster } from './canvas-text';
+import { renderScaleOf } from './device-pixel-canvas';
+import type { RenderScale } from './device-pixel-canvas';
 
 /**
  * Chat speech bubble (doc 23 §3): a frame + tail, text via the one world-text
@@ -64,12 +68,27 @@ import type { WorldTextRaster } from './canvas-text';
  *    bubble now reads the live camera zoom every time it is positioned and
  *    re-rasters (and re-measures its frame) when it changed.
  *
+ **Still grainy on the deployed build (owner 2026-09-24, R22).** (1)–(5)
+ * made one texel cover one pixel of the canvas's BACKING STORE, which was a
+ * fixed 1920×1080 that the browser then stretched, nearest-neighbour, onto
+ * however many device pixels the canvas covered — 0.67, 1.33, 1.25… — so
+ * texel columns reached the screen one pixel wide and two pixels wide in
+ * turn. `device-pixel-canvas.ts` puts the backing store on device pixels, and:
+ *
+ * 6. *The raster is per device pixel.* `worldTextRaster` takes the canvas's
+ *    render scale (device px per game px) and the bubble re-reads it with
+ *    the zoom on every `setPosition`, re-rastering when either moved.
+ * 7. *The quad's corner is a whole device pixel.* `addCrispText` has Phaser
+ *    round a text quad after the camera matrix even at a fractional
+ *    zoom × render scale (tiles cannot be rounded there; a lone quad can).
+ *
  * What "final on-screen scale 1" means here: the text is a 16px-grid raster
  * (`RASTER_GRID_PX` — the only size Pokemon-MD shapes at) and the object's
- * `setScale(resolution / zoom)` is how Phaser is told that raster covers 8
- * world px. The scale that matters for crispness is texel → canvas pixel,
- * `scale × zoom / resolution`, and `worldTextRaster` makes that exactly 1 at
- * every zoom (`textureScreenScale`). The name label is built the same way.
+ * `setScale(resolution / (zoom × renderScale))` is how Phaser is told that
+ * raster covers 8 world px. The scale that matters for crispness is texel →
+ * device pixel, `scale × zoom × renderScale / resolution`, and
+ * `worldTextRaster` makes that exactly 1 at every zoom and every screen
+ * (`textureScreenScale`). The name label is built the same way.
  *
  * The fill is opaque: at 0.95 alpha the square's tiles showed through as a
  * faint second texture behind the glyphs, which moved under the text while
@@ -140,21 +159,26 @@ export interface SpeechBubbleOptions {
  * only way to assert on the layer from outside (`__pmdTestApi.chatBubbles()`).
  *
  * The invariant: `rasterGlyphPx === canvasGlyphPx` (`screenScale === 1`). One
- * texel of the text raster is one pixel of the game's backing store, so
+ * texel of the text raster is one DEVICE pixel (the backing store is on device
+ * pixels since R22), so
  * NEAREST neither drops rows nor stretches them. `x`/`y` are the world pixel
  * the renderer draws the followed sprite at (`snapBubbleAnchor`).
  */
 export interface SpeechBubbleMetrics {
     zoom: number;
+    /** Device px per game px — the canvas's backing store (R22). */
+    renderScale: RenderScale;
     resolution: number;
     /** World-px text size after `worldTextRaster()` snapped it. */
     textWorldPx: number;
     /** Glyph-box height in the text texture: 16 × resolution. */
     rasterGlyphPx: number;
-    /** …and the canvas pixels it covers once the camera zooms it. */
+    /** …and the device pixels it covers once the camera zooms it. */
     canvasGlyphPx: number;
-    /** Canvas px per text texel — exactly 1, or the text is resampled. */
+    /** Device px per text texel, x — exactly 1, or the text is resampled. */
     screenScale: number;
+    /** …and y (the two render-scale axes are snapped separately). */
+    screenScaleY: number;
     /** The container's own scale: 1 once the pop-in has finished. */
     scale: number;
     /** Frame box in world px — whole numbers, and `boxW` even. */
@@ -206,6 +230,7 @@ export function snapBubbleAnchor(value: number, roundPixels: boolean): number {
 interface LiveCamera {
     zoom: number;
     roundPixels: boolean;
+    renderScale: RenderScale;
 }
 
 function liveCamera(scene: Phaser.Scene, fallbackZoom: number): LiveCamera {
@@ -216,6 +241,7 @@ function liveCamera(scene: Phaser.Scene, fallbackZoom: number): LiveCamera {
         // The game config's own default (`roundPixels: true`) when a scene
         // double has no camera at all.
         roundPixels: camera?.roundPixels ?? true,
+        renderScale: renderScaleOf(gameOf(scene)),
     };
 }
 
@@ -226,7 +252,8 @@ export function createSpeechBubble(
 ): SpeechBubble {
     const maxWidthPx = options.maxWidthPx ?? DEFAULT_MAX_WIDTH_PX;
     let zoom = options.zoom;
-    let raster: WorldTextRaster = worldTextRaster(zoom, options.textSizeWorldPx);
+    let renderScale = renderScaleOf(gameOf(scene));
+    let raster: WorldTextRaster = worldTextRaster(zoom, options.textSizeWorldPx, renderScale);
 
     // A loaded icon REPLACES the text; an unloaded one falls back to it, so
     // a portrait that never arrived is a named bubble, not an empty frame.
@@ -256,7 +283,7 @@ export function createSpeechBubble(
     /** Measure the content and draw the frame around it, all in whole world px. */
     const layout = (): void => {
         const contentW = icon ? options.icon!.sizeWorldPx : label!.width * raster.scale;
-        const contentH = icon ? options.icon!.sizeWorldPx : label!.height * raster.scale;
+        const contentH = icon ? options.icon!.sizeWorldPx : label!.height * raster.scaleY;
         boxW = evenCeil(contentW + PADDING_X * 2);
         boxH = Math.ceil(contentH + PADDING_Y * 2);
         const boxTop = -TAIL_HEIGHT - boxH;
@@ -288,14 +315,15 @@ export function createSpeechBubble(
     };
 
     /**
-     * The camera zoom moved under a live bubble — (5) in the header. Re-raster
-     * the text for the new zoom instead of letting the camera resample a
-     * texture made for the old one, then re-measure the frame around it (the
-     * snapped world-px size, and so the box, depend on the zoom).
+     * The camera zoom or the canvas's render scale moved under a live bubble —
+     * (5) and (6) in the header. Re-raster the text for the new density
+     * instead of letting it be resampled, then re-measure the frame around it
+     * (the snapped world-px size, and so the box, depend on both).
      */
-    const reraster = (next: number): void => {
-        zoom = next;
-        raster = worldTextRaster(zoom, options.textSizeWorldPx);
+    const reraster = (nextZoom: number, nextScale: RenderScale): void => {
+        zoom = nextZoom;
+        renderScale = nextScale;
+        raster = worldTextRaster(zoom, options.textSizeWorldPx, renderScale);
         if (label) {
             // Each of these re-renders the text canvas; the wrap width is in
             // 16px-grid px, so it scales with the raster.
@@ -303,7 +331,7 @@ export function createSpeechBubble(
                 label.setResolution(raster.resolution);
             }
             label.setWordWrapWidth(maxWidthPx / raster.scale);
-            label.setScale(raster.scale);
+            label.setScale(raster.scale, raster.scaleY);
         }
         layout();
     };
@@ -339,7 +367,13 @@ export function createSpeechBubble(
         setPosition(x: number, y: number): void {
             if (destroyed) return;
             const camera = liveCamera(scene, zoom);
-            if (camera.zoom !== zoom) reraster(camera.zoom);
+            if (
+                camera.zoom !== zoom ||
+                camera.renderScale.x !== renderScale.x ||
+                camera.renderScale.y !== renderScale.y
+            ) {
+                reraster(camera.zoom, camera.renderScale);
+            }
             // The pixel the renderer draws the followed sprite at — (4)
             position = {
                 x: snapBubbleAnchor(x, camera.roundPixels),
@@ -358,11 +392,13 @@ export function createSpeechBubble(
         metrics(): SpeechBubbleMetrics {
             return {
                 zoom,
+                renderScale,
                 resolution: raster.resolution,
                 textWorldPx: raster.sizeWorldPx,
                 rasterGlyphPx: RASTER_GRID_PX * raster.resolution,
-                canvasGlyphPx: raster.sizeWorldPx * zoom,
-                screenScale: textureScreenScale(raster, zoom),
+                canvasGlyphPx: raster.sizeWorldPx * zoom * renderScale.x,
+                screenScale: textureScreenScale(raster, zoom, renderScale),
+                screenScaleY: textureScreenScaleY(raster, zoom, renderScale),
                 scale: container.scale ?? 1,
                 boxW,
                 boxH,
