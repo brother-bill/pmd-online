@@ -399,7 +399,22 @@ async function sitAndStart(a, b) {
             timeout: 60_000,
         });
     }
+    for (const c of [host, guest]) await dayCardClosesAtService(c, 1);
     return [host, guest];
+}
+
+/**
+ * A party's day card is read during the countdown and closes itself when the
+ * doors open: nobody's key holds a party's countdown, so a card left up sat
+ * over the room, and over that chef's input, for the whole day.
+ */
+async function dayCardClosesAtService(c, day) {
+    await until(c.page, () => window.__pmdTestApi.restaurantState()?.phase !== 'countdown', {
+        label: `${c.tag} day ${day} doors open`,
+        timeout: 30_000,
+    });
+    await c.page.locator('app-restaurant-day-card').waitFor({ state: 'detached', timeout: 5_000 });
+    note(`${c.tag} day ${day} card closed with the countdown`);
 }
 
 /** The day's results are up on a client (`disableClose`, so Escape leaves it). */
@@ -467,6 +482,7 @@ async function planDay2(host, guest) {
             timeout: 30_000,
         });
     }
+    for (const c of [host, guest]) await dayCardClosesAtService(c, 2);
     return { guestRefused };
 }
 

@@ -3888,6 +3888,8 @@
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
                 "go": "¡A cocinar!",
+                "partyHint": "Las puertas se abren al terminar la cuenta atrás.",
+                "partyGo": "¡Entendido!",
                 "request": "Fuera de carta hoy: {{dish}}.",
                 "badge": "Regla de hoy: {{title}}",
                 "powerOut": "¡Apagón!",
