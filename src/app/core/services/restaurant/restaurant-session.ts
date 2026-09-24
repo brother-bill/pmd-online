@@ -84,6 +84,22 @@ const DIR_HISTORY = 64;
 const MAX_LEAD = 20;
 /** Reconciliation (§3.5): under a cell, smooth over this long; beyond, snap. */
 const SMOOTH_MS = 100;
+/** Round trips remembered for the sync chip's median. */
+const RTT_SAMPLES = 16;
+
+/**
+ * Does time still pass in this state — is the host framing it? Everything
+ * but a finished service: a one-day `ended` and a run's `over` are final,
+ * but a RUN's `ended` is only the day's results, and the host's `next`
+ * (doc 45 §16.6) has to reach every chef through a frame like any input.
+ * So frames keep flowing there (the machine holds the state still: no tick
+ * passes and no chef input lands), which is also what keeps a guest's gap
+ * and stall detection honest while everyone reads their results.
+ */
+export function framesFlow(state: KitchenState): boolean {
+    if (state.phase === 'over') return false;
+    return state.phase !== 'ended' || state.run !== undefined;
+}
 
 export interface KitchenSessionOptions {
     transport: KitchenTransport;
@@ -121,6 +137,14 @@ export interface KitchenSessionStats {
     lead: number;
     /** Solo only: the runner is paused. */
     paused: boolean;
+    /** A room of one (§12): the loopback, or a party nobody else is cooking in. */
+    solo: boolean;
+    /**
+     * Median wall-clock ms from submitting one of our intents to the frame
+     * that acked it (the sync chip's number), over the last few — null
+     * until one has come back.
+     */
+    rttMs: number | null;
 }
 
 export interface KitchenInterpolation {
@@ -198,6 +222,9 @@ export class KitchenSession {
     private readonly dirHistory: KitchenDir[] = new Array(DIR_HISTORY).fill(0);
     private readonly sentAtTick = new Map<number, number>();
     private leadSamples: number[] = [];
+    /** Own seq → wall clock it was submitted at, for `rttMs`. */
+    private readonly sentAtMs = new Map<number, number>();
+    private rttSamples: number[] = [];
     private predicted: { key: string; x: number; y: number } | null = null;
     private correction = { dx: 0, dy: 0, at: -Infinity };
 
@@ -231,6 +258,16 @@ export class KitchenSession {
         return this.hostId === this.selfId && this.state !== null;
     }
 
+    /** The seq of the last frame applied — one per frame, the same on every client. */
+    get appliedSeq(): number {
+        return this.frameSeq;
+    }
+
+    /** The host's peer id as this client knows it ('' while a late joiner waits). */
+    get hostPeer(): string {
+        return this.hostId;
+    }
+
     /** This client's chef index, -1 while spectating. */
     get me(): number {
         return this.state ? this.state.chefs.findIndex(chef => chef.peer === this.selfId) : -1;
@@ -239,6 +276,11 @@ export class KitchenSession {
     /** Own intents not yet acked (cheap; `stats()` hashes the state). */
     get pending(): number {
         return this.outbox.entries.length;
+    }
+
+    /** Own PRESSES not yet acked — everything but movement, which is superseded. */
+    get pendingPresses(): number {
+        return this.outbox.entries.filter(entry => entry.payload.kind !== 'mv').length;
     }
 
     /** The last applied authoritative state (null until a late joiner's snapshot lands). */
@@ -293,10 +335,10 @@ export class KitchenSession {
         if (this.isHost && this.runner) {
             this.sweepAbsent(now);
             const due = this.runner.due();
-            for (let i = 0; i < due && this.isHost && this.state?.phase !== 'ended'; i++) {
+            for (let i = 0; i < due && this.isHost && this.state && framesFlow(this.state); i++) {
                 this.closeTick();
             }
-        } else if (this.state && this.state.phase !== 'ended') {
+        } else if (this.state && framesFlow(this.state)) {
             if (this.awaitingSnap && now - this.lastSnapReqAt >= SNAP_RETRY_MS) {
                 this.requestSnapshot(true);
             } else if (!this.awaitingSnap && now - this.lastProgressAt >= STALL_MS) {
@@ -389,7 +431,12 @@ export class KitchenSession {
         if (intent.kind === 'mv') {
             this.sentAtTick.set(entry.seq, this.localTick);
             this.lastSentDir = intent.d;
+            // A press that is not the scene's own (a bot, the test API) is
+            // still where our chef is heading: predict from it.
+            this.myDir = intent.d;
         }
+        this.sentAtMs.set(entry.seq, now);
+        if (this.sentAtMs.size > SENT_LOG) this.sentAtMs.delete(this.sentAtMs.keys().next().value!);
         if (this.isHost) this.receiveIntent(me, entry.seq, intent);
         else if (this.hostId) {
             this.transport.send({ a: 'ckIntent', p: { run: this.run, from: me, seq: entry.seq, i: intent } }, this.hostId);
@@ -453,6 +500,8 @@ export class KitchenSession {
             syncTrouble: this.syncTrouble || this.awaitingSnap,
             lead: this.lead(),
             paused: this.soloPaused,
+            solo: this.isSolo(),
+            rttMs: this.rttMs(),
         };
     }
 
@@ -654,6 +703,20 @@ export class KitchenSession {
             if (this.leadSamples.length > 8) this.leadSamples.shift();
             this.sentAtTick.delete(q);
         }
+        if (this.sentAtMs.size === 0) return;
+        const now = this.clock();
+        for (const [q, at] of this.sentAtMs) {
+            if (q > seen) continue;
+            this.rttSamples.push(Math.max(0, now - at));
+            if (this.rttSamples.length > RTT_SAMPLES) this.rttSamples.shift();
+            this.sentAtMs.delete(q);
+        }
+    }
+
+    private rttMs(): number | null {
+        if (this.rttSamples.length === 0) return null;
+        const sorted = [...this.rttSamples].sort((a, b) => a - b);
+        return Math.round(sorted[Math.floor(sorted.length / 2)]);
     }
 
     /**
@@ -788,10 +851,13 @@ export class KitchenSession {
             }
         }
         if (moved) frame.w = w;
-        if (next.tick % R.hashEveryTicks === 0) frame.h = kitchenHash(next);
+        // Only a tick that PASSED is hashed or keyframed: a run's `ended`
+        // frames the same tick over and over while the results are read.
+        const advanced = next.tick !== state.tick;
+        if (advanced && next.tick % R.hashEveryTicks === 0) frame.h = kitchenHash(next);
         this.adopt(next, frame);
         this.transport.send({ a: 'ckFrame', p: frame });
-        if (next.tick % R.keyframeEveryTicks === 0) {
+        if (advanced && next.tick % R.keyframeEveryTicks === 0) {
             this.transport.send({ a: 'ckSnap', p: { run: this.run, frameSeq: this.frameSeq, state: next } });
         }
         this.afterInputs(inputs);

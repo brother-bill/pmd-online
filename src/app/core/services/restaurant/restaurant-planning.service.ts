@@ -33,7 +33,8 @@ export interface PlanningFeed {
  * The planning phase's seam (doc 45 §13.3, R11): the scene publishes the
  * state it just applied, the panel and the layout layer read it, and every
  * panel action goes back out as ONE host input through the sink the scene
- * attached — `KitchenLoopback.host` solo, the session's host queue in a party.
+ * attached — `RestaurantSessionService.host`, which queues it for the next
+ * frame on the host (solo, this client) and refuses it anywhere else.
  *
  * So there is exactly one author (the host) and nothing to arbitrate: a
  * guest's panel is the same derivation of the same frame, read-only, and
