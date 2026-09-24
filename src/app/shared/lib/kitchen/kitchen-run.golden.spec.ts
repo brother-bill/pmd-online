@@ -84,10 +84,23 @@ const GOLDEN = {
 
 interface Played {
     frames: TickInput[][];
-    /** The state after each frame. */
-    states: KitchenState[];
-    /** Index into `states` of day 3's planning phase, as it began. */
-    day3Planning: number;
+    /**
+     * `kitchenHash` of the state after frame `i`, at every hash point
+     * (`i % hashEveryTicks === 0`) — what both replays below compare against.
+     *
+     * Hashes, not states. The run is 14,601 frames and every tick is a fresh
+     * deep copy of the room, so keeping every state kept ~186 MB live for the
+     * whole file. The two-reducer replay's 14,601 allocating ticks then ran
+     * on top of that heap. Measured in full-suite runs, that test used about
+     * twice the CPU it needs (915–988ms vs 434–719ms). Its scavenges took up
+     * to 2s of wall time, and it timed out at 5s.
+     */
+    hashes: ReadonlyMap<number, number>;
+    /** The first state of day 2's countdown, and of day 3's — every planning input has landed by then. */
+    opened2: KitchenState;
+    opened3: KitchenState;
+    /** Day 3's planning phase, as it began, and its index into `frames`. */
+    day3Planning: { at: number; state: KitchenState };
     final: KitchenState;
 }
 
@@ -95,11 +108,15 @@ function play(): Played {
     let s = initKitchen(SETUP);
     const bot = new KitchenBot();
     const frames: TickInput[][] = [];
-    const states: KitchenState[] = [];
+    const hashes = new Map<number, number>();
+    let opened2: KitchenState | undefined;
+    let opened3: KitchenState | undefined;
     const step = (frame: TickInput[]) => {
-        frames.push(frame);
+        const at = frames.push(frame) - 1;
         s = stepKitchen(s, frame);
-        states.push(s);
+        if (at % R.hashEveryTicks === 0) hashes.set(at, kitchenHash(s));
+        if (s.phase === 'countdown' && s.run!.day === 2) opened2 ??= s;
+        if (s.phase === 'countdown' && s.run!.day === 3) opened3 ??= s;
     };
     const serve = () => {
         while (s.phase !== 'ended') step(bot.plan(s));
@@ -117,12 +134,12 @@ function play(): Played {
     step([{ h: { kind: 'open', roster: [CHEF] } }]);
 
     serve();
-    const day3Planning = states.length - 1;
+    const day3Planning = { at: frames.length - 1, state: s };
     // ── planning before day 3: a menu add ──
     step([{ h: { kind: 'menu', add: 'oran_stew' } }]);
     step([{ h: { kind: 'open', roster: [CHEF] } }]);
     serve();
-    return { frames, states, day3Planning, final: s };
+    return { frames, hashes, opened2: opened2!, opened3: opened3!, day3Planning, final: s };
 }
 
 function deepFreeze<T>(value: T): T {
@@ -141,11 +158,10 @@ describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)',
     const played = play();
 
     it('plays three days, with every planning input landing', () => {
-        const opened2 = played.states.find(st => st.run!.day === 2 && st.phase === 'countdown')!;
+        const { opened2, opened3 } = played;
         expect(opened2.appliances).toEqual(['plate_rack_plus']);
         expect(opened2.layout!.rows).toEqual(MOVED);
         expect(opened2.radio!.at).toBe(3);
-        const opened3 = played.states.find(st => st.run!.day === 3 && st.phase === 'countdown')!;
         expect(opened3.menu).toEqual(['apple_slices', 'sitrus_sizzle', 'oran_stew']);
         expect(played.final.run!.ledger.map(row => row.day)).toEqual([1, 2, 3]);
         expect(played.final.run!.ledger.map(row => row.mods)).toEqual([[], ['picky'], ['outage']]);
@@ -158,7 +174,7 @@ describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)',
     });
 
     it('resumes day 3 from its checkpoint into the very same state, and plays the same day', () => {
-        const live = played.states[played.day3Planning];
+        const live = played.day3Planning.state;
         expect(live.phase).toBe('planning');
         const cp = checkpointOf(live, META)!;
         expect(cp).toMatchObject({ v: 1, day: 3, blueprintId: 'diner', upgrades: ['plate_rack_plus'] });
@@ -171,10 +187,10 @@ describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)',
 
         // The rest of the run, frame for frame, on the resumed reducer.
         let checked = 0;
-        for (let i = played.day3Planning + 1; i < played.frames.length; i++) {
+        for (let i = played.day3Planning.at + 1; i < played.frames.length; i++) {
             resumed = stepKitchen(resumed, played.frames[i]);
             if (i % R.hashEveryTicks === 0) {
-                expect(kitchenHash(resumed), `frame ${i}`).toBe(kitchenHash(played.states[i]));
+                expect(kitchenHash(resumed), `frame ${i}`).toBe(played.hashes.get(i));
                 checked++;
             }
         }
@@ -183,14 +199,14 @@ describe('kitchen run golden — a scripted three-day solo run (doc 45 §16.9)',
     });
 
     it('two reducers fed the same frames agree at every hash point, planning included', () => {
-        // The first reducer is the one that played (`played.states`); the
+        // The first reducer is the one that played (`played.hashes`); the
         // second replays its frames from scratch — with the fields a step
         // SHARES with the tick before (`cloneState`: the schedule, the
         // layout) deep-frozen, so an in-place edit of either throws here.
         let b = deepFreezeShared(initKitchen(SETUP));
         played.frames.forEach((frame, i) => {
             b = deepFreezeShared(stepKitchen(b, frame));
-            if (i % R.hashEveryTicks === 0) expect(kitchenHash(b), `frame ${i}`).toBe(kitchenHash(played.states[i]));
+            if (i % R.hashEveryTicks === 0) expect(kitchenHash(b), `frame ${i}`).toBe(played.hashes.get(i));
         });
         expect(b).toEqual(played.final);
         expect(kitchenHash(b)).toBe(kitchenHash(played.final));
