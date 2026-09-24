@@ -60,6 +60,7 @@ const PIECE_STYLE: Partial<Record<CellKind, { fill: number; glyph: string }>> = 
     hatch: { fill: 0xc9a06a, glyph: 'H' },
     bell: { fill: 0xe8c547, glyph: '!' },
     mop: { fill: 0x6fa0b8, glyph: 'M' },
+    partition: { fill: 0x6b5a48, glyph: '#' },
 };
 
 export function createPlanningLayer(context: KitchenLayerContext, seam: PlanningSeam): KitchenLayer {

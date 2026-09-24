@@ -183,4 +183,28 @@ describe('layout editor (doc 45 §15.2)', () => {
         expect(verdict.ok).toBe(false);
         expect(verdict.errors.map(e => e.code)).toContain('sink');
     });
+
+    it('moves an inside wall, puts it away with Cancel and puts it back up from the palette (R21)', () => {
+        const split = getBlueprint('split')!;
+        const context: EditorContext = { blueprint: split, menu: split.defaultMenu, upgrades: [] };
+        const start = startDraft(split, layoutOf(split));
+        // The Split Kitchen authors its dividing wall as partitions: listed, none spare.
+        expect(paletteOf(start, context)).toEqual([{ kind: 'partition', count: 0 }]);
+        const picked = run(start, context, { kind: 'point', cell: at(3, 5), act: true });
+        expect(picked.echo?.key).toBe(EDITOR_ECHO_KEYS.picked);
+        expect(ch(picked.draft, 3, 5)).toBe('.');
+
+        const stowed = run(picked.draft, context, { kind: 'cancel' });
+        expect(stowed.echo?.key).toBe(EDITOR_ECHO_KEYS.stowed);
+        expect(stowed.draft.held).toBeNull();
+        expect(paletteOf(stowed.draft, context)).toEqual([{ kind: 'partition', count: 1 }]);
+        expect(draftVerdict(stowed.draft, context).ok).toBe(true);
+
+        const rebuilt = run(stowed.draft, context, { kind: 'take', piece: 'partition' }, { kind: 'point', cell: at(20, 7), act: true });
+        expect(rebuilt.echo?.key).toBe(EDITOR_ECHO_KEYS.placed);
+        expect(ch(rebuilt.draft, 20, 7)).toBe('=');
+        expect(draftVerdict(rebuilt.draft, context).ok).toBe(true);
+        // The outer ring still refuses.
+        expect(run(start, context, { kind: 'point', cell: at(0, 5), act: true }).echo?.key).toBe(EDITOR_ECHO_KEYS.fixed);
+    });
 });

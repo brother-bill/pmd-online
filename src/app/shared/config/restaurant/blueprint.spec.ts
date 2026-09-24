@@ -10,6 +10,7 @@ import {
     BLUEPRINT_MAX_H,
     BLUEPRINT_MAX_W,
     CELL_KINDS,
+    DEFAULT_BLUEPRINT_ID,
 } from './blueprints';
 
 /**
@@ -111,11 +112,55 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
 });
 
 describe('blueprint unlocks (doc 45 §4.2)', () => {
-    it('opens the Diner at tier 0, the Split Kitchen at café level 3 and the Terrace at 5', () => {
+    it('opens the Open Kitchen and the Diner at tier 0, the Split Kitchen at café level 3 and the Terrace at 5', () => {
         expect(Object.fromEntries(BLUEPRINTS.map(b => [b.id, b.unlockLevel]))).toEqual({
+            open: 0,
             diner: 0,
             split: 3,
             terrace: 5,
         });
+    });
+});
+
+/**
+ * The room a player walks into (R21, playtest 2026-09-24: "the restaurant
+ * being split by a horizontal wall across the whole building seems weird").
+ * The default reads as ONE room: no inside walls, the kitchen along the back,
+ * a pass that stops well short of either side wall, and the door in the
+ * street wall.
+ */
+describe('the default room (R21)', () => {
+    const open = BLUEPRINTS.find(b => b.id === DEFAULT_BLUEPRINT_ID)!;
+    const kinds = blueprintKinds(open);
+    const [w, h] = open.size;
+
+    it('is the Open Kitchen, first in the lobby and unlocked from the start', () => {
+        expect(DEFAULT_BLUEPRINT_ID).toBe('open');
+        expect(BLUEPRINTS[0]).toBe(open);
+        expect(open.unlockLevel).toBe(0);
+    });
+
+    it('has no wall inside its ring, and its door in the street (bottom) wall', () => {
+        kinds.forEach((kind, c) => {
+            const x = c % w;
+            const y = Math.floor(c / w);
+            const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+            if (!edge) expect(['wall', 'partition'], `${x},${y}`).not.toContain(kind);
+        });
+        expect(Math.floor(kinds.indexOf('door') / w)).toBe(h - 1);
+    });
+
+    it('never runs a solid line across the room: the pass leaves the floor open at both ends', () => {
+        const interior = w - 2;
+        for (let y = 2; y < h - 1; y++) {
+            let run = 0;
+            let longest = 0;
+            for (let x = 1; x < w - 1; x++) {
+                const kind = kinds[y * w + x];
+                run = kind === 'floor' || kind === 'path' || kind === 'seat' ? 0 : run + 1;
+                longest = Math.max(longest, run);
+            }
+            expect(longest, `row ${y}`).toBeLessThanOrEqual(interior / 2);
+        }
     });
 });

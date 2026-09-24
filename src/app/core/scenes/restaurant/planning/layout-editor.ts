@@ -20,9 +20,11 @@ import { owned, validateLayout } from '../../../../shared/lib/kitchen/kitchen-la
  *   so swapping a sink and its rack is two presses rather than a juggle.
  * - **Rotate** (R / X) turns a held table: seats beside it, or above and below.
  * - **Cancel** (B / Esc) puts a held piece back where it was, or back in the
- *   palette if that is where it came from.
+ *   palette if that is where it came from. A held inside wall (`partition`,
+ *   R21) always goes to the palette: that is how a wall comes DOWN, and
+ *   *take* puts it back up anywhere the rules allow.
  *
- * Fixed cells — walls, the door, the customers' path and queue, the passes,
+ * Fixed cells — the outer walls, the door, the customers' path and queue, the passes,
  * the chef spawns — refuse a piece outright, because no move could ever make
  * one valid. Everything else is ALLOWED mid-edit even when it breaks a rule
  * (a swap passes through an invalid room); `verdict()` is `validateLayout`
@@ -33,18 +35,26 @@ import { owned, validateLayout } from '../../../../shared/lib/kitchen/kitchen-la
 /** Kinds a piece may never be put on, and never be picked up from. */
 const FIXED: ReadonlySet<CellKind> = new Set<CellKind>(['wall', 'door', 'path', 'pass']);
 
-/** Kinds that wait in the palette when owned but not placed (§15.1). */
-export type PaletteKind = 'table' | 'counter' | 'hatch' | 'bell' | 'mop';
+/**
+ * Kinds that wait in the palette when owned but not placed (§15.1) — and
+ * the inside walls a layout took down (R21).
+ */
+export type PaletteKind = 'table' | 'counter' | 'hatch' | 'bell' | 'mop' | 'partition';
 
-export const PALETTE_KINDS: readonly PaletteKind[] = ['table', 'counter', 'hatch', 'bell', 'mop'];
+export const PALETTE_KINDS: readonly PaletteKind[] = ['table', 'counter', 'hatch', 'bell', 'mop', 'partition'];
 
-/** The upgrade that adds each palette kind, and whether the blueprint's own count is the floor. */
-const PALETTE_UPGRADE: Readonly<Record<PaletteKind, { upgrade: string; authored: boolean }>> = {
+/**
+ * The upgrade that adds each palette kind, and whether the blueprint's own
+ * count is the floor. A partition has no upgrade: the blueprint's own walls
+ * are all there is, listed whenever the blueprint authors one.
+ */
+const PALETTE_UPGRADE: Readonly<Record<PaletteKind, { upgrade?: string; authored: boolean }>> = {
     table: { upgrade: 'extra_table', authored: true },
     counter: { upgrade: 'extra_counter', authored: true },
     hatch: { upgrade: 'serving_hatch', authored: false },
     bell: { upgrade: 'call_bell', authored: false },
     mop: { upgrade: 'mop', authored: false },
+    partition: { authored: true },
 };
 
 /** A table's seats: 0 = left and right of it, 1 = above and below. */
@@ -142,6 +152,7 @@ export const PIECE_NAME_KEYS: Readonly<Record<CellKind, string>> = {
     hatch: 'story.restaurant.planning.piece.hatch',
     bell: 'story.restaurant.planning.piece.bell',
     mop: 'story.restaurant.planning.piece.mop',
+    partition: 'story.restaurant.planning.piece.partition',
 };
 
 /** A fresh draft of `layout`, the cursor on the first chef spawn. */
@@ -218,9 +229,9 @@ export function paletteOf(draft: LayoutDraft, ctx: EditorContext): PaletteEntry[
     const out: PaletteEntry[] = [];
     for (const kind of PALETTE_KINDS) {
         const rule = PALETTE_UPGRADE[kind];
-        const extra = owned(ctx.upgrades, rule.upgrade);
+        const extra = rule.upgrade ? owned(ctx.upgrades, rule.upgrade) : 0;
         const floor = rule.authored ? base.filter(k => k === kind).length : 0;
-        if (extra === 0) continue;
+        if (floor + extra === 0 || (rule.upgrade && extra === 0)) continue;
         const placed = kinds.filter(k => k === kind).length + (draft.held?.kind === kind ? 1 : 0);
         out.push({ kind, count: Math.max(0, floor + extra - placed) });
     }
@@ -364,7 +375,7 @@ function cancel(draft: LayoutDraft, ctx: EditorContext): EditorResult {
     const held = draft.held;
     if (!held) return refuse(draft, EDITOR_ECHO_KEYS.nothingHeld);
     const name = { piece: PIECE_NAME_KEYS[held.kind] };
-    if (held.from < 0) {
+    if (held.from < 0 || held.kind === 'partition') {
         return { draft: { ...draft, held: null }, echo: { key: EDITOR_ECHO_KEYS.stowed, params: name, refused: false } };
     }
     const { blueprint } = ctx;
