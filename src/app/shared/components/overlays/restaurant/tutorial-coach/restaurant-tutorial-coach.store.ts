@@ -14,7 +14,7 @@ export interface TutorialCoachCard {
  * The seam between the tutorial shift's coach (`core/scenes/restaurant/
  * tutorial/`, which reads the machine) and its DOM card (R20). The scene's
  * layer shows a step and says what dismissing it means; the card calls
- * `dismiss()` on a tap, the layer on A / Enter — one path either way.
+ * `dismiss()` on a tap, the layer on A / E — one path either way.
  */
 @Injectable({ providedIn: 'root' })
 export class RestaurantTutorialCoachStore {

@@ -11,7 +11,7 @@ import { tutorialSetup } from './tutorial-shift';
  * Spinda's coach (R20). The playtest: "the instructions card on the tutorial
  * day did not go away" — it was a HUD banner drawn for the whole shift. Now
  * the card is one step read off the machine, closed by the state moving on
- * or by A / Enter / a tap, and never shown twice; and the shift walks the
+ * or by A / E / a tap, and never shown twice; and the shift walks the
  * pan once (`pan` → `frying` → `panDone`).
  *
  * On the Diner: board (13,1), pan (8,1), crates along row 1, rack by the sink.
@@ -136,7 +136,7 @@ describe('the card goes away (the R20 bug)', () => {
         expect(coach.update(s, grid, 0)).toBeNull();
     });
 
-    it('A / Enter / a tap dismiss it: the card is gone while the step still stands', () => {
+    it('A / E / a tap dismiss it: the card is gone while the step still stands', () => {
         const s = shift();
         const grid = gridOf(s);
         const coach = new TutorialCoach();
