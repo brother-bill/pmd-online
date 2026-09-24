@@ -2342,6 +2342,12 @@
                         "day": "Día",
                         "night": "Noche",
                         "hint": "Reloj sigue la hora de este dispositivo. Día y Noche fijan el cielo. Solo cambia la vista, nunca lo que pica."
+                    },
+                    "recentre": "Centrar",
+                    "controls": {
+                        "keyboard": "Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",
+                        "gamepad": "Cámara: cualquier stick la gira (el izquierdo tira de la caña mientras un pez lucha), LT y RT hacen zoom, R3 la devuelve a su sitio.",
+                        "touch": "Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio. Mientras un pez lucha, tira con el panel de abajo a la izquierda."
                     }
                 }
             }
