@@ -1,0 +1,160 @@
+import { TestBed } from '@angular/core/testing';
+import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { DatabaseService } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { SyncService } from './sync.service';
+import { readLastSynced } from './last-synced';
+import { saveContentHash } from './save-content';
+
+/**
+ * The register sync half of "never in both games" (brobot migration plan §4,
+ * doc 46 §6): a PUT whose answer lists `awayInBrobot` drops those roster
+ * entries locally — otherwise the next push would carry them straight back —
+ * and says so ONCE for the batch. What the rule removes is
+ * `save.away-in-brobot.spec.ts`; this is that the push calls it, and what it
+ * does with the answer.
+ */
+
+const roster = (id: string, species: string): PmdSaveBlob['roster'][number] => ({
+    id,
+    species,
+    dexNo: 25,
+    level: 40,
+    xp: 0,
+    moves: [],
+    heldItem: null,
+    partySlot: -1,
+    isBossRecruit: false,
+    origin: 'brobot',
+    recruitedAt: '2026-09-01T00:00:00.000Z',
+});
+
+function localBlob(): PmdSaveBlob {
+    return {
+        profile: {
+            id: 'profile',
+            teamName: 'Team Local',
+            money: 120,
+            rankPoints: 10,
+            storyFlags: {},
+            updatedAt: '2026-09-19T10:00:00.000Z',
+        },
+        roster: [roster('keep', 'Eevee'), roster('gone-1', 'Gible'), roster('gone-2', 'Riolu')],
+        bag: [],
+        storage: [],
+        progress: {
+            id: 'main',
+            highestUnlockedIndex: 1,
+            clearedIds: [],
+            updatedAt: '2026-09-19T10:00:00.000Z',
+        },
+        missions: [],
+        savedAt: '2026-09-19T10:00:00.000Z',
+        schemaVersion: SAVE_SCHEMA_VERSION,
+    } as PmdSaveBlob;
+}
+
+describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
+    let state: PmdSaveBlob;
+    let putAnswer: Record<string, unknown>;
+    const dropAwayInBrobot = vi.fn(async (ids: readonly string[]) => {
+        const dropped = state.roster.filter(entry => ids.includes(entry.id));
+        state = { ...state, roster: state.roster.filter(entry => !ids.includes(entry.id)) };
+        return dropped;
+    });
+
+    function makeService(): SyncService {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => state.profile,
+                        getRoster: async () => state.roster,
+                        getBag: async () => state.bag,
+                        getStorage: async () => state.storage ?? [],
+                        getMissions: async () => state.missions ?? [],
+                        getSyncExtra: async () => undefined,
+                        dropAwayInBrobot,
+                    },
+                },
+                { provide: DatabaseService, useValue: { getProgress: async () => state.progress } },
+                {
+                    provide: PmdAuthService,
+                    useValue: {
+                        // Signed out at construction, so no boot reconciliation
+                        // runs; the token is what the push itself asks for.
+                        isSignedIn: () => false,
+                        user: () => ({ id: 1, email: 'p@x.io' }),
+                        sessionReady: Promise.resolve(),
+                        getValidAccessToken: async () => 'access-token',
+                    },
+                },
+            ],
+        });
+        return TestBed.inject(SyncService);
+    }
+
+    beforeEach(() => {
+        state = localBlob();
+        dropAwayInBrobot.mockClear();
+        putAnswer = { savedAt: '2026-09-24T12:00:00.000Z' };
+        vi.spyOn(globalThis, 'fetch').mockImplementation((async () =>
+            new Response(JSON.stringify(putAnswer), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            })) as typeof fetch);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('drops the entries the server reports, and says so once for the batch', async () => {
+        putAnswer = { ...putAnswer, awayInBrobot: ['gone-1', 'gone-2'] };
+        const sync = makeService();
+
+        expect(await sync.pushSnapshot()).toBe(true);
+
+        expect(dropAwayInBrobot).toHaveBeenCalledTimes(1);
+        expect(dropAwayInBrobot).toHaveBeenCalledWith(['gone-1', 'gone-2']);
+        expect(state.roster.map(r => r.id)).toEqual(['keep']);
+        expect(TestBed.inject(TransferNoticeService).notice()).toEqual({
+            key: 'transfer.sync.droppedMany',
+            params: { count: 2 },
+        });
+    });
+
+    it('names the Pokémon when there is only one', async () => {
+        putAnswer = { ...putAnswer, awayInBrobot: ['gone-1'] };
+        const sync = makeService();
+        await sync.pushSnapshot();
+        expect(TestBed.inject(TransferNoticeService).notice()).toEqual({
+            key: 'transfer.sync.droppedOne',
+            params: { species: 'Gible' },
+        });
+    });
+
+    it('stamps the save as the server stored it — without the dropped entries', async () => {
+        putAnswer = { ...putAnswer, awayInBrobot: ['gone-1', 'gone-2'] };
+        const sync = makeService();
+        await sync.pushSnapshot();
+
+        const stamp = readLastSynced();
+        expect(stamp?.savedAt).toBe('2026-09-24T12:00:00.000Z');
+        // The local save now matches the stamp, so the next boot has nothing
+        // to push and nothing to ask.
+        expect(stamp?.contentHash).toBe(saveContentHash(await sync.buildSaveBlob()));
+    });
+
+    it('does nothing, and says nothing, when the answer reports none', async () => {
+        const sync = makeService();
+        await sync.pushSnapshot();
+        expect(dropAwayInBrobot).not.toHaveBeenCalled();
+        expect(state.roster).toHaveLength(3);
+        expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();
+    });
+});

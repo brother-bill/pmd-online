@@ -776,6 +776,15 @@ export class SaveService {
             vaultId?: string;
             gender?: 'M' | 'F';
             iq?: number;
+            /** Total XP to start from; omitted is 0 (the floor of level 1). */
+            xp?: number;
+            /**
+             * The register's own seal date, for a Pokémon the SERVER minted
+             * before it reached this save — a brobot arrival (brobot migration
+             * plan §4), whose `id` is already the register uuid. Present means
+             * `registered: true`; nothing else may set the seal here (doc 28).
+             */
+            registeredAt?: string;
             /**
              * The run this one was WON in — dungeon, floor and the party's
              * shared run seed. Only the prize origins (`boss`, `raid`) carry
@@ -801,7 +810,7 @@ export class SaveService {
             species,
             dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
             level,
-            xp: 0,
+            xp: opts.xp ?? 0,
             moves: opts.moves ?? [],
             heldItem: null,
             partySlot: slot,
@@ -811,6 +820,7 @@ export class SaveService {
             ...(opts.iq ? { iq: opts.iq } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
+            ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
@@ -873,6 +883,38 @@ export class SaveService {
             outcome.freed.push(entry);
         }
         return outcome;
+    }
+
+    /**
+     * Drop the roster entries whose register row brobot now holds (brobot
+     * migration plan §4): the Pokémon was sent back to the Twitch bot —
+     * possibly from another device — and a Pokémon may exist in one game at
+     * a time. `SyncService` calls this with a PUT's `awayInBrobot`; the
+     * server has already left them out of the blob it stored, and a local
+     * copy that survived would ride the next push straight back in.
+     *
+     * Not a release: nothing is queued for the register, whose row is still
+     * `active` and comes back on the next Bring. Party members go too — they
+     * are not here to fight — and a vacated leader slot is filled from the
+     * hero (or, failing that, whoever is left in the party), so a save is
+     * never left without a leader. The cast anchors are refused exactly as
+     * `removeFromRoster` refuses them: a hero cannot have come from brobot,
+     * so an id naming one is a server bug, not an instruction.
+     *
+     * Returns the entries actually removed, so the caller says so once.
+     */
+    async dropAwayInBrobot(ids: readonly string[]): Promise<PmdRosterEntry[]> {
+        if (ids.length === 0) return [];
+        const outcome = await this.removeFromRoster(ids);
+        if (outcome.freed.some(entry => entry.partySlot === 0)) {
+            const roster = await this.getRoster();
+            const { heroRosterId } = await this.getProfile();
+            const next =
+                roster.find(r => r.id === heroRosterId) ??
+                roster.filter(r => r.partySlot > 0).sort((a, b) => a.partySlot - b.partySlot)[0];
+            if (next) await this.updateRosterEntry(next.id, { partySlot: 0 });
+        }
+        return outcome.freed;
     }
 
     /**
