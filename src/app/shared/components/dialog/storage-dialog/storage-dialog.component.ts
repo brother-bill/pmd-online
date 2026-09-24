@@ -23,6 +23,7 @@ import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
+import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
@@ -39,8 +40,11 @@ import { slotsForQty } from '../../../lib/items/item-stacking';
  */
 type StorageKind = 'all' | 'dungeon' | 'held' | 'base';
 
-/** The two lists the dialog moves items between — one tab each. */
-type StorageSide = 'bag' | 'vault';
+/**
+ * The dialog's tabs: the two lists it moves items between, and the
+ * travelling Pokémon (doc 46 §3), which are not items and get their own pane.
+ */
+type StorageSide = 'bag' | 'vault' | 'travel';
 
 const HELD_CATEGORIES = new Set<ItemCategory>([
     ItemCategory.Held,
@@ -77,6 +81,13 @@ interface StorageCell {
  * this used to duplicate the roster list (removed 2026-07-21). The Pokémon
  * half of "storage" is the register's own grid (doc 29 §6b) and the
  * residents dialog's (§6c); what is stored HERE is items.
+ *
+ * The one exception is the third tab, **Travelling Pokémon** (doc 46): the
+ * player's Pokémon from brobot, the Twitch bot, and whether each is here or
+ * there. It is not roster management — a Pokémon that is here is managed at
+ * the team desk like any other — it is the counter where they check in and
+ * out, which the brobot plan put at Kangaskhan's. It is its own component
+ * (`TravellingPokemonPaneComponent`), rendered in place of the item grid.
  *
  * Bag and storage take turns filling the body through Angular Aria tabs.
  * Only the active panel instantiates its grid and pager. The locked bin
@@ -123,6 +134,7 @@ interface StorageCell {
         PmdIconGridDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
+        TravellingPokemonPaneComponent,
     ],
     template: `
         <app-pmd-dialog-frame label="Kangaskhan Storage" size="full" scroll="none">
@@ -149,7 +161,9 @@ interface StorageCell {
                  stock follow different rules from dungeon consumables, so
                  the filter is a KIND filter, not a category picker. A native
                  <select>: DialogService declines the arrows to it by tag, so
-                 it keeps its own keyboard behaviour on every platform. -->
+                 it keeps its own keyboard behaviour on every platform. It
+                 filters items, so the Pokémon tab does not show it. -->
+            @if (side() !== 'travel') {
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
@@ -161,6 +175,7 @@ interface StorageCell {
                     }
                 </select>
             </label>
+            }
             </div>
 
             <!-- One panel at a time, and REBUILT per side: the loop plus the
@@ -177,6 +192,9 @@ interface StorageCell {
                 role="tabpanel"
                 [id]="strip.panelId(tab)"
                 [attr.aria-labelledby]="strip.tabId(tab)">
+                @if (tab === 'travel') {
+                <app-travelling-pokemon-pane />
+                } @else {
                 @if (tab === 'vault') {
                 <h3 class="section">
                     {{ t('story.storage.vault') }} <span class="usage">{{ used() }}/{{ cap() }}</span>
@@ -304,6 +322,7 @@ interface StorageCell {
                     </div>
                 </div>
                 }
+                }
             </div>
             } }
 
@@ -312,7 +331,7 @@ interface StorageCell {
                      chrome is a pixel of grid, and at the desktop pane zoom
                      of 3 the dialog only has ~331 of them to spend. -->
                 <div class="foot-row">
-                    @if (!nearDetail()) {
+                    @if (!nearDetail() && side() !== 'travel') {
                     <div class="info" role="note">{{ infoText() }}</div>
                     }
                     <button type="button" class="pmd-button close" (click)="dialogRef.close()">
@@ -725,7 +744,7 @@ export class StorageDialogComponent {
      */
     protected readonly nearDetail = this.pointerMedia.portraitDetail;
 
-    protected readonly sides = ['bag', 'vault'] as const;
+    protected readonly sides = ['bag', 'vault', 'travel'] as const;
     protected readonly side = signal<StorageSide>('bag');
 
     /**
@@ -776,6 +795,7 @@ export class StorageDialogComponent {
     protected readonly tabs: readonly PmdTab<StorageSide>[] = [
         { key: 'bag', label: this.t('story.storage.bag') },
         { key: 'vault', label: this.t('story.storage.vault') },
+        { key: 'travel', label: this.t('transfer.pane.tab') },
     ];
 
     protected selectSide(value: StorageSide): void {
@@ -843,6 +863,7 @@ export class StorageDialogComponent {
 
     /** What the active tab's grid renders, after the kind filter. */
     protected readonly cells = computed<StorageCell[]>(() => {
+        if (this.side() === 'travel') return [];
         const all =
             this.side() === 'bag'
                 ? this.bag().map(row => ({ ...row, locked: false }))

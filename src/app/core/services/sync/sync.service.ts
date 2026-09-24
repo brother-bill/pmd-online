@@ -1,11 +1,16 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { SAVE_SCHEMA_VERSION, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
+import {
+    SAVE_SCHEMA_VERSION,
+    PmdSaveBlobSchema,
+    SaveResponseSchema,
+} from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { decideSyncAction } from './sync-decision';
 import type { SyncAction } from './sync-decision';
 import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
@@ -61,6 +66,7 @@ export class SyncService {
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
     private readonly unlocks = inject(UnlockLedgerService);
+    private readonly notices = inject(TransferNoticeService);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -272,12 +278,20 @@ export class SyncService {
             }
             if (res.ok) {
                 this.lastPushAt = Date.now();
+                // Read ONCE: a Response body is a stream, and both the echo
+                // and the brobot report below live in it.
+                const body = await responseBody(res);
+                // Pokémon the server left out of what it stored, because
+                // brobot holds them now (brobot migration plan §4). Dropped
+                // BEFORE the stamp, and the stamp describes the blob without
+                // them — that is what the server now holds.
+                const stored = await this.dropAwayInBrobot(blob, body);
                 // The server now holds THIS blob, so this device has nothing
                 // to be asked about next boot. Recorded from the server's own
                 // echo when it sends one, because the stamp has to match what
                 // a later GET will report — and from the blob we sent
                 // otherwise, which is what api-time stores verbatim.
-                this.rememberSynced((await echoedSavedAt(res)) ?? blob.savedAt, blob);
+                this.rememberSynced(echoedSavedAt(body) ?? blob.savedAt, stored);
                 // The unlock audit ledger rides the checkpoint (owner
                 // 2026-09-21). Here rather than on its own timer because a
                 // successful PUT is proof of the two things a flush needs — a
@@ -292,6 +306,35 @@ export class SyncService {
         } catch {
             return false;
         }
+    }
+
+    /**
+     * Never let a Pokémon exist in both games (brobot migration plan §4). A
+     * PUT answers with `awayInBrobot` when the save it was sent still listed
+     * a Pokémon whose register row brobot now holds — sent back from another
+     * device, or from this one before a restore brought the old roster back.
+     * The server has already stored the blob without them; this removes the
+     * local copies, or the next push would carry them again, and says so
+     * ONCE for the whole batch.
+     *
+     * Returns the blob as the server stored it, for the sync stamp.
+     */
+    private async dropAwayInBrobot(sent: PmdSaveBlob, body: unknown): Promise<PmdSaveBlob> {
+        const parsed = SaveResponseSchema.pick({ awayInBrobot: true }).safeParse(body);
+        const ids = parsed.success ? (parsed.data.awayInBrobot ?? []) : [];
+        if (ids.length === 0) return sent;
+        try {
+            const dropped = await this.save.dropAwayInBrobot(ids);
+            if (dropped.length === 1) {
+                this.notices.show('transfer.sync.droppedOne', { species: dropped[0].species });
+            } else if (dropped.length > 1) {
+                this.notices.show('transfer.sync.droppedMany', { count: dropped.length });
+            }
+        } catch (error) {
+            console.error('[Sync] dropping Pokémon now in brobot failed', error);
+        }
+        const away = new Set(ids);
+        return { ...sent, roster: sent.roster.filter(entry => !away.has(entry.id)) };
     }
 
     /**
@@ -551,17 +594,22 @@ export class SyncService {
     }
 }
 
+/** An accepted PUT's JSON body, or null for anything that is not JSON. */
+async function responseBody(res: Response): Promise<unknown> {
+    try {
+        return await res.json();
+    } catch {
+        return null;
+    }
+}
+
 /**
  * The `savedAt` api-time reports back for an accepted PUT, when it reports
  * one. Null for every other answer — an older build, a proxy's HTML, a body
  * already consumed — and the caller then trusts the stamp it sent, which is
  * the value the server stores.
  */
-async function echoedSavedAt(res: Response): Promise<string | null> {
-    try {
-        const body = (await res.json()) as { savedAt?: unknown };
-        return typeof body?.savedAt === 'string' ? body.savedAt : null;
-    } catch {
-        return null;
-    }
+function echoedSavedAt(body: unknown): string | null {
+    const savedAt = (body as { savedAt?: unknown } | null)?.savedAt;
+    return typeof savedAt === 'string' ? savedAt : null;
 }
