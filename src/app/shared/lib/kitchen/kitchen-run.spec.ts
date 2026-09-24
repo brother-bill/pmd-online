@@ -133,6 +133,40 @@ describe('a run — phases and the day\'s settle (§13.1, §16.6)', () => {
         expect([1, 2, 3, 4].map(lostLimit)).toEqual([4, 5, 6, 7]);
     });
 
+    describe('a lost day ends when it is lost, not when the clock runs out (R19)', () => {
+        /** A day in service with nobody walking in, `lost` customers down. */
+        function losing(lost: number, setup: KitchenSetup = SETUP): KitchenState {
+            const s = structuredClone(initKitchen(setup));
+            s.schedule = [];
+            s.score.lost = lost;
+            return s;
+        }
+
+        it('closes on the tick the limit is reached, settled as lost, and the clock stops there', () => {
+            const under = stepKitchen(losing(lostLimit(1) - 1), []);
+            expect(under.phase).toBe('service');
+
+            const s = losing(lostLimit(1));
+            const ended = stepKitchen(s, []);
+            expect(ended.phase).toBe('ended');
+            expect(ended.tick).toBe(s.tick + 1);
+            expect(ended.tick).toBeLessThan(ended.clock.end);
+            expect(ended.run!.status).toBe('lost');
+            expect(ended.run!.ledger.at(-1)).toMatchObject({ day: 1, lost: 4, limit: 4 });
+            // Frozen: no tick passes on the results, so the day's timer is stopped.
+            expect(stepKitchen(ended, [])).toBe(ended);
+            expect(stepKitchen(ended, [host({ kind: 'next' })]).phase).toBe('over');
+        });
+
+        it('plays on under relaxed patience, and in a one-day service, which have no limit to reach', () => {
+            const relaxed = R.assist.patience.indexOf(0);
+            expect(stepKitchen(losing(9, { ...SETUP, assists: { patience: relaxed, speed: 0, burn: 0 } }), []).phase)
+                .toBe('service');
+            const { run: _run, ...oneDay } = SETUP;
+            expect(stepKitchen(losing(9, oneDay), []).phase).toBe('service');
+        });
+    });
+
     it('`next` goes to planning — the clock at 0, the room set, the chefs at their spawns — or to `over`', () => {
         const ended = endDay(initKitchen(SETUP), 1);
         expect(stepKitchen(ended, [])).toBe(ended);
