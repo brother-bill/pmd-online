@@ -227,10 +227,10 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                             <button
                                 type="button"
                                 class="pmd-button small"
-                                [attr.aria-label]="t(row.label) + ': ' + t(row.values[shown()!.assists[row.key]] ?? row.values[0])"
+                                [attr.aria-label]="t(row.label) + ': ' + t(assistValue(row))"
                                 [attr.aria-disabled]="!editable() || null"
                                 (click)="stepAssist(row.key, row.values.length)">
-                                {{ t(row.values[shown()!.assists[row.key]] ?? row.values[0]) }}
+                                {{ t(assistValue(row)) }}
                             </button>
                         </div>
                     }
@@ -631,6 +631,12 @@ export class RestaurantLobbyDialogComponent {
             const at = Math.max(0, palettes.indexOf(draft.palette));
             return { ...draft, palette: palettes[(at + step + palettes.length) % palettes.length] };
         });
+    }
+
+    /** The row's current level key; a level the table does not know reads as the first. */
+    protected assistValue(row: (typeof ASSIST_ROWS)[number]): string {
+        const level = this.shown()?.assists[row.key] ?? 0;
+        return level >= 0 && level < row.values.length ? row.values[level] : row.values[0];
     }
 
     protected stepAssist(key: AssistKey, count: number): void {
