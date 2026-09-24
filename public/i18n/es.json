@@ -3421,8 +3421,6 @@
                 "delete": "Eliminar",
                 "deleteConfirm": "¿Eliminar este comentario? Sus respuestas se quedan.",
                 "deleteYes": "Sí, eliminarlo",
-                "deletedBody": "[eliminado]",
-                "deletedArticle": "Comentario eliminado",
                 "compose": {
                     "label": "Añadir un comentario",
                     "placeholder": "Un consejo, una corrección o una pregunta.",
