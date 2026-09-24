@@ -48,8 +48,12 @@ export const REACTION_MODELS: readonly ReactionModel[] = [
     { name: 'slow', latencyMs: 400, latencyJitterMs: 80, timingJitterMs: 90 },
 ];
 
-/** Simulation step: every reaction is scheduled on this grid (ms). */
-const STEP_MS = 5;
+/**
+ * How often the player SEES the reel: one display frame. What they do is not
+ * on this grid — every press, release and pull lands at its own millisecond
+ * — but what they react to is noticed on the next frame, as on a screen.
+ */
+const FRAME_MS = 1000 / 60;
 /** The fastest a human re-acts, whatever the jitter draws. */
 const MIN_REACTION_MS = 120;
 /** A cast that has not ended by now is a bug in the machine, not a slow fish. */
@@ -109,10 +113,16 @@ interface Pending<A> {
     action: A;
 }
 
-function due<A>(queue: Pending<A>[], nowMs: number): A[] {
-    const ready: A[] = [];
-    while (queue.length > 0 && queue[0].atMs <= nowMs) ready.push(queue.shift()!.action);
+/** The actions due by `nowMs`, in time order, each with its own time. */
+function due<A>(queue: Pending<A>[], nowMs: number): Pending<A>[] {
+    const ready: Pending<A>[] = [];
+    while (queue.length > 0 && queue[0].atMs <= nowMs) ready.push(queue.shift()!);
     return ready;
+}
+
+function schedule<A>(queue: Pending<A>[], atMs: number, action: A): void {
+    queue.push({ atMs, action });
+    queue.sort((a, b) => a.atMs - b.atMs);
 }
 
 /** Play one 2D cast (doc 27 §4.1): strike, then hold, letting go through every pull. */
@@ -124,13 +134,13 @@ export function simulate2dCast(machineSeed: number, player: Player, settings = D
         let phase = m.tick(0);
         let pulling = false;
         let struck = false;
-        for (let t = STEP_MS; t <= CAST_CEILING_MS; t += STEP_MS) {
-            for (const action of due(queue, t)) phase = action === 'press' ? m.press(t) : m.release(t);
+        for (let t = FRAME_MS; t <= CAST_CEILING_MS; t += FRAME_MS) {
+            for (const { atMs, action } of due(queue, t)) phase = action === 'press' ? m.press(atMs) : m.release(atMs);
             phase = m.tick(t);
             if (phase === 'landed' || phase === 'escaped' || phase === 'missed') return phase;
             if (phase === 'bite' && !struck) {
                 struck = true;
-                queue.push({ atMs: t + player.reaction(), action: 'press' });
+                schedule(queue, t + player.reaction(), 'press' as const);
             }
             if (phase === 'reel') {
                 // The strike's press is still down: the reel starts held. A
@@ -139,8 +149,7 @@ export function simulate2dCast(machineSeed: number, player: Player, settings = D
                 const now = m.snapshot().pulling;
                 if (now !== pulling) {
                     pulling = now;
-                    queue.push({ atMs: t + player.reaction(), action: now ? 'release' : 'press' });
-                    queue.sort((a, b) => a.atMs - b.atMs);
+                    schedule(queue, t + player.reaction(), now ? 'release' : 'press');
                 }
             }
         }
@@ -175,9 +184,9 @@ export function simulate3dCast(
         let struck = false;
         let seenSwim: SwimDir3d | null = null;
         let aimedSweep = -1;
-        for (let t = STEP_MS; t <= CAST_CEILING_MS; t += STEP_MS) {
-            for (const action of due(queue, t)) {
-                phase = action.kind === 'press' ? m.press(t) : m.setPull(COUNTER_PULL_3D[action.swim], t);
+        for (let t = FRAME_MS; t <= CAST_CEILING_MS; t += FRAME_MS) {
+            for (const { atMs, action } of due(queue, t)) {
+                phase = action.kind === 'press' ? m.press(atMs) : m.setPull(COUNTER_PULL_3D[action.swim], atMs);
             }
             phase = m.tick(t);
             if (phase === 'landed' || phase === 'escaped' || phase === 'missed') return phase;
@@ -185,15 +194,12 @@ export function simulate3dCast(
                 struck = true;
                 // The service rolls the bite and hands the tier over on this edge.
                 m.setTier(tier);
-                queue.push({ atMs: t + player.reaction(), action: { kind: 'press' } });
+                schedule<Action3d>(queue, t + player.reaction(), { kind: 'press' });
             }
             const snap = m.snapshot();
             if (phase === 'wrangle' && snap.swim !== seenSwim) {
                 seenSwim = snap.swim;
-                if (snap.swim) {
-                    queue.push({ atMs: t + player.reaction(), action: { kind: 'pull', swim: snap.swim } });
-                    queue.sort((a, b) => a.atMs - b.atMs);
-                }
+                if (snap.swim) schedule<Action3d>(queue, t + player.reaction(), { kind: 'pull', swim: snap.swim });
             }
             if (phase === 'timing') {
                 // One aimed stop per sweep: the marker restarts from the
@@ -204,9 +210,9 @@ export function simulate3dCast(
                     const sweep = cfg.timingSweepMs[tier];
                     // Read on the stop's own upward pass: marker × sweep is the time into it.
                     const sweepStart = t - snap.marker * sweep;
-                    const at = Math.max(t + STEP_MS, sweepStart + sweep / 2 + player.aimError());
-                    queue.push({ atMs: Math.round(at / STEP_MS) * STEP_MS, action: { kind: 'press' } });
-                    queue.sort((a, b) => a.atMs - b.atMs);
+                    // Never before now: a stop cannot be taken back in time.
+                    const at = Math.max(t, sweepStart + sweep / 2 + player.aimError());
+                    schedule<Action3d>(queue, at, { kind: 'press' });
                 }
             }
         }

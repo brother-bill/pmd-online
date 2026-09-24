@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { Fish3dTier } from '../../shared/lib/fishing/fishing-machine-3d';
 import {
+    type ParityRow,
     Player,
     REACTION_MODELS,
+    type ReactionModel,
     formatParityTable,
     parityTable,
     simulate2dCast,
@@ -31,11 +33,22 @@ const AGREED_GAP_PTS = 5;
 const CASTS_PER_TIER = 400;
 const TIERS: readonly Fish3dTier[] = ['junk', 'common', 'uncommon', 'rare', 'veryRare', 'legendary'];
 
+/** Each player's table is played once and shared by the tests that read it. */
+const tables = new Map<ReactionModel, ParityRow[]>();
+function tableFor(model: ReactionModel): ParityRow[] {
+    let rows = tables.get(model);
+    if (!rows) {
+        rows = parityTable(model, TIERS, CASTS_PER_TIER);
+        tables.set(model, rows);
+    }
+    return rows;
+}
+
 describe('reel parity: 2D pond vs Lakeside 3D (doc 44 §2.3, F3D-5)', () => {
     const typical = REACTION_MODELS.find(model => model.name === 'typical')!;
 
     it(`the typical player lands every tier within ${AGREED_GAP_PTS} points on both reels`, () => {
-        const rows = parityTable(typical, TIERS, CASTS_PER_TIER);
+        const rows = tableFor(typical);
         // The table the PR body carries; printed so a knob change shows it.
         console.info(`\n${formatParityTable(typical, rows)}\n`);
         for (const row of rows) {
@@ -47,7 +60,7 @@ describe('reel parity: 2D pond vs Lakeside 3D (doc 44 §2.3, F3D-5)', () => {
 
     it('prints the sharp and slow players beside it (diagnostic, not asserted)', () => {
         for (const model of REACTION_MODELS.filter(m => m !== typical)) {
-            const rows = parityTable(model, TIERS, CASTS_PER_TIER);
+            const rows = tableFor(model);
             console.info(`\n${formatParityTable(model, rows)}\n`);
             expect(rows).toHaveLength(TIERS.length);
         }
@@ -57,7 +70,7 @@ describe('reel parity: 2D pond vs Lakeside 3D (doc 44 §2.3, F3D-5)', () => {
         // The tiering is the point of the 3D reel: a rarer fish is never
         // EASIER to land than a commoner one.
         const slow = REACTION_MODELS.find(model => model.name === 'slow')!;
-        const rows = parityTable(slow, ['common', 'uncommon', 'rare', 'veryRare', 'legendary'], CASTS_PER_TIER);
+        const rows = tableFor(slow).filter(row => row.tier !== 'junk');
         for (let i = 1; i < rows.length; i++) {
             expect(rows[i].rate3d, `${rows[i].tier} vs ${rows[i - 1].tier}`).toBeLessThanOrEqual(
                 rows[i - 1].rate3d + 0.01,
