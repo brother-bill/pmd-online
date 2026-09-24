@@ -12,11 +12,13 @@ import type Phaser from 'phaser';
  * carries `image-rendering: pixelated`, so that stretch is nearest-neighbour
  * at a NON-INTEGER factor on almost every real screen:
  *
- * | screen                                     | device px per canvas px |
- * |--------------------------------------------|-------------------------|
- * | 1920×1080 at 100 %, browser chrome visible | 0.88 — rows dropped     |
- * | 2560×1440 at 125 % (DPR 1.25)              | 1.33 — every 3rd doubled|
- * | 1920×1080 at 150 % (DPR 1.5)               | 1.0 only if fullscreen  |
+ * | canvas CSS box            | DPR  | device px per canvas px |
+ * |----------------------------|------|-------------------------|
+ * | 1280×720                   | 1    | 0.667 — rows dropped    |
+ * | 1280×720                   | 1.25 | 0.833                   |
+ * | 1280×720                   | 1.5  | 1.000 — the lucky one   |
+ * | 1280×720                   | 2    | 1.333 — every 3rd doubled |
+ * | 390×180 phone (2338 game)  | 3    | 0.500                   |
  *
  * So a glyph that is perfect in the backing store reaches the screen with
  * some texel columns one device pixel wide and others two (or none): the
