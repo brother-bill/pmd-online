@@ -1,4 +1,5 @@
 import { inject } from '@angular/core';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { utcDayKey } from '@singularity/pmd-contracts';
 import { DistrictScene } from '../district/district.scene';
@@ -48,6 +49,7 @@ import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
 import { createRadioLayer } from './radio';
+import { createFxLayer } from './fx';
 import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
@@ -160,6 +162,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly soundFx = inject(LibSoundFxService);
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -612,6 +615,7 @@ export class RestaurantScene extends DistrictScene {
             createStationsLayer(context),
             createCustomersLayer(context),
             createRadioLayer(context, this.musicService),
+            createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
         ];
         await view.mount(kitchen.state);
     }

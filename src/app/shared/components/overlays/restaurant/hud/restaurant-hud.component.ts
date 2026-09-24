@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
 import { hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
@@ -29,6 +30,7 @@ const FACES = [':)', ':|', '>:('] as const;
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
+    imports: [RestaurantAnnouncerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (feed(); as f) {
@@ -142,9 +144,7 @@ const FACES = [':)', ':|', '>:('] as const;
                         </li>
                     }
                 </ul>
-                <!-- R8's announcer mounts here (doc 45 §6.2); until then the
-                     clock's milestones are the one live line. -->
-                <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+                <app-restaurant-announcer />
             </section>
         }
     `,
@@ -153,14 +153,6 @@ const FACES = [':)', ':|', '>:('] as const;
             :host {
                 display: block;
                 pointer-events: none;
-            }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
             }
             /* Design space: .overlay-wrapper already applied the UI scale, so
                raw px are scaled px and only font sizes take the font scale.
@@ -292,9 +284,11 @@ const FACES = [':)', ':|', '>:('] as const;
                 text-align: center;
                 font-size: calc(36px * var(--ui-font-scale, 1));
             }
+            /* Urgent is a heavier, doubled frame as well as gold: colour is
+               never the only signal (doc 45 section 6.3). */
             .clock.urgent {
                 color: var(--pmd-gold, #f8d030);
-                border-color: var(--pmd-gold, #f8d030);
+                border: 4px double var(--pmd-gold, #f8d030);
             }
             .banner {
                 padding: 2px 12px;
@@ -411,18 +405,6 @@ export class RestaurantHudComponent {
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];
-    });
-
-    /**
-     * The clock's two milestones, as one polite line — a minute left, and
-     * last orders. It changes twice a service, so a screen reader hears it
-     * without the HUD talking over the kitchen (R8 brings the rest).
-     */
-    protected readonly announcement = computed(() => {
-        const clock = this.clock();
-        if (clock.phase === 'lastOrders') return this.t({ key: 'story.restaurant.hud.lastOrders' });
-        if (clock.phase === 'service' && clock.urgent) return this.t({ key: 'story.restaurant.hud.oneMinute' });
-        return '';
     });
 
     protected t(text: HudText): string {

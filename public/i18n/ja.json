@@ -3756,6 +3756,42 @@
                 "noRecords": "まだ記録がありません。シェフのテーブルで営業しよう！",
                 "ok": "ありがとう",
                 "close": "とじる"
+            },
+            "a11y": {
+                "open": "開店！サービス開始！",
+                "closed": "閉店。サービス終了。",
+                "dayRule": "{{day}}日目：{{title}}。{{rule}}",
+                "ready": "コンロ{{stove}}の{{vessel}}ができあがった。",
+                "warning": "コンロ{{stove}}の{{vessel}}がこげそう！",
+                "burnt": "コンロ{{stove}}がこげている！",
+                "vessel": {
+                    "pot": "なべ",
+                    "pan": "フライパン"
+                },
+                "outageWarn": "あかりがちらついている：停電がくる。",
+                "outage": "停電！コンロが止まった。",
+                "outageOver": "電気がもどった。コンロがつく。",
+                "rush": "お客さんがどっとやってきた！",
+                "critic": "評論家がやってきた。",
+                "spill": "なにかがこぼれた。モップでふこう。",
+                "soldOut": "{{item}}が売り切れ。",
+                "restock": "ペリッパーが箱を補充した。",
+                "comboFlourish": "×{{combo}}！",
+                "portraitHint": "スマホを横にすると、キッチンが大きくなるよ。",
+                "assists": {
+                    "label": "じぶんのアシスト",
+                    "work": "作業",
+                    "workAlternate": "交互",
+                    "workHold": "長押し",
+                    "workToggle": "切り替え",
+                    "workAlternateHelp": "作業で包丁をにぎり、上か下（または作業ボタン）ごとに一回切る。",
+                    "workHoldHelp": "作業を長押しで、切る・洗う・ふく。",
+                    "workToggleHelp": "作業を一回押すと始まり、もう一回で止まる。",
+                    "patienceLines": "がまんを読み上げる",
+                    "on": "オン",
+                    "off": "オフ",
+                    "note": "じぶんだけの設定：ほかのシェフにはえいきょうしない。"
+                }
             }
         }
     },
