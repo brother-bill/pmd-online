@@ -4059,6 +4059,42 @@
                     "bell": "campanilla",
                     "mop": "fregona y cubo"
                 }
+            },
+            "a11y": {
+                "open": "¡Se abren las puertas! ¡A servir!",
+                "closed": "Se cierran las puertas. Fin del servicio.",
+                "dayRule": "Día {{day}}: {{title}}. {{rule}}",
+                "ready": "La {{vessel}} del fogón {{stove}} está lista.",
+                "warning": "¡La {{vessel}} del fogón {{stove}} está a punto de quemarse!",
+                "burnt": "¡El fogón {{stove}} se está quemando!",
+                "vessel": {
+                    "pot": "olla",
+                    "pan": "sartén"
+                },
+                "outageWarn": "Las luces parpadean: se acerca un apagón.",
+                "outage": "¡Apagón! Los fogones están apagados.",
+                "outageOver": "Vuelve la luz. Los fogones funcionan.",
+                "rush": "¡Entra una avalancha de clientes!",
+                "critic": "Ha llegado el crítico.",
+                "spill": "Algo se ha derramado. Friega el charco.",
+                "soldOut": "Se ha agotado: {{item}}.",
+                "restock": "Pelipper ha repuesto las cajas.",
+                "comboFlourish": "¡×{{combo}}!",
+                "portraitHint": "Gira el móvil para ver la cocina más grande.",
+                "assists": {
+                    "label": "Tus ayudas",
+                    "work": "Trabajo",
+                    "workAlternate": "Alternar",
+                    "workHold": "Mantener",
+                    "workToggle": "Activar/desactivar",
+                    "workAlternateHelp": "Trabajo agarra el cuchillo; cada arriba o abajo (o cada pulsación de Trabajo) es un corte.",
+                    "workHoldHelp": "Mantén Trabajo para cortar, fregar y limpiar.",
+                    "workToggleHelp": "Pulsa Trabajo una vez para empezar y otra para parar.",
+                    "patienceLines": "Anunciar paciencia",
+                    "on": "Sí",
+                    "off": "No",
+                    "note": "Son solo tuyas: no cambian nada para los demás cocineros."
+                }
             }
         }
     },

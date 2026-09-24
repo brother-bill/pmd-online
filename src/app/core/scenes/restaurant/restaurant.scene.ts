@@ -1,4 +1,5 @@
 import { inject } from '@angular/core';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { utcDayKey } from '@singularity/pmd-contracts';
 import { DistrictScene } from '../district/district.scene';
@@ -82,6 +83,7 @@ import { createPlanningLayer } from './planning';
 import { RestaurantPlanningService } from '../../services/restaurant/restaurant-planning.service';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
 import { createRadioLayer } from './radio';
+import { createFxLayer } from './fx';
 import { runPlaylist } from './radio/radio-track';
 import { createModifiersLayer } from './modifiers';
 import {
@@ -226,6 +228,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
 
     private blueprintId = DEFAULT_BLUEPRINT;
@@ -880,6 +883,7 @@ export class RestaurantScene extends DistrictScene {
             createRadioLayer(context, this.musicService),
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
+            createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
         ];
         await view.mount(kitchen.state);
     }
@@ -918,6 +922,7 @@ export class RestaurantScene extends DistrictScene {
             createStationsLayer(context),
             createCustomersLayer(context),
             createRadioLayer(context, this.musicService),
+            createFxLayer(context, (key, volume) => this.soundFx.play(key, { volume })),
             createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
         ];

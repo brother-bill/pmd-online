@@ -4944,6 +4944,42 @@
                     "bell": "call bell",
                     "mop": "mop and bucket"
                 }
+            },
+            "a11y": {
+                "open": "The doors are open. Service!",
+                "closed": "The doors are closed. Service over.",
+                "dayRule": "Day {{day}}: {{title}}. {{rule}}",
+                "ready": "The {{vessel}} on stove {{stove}} is ready.",
+                "warning": "The {{vessel}} on stove {{stove}} is about to burn!",
+                "burnt": "Stove {{stove}} is burning!",
+                "vessel": {
+                    "pot": "pot",
+                    "pan": "pan"
+                },
+                "outageWarn": "The lights are flickering: a power cut is coming.",
+                "outage": "Power cut! The stoves are off.",
+                "outageOver": "The power is back. The stoves are on.",
+                "rush": "A rush is coming through the door!",
+                "critic": "The critic has arrived.",
+                "spill": "Something spilled. Mop the puddle.",
+                "soldOut": "{{item}} is sold out.",
+                "restock": "Pelipper restocked the crates.",
+                "comboFlourish": "×{{combo}}!",
+                "portraitHint": "Turn your phone sideways for a bigger kitchen.",
+                "assists": {
+                    "label": "Your assists",
+                    "work": "Work",
+                    "workAlternate": "Alternate",
+                    "workHold": "Hold",
+                    "workToggle": "Toggle",
+                    "workAlternateHelp": "Work grips the knife; each up or down (or each Work press) is one stroke.",
+                    "workHoldHelp": "Hold Work to chop, wash and mop.",
+                    "workToggleHelp": "Press Work once to start and again to stop.",
+                    "patienceLines": "Announce patience",
+                    "on": "On",
+                    "off": "Off",
+                    "note": "These are yours alone: they change nothing for the other chefs."
+                }
             }
         }
     },

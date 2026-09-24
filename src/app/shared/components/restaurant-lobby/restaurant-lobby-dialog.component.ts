@@ -21,6 +21,7 @@ import type { BlueprintDef } from '../../config/restaurant/blueprints';
 import type { KitchenAssists } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { RestaurantAssistsComponent } from '../overlays/restaurant/assists/restaurant-assists.component';
 import type { PmdTab } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
 
 export interface RestaurantLobbyDialogData {
@@ -100,7 +101,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
     selector: 'app-restaurant-lobby-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.lobby.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.lobby.title') }}</h2>
@@ -234,6 +235,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                         </div>
                     }
                     <p class="note">{{ t('story.restaurant.lobby.assistsNote') }}</p>
+                    <app-restaurant-assists />
                 } @else if (tab() === 'menu') {
                     <p class="note">
                         {{ t('story.restaurant.lobby.menuCount', { n: shown()!.menu.length, min: menuMin, max: menuMax }) }}
