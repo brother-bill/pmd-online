@@ -90,8 +90,7 @@ export const FISHING_3D = {
     maxPixelRatio: 2,
     /**
      * The spike's camera, which the owner called great (2026-09-24) — kept
-     * as it was. Input (drag, sticks, pinch) is F3D-3's; the shell only
-     * places the camera at the start pose.
+     * as it was. `LakesideCamera` (features/fishing-3d) turns input into it.
      */
     orbit: {
         /** Radians. 0 = directly behind the leader, looking over their shoulder. */
@@ -110,10 +109,17 @@ export const FISHING_3D = {
         lookRise: 0.6,
         /** The lens never dips below this, so it stays above the swell. */
         minCameraY: 0.4,
+        /** Mouse or one-finger drag, radians per CSS pixel. */
         dragRadPerPx: 0.006,
+        /** Either stick at full deflection. */
         stickRadPerSec: 2.2,
+        /** Arrows / WASD: the keyboard's stick, a touch slower than a thumb's full push. */
         keyRadPerSec: 1.6,
-        zoomPerWheelPx: 0.01,
+        /** Radial stick deadzone, and the triggers' resting-drift floor. */
+        stickDeadzone: 0.15,
+        /** Fraction of the distance one wheel pixel moves the camera (the spike's). */
+        zoomPerWheelPx: 0.001,
+        /** Q/E, -/+ and LT/RT at full travel, world units per second. */
         zoomPerSec: 8,
         /** Exponential smoothing rate (1/s). Reduced motion snaps instead. */
         damping: 12,
@@ -135,6 +141,8 @@ export const FISHING_3D = {
         /** Reduced motion keeps calm swells: frozen water reads as a bug (§3.1). */
         reducedMotionWaveAmp: 0.35,
         rippleStrength: 1,
+        /** …and the moving ripples on top of the swell calm by the same share. */
+        reducedMotionRippleStrength: 0.35,
         shininess: 180,
         specular: 1.4,
         /** Plane size and segments (doc 44 §6); the ladder's step 3 is 96. */
