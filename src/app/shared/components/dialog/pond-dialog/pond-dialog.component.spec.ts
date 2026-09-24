@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -14,6 +14,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { BALANCE } from '../../../config/balance.config';
 import { FISHING_RODS } from '../../../config/fishing.config';
 import { emptyFishingRecord } from '../../../lib/fishing/fishing-records';
+import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 
 /**
  * Playtest 2026-09-12, the owner's own session: "how does one fish?".
@@ -84,14 +85,20 @@ const recordsStub = {
     getFishing: async () => emptyFishingRecord(),
 };
 
-async function render() {
+async function render(opts: { lakeAvailable?: boolean } = {}) {
     await TestBed.configureTestingModule({
         imports: [PondDialogComponent],
+        // Manual: the Lakeside view's chunk is three.js and a WebGL canvas,
+        // neither of which this dialog's spec is about — the view has its own.
+        deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
             { provide: FishingService, useValue: fishingStub },
             { provide: TownRecordsService, useValue: recordsStub },
+            ...(opts.lakeAvailable === undefined
+                ? []
+                : [{ provide: LAKESIDE_AVAILABLE, useValue: () => opts.lakeAvailable }]),
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(PondDialogComponent);
@@ -229,6 +236,45 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
                 lookup('story.fishing.ui.cannotAfford'),
             );
             buy.mockRestore();
+        });
+    });
+
+    /**
+     * Doc 44 F3D-1 (D1): Lakeside 3D is a tab beside the 2D pond, offered
+     * only where the device can draw it, and its view is a deferred chunk.
+     */
+    describe('the Lakeside 3D tab', () => {
+        const lakeTab = (el: HTMLElement) =>
+            [...el.querySelectorAll<HTMLButtonElement>('button.tab')].find(button =>
+                button.textContent?.trim().includes(lookup('story.fishing.ui.tab.lake')),
+            );
+
+        it('is not offered on a device that fails the gate (jsdom has no WebGL2)', async () => {
+            const { el } = await render();
+            expect(lakeTab(el)).toBeUndefined();
+        });
+
+        it('is a named tab after the 2D ones, and the 2D pond stays the default', async () => {
+            const { el } = await render({ lakeAvailable: true });
+            const tab = lakeTab(el);
+            expect(tab, 'no Lakeside tab').toBeTruthy();
+            expect(tab!.getAttribute('role')).toBe('tab');
+            expect(tab!.disabled).toBe(false);
+            expect(tab!.textContent?.trim()).toContain(lookup('story.fishing.ui.tab.lake'));
+            const tabs = [...el.querySelectorAll<HTMLButtonElement>('button.tab')];
+            expect(tabs.at(-1)).toBe(tab);
+            expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+        });
+
+        it('opens a deferred view — nothing of the lake loads until the tab does', async () => {
+            const { fixture, el, openTab } = await render({ lakeAvailable: true });
+            expect(await fixture.getDeferBlocks()).toHaveLength(0);
+            openTab(lookup('story.fishing.ui.tab.lake'));
+            expect(await fixture.getDeferBlocks()).toHaveLength(1);
+            expect(el.querySelector('app-lakeside-view')).toBeNull();
+            const panel = el.querySelector<HTMLElement>('.tab-panel')!;
+            expect(panel.getAttribute('role')).toBe('tabpanel');
+            expect(panel.classList.contains('lake')).toBe(true);
         });
     });
 });

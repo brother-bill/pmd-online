@@ -2253,7 +2253,8 @@
                 "tab": {
                     "fish": "Fish",
                     "log": "Log",
-                    "rods": "Rods & Prizes"
+                    "rods": "Rods & Prizes",
+                    "lake": "湖畔3D"
                 },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "currentRod": "Rod",
@@ -2324,7 +2325,25 @@
                 "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
                 "rods": "Rods",
                 "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
-                "prizesHelp": "Bought with pond tickets — one per catch you land."
+                "prizesHelp": "Bought with pond tickets — one per catch you land.",
+                "lake": {
+                    "loading": "湖を準備しています…",
+                    "loadFailed": "湖の表示を読み込めませんでした。2Dの池はそのまま使えます。",
+                    "interrupted": "湖の表示が中断されました。",
+                    "back2d": "2Dの池に戻る",
+                    "scene": {
+                        "day": "昼の湖に木の桟橋がのびている。手前の岸には木々、遠くにはかすんだ丘。",
+                        "twilight": "夕暮れの湖に木の桟橋がのびている。空は昼と夜のあいだ。",
+                        "night": "夜の湖に木の桟橋がのびている。月と星の下。"
+                    },
+                    "time": {
+                        "label": "時間帯",
+                        "clock": "時計",
+                        "day": "昼",
+                        "night": "夜",
+                        "hint": "「時計」はこの端末の時刻に合わせます。「昼」「夜」で空を固定できます。見た目だけで、釣れるものは変わりません。"
+                    }
+                }
             }
         },
         "quickchat": {

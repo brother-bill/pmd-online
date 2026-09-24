@@ -24,6 +24,8 @@ import {
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
+import { LakesideViewComponent } from '../../../../features/fishing-3d/lakeside-view.component';
 
 interface LogRow {
     species: string;
@@ -34,19 +36,35 @@ interface LogRow {
     shiny: boolean;
 }
 
+type PondTab = 'fish' | 'log' | 'rods' | 'lake';
+
 /**
  * Whiscash Pond station dialog (doc 27): Fish / Log / Rods & Prizes tabs.
  * The Fish tab hands off to the fishing overlay; the Log is the dex-style
  * catch record with silhouettes for unseen species; Rods & Prizes shows the
  * would-be Charter gates for each rod and spends pond tickets.
+ *
+ * Lakeside 3D (doc 44, D1) is a fourth tab, offered only when
+ * `BALANCE.fish3dEnabled` and the device passes the capability gate. Its
+ * view sits in a `@defer` block and is used nowhere else in this file, so
+ * the compiler splits it — and three.js with it — into a chunk that is
+ * requested the first time the tab opens. The 2D pond stays the default.
  */
 @Component({
     selector: 'app-pond-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdTabStripComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdTabStripComponent,
+        LakesideViewComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.fishing.ui.title')" scroll="child">
+        <app-pmd-dialog-frame
+            [label]="t('story.fishing.ui.title')"
+            scroll="child"
+            [class.lake]="tab() === 'lake'">
             <h2 class="title" pmdDialogHeader>{{ t('story.fishing.ui.title') }}</h2>
             <p class="tickets" role="status" pmdDialogHeader>
                 🎟 {{ record().tickets }} {{ t('story.fishing.ui.tickets') }}
@@ -68,6 +86,7 @@ interface LogRow {
                  here takes focus) can still be scrolled by d-pad/arrows. -->
             <div
                 class="tab-panel"
+                [class.lake]="tab() === 'lake'"
                 appPmdDialogScroll
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
@@ -143,6 +162,17 @@ interface LogRow {
                             </li>
                         }
                     </ul>
+                } @else if (tab() === 'lake') {
+                    <!-- on immediate: the chunk is requested when the tab
+                         opens, never before (no idle prefetch) — a player
+                         who never opens it never downloads three.js. -->
+                    @defer (on immediate) {
+                        <app-lakeside-view (leave)="tab.set('fish')" />
+                    } @loading (minimum 200ms) {
+                        <p class="lake-status" role="status">{{ t('story.fishing.ui.lake.loading') }}</p>
+                    } @error {
+                        <p class="lake-status" role="alert">{{ t('story.fishing.ui.lake.loadFailed') }}</p>
+                    }
                 } @else {
                     <h3 class="section first">{{ t('story.fishing.ui.rods') }}</h3>
                     <p class="setting-hint no-indent">{{ t('story.fishing.ui.rodsHelp') }}</p>
@@ -231,6 +261,21 @@ interface LogRow {
                 height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 min-height: 0;
                 overflow-y: auto;
+            }
+            /* The lake wants a wider window than a list does: the frame
+               grows to a 16:9 stage over the same panel height, and its own
+               96dvw cap still holds it inside the viewport. Viewport units
+               in the pane go through the zoom inverse (screen space). */
+            app-pmd-dialog-frame.lake {
+                width: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333) * 16 / 9 + 32px);
+            }
+            .tab-panel.lake {
+                overflow: hidden;
+            }
+            .lake-status {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
             }
             .blurb,
             .rod-line,
@@ -362,13 +407,19 @@ export class PondDialogComponent {
     private readonly townRecords = inject(TownRecordsService);
     private readonly trans = inject(TranslationService);
 
+    /** Asked once, when the dialog opens (doc 44 §8.4). */
+    private readonly lakeAvailable = inject(LAKESIDE_AVAILABLE)();
+
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs = [
-        { key: 'fish' as const, label: this.t('story.fishing.ui.tab.fish') },
-        { key: 'log' as const, label: this.t('story.fishing.ui.tab.log') },
-        { key: 'rods' as const, label: this.t('story.fishing.ui.tab.rods') },
+    protected readonly tabs: readonly { key: PondTab; label: string }[] = [
+        { key: 'fish', label: this.t('story.fishing.ui.tab.fish') },
+        { key: 'log', label: this.t('story.fishing.ui.tab.log') },
+        { key: 'rods', label: this.t('story.fishing.ui.tab.rods') },
+        ...(this.lakeAvailable
+            ? [{ key: 'lake' as const, label: this.t('story.fishing.ui.tab.lake') }]
+            : []),
     ];
-    protected readonly tab = signal<'fish' | 'log' | 'rods'>('fish');
+    protected readonly tab = signal<PondTab>('fish');
     protected readonly record = signal<PmdFishingRecord>(emptyFishingRecord());
     protected readonly notice = signal<string>('');
     /** What Whiscash is holding because the bag and storeroom were full. */

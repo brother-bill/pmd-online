@@ -3138,7 +3138,8 @@
                 "tab": {
                     "fish": "Fish",
                     "log": "Log",
-                    "rods": "Rods & Prizes"
+                    "rods": "Rods & Prizes",
+                    "lake": "Lakeside 3D"
                 },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "how": {
@@ -3209,6 +3210,24 @@
                     "landed": "Caught it!",
                     "missed": "It got away…",
                     "escaped": "The line snapped…"
+                },
+                "lake": {
+                    "loading": "Setting up the lake…",
+                    "loadFailed": "The lake view could not be loaded. The 2D pond still works.",
+                    "interrupted": "The lake view was interrupted.",
+                    "back2d": "Back to the 2D pond",
+                    "scene": {
+                        "day": "A wooden jetty running out over a lake by day, with trees on the near bank and hills in the haze beyond.",
+                        "twilight": "A wooden jetty running out over a lake at twilight, the sky fading between day and night.",
+                        "night": "A wooden jetty running out over a lake at night, under the moon and stars."
+                    },
+                    "time": {
+                        "label": "Time of day",
+                        "clock": "Clock",
+                        "day": "Day",
+                        "night": "Night",
+                        "hint": "Clock follows this device. Day and Night pin the sky. It changes the view only, never what bites."
+                    }
                 }
             }
         },
