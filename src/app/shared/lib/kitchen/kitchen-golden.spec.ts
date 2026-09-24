@@ -46,29 +46,37 @@ const SETUP = {
  * again: the same score to the last tally field, the same hashes at 1 000,
  * 2 000 and 3 000. Only states that caught an ingredient mid-chop (tick
  * 4 000 and the final one) hash differently.
+ *
+ * Re-pinned by R19: chefs walk 70/49 units a tick (≈ 5.5 cells/s) instead of
+ * 51/36, so every position diverges from the first step and every hash with
+ * it. The bot's arrival slack is derived from the speed (the same 25/26 at
+ * 51, so this is the speed alone), and faster legs mean more dishes out: 9
+ * served (7), 4 lost (6), 690 takings (465). The day's lost-day rule (R19's
+ * other change) cannot touch this pin — a one-day service has none — and the
+ * clock still closes the doors at the same tick.
  */
 const GOLDEN = {
     tick: 4860,
-    hash: 3278105727,
+    hash: 346645859,
     score: {
-        takings: 465,
-        tips: 51,
-        combo: 10,
-        bestCombo: 13,
-        served: 7,
-        lost: 6,
+        takings: 690,
+        tips: 138,
+        combo: 13,
+        bestCombo: 15,
+        served: 9,
+        lost: 4,
         burnt: 0,
-        perDish: { oran_stew: 5, apple_slices: 2 },
+        perDish: { oran_stew: 6, apple_slices: 2, sitrus_sizzle: 1 },
         stars: 1,
         tally: {
-            species: { Fomantis: 1, Sunflora: 2, Wooloo: 1, Wurmple: 2 },
+            species: { Sunflora: 2, Wooloo: 2, Wurmple: 2, Fomantis: 2, Cutiefly: 1 },
             strokes: 0,
-            bussed: 5,
+            bussed: 8,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 3725721977, 2000: 465626485, 3000: 3284011508, 4000: 911417857 },
+    hashes: { 1000: 871981551, 2000: 718352575, 3000: 2035088564, 4000: 75681200 },
 };
 
 interface Played {
