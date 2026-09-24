@@ -21,6 +21,7 @@ import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
+import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 
 interface QuizAnswer {
     id: string;
@@ -418,6 +419,12 @@ export interface PmdTownRecords {
      * `RestaurantRecordsService`; read with `restaurantRecordOf`.
      */
     restaurant?: PmdRestaurantRecord;
+    /**
+     * The EARNED accessories this player owns (doc 45 §16.7) — game-wide, not
+     * the café's, so any facility can grant a hat. Written only through
+     * `WardrobeOwnershipService`; read with `wardrobeRecordOf`.
+     */
+    wardrobe?: PmdWardrobeRecord;
     /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
     shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
     pendingRegistrations: QueuedRegistration[];
@@ -626,11 +633,14 @@ export class DatabaseService {
                     // rejected writes; see the schema comment.
                     // v4 added optional `restaurant` (doc 45 §7.3). Absent =
                     // never cooked — identity.
+                    // v5 added optional `wardrobe` (doc 45 §16.7). Absent =
+                    // no earned accessory owned — identity.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
+                        5: (d: unknown) => d,
                     },
                 },
                 pmdBag: {

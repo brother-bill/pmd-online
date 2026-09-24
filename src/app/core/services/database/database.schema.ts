@@ -763,7 +763,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 4,
+    version: 5,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -842,6 +842,14 @@ export const pmdTownRecordsSchema = {
          * field by field. Added in v4.
          */
         restaurant: {
+            type: 'object',
+        },
+        /**
+         * The earned accessories owned (doc 45 §16.7): `{ v: 1, owned }`,
+         * opaque like `restaurant` — `wardrobeRecordOf` sanitises it. Added
+         * in v5.
+         */
+        wardrobe: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */

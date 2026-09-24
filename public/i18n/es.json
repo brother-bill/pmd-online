@@ -184,17 +184,36 @@
         },
         "wardrobe": {
             "title": "Vestuario",
-            "hint": "Elige un sombrero y un collar para este Pokémon. Guarda para llevarlos.",
+            "hint": "Elige un sombrero, un accesorio para la cara y un collar para este Pokémon. Guarda para llevarlos.",
             "hat": "Sombrero",
+            "face": "Cara",
             "neck": "Collar",
             "none_hat": "Sin sombrero",
+            "none_face": "Nada en la cara",
             "none_neck": "Sin collar",
             "save": "Guardar apariencia",
             "cancel": "Cancelar",
             "error": "No se pudo cargar o guardar la apariencia. Inténtalo de nuevo.",
             "straw-hat": "Sombrero de paja",
             "ribbon-hat": "Sombrero de cinta azul",
-            "gold-pendant": "Colgante dorado"
+            "gold-pendant": "Colgante dorado",
+            "chef-toque": "Gorro de chef",
+            "golden-toque": "Gorro de chef dorado",
+            "top-hat": "Sombrero de copa",
+            "party-hat": "Gorro de fiesta",
+            "critic-beret": "Boina de crítico",
+            "daisy-pin": "Broche de margarita",
+            "monocle": "Monóculo",
+            "sunglasses": "Gafas de sol",
+            "bow-tie": "Pajarita",
+            "locked": "Bloqueado — {{how}}",
+            "earn": {
+                "cafe-day-5": "Sobrevive al día 5 de una temporada en el Café de Spinda",
+                "cafe-critic": "Sirve al crítico en el Café de Spinda",
+                "cafe-three-stars": "Consigue 3★ en tres días de una temporada en el Café de Spinda",
+                "cafe-day-10": "Completa el día 10 en el Café de Spinda",
+                "cafe-remix": "Completa una temporada Remix en el Café de Spinda"
+            }
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
