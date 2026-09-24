@@ -4651,14 +4651,6 @@
                 "thanks": "Wonderful! The kitchen's yours whenever you like — bring friends, too."
             },
             "spinda": {
-                "title": "Spinda's Café",
-                "level": "Café level {{level}} ({{stars}} stars earned).",
-                "nextLevel": "{{stars}} more stars to level {{level}}.",
-                "topLevel": "The café is at its top level!",
-                "best": "Best day on the {{layout}}: {{score}} takings, {{stars}}★.",
-                "bestRun": "Best run: {{days}} days, {{takings}} takings.",
-                "noRecords": "No records yet — cook a service at the chef's table!",
-                "ok": "Thanks",
                 "close": "Close"
             },
             "quest": {

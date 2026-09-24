@@ -9,7 +9,7 @@ import type {
     KitchenIntent,
     TickInput,
 } from '../../../shared/lib/kitchen/kitchen-protocol';
-import { isHostInput, kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
+import { SUPERSEDED_INTENT_KINDS, isHostInput, kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { KitchenRunner } from '../../../shared/lib/kitchen/kitchen-runner';
 import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
 import { record } from '../../../shared/lib/multiplayer/intent-seen';
@@ -68,6 +68,13 @@ import type { KitchenMessage, KitchenTransport } from './kitchen-transport';
  */
 
 const R = BALANCE.restaurant;
+
+/**
+ * The doors are shut: a service's `ended` (a run day's is frozen for its
+ * results) or a run that is `over`. No tick is framed and no stall is
+ * chased — nothing is moving to stall.
+ */
+const closed = (state: KitchenState | null): boolean => state?.phase === 'ended' || state?.phase === 'over';
 
 /** How long `KitchenSession` waits before repeating a history or snapshot request. */
 const HIST_RETRY_MS = 250;
@@ -236,6 +243,16 @@ export class KitchenSession {
         return this.state ? this.state.chefs.findIndex(chef => chef.peer === this.selfId) : -1;
     }
 
+    /** Frames or keyframes that disagreed with this client's own replay (cheap, unlike `stats()`). */
+    get desyncCount(): number {
+        return this.desyncs;
+    }
+
+    /** Who frames the service now. */
+    get hostPeer(): string {
+        return this.hostId;
+    }
+
     /** Own intents not yet acked (cheap; `stats()` hashes the state). */
     get pending(): number {
         return this.outbox.entries.length;
@@ -293,10 +310,17 @@ export class KitchenSession {
         if (this.isHost && this.runner) {
             this.sweepAbsent(now);
             const due = this.runner.due();
-            for (let i = 0; i < due && this.isHost && this.state?.phase !== 'ended'; i++) {
+            for (let i = 0; i < due && this.isHost && !closed(this.state); i++) {
                 this.closeTick();
             }
-        } else if (this.state && this.state.phase !== 'ended') {
+            // A run day's results are frozen but for the host's own inputs
+            // (`next` into planning, §13.2): frame those at once, alone — the
+            // machine applies nothing else there, so a chef's intent framed
+            // now would be marked seen and never happen.
+            if (this.isHost && this.state?.phase === 'ended' && this.state.run && this.hostInputs.length > 0) {
+                this.closeTick(true);
+            }
+        } else if (this.state && !closed(this.state)) {
             if (this.awaitingSnap && now - this.lastSnapReqAt >= SNAP_RETRY_MS) {
                 this.requestSnapshot(true);
             } else if (!this.awaitingSnap && now - this.lastProgressAt >= STALL_MS) {
@@ -380,7 +404,9 @@ export class KitchenSession {
         const me = this.me;
         if (me < 0) return;
         const now = this.clock();
-        const kind = intent.kind === 'ia' ? undefined : intent.kind;
+        // Only `mv` and `wk` are superseded; an `ia` or an `st` stroke is
+        // counted, so every one is delivered (kitchen-protocol.ts).
+        const kind = SUPERSEDED_INTENT_KINDS.includes(intent.kind) ? intent.kind : undefined;
         if (kind) this.outbox = supersede(this.outbox, kind, intent);
         const { box, entry } = allocate(this.outbox, intent, now, kind);
         this.outbox = box;
@@ -765,8 +791,8 @@ export class KitchenSession {
         }
     }
 
-    /** Close the tick the runner says is due: stamp, step, broadcast. */
-    private closeTick(): void {
+    /** Close the tick the runner says is due: stamp, step, broadcast. `hostOnly` leaves the chefs' inbox for the next. */
+    private closeTick(hostOnly = false): void {
         const state = this.state!;
         const inputs: TickInput[] = [];
         if (this.announceHost) {
@@ -774,7 +800,7 @@ export class KitchenSession {
             this.announceHost = false;
         }
         for (const h of this.hostInputs.splice(0)) inputs.push({ h });
-        const room = Math.max(0, MAX_FRAME_INPUTS - inputs.length);
+        const room = hostOnly ? 0 : Math.max(0, MAX_FRAME_INPUTS - inputs.length);
         inputs.push(...this.inbox.splice(0, room));
 
         const next = stepKitchen(state, inputs);

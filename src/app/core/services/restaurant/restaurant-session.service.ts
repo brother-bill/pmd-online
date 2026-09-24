@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
-import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenDir, KitchenHostInput, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { PartySessionService } from '../party/party-session.service';
 import type { KitchenTransport } from './kitchen-transport';
@@ -47,6 +47,29 @@ export class RestaurantSessionService {
 
     get active(): boolean {
         return this.session !== null;
+    }
+
+    /** The last applied state, read directly (the scene reads it every frame; `state` is the signal). */
+    current(): KitchenState | null {
+        return this.session?.current() ?? null;
+    }
+
+    /** This client's chef index, -1 while spectating (or with no service). */
+    get me(): number {
+        return this.session?.me ?? -1;
+    }
+
+    get isHost(): boolean {
+        return this.session?.isHost ?? false;
+    }
+
+    /** The peer framing the service now. */
+    get hostId(): string {
+        return this.session?.hostPeer ?? '';
+    }
+
+    get desyncs(): number {
+        return this.session?.desyncCount ?? 0;
     }
 
     /**
@@ -106,6 +129,11 @@ export class RestaurantSessionService {
     /** As if pressed — the test API and the probe's bots. */
     submit(intent: KitchenIntent): void {
         this.session?.submit(intent);
+    }
+
+    /** A host input (the planning panel's, the results' `next`, §16.6). False unless this client hosts. */
+    host(input: KitchenHostInput): boolean {
+        return this.session?.host(input) ?? false;
     }
 
     /** Solo pause (§12). A party cannot pause; this is a no-op there. */

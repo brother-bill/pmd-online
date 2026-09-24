@@ -12,11 +12,11 @@ import { StationsView } from './stations-view';
  * and R13's `prompts/` (the stove's arcs, the board's notches, the glyph over
  * the station a press would hit).
  *
- * The input rides in this slot because the scene builds exactly two layers
- * and neither ticket was to edit the scene: it is polled from `render`, once
- * a frame, after the scene has stepped the machine, so a press lands on the
- * next tick the runner closes — the same tick it would have landed on from
- * an `update` listener. It reads the state the frame DREW, so the outline a
+ * The input rides in this layer rather than in the scene (R4 was not to
+ * edit the scene, and it is still the one place a press is read): it is
+ * polled from `render`, once a frame, after the scene has stepped the
+ * machine, so a press lands on the next tick the runner closes — the same
+ * tick it would have landed on from an `update` listener. It reads the state the frame DREW, so the outline a
  * player sees is exactly what their press hits.
  */
 export const createStationsLayer: KitchenLayerFactory = context => {

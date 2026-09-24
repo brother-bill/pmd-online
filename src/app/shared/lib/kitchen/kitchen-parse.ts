@@ -431,7 +431,7 @@ export function parseKitchenSetup(raw: unknown): KitchenSetup | null {
     const special = optional(raw['special'], dishId);
     const species = optional(raw['species'], v => list(v, MAX_SPECIES, id));
     const serviceSeconds = optional(raw['serviceSeconds'], v =>
-        int(v, 30, BALANCE.restaurant.serviceSecondsMax),
+        int(v, BALANCE.restaurant.serviceSecondsFloor, BALANCE.restaurant.serviceSecondsMax),
     );
     const countdownSeconds = optional(raw['countdownSeconds'], v => int(v, 0, 10));
     const run = optional(raw['run'], parseRunSetup);

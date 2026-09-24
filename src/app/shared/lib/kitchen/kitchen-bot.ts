@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import type { DishDef, IngredientStep } from '../../config/recipes.config';
 import { getDish, isCookedStep } from '../../config/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
@@ -53,7 +54,7 @@ interface ChefMemory {
 const COMMAND_TIMEOUT = 1200;
 /** Arrival tolerance around a cell centre, units — under half a tick of travel. */
 const CENTRE_SLACK = 25;
-const U = 256;
+const U = BALANCE.restaurant.cellUnits;
 
 export class KitchenBot {
     private readonly mem: ChefMemory[] = [];

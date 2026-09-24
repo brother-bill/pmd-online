@@ -50,11 +50,12 @@ import {
  * host presses Propose. Editing the draft never un-readies anybody; proposing
  * it does, because it is a different card.
  *
- * Unlocks (café level, prize dishes) and checkpoints come from R7's records
- * and R10's runs, which are not built yet; `setUnlocks` / `setCheckpoints`
- * are the seams they plug into, and until then a save plays at café level 0
- * with no checkpoints — the tier-0 menu and the Diner, which is exactly what
- * a first visit should see.
+ * Unlocks (café level, prize dishes and layouts, the run playlist) and the
+ * *Continue* tab's checkpoints are this save's café record — the scene hands
+ * them over through `setUnlocks` / `setCheckpoints` each time the chef's
+ * table opens. A save with no record plays at café level 0 with no
+ * checkpoints: the tier-0 menu and the Diner, which is exactly what a first
+ * visit should see.
  */
 @Injectable({ providedIn: 'root' })
 export class RestaurantLobbyService {
@@ -119,7 +120,7 @@ export class RestaurantLobbyService {
     /** Palettes this save may paint the café in. */
     readonly palettes = computed(() => paletteChoices(this.progress.clearedIds()));
 
-    // ─── seams for R7 / R10 ───
+    // ─── the save's café (the scene feeds these) ───
 
     setUnlocks(unlocks: RestaurantUnlocks): void {
         this._unlocks.set(unlocks);
@@ -198,7 +199,7 @@ export class RestaurantLobbyService {
             .filter(seat => seat.kind === 'peer')
             .map(seat => this.chefSeat(seat.id, selfSpecies));
         const seed = TableSessionService.drawSeed();
-        const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()));
+        const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()), this._unlocks());
         this.table.start(seed, start);
     }
 
@@ -216,6 +217,7 @@ export class RestaurantLobbyService {
             TableSessionService.drawSeed(),
             [{ peer: this.session.selfId, species: selfSpecies }],
             utcDayKey(new Date()),
+            this._unlocks(),
         );
     }
 
