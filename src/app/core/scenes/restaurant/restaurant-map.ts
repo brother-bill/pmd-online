@@ -103,16 +103,20 @@ const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
  * radius from the spawn so arriving never opens a prompt —
  * `restaurant-map.spec.ts` holds all of that for every layout.
  *
- * `chefTable` is the LEFT of the table's two cells.
+ * `chefTable` is the LEFT of the table's two cells. `records` (R15, §16.5)
+ * is the floor cell in front of the records board, which hangs on the wall
+ * cell beside it (`recordsBoardWall`).
  */
-export const LOBBY_ANCHORS: Readonly<Record<string, { chefTable: [number, number]; spinda: [number, number] }>> = {
-    diner: { chefTable: [17, 10], spinda: [17, 6] },
-    split: { chefTable: [17, 10], spinda: [17, 6] },
-    terrace: { chefTable: [5, 10], spinda: [16, 10] },
+export const LOBBY_ANCHORS: Readonly<
+    Record<string, { chefTable: [number, number]; spinda: [number, number]; records: [number, number] }>
+> = {
+    diner: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
+    split: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
+    terrace: { chefTable: [5, 10], spinda: [16, 10], records: [20, 8] },
 };
 
 /** The lobby's walk-up stations, by key. */
-export type RestaurantStationKey = 'chef-table' | 'spinda';
+export type RestaurantStationKey = 'chef-table' | 'spinda' | 'records';
 
 export interface RestaurantPalette {
     /** The dungeon whose atlas paints the room (doc 45 §4.2). */
@@ -277,6 +281,7 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
             // player walking up from the room sees its middle.
             'chef-table': { x: chefTable.x + ROOM_CELL_PX, y: tableCentre.y },
             spinda: cellCentre(w, at(lobby.spinda)),
+            records: cellCentre(w, at(lobby.records)),
         },
         chefTable,
         colliders,
@@ -320,6 +325,7 @@ export function restaurantMap(layout: RestaurantLayout): TiledMapJson {
                     point('spawn', layout.spawn),
                     point('chef-table', layout.anchors['chef-table']),
                     point('spinda', layout.anchors.spinda),
+                    point('records', layout.anchors.records),
                 ],
             },
             {
@@ -389,7 +395,29 @@ export function restaurantStations(layout: RestaurantLayout): DistrictStationDef
             npcName: 'Spinda',
             swappable: true,
         },
+        {
+            key: 'records',
+            anchor: 'records',
+            ...layout.anchors.records,
+            labelKey: 'story.restaurant.records.station',
+        },
     ];
+}
+
+/**
+ * The wall cell the records board hangs on: the first wall beside its
+ * anchor, looking up, left, right, then down — or the anchor itself on a
+ * layout that put it in open floor.
+ */
+export function recordsBoardWall(layout: RestaurantLayout): number {
+    const [x, y] = LOBBY_ANCHORS[layout.blueprint.id]?.records ?? [0, 0];
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= layout.w || ny >= layout.h) continue;
+        if (layout.kinds[ny * layout.w + nx] === 'wall') return ny * layout.w + nx;
+    }
+    return y * layout.w + x;
 }
 
 /** Walkable for the lobby walker — the complement of what `restaurantLayout` makes solid. */

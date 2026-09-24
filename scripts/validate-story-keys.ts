@@ -496,6 +496,31 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
     }
 }
 
+// restaurant-quests.config.ts (doc 45 §16.4, R14): Spinda's board builds its
+// wording from the config's ids (`restaurant-summary.model.ts`'s questKey /
+// milestoneKey / accessoryKey / cosmeticKey / slotKey), so a quest, a
+// milestone, an accessory or a café cosmetic added without its row fails HERE.
+{
+    const file = 'app/shared/config/restaurant-quests.config.ts';
+    const text = readFileSync(join(SRC, file), 'utf-8');
+    const ids = (re: RegExp) => [...text.matchAll(re)].map(m => m[1]);
+    const quests = ids(/\{ id: '([a-z0-9_]+)', measure:/g);
+    const milestones = ids(/\{ id: '([a-z0-9_]+)', furniture:/g);
+    const cosmetics = ids(/\{ id: '([a-z0-9_]+)', slot:/g);
+    const slots = [...new Set(ids(/slot: '([a-z]+)'/g))];
+    const accessories = [
+        ...new Set([...text.matchAll(/accessories: \[([^\]]*)\]/g)].flatMap(m => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map(a => a[1]))),
+    ];
+    if (quests.length === 0 || milestones.length === 0 || cosmetics.length === 0 || accessories.length === 0) {
+        fail(`${file}: a quest / milestone / cosmetic / accessory list read empty — scraper broken?`);
+    }
+    for (const id of quests) CONFIG_KEYS.push({ key: `story.restaurant.quest.${id}`, from: file });
+    for (const id of milestones) CONFIG_KEYS.push({ key: `story.restaurant.reward.${id}`, from: file });
+    for (const id of accessories) CONFIG_KEYS.push({ key: `story.restaurant.reward.accessory.${id}`, from: file });
+    for (const id of cosmetics) CONFIG_KEYS.push({ key: `story.restaurant.cosmetic.${id}`, from: file });
+    for (const slot of slots) CONFIG_KEYS.push({ key: `story.restaurant.cosmetic.slot.${slot}`, from: file });
+}
+
 // The bases themselves are subtree roots, not leaf keys — the literal
 // scanner above will have picked them up as `story.*` strings; drop them.
 for (const { key } of CONFIG_KEYS) {
