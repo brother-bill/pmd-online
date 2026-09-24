@@ -201,7 +201,7 @@ export class RestaurantLobbyService {
         if (!state || !card || !this.canStart()) return;
         const chefs = state.seats
             .filter(seat => seat.kind === 'peer')
-            .map(seat => this.chefSeat(seat.id, selfSpecies));
+            .map(seat => this.seatFor(seat.id, selfSpecies));
         const seed = TableSessionService.drawSeed();
         const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()), run);
         this.table.start(seed, start);
@@ -228,9 +228,10 @@ export class RestaurantLobbyService {
     /**
      * A chef's leader, as the kitchen view loads it. Ours is the scene's own
      * resolved leader; a teammate's comes off their presence (the name they
-     * broadcast) through the same adapter their ghost uses.
+     * broadcast) through the same adapter their ghost uses. Also how a
+     * spectator is seated at *Open the doors* (§13.3).
      */
-    private chefSeat(peer: string, selfSpecies: string): KitchenChefSeat {
+    seatFor(peer: string, selfSpecies: string): KitchenChefSeat {
         if (peer === this.session.selfId) return { peer, species: selfSpecies };
         const presence = this.session.peers().find(entry => entry.peerId === peer);
         const species = presence ? getPMDSpriteInfo(presence.species).spriteId : selfSpecies;

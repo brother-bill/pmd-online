@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenChefSeat, KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import { initKitchen, kitchenHash, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import type {
     CkFramePayload,
@@ -99,6 +99,24 @@ const RTT_SAMPLES = 16;
 export function framesFlow(state: KitchenState): boolean {
     if (state.phase === 'over') return false;
     return state.phase !== 'ended' || state.run !== undefined;
+}
+
+/**
+ * Who sits when the doors next open (§3.6, §13.3): the seated chefs still
+ * here, in their seats' order, then the peers watching the run for a seat —
+ * lowest id first, the rule every election here uses — up to `max`. A chef
+ * who left is not re-seated, so the next day is not scaled for a body that
+ * will never move.
+ */
+export function nextRoster(
+    chefs: readonly string[],
+    present: readonly string[],
+    gone: ReadonlySet<string>,
+    max: number,
+): string[] {
+    const kept = chefs.filter(peer => !gone.has(peer));
+    const waiting = present.filter(peer => !chefs.includes(peer) && !gone.has(peer)).sort();
+    return [...kept, ...waiting].slice(0, max);
 }
 
 export interface KitchenSessionOptions {
@@ -271,6 +289,25 @@ export class KitchenSession {
     /** This client's chef index, -1 while spectating. */
     get me(): number {
         return this.state ? this.state.chefs.findIndex(chef => chef.peer === this.selfId) : -1;
+    }
+
+    /**
+     * *Open the doors*' roster (§3.6, §13.3): the chefs still here, then
+     * whoever is watching this run and waiting for a seat — so a spectator
+     * walks into the next day's kitchen, and a chef who left does not stand
+     * in it. `seatOf` names a watcher's leader.
+     */
+    openRoster(seatOf: (peer: string) => KitchenChefSeat): KitchenChefSeat[] {
+        const chefs = this.state?.chefs ?? [];
+        return nextRoster(
+            chefs.map(chef => chef.peer),
+            [...this.present],
+            this.departed,
+            R.maxChefs,
+        ).map(peer => {
+            const chef = chefs.find(seated => seated.peer === peer);
+            return chef ? { peer, species: chef.species } : seatOf(peer);
+        });
     }
 
     /** Own intents not yet acked (cheap; `stats()` hashes the state). */
@@ -527,7 +564,12 @@ export class KitchenSession {
                 if (message.p.run === undefined || message.p.run === this.run) this.depart(from);
                 return;
             case 'ckSnapReq':
-                if (message.p.run === this.run && this.isHost) this.sendSnapshot(from);
+                if (message.p.run !== this.run) return;
+                // Asking for this run's state is being in it — a spectator's
+                // hello may have been lost, and its seat next day rides on
+                // the host knowing it is here (`openRoster`).
+                if (!this.departed.has(from)) this.present.add(from);
+                if (this.isHost) this.sendSnapshot(from);
                 return;
             case 'ckSnap':
                 this.onSnapshot(message.p, from);
@@ -543,7 +585,16 @@ export class KitchenSession {
     }
 
     private onHello(from: string, run: string | undefined): void {
-        if (run !== undefined && run !== this.run) return;
+        if (run === undefined) {
+            // "Is anybody cooking?" — a chef walking into the café mid-service
+            // (§1.2). Answer with the run so they can spectate it; asking is
+            // not being here, so it does not count them present.
+            if (this.state && framesFlow(this.state)) {
+                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq } }, from);
+            }
+            return;
+        }
+        if (run !== this.run) return;
         this.present.add(from);
         if (!this.departed.delete(from)) return;
         // Back inside the grace: unpark. Past it, the chef stays parked for

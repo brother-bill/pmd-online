@@ -29,18 +29,20 @@ export interface KitchenAutopilotPort {
  * reached for the same pot, and the day was lost.)
  *
  * Each client then sends only its own chef's intents. The host's land on the
- * next tick, exactly as in the golden; a guest's land a round trip later, and
- * the one thing that must not follow from that is a second press — the bot
- * re-presses an `ia` whose effect it has not seen yet, and a second `ia` on a
- * crate puts the thing back. So a guest's press waits while one of its own is
- * unacked (the bot's MEMORY still advances exactly as on every other client;
- * only what goes on the wire is held).
+ * next tick, exactly as in the golden; a guest's land a round trip later,
+ * and the crew is built for that (`KitchenBotOptions.lagged`): it walks in
+ * legs whose start and stop are pressed a leg apart instead of steering on
+ * what it sees — steering on a picture a round trip old overshoots and
+ * swings (the probe watched a guest's chef pace the dining room for a whole
+ * day, 2026-09-24) — and it waits a round trip for a press's effect before
+ * pressing again, so a slow ack is never a second press. Every copy of the
+ * crew runs the same lagged plan, host's chefs included, so they agree.
  *
  * `applied` must see EVERY applied state, in order — hook it to the
  * session's apply, not to a render frame, which can skip ticks.
  */
 export class KitchenAutopilot {
-    private readonly bot = new KitchenBot();
+    private readonly bot = new KitchenBot(undefined, { lagged: true });
 
     /** One applied state; presses whatever the crew plans for the local chef. */
     applied(state: KitchenState, port: KitchenAutopilotPort): KitchenIntent[] {
@@ -48,7 +50,6 @@ export class KitchenAutopilot {
         const pressed: KitchenIntent[] = [];
         for (const input of this.bot.plan(state)) {
             if (!('i' in input) || input.c !== me) continue;
-            if (input.i.kind !== 'mv' && port.pendingPresses > 0) continue;
             port.submit(input.i);
             pressed.push(input.i);
         }
