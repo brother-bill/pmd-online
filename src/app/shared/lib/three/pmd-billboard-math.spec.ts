@@ -9,6 +9,8 @@ import {
     pmdDirectionForView,
     pmdFrameAt,
     PMD_DIRECTIONS,
+    rimBacklight,
+    rimTexelStep,
     snappedFrameOrigin,
     texelToScreenPx,
     type RgbaBlock,
@@ -196,5 +198,25 @@ describe('handTexel', () => {
         expect(handTexel(offsets, 4, 1)).toBeNull();
         expect(handTexel(offsets, 2, 0)).toBeNull();
         expect(handTexel(undefined, 0, 0)).toBeNull();
+    });
+});
+
+describe('rim light (doc 44 §5.4)', () => {
+    it('snaps the light as the camera sees it to one of the eight neighbouring texels', () => {
+        expect(rimTexelStep(0, 1)).toEqual({ x: 0, y: 1 });
+        expect(rimTexelStep(-0.2, 1)).toEqual({ x: 0, y: 1 });
+        expect(rimTexelStep(1, 0.9)).toEqual({ x: 1, y: 1 });
+        expect(rimTexelStep(-1, 0.1)).toEqual({ x: -1, y: 0 });
+        expect(rimTexelStep(0.3, -2)).toEqual({ x: 0, y: -1 });
+    });
+
+    it('lights the top edge when the light is dead ahead or behind', () => {
+        expect(rimTexelStep(0, 0)).toEqual({ x: 0, y: 1 });
+    });
+
+    it('is full when backlit and a trace when front-lit', () => {
+        expect(rimBacklight(1)).toBe(1);
+        expect(rimBacklight(-1)).toBeCloseTo(0.35);
+        expect(rimBacklight(0.5)).toBeGreaterThan(rimBacklight(0));
     });
 });

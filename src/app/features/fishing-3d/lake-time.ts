@@ -24,8 +24,8 @@ export function lakePhaseAt(date: Date): LakePhase {
 
 /**
  * How far towards the night palette the lake is at `date`, 0 (day) to 1
- * (night). Dusk and dawn ramp linearly across their hours — the day/night
- * pair in one lerp until F3D-6 adds palettes of their own.
+ * (night). Dusk and dawn ramp linearly across their hours, so the twilight
+ * palette peaks at their midpoint (`lakePaletteLeg`).
  */
 export function clockNightWeight(date: Date): number {
     const { duskStartHour, nightStartHour, dawnStartHour, dayStartHour } = FISHING_3D.clock;
@@ -65,9 +65,47 @@ export function stepNightBlend(
     return target > current ? Math.min(target, current + step) : Math.max(target, current - step);
 }
 
+/** The twilight between day and night: dawn in the morning, dusk after noon. */
+export type LakeTwilight = 'dawn' | 'dusk';
+
+/**
+ * Which twilight a day/night blend passes through at `date`. The clock's own
+ * dawn and dusk are the morning and evening halves of the day, and a pinned
+ * sky changed mid-afternoon fades through a sunset rather than a sunrise.
+ */
+export function lakeTwilightAt(date: Date): LakeTwilight {
+    return date.getHours() < 12 ? 'dawn' : 'dusk';
+}
+
+/** The four stops of the sky lerp (doc 44 §7), as `FISHING_3D.palettes` names them. */
+export type LakePaletteStop = 'day' | LakeTwilight | 'night';
+
+/**
+ * The two palettes a blend sits between, and how far along: day at 0, the
+ * twilight at 0.5, night at 1. So dusk and dawn are the third and fourth
+ * stops of the SAME lerp — one scalar still drives the fade, the canvas
+ * description and the clock.
+ */
+export function lakePaletteLeg(
+    night: number,
+    twilight: LakeTwilight,
+): { readonly from: LakePaletteStop; readonly to: LakePaletteStop; readonly t: number } {
+    const n = Math.min(1, Math.max(0, night));
+    return n <= 0.5 ? { from: 'day', to: twilight, t: n * 2 } : { from: twilight, to: 'night', t: n * 2 - 1 };
+}
+
 /** Which of the scene descriptions fits a blend: the canvas's accessible name. */
-export function lakeLightingPhase(night: number): 'day' | 'twilight' | 'night' {
+export function lakeLightingPhase(night: number, twilight: LakeTwilight): 'day' | LakeTwilight | 'night' {
     if (night < 0.25) return 'day';
     if (night > 0.75) return 'night';
-    return 'twilight';
+    return twilight;
+}
+
+/**
+ * How much of the star field shows: none until the blend is past the
+ * twilight stop, then fading in to full night.
+ */
+export function lakeStarWeight(night: number): number {
+    const t = Math.min(1, Math.max(0, (night - 0.5) * 2));
+    return t * t * (3 - 2 * t);
 }
