@@ -355,21 +355,38 @@ interface ParkableLoop {
             /* Screen space: this lives in a CDK pane, so lengths are real
                authored px and text sizes are explicit, with an explicit
                unitless line-height (the pane zoom re-rounds normal). */
+            /* The view scrolls itself rather than being clipped (1.4.4, 1.4.10):
+               the pond's panel is a fixed 48dvh and hides overflow for the
+               lake, and at 200% the time row and the two hints outgrew it —
+               the Cast button and half the controls hint were cut off, with
+               no way to reach them (F3D-7). */
             :host {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
                 height: 100%;
                 min-height: 0;
+                overflow-x: hidden;
+                overflow-y: auto;
             }
+            /* The scene never gives way to the text under it: it keeps the
+               larger of most of the panel and a floor it stays playable at
+               (the timing bar, the action button and the reel pad all live
+               on it). Before this it was squeezed to a 16px strip at 200%,
+               and to a letterbox at 1080p. The rest scrolls beneath. */
             .stage {
                 position: relative;
-                flex: 1;
-                min-height: 0;
+                flex: 1 0 auto;
+                min-height: max(70%, 132px);
                 background: #0b1422;
                 border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
             }
+            /* Out of flow, so the stage sizes the canvas and never the other
+               way round: in flow, its intrinsic height is the drawing
+               buffer's, which the ResizeObserver sets from its height. */
             .lake-canvas {
+                position: absolute;
+                inset: 0;
                 display: block;
                 width: 100%;
                 height: 100%;
