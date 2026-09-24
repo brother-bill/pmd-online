@@ -918,15 +918,22 @@ function scheduleTools(
  *
  * An `ended` one-day service and an `over` run are returned as they are. A
  * run's `ended` (the day's results) is frozen too, but for the host inputs
- * that move it on. `planning` is the room between shifts: chefs walk and the
- * radio turns; nothing else moves.
+ * that move it on — and a chef's press there does nothing but is still ACKED
+ * (its seq lands in `seen`): frames keep flowing through the results (doc 45
+ * §16.6), and an intent the watermark never reached would be retried by its
+ * sender until the sync chip gave up on it. `planning` is the room between
+ * shifts: chefs walk and the radio turns; nothing else moves.
  */
 export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): KitchenState {
     if (state.phase === 'over') return state;
     if (state.phase === 'ended') {
-        if (!state.run || !inputs.some(isHostInput)) return state;
+        if (!state.run || inputs.length === 0) return state;
         const s = structuredClone(state) as KitchenState;
-        for (const input of inputs) if (isHostInput(input)) applyHostInput(s, gridOf(s), input.h);
+        for (const input of inputs) {
+            if (isHostInput(input)) applyHostInput(s, gridOf(s), input.h);
+            else if (s.phase !== 'ended') applyInput(s, gridOf(s), input);
+            else if (input.q > (s.seen[input.c] ?? 0) && s.chefs[input.c]) s.seen[input.c] = input.q;
+        }
         return s;
     }
     const s = structuredClone(state) as KitchenState;

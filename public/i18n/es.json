@@ -3717,7 +3717,11 @@
                     "bottle": "Una bebida lista",
                     "mix": "Un plato cocinado",
                     "mop": "La fregona"
-                }
+                },
+                "syncing": "Resincronizando…",
+                "synced": "Sincronizado",
+                "syncRtt": "Sincronizado · {{ms}} ms",
+                "desyncs": "Resincronizado ×{{count}}"
             },
             "results": {
                 "title": "Fin del servicio — {{layout}}",

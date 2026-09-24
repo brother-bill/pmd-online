@@ -18,7 +18,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getDungeonById } from '../../config/dungeon-registry';
 import type { DishDef } from '../../config/recipes.config';
 import type { BlueprintDef } from '../../config/restaurant/blueprints';
-import type { KitchenAssists } from '../../lib/kitchen/kitchen-machine';
+import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { RestaurantAssistsComponent } from '../overlays/restaurant/assists/restaurant-assists.component';
@@ -30,6 +30,8 @@ export interface RestaurantLobbyDialogData {
     /** The room on screen, which the draft starts from. */
     blueprintId: string;
     palette: string;
+    /** Our café's run facts (doc 45 §13): a start dealt here is a run. */
+    run?: KitchenRunSetup;
 }
 
 type LobbyTab = 'blueprint' | 'menu' | 'chefs' | 'continue';
@@ -556,10 +558,16 @@ export class RestaurantLobbyDialogComponent {
         if (!this.lobby.atTable()) this.lobby.resetDraft(this.data.blueprintId, this.data.palette);
 
         // The table started: every seated chef's dialog closes on the same
-        // payload, read off the same `started` event.
+        // payload, read off the same `started` event. Closed from a microtask:
+        // closing destroys this view, and doing that from inside its own
+        // effect, mid change detection, left Angular walking a destroyed
+        // view ("view[EFFECTS] is not iterable" on every chef at Start).
+        let closing = false;
         effect(() => {
             const start = this.lobby.start();
-            if (start) this.dialogRef.close(start);
+            if (!start || closing) return;
+            closing = true;
+            queueMicrotask(() => this.dialogRef.close(start));
         });
 
         // Walking away from the table is standing up from it — unless it has
@@ -690,7 +698,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected solo(): void {
-        const start = this.lobby.solo(this.data.selfSpecies);
+        const start = this.lobby.solo(this.data.selfSpecies, this.data.run);
         if (start) this.dialogRef.close(start);
     }
 
@@ -700,7 +708,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected startTogether(): void {
-        this.lobby.startTogether(this.data.selfSpecies);
+        this.lobby.startTogether(this.data.selfSpecies, this.data.run);
     }
 
     protected close(): void {

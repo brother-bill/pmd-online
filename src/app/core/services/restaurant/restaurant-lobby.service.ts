@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { utcDayKey } from '@singularity/pmd-contracts';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import type { KitchenChefSeat } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenChefSeat, KitchenRunSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { vetoThreshold } from '../../../shared/lib/multiplayer/seq-table';
 import type { TableSeat } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from '../party/party-session.service';
@@ -189,8 +189,12 @@ export class RestaurantLobbyService {
         this.table.propose(structuredClone(this._draft()));
     }
 
-    /** Host: deal the live card to the seated chefs. `selfSpecies` is our own leader's sprite id. */
-    startTogether(selfSpecies: string): void {
+    /**
+     * Host: deal the live card to the seated chefs. `selfSpecies` is our own
+     * leader's sprite id; `run` is our café's run facts (§13) — a lobby start
+     * is a run.
+     */
+    startTogether(selfSpecies: string, run?: KitchenRunSetup): void {
         const state = this.state();
         const card = this.proposal();
         if (!state || !card || !this.canStart()) return;
@@ -198,7 +202,7 @@ export class RestaurantLobbyService {
             .filter(seat => seat.kind === 'peer')
             .map(seat => this.chefSeat(seat.id, selfSpecies));
         const seed = TableSessionService.drawSeed();
-        const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()));
+        const start = buildRestaurantStart(card, seed, chefs, utcDayKey(new Date()), run);
         this.table.start(seed, start);
     }
 
@@ -207,7 +211,7 @@ export class RestaurantLobbyService {
      * to this client. Leaves the shared table first, so a player who sat and
      * then chose Solo is not holding a seat in somebody else's lobby.
      */
-    solo(selfSpecies: string): RestaurantStart | null {
+    solo(selfSpecies: string, run?: KitchenRunSetup): RestaurantStart | null {
         const draft = this._draft();
         if (configProblem(draft) !== null) return null;
         this.leaveTable();
@@ -216,6 +220,7 @@ export class RestaurantLobbyService {
             TableSessionService.drawSeed(),
             [{ peer: this.session.selfId, species: selfSpecies }],
             utcDayKey(new Date()),
+            run,
         );
     }
 

@@ -4,7 +4,7 @@ import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.co
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
-import { hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
+import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
 
@@ -144,6 +144,14 @@ import type { HudText } from './restaurant-hud.model';
                         </li>
                     }
                 </ul>
+                @if (sync(); as link) {
+                    <p class="sync chip" [class.trouble]="link.trouble">
+                        <span>{{ t(link.text) }}</span>
+                        @if (link.desyncs) {
+                            <span class="tag">{{ t(link.desyncs) }}</span>
+                        }
+                    </p>
+                }
                 <app-restaurant-announcer />
             </section>
         }
@@ -376,6 +384,18 @@ import type { HudText } from './restaurant-hud.model';
             .held {
                 color: #dfe4f2;
             }
+            /* The party's link, bottom-right, out of the chefs' row. */
+            .sync {
+                position: absolute;
+                right: 16px;
+                bottom: 16px;
+                margin: 0;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                color: #dfe4f2;
+            }
+            .sync.trouble {
+                color: var(--pmd-gold, #f8d030);
+            }
         `,
     ],
 })
@@ -406,6 +426,10 @@ export class RestaurantHudComponent {
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];
+    });
+    protected readonly sync = computed(() => {
+        const feed = this.feed();
+        return feed ? hudSync(feed) : null;
     });
 
     protected t(text: HudText): string {

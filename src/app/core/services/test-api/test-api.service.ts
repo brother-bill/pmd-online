@@ -1711,6 +1711,36 @@ export class TestApiService {
             },
 
             /**
+             * One HOST input, as the planning panel or the results' Continue
+             * would send it (doc 45 §16.6): `{ kind: 'layout', rows, vessels }`,
+             * `{ kind: 'radio', at }`, `{ kind: 'buy', u }`, `{ kind: 'open',
+             * roster }`, `{ kind: 'next' }`, `{ kind: 'retire' }`. Parsed like
+             * a frame's host input and framed on the next tick; false when
+             * malformed, when no service runs, or on a guest (only the host
+             * frames).
+             */
+            restaurantHost: (input: unknown) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantHost?: (raw: unknown) => boolean;
+                };
+                return scene?.debugRestaurantHost?.(input) ?? false;
+            },
+
+            /**
+             * Let the crew bot cook this client's chef (`KitchenAutopilot`):
+             * every service from now on, the running one included, until
+             * `restaurantBot(false)`. In a party, turn it on on EVERY client
+             * before the doors open — each runs the whole crew over the same
+             * frames and presses only its own chef (doc 45 §8.3).
+             */
+            restaurantBot: (on: boolean) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantBot?: (on: boolean) => boolean;
+                };
+                return scene?.debugRestaurantBot?.(on === true) ?? false;
+            },
+
+            /**
              * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's

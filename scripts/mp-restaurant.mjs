@@ -1,13 +1,29 @@
 #!/usr/bin/env node
 /**
- * Spinda's Café, two real clients, one service (doc 45 §8.3, R9).
+ * Spinda's Café, two real clients, a two-day RUN (doc 45 §8.3, R9; §17's
+ * amended R9: day 1, planning with a layout commit and a radio turn, day 2).
  *
  * The sync spec (`src/testing/restaurant-sync.spec.ts`) proves the protocol
  * in a fake room; `pnpm run measure:kitchen` counts its bytes offline. This
  * is the one place the café meets a real WebRTC link: two headless browsers
- * in one party, both at the chef's table, a bot on each pressing through
- * `__pmdTestApi.restaurantIntent` (the path a key takes), and a tap on every
- * RTCDataChannel counting what actually left it.
+ * in one party, both at the chef's table (the probe asserts each lobby shows
+ * BOTH chefs), the table host's card proposed, readied and started; a crew
+ * bot on each client (`__pmdTestApi.restaurantBot` — every client runs the
+ * whole deterministic crew over the same frames and presses only its own
+ * chef, through the session like a key); and a tap on every RTCDataChannel
+ * counting what actually left it.
+ *
+ * The run: day 1 is served; the host presses Continue on the results (the
+ * guest's reads "Close" — only the host moves a run on); in planning the host
+ * commits a re-organised room and turns the radio (`restaurantHost`, the sink
+ * the planning panel uses) and both clients must show the same layout and
+ * track; the host opens the doors; day 2 is served to its results.
+ *
+ * The card is the easy tier-0 menu (Apple Slices, Dream Juice, Sitrus
+ * Sizzle) under the Relaxed patience assist, because a run's day has to be
+ * WON to see the next one: the bot crew wins that card on every seed tried
+ * (`restaurant-sync.spec.ts` plays the same run in a fake room), and loses the
+ * Diner's default menu on some.
  *
  * Per second it prints, for each client: the machine's tick and hash, the
  * scene's `desyncs`, the intent round-trip p50/p95 (a guest's `ckIntent`
@@ -81,8 +97,9 @@ const opt = (n, d) => {
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
 const JSON_OUT = opt('json', '');
-/** Hard stop for the service part, seconds (a Diner service is 243). */
-const SECONDS = Number(opt('seconds', '330'));
+
+/** Hard stop for the run part, seconds (two Diner days are ~490 of service). */
+const SECONDS = Number(opt('seconds', '720'));
 
 const t0 = Date.now();
 const stamp = () => `+${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -109,9 +126,14 @@ async function until(page, fn, { timeout = 60_000, label = 'condition', arg } = 
  * guest's `ckIntent {from, seq}` with the first `ckFrame` input `{c, q}`
  * that carries it back: that is the intent round trip.
  *
- * A second loop, once a frame, keeps `restaurantState().hash` at every 20th
- * tick — the ticks the host's frames carry a hash on — so the probe can
- * compare the two clients at the SAME tick rather than at the same moment.
+ * A second loop, once a frame, keeps `restaurantState().hash` for every frame
+ * it sees, so the probe can compare the two clients at the SAME frame rather
+ * than at the same moment. The key is the frame seq (one per frame, the same
+ * on both — a tick is not: a run's clock restarts each planning, and its
+ * results frame the same tick while acks land), with the day and
+ * planning/service beside it for the report; a solo service (each client's own
+ * tutorial shift) is not the shared run and is not kept. It also counts
+ * animation frames — the pages' paint rate, printed beside the round trip.
  */
 function installTap() {
     const HEADER = 36;
@@ -124,17 +146,32 @@ function installTap() {
         rtt: [],
         hashes: {},
         lastPhase: null,
+        frames: 0,
     };
     window.__ckTap = tap;
 
     const bytesOf = data =>
         data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+    // Trystero 0.25 shares one peer connection across rooms and wraps every
+    // action chunk in a ROOM frame (`shared-peer`'s wrapRoomFrame: version 1,
+    // a 2-byte token length, the token); version 2 is a presence frame with
+    // no action inside. The bytes counted are the whole frame — what the
+    // channel carried.
+    const unwrap = bytes => {
+        if (bytes[0] === 1 && bytes.byteLength >= 3) {
+            const header = 3 + ((bytes[1] << 8) | bytes[2]);
+            return bytes.byteLength > header ? bytes.subarray(header) : null;
+        }
+        if (bytes[0] === 2) return null;
+        return bytes;
+    };
     const read = data => {
-        const bytes = bytesOf(data);
+        const raw = bytesOf(data);
+        const bytes = raw && unwrap(raw);
         if (!bytes || bytes.byteLength < HEADER) return null;
         const type = decoder.decode(bytes.subarray(0, TYPE_BYTES)).replace(/\0+$/, '');
         const tag = bytes[34];
-        return { type, bytes, size: bytes.byteLength, single: (tag & 1) === 1 && (tag & 2) === 0 && (tag & 8) === 8 };
+        return { type, bytes, size: raw.byteLength, single: (tag & 1) === 1 && (tag & 2) === 0 && (tag & 8) === 8 };
     };
     const json = msg => {
         try {
@@ -197,70 +234,22 @@ function installTap() {
 
     const watch = () => {
         const state = window.__pmdTestApi?.restaurantState?.();
-        if (state && state.phase !== 'lobby' && state.tick % 20 === 0) tap.hashes[state.tick] = state.hash;
+        if (state && state.phase !== 'lobby' && !state.solo) {
+            tap.hashes[`${state.run?.day ?? 0}:${state.phase === 'planning' ? 'p' : 's'}:${state.frameSeq}`] = state.hash;
+        }
+        tap.frames += 1;
         if (state) tap.lastPhase = state.phase;
         requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
 }
 
-// ─── the in-page bot ───
-
-/**
- * A chef that walks and presses through `restaurantIntent` — the path a key
- * takes. It reads only what `restaurantState()` gives (its own chef's cell
- * and hands), so it plays nothing well: it is there to put a steady, varied
- * stream of every intent kind on a REAL link — direction changes, presses
- * at the station in front, work holds — which is what the round trip and
- * the byte counts need. Seeded per client; no `Math.random`.
- */
-function startBot(seed) {
-    let a = seed >>> 0;
-    const rng = () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    const api = () => window.__pmdTestApi;
-    const U = 256;
-    const W = 24; // the Diner's width in cells
-    const STEP = [[0, 0], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
-    let lastTick = -1;
-    const bot = { presses: 0, moves: 0, stopped: false };
-    window.__ckBot = bot;
-    const loop = () => {
-        if (bot.stopped) return;
-        const state = api()?.restaurantState?.();
-        if (state && (state.phase === 'service' || state.phase === 'lastOrders') && state.tick !== lastTick) {
-            lastTick = state.tick;
-            const me = state.chefs.findIndex(chef => chef.peer === window.__ckSelf) ;
-            const chef = state.chefs[me >= 0 ? me : 0];
-            const roll = rng();
-            if (roll < 0.04) {
-                const d = Math.floor(rng() * 9);
-                if (api().restaurantIntent({ kind: 'mv', d, x: chef.x, y: chef.y })) bot.moves += 1;
-            } else if (roll < 0.07) {
-                const [dx, dy] = STEP[chef.face] ?? STEP[5];
-                const cx = Math.max(0, Math.min(W - 1, Math.floor(chef.x / U) + dx));
-                const cy = Math.max(0, Math.floor(chef.y / U) + dy);
-                if (api().restaurantIntent({ kind: 'ia', c: cy * W + cx })) bot.presses += 1;
-            } else if (roll < 0.075) {
-                const [dx, dy] = STEP[chef.face] ?? STEP[5];
-                const c = (Math.floor(chef.y / U) + dy) * W + Math.floor(chef.x / U) + dx;
-                api().restaurantIntent({ kind: 'wk', on: rng() < 0.5 ? 1 : 0, c: Math.max(0, c) });
-            }
-        }
-        requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-}
-
 // ─── clients ───
 
 async function openClient(browser, tag, starter) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    // Small on purpose: two software-GL pages share this machine's cores, and
+    // a big canvas's paint time is main-thread time the session waits behind.
+    const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
     await context.addInitScript(installTap);
     const page = await context.newPage();
     page.on('pageerror', e => note(`${tag} !! pageerror ${String(e).slice(0, 200)}`));
@@ -340,36 +329,137 @@ async function intoTheKitchen(c) {
     note(`${c.tag} worked the shift`);
 }
 
-/** Both at the chef's table: sit, A proposes (joining the table already may have), both ready, A starts. */
+/** Where each client stands at the chef's table (`restaurantState().lobby`). */
+const lobbyOf = c => c.page.evaluate(() => window.__pmdTestApi.restaurantState()?.lobby ?? null);
+
+/**
+ * Both at the chef's table: Cook together on each (joining seats you), then
+ * BOTH lobbies must show both chefs — the merge that failed before R6b. The
+ * table host (the lower peer id, whoever sat first) picks the card, proposes
+ * it; both ready; the host starts. Returns [host, guest].
+ */
 async function sitAndStart(a, b) {
-    const btn = (c, name) => c.page.getByRole('dialog').getByRole('button', { name, exact: true });
+    const dialog = c => c.page.getByRole('dialog');
+    const btn = (c, name) => dialog(c).getByRole('button', { name, exact: true });
     for (const c of [a, b]) {
         await c.page.evaluate(() => void window.__pmdTestApi.openDistrictStation('chef-table'));
         await btn(c, 'Cook together').click();
-        // Joining an open table seats you when a seat is free; Sit is only
-        // there when it did not.
-        const sit = btn(c, 'Sit');
-        if (await sit.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await sit.click();
     }
-    if (await btn(a, 'Propose').isVisible().catch(() => false)) await btn(a, 'Propose').click();
-    note('A proposed the card');
     for (const c of [a, b]) {
+        await until(c.page, () => (window.__pmdTestApi.restaurantState()?.lobby?.seats.length ?? 0) === 2, {
+            label: `${c.tag}'s lobby shows two chefs`,
+            timeout: 30_000,
+        });
+    }
+    const [la, lb] = [await lobbyOf(a), await lobbyOf(b)];
+    note(`both lobbies show two chefs: A ${JSON.stringify(la.seats)} host ${la.host.slice(0, 6)} · B ${JSON.stringify(lb.seats)} host ${lb.host.slice(0, 6)}`);
+    if (la.host !== lb.host || JSON.stringify(la.seats) !== JSON.stringify(lb.seats)) {
+        throw new Error('the two lobbies disagree on the table');
+    }
+    const [host, guest] = la.host === a.selfId ? [a, b] : [b, a];
+    note(`${host.tag} hosts the table`);
+
+    // The card: Relaxed patience, and Dream Juice in for Oran Stew.
+    await dialog(host).getByRole('tab', { name: 'Blueprint' }).click();
+    for (let i = 0; i < 4; i++) {
+        const patience = dialog(host).getByRole('button', { name: /^Customer patience:/ });
+        if (/Relaxed/.test((await patience.getAttribute('aria-label')) ?? '')) break;
+        await patience.click();
+    }
+    await dialog(host).getByRole('tab', { name: 'Menu' }).click();
+    await dialog(host).getByRole('button', { name: /Dream Juice/ }).click();
+    await dialog(host).getByRole('button', { name: /Oran Stew/ }).click();
+    await btn(host, 'Propose').click();
+    await until(host.page, () => window.__pmdTestApi.restaurantState()?.lobby?.proposed === true, { label: 'card proposed' });
+    note(`${host.tag} proposed the card (Apple Slices, Dream Juice, Sitrus Sizzle; Relaxed patience)`);
+    for (const c of [host, guest]) {
         await btn(c, 'Ready').waitFor({ state: 'visible', timeout: 30_000 });
         await btn(c, 'Ready').click();
     }
     await until(
-        a.page,
+        host.page,
         () => [...document.querySelectorAll('[role=dialog] button')].some(el => el.textContent?.trim() === 'Start' && el.getAttribute('aria-disabled') !== 'true'),
         { label: 'Start enabled', timeout: 30_000 },
     );
-    await btn(a, 'Start').click();
-    note('A started the service');
-    for (const c of [a, b]) {
+    // The crews start together: both bots on before the doors open.
+    for (const c of [host, guest]) await c.page.evaluate(() => window.__pmdTestApi.restaurantBot(true));
+    await btn(host, 'Start').click();
+    note(`${host.tag} started the run`);
+    for (const c of [host, guest]) {
         await until(c.page, () => ['countdown', 'service'].includes(window.__pmdTestApi.restaurantState()?.phase), {
             label: `${c.tag} service`,
             timeout: 60_000,
         });
     }
+    return [host, guest];
+}
+
+/** The day's results are up on a client (`disableClose`, so Escape leaves it). */
+const resultsUp = c => c.page.locator('app-restaurant-results').count().then(n => n > 0);
+
+/** Press the results' first button: the host's "Plan day N", the guest's "Close". */
+async function continueFromResults(c) {
+    const results = c.page.locator('app-restaurant-results');
+    await results.waitFor({ state: 'visible', timeout: 60_000 });
+    const button = results.locator('button[cdkfocusinitial]').first();
+    const label = (await button.innerText()).trim();
+    await button.click();
+    return label;
+}
+
+/**
+ * Between the days (§13.3): the host commits a re-organised room and turns
+ * the radio through the planning panel's own sink, both clients must show
+ * both, and the host opens the doors.
+ */
+async function planDay2(host, guest) {
+    for (const c of [host, guest]) {
+        await until(c.page, () => {
+            const s = window.__pmdTestApi.restaurantState();
+            return s?.phase === 'planning' && s.run?.day === 2;
+        }, { label: `${c.tag} planning day 2`, timeout: 60_000 });
+    }
+    note('both clients are in planning for day 2');
+    const before = await host.page.evaluate(() => window.__pmdTestApi.restaurantState());
+    // The kitchen's middle counter row opened up — `kitchen-run.spec.ts`'s valid move.
+    const layout = { rows: [...before.layout.rows], vessels: { ...before.layout.vessels } };
+    layout.rows[5] = '#.PPPPPPPPP...PPPPPPPPP#';
+    const layoutSent = await host.page.evaluate(l => window.__pmdTestApi.restaurantHost({ kind: 'layout', ...l }), layout);
+    const at = (before.radioAt + 3) % 10;
+    const radioSent = await host.page.evaluate(n => window.__pmdTestApi.restaurantHost({ kind: 'radio', at: n }), at);
+    const guestRefused = !(await guest.page.evaluate(() => window.__pmdTestApi.restaurantHost({ kind: 'radio', at: 0 })));
+    note(`host inputs sent: layout ${layoutSent}, radio ${radioSent} (→ ${at}); a guest's refused: ${guestRefused}`);
+    for (const c of [host, guest]) {
+        await until(
+            c.page,
+            ([r, n]) => {
+                const s = window.__pmdTestApi.restaurantState();
+                return s?.radioAt === n && JSON.stringify(s.layout?.rows) === JSON.stringify(r);
+            },
+            { label: `${c.tag} shows the new layout and the radio's track`, arg: [layout.rows, at], timeout: 10_000 },
+        );
+    }
+    note('both clients show the committed layout and the radio on the same track');
+    // Hashes THROUGH planning: stay until both clients have kept a planning
+    // tick in common (frames flow at 20 Hz here too, §16.6).
+    const plannedTicks = async c => c.page.evaluate(() => Object.keys(window.__ckTap.hashes).filter(k => k.startsWith('2:p:')));
+    for (let i = 0; i < 40; i++) {
+        const [pa, pb] = [await plannedTicks(host), await plannedTicks(guest)];
+        if (pa.filter(k => pb.includes(k)).length >= 20) break;
+        await sleep(250);
+    }
+    const opened = await host.page.evaluate(() => {
+        const s = window.__pmdTestApi.restaurantState();
+        return window.__pmdTestApi.restaurantHost({ kind: 'open', roster: s.chefs.map(chef => ({ peer: chef.peer, species: chef.species })) });
+    });
+    note(`host opened the doors for day 2: ${opened}`);
+    for (const c of [host, guest]) {
+        await until(c.page, () => ['countdown', 'service'].includes(window.__pmdTestApi.restaurantState()?.phase), {
+            label: `${c.tag} day 2 service`,
+            timeout: 30_000,
+        });
+    }
+    return { guestRefused };
 }
 
 // ─── reporting ───
@@ -385,6 +475,14 @@ async function sample(c) {
         const ck = book => Object.fromEntries(Object.entries(book).filter(([type]) => type.startsWith('ck')));
         return {
             phase: state?.phase ?? null,
+            day: state?.run?.day ?? 0,
+            runStatus: state?.run?.status ?? null,
+            served: state?.served ?? 0,
+            rttMs: state?.rttMs ?? null,
+            syncTrouble: state?.syncTrouble ?? false,
+            self: state?.self ?? -1,
+            bot: state?.bot ?? null,
+            parked: (state?.chefs ?? []).map(chef => chef.parked),
             tick: state?.tick ?? 0,
             hash: state?.hash ?? 0,
             desyncs: state?.desyncs ?? 0,
@@ -395,7 +493,7 @@ async function sample(c) {
             out: ck(tap.out),
             in: ck(tap.in),
             hashes: tap.hashes,
-            bot: window.__ckBot ?? null,
+            frames: tap.frames,
         };
     });
 }
@@ -407,8 +505,9 @@ function line(tag, s, prev, dt) {
             .map(([type, row]) => `${type.slice(2)} ${kb((row.bytes - (before?.[type]?.bytes ?? 0)) / dt)}`)
             .join(' ');
     return (
-        `${tag} t=${String(s.tick).padStart(5)} ${s.phase?.padEnd(10)} hash=${String(s.hash).padStart(10)} ` +
-        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
+        `${tag} d${s.day} t=${String(s.tick).padStart(5)} ${s.phase?.padEnd(10)} hash=${String(s.hash).padStart(10)} served=${s.served} ` +
+        `fps=${prev ? Math.round((s.frames - prev.frames) / dt) : '-'} ` +
+        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} bot=${s.bot ? `${s.bot.attached ? 'on' : 'off'}/${s.bot.pressed}` : '-'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
         `out/s: ${rate(s.out, prev?.out) || '—'}`
     );
 }
@@ -416,47 +515,45 @@ function line(tag, s, prev, dt) {
 /** Ticks both clients hashed, and the ones where they disagree. */
 function compareHashes(a, b) {
     const shared = Object.keys(a.hashes).filter(t => t in b.hashes);
-    const differ = shared.filter(t => a.hashes[t] !== b.hashes[t]).map(Number);
+    const differ = shared.filter(t => a.hashes[t] !== b.hashes[t]);
     return { shared: shared.length, differ };
 }
 
 // ─── main ───
 
 async function main() {
-    const browser = await chromium.launch({
-        headless: HEADLESS,
-        args: [
-            '--autoplay-policy=no-user-gesture-required',
-            // A hidden host tab stalls the room (doc 45 §3.2): two headless
-            // pages are two background tabs as far as the throttler knows.
-            '--disable-background-timer-throttling',
-            '--disable-renderer-backgrounding',
-            '--disable-backgrounding-occluded-windows',
-        ],
-    });
+    // ONE Chrome per client. Two pages in one browser share one GPU process,
+    // and under software GL that process was the whole machine's bottleneck:
+    // 270% CPU, both pages painting at 4-5 fps with their main threads parked
+    // on it, and the round trip measured was a paint, not the link.
+    const launch = () =>
+        chromium.launch({
+            headless: HEADLESS,
+            args: [
+                '--autoplay-policy=no-user-gesture-required',
+                // A hidden host tab stalls the room (doc 45 §3.2): two headless
+                // pages are two background tabs as far as the throttler knows.
+                '--disable-background-timer-throttling',
+                '--disable-renderer-backgrounding',
+                '--disable-backgrounding-occluded-windows',
+            ],
+        });
+    const browsers = [await launch(), await launch()];
     const failures = [];
     const samples = [];
     try {
         note(`server: ${URL}`);
-        const a = await openClient(browser, 'A', 'Charmander');
-        const b = await openClient(browser, 'B', 'Piplup');
+        const a = await openClient(browsers[0], 'A', 'Charmander');
+        const b = await openClient(browsers[1], 'B', 'Piplup');
         await pair(a, b);
         await Promise.all([intoTheKitchen(a), intoTheKitchen(b)]);
-        await sitAndStart(a, b);
-
-        for (const [c, seed] of [[a, 101], [b, 202]]) {
-            await c.page.evaluate(([self, s, bot]) => {
-                window.__ckSelf = self;
-                // eslint-disable-next-line no-new-func
-                new Function('seed', `(${bot})(seed)`)(s);
-            }, [c.selfId, seed, startBot.toString()]);
-        }
-        note('both bots pressing; per-second report follows\n');
+        const [host, guest] = await sitAndStart(a, b);
+        note('both crews cooking; per-second report follows\n');
 
         let prev = {};
         const deadline = Date.now() + SECONDS * 1000;
         let last = Date.now();
-        for (;;) {
+        const report = async () => {
             await sleep(1000);
             const now = Date.now();
             const dt = (now - last) / 1000;
@@ -467,9 +564,28 @@ async function main() {
             console.log(line('B', sb, prev.b, dt));
             samples.push({ at: (now - t0) / 1000, a: { ...sa, rtt: undefined, hashes: undefined }, b: { ...sb, rtt: undefined, hashes: undefined } });
             prev = { a: sa, b: sb };
-            const done = [sa, sb].every(s => s.phase === 'ended' || s.phase === 'over');
-            if (done || now > deadline) break;
-        }
+            if (now > deadline) throw new Error(`the run did not finish inside --seconds ${SECONDS}`);
+            return [sa, sb];
+        };
+        const dayOver = (day, [sa, sb]) =>
+            [sa, sb].every(x => (x.phase === 'ended' || x.phase === 'over') && x.day === day);
+
+        // ── day 1 ──
+        while (!dayOver(1, await report()));
+        const d1 = await sample(host);
+        note(`day 1 closed: ${d1.runStatus}, ${d1.served} served`);
+        if (d1.runStatus !== 'on') throw new Error(`day 1 was lost (${d1.runStatus}) — no day 2 to play`);
+        const [hostLabel, guestLabel] = await Promise.all([continueFromResults(host), continueFromResults(guest)]);
+        note(`results: ${host.tag} pressed "${hostLabel}", ${guest.tag} pressed "${guestLabel}"`);
+
+        // ── planning ──
+        const planned = await planDay2(host, guest);
+        if (!planned.guestRefused) failures.push("a guest's host input was accepted — only the host frames");
+        for (const c of [host, guest]) await closeDialogs(c);
+
+        // ── day 2 ──
+        while (!dayOver(2, await report()));
+        note('day 2 closed');
 
         const [fa, fb] = [await sample(a), await sample(b)];
         const cmp = compareHashes(fa, fb);
@@ -493,9 +609,13 @@ async function main() {
         if (fa.chefs < 2 || fb.chefs < 2) failures.push(`a machine does not seat both chefs (A=${fa.chefs} B=${fb.chefs})`);
         if (fa.isHost === fb.isHost) failures.push(`both clients say host=${fa.isHost} — one machine, one host`);
         if (all.length === 0) failures.push('no ckIntent ever came back in a ckFrame — the service never crossed the wire');
+        if (fa.day !== 2 || fb.day !== 2) failures.push(`the run did not reach day 2 on both (A=${fa.day} B=${fb.day})`);
+        const planningTicks = Object.keys(fa.hashes).filter(k => k.startsWith('2:p:') && k in fb.hashes).length;
+        console.log(`  planning ticks hashed on both: ${planningTicks}`);
+        if (planningTicks === 0) failures.push('no planning tick was hashed on both clients');
         for (const c of [a, b]) {
-            const results = await c.page.getByRole('dialog').count();
-            if (results === 0) failures.push(`${c.tag}: no results dialog once the doors closed — no payout`);
+            await until(c.page, () => document.querySelector('app-restaurant-results') !== null, { label: `${c.tag} day 2 results`, timeout: 30_000 }).catch(() => undefined);
+            if (!(await resultsUp(c))) failures.push(`${c.tag}: no results dialog once day 2's doors closed — no payout`);
         }
         if (JSON_OUT) {
             writeFileSync(JSON_OUT, JSON.stringify({ samples, final: { a: fa, b: fb }, hashes: cmp }, null, 2));
@@ -505,7 +625,7 @@ async function main() {
         failures.push(String(error?.message ?? error));
         // Where each client stood when it broke: the scene, the machine, and
         // whatever dialog was up with its buttons — the first thing to read.
-        for (const page of browser.contexts().flatMap(context => context.pages())) {
+        for (const page of browsers.flatMap(browser => browser.contexts()).flatMap(context => context.pages())) {
             const where = await page
                 .evaluate(() => ({
                     scene: window.__pmdTestApi?.currentScene?.(),
@@ -521,14 +641,14 @@ async function main() {
             console.log(`  at failure: ${JSON.stringify(where)}`);
         }
     } finally {
-        await browser.close();
+        await Promise.all(browsers.map(browser => browser.close()));
     }
     if (failures.length) {
         console.log(`\n  ✗ ${failures.length} failure(s):`);
         for (const f of failures) console.log(`      ${f}`);
         process.exit(1);
     }
-    console.log('\n  ✓ one service, two clients, no desync, both paid');
+    console.log('\n  ✓ a two-day run, two clients, one layout and one radio between, no desync, both paid');
 }
 
 await main();

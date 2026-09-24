@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
-import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenDir, KitchenHostInput, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { PartySessionService } from '../party/party-session.service';
 import type { KitchenTransport } from './kitchen-transport';
@@ -9,6 +9,14 @@ import type { KitchenInterpolation, KitchenSessionStats } from './restaurant-ses
 import { KitchenSession } from './restaurant-session';
 
 const STATS_EVERY_MS = 250;
+/**
+ * The session is also stepped on a short timer, not only per animation frame:
+ * a host whose renderer is slow (a busy phone, a software-GL headless page)
+ * would otherwise close ticks — and so stamp every guest's intent — only as
+ * often as it paints, and the room's round trip would be the host's frame
+ * time. `tick()` does nothing that is not due, so the two never double up.
+ */
+const TICK_EVERY_MS = 10;
 
 /**
  * The café's live service (doc 45 §3) — the Angular face of `KitchenSession`.
@@ -30,8 +38,12 @@ export class RestaurantSessionService {
 
     private session: KitchenSession | null = null;
     private frame: number | null = null;
+    private timer: ReturnType<typeof setInterval> | null = null;
     private statsAt = -Infinity;
+    private statsPhase: KitchenState['phase'] | null = null;
     private readonly onVisibility = () => this.session?.setHidden(document.visibilityState === 'hidden');
+    /** Called with EVERY applied state, in order (the autopilot); cleared when the service stops. */
+    private readonly appliedHooks = new Set<(state: KitchenState) => void>();
 
     private readonly _state = signal<KitchenState | null>(null);
     private readonly _stats = signal<KitchenSessionStats | null>(null);
@@ -47,6 +59,36 @@ export class RestaurantSessionService {
 
     get active(): boolean {
         return this.session !== null;
+    }
+
+    /** The last applied state (`state()` without the signal read). */
+    current(): KitchenState | null {
+        return this.session?.current() ?? null;
+    }
+
+    /** This client's chef index in the running service, -1 while spectating (or none). */
+    get me(): number {
+        return this.session?.me ?? -1;
+    }
+
+    /** This client is the kitchen host right now (it changes on a migration). */
+    get isHost(): boolean {
+        return this.session?.isHost ?? false;
+    }
+
+    /** Own presses (not movement) the host has not yet acked. */
+    get pendingPresses(): number {
+        return this.session?.pendingPresses ?? 0;
+    }
+
+    /** The seq of the last frame applied (live, unlike `stats`). */
+    get frameSeq(): number {
+        return this.session?.appliedSeq ?? 0;
+    }
+
+    /** The host's peer id right now. */
+    get hostId(): string {
+        return this.session?.hostPeer ?? '';
     }
 
     /**
@@ -80,13 +122,26 @@ export class RestaurantSessionService {
         );
     }
 
+    /**
+     * Hear every state the session applies, in order — frames, snapshots and
+     * migrations — rather than the latest one a render frame happens to read.
+     * For what must not skip a tick (`KitchenAutopilot`). Returns the detach.
+     */
+    onEveryApplied(hook: (state: KitchenState) => void): () => void {
+        this.appliedHooks.add(hook);
+        return () => this.appliedHooks.delete(hook);
+    }
+
     /** Leave the room: `ckBye`, stop the loop, forget the service. */
     stop(): void {
         if (this.frame !== null) cancelAnimationFrame(this.frame);
         this.frame = null;
+        if (this.timer !== null) clearInterval(this.timer);
+        this.timer = null;
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
         this.session?.dispose();
         this.session = null;
+        this.appliedHooks.clear();
         this._state.set(null);
         this._stats.set(null);
     }
@@ -106,6 +161,16 @@ export class RestaurantSessionService {
     /** As if pressed — the test API and the probe's bots. */
     submit(intent: KitchenIntent): void {
         this.session?.submit(intent);
+    }
+
+    /**
+     * One HOST input (doc 45 §16.6) — the planning panel, the results'
+     * Continue, a solo restart's `open`. It rides the next frame the host
+     * closes, so every chef applies it on the same tick; false anywhere but
+     * on the host (the panel and the results say "waiting for the host").
+     */
+    host(input: KitchenHostInput): boolean {
+        return this.session?.host(input) ?? false;
     }
 
     /** Solo pause (§12). A party cannot pause; this is a no-op there. */
@@ -132,8 +197,12 @@ export class RestaurantSessionService {
         this.session = session;
         session.onApplied = state => {
             this._state.set(state);
-            // `stats` hashes the whole state: 4 Hz is plenty for a chip and a probe.
-            if (performance.now() - this.statsAt >= STATS_EVERY_MS || state.phase === 'ended') this.refreshStats();
+            for (const hook of [...this.appliedHooks]) hook(state);
+            // `stats` hashes the whole state: 4 Hz is plenty for a chip and a
+            // probe — and at once on a phase change, so `ended` reads true.
+            if (performance.now() - this.statsAt >= STATS_EVERY_MS || state.phase !== this.statsPhase) {
+                this.refreshStats();
+            }
         };
         session.onHostChanged = () => this.refreshStats();
         session.onDesync = () => this.refreshStats();
@@ -149,10 +218,13 @@ export class RestaurantSessionService {
             this.frame = requestAnimationFrame(loop);
         };
         this.frame = requestAnimationFrame(loop);
+        this.timer = setInterval(() => this.session?.tick(), TICK_EVERY_MS);
     }
 
     private refreshStats(): void {
         this.statsAt = performance.now();
-        this._stats.set(this.session?.stats() ?? null);
+        const stats = this.session?.stats() ?? null;
+        this.statsPhase = stats?.phase ?? null;
+        this._stats.set(stats);
     }
 }
