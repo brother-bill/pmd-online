@@ -42,11 +42,11 @@ export interface KitchenAutopilotPort {
  * off the APPLIED state, where a guest's chef turns a round trip after the
  * press — so until the ack it sees the old heading every tick and asks for
  * the new one again. Each ask was a fresh seq, and the outbox resends every
- * unacked seq on its own timer: at 4 fps (a ~400 ms round trip) a guest's
- * crew sent 25 intents a second, 2.2x the host's, nearly all `mv` it had
- * already sent (doc 45 §3.7). The host reads only `d` off an `mv`, so the
- * repeat carried nothing; a held key sends one `mv` per change, and so does
- * this.
+ * unacked seq on its own timer. At 4 fps (a ~400 ms round trip) a guest's
+ * crew pressed 2,931 intents in a day to the host crew's 299, and put 25 a
+ * second on the wire (doc 45 §3.7). The host reads only `d` off an `mv`, so
+ * the repeats carried nothing; a held key sends one `mv` per change, and so
+ * does this.
  *
  * `applied` must see EVERY applied state, in order — hook it to the
  * session's apply, not to a render frame, which can skip ticks.
