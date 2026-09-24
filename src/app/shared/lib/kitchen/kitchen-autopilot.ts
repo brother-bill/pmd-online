@@ -1,6 +1,6 @@
 import { KitchenBot } from './kitchen-bot';
 import type { KitchenState } from './kitchen-machine';
-import type { KitchenIntent } from './kitchen-protocol';
+import type { KitchenDir, KitchenIntent } from './kitchen-protocol';
 
 /**
  * The slice of a café session the autopilot presses through —
@@ -11,6 +11,8 @@ export interface KitchenAutopilotPort {
     readonly me: number;
     /** Own presses (not movement) sent and not yet acked. */
     readonly pendingPresses: number;
+    /** The direction our newest unacked `mv` carries, or null when every `mv` is acked. */
+    readonly pendingMove: KitchenDir | null;
     submit(intent: KitchenIntent): void;
 }
 
@@ -36,6 +38,16 @@ export interface KitchenAutopilotPort {
  * unacked (the bot's MEMORY still advances exactly as on every other client;
  * only what goes on the wire is held).
  *
+ * Nor a second `mv` saying what an unacked one already says. The bot steers
+ * off the APPLIED state, where a guest's chef turns a round trip after the
+ * press — so until the ack it sees the old heading every tick and asks for
+ * the new one again. Each ask was a fresh seq, and the outbox resends every
+ * unacked seq on its own timer: at 4 fps (a ~400 ms round trip) a guest's
+ * crew sent 25 intents a second, 2.2x the host's, nearly all `mv` it had
+ * already sent (doc 45 §3.7). The host reads only `d` off an `mv`, so the
+ * repeat carried nothing; a held key sends one `mv` per change, and so does
+ * this.
+ *
  * `applied` must see EVERY applied state, in order — hook it to the
  * session's apply, not to a render frame, which can skip ticks.
  */
@@ -49,6 +61,7 @@ export class KitchenAutopilot {
         for (const input of this.bot.plan(state)) {
             if (!('i' in input) || input.c !== me) continue;
             if (input.i.kind !== 'mv' && port.pendingPresses > 0) continue;
+            if (input.i.kind === 'mv' && input.i.d === port.pendingMove) continue;
             port.submit(input.i);
             pressed.push(input.i);
         }
