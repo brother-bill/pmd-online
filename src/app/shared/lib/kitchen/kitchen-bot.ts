@@ -37,7 +37,7 @@ type Cmd =
     /** Hold work on the cell until `until`. */
     | { work: number; until: (s: KitchenState) => boolean }
     /** Stand still until `until`. */
-    | { wait: (s: KitchenState) => boolean };
+    | { wait: (s: KitchenState) => boolean; why?: string };
 
 type Job = Generator<Cmd, void, KitchenState>;
 
@@ -46,17 +46,74 @@ interface ChefMemory {
     cmd: Cmd | null;
     /** The `ia` of the current command has been sent. */
     sent: boolean;
+    /** `lagged`: the tick it was sent on, and the chef's bonk count then — a bonk says it failed. */
+    sentAt: number;
+    bonks: number;
     tries: number;
     /** Ticks spent on the current command. */
     age: number;
     seq: number;
+    /** `lagged` only: the walk under way — pressed, and not yet seen to stop. */
+    walk: Walk | null;
+    /** `lagged` only: the press to go back to once a re-walk arrives (it bonked out of reach). */
+    then: Cmd | null;
+}
+
+/**
+ * A `lagged` walk: every turn of the path and the stop, each pressed at the
+ * tick it is due — the gaps between presses are what a link preserves, where
+ * the moment the first one lands is not.
+ */
+interface Walk {
+    presses: { at: number; d: KitchenDir }[];
+    /** Presses already made. */
+    made: number;
+    /** The `go` this walk is for (done once its stop is pressed); null for a stray stop. */
+    go: number | null;
+    /** The state has shown the chef walking one of its ways — it landed. */
+    seen: boolean;
+    /** Past this with the walk never seen, it was lost on the wire. */
+    giveUpAt: number;
+}
+
+export interface KitchenBotOptions {
+    /**
+     * The bot's presses land a round trip late (a guest's, through a party
+     * session — `KitchenAutopilot`). Steering by feedback then overshoots by
+     * the lag and oscillates, and an `ia` retried the tick after it was sent
+     * is a second press, so a lagged bot instead walks in open-loop legs
+     * (start and stop pressed a leg's length apart, the next leg planned
+     * only once the state shows the chef stopped) and waits `ACK_TICKS` for a
+     * press's effect before pressing again. Everything it decides is still a
+     * function of the states and its memory, so every client's copy agrees.
+     * Off, the bot is the golden's, input for input.
+     */
+    lagged?: boolean;
 }
 
 /** Ticks a command may take before the job is abandoned (a stuck bot is a bug, not a hang). */
 const COMMAND_TIMEOUT = 1200;
+/**
+ * A lagged crew gives up on a command sooner (20 s — any cook time), so a
+ * chef waiting on a station that a given-up job left in a mess is soon free
+ * to clear it (`debris`) rather than stand there for a minute.
+ */
+const LAGGED_COMMAND_TIMEOUT = 400;
 /** Arrival tolerance around a cell centre, units — under half a tick of travel. */
 const CENTRE_SLACK = 25;
 const U = BALANCE.restaurant.cellUnits;
+const STRAIGHT = BALANCE.restaurant.chefSpeedStraight;
+/**
+ * A lagged leg is a whole number of ticks, so it ends within half a tick's
+ * travel of where it aimed: that is the arrival tolerance there (just over
+ * `CENTRE_SLACK`, which a leg could miss by half a unit and walk back and
+ * forth over forever).
+ */
+const LEG_SLACK = Math.ceil(STRAIGHT / 2);
+/** A lagged press waits this long for its effect before it is pressed again (2 s: any sane round trip). */
+const ACK_TICKS = 40;
+/** A lagged walk never seen to land within this many ticks of its stop was lost on the wire. */
+const WALK_GIVE_UP = 40;
 
 export class KitchenBot {
     private readonly mem: ChefMemory[] = [];
@@ -65,8 +122,15 @@ export class KitchenBot {
     /** Customer group / order id → chef handling it. */
     private readonly claimed = new Map<number, number>();
 
+    private readonly lagged: boolean;
+
     /** @param chefs the chef indices this bot plays (default: all of them). */
-    constructor(private readonly chefs?: readonly number[]) {}
+    constructor(
+        private readonly chefs?: readonly number[],
+        options: KitchenBotOptions = {},
+    ) {
+        this.lagged = options.lagged === true;
+    }
 
     /**
      * The inputs for the NEXT tick, given the state after the last one.
@@ -94,6 +158,20 @@ export class KitchenBot {
         return out;
     }
 
+    /**
+     * What each chef is doing, for a probe to print — `go 34`, `ia 12`,
+     * `work 40`, `wait`, with the ticks spent on it; `-` with no job.
+     */
+    describe(): string[] {
+        return this.mem.map(mem => {
+            const cmd = mem?.cmd;
+            if (!cmd) return '-';
+            const [kind] = Object.keys(cmd).filter(key => key !== 'why' && key !== 'expect' && key !== 'until');
+            const at = 'go' in cmd ? cmd.go : 'ia' in cmd ? cmd.ia : 'work' in cmd ? cmd.work : (cmd.why ?? '');
+            return `${kind}${at === '' ? '' : ` ${at}`} (${mem.age})`;
+        });
+    }
+
     /** Stamp `intent` as chef `c`'s next seq — for a script that presses beside the bot (a run's planning). */
     press(c: number, intent: KitchenIntent): TickInput {
         const mem = this.memory(c);
@@ -110,13 +188,26 @@ export class KitchenBot {
             mem.sent = false;
             mem.tries = 0;
             mem.age = 0;
+            mem.walk = null;
+            mem.then = null;
         }
         this.reserved.clear();
         this.claimed.clear();
     }
 
     private memory(c: number): ChefMemory {
-        this.mem[c] ??= { job: null, cmd: null, sent: false, tries: 0, age: 0, seq: 0 };
+        this.mem[c] ??= {
+            job: null,
+            cmd: null,
+            sent: false,
+            sentAt: 0,
+            bonks: 0,
+            tries: 0,
+            age: 0,
+            seq: 0,
+            walk: null,
+            then: null,
+        };
         return this.mem[c];
     }
 
@@ -128,7 +219,19 @@ export class KitchenBot {
         const stop = (): KitchenIntent[] =>
             chef.move === 0 ? [] : [{ kind: 'mv', d: 0, x: chef.x, y: chef.y }];
 
+        // A lagged walk's presses go out on time, whatever the job is doing.
+        if (this.lagged) {
+            const due = this.walkOn(s, c);
+            if (due) return due;
+        }
+
         for (let guard = 0; guard < 8; guard++) {
+            if (!mem.cmd && mem.then) {
+                // Walked back into reach: the press that bonked, again.
+                mem.cmd = mem.then;
+                mem.then = null;
+                mem.sent = false;
+            }
             if (!mem.cmd) {
                 if (!mem.job) mem.job = this.assign(s, grid, c);
                 if (!mem.job) return stop();
@@ -144,9 +247,27 @@ export class KitchenBot {
             }
             const cmd = mem.cmd;
             mem.age += 1;
-            if (mem.age > COMMAND_TIMEOUT) {
+            if (mem.age > (this.lagged ? LAGGED_COMMAND_TIMEOUT : COMMAND_TIMEOUT)) {
                 this.abort(c, s);
                 continue;
+            }
+            if ('go' in cmd && this.lagged) {
+                const walk = mem.walk;
+                if (walk) {
+                    // Its stop is pressed: arrived, as far as anything this
+                    // chef presses next is concerned — it lands after the stop.
+                    if (walk.go === cmd.go && walk.made === walk.presses.length) {
+                        mem.cmd = null;
+                        continue;
+                    }
+                    return [];
+                }
+                const pressed = this.startWalk(s, grid, c, cmd.go);
+                if (pressed === null) {
+                    mem.cmd = null;
+                    continue;
+                }
+                return pressed;
             }
             if ('go' in cmd) {
                 const dir = this.steer(s, grid, c, cmd.go);
@@ -169,10 +290,15 @@ export class KitchenBot {
                     continue;
                 }
                 if (chef.work === cmd.work) return stop();
+                if (this.lagged && mem.sent && s.tick - mem.sentAt < ACK_TICKS) return stop();
                 mem.tries += 1;
                 if (mem.tries > 40) {
                     this.abort(c, s);
                     continue;
+                }
+                if (this.lagged) {
+                    mem.sent = true;
+                    mem.sentAt = s.tick;
                 }
                 return [...stop(), { kind: 'wk', on: 1, c: cmd.work }];
             }
@@ -180,6 +306,23 @@ export class KitchenBot {
             if (mem.sent && (!cmd.expect || cmd.expect(s))) {
                 mem.cmd = null;
                 continue;
+            }
+            if (mem.sent && this.lagged) {
+                // The effect is a round trip away: wait for it — or for the
+                // bonk that says it failed — before pressing again. Out of
+                // reach (a walk that landed short), walk back first.
+                const bonked = chef.bonk !== mem.bonks;
+                if (!bonked && s.tick - mem.sentAt < ACK_TICKS) return [];
+                if (bonked && !mem.walk && cellChebyshev(grid, chefCell(grid, chef), cmd.ia) > BALANCE.restaurant.reachCells) {
+                    mem.tries += 1;
+                    if (mem.tries > 3) {
+                        this.abort(c, s);
+                        continue;
+                    }
+                    mem.then = cmd;
+                    mem.cmd = { go: cmd.ia };
+                    continue;
+                }
             }
             if (mem.sent) {
                 mem.tries += 1;
@@ -189,7 +332,10 @@ export class KitchenBot {
                 }
             }
             mem.sent = true;
-            return [...stop(), { kind: 'ia', c: cmd.ia }];
+            mem.sentAt = s.tick;
+            mem.bonks = chef.bonk;
+            // Lagged, a walk's own stop is already pressed ahead of this.
+            return [...(this.lagged && mem.walk ? [] : stop()), { kind: 'ia', c: cmd.ia }];
         }
         return stop();
     }
@@ -230,6 +376,95 @@ export class KitchenBot {
         return toward(chef.x, chef.y, nx, ny);
     }
 
+    /**
+     * A lagged walk under way: its next press, once due — or `[]` while one
+     * is still to come (nothing else is pressed mid-walk). Null once every
+     * press is made, and the walk forgotten once the state shows the chef
+     * walked it and stopped (or it never landed).
+     */
+    private walkOn(s: KitchenState, c: number): KitchenIntent[] | null {
+        const mem = this.memory(c);
+        const walk = mem.walk;
+        if (!walk) return null;
+        const chef = s.chefs[c];
+        if (chef.move !== 0 && walk.presses.some(press => press.d === chef.move)) walk.seen = true;
+        if (walk.made < walk.presses.length) {
+            const press = walk.presses[walk.made];
+            if (s.tick < press.at) return [];
+            walk.made += 1;
+            return [{ kind: 'mv', d: press.d, x: chef.x, y: chef.y }];
+        }
+        const settled = walk.seen ? chef.move === 0 : s.tick >= walk.giveUpAt;
+        if (settled) mem.walk = null;
+        return null;
+    }
+
+    /**
+     * Plan and make the first press of a lagged walk toward standing in reach
+     * of `target` — null once there. From where the state says the chef
+     * stands: centre on the cell's other axis (so a doorway never snags),
+     * then each straight run of the path, turning at the centre of its last
+     * cell, then stop. Every press is timed from the one before by the run's
+     * length at walking speed, so the whole path is on the wire at once and
+     * costs one round trip, not one per turn.
+     */
+    private startWalk(s: KitchenState, grid: KitchenGrid, c: number, target: number): KitchenIntent[] | null {
+        const chef = s.chefs[c];
+        const mem = this.memory(c);
+        if (chef.move !== 0) {
+            // Still walking from before (a job given up mid-walk): stop first.
+            mem.walk = { presses: [{ at: s.tick, d: 0 }], made: 0, go: null, seen: true, giveUpAt: s.tick + WALK_GIVE_UP };
+            return this.walkOn(s, c);
+        }
+        const here = chefCell(grid, chef);
+        const path = walkPath(grid, here, target);
+        if (path === null) return null;
+        const centreX = (cell: number) => (cell % grid.w) * U + U / 2;
+        const centreY = (cell: number) => Math.floor(cell / grid.w) * U + U / 2;
+        const legs: { d: KitchenDir; ticks: number }[] = [];
+        let x = chef.x;
+        let y = chef.y;
+        const run = (axis: 'x' | 'y', to: number) => {
+            const from = axis === 'x' ? x : y;
+            if (Math.abs(to - from) <= LEG_SLACK) return;
+            const ticks = Math.max(1, Math.round(Math.abs(to - from) / STRAIGHT));
+            const d: KitchenDir = axis === 'x' ? (to > from ? 3 : 7) : to > from ? 5 : 1;
+            legs.push({ d, ticks });
+            const at = from + Math.sign(to - from) * ticks * STRAIGHT;
+            if (axis === 'x') x = at;
+            else y = at;
+        };
+        if (path.length === 0) {
+            run('x', centreX(here));
+            run('y', centreY(here));
+        } else {
+            let from = here;
+            for (let i = 0; i < path.length; ) {
+                const step = path[i] - from;
+                const horizontal = Math.abs(step) === 1;
+                // Square up on the other axis before the run, as the unlagged steer does.
+                if (horizontal) run('y', centreY(from));
+                else run('x', centreX(from));
+                let end = path[i];
+                while (i + 1 < path.length && path[i + 1] - path[i] === step) end = path[++i];
+                i += 1;
+                if (horizontal) run('x', centreX(end));
+                else run('y', centreY(end));
+                from = end;
+            }
+        }
+        if (legs.length === 0) return null;
+        const presses: { at: number; d: KitchenDir }[] = [];
+        let at = s.tick;
+        for (const leg of legs) {
+            presses.push({ at, d: leg.d });
+            at += leg.ticks;
+        }
+        presses.push({ at, d: 0 });
+        mem.walk = { presses, made: 0, go: target, seen: false, giveUpAt: at + WALK_GIVE_UP };
+        return this.walkOn(s, c);
+    }
+
     // ─── the planner ───
 
     private assign(s: KitchenState, grid: KitchenGrid, c: number): Job | null {
@@ -240,6 +475,11 @@ export class KitchenBot {
             if (group.phase === 'waiting' && group.table >= 0 && !this.claimed.has(group.id)) {
                 return this.takeOrder(c, group.id, grid.stations[group.table].c);
             }
+        }
+        // 1½. Lagged: what a given-up job left behind, before anyone waits on it.
+        if (this.lagged) {
+            const debris = this.debris(s, grid, c);
+            if (debris) return debris;
         }
         const plates = s.cells.reduce(
             (sum, cell, i) => sum + (grid.stations[i].kind === 'rack' ? cell.count : 0),
@@ -268,6 +508,68 @@ export class KitchenBot {
         return null;
     }
 
+    /**
+     * A lagged crew gives up on more jobs (a press a round trip late, a walk
+     * a burst short), and a job given up leaves things where it was: a pan on
+     * a counter no stove job will look for, plates on counters the rack is
+     * waiting for, half a drink in the press. Nobody's reservation covers
+     * them, so the first free chef clears them — the vessel back on an empty
+     * stove, everything else into their hands and `tidy`'s care.
+     */
+    private debris(s: KitchenState, grid: KitchenGrid, c: number): Job | null {
+        const emptyStove = grid.stations.some((st, i) => st.kind === 'stove' && s.cells[i].holds.length === 0 && !this.reserved.has(st.c));
+        for (let i = 0; i < grid.stations.length; i++) {
+            const st = grid.stations[i];
+            const cell = s.cells[i];
+            if (this.reserved.has(st.c) || cell.holds.length === 0) continue;
+            const item = s.items[cell.holds[0]];
+            if (!item) continue;
+            if (st.kind === 'counter' || st.kind === 'pass') {
+                if (item.kind === 'pot' || item.kind === 'pan') {
+                    if (emptyStove) return this.restore(c, st.c, item.kind, (item.contents ?? []).length > 0);
+                    continue;
+                }
+                return this.clear(c, st.c);
+            }
+            if (st.kind === 'board' && cell.worker < 0) return this.clear(c, st.c);
+            if (st.kind === 'press' && cell.progress >= cookTicks('press', cell.holds.length)) return this.clear(c, st.c);
+        }
+        return null;
+    }
+
+    /** Take what sits on `cell` into hand, then tidy it away. */
+    private *clear(c: number, cell: number): Job {
+        this.reserve(cell, c);
+        try {
+            yield { go: cell };
+            yield { ia: cell, expect: s => s.chefs[c].held >= 0 };
+            this.reserved.delete(cell);
+            yield* this.tidy(c);
+        } finally {
+            this.releaseAll(c);
+        }
+    }
+
+    /** A stray pot or pan back on an empty stove — emptied in the bin on the way if it is full. */
+    private *restore(c: number, cell: number, vessel: 'pot' | 'pan', full: boolean): Job {
+        this.reserve(cell, c);
+        try {
+            const stove = yield* this.claimStation(c, 'stove', (s, i) => s.cells[i].holds.length === 0);
+            yield { go: cell };
+            yield { ia: cell, expect: s => s.items[s.chefs[c].held]?.kind === vessel };
+            this.reserved.delete(cell);
+            const bin = full ? gridOf((yield { wait: () => true })).stations.find(st => st.kind === 'bin') : undefined;
+            if (bin) {
+                yield { go: bin.c };
+                yield { ia: bin.c, expect: s => (s.items[s.chefs[c].held]?.contents ?? []).length === 0 };
+            }
+            yield { go: stove };
+            yield { ia: stove, expect: s => s.chefs[c].held < 0 };
+        } finally {
+            this.releaseAll(c);
+        }
+    }
+
     private reserve(cell: number, c: number): void {
         this.reserved.set(cell, c);
     }
@@ -290,6 +592,7 @@ export class KitchenBot {
         const kinds = typeof kind === 'string' ? [kind] : kind;
         let found = -1;
         yield {
+            why: kinds.join('/'),
             wait: s => {
                 const grid = gridOf(s);
                 const here = near ?? chefCell(grid, s.chefs[c]);
@@ -382,6 +685,7 @@ export class KitchenBot {
     private *claimCrate(item: string): Generator<Cmd, number, KitchenState> {
         let cell = -1;
         yield {
+            why: 'crate',
             wait: s => {
                 cell = gridOf(s).stations.find(st => st.kind === 'crate' && st.crate === item)?.c ?? -1;
                 return true;
@@ -432,7 +736,20 @@ export class KitchenBot {
             for (const { stove, vessel } of stoves) {
                 const vesselOn = (s: KitchenState) => s.items[s.cells[gridOf(s).stationAt[stove]].holds[0]];
                 yield { go: stove };
-                yield { wait: s => { const v = vesselOn(s); return !!v && isCooked(v); } };
+                let burnt = false;
+                yield {
+                    why: 'cooked',
+                    wait: s => {
+                        const v = vesselOn(s);
+                        // Lagged, a chef can reach the stove too late: a burnt
+                        // vessel never cooks, so give the ticket back rather
+                        // than stand over it. (Unlagged, the golden's crew
+                        // waits the command out, as it always has.)
+                        if (this.lagged && v?.burnt) burnt = true;
+                        return burnt || (!!v && isCooked(v));
+                    },
+                };
+                if (burnt) return;
                 // Take the pot to the plate, then put it back (§2.3: both directions).
                 yield { ia: stove, expect: s => s.items[s.chefs[c].held]?.kind === vessel };
                 yield { go: assembly };
@@ -453,6 +770,7 @@ export class KitchenBot {
             if (press >= 0) {
                 yield { go: press };
                 yield {
+                    why: 'pressed',
                     wait: s => s.cells[gridOf(s).stationAt[press]].progress >= cookTicks('press', pressCount),
                 };
                 yield { ia: press, expect: s => s.items[s.chefs[c].held]?.kind === 'bottle' };
@@ -466,6 +784,7 @@ export class KitchenBot {
             // Serve: this ticket's table, or any open ticket for the same dish.
             let table = -1;
             yield {
+                why: 'serve',
                 wait: s => {
                     const order =
                         s.orders.find(o => o.id === orderId && !o.served) ??
@@ -553,7 +872,8 @@ export class KitchenBot {
                 else target = find('bin');
                 if (target < 0) return;
                 yield { go: target };
-                yield { ia: target };
+                // Lagged, the next pass must not read the hands before this lands.
+                yield { ia: target, expect: this.lagged ? s => s.chefs[c].held !== held.id : undefined };
             }
         } finally {
             this.releaseAll(c);

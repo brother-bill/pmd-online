@@ -4607,7 +4607,13 @@
                 "syncing": "Resyncing…",
                 "synced": "In sync",
                 "syncRtt": "In sync · {{ms}} ms",
-                "desyncs": "Resynced ×{{count}}"
+                "desyncs": "Resynced ×{{count}}",
+                "watching": {
+                    "spectator": "Watching — this service was under way when you came in.",
+                    "spectatorNext": "Watching — you join the kitchen when the doors next open.",
+                    "parked": "You dropped out — watching until the service ends.",
+                    "parkedNext": "You dropped out — you're back in the kitchen when the doors next open."
+                }
             },
             "results": {
                 "title": "Service over — {{layout}}",
