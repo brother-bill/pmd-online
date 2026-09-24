@@ -36,6 +36,13 @@
  * machines (they never sat in one service), or on a missing payout (no
  * results dialog once the doors close). Timings are printed, never asserted.
  *
+ * `--late` plays the other way in (§1.2, §3.6): over day 1's results the
+ * guest RELOADS — a new peer id, its old chef gone for good — rejoins the
+ * party and walks back into the café, which must find the running service
+ * (the run-less `ckHello`), close the title card and spectate it with the
+ * HUD's watching banner up; then the host's *Open the doors* must seat it in
+ * its old chef's place, and day 2 is cooked by both as before.
+ *
  * Usage (a server must be up — `ng serve --port 4201`, or the e2e build):
  *
  *   node scripts/mp-restaurant.mjs --headless
@@ -96,6 +103,7 @@ const opt = (n, d) => {
 };
 const URL = opt('url', 'http://localhost:4201');
 const HEADLESS = flag('headless');
+const LATE = flag('late');
 const JSON_OUT = opt('json', '');
 
 /** Hard stop for the run part, seconds (two Diner days are ~490 of service). */
@@ -295,7 +303,53 @@ async function pair(a, b) {
     note('paired — each client sees the other in the square');
     for (const c of [a, b]) await closeDialogs(c);
     for (const c of [a, b]) c.selfId = await c.page.evaluate(() => window.__pmdTestApi.partyState().selfId ?? null);
+    return code;
 }
+
+/**
+ * `--late`: the guest reloads over day 1's results — a new peer id — gets
+ * back into the party (it rejoins by itself from the remembered code, or
+ * types it), and walks into the café, where the running run must find it.
+ */
+async function reloadAndWalkIn(c, code) {
+    const page = c.page;
+    const before = c.selfId;
+    // A reload's rejoin has hung here with no peer for 90 s (2 of 3 tries,
+    // 2026-09-24: status 'rejoining', the host's presence never arriving) —
+    // a party finding, not the café's. The café's question is what happens
+    // AFTER a chef is back, so a hung rejoin is retried as another reload,
+    // and each try is printed.
+    for (let attempt = 1; ; attempt++) {
+        await page.goto(`${URL}/?title=0`, { waitUntil: 'domcontentloaded' });
+        await until(page, () => window.__pmdTestApi !== undefined, { label: `${c.tag} test api`, timeout: 90_000 });
+        await page.getByRole('option', { name: /^play$/i }).click();
+        await until(page, () => window.__pmdTestApi.currentScene() === 'HubWorldScene', { label: `${c.tag} hub`, timeout: 90_000 });
+        // The party rejoins by itself from the code it remembers.
+        const back = await until(page, () => window.__pmdTestApi.partyState()?.peers > 0, { label: `${c.tag} rejoin`, timeout: 30_000 })
+            .then(() => true)
+            .catch(() => false);
+        const state = await page.evaluate(() => window.__pmdTestApi.partyState());
+        note(`${c.tag} reload ${attempt}: ${back ? 'back in the party' : 'no peer after 30 s'} ${JSON.stringify(state)}`);
+        if (back) break;
+        if (attempt === 3) throw new Error(`${c.tag} never got back into party ${code} after a reload`);
+    }
+    await closeDialogs(c);
+    c.selfId = await page.evaluate(() => window.__pmdTestApi.partyState().selfId ?? null);
+    note(`${c.tag} reloaded: peer ${String(before).slice(0, 6)} → ${String(c.selfId).slice(0, 6)}`);
+    await page.evaluate(() => window.__pmdTestApi.openRoad('north'));
+    await until(page, () => window.__pmdTestApi.currentScene() === 'DistrictNorthScene', { label: `${c.tag} grounds`, timeout: 90_000 });
+    await until(page, () => window.__pmdTestApi.districtStations()?.promptReady === true, { label: `${c.tag} grounds stations`, timeout: 60_000 });
+    await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('restaurant'));
+    await until(page, () => window.__pmdTestApi.restaurantState()?.watching === 'spectator', { label: `${c.tag} spectating`, timeout: 60_000 });
+    const s = await page.evaluate(() => window.__pmdTestApi.restaurantState());
+    const banner = await page.locator('app-restaurant-hud .banner.watching').innerText().catch(() => '(no banner)');
+    const title = await page.locator('app-restaurant-title').count();
+    note(`${c.tag} walked in and spectates: phase ${s.phase} day ${s.run?.day} self ${s.self} chefs ${s.chefs.length} · banner "${banner}" · title cards up: ${title}`);
+    if (!/^Watching/.test(banner)) throw new Error(`${c.tag} spectates with no watching banner on the HUD`);
+    if (title > 0) throw new Error(`${c.tag}'s title card stayed up over the service it walked in on`);
+    await page.evaluate(() => window.__pmdTestApi.restaurantBot(true));
+}
+
 
 /** Press Enter through a story box until it stays gone. */
 async function readStory(page) {
@@ -476,6 +530,14 @@ async function planDay2(host, guest) {
         return window.__pmdTestApi.restaurantHost({ kind: 'open', roster: s.chefs.map(chef => ({ peer: chef.peer, species: chef.species })) });
     });
     note(`host opened the doors for day 2: ${opened}`);
+    if (LATE) {
+        await until(guest.page, () => window.__pmdTestApi.restaurantState()?.self >= 0 && window.__pmdTestApi.restaurantState()?.watching === null, {
+            label: `${guest.tag} seated for day 2`,
+            timeout: 30_000,
+        });
+        const seated = await guest.page.evaluate(() => window.__pmdTestApi.restaurantState());
+        note(`${guest.tag} is seated for day 2: self ${seated.self}, roster ${JSON.stringify(seated.chefs.map(chef => chef.peer.slice(0, 6)))}`);
+    }
     for (const c of [host, guest]) {
         await until(c.page, () => ['countdown', 'service'].includes(window.__pmdTestApi.restaurantState()?.phase), {
             label: `${c.tag} day 2 service`,
@@ -578,7 +640,7 @@ async function main() {
         note(`server: ${URL}`);
         const a = await openClient(browsers[0], 'A', 'Charmander');
         const b = await openClient(browsers[1], 'B', 'Piplup');
-        await pair(a, b);
+        const code = await pair(a, b);
         await Promise.all([intoTheKitchen(a), intoTheKitchen(b)]);
         const [host, guest] = await sitAndStart(a, b);
         note('both crews cooking; per-second report follows\n');
@@ -608,7 +670,11 @@ async function main() {
         const d1 = await sample(host);
         note(`day 1 closed: ${d1.runStatus}, ${d1.served} served`);
         if (d1.runStatus !== 'on') throw new Error(`day 1 was lost (${d1.runStatus}) — no day 2 to play`);
-        const [hostLabel, guestLabel] = await Promise.all([continueFromResults(host), continueFromResults(guest)]);
+        if (LATE) await reloadAndWalkIn(guest, code);
+        const [hostLabel, guestLabel] = await Promise.all([
+            continueFromResults(host),
+            LATE ? Promise.resolve('nothing: it spectates') : continueFromResults(guest),
+        ]);
         note(`results: ${host.tag} pressed "${hostLabel}", ${guest.tag} pressed "${guestLabel}"`);
 
         // ── planning ──
