@@ -32,6 +32,17 @@ export interface RestaurantLobbyDialogData {
     palette: string;
 }
 
+/**
+ * What the dialog closes with: the start to deal, and — for a start read off
+ * the shared table rather than Solo — the table host, who frames the synced
+ * service from tick 0 (§3.8). The table itself is left as the dialog closes,
+ * so the scene cannot ask it afterwards.
+ */
+export interface RestaurantLobbyResult {
+    start: RestaurantStart;
+    tableHost?: string;
+}
+
 type LobbyTab = 'blueprint' | 'menu' | 'chefs' | 'continue';
 type AssistKey = keyof KitchenAssists;
 
@@ -94,8 +105,8 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
  * - **The status line is a polite live region**: a chef readying, a veto
  *   landing and the card changing are announced where they happen.
  *
- * Closes with the `RestaurantStart` the scene deals from (Solo, or the
- * table's `started`), or with nothing.
+ * Closes with a `RestaurantLobbyResult` — the start the scene deals from
+ * (Solo, or the table's `started`) — or with nothing.
  */
 @Component({
     selector: 'app-restaurant-lobby-dialog',
@@ -491,7 +502,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
     ],
 })
 export class RestaurantLobbyDialogComponent {
-    private readonly dialogRef = inject<DialogRef<RestaurantStart | undefined>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<RestaurantLobbyResult | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
@@ -557,9 +568,13 @@ export class RestaurantLobbyDialogComponent {
 
         // The table started: every seated chef's dialog closes on the same
         // payload, read off the same `started` event.
+        // Closed from a microtask, not from inside the effect: closing
+        // destroys this view, and destroying a view while change detection
+        // is running ITS effects throws ("view[EFFECTS] is not iterable").
         effect(() => {
             const start = this.lobby.start();
-            if (start) this.dialogRef.close(start);
+            const tableHost = this.lobby.state()?.hostId;
+            if (start) queueMicrotask(() => this.dialogRef.close({ start, tableHost } satisfies RestaurantLobbyResult));
         });
 
         // Walking away from the table is standing up from it — unless it has
@@ -697,7 +712,7 @@ export class RestaurantLobbyDialogComponent {
 
     protected solo(): void {
         const start = this.lobby.solo(this.data.selfSpecies);
-        if (start) this.dialogRef.close(start);
+        if (start) this.dialogRef.close({ start } satisfies RestaurantLobbyResult);
     }
 
     protected together(): void {
