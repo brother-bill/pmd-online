@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest';
+
+import { timingHit, timingMarker, timingWindowMs, timingZoneHalf } from '../fishing/fishing-machine-3d';
 import {
+    feetFromLowestOpaqueRow,
+    feetFromShadow,
+    handTexel,
     integerTexelScale,
     pmdDirectionForView,
     pmdFrameAt,
     PMD_DIRECTIONS,
-    timingHit,
-    timingMarker,
-    timingWindowMs,
-    timingZoneHalf,
-} from './spike-logic';
+    snappedFrameOrigin,
+    texelToScreenPx,
+    type RgbaBlock,
+} from './pmd-billboard-math';
+
+/**
+ * The spike's `spike-logic.spec.ts`, moved with its subject (F3D-2), every
+ * case kept. The timing-bar cases now exercise the functions F3D-4 promoted
+ * into `fishing-machine-3d.ts` — same maths, one home.
+ */
 
 const NORTH = { x: 0, z: -1 };
 const dir = (row: number) => PMD_DIRECTIONS[row];

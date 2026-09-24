@@ -1,0 +1,298 @@
+import * as THREE from 'three';
+
+import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import type { OffsetData } from '../dungeon/dungeon-player/accessory-pose';
+import type { AnimationMetadata, PokemonManifest } from '../dungeon/dungeon-player/pokemon-sprite-manager';
+import { feetFromLowestOpaqueRow, feetFromShadow, type RgbaBlock } from './pmd-billboard-math';
+
+/**
+ * SpriteCollab sheets for a three.js view (doc 44 §5.4, D8): the 3D view
+ * fetches its OWN copy of the atlases rather than borrowing the images
+ * Phaser decoded, which keeps it out of `PokemonSpriteManager`'s refcounts
+ * and eviction rules. The browser's HTTP cache makes the second fetch of a
+ * URL the square already loaded nearly free.
+ *
+ * It reads what the manager reads — `sprites/<id>/manifest.json`, then per
+ * animation the `Anim` atlas, the `Shadow` atlas (the feet) and the offset
+ * data (the hand) the manifest names — and never a full variant: every load
+ * names a role set from `sprite-animation-sets.ts`.
+ *
+ * One `PmdSpriteSheets` is one texture registry. It belongs to one view, it
+ * caches per species/coat/set inside that view, and `dispose()` frees every
+ * texture it made — so the cache is exactly as long-lived as the renderer
+ * the textures were uploaded to, never a process-wide map (CLAUDE.md,
+ * "scope what can be scoped").
+ */
+
+export interface FrameRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** One animation of one sheet, ready to draw. */
+export interface PmdAnimationSheet {
+    /** The manifest name actually loaded (`Attack` when `Throw` was asked for and missing). */
+    readonly name: string;
+    readonly texture: THREE.Texture;
+    readonly imageSize: { readonly w: number; readonly h: number };
+    readonly frameSize: { readonly w: number; readonly h: number };
+    /** SpriteCollab ticks (1/60 s) per frame. */
+    readonly durations: readonly number[];
+    /** Keyed `row_frame`, both unpadded; `frameRect()` reads it. */
+    readonly frames: ReadonlyMap<string, FrameRect>;
+    /** Hand and head markers per row and frame; absent when the sheet has none. */
+    readonly offsets?: OffsetData;
+    /** Texels from the frame's bottom edge up to the ground contact. */
+    readonly feetTexels: number;
+}
+
+export interface PmdSpriteSheet {
+    readonly dexId: string;
+    readonly variantId: string;
+    /** Keyed by the ROLE name asked for; `Throw` may hold the `Attack` sheet. */
+    readonly animations: ReadonlyMap<string, PmdAnimationSheet>;
+}
+
+/** The atlas rect for `row`/`frame`, falling back to row 0 for single-direction animations. */
+export function frameRect(anim: PmdAnimationSheet, row: number, frame: number): FrameRect | undefined {
+    return anim.frames.get(`${row}_${frame}`) ?? anim.frames.get(`0_${frame}`);
+}
+
+/**
+ * Which manifest animation plays each role in `set`: the name itself when
+ * the species has it, else the first fallback it does have
+ * (`ANIMATION_FALLBACKS`, then `FISHING_ANIMATION_FALLBACKS`). A role the
+ * species cannot play at all is left out.
+ */
+export function resolveAnimationSet(
+    available: Readonly<Record<string, unknown>>,
+    set: readonly string[],
+): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const role of set) {
+        if (available[role]) {
+            out.set(role, role);
+            continue;
+        }
+        const chain = [...(ANIMATION_FALLBACKS[role] ?? []), ...(FISHING_ANIMATION_FALLBACKS[role] ?? [])];
+        const substitute = chain.find(alt => !!available[alt]);
+        if (substitute) out.set(role, substitute);
+    }
+    return out;
+}
+
+/** The images this loader draws from: decoded, with their pixel size. */
+export type SheetImage = TexImageSource & { readonly width: number; readonly height: number };
+
+export interface PmdSpriteSheetsOptions {
+    /** `AssetService.getAssetUrl` — the app's only URL joiner. */
+    readonly resolveUrl: (rel: string) => string;
+    /** Seams for specs; the defaults are the browser's. */
+    readonly fetchJson?: (url: string) => Promise<unknown>;
+    readonly loadImage?: (url: string) => Promise<SheetImage>;
+    /** RGBA of one atlas rect, or null where there is no 2D canvas. */
+    readonly readPixels?: (image: SheetImage, rect: FrameRect) => RgbaBlock | null;
+}
+
+interface AtlasJson {
+    frames: Record<string, { frame: FrameRect }>;
+}
+
+/** `Idle-Anim_002_004.png` → `2_4`; also the `-Shadow_` sheets. */
+function frameKey(name: string): string | null {
+    const match = /_(\d{3})_(\d{3})\.png$/.exec(name);
+    return match ? `${Number(match[1])}_${Number(match[2])}` : null;
+}
+
+export class PmdSpriteSheets {
+    private readonly cache = new Map<string, Promise<PmdSpriteSheet>>();
+    private readonly textures = new Set<THREE.Texture>();
+    private disposed = false;
+    private readonly fetchJson: (url: string) => Promise<unknown>;
+    private readonly loadImage: (url: string) => Promise<SheetImage>;
+    private readonly readPixels: (image: SheetImage, rect: FrameRect) => RgbaBlock | null;
+
+    constructor(private readonly options: PmdSpriteSheetsOptions) {
+        this.fetchJson = options.fetchJson ?? defaultFetchJson;
+        this.loadImage = options.loadImage ?? defaultLoadImage;
+        this.readPixels = options.readPixels ?? defaultReadPixels;
+    }
+
+    /**
+     * The sheet for `dexId` with the animations `set` names (a role set —
+     * never `FULL_ANIMATIONS`). `shiny` takes the shiny coat when the species
+     * has one, the normal coat otherwise (the pit rule). Rejects when the
+     * manifest, or the set's FIRST role (the one the view stands in), cannot
+     * be loaded; a later role that fails is left out and logged.
+     */
+    load(dexId: string, set: readonly string[], opts: { shiny?: boolean } = {}): Promise<PmdSpriteSheet> {
+        if (this.disposed) return Promise.reject(new Error('PmdSpriteSheets: disposed'));
+        const id = dexId.padStart(4, '0');
+        const key = `${id}|${opts.shiny ? 's' : 'n'}|${set.join(',')}`;
+        let pending = this.cache.get(key);
+        if (!pending) {
+            pending = this.fetchSheet(id, set, !!opts.shiny);
+            this.cache.set(key, pending);
+            // A failed load is not cached: the next ask tries again.
+            pending.catch(() => this.cache.delete(key));
+        }
+        return pending;
+    }
+
+    /** Free every texture this registry made. Loads still in flight free theirs on arrival. */
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        for (const texture of this.textures) texture.dispose();
+        this.textures.clear();
+        this.cache.clear();
+    }
+
+    get isDisposed(): boolean {
+        return this.disposed;
+    }
+
+    private async fetchSheet(id: string, set: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
+        const base = `sprites/${id}/`;
+        const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
+        const variantId =
+            (shiny ? Object.keys(manifest.variants).find(v => manifest.variants[v].metadata?.isShiny) : undefined) ??
+            (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
+        const variant = manifest.variants[variantId];
+        if (!variant) throw new Error(`sprite manifest for ${id} has no variants`);
+        const dir = `${base}${variant.metadata?.path ?? variantId}/`;
+
+        const roles = resolveAnimationSet(variant.animations, set);
+        const byName = new Map<string, Promise<PmdAnimationSheet>>();
+        for (const name of new Set(roles.values())) {
+            const pending = this.fetchAnimation(dir, name, variant.animations[name]);
+            // Awaited below in role order; until then a rejection is not unhandled.
+            pending.catch(() => undefined);
+            byName.set(name, pending);
+        }
+
+        const animations = new Map<string, PmdAnimationSheet>();
+        for (const role of set) {
+            const name = roles.get(role);
+            const pending = name ? byName.get(name) : undefined;
+            if (!pending) {
+                if (role === set[0]) throw new Error(`sprite ${id} cannot play ${role}`);
+                continue;
+            }
+            try {
+                animations.set(role, await pending);
+            } catch (error) {
+                if (role === set[0]) throw error;
+                console.warn(`[PmdSpriteSheets] ${id} ${role} did not load`, error);
+            }
+        }
+        return { dexId: id, variantId, animations };
+    }
+
+    private async fetchAnimation(dir: string, name: string, meta: AnimationMetadata): Promise<PmdAnimationSheet> {
+        const anim = meta.files.Anim ?? { image: `${name}-Anim.png`, json: `${name}-Anim.json` };
+        const url = (file: string) => this.options.resolveUrl(`${dir}${file}`);
+        const shadowFiles = meta.files.Shadow;
+        const [atlas, image, offsets, shadow] = await Promise.all([
+            this.fetchJson(url(anim.json)) as Promise<AtlasJson>,
+            this.loadImage(url(anim.image)),
+            meta.files.offset_data
+                ? (this.fetchJson(url(meta.files.offset_data)) as Promise<OffsetData>).catch(() => undefined)
+                : Promise.resolve(undefined),
+            shadowFiles
+                ? Promise.all([
+                      this.fetchJson(url(shadowFiles.json)) as Promise<AtlasJson>,
+                      this.loadImage(url(shadowFiles.image)),
+                  ]).catch(() => undefined)
+                : Promise.resolve(undefined),
+        ]);
+
+        const frames = new Map<string, FrameRect>();
+        for (const [frameName, entry] of Object.entries(atlas.frames)) {
+            const k = frameKey(frameName);
+            if (k) frames.set(k, entry.frame);
+        }
+        const frameSize = { w: meta.frame_width, h: meta.frame_height };
+
+        const texture = new THREE.Texture(image as THREE.Texture['image']);
+        // Pixel art: no filtering, no mipmaps, and the sprite's own colours
+        // written out unconverted (doc 44 §5.3).
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.generateMipmaps = false;
+        texture.colorSpace = THREE.NoColorSpace;
+        texture.needsUpdate = true;
+
+        if (this.disposed) {
+            texture.dispose();
+            throw new Error('PmdSpriteSheets: disposed while loading');
+        }
+        this.textures.add(texture);
+
+        return {
+            name,
+            texture,
+            imageSize: { w: image.width, h: image.height },
+            frameSize,
+            durations: meta.durations,
+            frames,
+            offsets: offsets ?? undefined,
+            feetTexels: this.feet(image, frames, frameSize.h, shadow),
+        };
+    }
+
+    /**
+     * The ground contact, from the first `down` frame: the species' `Shadow`
+     * frame when it ships one (doc 44 §5.4), else the body's lowest opaque
+     * row (the spike's reading). Read once per animation, at load.
+     */
+    private feet(
+        body: SheetImage,
+        frames: ReadonlyMap<string, FrameRect>,
+        frameHeight: number,
+        shadow: [AtlasJson, SheetImage] | undefined,
+    ): number {
+        if (shadow) {
+            const [atlas, image] = shadow;
+            const rect =
+                Object.entries(atlas.frames).find(([n]) => frameKey(n) === '0_0')?.[1].frame ??
+                Object.values(atlas.frames)[0]?.frame;
+            const block = rect ? this.readPixels(image, rect) : null;
+            const feet = block ? feetFromShadow(block, frameHeight) : null;
+            if (feet !== null) return feet;
+        }
+        const first = frames.get('0_0');
+        const block = first ? this.readPixels(body, first) : null;
+        return block ? feetFromLowestOpaqueRow(block) : 0;
+    }
+}
+
+async function defaultFetchJson(url: string): Promise<unknown> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`sprite fetch failed (${response.status}): ${url}`);
+    return response.json();
+}
+
+function defaultLoadImage(url: string): Promise<SheetImage> {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        // The CDN serves access-control-allow-origin: *; without this the
+        // image taints the canvas the feet are read from and cannot upload.
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`sprite atlas failed to load: ${url}`));
+        img.src = url;
+    });
+}
+
+function defaultReadPixels(image: SheetImage, rect: FrameRect): RgbaBlock | null {
+    const canvas = document.createElement('canvas');
+    canvas.width = rect.w;
+    canvas.height = rect.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(image as CanvasImageSource, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    return { data: ctx.getImageData(0, 0, rect.w, rect.h).data, w: rect.w, h: rect.h };
+}

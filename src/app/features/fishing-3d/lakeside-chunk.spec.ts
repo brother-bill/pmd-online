@@ -10,12 +10,14 @@ import { describe, expect, it } from 'vitest';
  *    build does it (esbuild, minified, tree-shaken, ES2022) with everything
  *    the MAIN chunk already carries marked external — Angular, the app's
  *    services and configs — so what is measured is exactly what opening the
- *    tab downloads: three.js plus this folder. The doc measured the spike's
- *    chunk at 145,785 B gzip; the shell has to stay under 150 KB.
+ *    tab downloads: three.js, this folder, and `shared/lib/three/` (the
+ *    sprite billboard, F3D-2). The doc measured the spike's chunk at
+ *    145,785 B gzip; the view has to stay under 150 KB.
  * 2. **Nothing else imports three.** A stray `import * as THREE` in a shared
  *    file would put the renderer in the main chunk for every player; the
- *    `@defer` in the pond dialog is the only door, so this folder is the
- *    only place allowed to hold the key.
+ *    `@defer` in the pond dialog is the only door, so this folder and
+ *    `shared/lib/three/` are the only places allowed to hold the key — and
+ *    the lib, in turn, only opens for this folder.
  *
  * esbuild is borrowed from `@angular/build`, the builder these specs run
  * under, so the measurement uses the same bundler version the build does.
@@ -26,6 +28,8 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
+/** The three.js half of the shared lib (F3D-2): lazy with the view, never main. */
+const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'lakeside-view.component.ts');
 
 /** Doc 44 §9.1 measured 145,785 B gzip for three + the spike. */
@@ -42,7 +46,7 @@ const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
 const { join, sep } = require('node:path');
 const { gzipSync } = require('node:zlib');
-const { APP_ROOT, FEATURE_DIR, ENTRY } = process.env;
+const { APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
 esbuild.build({
@@ -63,7 +67,9 @@ esbuild.build({
                 if (args.kind === 'entry-point') return undefined;
                 if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
                 if (!args.path.startsWith('.')) return { path: args.path, external: true };
-                if (join(args.resolveDir, args.path).startsWith(FEATURE_DIR + sep)) return undefined;
+                const resolved = join(args.resolveDir, args.path);
+                if (resolved.startsWith(FEATURE_DIR + sep)) return undefined;
+                if (resolved.startsWith(THREE_LIB_DIR + sep)) return undefined;
                 return { path: args.path, external: true };
             });
         },
@@ -78,12 +84,12 @@ esbuild.build({
 `;
 
 /**
- * Only this folder and three are the chunk's own; everything else resolves
+ * Only this folder, the three lib and three itself are the chunk's own; everything else resolves
  * to the main chunk and is marked external, so it is not counted.
  */
 function measureLakesideChunk(): { raw: number; gzip: number } {
     const out = execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
-        env: { ...process.env, APP_ROOT, FEATURE_DIR, ENTRY },
+        env: { ...process.env, APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY },
         encoding: 'utf-8',
         timeout: 60_000,
     });
@@ -108,13 +114,22 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         expect(gzip).toBeLessThan(MAX_GZIP_BYTES);
     }, 60_000);
 
-    it('only features/fishing-3d (and the parked spike) import three', () => {
+    it('only features/fishing-3d and shared/lib/three import three', () => {
         const appDir = join(APP_ROOT, 'src');
-        const spikeDir = join(APP_ROOT, 'src/app/features/fishing-3d-spike');
         const importsThree = /from\s+['"]three(?:\/[^'"]*)?['"]|import\(\s*['"]three/;
         const offenders = sourceFiles(appDir)
-            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(spikeDir + sep))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
+            .map(path => relative(APP_ROOT, path));
+        expect(offenders).toEqual([]);
+    });
+
+    it('shared/lib/three is reached from features/fishing-3d alone, so it stays behind the @defer', () => {
+        const appDir = join(APP_ROOT, 'src');
+        const importsLib = /from\s+['"][^'"]*\/lib\/three\/[^'"]*['"]|import\(\s*['"][^'"]*\/lib\/three\//;
+        const offenders = sourceFiles(appDir)
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => importsLib.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
