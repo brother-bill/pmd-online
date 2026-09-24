@@ -73,6 +73,11 @@ export class KitchenLink {
         return phase === 'ended' || phase === 'over';
     }
 
+    /** The last frame applied — live, where `stats()` is refreshed at 4 Hz. */
+    get frameSeq(): number {
+        return this.live ? this.service.frameSeq : (this.finalStats?.frameSeq ?? 0);
+    }
+
     /** Phase, hash, host, desyncs, RTT, the sync chip's trouble flag. */
     stats(): KitchenSessionStats | null {
         return this.live ? this.service.stats() : this.finalStats;

@@ -9,6 +9,14 @@ import type { KitchenInterpolation, KitchenSessionStats } from './restaurant-ses
 import { KitchenSession } from './restaurant-session';
 
 const STATS_EVERY_MS = 250;
+/**
+ * The session is also stepped on a short timer, not only per animation frame:
+ * a host whose renderer is slow (a busy phone, a software-GL headless page)
+ * would otherwise close ticks — and so stamp every guest's intent — only as
+ * often as it paints, and the room's round trip would be the host's frame
+ * time. `tick()` does nothing that is not due, so the two never double up.
+ */
+const TICK_EVERY_MS = 10;
 
 /**
  * The café's live service (doc 45 §3) — the Angular face of `KitchenSession`.
@@ -30,6 +38,7 @@ export class RestaurantSessionService {
 
     private session: KitchenSession | null = null;
     private frame: number | null = null;
+    private timer: ReturnType<typeof setInterval> | null = null;
     private statsAt = -Infinity;
     private statsPhase: KitchenState['phase'] | null = null;
     private readonly onVisibility = () => this.session?.setHidden(document.visibilityState === 'hidden');
@@ -70,6 +79,11 @@ export class RestaurantSessionService {
     /** Own presses (not movement) the host has not yet acked. */
     get pendingPresses(): number {
         return this.session?.pendingPresses ?? 0;
+    }
+
+    /** The seq of the last frame applied (live, unlike `stats`). */
+    get frameSeq(): number {
+        return this.session?.appliedSeq ?? 0;
     }
 
     /** The host's peer id right now. */
@@ -122,6 +136,8 @@ export class RestaurantSessionService {
     stop(): void {
         if (this.frame !== null) cancelAnimationFrame(this.frame);
         this.frame = null;
+        if (this.timer !== null) clearInterval(this.timer);
+        this.timer = null;
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
         this.session?.dispose();
         this.session = null;
@@ -202,6 +218,7 @@ export class RestaurantSessionService {
             this.frame = requestAnimationFrame(loop);
         };
         this.frame = requestAnimationFrame(loop);
+        this.timer = setInterval(() => this.session?.tick(), TICK_EVERY_MS);
     }
 
     private refreshStats(): void {

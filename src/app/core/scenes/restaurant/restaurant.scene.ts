@@ -1532,7 +1532,7 @@ export class RestaurantScene extends DistrictScene {
             isHost: kitchen ? kitchen.isHost : true,
             self: kitchen ? kitchen.self : -1,
             solo: kitchen?.solo ?? true,
-            frameSeq: stats?.frameSeq ?? 0,
+            frameSeq: kitchen?.frameSeq ?? 0,
             pending: stats?.pending ?? 0,
             syncTrouble: stats?.syncTrouble ?? false,
             rttMs: stats?.rttMs ?? null,
