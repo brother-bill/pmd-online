@@ -3728,7 +3728,8 @@
                     "spectatorNext": "Mirando: entrarás en la cocina cuando se vuelvan a abrir las puertas.",
                     "parked": "Te desconectaste: miras hasta que acabe el servicio.",
                     "parkedNext": "Te desconectaste: vuelves a la cocina cuando se vuelvan a abrir las puertas."
-                }
+                },
+                "labelNamed": "{{name}}: servicio del café"
             },
             "results": {
                 "title": "Fin del servicio — {{layout}}",
@@ -4118,6 +4119,26 @@
                     "on": "Sí",
                     "off": "No",
                     "note": "Son solo tuyas: no cambian nada para los demás cocineros."
+                }
+            },
+            "sign": {
+                "heading": "El letrero",
+                "label": "Nombre del café",
+                "hang": "Colgar el letrero",
+                "count": "{{n}} / {{max}}",
+                "hint": "Hasta {{max}} caracteres. Déjalo vacío para el Café de Spinda.",
+                "keyboard": "Teclado en pantalla",
+                "hideKeyboard": "Ocultar el teclado",
+                "hung": "Ahora el letrero dice {{name}}.",
+                "hostNote": "Todos los chefs verán el letrero nuevo en cuanto lo cuelgues.",
+                "guestNote": "El anfitrión pone el nombre al café.",
+                "lobbyNote": "El nombre de tu café, en el letrero sobre la puerta. Puedes cambiarlo cada noche durante la planificación.",
+                "lobbyPartyNote": "Eres el anfitrión, así que el nombre de tu café cuelga sobre la puerta para todos los chefs.",
+                "saveFailed": "No se pudo guardar el letrero nuevo. Inténtalo otra vez.",
+                "refusal": {
+                    "long": "Demasiado largo para el letrero: {{max}} caracteres como máximo.",
+                    "control": "El letrero no puede mostrar algunos de esos caracteres.",
+                    "filtered": "Spinda no va a pintar eso en su letrero. Prueba otro nombre."
                 }
             }
         }

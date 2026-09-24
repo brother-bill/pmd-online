@@ -51,7 +51,7 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
                             [disabled]="disabled()"
                             [attr.data-edit-key]="key"
                             [attr.aria-pressed]="key === 'shift' ? shifted() : key === 'symbols' ? symbols() : null"
-                            (click)="edit(key)">{{ t(key) }}</button></span>
+                            (click)="edit(key)">{{ key === 'send' && sendLabel() ? sendLabel() : t(key) }}</button></span>
                     }
                 </div>
             }
@@ -70,6 +70,17 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
 export class ChatKeyboardComponent {
     readonly text = model('');
     readonly disabled = input(false);
+    /** The longest text the keys will type — Team Talk's cap unless the host field says otherwise. */
+    readonly maxChars = input<number>(BALANCE.chatMaxChars);
+    /** What the send key says, already translated — "Send" unless the host field says otherwise. */
+    readonly sendLabel = input<string>('');
+    /**
+     * Drive the grid from the pad here. Off inside a `DialogService` dialog:
+     * there the dialog's own bridge forwards the d-pad to the grid (an arrow
+     * owner) and A clicks the focused key, so a second driver would move
+     * two keys a press.
+     */
+    readonly padNav = input(true);
     readonly send = output<void>();
     protected readonly shifted = signal(false);
     protected readonly symbols = signal(false);
@@ -92,12 +103,18 @@ export class ChatKeyboardComponent {
     private readonly trans = inject(TranslationService);
     private stickDirection = '';
 
+    private padRegistered = false;
+
     constructor() {
-        for (const [action, binding] of Object.entries(PAD)) {
-            this.pad.registerAction(action, { gamepad: { buttons: [binding.button] } });
-        }
+        afterNextRender(() => {
+            if (!this.padNav()) return;
+            for (const [action, binding] of Object.entries(PAD)) {
+                this.pad.registerAction(action, { gamepad: { buttons: [binding.button] } });
+            }
+            this.padRegistered = true;
+        });
         this.pad.buttonEvents().pipe(takeUntilDestroyed()).subscribe(event => {
-            if (event.type !== 'down' || this.disabled()) return;
+            if (event.type !== 'down' || this.disabled() || !this.padNav()) return;
             const binding = PAD[event.action as keyof typeof PAD];
             if (binding) this.navigate(binding.key);
         });
@@ -109,13 +126,16 @@ export class ChatKeyboardComponent {
                 : Math.abs(x) > Math.abs(y)
                   ? x > 0 ? 'ArrowRight' : 'ArrowLeft'
                   : y > 0 ? 'ArrowDown' : 'ArrowUp';
-            if (direction && direction !== this.stickDirection && !this.disabled()) this.navigate(direction);
+            if (direction && direction !== this.stickDirection && !this.disabled() && this.padNav()) {
+                this.navigate(direction);
+            }
             this.stickDirection = direction;
         });
         afterNextRender(() => {
             if (!this.disabled()) this.firstKey()?.focus();
         });
         this.destroyRef.onDestroy(() => {
+            if (!this.padRegistered) return;
             for (const action of Object.keys(PAD)) this.pad.unregisterAction(action);
         });
     }
@@ -135,7 +155,7 @@ export class ChatKeyboardComponent {
     }
 
     protected append(character: string): void {
-        if (!this.disabled() && this.text().length + character.length <= BALANCE.chatMaxChars) {
+        if (!this.disabled() && this.text().length + character.length <= this.maxChars()) {
             this.text.update(text => text + character);
         }
     }

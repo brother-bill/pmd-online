@@ -5,6 +5,8 @@ import { RECIPES } from '../../config/recipes.config';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
 import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
 import { sanitizeRewardFields } from './restaurant-rewards';
+import type { CafeNameRefusal } from '../kitchen/cafe-sign';
+import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -64,6 +66,11 @@ export interface PmdRestaurantRecord {
     pokeToday?: number;
     /** Spinda's tutorial shift played (§5.3) — the café's own copy of the beat. */
     tutorialDone?: boolean;
+    /**
+     * The name on this player's café sign (R18) — the one a run they host
+     * carries. Absent = Spinda's own; never stored empty. `cafe-sign.ts` is the rule.
+     */
+    cafeName?: string;
     // ── the run (§13.4) ──
     /** Newest first, at most `checkpointsKept`. */
     runs?: RestaurantCheckpoint[];
@@ -141,7 +148,23 @@ export function restaurantRecordOf(raw: unknown): PmdRestaurantRecord {
     Object.assign(record, rewards);
     if (typeof raw['dayKey'] !== 'string') delete record.dayKey;
     if (raw['tutorialDone'] !== true) delete record.tutorialDone;
+    const cafeName = cafeNameOf(raw['cafeName']);
+    if (cafeName === undefined) delete record.cafeName;
+    else record.cafeName = cafeName;
     return record;
+}
+
+/**
+ * Rename the café (R18): the record with `raw` as its sign, `''` taking it
+ * back to Spinda's own — or why not (`addCafeCosmetic`'s shape).
+ */
+export function renameCafe(record: PmdRestaurantRecord, raw: string): PmdRestaurantRecord | CafeNameRefusal {
+    const check = checkCafeName(raw);
+    if (!check.ok) return check.reason;
+    const next: PmdRestaurantRecord = { ...record };
+    if (check.name === '') delete next.cafeName;
+    else next.cafeName = check.name;
+    return next;
 }
 
 /** The record with its budget rolled over to `dayKey` (a new local day starts at 0). */

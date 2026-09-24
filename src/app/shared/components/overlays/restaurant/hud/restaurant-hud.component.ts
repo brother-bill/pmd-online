@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
@@ -34,7 +36,7 @@ import type { HudText } from './restaurant-hud.model';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (feed(); as f) {
-            <section class="hud" [attr.aria-label]="t({ key: 'story.restaurant.hud.label' })">
+            <section class="hud" [attr.aria-label]="t({ key: 'story.restaurant.hud.labelNamed', params: { name: cafeName() } })">
                 <ol class="rail" [attr.aria-label]="t({ key: 'story.restaurant.hud.orders' })">
                     @for (ticket of tickets(); track ticket.id) {
                         <li
@@ -82,6 +84,8 @@ import type { HudText } from './restaurant-hud.model';
                 </ol>
 
                 <div class="centre">
+                    <!-- The café's name (R18) — the run's sign, the host's in a party. -->
+                    <p class="cafe-name" aria-hidden="true">{{ cafeName() }}</p>
                     @if (clock().phase !== 'other') {
                         <div
                             class="clock"
@@ -289,6 +293,14 @@ import type { HudText } from './restaurant-hud.model';
                 align-items: center;
                 gap: 6px;
             }
+            .cafe-name {
+                margin: 0;
+                padding: 0 12px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                letter-spacing: 1px;
+                color: var(--pmd-gold, #f8d030);
+                white-space: nowrap;
+            }
             .clock {
                 min-width: 150px;
                 padding: 4px 16px;
@@ -406,6 +418,7 @@ import type { HudText } from './restaurant-hud.model';
 export class RestaurantHudComponent {
     private readonly store = inject(RestaurantHudStore);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
 
     /** A face and a word per patience stage — colour is never the only signal (§6.3, the audit's table). */
     protected readonly patience = PATIENCE_SIGNALS;
@@ -439,6 +452,11 @@ export class RestaurantHudComponent {
         const feed = this.feed();
         return feed ? hudWatching(feed) : null;
     });
+
+    /** The café's name (R18): one signal, the records service's. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.t({ key: CAFE_NAME_DEFAULT_KEY });
+    }
 
     protected t(text: HudText): string {
         const value = this.trans.instant(text.key, text.params);

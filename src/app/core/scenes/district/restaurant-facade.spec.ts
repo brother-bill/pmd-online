@@ -38,6 +38,13 @@ const layer = (name: string): MapObject[] =>
         ?.objects ?? []);
 
 describe('Spinda’s Café facade (doc 45 §5.2)', () => {
+    it('letters the name on the board right of the spiral, never past its edge (R18)', () => {
+        const half = RESTAURANT_FACADE.signTextMaxWidth / 2;
+        const { sign, signText, spiral } = LAYOUT;
+        expect(signText.x - half).toBeGreaterThanOrEqual(spiral.x + RESTAURANT_FACADE.spiralRadius);
+        expect(signText.x + half).toBeLessThanOrEqual(sign.x + sign.w);
+    });
+
     it('is a ~96×72 front standing on Spinda’s post, door over the post', () => {
         const width = LAYOUT.roof.eavesRight - LAYOUT.roof.eavesLeft;
         const height = LAYOUT.baseY - LAYOUT.roof.ridgeY;

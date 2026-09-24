@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { RecordsBoardView } from './restaurant-records-board.model';
 
@@ -21,6 +23,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
+            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.records.title') }}</h2>
             <div class="body">
                 <p class="level">
@@ -98,6 +101,13 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                 clip-path: inset(50%);
                 white-space: nowrap;
             }
+            .cafe-name {
+                margin: 0 0 2px;
+                font-size: 12px;
+                line-height: 1.3;
+                letter-spacing: 1px;
+                color: var(--pmd-gold, #f8d030);
+            }
             .title {
                 margin: 0 0 6px;
                 font-size: 18px;
@@ -170,6 +180,11 @@ export class RestaurantRecordsBoardComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly v = inject<RecordsBoardView>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
+    /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
+    }
 
     protected stars(count: number): string {
         const n = Math.max(0, Math.min(3, count));

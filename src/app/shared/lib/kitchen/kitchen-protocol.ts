@@ -93,6 +93,8 @@ export const SUPERSEDED_INTENT_KINDS: readonly KitchenIntent['kind'][] = ['mv', 
  * - `menu`: add one dish and/or drop one — one change a planning phase.
  * - `radio`: the planning panel's direct pick, `at` into the run's playlist
  *   (0 = today's track). A chef's `ia` on the radio cycles it anywhere.
+ * - `sign`: the café's name on its sign (R18), from the Tomorrow tab's Sign
+ *   field — `''` takes it back to Spinda's own. `cafe-sign.ts` is the rule.
  * - `open`: *Open the doors* — the next day, with the roster that sits.
  * - `next`: *Continue* on the day's results — planning, or the run's end.
  * - `retire`: *Close the café* in planning; the run ends, paying its days.
@@ -109,6 +111,7 @@ export type KitchenHostInput =
     | { kind: 'layout'; rows: string[]; vessels: Record<string, 'pot' | 'pan'> }
     | { kind: 'menu'; add?: string; drop?: string }
     | { kind: 'radio'; at: number }
+    | { kind: 'sign'; name: string }
     | { kind: 'open'; roster: { peer: string; species: string }[] }
     | { kind: 'next' }
     | { kind: 'retire' }
