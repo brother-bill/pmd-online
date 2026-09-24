@@ -22,23 +22,77 @@ import type { KitchenSessionStats } from '../../services/restaurant/restaurant-s
  * while the singleton moves on.
  */
 export class KitchenLink {
-    /** The local chef's roster index — fixed at tick 0 (the roster is). */
-    readonly self: number;
     private live = true;
     private finalState: KitchenState | null = null;
     private finalStats: KitchenSessionStats | null = null;
+    private finalSelf = -1;
 
-    constructor(
+    /** Which of the service's sessions this handle opened — `stop()` never ends a later one. */
+    private readonly opened: number;
+
+    private constructor(
         private readonly service: RestaurantSessionService,
-        setup: KitchenSetup,
         /** A room of one: the loopback transport (Solo, the tutorial shift, offline). */
         readonly solo: boolean,
     ) {
-        service.start(setup, { solo });
-        this.self = Math.max(0, service.me);
+        this.opened = service.opened;
     }
 
-    /** The last applied authoritative state. */
+    /** Deal a service from its setup — this client is in the roster. */
+    static start(service: RestaurantSessionService, setup: KitchenSetup, solo: boolean): KitchenLink {
+        service.start(setup, { solo });
+        return new KitchenLink(service, solo);
+    }
+
+    /**
+     * Watch a party's service already running (§1.2, §3.6): no state until the
+     * host's snapshot lands — `firstState` — and no chef until *Open the
+     * doors* seats one.
+     */
+    static watch(service: RestaurantSessionService, runId: string): KitchenLink {
+        service.spectate(runId);
+        return new KitchenLink(service, false);
+    }
+
+    /**
+     * The first applied state — at once for a dealt service, the snapshot for
+     * a watcher. Null if none came inside `timeoutMs` (nobody is framing that
+     * run any more) or the link stopped first.
+     */
+    firstState(timeoutMs: number): Promise<KitchenState | null> {
+        const now = this.live ? this.service.state() : this.finalState;
+        if (now || !this.live) return Promise.resolve(now);
+        return new Promise(resolve => {
+            const done = (state: KitchenState | null) => {
+                clearTimeout(timer);
+                detach();
+                resolve(state);
+            };
+            const detach = this.service.onEveryApplied(state => done(state));
+            const timer = setTimeout(() => done(this.live ? this.service.state() : null), timeoutMs);
+        });
+    }
+
+    /**
+     * The local chef's roster index, -1 while watching. A run's roster may
+     * change at *Open the doors* (§13.3), which is how a watcher gets a seat.
+     */
+    get self(): number {
+        return this.live ? this.service.me : this.finalSelf;
+    }
+
+    /**
+     * This client is only watching (§3.6): not in the roster — a late joiner,
+     * a reload — or its chef parked (dropped past the grace), until the next
+     * day's roster seats it again.
+     */
+    get watching(): 'spectator' | 'parked' | null {
+        const self = this.self;
+        if (self < 0) return 'spectator';
+        return this.state.chefs[self]?.parked ? 'parked' : null;
+    }
+
+    /** The last applied authoritative state (a watcher's: once `firstState` has resolved). */
     get state(): KitchenState {
         if (!this.live) return this.finalState!;
         return this.service.state()!;
@@ -112,7 +166,8 @@ export class KitchenLink {
         if (!this.live) return;
         this.finalState = this.service.state();
         this.finalStats = this.service.stats();
+        this.finalSelf = this.service.me;
         this.live = false;
-        this.service.stop();
+        if (this.service.opened === this.opened) this.service.stop();
     }
 }

@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenChefSeat, KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenHostInput, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { PartySessionService } from '../party/party-session.service';
@@ -37,6 +37,13 @@ export class RestaurantSessionService {
     private readonly party = inject(PartySessionService);
 
     private session: KitchenSession | null = null;
+    private openCount = 0;
+    /**
+     * ONE party transport for the service's life: the party holds one
+     * handler slot per channel and each transport claims it, so a second
+     * instance (the walk-in question beside a session) would unhook the first.
+     */
+    private partyTransport: PartyKitchenTransport | null = null;
     private frame: number | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
     private statsAt = -Infinity;
@@ -55,6 +62,11 @@ export class RestaurantSessionService {
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stop());
+    }
+
+    /** Sessions opened so far — a handle's identity (`KitchenLink` stops only its own). */
+    get opened(): number {
+        return this.openCount;
     }
 
     get active(): boolean {
@@ -128,6 +140,41 @@ export class RestaurantSessionService {
     }
 
     /**
+     * Walking into the café in a party (doc 45 §1.2): ask the room whether a
+     * service is running. Any chef's session answers with its run (a
+     * run-less `ckHello` is the question), and the café spectates it. Null
+     * after `waitMs` with no answer, at once solo or while a service runs
+     * here. A service STARTING in that window answers too — its first hello
+     * says the same thing.
+     */
+    findRunning(waitMs: number): Promise<string | null> {
+        if (!this.party.isActive() || this.session) return Promise.resolve(null);
+        const transport = this.transport(false);
+        return new Promise(resolve => {
+            let off: () => void = () => undefined;
+            const done = (run: string | null) => {
+                clearTimeout(timer);
+                off();
+                resolve(run);
+            };
+            const timer = setTimeout(() => done(null), waitMs);
+            off = transport.onMessage(message => {
+                if (message.a === 'ckHello' && message.p.run) done(message.p.run);
+            });
+            transport.send({ a: 'ckHello', p: {} });
+        });
+    }
+
+    /**
+     * The roster *Open the doors* carries (§13.3): the chefs still here, then
+     * the spectators waiting for a seat. `seatOf` names a spectator's leader.
+     * Empty with no service.
+     */
+    openRoster(seatOf: (peer: string) => KitchenChefSeat): KitchenChefSeat[] {
+        return this.session?.openRoster(seatOf) ?? [];
+    }
+
+    /**
      * Hear every state the session applies, in order — frames, snapshots and
      * migrations — rather than the latest one a render frame happens to read.
      * For what must not skip a tick (`KitchenAutopilot`). Returns the detach.
@@ -194,11 +241,14 @@ export class RestaurantSessionService {
     }
 
     private transport(solo: boolean): KitchenTransport {
-        return solo ? new LoopbackKitchenTransport(this.party.selfId) : new PartyKitchenTransport(this.party);
+        if (solo) return new LoopbackKitchenTransport(this.party.selfId);
+        this.partyTransport ??= new PartyKitchenTransport(this.party);
+        return this.partyTransport;
     }
 
     private open(session: KitchenSession): void {
         this.stop();
+        this.openCount += 1;
         this.session = session;
         session.onApplied = state => {
             this._state.set(state);

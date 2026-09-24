@@ -3723,6 +3723,12 @@
                 "synced": "Sincronizado",
                 "syncRtt": "Sincronizado · {{ms}} ms",
                 "desyncs": "Resincronizado ×{{count}}",
+                "watching": {
+                    "spectator": "Mirando: este servicio ya estaba en marcha cuando llegaste.",
+                    "spectatorNext": "Mirando: entrarás en la cocina cuando se vuelvan a abrir las puertas.",
+                    "parked": "Te desconectaste: miras hasta que acabe el servicio.",
+                    "parkedNext": "Te desconectaste: vuelves a la cocina cuando se vuelvan a abrir las puertas."
+                },
                 "labelNamed": "{{name}}: servicio del café"
             },
             "results": {

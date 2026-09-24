@@ -6,7 +6,7 @@ import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.co
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
-import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets } from './restaurant-hud.model';
+import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets, hudWatching } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
 
@@ -111,6 +111,9 @@ import type { HudText } from './restaurant-hud.model';
                     }
                     @if (f.tutorial) {
                         <div class="banner tutorial">{{ t({ key: 'story.restaurant.tutorial.hud' }) }}</div>
+                    }
+                    @if (watching(); as w) {
+                        <div class="banner watching" role="status">{{ t(w) }}</div>
                     }
                     <app-restaurant-day-badge></app-restaurant-day-badge>
                 </div>
@@ -315,7 +318,8 @@ import type { HudText } from './restaurant-hud.model';
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold, #f8d030);
             }
-            .banner.tutorial {
+            .banner.tutorial,
+            .banner.watching {
                 color: #fff;
                 max-width: 520px;
                 text-align: center;
@@ -443,6 +447,10 @@ export class RestaurantHudComponent {
     protected readonly sync = computed(() => {
         const feed = this.feed();
         return feed ? hudSync(feed) : null;
+    });
+    protected readonly watching = computed(() => {
+        const feed = this.feed();
+        return feed ? hudWatching(feed) : null;
     });
 
     /** The café's name (R18): one signal, the records service's. */

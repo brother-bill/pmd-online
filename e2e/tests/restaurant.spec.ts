@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
-import { playerPos, requirePlayerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
+import { playerPos, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 
 /**
  * Spinda's Café, door to door (doc 45 §8.4) — the café's ONE browser test.
@@ -16,17 +16,22 @@ import { playerPos, requirePlayerPos, waitForPlayerControl, walkIntoExit, walkRo
  *   applies (one press, at a crate, and the chef is holding an apple);
  * - a service runs on the real clock to `ended`, the results dialog closes
  *   it, and the chef's table opens the lobby with **Solo** on it;
- * - the door out lands the walker on the grounds at `restaurant-door`,
- *   outside the café's own walk-up prompt (the `stadium-exit` precedent: a
- *   landing inside the prompt is a held key away from walking straight back
- *   in).
+ * - **Solo** (§12) deals a run whose day card holds the runner until a real
+ *   key dismisses it, a real Escape through Phaser's listener opens the solo
+ *   pause, and its *Leave* lands the walker on the grounds at
+ *   `restaurant-door`, outside the café's own walk-up prompt (the
+ *   `stadium-exit` precedent: a landing inside the prompt is a held key away
+ *   from walking straight back in).
  *
- * The service is Spinda's TUTORIAL shift, not a lobby Solo, and that is not
- * a shortcut: a fresh save is always offered the tutorial first (both
- * walk-ups are Spinda asking for a hand until it is worked, §5.3), so it is
- * the one path every player takes, and at one minute it is the only service
- * that fits a test. A lobby service is four minutes of wall clock, and the
- * tutorial's results have no *Leave* — so the way out is the door, walked.
+ * Two services, and neither is waited out twice. The first is Spinda's
+ * TUTORIAL shift, and that is not a shortcut: a fresh save is always offered
+ * the tutorial first (both walk-ups are Spinda asking for a hand until it is
+ * worked, §5.3), so it is the one path every player takes, and at one
+ * minute it is the only service that fits a test. The Solo run's day is
+ * four minutes of wall clock (the speed assist only slows it), so it is
+ * never served: the pause's *Leave* is what a player presses mid-day, and
+ * it leaves through the same `departTo` the door does — the door's own walk
+ * is `station-reach.ts`'s, not a browser's.
  *
  * Nothing here moves on a timer: the chef is walked by `mv` intents and
  * judged by the machine's own tick (`chefStopped`); the service is waited
@@ -45,6 +50,7 @@ interface ChefView {
 interface CafeView {
     phase: string;
     tick: number;
+    run: { day: number } | null;
     chefs: ChefView[];
 }
 
@@ -60,15 +66,6 @@ const CAFE_DOOR = { x: 800, y: 180 };
 /** The café's own station anchor (`restaurant` on `north.json`) and `BALANCE.walkUpPromptRadiusPx`. */
 const CAFE = { x: 800, y: 122 };
 const PROMPT_RADIUS = 56;
-/**
- * The Diner's lobby floor, in world px (16 px cells): along row 2 to column
- * 13, down through the gap in the pass at row 5 to the aisle at row 8, whose
- * east end is the door.
- */
-const TO_THE_DOOR = [
-    { point: { x: 216, y: 40 }, label: 'the kitchen floor under the gap' },
-    { point: { x: 216, y: 136 }, label: 'the aisle' },
-];
 
 const cafe = (page: Page): Promise<CafeView | null> =>
     page.evaluate(() => (window as any).__pmdTestApi.restaurantState());
@@ -128,7 +125,7 @@ async function click(button: Locator): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
-    test('walk in, work the shift with a real E at a crate, and walk out onto the grounds', async ({ game }) => {
+    test('walk in, work the shift with a real E at a crate, then Solo, the pause, and Leave onto the grounds', async ({ game }) => {
         test.slow(); // A one-minute service on the machine's real clock — see the header.
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
@@ -149,6 +146,10 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await requirePlayerPos(page, 'the café floor');
         await waitForPlayerControl(page, 30_000);
         expect((await cafe(page))?.phase).toBe('lobby');
+        // Walking in is the title card (§16.5), and a player looks around first.
+        const title = page.locator('app-restaurant-title');
+        await click(title.getByRole('button', { name: 'Look around', exact: true }));
+        await expect(title).toBeHidden();
 
         // ── Spinda's shift ──
         await page.evaluate(() => {
@@ -182,19 +183,47 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await readStory(page);
         await waitForPlayerControl(page, 30_000);
 
-        // The kitchen is open now: the chef's table is the lobby, Solo and all.
+        // ── Solo (§12): the kitchen is open now, and the chef's table is the lobby ──
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('chef-table');
         });
-        const lobby = page.getByRole('dialog');
-        await expect(lobby.getByRole('button', { name: 'Solo', exact: true })).toBeVisible();
-        await click(lobby.getByRole('button', { name: 'Close', exact: true }));
+        const lobby = page.locator('app-restaurant-lobby-dialog');
+        await click(lobby.getByRole('button', { name: 'Solo', exact: true }));
         await expect(lobby).toBeHidden();
-        await waitForPlayerControl(page, 30_000);
 
-        // ── out of the door ──
-        await walkRoute(page, TO_THE_DOOR);
-        await walkIntoExit(page, 'ArrowRight', 'DistrictNorthScene');
+        // Day 1's card holds a solo runner until the player has read it: the
+        // machine stands at its first tick while the card is up.
+        const card = page.locator('app-restaurant-day-card');
+        await expect(card).toBeVisible();
+        const held = (await cafe(page))!;
+        expect(held.run?.day).toBe(1);
+        expect(held.phase).toBe('countdown');
+        // Any key starts the day — after the card's own grace, so press until it goes.
+        await expect(async () => {
+            if (await card.isVisible()) await page.keyboard.press('Space');
+            await expect(card).toBeHidden({ timeout: 1500 });
+        }).toPass({ timeout: 15_000 });
+        await expect
+            .poll(async () => (await cafe(page))!.tick, { message: 'the day card let go and the day never started' })
+            .toBeGreaterThan(held.tick);
+
+        // A real Escape, through Phaser's listener, is the solo pause (the
+        // scene ignores the Escape that closed a dialog, so press until it opens).
+        const pause = page.locator('app-restaurant-pause');
+        await expect(async () => {
+            if (!(await pause.isVisible())) await page.keyboard.press('Escape');
+            await expect(pause).toBeVisible({ timeout: 1500 });
+        }).toPass({ timeout: 15_000 });
+        // Paused is a runner flag: no tick passes while the menu is up.
+        const paused = (await cafe(page))!.tick;
+        await expect(pause.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+        expect((await cafe(page))!.tick).toBe(paused);
+
+        // ── out, from the pause: Leave, and yes (day 1 has no checkpoint to keep) ──
+        await click(pause.getByRole('button', { name: 'Leave', exact: true }));
+        const ask = page.getByRole('alertdialog', { name: 'Leave the café?' });
+        await click(ask.getByRole('button', { name: 'Leave', exact: true }));
+        await waitForScene(page, 'DistrictNorthScene');
         const out = await requirePlayerPos(page, 'the Guild Grounds');
         expect(
             Math.hypot(out.x - CAFE_DOOR.x, out.y - CAFE_DOOR.y),

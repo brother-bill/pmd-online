@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenChefSeat, KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import { initKitchen, kitchenHash, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import type {
     CkFramePayload,
@@ -99,6 +99,24 @@ const RTT_SAMPLES = 16;
 export function framesFlow(state: KitchenState): boolean {
     if (state.phase === 'over') return false;
     return state.phase !== 'ended' || state.run !== undefined;
+}
+
+/**
+ * Who sits when the doors next open (§3.6, §13.3): the seated chefs still
+ * here, in their seats' order, then the peers watching the run for a seat —
+ * lowest id first, the rule every election here uses — up to `max`. A chef
+ * who left is not re-seated, so the next day is not scaled for a body that
+ * will never move.
+ */
+export function nextRoster(
+    chefs: readonly string[],
+    present: readonly string[],
+    gone: ReadonlySet<string>,
+    max: number,
+): string[] {
+    const kept = chefs.filter(peer => !gone.has(peer));
+    const waiting = present.filter(peer => !chefs.includes(peer) && !gone.has(peer)).sort();
+    return [...kept, ...waiting].slice(0, max);
 }
 
 export interface KitchenSessionOptions {
@@ -271,6 +289,25 @@ export class KitchenSession {
     /** This client's chef index, -1 while spectating. */
     get me(): number {
         return this.state ? this.state.chefs.findIndex(chef => chef.peer === this.selfId) : -1;
+    }
+
+    /**
+     * *Open the doors*' roster (§3.6, §13.3): the chefs still here, then
+     * whoever is watching this run and waiting for a seat — so a spectator
+     * walks into the next day's kitchen, and a chef who left does not stand
+     * in it. `seatOf` names a watcher's leader.
+     */
+    openRoster(seatOf: (peer: string) => KitchenChefSeat): KitchenChefSeat[] {
+        const chefs = this.state?.chefs ?? [];
+        return nextRoster(
+            chefs.map(chef => chef.peer),
+            [...this.present],
+            this.departed,
+            R.maxChefs,
+        ).map(peer => {
+            const chef = chefs.find(seated => seated.peer === peer);
+            return chef ? { peer, species: chef.species } : seatOf(peer);
+        });
     }
 
     /** Own intents not yet acked (cheap; `stats()` hashes the state). */
@@ -540,7 +577,12 @@ export class KitchenSession {
                 if (message.p.run === undefined || message.p.run === this.run) this.depart(from);
                 return;
             case 'ckSnapReq':
-                if (message.p.run === this.run && this.isHost) this.sendSnapshot(from);
+                if (message.p.run !== this.run) return;
+                // Asking for this run's state is being in it — a spectator's
+                // hello may have been lost, and its seat next day rides on
+                // the host knowing it is here (`openRoster`).
+                if (!this.departed.has(from)) this.present.add(from);
+                if (this.isHost) this.sendSnapshot(from);
                 return;
             case 'ckSnap':
                 this.onSnapshot(message.p, from);
@@ -556,7 +598,16 @@ export class KitchenSession {
     }
 
     private onHello(from: string, run: string | undefined): void {
-        if (run !== undefined && run !== this.run) return;
+        if (run === undefined) {
+            // "Is anybody cooking?" — a chef walking into the café mid-service
+            // (§1.2). Answer with the run so they can spectate it; asking is
+            // not being here, so it does not count them present.
+            if (this.state && framesFlow(this.state)) {
+                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq } }, from);
+            }
+            return;
+        }
+        if (run !== this.run) return;
         this.present.add(from);
         if (!this.departed.delete(from)) return;
         // Back inside the grace: unpark. Past it, the chef stays parked for
@@ -856,6 +907,7 @@ export class KitchenSession {
         inputs.push(...this.inbox.splice(0, room));
 
         const next = stepKitchen(state, inputs);
+        this.followRoster(state, next);
         const frame: CkFramePayload = { run: this.run, s: this.frameSeq + 1, t: next.tick, in: inputs };
         const w: Record<number, number> = {};
         let moved = false;
@@ -876,6 +928,48 @@ export class KitchenSession {
             this.transport.send({ a: 'ckSnap', p: { run: this.run, frameSeq: this.frameSeq, state: next } });
         }
         this.afterInputs(inputs);
+    }
+
+    /**
+     * *Open the doors* may seat a different roster (§13.3) — a spectator in
+     * the place of a chef who left, the chefs still here moved up a seat. The
+     * machine re-keys `seen` by peer itself; the host's own books are by chef
+     * index too, so they follow the peer the same way. Left alone, a new
+     * chef inherited the watermark of the seat's last owner and every one of
+     * their presses was "already seen" — never applied, never acked, resent
+     * forever (the probe's reloaded guest, 2026-09-24).
+     */
+    private followRoster(before: KitchenState, after: KitchenState): void {
+        if (before.chefs.length === after.chefs.length && before.chefs.every((chef, c) => chef.peer === after.chefs[c].peer)) {
+            return;
+        }
+        const seatOf = (c: number) => after.chefs.findIndex(chef => chef.peer === before.chefs[c]?.peer);
+        const seen: Record<string, number> = {};
+        after.chefs.forEach((chef, c) => {
+            const was = before.chefs.findIndex(old => old.peer === chef.peer);
+            // A returning chef keeps what the host has taken from them (applied or
+            // still in the inbox); a new one starts where the machine says: nothing.
+            seen[c] = was >= 0 ? (this.seenBook[was] ?? after.seen[c] ?? 0) : (after.seen[c] ?? 0);
+        });
+        this.seenBook = seen;
+        // Presses buffered ahead are resent by their senders, re-keyed on arrival.
+        this.aheadBook = {};
+        this.aheadIntents.clear();
+        this.inbox = this.inbox.flatMap((input): TickInput[] => {
+            if (!('i' in input)) return [input];
+            const c = seatOf(input.c);
+            return c >= 0 ? [{ ...input, c }] : [];
+        });
+        // The day starts everyone unparked with a new grace: only a chef
+        // seated while away (a roster that named one) is parked again.
+        this.absentSince.clear();
+        this.released.clear();
+        const now = this.clock();
+        after.chefs.forEach((chef, c) => {
+            if (!this.departed.has(chef.peer)) return;
+            this.absentSince.set(c, now);
+            this.hostInputs.push({ kind: 'park', c });
+        });
     }
 
     private sendSnapshot(to: string): void {
