@@ -1809,8 +1809,6 @@ export const BALANCE = {
     // change how the reel plays, never what was rolled. The strike reuses
     // fishWaitMinMs/MaxMs and fishStrikeWindowMs above. Camera and render
     // numbers are presentation and live in fishing-3d.config.ts, not here.
-    /** Master switch for the Lakeside 3D tab, like fishingEnabled. */
-    fish3dEnabled: false,
     /** Day/night cross-fade (ms). Reduced motion cuts instead. */
     fish3dDayNightBlendMs: 1_200,
     /**
