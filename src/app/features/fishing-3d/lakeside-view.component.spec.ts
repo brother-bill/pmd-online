@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
 import { LakeTimeSettingService } from './lake-time-setting.service';
@@ -23,6 +24,7 @@ function render() {
         providers: [
             { provide: TranslationService, useValue: transStub },
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
+            { provide: SaveService, useValue: { getLeader: () => Promise.resolve(undefined) } },
         ],
     });
     // No WebGL here: say so the way a refusing driver does (null), rather

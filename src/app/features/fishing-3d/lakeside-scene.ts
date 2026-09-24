@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { FISHING_3D as F, type LakePalette, type Rgb } from '../../shared/config/fishing-3d.config';
+import { FISHING_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
+import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { stepNightBlend } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
 import {
@@ -15,14 +18,17 @@ import {
  * the far bank, the spike's scene ported into a class with a lifecycle.
  *
  * Plain three.js, no Angular — `LakesideViewComponent` owns it and decides
- * WHEN (open, resize, close, context loss); this decides WHAT is drawn. It
- * is the only file besides the shaders that imports three, and it is only
+ * WHEN (open, resize, close, context loss); this decides WHAT is drawn.
+ * Only this folder and `shared/lib/three/` import three, and both are only
  * reachable through the pond dialog's `@defer` block, so the renderer never
  * lands in the main chunk (`lakeside-chunk.spec.ts` holds that line).
  *
- * No sprites yet: the leader billboard, bobber and line arrive with F3D-2
- * and F3D-5. The camera is placed from whatever pose `LakesideCamera` (F3D-3)
- * hands back each frame; this file only turns a pose into a lens.
+ * The leader stands at the end of the jetty facing the water, idling
+ * (`showLeader`, F3D-2): a `PmdBillboard` from `shared/lib/three/`, its sheet
+ * fetched by this scene's own `PmdSpriteSheets` and freed with it. The
+ * partner is not shown (doc 44 §1.2). The bobber and line arrive with F3D-5.
+ * The camera is placed from whatever pose `LakesideCamera` (F3D-3) hands back
+ * each frame; this file only turns a pose into a lens.
  */
 
 export interface LakesideSceneOptions {
@@ -37,6 +43,8 @@ export interface LakesideSceneOptions {
     readonly camera?: { step(dtSec: number): Readonly<OrbitPose> };
     /** Fired once when the browser takes the GL context away. */
     readonly onContextLost?: () => void;
+    /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
+    readonly resolveAssetUrl: (rel: string) => string;
 }
 
 const START_POSE: Readonly<OrbitPose> = {
@@ -44,6 +52,17 @@ const START_POSE: Readonly<OrbitPose> = {
     polar: F.orbit.startPolar,
     dist: F.orbit.startDistance,
 };
+
+/** Who stands on the jetty: the party leader's sprite id and coat. */
+export interface LakesideLeader {
+    readonly dexId: string;
+    readonly shiny?: boolean;
+}
+
+/** The leader faces out over the lake (-z), as `leaderAnchor` says. */
+const LEADER_FACING = { x: 0, z: -1 } as const;
+
+export type { OrbitPose } from './lakeside-camera';
 
 interface LivePalette {
     zenith: THREE.Color;
@@ -149,6 +168,10 @@ export class LakesideScene {
     private readonly orbit: LakesideSceneOptions['camera'];
     private readonly look = new THREE.Vector3();
 
+    private readonly sprites: PmdSpriteSheets;
+    private leader: PmdBillboard | null = null;
+    private readonly spriteView: BillboardView;
+
     private readonly startedAt = performance.now();
     private last = this.startedAt;
     private disposed = false;
@@ -177,6 +200,15 @@ export class LakesideScene {
         canvas.addEventListener('webglcontextlost', this.onLost);
 
         this.camera = new THREE.PerspectiveCamera(F.cameraFovDeg, 1, F.cameraNear, F.cameraFar);
+        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
+        this.spriteView = {
+            camera: this.camera,
+            viewportPx: new THREE.Vector2(1, 1),
+            // The live palette's own Color: the billboard reads the tint as
+            // the day/night blend moves it.
+            tint: this.palette.spriteTint,
+            worldPerTexel: F.worldPerTexel,
+        };
         const anchor = new THREE.Vector3(...F.leaderAnchor);
         this.pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
 
@@ -266,6 +298,32 @@ export class LakesideScene {
         );
         this.camera.aspect = deviceWidth / deviceHeight;
         this.camera.updateProjectionMatrix();
+        this.renderer.getDrawingBufferSize(this.spriteView.viewportPx);
+    }
+
+    /**
+     * Put `leader` on the end of the jetty, facing the water, idling. Loads
+     * the `fishing` role set (never a full variant) through this scene's own
+     * sheet registry. Resolves false when the lake closed first or the sheet
+     * would not load — the lake stays up without its leader either way.
+     */
+    async showLeader(leader: LakesideLeader): Promise<boolean> {
+        if (this.disposed) return false;
+        let billboard: PmdBillboard;
+        try {
+            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny });
+            if (this.disposed) return false;
+            billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
+        } catch (error) {
+            if (!this.disposed) console.error('[Lakeside] leader sprite did not load', error);
+            return false;
+        }
+        this.leader?.dispose();
+        this.leader = billboard;
+        billboard.setAnchor(new THREE.Vector3(...F.leaderAnchor));
+        billboard.play('Idle', performance.now() - this.startedAt);
+        this.scene.add(billboard.mesh);
+        return true;
     }
 
     /** Head towards `night` (0..1); fades over `dayNightBlendMs` unless reduced. */
@@ -305,6 +363,9 @@ export class LakesideScene {
         if (this.disposed) return;
         this.disposed = true;
         this.renderer.setAnimationLoop(null);
+        this.leader?.dispose();
+        this.leader = null;
+        this.sprites.dispose();
         this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
         const geometries = new Set<THREE.BufferGeometry>();
         const materials = new Set<THREE.Material>();
@@ -346,6 +407,7 @@ export class LakesideScene {
             this.applyPalette();
         }
 
+        this.leader?.update(now - this.startedAt, this.spriteView);
         this.skyUniforms.uTime.value = (now - this.startedAt) / 1000;
         this.renderer.render(this.scene, this.camera);
     }
