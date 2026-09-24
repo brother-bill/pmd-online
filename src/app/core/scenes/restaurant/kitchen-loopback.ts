@@ -4,6 +4,7 @@ import { initKitchen, kitchenHash, stepKitchen } from '../../../shared/lib/kitch
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import { isHostInput } from '../../../shared/lib/kitchen/kitchen-protocol';
 import type { KitchenHostInput, KitchenIntent, TickInput } from '../../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenDriver } from './kitchen-driver';
 
 /**
  * The solo kitchen (doc 45 §3.2, §3.6): this client is the host, and the
@@ -13,13 +14,18 @@ import type { KitchenHostInput, KitchenIntent, TickInput } from '../../../shared
  * are sequenced exactly as `ckIntent` sequences them, collected between
  * ticks, stamped onto the next tick the runner says is due, and applied by
  * the same `stepKitchen` every client will run. So nothing about a solo
- * service is a special case of the machine: R6 replaces THIS object with a
- * transport whose loopback is solo, and the scene does not change.
+ * service is a special case of the machine, and a party's service
+ * (`PartyKitchen`, over R6's session) stands behind the same `KitchenDriver`.
  *
  * Also what the view interpolates from: `prev` and `state` are the last two
  * applied ticks, and `alpha()` is how far into the next one the wall clock is.
  */
-export class KitchenLoopback {
+export class KitchenLoopback implements KitchenDriver {
+    readonly solo = true;
+    /** Solo, this client frames every tick. */
+    readonly isHost = true;
+    readonly desyncs = 0;
+
     private readonly runner: KitchenRunner;
     private pending: TickInput[] = [];
     private seq = 0;
@@ -37,6 +43,10 @@ export class KitchenLoopback {
         this.previous = this.current;
         this.runner = new KitchenRunner(clock, options);
         this.runner.start();
+    }
+
+    get hostIndex(): number {
+        return this.self;
     }
 
     get state(): KitchenState {
@@ -126,5 +136,14 @@ export class KitchenLoopback {
 
     hash(): number {
         return kitchenHash(this.current);
+    }
+
+    /** Nothing is ahead of the state here: the view interpolates the own chef like the rest. */
+    drawnSelf(): null {
+        return null;
+    }
+
+    dispose(): void {
+        this.runner.pause();
     }
 }

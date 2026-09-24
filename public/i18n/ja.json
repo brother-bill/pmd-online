@@ -3766,14 +3766,6 @@
                 "thanks": "すばらしいわ！キッチンはいつでも使ってね。友だちも連れてきて！"
             },
             "spinda": {
-                "title": "パッチールのカフェ",
-                "level": "カフェレベル {{level}}（星 {{stars}}こ獲得）。",
-                "nextLevel": "レベル{{level}}まで あと星 {{stars}}こ。",
-                "topLevel": "カフェは最高レベル！",
-                "best": "{{layout}}の最高の日：売上 {{score}}、{{stars}}★。",
-                "bestRun": "最高の営業期間：{{days}}日、売上 {{takings}}。",
-                "noRecords": "まだ記録がありません。シェフのテーブルで営業しよう！",
-                "ok": "ありがとう",
                 "close": "とじる"
             },
             "quest": {

@@ -3766,14 +3766,6 @@
                 "thanks": "¡Estupendo! La cocina es tuya cuando quieras. ¡Trae amigos también!"
             },
             "spinda": {
-                "title": "Café de Spinda",
-                "level": "Nivel del café {{level}} ({{stars}} estrellas ganadas).",
-                "nextLevel": "Faltan {{stars}} estrellas para el nivel {{level}}.",
-                "topLevel": "¡El café está en su nivel máximo!",
-                "best": "Mejor día en {{layout}}: {{score}} de caja, {{stars}}★.",
-                "bestRun": "Mejor racha: {{days}} días, {{takings}} de caja.",
-                "noRecords": "Aún no hay récords: ¡cocina un servicio en la mesa del chef!",
-                "ok": "Gracias",
                 "close": "Cerrar"
             },
             "quest": {

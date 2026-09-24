@@ -2341,6 +2341,8 @@ export const BALANCE = {
         /** The per-layout bounds on `service.seconds` (§1.3: 3:00–5:00). */
         serviceSecondsMin: 180,
         serviceSecondsMax: 300,
+        /** The shortest service a setup or a day may ask for (the tutorial shift is 60 s). */
+        serviceSecondsFloor: 30,
         /** No new arrivals once this much of the service is left. */
         lastOrdersSeconds: 30,
 
@@ -2472,8 +2474,6 @@ export const BALANCE = {
         /** Star thresholds × (base + perChef × chefs / 4) for team size. */
         starTeamBase: 0.7,
         starTeamPer: 0.3,
-        /** Service ids kept in the pay-once ledger (§7.3). */
-        paidServicesKept: 50,
         /** A 3★ service grants one of these (§7.1). */
         starGrantPool: ['big_apple', 'sitrus_berry', 'dream_juice', 'wonder_gummi'],
 

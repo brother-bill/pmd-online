@@ -49,7 +49,7 @@ describe('fishing controls in the southern district', () => {
     const press = vi.fn();
     const end = vi.fn(() => phase.set('idle'));
 
-    beforeEach(() => {
+    beforeEach(async () => {
         phase.set('bite');
         lastCatch.set(null);
         snapshot.set({ progress: 0, tension: 0, pulling: false });
@@ -97,6 +97,8 @@ describe('fishing controls in the southern district', () => {
         TestBed.overrideComponent(BaseUiOverlayComponent, {
             set: { imports: [CommonModule, FishingOverlayComponent], schemas: [NO_ERRORS_SCHEMA] },
         });
+        // The overlay @defers the café's HUD, which makes its metadata async.
+        await TestBed.compileComponents();
     });
 
     afterEach(() => {

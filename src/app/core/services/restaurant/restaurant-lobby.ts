@@ -9,12 +9,16 @@ import { getSwatchDef } from '../../../shared/config/swatch-registry';
 import { compileKitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenAssists, KitchenChefSeat, KitchenSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { NO_ASSISTS } from '../../../shared/lib/kitchen/kitchen-machine';
-import { parseKitchenSetup } from '../../../shared/lib/kitchen/kitchen-parse';
+import { parseKitchenSetup, parseRestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-parse';
+import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
+import { cafeLevel } from '../../../shared/lib/economy/restaurant-records';
+import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import { dishCookableOn } from '../../../shared/lib/kitchen/kitchen-recipes';
 import type { MinigameDef } from '../../../shared/lib/minigames/minigame-def';
 import { moveKey } from '../../../shared/lib/minigames/minigame-def';
 import type { TableHostOptions, TableState } from '../../../shared/lib/multiplayer/seq-table';
 import { dailySpecial } from '../../scenes/restaurant/daily-special';
+import { runPlaylist } from '../../scenes/restaurant/radio/radio-track';
 
 /**
  * Spinda's chef's table (doc 45 §1.2, §3.8, §12) — the pure half of the lobby.
@@ -92,6 +96,8 @@ export interface RestaurantUnlocks {
     dishes?: readonly string[];
     /** Layouts unlocked some other way, beyond `unlockLevel`. */
     blueprints?: readonly string[];
+    /** The radio's run playlist (§16.1): the ten day tracks, then the records this café has earned. */
+    playlist?: readonly string[];
 }
 
 /** A checkpoint a chef could continue (the *Continue* tab, §13.4). */
@@ -201,6 +207,41 @@ export function paletteUsable(dungeonId: string): boolean {
     const tileset = getDungeonById(dungeonId)?.tileset.toLowerCase();
     if (!tileset) return false;
     return !!getSwatchDef(`swatch_wall_${tileset}`) && !!getSwatchDef(`swatch_floor_${tileset}`);
+}
+
+/** A save's café record as the lobby offers from it (§1.2): its level, its prizes, its run playlist. */
+export function unlocksOfRecord(record: PmdRestaurantRecord): RestaurantUnlocks {
+    return {
+        level: cafeLevel(record.xp),
+        dishes: [...record.dishes],
+        blueprints: [...record.blueprints],
+        playlist: runPlaylist(record.records ?? []),
+    };
+}
+
+/**
+ * A save's checkpoints as *Continue* rows (§13.4), newest first. Each is
+ * re-validated here, and one that fails is not offered: a row that could
+ * only start a fresh run would be a lie. The palette is the first usable
+ * dungeon dressed in the checkpoint's tileset, else `fallbackPalette`.
+ */
+export function checkpointEntriesOf(
+    runs: readonly unknown[] | undefined,
+    fallbackPalette: string = RESTAURANT_DEFAULT_PALETTE,
+): RestaurantCheckpointEntry[] {
+    return (runs ?? [])
+        .map(raw => parseRestaurantCheckpoint(raw))
+        .filter((cp): cp is RestaurantCheckpoint => cp !== null)
+        .sort((a, b) => b.savedAt - a.savedAt)
+        .map(cp => ({
+            runId: cp.runId,
+            day: cp.day,
+            blueprintId: cp.blueprintId,
+            palette:
+                DUNGEON_REGISTRY.find(d => d.tileset === cp.palette.tileset && paletteUsable(d.id))?.id ?? fallbackPalette,
+            cooks: cp.cooks.map(cook => cook.name),
+            checkpoint: cp as unknown as Readonly<Record<string, unknown>>,
+        }));
 }
 
 /**
@@ -333,12 +374,19 @@ export function speciesForPalette(palette: string): string[] {
  * Build the start payload from a card, a seed and the seated chefs in seat
  * order. `dayKey` picks today's special (§1.5) — decided by the host, here,
  * once, and carried in the payload so no peer's clock ever gets a vote.
+ *
+ * Every lobby start is a run (§13): its dish pool and playlist are the
+ * HOST's `unlocks` — their café — written into `setup.run` so that every
+ * reducer is handed the same ones. A continued run's checkpoint rides as
+ * `setup.resume`, re-validated here; one that fails starts a fresh run
+ * rather than a half-loaded one (§13.4).
  */
 export function buildRestaurantStart(
     config: RestaurantConfig,
     seed: number,
     chefs: readonly KitchenChefSeat[],
     dayKey: string,
+    unlocks: RestaurantUnlocks = NEW_PLAYER_UNLOCKS,
 ): RestaurantStart {
     const special = dailySpecial(dayKey).id;
     const setup: KitchenSetup = {
@@ -350,6 +398,13 @@ export function buildRestaurantStart(
         species: speciesForPalette(config.palette),
     };
     if (config.menu.includes(special)) setup.special = special;
+    setup.run = {
+        dishes: RECIPES.filter(dish => dishUnlocked(dish, unlocks)).map(dish => dish.id),
+        playlist: [...(unlocks.playlist ?? runPlaylist())],
+    };
+    if (config.run?.remix) setup.run.remix = true;
+    const resume = config.run?.resume ? parseRestaurantCheckpoint(config.run.resume) : null;
+    if (resume) setup.resume = resume;
     const start: RestaurantStart = { setup, palette: config.palette };
     if (config.run) start.run = { ...config.run };
     return start;
