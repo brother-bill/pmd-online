@@ -33,13 +33,20 @@ import { expect, test } from '../helpers/fixtures';
  *   cap would part the canvas from the HUD. A resize is a real thing a player
  *   does, so measuring after `setViewportSize` is not a compromise — the
  *   fixture puts the viewport back for the next test.
- * - **World text at four DPRs** (R22), on the shared page: a chat bubble and
- *   the square's labels, measured off the quad Phaser hands the GPU against
- *   the canvas's device-pixel box (`__pmdTestApi.worldTextPixelGrid()`).
- *   DPR is a context option in Playwright, so it is switched with CDP's
- *   `Emulation.setDeviceMetricsOverride` instead of four cold boots — which
- *   is also the live path a player takes dragging the window to another
- *   monitor.
+ * - **World text at four DPRs** (R22): a chat bubble and the square's
+ *   labels, measured off the quad Phaser hands the GPU against the canvas's
+ *   device-pixel box (`__pmdTestApi.worldTextPixelGrid()`). DPR 1 runs on
+ *   the shared page. DPR 1.25, 1.5 and 2 are a COLD BOOT each, in a browser
+ *   of their own launched with `--force-device-scale-factor`, because
+ *   nothing cheaper reaches the device box in chrome-headless-shell.
+ *   Measured 2026-09-24: CDP's `Emulation.setDeviceMetricsOverride` (which
+ *   is all Playwright's `deviceScaleFactor` context option sends, too)
+ *   changes `devicePixelRatio` and leaves `device-pixel-content-box` at CSS
+ *   px, so a 1280x720 canvas reported 1280x720 device px at every "DPR" and
+ *   four green passes proved DPR 1 four times. Only the launch flag changes
+ *   the compositor's real scale factor, which is the thing Windows display
+ *   scaling changes. Every case asserts its device box is viewport x DPR
+ *   before it asserts anything else, so the trap cannot close again quietly.
  * - **Portrait phone, 390x844**: COLD BOOT (opts out of the shared page in
  *   `helpers/fixtures.ts`). `isMobile`/`hasTouch` are CONTEXT options, and
  *   the touch media queries they switch on are what shape the portrait
@@ -342,68 +349,122 @@ function expectCrisp(report: GridReport, where: string): void {
     }
 }
 
+/**
+ * The measurement means nothing unless the DPR is real: `devicePixelRatio`
+ * alone can be faked (see the header), the device box cannot.
+ */
+function expectRealDpr(report: GridReport, viewport: { width: number; height: number }, dpr: number): void {
+    const want = { width: viewport.width * dpr, height: viewport.height * dpr };
+    expect(
+        report.device,
+        `dpr ${dpr}: the canvas's device-pixel box is ${report.device.width}x${report.device.height}, ` +
+            `not ${want.width}x${want.height} — the DPR was emulated for devicePixelRatio only, ` +
+            'so this run measures DPR 1 whatever it is labelled',
+    ).toEqual(want);
+}
+
+/**
+ * Send a chat line, wait for its bubble to come to rest, and hold the frame
+ * to R22 — the one measurement every DPR case makes.
+ */
+async function measureWorldText(
+    page: Page,
+    viewport: { width: number; height: number },
+    dpr: number,
+    line: string,
+): Promise<void> {
+    expectRealDpr(await settledGrid(page, dpr), viewport, dpr);
+    await page.evaluate(text => (window as any).__pmdTestApi.sendChat(text), line);
+    // The pop-in has to finish: its 0.6→1 scale is a resample by design, and
+    // the rule is stated for the resting bubble.
+    await expect
+        .poll(
+            () =>
+                page.evaluate(
+                    () =>
+                        ((window as any).__pmdTestApi.chatBubbles() as {
+                            metrics: { scale: number } | null;
+                        }[])[0]?.metrics?.scale ?? 0,
+                ),
+            { message: `dpr ${dpr}: no resting bubble`, timeout: 5_000 },
+        )
+        .toBe(1);
+    const report = await settledGrid(page, dpr);
+    expectRealDpr(report, viewport, dpr);
+    // Printed for the PR table: these are the measured numbers.
+    console.log(
+        `[R22] dpr ${dpr} device ${report.device.width}x${report.device.height} ` +
+            `backing ${report.backing.width}x${report.backing.height} ` +
+            `renderScale ${report.renderScale.x.toFixed(4)}/${report.renderScale.y.toFixed(4)} ` +
+            report.texts
+                .map(
+                    t =>
+                        `"${t.text.slice(0, 16)}" res ${t.resolution.toFixed(3)} ` +
+                        `${t.texelToDeviceX.toFixed(4)}/${t.texelToDeviceY.toFixed(4)} ` +
+                        `off ${t.offsetX.toFixed(3)}/${t.offsetY.toFixed(3)}` +
+                        (t.resting ? '' : ' (moving)'),
+                )
+                .join('; '),
+    );
+    expect(
+        report.texts.some(t => t.text === line && t.resting),
+        `dpr ${dpr}: the bubble was not drawn at rest`,
+    ).toBe(true);
+    expect(
+        report.texts.filter(t => t.resting).length,
+        `dpr ${dpr}: no square label drew beside the bubble`,
+    ).toBeGreaterThan(1);
+    expectCrisp(report, `dpr ${dpr}`);
+}
+
 test.describe('world text at every DPR (R22)', () => {
+    // The shared page's own size (`helpers/fixtures.ts`), so DPR 1 needs no
+    // resize and the cold cases match it.
     const VIEWPORT = { width: 1280, height: 720 };
     const LINE = 'R22 probe';
 
-    test('a chat bubble and the square labels draw one texel per device pixel, on one', async ({
+    test('dpr 1: a chat bubble and the square labels draw one texel per device pixel, on one', async ({
         game,
     }) => {
         await game.skipWithoutAssets();
-        const { page } = game;
-        await waitForChatLayer(page);
-        const cdp = await page.context().newCDPSession(page);
-        try {
-            for (const dpr of [1, 1.25, 1.5, 2]) {
-                await cdp.send('Emulation.setDeviceMetricsOverride', {
-                    ...VIEWPORT,
-                    deviceScaleFactor: dpr,
-                    mobile: false,
-                });
-                await settledGrid(page, dpr);
-                await page.evaluate(line => (window as any).__pmdTestApi.sendChat(line), LINE);
-                // The pop-in has to finish: its 0.6→1 scale is a resample by
-                // design, and the rule is stated for the resting bubble.
-                await expect
-                    .poll(
-                        () =>
-                            page.evaluate(
-                                () =>
-                                    ((window as any).__pmdTestApi.chatBubbles() as {
-                                        metrics: { scale: number } | null;
-                                    }[])[0]?.metrics?.scale ?? 0,
-                            ),
-                        { message: `dpr ${dpr}: no resting bubble`, timeout: 5_000 },
-                    )
-                    .toBe(1);
-                const report = await settledGrid(page, dpr);
-                // Printed for the PR table: these are the measured numbers.
-                console.log(
-                    `[R22] dpr ${dpr} device ${report.device.width}x${report.device.height} ` +
-                        `backing ${report.backing.width}x${report.backing.height} ` +
-                        report.texts
-                            .map(
-                                t =>
-                                    `"${t.text.slice(0, 16)}" ${t.texelToDeviceX.toFixed(4)}/${t.texelToDeviceY.toFixed(4)} ` +
-                                    `off ${t.offsetX.toFixed(3)}/${t.offsetY.toFixed(3)}`,
-                            )
-                            .join('; '),
-                );
-                expect(
-                    report.texts.some(t => t.text === LINE && t.resting),
-                    `dpr ${dpr}: the bubble was not drawn at rest`,
-                ).toBe(true);
-                expect(
-                    report.texts.filter(t => t.resting).length,
-                    `dpr ${dpr}: no square label drew beside the bubble`,
-                ).toBeGreaterThan(1);
-                expectCrisp(report, `dpr ${dpr}`);
-            }
-        } finally {
-            await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
-            await cdp.detach().catch(() => undefined);
-        }
+        expect(game.page.viewportSize()).toEqual(VIEWPORT);
+        await waitForChatLayer(game.page);
+        await measureWorldText(game.page, VIEWPORT, 1, LINE);
     });
+
+    for (const dpr of [1.25, 1.5, 2]) {
+        test(`dpr ${dpr}: a chat bubble and the square labels draw one texel per device pixel, on one`, async ({
+            playwright,
+            launchOptions,
+            baseURL,
+        }) => {
+            // COLD BOOT, in a browser of its own: see the header for why the
+            // shared page cannot be given a real DPR.
+            const browser = await playwright.chromium.launch({
+                ...launchOptions,
+                args: [...(launchOptions.args ?? []), `--force-device-scale-factor=${dpr}`],
+            });
+            try {
+                // `deviceScaleFactor` too, though it cannot move the device
+                // box: left out, the context's emulation pins
+                // `devicePixelRatio` to 1 over a compositor at `dpr`, and the
+                // two would disagree the other way round.
+                const context = await browser.newContext({
+                    baseURL,
+                    viewport: VIEWPORT,
+                    deviceScaleFactor: dpr,
+                });
+                const page = await context.newPage();
+                await openApp(page);
+                test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
+                await playFromMenu(page);
+                await waitForChatLayer(page);
+                await measureWorldText(page, VIEWPORT, dpr, LINE);
+            } finally {
+                await browser.close();
+            }
+        });
+    }
 });
 
 test.describe('portrait phone, 390x844', () => {
