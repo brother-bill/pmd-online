@@ -6,9 +6,17 @@ import type { FishingUiPhase } from '../../core/services/fishing/fishing.service
 import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
-import { stepNightBlend } from './lake-time';
+import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
+import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
 import { LakesideTackle } from './lakeside-tackle';
+import {
+    mulberry32,
+    paintLakeTextures,
+    pixelLambert,
+    worldBoxUv,
+    type LakeTextures,
+} from './lakeside-textures';
 import {
     shoreZ,
     SKY_FRAGMENT,
@@ -20,6 +28,13 @@ import {
 /**
  * The lake itself (doc 44 §1.2, §6, §7): sky dome, water, beach, jetty and
  * the far bank, the spike's scene ported into a class with a lifecycle.
+ *
+ * The art pass (F3D-6, D2): the near objects — jetty, beach, grass, reeds,
+ * rocks, the near bank's trees — are pixel-textured (`lakeside-textures.ts`,
+ * 16 texels to the unit, nearest, no mipmaps); the far bank's hills and
+ * treeline are flat-shaded low-poly that the fog takes. The sky lerps through
+ * four palettes — day, dusk, night, dawn (§7) — and the leader wears a rim
+ * of the sky's light on the edge facing the sun or moon (§5.4).
  *
  * Plain three.js, no Angular — `LakesideViewComponent` owns it and decides
  * WHEN (open, resize, close, context loss); this decides WHAT is drawn.
@@ -40,6 +55,8 @@ import {
 export interface LakesideSceneOptions {
     /** 0 = day, 1 = night: the blend the lake OPENS at (no fade on open). */
     readonly night: number;
+    /** The twilight the blend passes through (dawn before noon, dusk after). */
+    readonly twilight: LakeTwilight;
     /** Reduced motion: calm swells, no twinkle, day/night cuts (§3.1). */
     readonly reducedMotion: boolean;
     /**
@@ -96,6 +113,11 @@ interface LivePalette {
     fogNear: number;
     fogFar: number;
     specular: number;
+    rim: THREE.Color;
+    rimStrength: number;
+    sunGlow: number;
+    farBank: THREE.Color;
+    bankReflection: THREE.Color;
 }
 
 const color = (c: Rgb) => new THREE.Color().setRGB(c[0], c[1], c[2]);
@@ -118,6 +140,11 @@ function livePalette(p: LakePalette): LivePalette {
         fogNear: p.fogNear,
         fogFar: p.fogFar,
         specular: p.specular,
+        rim: color(p.rim),
+        rimStrength: p.rimStrength,
+        sunGlow: p.sunGlow,
+        farBank: color(p.farBank),
+        bankReflection: color(p.bankReflection),
     };
 }
 
@@ -139,17 +166,11 @@ function lerpPalette(a: LivePalette, b: LivePalette, t: number, out: LivePalette
     out.fogNear = lerp(a.fogNear, b.fogNear, t);
     out.fogFar = lerp(a.fogFar, b.fogFar, t);
     out.specular = lerp(a.specular, b.specular, t);
-}
-
-/** Deterministic scatter, so every screenshot has the same trees. */
-function mulberry32(seed: number): () => number {
-    let a = seed;
-    return () => {
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    out.rim.copy(a.rim).lerp(b.rim, t);
+    out.rimStrength = lerp(a.rimStrength, b.rimStrength, t);
+    out.sunGlow = lerp(a.sunGlow, b.sunGlow, t);
+    out.farBank.copy(a.farBank).lerp(b.farBank, t);
+    out.bankReflection.copy(a.bankReflection).lerp(b.bankReflection, t);
 }
 
 /** Height of the land at (x, z): the beach slope, then rolling inland. */
@@ -172,11 +193,24 @@ export class LakesideScene {
     private readonly skyUniforms;
     private readonly waterUniforms;
 
-    private readonly day = livePalette(F.palettes.day);
-    private readonly nightPalette = livePalette(F.palettes.night);
+    /** The four stops of the sky lerp (§7), by name. */
+    private readonly stops: Record<LakePaletteStop, LivePalette> = {
+        day: livePalette(F.palettes.day),
+        dusk: livePalette(F.palettes.dusk),
+        night: livePalette(F.palettes.night),
+        dawn: livePalette(F.palettes.dawn),
+    };
     private readonly palette = livePalette(F.palettes.day);
     private night: number;
     private nightTarget: number;
+    private twilight: LakeTwilight;
+    private readonly textures: LakeTextures;
+    private farBankMaterial: THREE.MeshLambertMaterial | null = null;
+    /** The rim's colour and step, handed to the billboards each frame. */
+    private readonly rim = { color: new THREE.Color(), step: new THREE.Vector2(0, 1) };
+    private readonly camRight = new THREE.Vector3();
+    private readonly camUp = new THREE.Vector3();
+    private readonly camBack = new THREE.Vector3();
     private reducedMotion: boolean;
 
     private readonly pivot: THREE.Vector3;
@@ -210,6 +244,8 @@ export class LakesideScene {
         this.reducedMotion = options.reducedMotion;
         this.orbit = options.camera;
         this.night = this.nightTarget = THREE.MathUtils.clamp(options.night, 0, 1);
+        this.twilight = options.twilight;
+        this.textures = paintLakeTextures(F.sceneryScatterSeed);
 
         this.renderer = new THREE.WebGLRenderer({
             canvas,
@@ -233,6 +269,7 @@ export class LakesideScene {
             // the day/night blend moves it.
             tint: this.palette.spriteTint,
             worldPerTexel: F.worldPerTexel,
+            rim: this.rim,
         };
         const anchor = new THREE.Vector3(...F.leaderAnchor);
         this.pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
@@ -245,6 +282,7 @@ export class LakesideScene {
             uLightDir: { value: new THREE.Vector3() },
             uLightColor: { value: new THREE.Color() },
             uDiscSize: { value: 0.001 },
+            uGlow: { value: 0 },
             uNight: { value: 0 },
             uTwinkle: { value: this.reducedMotion ? 0 : 1 },
             uTime: { value: 0 },
@@ -274,6 +312,9 @@ export class LakesideScene {
             uLightDir: this.skyUniforms.uLightDir,
             uLightColor: this.skyUniforms.uLightColor,
             uDiscSize: this.skyUniforms.uDiscSize,
+            uGlow: this.skyUniforms.uGlow,
+            uBank: { value: new THREE.Color() },
+            uTexels: { value: F.art.texelsPerUnit as number },
             uDeep: { value: new THREE.Color() },
             uShallow: { value: new THREE.Color() },
             uFoam: { value: new THREE.Color() },
@@ -301,7 +342,9 @@ export class LakesideScene {
         this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
         this.scene.add(this.buildLand());
         this.buildJetty();
+        this.buildShore();
         this.buildScenery();
+        this.buildFarBank();
         this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
         this.scene.add(this.tackle.group);
 
@@ -423,9 +466,18 @@ export class LakesideScene {
         }
     }
 
-    /** Head towards `night` (0..1); fades over `dayNightBlendMs` unless reduced. */
-    setNightTarget(night: number): void {
+    /**
+     * Head towards `night` (0..1) through `twilight`; fades over
+     * `dayNightBlendMs` unless reduced. A new twilight lands at once — the
+     * clock only swaps it at noon, when the blend is at day and it shows
+     * nothing.
+     */
+    setNightTarget(night: number, twilight: LakeTwilight = this.twilight): void {
         this.nightTarget = THREE.MathUtils.clamp(night, 0, 1);
+        if (twilight !== this.twilight) {
+            this.twilight = twilight;
+            this.applyPalette();
+        }
     }
 
     /**
@@ -466,6 +518,7 @@ export class LakesideScene {
         this.clearCatch();
         this.tackle.dispose();
         this.sprites.dispose();
+        for (const tex of Object.values(this.textures)) tex.texture.dispose();
         this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
         const geometries = new Set<THREE.BufferGeometry>();
         const materials = new Set<THREE.Material>();
@@ -513,6 +566,7 @@ export class LakesideScene {
             this.catchHopUntilMs = 0;
             this.catchBillboard.play('Idle', clock);
         }
+        this.aimRim();
         this.leader?.update(clock, this.spriteView);
         const hand =
             this.leader?.handWorld(this.camera, this.hand) ??
@@ -571,9 +625,26 @@ export class LakesideScene {
         this.sky.position.copy(cam);
     }
 
+    /**
+     * Point the rim at the sun or moon as this frame's camera sees it
+     * (§5.4): the light's direction on screen, snapped to a texel step, and
+     * full strength only when the light is behind the sprite.
+     */
+    private aimRim(): void {
+        const p = this.palette;
+        this.camera.updateMatrixWorld();
+        this.camera.matrixWorld.extractBasis(this.camRight, this.camUp, this.camBack);
+        const step = rimTexelStep(p.lightDir.dot(this.camRight), p.lightDir.dot(this.camUp));
+        this.rim.step.set(step.x, step.y);
+        // The basis' z points back at the viewer: a light behind the sprite is against it.
+        const backness = -p.lightDir.dot(this.camBack);
+        this.rim.color.copy(p.rim).multiplyScalar(p.rimStrength * rimBacklight(backness));
+    }
+
     private applyPalette(): void {
         const p = this.palette;
-        lerpPalette(this.day, this.nightPalette, this.night, p);
+        const leg = lakePaletteLeg(this.night, this.twilight);
+        lerpPalette(this.stops[leg.from], this.stops[leg.to], leg.t, p);
         const sky = this.skyUniforms;
         sky.uZenith.value.copy(p.zenith);
         sky.uHorizon.value.copy(p.horizon);
@@ -581,7 +652,8 @@ export class LakesideScene {
         sky.uLightDir.value.copy(p.lightDir);
         sky.uLightColor.value.copy(p.lightColor);
         sky.uDiscSize.value = p.discSize;
-        sky.uNight.value = this.night;
+        sky.uGlow.value = p.sunGlow;
+        sky.uNight.value = lakeStarWeight(this.night);
         const water = this.waterUniforms;
         water.uDeep.value.copy(p.deep);
         water.uShallow.value.copy(p.shallow);
@@ -589,6 +661,8 @@ export class LakesideScene {
         water.uSpecular.value = p.specular;
         water.uFogNear.value = p.fogNear;
         water.uFogFar.value = p.fogFar;
+        water.uBank.value.copy(p.bankReflection);
+        this.farBankMaterial?.color.copy(p.farBank);
         const fog = this.scene.fog as THREE.Fog;
         fog.color.copy(p.horizon);
         fog.near = p.fogNear;
@@ -601,91 +675,277 @@ export class LakesideScene {
         this.sun.position.copy(p.lightDir).multiplyScalar(100);
     }
 
-    /** The beach and the grass behind it, vertex-coloured by height. */
+    /**
+     * The beach and the grass behind it: one mesh, two pixel textures. Each
+     * vertex carries which ground it is (`aLand`: 0 wet sand, 1 sand, 2
+     * grass, by height), and the fragment picks the texture per TEXEL with a
+     * hashed jitter, so the sand/grass edge breaks on the pixel grid the way
+     * a PMD tile edge does instead of smearing across a quad. Vertex colour
+     * only darkens the ground inland, for depth.
+     */
     private buildLand(): THREE.Mesh {
+        const { grass, sand } = this.textures;
         const geo = new THREE.PlaneGeometry(240, 90, 120, 45);
         geo.rotateX(-Math.PI / 2);
         geo.translate(0, 0, 40);
         const pos = geo.attributes['position'] as THREE.BufferAttribute;
+        const uv = geo.attributes['uv'] as THREE.BufferAttribute;
         const colors: number[] = [];
-        const wet = color([0.5, 0.43, 0.32]);
-        const sand = color([0.86, 0.77, 0.56]);
-        const grass = color([0.34, 0.54, 0.24]);
-        const grassDark = color([0.2, 0.38, 0.18]);
-        const c = new THREE.Color();
+        const kinds: number[] = [];
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i);
             const z = pos.getZ(i);
             const y = landHeight(x, z);
             pos.setY(i, y);
-            if (y < 0.1) c.copy(wet);
-            else if (y < 0.32) c.copy(sand);
-            else c.copy(grass).lerp(grassDark, THREE.MathUtils.smoothstep(z - shoreZ(x), 8, 40));
-            colors.push(c.r, c.g, c.b);
+            uv.setXY(i, (x * F.art.texelsPerUnit) / grass.width, (-z * F.art.texelsPerUnit) / grass.height);
+            kinds.push(y < 0.1 ? 0 : y < 0.32 ? 1 : 2);
+            const shade = 1 - 0.28 * THREE.MathUtils.smoothstep(z - shoreZ(x), 8, 40);
+            colors.push(shade, shade, shade);
         }
         geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.setAttribute('aLand', new THREE.Float32BufferAttribute(kinds, 1));
         geo.computeVertexNormals();
-        return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: grass.texture });
+        const uniforms = {
+            uSandMap: { value: sand.texture },
+            uSandMean: { value: sand.mean },
+            uGrassMean: { value: grass.mean },
+            uLandTexels: { value: new THREE.Vector2(grass.width, grass.height) },
+        };
+        material.onBeforeCompile = shader => {
+            Object.assign(shader.uniforms, uniforms);
+            shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nattribute float aLand;\nvarying float vLand;')
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = aLand;');
+            shader.fragmentShader = shader.fragmentShader
+                .replace(
+                    '#include <common>',
+                    [
+                        '#include <common>',
+                        'varying float vLand;',
+                        'uniform sampler2D uSandMap;',
+                        'uniform vec3 uSandMean;',
+                        'uniform vec3 uGrassMean;',
+                        'uniform vec2 uLandTexels;',
+                    ].join('\n'),
+                )
+                .replace(
+                    '#include <map_fragment>',
+                    /* glsl */ `
+    vec2 landCell = floor( vMapUv * uLandTexels );
+    float landJitter = fract( sin( dot( landCell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5;
+    float landKind = vLand + landJitter * 0.7;
+    vec3 sandC = texture2D( uSandMap, vMapUv ).rgb;
+    vec3 grassC = texture2D( map, vMapUv ).rgb;
+    const vec3 WET = vec3( 0.66, 0.66, 0.74 );
+    vec3 texC = landKind < 0.5 ? sandC * WET : ( landKind < 1.5 ? sandC : grassC );
+    vec3 meanC = vLand < 0.5 ? uSandMean * WET : ( vLand < 1.5 ? uSandMean : uGrassMean );
+    texC = mix( texC, meanC, smoothstep( ${F.art.detailFadeNear.toFixed(1)}, ${F.art.detailFadeFar.toFixed(1)}, length( vViewPosition ) ) );
+    diffuseColor.rgb *= texC;
+`,
+                );
+        };
+        material.customProgramCacheKey = () => 'lake-land';
+        return new THREE.Mesh(geo, material);
     }
 
-    /** The deck the leader stands at the end of, on three pairs of posts. */
+    /**
+     * The deck the leader stands at the end of: cross-laid planks on two
+     * stringers, three pairs of posts, all textured in the same wood ramp.
+     */
     private buildJetty(): void {
-        const wood = new THREE.MeshLambertMaterial({ color: color([0.55, 0.37, 0.21]) });
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 7.5), wood);
-        deck.position.set(0, 0.39, 0.25);
-        this.scene.add(deck);
-        const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6);
+        const { planks, bark } = this.textures;
+        const deckMat = pixelLambert(planks);
+        const woodMat = pixelLambert(bark);
+        const deckGeo = new THREE.BoxGeometry(1.6, 0.12, 7.5);
+        deckGeo.translate(0, 0.39, 0.25);
+        // Offset so the deck's left edge is the texture's first column: the
+        // nails land near both edges rather than down the middle.
+        worldBoxUv(deckGeo, planks, { x: 0.8 });
+        this.scene.add(new THREE.Mesh(deckGeo, deckMat));
+        for (const x of [-0.7, 0.7]) {
+            const stringer = new THREE.BoxGeometry(0.12, 0.16, 7.4);
+            stringer.translate(x, 0.25, 0.25);
+            worldBoxUv(stringer, bark);
+            this.scene.add(new THREE.Mesh(stringer, woodMat));
+        }
         for (const z of [-3.4, -1, 1.4]) {
             for (const x of [-0.72, 0.72]) {
-                const post = new THREE.Mesh(postGeo, wood);
-                post.position.set(x, -0.35, z);
-                this.scene.add(post);
+                const post = new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6);
+                post.translate(x, -0.35, z);
+                worldBoxUv(post, bark);
+                this.scene.add(new THREE.Mesh(post, woodMat));
             }
         }
     }
 
-    /** Trees on the near bank and low fogged hills on the far one. */
+    /**
+     * The water's edge: reed clumps along the near shore (two crossed,
+     * alpha-tested cards each) and rocks on the beach and in the shallows,
+     * kept clear of the jetty and the leader's view of the bobber.
+     */
+    private buildShore(): void {
+        const rand = mulberry32(F.sceneryScatterSeed + 1);
+        const { reeds, rock } = this.textures;
+        const a = F.art;
+
+        const card = new THREE.PlaneGeometry(1, 2);
+        card.translate(0, 1, 0);
+        const crossed = card.clone().rotateY(Math.PI / 2);
+        const clumpGeo = mergeCards([card, crossed]);
+        card.dispose();
+        crossed.dispose();
+        const reedMesh = new THREE.InstancedMesh(
+            clumpGeo,
+            pixelLambert(reeds, { alphaTest: 0.5, side: THREE.DoubleSide }),
+            a.reedClumps,
+        );
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
+        const at = new THREE.Vector3();
+        const one = new THREE.Vector3(1, 1, 1);
+        for (let i = 0; i < a.reedClumps; i++) {
+            let x = 0;
+            do x = (rand() - 0.5) * 90;
+            while (Math.abs(x) < 2.2);
+            // Standing in the shallows, just off the waterline.
+            const z = shoreZ(x) - 0.2 - rand() * 0.9;
+            q.setFromAxisAngle(up, rand() * Math.PI);
+            m.compose(at.set(x, -0.25, z), q, one);
+            reedMesh.setMatrixAt(i, m);
+        }
+        this.scene.add(reedMesh);
+
+        // Three sizes, never scaled, so every rock keeps 16 texels to the unit.
+        const rockMat = pixelLambert(rock, { flatShading: true });
+        const sizes = [0.28, 0.45, 0.75];
+        for (let k = 0; k < sizes.length; k++) {
+            const geo = new THREE.IcosahedronGeometry(sizes[k], 0);
+            geo.scale(1, 0.6, 1);
+            worldBoxUv(geo, rock);
+            const n = Math.ceil(a.rockCount / sizes.length);
+            const rocks = new THREE.InstancedMesh(geo, rockMat, n);
+            for (let i = 0; i < n; i++) {
+                let x = 0;
+                do x = (rand() - 0.5) * 70;
+                while (Math.abs(x) < 1.8);
+                const z = shoreZ(x) - 0.6 + rand() * 3.2;
+                q.setFromAxisAngle(up, rand() * Math.PI * 2);
+                m.compose(at.set(x, Math.max(landHeight(x, z), -0.15) - sizes[k] * 0.1, z), q, one);
+                rocks.setMatrixAt(i, m);
+            }
+            this.scene.add(rocks);
+        }
+    }
+
+    /**
+     * Trees on the near bank: pixel-textured crowns and trunks in three
+     * fixed sizes (never scaled, so the texel density holds), clear of the
+     * jetty's end of the beach.
+     */
     private buildScenery(): void {
         const rand = mulberry32(F.sceneryScatterSeed);
-        const count = F.treeCount;
-        const crowns = new THREE.InstancedMesh(
-            new THREE.ConeGeometry(1.1, 3.2, 7),
-            new THREE.MeshLambertMaterial({ color: color([0.16, 0.36, 0.2]) }),
-            count,
-        );
-        const trunks = new THREE.InstancedMesh(
-            new THREE.CylinderGeometry(0.16, 0.2, 1, 5),
-            new THREE.MeshLambertMaterial({ color: color([0.55, 0.37, 0.21]) }),
-            count,
-        );
+        const { leaves, bark } = this.textures;
+        const crownMat = pixelLambert(leaves, { flatShading: true });
+        const trunkMat = pixelLambert(bark);
+        const sizes = [0.85, 1.15, 1.5];
+        const perSize = Math.ceil(F.treeCount / sizes.length);
+        const m = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
+        const at = new THREE.Vector3();
+        const one = new THREE.Vector3(1, 1, 1);
+        for (const s of sizes) {
+            const crownGeo = new THREE.ConeGeometry(1.1 * s, 3.2 * s, 7);
+            worldBoxUv(crownGeo, leaves);
+            const trunkGeo = new THREE.CylinderGeometry(0.16 * s, 0.2 * s, s, 5);
+            worldBoxUv(trunkGeo, bark);
+            const crowns = new THREE.InstancedMesh(crownGeo, crownMat, perSize);
+            const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, perSize);
+            for (let i = 0; i < perSize; i++) {
+                let x = 0;
+                let z = 0;
+                // Keep the jetty's end of the beach clear.
+                do {
+                    x = (rand() - 0.5) * 140;
+                    z = shoreZ(x) + 7 + rand() * 45;
+                } while (Math.abs(x) < 5 && z < 16);
+                const ground = landHeight(x, z);
+                q.setFromAxisAngle(up, rand() * Math.PI * 2);
+                m.compose(at.set(x, ground + 0.5 * s, z), q, one);
+                trunks.setMatrixAt(i, m);
+                m.compose(at.set(x, ground + 2.6 * s, z), q, one);
+                crowns.setMatrixAt(i, m);
+            }
+            this.scene.add(crowns, trunks);
+        }
+    }
+
+    /**
+     * The far bank (D2's fogged low-poly half): a flat-shaded strip of shore
+     * rising out of the water, a treeline of cones along its crest, and the
+     * hills behind. One material, tinted per palette (`farBank`), so the
+     * whole bank turns violet at dusk and slate at night; the fog does the
+     * rest. No textures out here — they would only crawl.
+     */
+    private buildFarBank(): void {
+        const rand = mulberry32(F.sceneryScatterSeed + 2);
+        const a = F.art;
+        const mat = new THREE.MeshLambertMaterial({ color: color(F.palettes.day.farBank), flatShading: true });
+        this.farBankMaterial = mat;
+
+        const bank = new THREE.PlaneGeometry(420, 60, 60, 6);
+        bank.rotateX(-Math.PI / 2);
+        bank.translate(0, 0, a.farShoreZ - 30);
+        const pos = bank.attributes['position'] as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const back = a.farShoreZ - pos.getZ(i);
+            pos.setY(i, -0.6 + Math.min(back, 12) * 0.22 + 0.6 * Math.sin(x * 0.11) + rand() * 0.5);
+        }
+        bank.computeVertexNormals();
+        this.scene.add(new THREE.Mesh(bank, mat));
+
+        const treeGeo = new THREE.ConeGeometry(1.6, 6, 5);
+        const trees = new THREE.InstancedMesh(treeGeo, mat, a.farTreeCount);
         const m = new THREE.Matrix4();
         const q = new THREE.Quaternion();
         const at = new THREE.Vector3();
         const scale = new THREE.Vector3();
-        for (let i = 0; i < count; i++) {
-            let x = 0;
-            let z = 0;
-            // Keep the jetty's end of the beach clear.
-            do {
-                x = (rand() - 0.5) * 140;
-                z = shoreZ(x) + 7 + rand() * 45;
-            } while (Math.abs(x) < 5 && z < 16);
-            const s = 0.8 + rand() * 0.8;
-            const ground = landHeight(x, z);
-            scale.set(s, s, s);
-            m.compose(at.set(x, ground + 0.5 * s, z), q, scale);
-            trunks.setMatrixAt(i, m);
-            m.compose(at.set(x, ground + 2.6 * s, z), q, scale);
-            crowns.setMatrixAt(i, m);
+        for (let i = 0; i < a.farTreeCount; i++) {
+            const x = (i / a.farTreeCount - 0.5) * 360 + (rand() - 0.5) * 4;
+            const z = a.farShoreZ - 4 - rand() * 12;
+            const s = 0.7 + rand() * 0.9;
+            scale.set(s, s * (0.8 + rand() * 0.6), s);
+            m.compose(at.set(x, 1.4 + 3 * scale.y, z), q, scale);
+            trees.setMatrixAt(i, m);
         }
-        this.scene.add(crowns, trunks);
+        this.scene.add(trees);
 
-        const hillMat = new THREE.MeshLambertMaterial({ color: color([0.2, 0.33, 0.3]), flatShading: true });
         for (let i = 0; i < F.hillCount; i++) {
             const r = 25 + rand() * 30;
-            const hill = new THREE.Mesh(new THREE.ConeGeometry(r, 14 + rand() * 24, 7), hillMat);
-            hill.position.set(-200 + i * 30 + rand() * 12, 2, -115 - rand() * 35);
+            const hill = new THREE.Mesh(new THREE.ConeGeometry(r, 14 + rand() * 24, 7), mat);
+            hill.position.set(-200 + i * 30 + rand() * 12, 2, -125 - rand() * 35);
             this.scene.add(hill);
         }
     }
+}
+
+/** Two or more non-indexed cards as one geometry: a reed clump is one draw. */
+function mergeCards(cards: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+    const parts = cards.map(c => (c.index ? c.toNonIndexed() : c));
+    const merged = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'uv'] as const) {
+        const arrays = parts.map(p => (p.attributes[name] as THREE.BufferAttribute).array as Float32Array);
+        const out = new Float32Array(arrays.reduce((n, arr) => n + arr.length, 0));
+        let offset = 0;
+        for (const arr of arrays) {
+            out.set(arr, offset);
+            offset += arr.length;
+        }
+        merged.setAttribute(name, new THREE.BufferAttribute(out, name === 'uv' ? 2 : 3));
+    }
+    for (const p of parts) if (!cards.includes(p)) p.dispose();
+    return merged;
 }
