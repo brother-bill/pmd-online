@@ -125,11 +125,14 @@ async function until(page, fn, { timeout = 60_000, label = 'condition', arg } = 
  * guest's `ckIntent {from, seq}` with the first `ckFrame` input `{c, q}`
  * that carries it back: that is the intent round trip.
  *
- * A second loop, once a frame, keeps `restaurantState().hash` at every 20th
- * tick — the ticks the host's frames carry a hash on — so the probe can
- * compare the two clients at the SAME tick rather than at the same moment.
- * A run's clock restarts each planning, so the key is day + planning/service
- * + tick.
+ * A second loop, once a frame, keeps `restaurantState().hash` for every frame
+ * it sees, so the probe can compare the two clients at the SAME frame rather
+ * than at the same moment. The key is the frame seq (one per frame, the same
+ * on both — a tick is not: a run's clock restarts each planning, and its
+ * results frame the same tick while acks land), with the day and
+ * planning/service beside it for the report; a solo service (each client's own
+ * tutorial shift) is not the shared run and is not kept. It also counts
+ * animation frames — the pages' paint rate, printed beside the round trip.
  */
 function installTap() {
     const HEADER = 36;
@@ -142,6 +145,7 @@ function installTap() {
         rtt: [],
         hashes: {},
         lastPhase: null,
+        frames: 0,
     };
     window.__ckTap = tap;
 
@@ -229,9 +233,10 @@ function installTap() {
 
     const watch = () => {
         const state = window.__pmdTestApi?.restaurantState?.();
-        if (state && state.phase !== 'lobby' && state.tick % 20 === 0) {
-            tap.hashes[`${state.run?.day ?? 0}:${state.phase === 'planning' ? 'p' : 's'}:${state.tick}`] = state.hash;
+        if (state && state.phase !== 'lobby' && !state.solo) {
+            tap.hashes[`${state.run?.day ?? 0}:${state.phase === 'planning' ? 'p' : 's'}:${state.frameSeq}`] = state.hash;
         }
+        tap.frames += 1;
         if (state) tap.lastPhase = state.phase;
         requestAnimationFrame(watch);
     };
@@ -241,7 +246,9 @@ function installTap() {
 // ─── clients ───
 
 async function openClient(browser, tag, starter) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    // Small on purpose: two software-GL pages share this machine's cores, and
+    // a big canvas's paint time is main-thread time the session waits behind.
+    const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
     await context.addInitScript(installTap);
     const page = await context.newPage();
     page.on('pageerror', e => note(`${tag} !! pageerror ${String(e).slice(0, 200)}`));
@@ -432,6 +439,14 @@ async function planDay2(host, guest) {
         );
     }
     note('both clients show the committed layout and the radio on the same track');
+    // Hashes THROUGH planning: stay until both clients have kept a planning
+    // tick in common (frames flow at 20 Hz here too, §16.6).
+    const plannedTicks = async c => c.page.evaluate(() => Object.keys(window.__ckTap.hashes).filter(k => k.startsWith('2:p:')));
+    for (let i = 0; i < 40; i++) {
+        const [pa, pb] = [await plannedTicks(host), await plannedTicks(guest)];
+        if (pa.filter(k => pb.includes(k)).length >= 20) break;
+        await sleep(250);
+    }
     const opened = await host.page.evaluate(() => {
         const s = window.__pmdTestApi.restaurantState();
         return window.__pmdTestApi.restaurantHost({ kind: 'open', roster: s.chefs.map(chef => ({ peer: chef.peer, species: chef.species })) });
@@ -477,6 +492,7 @@ async function sample(c) {
             out: ck(tap.out),
             in: ck(tap.in),
             hashes: tap.hashes,
+            frames: tap.frames,
         };
     });
 }
@@ -489,6 +505,7 @@ function line(tag, s, prev, dt) {
             .join(' ');
     return (
         `${tag} d${s.day} t=${String(s.tick).padStart(5)} ${s.phase?.padEnd(10)} hash=${String(s.hash).padStart(10)} served=${s.served} ` +
+        `fps=${prev ? Math.round((s.frames - prev.frames) / dt) : '-'} ` +
         `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} bot=${s.bot ? `${s.bot.attached ? 'on' : 'off'}/${s.bot.pressed}` : '-'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
         `out/s: ${rate(s.out, prev?.out) || '—'}`
     );
@@ -497,7 +514,7 @@ function line(tag, s, prev, dt) {
 /** Ticks both clients hashed, and the ones where they disagree. */
 function compareHashes(a, b) {
     const shared = Object.keys(a.hashes).filter(t => t in b.hashes);
-    const differ = shared.filter(t => a.hashes[t] !== b.hashes[t]).map(Number);
+    const differ = shared.filter(t => a.hashes[t] !== b.hashes[t]);
     return { shared: shared.length, differ };
 }
 

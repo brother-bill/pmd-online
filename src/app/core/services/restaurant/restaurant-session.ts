@@ -258,6 +258,11 @@ export class KitchenSession {
         return this.hostId === this.selfId && this.state !== null;
     }
 
+    /** The seq of the last frame applied — one per frame, the same on every client. */
+    get appliedSeq(): number {
+        return this.frameSeq;
+    }
+
     /** The host's peer id as this client knows it ('' while a late joiner waits). */
     get hostPeer(): string {
         return this.hostId;
