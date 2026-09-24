@@ -3229,8 +3229,9 @@
                     "interrupted": "The lake view was interrupted.",
                     "back2d": "Back to the 2D pond",
                     "scene": {
-                        "day": "A wooden jetty running out over a lake by day, with trees on the near bank and hills in the haze beyond.",
-                        "twilight": "A wooden jetty running out over a lake at twilight, the sky fading between day and night.",
+                        "day": "A wooden jetty running out over a lake by day, reeds and rocks along the near shore, trees behind, and a wooded far bank in the haze beyond.",
+                        "dawn": "A wooden jetty running out over a lake at dawn, the sun just up on the left and a pink mist over the far bank.",
+                        "dusk": "A wooden jetty running out over a lake at dusk, the sun setting beyond the far bank and the water turned to copper.",
                         "night": "A wooden jetty running out over a lake at night, under the moon and stars."
                     },
                     "time": {

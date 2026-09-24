@@ -1,6 +1,8 @@
 /**
  * GLSL for the Lakeside 3D view's sky and water (doc 44 §6-§7), ported from
- * the spike unchanged. Written for three's ShaderMaterial (GLSL1 spelling;
+ * the spike and given its art pass by F3D-6: a low sun's glow band for dawn
+ * and dusk, the far bank's dark band in the reflection, and a stepped,
+ * pixel-gridded shore line. Written for three's ShaderMaterial (GLSL1 spelling;
  * three rewrites it for WebGL2), and deliberately cheap: no render targets,
  * no planar reflection pass, no depth texture. Everything the water
  * "reflects" is the sky gradient evaluated analytically, which is the single
@@ -38,7 +40,9 @@ export function waveHeight(x: number, z: number, time: number, amp: number): num
 
 /**
  * The sky gradient, shared by the dome and the water's reflection so the
- * two always agree — at night as well as by day.
+ * two always agree — at night as well as by day. At dawn and dusk the band
+ * of sky around a low sun warms (`uGlow`), hugging the horizon, and the
+ * water reflects that too.
  */
 const SKY = /* glsl */ `
 uniform vec3 uZenith;
@@ -47,9 +51,14 @@ uniform vec3 uFogColor;
 uniform vec3 uLightDir;
 uniform vec3 uLightColor;
 uniform float uDiscSize;
+uniform float uGlow;
 vec3 skyGradient(vec3 d) {
     float t = pow(clamp(d.y, 0.0, 1.0), 0.45);
     vec3 up = mix(uHorizon, uZenith, t);
+    vec2 flatD = normalize(d.xz + vec2(1e-5));
+    vec2 flatL = normalize(uLightDir.xz + vec2(1e-5));
+    float around = pow(max(dot(flatD, flatL), 0.0), 3.0);
+    up += uLightColor * uGlow * around * (1.0 - smoothstep(0.0, 0.35, d.y));
     return d.y >= 0.0 ? up : mix(uHorizon, uFogColor, clamp(-d.y * 4.0, 0.0, 1.0));
 }
 `;
@@ -118,6 +127,8 @@ uniform float uSpecular;
 uniform float uRipple;
 uniform float uFogNear;
 uniform float uFogFar;
+uniform vec3 uBank;
+uniform float uTexels;
 varying vec3 vWorld;
 
 float hash2(vec2 p) {
@@ -160,11 +171,23 @@ void main() {
 
     float toShore = shoreZ(vWorld.x) - vWorld.z;
     vec3 body = mix(uShallow, uDeep, smoothstep(0.0, 9.0, toShore));
-    vec3 col = mix(body, skyGradient(r), fres * 0.85);
+    // What the water mirrors: the sky, and just above the horizon the far
+    // bank's hills and treeline, as a dark band (no reflection pass: the
+    // bank is a known height, so it is a function of the ray like the sky).
+    vec3 refl = skyGradient(r);
+    refl = mix(refl, uBank, (1.0 - smoothstep(0.015, 0.075, r.y)) * 0.8);
+    vec3 col = mix(body, refl, fres * 0.85);
     col += uLightColor * pow(max(dot(r, uLightDir), 0.0), uShininess) * uSpecular;
-    // A thin broken foam line where the water meets the beach.
-    float foam = (1.0 - smoothstep(0.0, 0.7, toShore)) * step(0.45, vnoise(vWorld.xz * 2.5 + uTime * 0.3));
-    col = mix(col, uFoam, foam * 0.6);
+    // The shore line, stepped like a PMD tile edge: the distance to the
+    // beach is read on the pixel-art grid (uTexels to the unit), so the
+    // shallow band and the broken foam line both break on whole texels,
+    // matching the sand they lap.
+    vec2 cell = floor(vWorld.xz * uTexels) / uTexels;
+    float cellShore = shoreZ(cell.x) - cell.y;
+    float band = 1.0 - step(1.4, cellShore + (hash2(cell) - 0.5) * 0.3);
+    col = mix(col, mix(uShallow, uFoam, 0.35), band * 0.35);
+    float foam = (1.0 - step(0.55, cellShore)) * step(0.42, vnoise(cell * 2.5 + uTime * 0.3));
+    col = mix(col, uFoam, foam * 0.7);
 
     col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, dist));
     gl_FragColor = vec4(col, 1.0);

@@ -123,6 +123,32 @@ export function integerTexelScale(
     return Math.max(1, Math.round(px));
 }
 
+/**
+ * The rim light's texel step (doc 44 §5.4, F3D-6): the sun or moon's
+ * direction as the camera sees it (`screenX` right, `screenY` up, any
+ * length), snapped to the nearest of the eight neighbouring texels. The
+ * shader lights an opaque texel whose neighbour that way is empty — the
+ * sprite's edge that faces the light, exactly one texel wide. A light
+ * straight ahead or behind (no screen direction) lights the top edge, which
+ * is where a sky light falls.
+ */
+export function rimTexelStep(screenX: number, screenY: number): { x: number; y: number } {
+    if (Math.hypot(screenX, screenY) < 1e-6) return { x: 0, y: 1 };
+    const octant = Math.round(Math.atan2(screenY, screenX) / (Math.PI / 4));
+    const angle = octant * (Math.PI / 4);
+    // Round away float dust: cos(pi/2) is 6e-17, not 0.
+    return { x: Math.round(Math.cos(angle)) || 0, y: Math.round(Math.sin(angle)) || 0 };
+}
+
+/**
+ * How strongly the rim shows for a light `backness` behind the sprite
+ * (the dot of the light direction with the camera's forward, -1..1): a
+ * backlit sprite gets its full rim, a front-lit one a trace of it.
+ */
+export function rimBacklight(backness: number): number {
+    return 0.35 + 0.65 * Math.min(1, Math.max(0, backness));
+}
+
 /** A point in drawing-buffer pixels, GL convention: x right, y UP. */
 export interface ScreenPx {
     x: number;

@@ -16,7 +16,11 @@
 /** Display-space RGB, 0..1 per channel. */
 export type Rgb = readonly [number, number, number];
 
-/** One lighting state of the lake. Day and night today; dawn/dusk are F3D-6. */
+/**
+ * One lighting state of the lake: one stop of the sky lerp. There are four
+ * (doc 44 §7) — day, dusk, night, dawn — and the lake is always between two
+ * neighbours of them (`lakePaletteLeg` in features/fishing-3d/lake-time.ts).
+ */
 export interface LakePalette {
     readonly zenith: Rgb;
     readonly horizon: Rgb;
@@ -38,6 +42,19 @@ export interface LakePalette {
     readonly fogNear: number;
     readonly fogFar: number;
     readonly specular: number;
+    /**
+     * The rim light on the sprite's edge that faces the sun or moon (doc 44
+     * §5.4, F3D-6): the sky's colour, at `rimStrength` (0 = none). Drawn from
+     * the sprite's own alpha, so it is one texel wide and pixel-exact.
+     */
+    readonly rim: Rgb;
+    readonly rimStrength: number;
+    /** The warm band the sky wears around a low sun, 0 = none (dawn/dusk). */
+    readonly sunGlow: number;
+    /** The far bank's hills and treeline, before light and fog. */
+    readonly farBank: Rgb;
+    /** What the water shows of the far bank near the horizon (§6: a dark band). */
+    readonly bankReflection: Rgb;
 }
 
 const DAY: LakePalette = {
@@ -59,6 +76,67 @@ const DAY: LakePalette = {
     fogNear: 60,
     fogFar: 190,
     specular: 1.4,
+    rim: [1, 0.97, 0.86],
+    rimStrength: 0.22,
+    sunGlow: 0.06,
+    farBank: [0.24, 0.4, 0.3],
+    bankReflection: [0.2, 0.34, 0.32],
+};
+
+/**
+ * Dusk (18:00-20:00): the sun on the horizon a touch right of the jetty, an
+ * orange band under a violet zenith, and the water turned to copper.
+ */
+const DUSK: LakePalette = {
+    zenith: [0.2, 0.2, 0.46],
+    horizon: [0.97, 0.58, 0.36],
+    lightDir: [0.12, 0.06, -0.99],
+    lightColor: [1, 0.62, 0.32],
+    discSize: 0.0013,
+    deep: [0.07, 0.1, 0.2],
+    shallow: [0.24, 0.24, 0.32],
+    foam: [0.98, 0.8, 0.66],
+    hemiSky: [0.86, 0.62, 0.56],
+    hemiGround: [0.32, 0.22, 0.2],
+    hemiIntensity: 0.42,
+    sunIntensity: 0.72,
+    spriteTint: [1, 0.86, 0.76],
+    fogNear: 50,
+    fogFar: 180,
+    specular: 1.7,
+    rim: [1, 0.7, 0.4],
+    rimStrength: 0.8,
+    sunGlow: 0.5,
+    farBank: [0.26, 0.2, 0.28],
+    bankReflection: [0.2, 0.13, 0.18],
+};
+
+/**
+ * Dawn (06:00-08:00): a paler, pinker sky with the sun low on the left, and
+ * a mist that sits closer than day's haze.
+ */
+const DAWN: LakePalette = {
+    zenith: [0.36, 0.47, 0.76],
+    horizon: [0.98, 0.79, 0.72],
+    lightDir: [-0.3, 0.08, -0.95],
+    lightColor: [1, 0.83, 0.66],
+    discSize: 0.0011,
+    deep: [0.08, 0.17, 0.3],
+    shallow: [0.28, 0.38, 0.46],
+    foam: [0.98, 0.93, 0.9],
+    hemiSky: [0.84, 0.8, 0.88],
+    hemiGround: [0.38, 0.34, 0.3],
+    hemiIntensity: 0.46,
+    sunIntensity: 0.6,
+    spriteTint: [1, 0.93, 0.9],
+    fogNear: 34,
+    fogFar: 160,
+    specular: 1.3,
+    rim: [1, 0.85, 0.74],
+    rimStrength: 0.55,
+    sunGlow: 0.32,
+    farBank: [0.34, 0.36, 0.42],
+    bankReflection: [0.36, 0.36, 0.44],
 };
 
 const NIGHT: LakePalette = {
@@ -78,6 +156,11 @@ const NIGHT: LakePalette = {
     fogNear: 40,
     fogFar: 170,
     specular: 0.9,
+    rim: [0.7, 0.8, 1],
+    rimStrength: 0.6,
+    sunGlow: 0.04,
+    farBank: [0.1, 0.13, 0.2],
+    bankReflection: [0.02, 0.04, 0.08],
 };
 
 export const FISHING_3D = {
@@ -131,7 +214,7 @@ export const FISHING_3D = {
     /**
      * The device-clock day (D3): dusk 18:00-20:00, night 20:00-06:00, dawn
      * 06:00-08:00. Dusk and dawn ramp the day/night blend linearly across
-     * their two hours until F3D-6 gives them palettes of their own.
+     * their two hours, passing through their own palette at the midpoint.
      */
     clock: { duskStartHour: 18, nightStartHour: 20, dawnStartHour: 6, dayStartHour: 8 },
     /** How often the clock is re-read while the lake is open. */
@@ -149,11 +232,30 @@ export const FISHING_3D = {
         size: 300,
         segments: 150,
     },
-    palettes: { day: DAY, night: NIGHT },
+    palettes: { day: DAY, dusk: DUSK, night: NIGHT, dawn: DAWN },
     /** Seed for the tree and hill scatter, so every screenshot has the same bank. */
     sceneryScatterSeed: 44,
     treeCount: 70,
     hillCount: 14,
+    /**
+     * The art pass (F3D-6, doc 44 D2): pixel-textured near, fogged low-poly
+     * far. Textures are drawn at `texelsPerUnit`, nearest-filtered with no
+     * mipmaps; past `detailFadeNear..Far` world units from the camera the
+     * texture gives way to its own mean colour, so distant pixel art never
+     * aliases into shimmer (§3.2) — and fog, never blur, takes it from there.
+     */
+    art: {
+        texelsPerUnit: 16,
+        detailFadeNear: 22,
+        detailFadeFar: 55,
+        /** Reed clumps along the near shore, and rocks on the beach and in the shallows. */
+        reedClumps: 38,
+        rockCount: 16,
+        /** The far bank's treeline: this many low-poly cones along its crest. */
+        farTreeCount: 110,
+        /** How far out the far bank's shore runs (world z). */
+        farShoreZ: -104,
+    },
     /**
      * The reel's PRESENTATION on the lake (F3D-5, doc 44 §2.1, §2.5): where
      * the bobber sits, how the tackle moves, how the fish swims. None of it
