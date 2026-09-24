@@ -3,6 +3,7 @@ import {
     RASTER_GRID_PX,
     addWorldText,
     gameOf,
+    noteWorldTextRaster,
     textureScreenScale,
     textureScreenScaleY,
     worldTextRaster,
@@ -263,7 +264,7 @@ export function createSpeechBubble(
             : null;
     const label = icon
         ? null
-        : addWorldText(scene, zoom, 0, 0, text, raster.sizeWorldPx, {
+        : addWorldText(scene, zoom, 0, 0, text, options.textSizeWorldPx, {
               color: '#1d1f3e',
               // Dark text on a light fill needs no outline, and a 3px stroke
               // on the 16px grid is 3 texels of halo the bubble reads as fuzz.
@@ -332,6 +333,7 @@ export function createSpeechBubble(
             }
             label.setWordWrapWidth(maxWidthPx / raster.scale);
             label.setScale(raster.scale, raster.scaleY);
+            noteWorldTextRaster(label, zoom, options.textSizeWorldPx, raster);
         }
         layout();
     };

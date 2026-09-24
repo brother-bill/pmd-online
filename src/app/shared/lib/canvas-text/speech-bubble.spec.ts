@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { createSpeechBubble, snapBubbleAnchor } from './speech-bubble';
 import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
-import { addWorldText } from './canvas-text';
+import { addWorldText, worldTextRasterOf } from './canvas-text';
 import {
     RENDER_SCALE_CHANGED,
     installDevicePixelCanvas,
@@ -462,7 +462,7 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
  * every DPR the probe runs and on the portrait phone.
  */
 describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', () => {
-    type Handler = { fn: (...args: unknown[]) => unknown; ctx?: unknown; once?: boolean };
+    interface Handler { fn: (...args: unknown[]) => unknown; ctx?: unknown; once?: boolean }
     const emitter = () => {
         const handlers = new Map<string, Handler[]>();
         const api = {
@@ -735,6 +735,10 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
         expect(bubble.metrics().resolution).toBe(3);
         expect(bubble.metrics().screenScale).toBeCloseTo(1, 12);
         expect(created[0].text.setResolution).toHaveBeenLastCalledWith(3);
+        // …and both are on record at the raster they draw at, so the probe
+        // counts them as at rest rather than mid-animation.
+        expect(worldTextRasterOf(created[0].text)!.resolution).toBe(3);
+        expect(worldTextRasterOf(label)!.resolution).toBe(3);
 
         // Nothing changed → nothing re-rendered.
         heard.mockClear();

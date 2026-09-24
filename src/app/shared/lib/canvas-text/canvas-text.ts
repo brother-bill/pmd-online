@@ -129,6 +129,48 @@ interface GameEventsLike {
     };
 }
 
+/** What a world label was asked for, and the raster it is drawn at now. */
+interface WorldTextState {
+    zoom: number;
+    sizeWorldPx: number;
+    raster: WorldTextRaster;
+}
+
+/**
+ * Every label `addWorldText` made — what the R22 probe measures, and how it
+ * tells a label at rest (its scale IS the raster scale) from one a caller is
+ * pulsing or popping in.
+ */
+const worldTextStates = new WeakMap<object, WorldTextState>();
+
+export function isWorldText(object: unknown): boolean {
+    return !!object && typeof object === 'object' && worldTextStates.has(object);
+}
+
+/** The raster a world label is drawn at right now; null for any other object. */
+export function worldTextRasterOf(object: unknown): WorldTextRaster | null {
+    if (!object || typeof object !== 'object') return null;
+    return worldTextStates.get(object)?.raster ?? null;
+}
+
+/**
+ * A caller that re-rasters its own label (the speech bubble follows the LIVE
+ * camera zoom) records what it applied, so the render-scale follower below
+ * re-rasters from the same zoom and size rather than the creation-time ones.
+ */
+export function noteWorldTextRaster(
+    label: Phaser.GameObjects.Text,
+    zoom: number,
+    sizeWorldPx: number,
+    raster: WorldTextRaster,
+): void {
+    const state = worldTextStates.get(label);
+    if (!state) return;
+    state.zoom = zoom;
+    state.sizeWorldPx = sizeWorldPx;
+    state.raster = raster;
+}
+
 /**
  * Keep a world label 1:1 with the screen when the canvas's render scale moves
  * (a window resize, a browser zoom, a drag to another monitor): re-raster at
@@ -138,21 +180,19 @@ interface GameEventsLike {
 function followRenderScale(
     label: Phaser.GameObjects.Text,
     game: unknown,
-    zoom: number,
-    requestedSizeWorldPx: number,
-    initial: WorldTextRaster,
+    state: WorldTextState,
 ): void {
+    worldTextStates.set(label, state);
     const events = (game as GameEventsLike | undefined)?.events;
     if (!events || typeof label.once !== 'function') return;
-    let raster = initial;
     const onScale = (...args: unknown[]): void => {
         if (!label.active) return;
-        const next = worldTextRaster(zoom, requestedSizeWorldPx, args[0] as RenderScale);
-        const kx = label.scaleX / raster.scale;
-        const ky = label.scaleY / raster.scaleY;
+        const next = worldTextRaster(state.zoom, state.sizeWorldPx, args[0] as RenderScale);
+        const kx = label.scaleX / state.raster.scale;
+        const ky = label.scaleY / state.raster.scaleY;
         if (label.style.resolution !== next.resolution) label.setResolution(next.resolution);
         label.setScale(next.scale * kx, next.scaleY * ky);
-        raster = next;
+        state.raster = next;
     };
     events.on(RENDER_SCALE_CHANGED, onScale);
     label.once('destroy', () => events.off(RENDER_SCALE_CHANGED, onScale));
@@ -184,7 +224,7 @@ export function addWorldText(
         strokeThickness: 3,
         ...overrides,
     }).setScale(raster.scale, raster.scaleY);
-    followRenderScale(label, game, zoom, sizeWorldPx, raster);
+    followRenderScale(label, game, { zoom, sizeWorldPx, raster });
     return label;
 }
 
@@ -205,7 +245,7 @@ export function addWorldText(
 function snapTextToDevicePixels(label: Phaser.GameObjects.Text): void {
     const base = (label as { renderWebGL?: unknown }).renderWebGL;
     if (typeof base !== 'function') return;
-    type Camera = { roundPixels: boolean; renderRoundPixels: boolean };
+    interface Camera { roundPixels: boolean; renderRoundPixels: boolean }
     (label as { renderWebGL?: unknown }).renderWebGL = function (
         this: unknown,
         renderer: unknown,
