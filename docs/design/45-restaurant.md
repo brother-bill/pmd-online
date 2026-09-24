@@ -605,7 +605,14 @@ reuse them as they are.
   is never lost into a missing player's hands) and the chef stays parked
   for the rest of the service; the team plays on. A **reload** is a new peer
   id: it rejoins as a spectator (snapshot) and is seated next service.
-- **Late joiners** (§1.2) get `ckSnap` and spectate.
+- **Late joiners** (§1.2) get `ckSnap` and spectate. _(Wired 2026-09-24:
+  walking into the café in a party sends a run-less `ckHello` — "is anybody
+  cooking?" — and any chef's session answers with its run; a spectator at
+  the table when it starts spectates the start's run. The HUD says
+  "Watching — you join the kitchen when the doors next open", and a chef
+  parked past the grace reads the same banner. *Open the doors* then carries
+  the chefs still here plus the spectators waiting, lowest peer id first, to
+  four — `nextRoster` — so a chef who left is not seated for the next day.)_
 - **Solo and offline**: this client is host, with a loopback transport — the
   same code path, as the Play Yard does when offline.
 
@@ -1101,6 +1108,10 @@ listener → intent), then `restaurantIntent` to finish one Apple Slices and
 serve it, `restaurantState()` to wait for `ended`, results → Leave, and
 assert the player is back on the Guild Grounds at `restaurant-door` facing
 down (the `stadium-exit.spec.ts` precedent). Everything else is a unit spec.
+_(As built: the served shift is Spinda's one-minute tutorial, which a fresh
+save must work first; then **Solo** from the lobby, the day card dismissed
+by a real key, a real Escape into the pause, and its *Leave* — a Solo day is
+four minutes of wall clock, so it is left, never served.)_
 
 ### §8.5 `__pmdTestApi` hooks (R2)
 
