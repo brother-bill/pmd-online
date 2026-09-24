@@ -433,7 +433,7 @@ export function kitchenHash(state: KitchenState): number;
 ```
 
 - **Integer maths only.** Positions are in 1/16-pixel units (a cell = 256);
-  a chef moves 51 units a tick straight and 36 diagonally (≈ 4 cells/s) from
+  a chef moves 70 units a tick straight and 49 diagonally (≈ 5.5 cells/s; R19 — 51/36 before) from
   a lookup table. JavaScript's `+ − × ÷` on doubles are deterministic across
   engines, but `Math.sin`/`cos`/`pow` are implementation-defined, and two
   browsers disagreeing in the 15th digit is a desync. So no floats cross a
@@ -1478,7 +1478,10 @@ title card ─▶ lobby ─▶ [ day N intro card ─▶ service (§1.3) ─▶ 
   customers were lost**: `lostToFail = 3 + chefs` (4 solo, 7 at four chefs),
   counting customers who stormed off or were turned away at the queue (the
   machine's existing `score.lost`). The HUD shows the count against the limit
-  from the first loss ("2 / 4 lost"). Why both: 0★ alone lets a team shed
+  from the first loss ("2 / 4 lost"). **The limit ends the day on the tick it
+  is reached** (R19, in the reducer, so every client closes on the same tick):
+  the service does not play on to the clock once nothing can save it. 0★ can
+  only be known at the close, so that half still waits for the clock. Why both: 0★ alone lets a team shed
   half its customers and scrape a star on tips; a lost-count alone ignores a
   team that never lost anyone and never served anyone either. Under the
   relaxed-patience assist nobody leaves, so only 0★ (measured in dishes,
@@ -1752,7 +1755,11 @@ resume, of the `start` payload. The grid cache key becomes (blueprint,
 `RESTAURANT_DAY_TRACKS` list of ten; day N plays row N. The lobby and
 planning play `explorers_of_sky/1-27-spinda-s-cafe` (D1's theme — the café's
 "home" music between shifts), and the day results keep §D1's sting,
-`explorers_of_sky/1-13-job-clear`, **unchanged**.
+`explorers_of_sky/1-13-job-clear`, **unchanged** — for a day that was not
+lost. A lost day (R19) plays EoS's "Jingle ~ Dungeon K.O." instead
+(`fanfare/explorers_of_sky/2-10-jingle-dungeon-k-o`, served from the CDN's
+`sound/fanfare/<game>/` set), once, over the ducked radio, and the lobby
+theme fades back in after its three seconds.
 
 **Candidates, every one present in `public/asset-attribution/audio.json`**
 (the CDN sound manifest's attribution mirror); R12 listens to each and may

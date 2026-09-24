@@ -94,6 +94,8 @@ import { createCustomersLayer } from './customers';
 import { createPlanningLayer } from './planning';
 import { RestaurantPlanningService } from '../../services/restaurant/restaurant-planning.service';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
+import { createTutorialLayer } from './tutorial/tutorial-layer';
+import { RestaurantTutorialCoachStore } from '../../../shared/components/overlays/restaurant/tutorial-coach/restaurant-tutorial-coach.store';
 import { createRadioLayer } from './radio';
 import { createCosmeticsLayer } from './cosmetics';
 import { createFxLayer } from './fx';
@@ -314,6 +316,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly planning = inject(RestaurantPlanningService);
     private readonly kitchenSession = inject(RestaurantSessionService);
     private readonly lobby = inject(RestaurantLobbyService);
+    private readonly tutorialCoach = inject(RestaurantTutorialCoachStore);
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -389,8 +392,8 @@ export class RestaurantScene extends DistrictScene {
     private restartFrom?: { setup: KitchenSetup; open: boolean };
     /** The run day whose intro card has been shown (`runId:day`): a restart does not show it twice. */
     private dayCardKey?: string;
-    /** A party's open day card — closed for the player when the countdown ends. */
-    private partyDayCard?: DialogRef<RestaurantDayCardComponent>;
+    /** The open day card — closed for the player when the countdown ends, solo or party (R20). */
+    private dayCardRef?: DialogRef<RestaurantDayCardComponent>;
     /** The day card or the pause menu is holding the runner — a tab coming back must not release it. */
     private holdRunner = false;
     /** The newest checkpoint of the run on screen — what *Save & leave* mid-service leaves on (§13.4). */
@@ -445,7 +448,7 @@ export class RestaurantScene extends DistrictScene {
         this.publishedState = undefined;
         this.restartFrom = undefined;
         this.dayCardKey = undefined;
-        this.partyDayCard = undefined;
+        this.dayCardRef = undefined;
         this.holdRunner = false;
         this.savedCheckpoint = undefined;
         this.pauseKey = undefined;
@@ -1131,6 +1134,8 @@ export class RestaurantScene extends DistrictScene {
                 chefWears: index => this.chefWears(kitchen, index),
                 ownership: this.wardrobeOwnership,
             }),
+            // Spinda's coach (R20): the tutorial shift's one step at a time.
+            ...(this.tutorialShift ? [createTutorialLayer(context, this.tutorialCoach)] : []),
         ];
     }
 
@@ -1260,7 +1265,7 @@ export class RestaurantScene extends DistrictScene {
         const state = kitchen.state;
         const run = state.run;
         if (state.phase !== 'planning' && this.planning.state()) this.planning.clear();
-        if (state.phase !== 'countdown') this.closePartyDayCard();
+        if (state.phase !== 'countdown') this.closeDayCard();
         if (state.phase === 'countdown' && run) {
             const key = `${run.id}:${run.day}`;
             if (this.dayCardKey !== key) {
@@ -1466,8 +1471,10 @@ export class RestaurantScene extends DistrictScene {
      * The day's intro card, before the 3-2-1: solo, the runner is held while
      * it is up, so the countdown starts when the player has read it (any input
      * dismisses it). A party cannot hold its countdown, so there the card is
-     * read during it and closes when it ends (`followPhase`). The rule stays
-     * on the HUD badge all day.
+     * read during it and closes when it ends (`followPhase`). Either way the
+     * card is gone when play starts — it sits over the room, and the top
+     * counters are the kitchen (R20) — and the rule stays on the HUD badge
+     * all day.
      */
     private async showDayCard(kitchen: KitchenLink, card: DayCardView): Promise<void> {
         const party = !kitchen.solo;
@@ -1479,9 +1486,9 @@ export class RestaurantScene extends DistrictScene {
         const ref = this.dialogService.open<RestaurantDayCardComponent, DayCardDialogData>(RestaurantDayCardComponent, {
             data: { ...card, party },
         });
-        if (party) this.partyDayCard = ref;
+        this.dayCardRef = ref;
         await firstValueFrom(ref.closed);
-        if (this.partyDayCard === ref) this.partyDayCard = undefined;
+        if (this.dayCardRef === ref) this.dayCardRef = undefined;
         this.dialogBusy = false;
         if (party) return;
         this.holdRunner = false;
@@ -1489,13 +1496,14 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * A party's day card closes itself when the doors open: nobody's key
-     * holds a party's countdown (§12), so a card left up would sit over the
-     * room — and over this chef's input — through the service it announced.
+     * The day card closes itself when the doors open: nobody's key holds a
+     * party's countdown (§12), and a solo card that outlived its hold (a
+     * restart, a resume) must not either — a card left up would sit over the
+     * room, and over this chef's input, through the service it announced.
      */
-    private closePartyDayCard(): void {
-        this.partyDayCard?.close();
-        this.partyDayCard = undefined;
+    private closeDayCard(): void {
+        this.dayCardRef?.close();
+        this.dayCardRef = undefined;
     }
 
     /** Escape — the pad's and the touch deck's START are polled in `readPause`. */
@@ -1691,7 +1699,7 @@ export class RestaurantScene extends DistrictScene {
         if (!kitchen) return;
         this.detachAutopilot?.();
         this.detachAutopilot = undefined;
-        this.closePartyDayCard();
+        this.closeDayCard();
         kitchen.stop();
         this.lastKitchen = kitchen;
         this.kitchen = undefined;

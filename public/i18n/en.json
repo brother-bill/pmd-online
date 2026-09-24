@@ -4461,7 +4461,15 @@
                 "toggle": "toggle",
                 "key": {
                     "space": "Space"
-                }
+                },
+                "take": "take off",
+                "plate": "plate up",
+                "fry": "fry",
+                "boil": "boil",
+                "chopFirst": "chop it first",
+                "cooking": "cooking…",
+                "emptyPan": "pan: bring food",
+                "emptyPot": "pot: bring food"
             },
             "lobby": {
                 "title": "Chef's table",
@@ -4546,6 +4554,7 @@
                 "track": {
                     "spindasCafe": "Spinda's Café",
                     "jobClear": "Job Clear!",
+                    "dungeonKo": "Dungeon K.O.",
                     "ludicoloDance": "Ludicolo Dance",
                     "kecleonShopEos": "Kecleon's Shop (Explorers of Sky)",
                     "pokemonSquareRt": "Pokémon Square (Rescue Team)",
@@ -4615,7 +4624,8 @@
                     "parked": "You dropped out — watching until the service ends.",
                     "parkedNext": "You dropped out — you're back in the kitchen when the doors next open."
                 },
-                "labelNamed": "{{name}} — café service"
+                "labelNamed": "{{name}} — café service",
+                "dayNumber": "Day {{day}}"
             },
             "results": {
                 "title": "Service over — {{layout}}",
@@ -4649,19 +4659,32 @@
                 "leave": "Leave the café"
             },
             "tutorial": {
-                "hud": "Spinda's first shift: take the order at a waving table, cook it, plate it, serve it — then bus and wash the plate.",
                 "resultsTitle": "Your first shift",
                 "done": "Thanks, Spinda!",
                 "pitch": {
                     "0": "Oh! A new face — and just in time. The lunch crowd is on its way and I'm all thumbs today.",
-                    "1": "One minute, two dishes: Apple Slices and a Sitrus Sizzle. Take the order, fetch from the crates, chop at the board, plate it, serve it.",
+                    "1": "One minute, two dishes: Apple Slices and a Sitrus Sizzle. Take the order, fetch from the crates, chop at the board — the Sizzle fries in the pan on the stove — plate it, serve it.",
                     "2": "And when they're done, bring the plate back and wash it — no clean plates, no service!"
                 },
                 "title": "Help Spinda?",
                 "body": "A one-minute solo shift on the Diner. Nobody walks out on a first shift.",
                 "yes": "Let's cook",
                 "no": "Not now",
-                "thanks": "Wonderful! The kitchen's yours whenever you like — bring friends, too."
+                "thanks": "Wonderful! The kitchen's yours whenever you like — bring friends, too.",
+                "coach": {
+                    "order": "When a table waves, walk up to it and press {{interact}} to take the order.",
+                    "crate": "Fetch the ingredient: press {{interact}} at its crate along the top wall.",
+                    "board": "Chop it: put it on the chopping board with {{interact}}.",
+                    "chop": "Chop with {{work}} until every notch lights up.",
+                    "plate": "Plate it: take a plate from the rack with free hands, then press {{interact}} on the food.",
+                    "pan": "This one fries! Carry it to the pan on the stove and press {{interact}} to put it in.",
+                    "frying": "It's frying. The ring fills — take it off in the green ✓ window. Amber ! means it's about to burn.",
+                    "panDone": "✓ Done! Bring a plate from the rack and press {{interact}} on the pan to plate it.",
+                    "serve": "Serve it: carry the plate to the table that ordered it and press {{interact}}.",
+                    "bus": "They've eaten: press {{interact}} at the table to pick up the dirty plate.",
+                    "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
+                    "hint": "Enter, Ⓐ or a tap to hide"
+                }
             },
             "spinda": {
                 "close": "Close"
