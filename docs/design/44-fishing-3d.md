@@ -157,7 +157,7 @@ overlay-prefixed action ids, the doc 27 §11 pattern.
 | Orbit | drag (left button), or arrows / WASD | **right stick**, or left stick outside the wrangle | one-finger drag on the scene |
 | Zoom | wheel, or `+` / `-` | LT / RT | pinch |
 | Recentre | C | R3 | "recentre" button |
-| Cast / strike / stop the marker | Space / E / Enter | A | tap the on-screen A (or the scene, outside a drag) |
+| Cast / strike / stop the marker | Space / Enter (on the scene or the action button; E zooms since F3D-3) | A on the action button | the on-screen action button, taken on touch-down |
 | Wrangle (pull the rod) | ← / → (A / D) | **left stick** | drag on the reel pad (bottom-left) |
 | Day / night override | N | Y | button |
 | Leave | Esc | B | close button |
@@ -288,6 +288,20 @@ should match the 2D reel's measured rate within a few points. F3D-5 adds a
 simulated-player spec, like `fishing-machine.spec.ts`, that plays both reels
 with the same reaction model and asserts the gap. If the 3D reel is easier
 or harder, the fix is its knobs, never the roll.
+
+**As built (F3D-5).** `features/fishing-3d/reel-parity.spec.ts` plays both
+reels through `src/testing/fishing-reel-sim.ts`: the player notices the
+screen once a 60 Hz frame, reacts after a jittered latency (bite, pull
+bursts, the fish turning), and aims each timing stop at the zone's centre
+with a normal error. "A few points" is asserted as **5**, per tier, for the
+`typical` player (reaction 280 ± 50 ms, aim ± 60 ms); `sharp` (200 ± 30,
+± 35) and `slow` (400 ± 80, ± 90) are printed beside it. The 2D reel is the
+same fight whatever bit, so it lands ~99–100% for all three; the 3D reel is
+tiered on purpose, and for the slow player it parts from the 2D one from
+rare up (about −6 / −22 / −35 points for rare / veryRare / legendary at
+×1, still −5 / −7 / −19 at ×1.5, where the wrangle's turn rate rather than
+the timing bar is the limit). Whether parity has to hold for that player
+too is an open question for the owner.
 
 ### 2.4 The accessibility setting: timing window scale
 
