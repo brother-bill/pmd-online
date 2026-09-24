@@ -934,7 +934,7 @@ export class RestaurantScene extends DistrictScene {
             createRadioLayer(context, this.musicService),
             createCosmeticsLayer(context, {
                 self: kitchen.self,
-                chefDriver: index => view.driverOf(index),
+                chefDriver: index => this.view!.driverOf(index),
                 chefWears: index => this.chefWears(kitchen, index),
                 ownership: this.wardrobeOwnership,
             }),
