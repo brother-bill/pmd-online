@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { createSpeechBubble, snapBubbleAnchor } from './speech-bubble';
 import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
+import { addWorldText } from './canvas-text';
+import {
+    RENDER_SCALE_CHANGED,
+    installDevicePixelCanvas,
+    renderScaleOf,
+    subPixelOffset,
+} from './device-pixel-canvas';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).
@@ -22,7 +29,11 @@ interface DrawCall {
 }
 
 function stubScene(
-    options: { textures?: string[]; camera?: { zoom: number; roundPixels: boolean } } = {},
+    options: {
+        textures?: string[];
+        camera?: { zoom: number; roundPixels: boolean };
+        game?: unknown;
+    } = {},
 ) {
     const draws: DrawCall[] = [];
     const tweens: Record<string, unknown>[] = [];
@@ -68,11 +79,38 @@ function stubScene(
             x: 0,
             y: 0,
             scale: 1,
+            scaleX: 1,
+            scaleY: 1,
             active: true,
             style: { testString: '', update: vi.fn(), resolution: 0 },
-            setScale(value: number) {
+            setScale(value: number, y: number = value) {
                 text.scale = value;
+                text.scaleX = value;
+                text.scaleY = y;
                 return text;
+            },
+            once: vi.fn(),
+            /**
+             * Phaser 3.90's Text draw, reduced to the corner that decides the
+             * offset: the camera matrix times the quad's world top-left, then
+             * `TransformMatrix.setQuad`'s `Math.floor(x + 0.5)` when the camera
+             * rounds for this draw. `world` is set by the test.
+             */
+            world: { left: 0, top: 0 },
+            drawn: null as null | { left: number; top: number; width: number; height: number },
+            renderWebGL(
+                _renderer: unknown,
+                _src: unknown,
+                camera: { matrix: { matrix: ArrayLike<number> }; renderRoundPixels: boolean },
+            ) {
+                const [a, , , d, e, f] = Array.from(camera.matrix.matrix);
+                const round = (v: number) => (camera.renderRoundPixels ? Math.floor(v + 0.5) : v);
+                text.drawn = {
+                    left: round(a * text.world.left + e),
+                    top: round(d * text.world.top + f),
+                    width: a * text.width * text.scaleX,
+                    height: d * text.height * text.scaleY,
+                };
             },
             setResolution: vi.fn((value: number) => {
                 text.style.resolution = value;
@@ -121,6 +159,7 @@ function stubScene(
         },
         textures: { exists: (key: string) => textureKeys.has(key) },
         ...(options.camera ? { cameras: { main: options.camera } } : {}),
+        ...(options.game ? { game: options.game } : {}),
         tweens: { add: (config: Record<string, unknown>) => void tweens.push(config) },
     };
 
@@ -269,10 +308,11 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
  * district's (Phaser's own world-pixel floor) and the dungeon's screen-pixel
  * snap (`camera-pixel-grid.ts`).
  *
- * There is no UI-scale axis here, deliberately: the magnification setting is
- * DOM-only (`--ui-magnification`, `ui-scale.config.ts`) and never reaches the
- * Phaser camera, and the canvas-to-window FIT stretch is the browser's, applied
- * after Phaser has drawn. Neither is an input to anything below.
+ * There is no UI-scale axis here: the magnification setting is DOM-only
+ * (`--ui-magnification`, `ui-scale.config.ts`) and never reaches the Phaser
+ * camera. The canvas-to-window FIT stretch used to be left out for the same
+ * reason — "the browser's, applied after Phaser has drawn" — and that was the
+ * hole R22 fell through: it is the next describe block's whole subject.
  */
 describe('createSpeechBubble — glued to its sprite on whole screen pixels', () => {
     const WIDTH = 1920;
@@ -400,5 +440,314 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
         // The drawn rect steps aside; the TAIL is still drawn either way.
         expect(draws.some(d => d.op === 'fillRoundedRect')).toBe(false);
         expect(draws.some(d => d.op === 'fillTriangle')).toBe(true);
+    });
+});
+
+/**
+ * R22 — "the text and chat bubbles are blurry / pixelated / rough-edged and
+ * grainy" on the deployed build, AFTER the blocks above were green.
+ *
+ * Those blocks prove one texel per pixel of the canvas's BACKING STORE. That
+ * store was a fixed 1920×1080 which the browser stretched, nearest-neighbour,
+ * onto the canvas's device box — so the number that reached the screen was
+ * `screenScale × deviceW / 1920`: 0.67 on the probe's 1280×720 at DPR 1, 1.33
+ * at DPR 2. Here the real `installDevicePixelCanvas` is driven against a
+ * WebGL-renderer double, and the text is drawn through the camera pass it
+ * patches, so what is asserted is the quad that reaches the GPU:
+ *
+ *   texel → device px = (quad width in backing px / texels) × (device box / backing)
+ *   offset            = the quad corner's distance from a whole device px
+ *
+ * and both must be exactly 1 and 0, for a chat bubble and a name label, at
+ * every DPR the probe runs and on the portrait phone.
+ */
+describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', () => {
+    type Handler = { fn: (...args: unknown[]) => unknown; ctx?: unknown; once?: boolean };
+    const emitter = () => {
+        const handlers = new Map<string, Handler[]>();
+        const api = {
+            handlers,
+            on(event: string, fn: Handler['fn'], ctx?: unknown) {
+                handlers.set(event, [...(handlers.get(event) ?? []), { fn, ctx }]);
+                return api;
+            },
+            once(event: string, fn: Handler['fn'], ctx?: unknown) {
+                handlers.set(event, [...(handlers.get(event) ?? []), { fn, ctx, once: true }]);
+                return api;
+            },
+            off(event: string, fn: Handler['fn'], ctx?: unknown) {
+                handlers.set(
+                    event,
+                    (handlers.get(event) ?? []).filter(
+                        h => h.fn !== fn || (ctx !== undefined && h.ctx !== ctx),
+                    ),
+                );
+                return api;
+            },
+            emit(event: string, ...args: unknown[]) {
+                const list = handlers.get(event) ?? [];
+                handlers.set(event, list.filter(h => !h.once));
+                for (const h of list) h.fn.apply(h.ctx, args);
+                return list.length > 0;
+            },
+        };
+        return api;
+    };
+
+    interface Screen {
+        name: string;
+        game: [number, number];
+        /** The canvas's CSS box, as FIT sizes it. */
+        css: [number, number];
+        dpr: number;
+    }
+
+    const SCREENS: Screen[] = [
+        { name: '1280x720 @1', game: [1920, 1080], css: [1280, 720], dpr: 1 },
+        { name: '1280x720 @1.25', game: [1920, 1080], css: [1280, 720], dpr: 1.25 },
+        { name: '1280x720 @1.5', game: [1920, 1080], css: [1280, 720], dpr: 1.5 },
+        { name: '1280x720 @2', game: [1920, 1080], css: [1280, 720], dpr: 2 },
+        // The portrait phone: its game is device-aspect (2338 wide), its
+        // canvas a 390-wide strip.
+        { name: 'phone 390x180 @3', game: [2338, 1080], css: [390, 180.15], dpr: 3 },
+        { name: 'phone 390x180 @1', game: [2338, 1080], css: [390, 180.15], dpr: 1 },
+    ];
+
+    function fakeGame(screen: Screen) {
+        const scissors: number[][] = [];
+        const fills: number[][] = [];
+        const pipeline = {
+            drawFillRect(x: number, y: number, w: number, h: number) {
+                fills.push([x, y, w, h]);
+            },
+        };
+        interface CameraRect {
+            width: number;
+            height: number;
+        }
+        interface FakeRenderer {
+            type: number;
+            gl: object;
+            isBooted: boolean;
+            width: number;
+            height: number;
+            resize(w: number, h: number): void;
+            onResize: (...args: unknown[]) => unknown;
+            pipelines: { MULTI_PIPELINE: typeof pipeline };
+            preRenderCamera(this: FakeRenderer, camera: CameraRect): void;
+            postRenderCamera(this: FakeRenderer, camera: CameraRect): void;
+            pushScissor(x: number, y: number, w: number, h: number): void;
+        }
+        const renderer: FakeRenderer = {
+            type: 2,
+            gl: {},
+            isBooted: true,
+            width: screen.game[0],
+            height: screen.game[1],
+            resize(w: number, h: number) {
+                renderer.width = w;
+                renderer.height = h;
+            },
+            onResize: vi.fn(),
+            pipelines: { MULTI_PIPELINE: pipeline },
+            // Phaser's own camera chrome: scissor + background from the
+            // camera's GAME-px rect, fade/flash the same way afterwards.
+            preRenderCamera(camera) {
+                this.pushScissor(0, 0, camera.width, camera.height);
+                this.pipelines.MULTI_PIPELINE.drawFillRect(0, 0, camera.width, camera.height);
+            },
+            postRenderCamera(camera) {
+                this.pipelines.MULTI_PIPELINE.drawFillRect(0, 0, camera.width, camera.height);
+            },
+            pushScissor(x: number, y: number, w: number, h: number) {
+                scissors.push([x, y, w, h]);
+            },
+        };
+        const scale = { ...emitter(), gameSize: { width: screen.game[0], height: screen.game[1] } };
+        scale.on('resize', renderer.onResize, renderer);
+        const canvas = {
+            width: screen.game[0],
+            height: screen.game[1],
+            getBoundingClientRect: () => ({ width: screen.css[0], height: screen.css[1] }),
+        };
+        const game = { renderer, canvas, scale, events: emitter() };
+        return { game, renderer, canvas, scale, scissors, fills };
+    }
+
+    /** A camera over the square: zoom 4, a fractional follow already floored to the world grid. */
+    function squareCamera(gameW: number, gameH: number, zoom: number, scrollX: number, scrollY: number) {
+        const e = (-scrollX - gameW / 2) * zoom + gameW / 2;
+        const f = (-scrollY - gameH / 2) * zoom + gameH / 2;
+        return {
+            zoom,
+            zoomX: zoom,
+            zoomY: zoom,
+            width: gameW,
+            height: gameH,
+            roundPixels: true,
+            renderRoundPixels: Number.isInteger(zoom),
+            matrix: { matrix: new Float32Array([zoom, 0, 0, zoom, e, f]) },
+        };
+    }
+
+    let restoreDpr: (() => void) | null = null;
+    const setDpr = (dpr: number) => {
+        const before = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+        Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+        restoreDpr = () => {
+            if (before) Object.defineProperty(window, 'devicePixelRatio', before);
+            else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+        };
+    };
+    afterEach(() => {
+        restoreDpr?.();
+        restoreDpr = null;
+    });
+
+    /** What the probe reads off one drawn text: the two R22 numbers, per axis. */
+    function measure(
+        text: { drawn: { left: number; top: number; width: number; height: number } | null;
+            width: number; height: number; style: { resolution: number } },
+        canvas: { width: number; height: number },
+        deviceBox: [number, number],
+    ) {
+        const drawn = text.drawn!;
+        const devicePerBackingX = deviceBox[0] / canvas.width;
+        const devicePerBackingY = deviceBox[1] / canvas.height;
+        return {
+            texelToDeviceX: (drawn.width / (text.width * text.style.resolution)) * devicePerBackingX,
+            texelToDeviceY: (drawn.height / (text.height * text.style.resolution)) * devicePerBackingY,
+            offsetX: subPixelOffset(drawn.left * devicePerBackingX),
+            offsetY: subPixelOffset(drawn.top * devicePerBackingY),
+        };
+    }
+
+    for (const screen of SCREENS) {
+        it(`${screen.name}: bubble and name label draw at scale 1.0, offset 0`, () => {
+            setDpr(screen.dpr);
+            const rig = fakeGame(screen);
+            const release = installDevicePixelCanvas(rig.game as unknown as Phaser.Game);
+            const deviceBox: [number, number] = [
+                Math.round(screen.css[0] * screen.dpr),
+                Math.round(screen.css[1] * screen.dpr),
+            ];
+
+            // The backing store IS the device box, and Phaser's own
+            // game-size resize listener is out of the way.
+            expect([rig.canvas.width, rig.canvas.height]).toEqual(deviceBox);
+            expect([rig.renderer.width, rig.renderer.height]).toEqual(deviceBox);
+            expect(rig.scale.handlers.get('resize')!.some(h => h.fn === rig.renderer.onResize)).toBe(
+                false,
+            );
+            const scale = renderScaleOf(rig.game);
+            expect(scale.x).toBeCloseTo(deviceBox[0] / screen.game[0], 12);
+
+            const zoom = 4;
+            const camera = squareCamera(...screen.game, zoom, 431, 207);
+            const { scene, created, container } = stubScene({ camera, game: rig.game });
+
+            // The chat bubble, over a sprite mid-walk…
+            const bubble = createSpeechBubble(scene, 'On my way!', {
+                zoom,
+                textSizeWorldPx: 8,
+                reducedMotion: true,
+            });
+            bubble.setPosition(583.72, 318.4 - 26);
+            const bubbleText = created[0].text;
+            bubbleText.world = {
+                left: container.x - (bubbleText.width * bubbleText.scaleX) / 2,
+                top: container.y + bubbleText.y - bubbleText.height * bubbleText.scaleY,
+            };
+            // …and a name label, at the sprite's own (fractional) x.
+            const label = addWorldText(scene, zoom, 583.72, 318.4 - 26, 'Pikachu', 8, {
+                color: '#80d8ff',
+            }) as unknown as typeof bubbleText;
+            label.world = {
+                left: 583.72 - (label.width * label.scaleX) / 2,
+                top: 318.4 - 26 - (label.height * label.scaleY) / 2,
+            };
+
+            // One camera pass, the way WebGLRenderer.render runs it.
+            const r = rig.renderer as unknown as {
+                preRenderCamera(c: unknown): void;
+                postRenderCamera(c: unknown): void;
+            };
+            const unscaled = Array.from(camera.matrix.matrix);
+            r.preRenderCamera(camera);
+            bubbleText.renderWebGL(rig.renderer, bubbleText, camera);
+            label.renderWebGL(rig.renderer, label, camera);
+            r.postRenderCamera(camera);
+
+            for (const [what, text] of [
+                ['bubble', bubbleText],
+                ['name label', label],
+            ] as const) {
+                const m = measure(text, rig.canvas, deviceBox);
+                const where = `${screen.name} ${what}`;
+                // To float32: Phaser's camera matrix is a Float32Array, so a
+                // 100-texel label is out by ~2e-6 px end to end.
+                expect(m.texelToDeviceX, where).toBeCloseTo(1, 6);
+                expect(m.texelToDeviceY, where).toBeCloseTo(1, 6);
+                expect(m.offsetX, where).toBe(0);
+                expect(m.offsetY, where).toBe(0);
+            }
+            expect(bubble.metrics().screenScale).toBeCloseTo(1, 12);
+            expect(bubble.metrics().screenScaleY).toBeCloseTo(1, 12);
+
+            // The camera's own chrome followed it onto device px, and the
+            // matrix input reads between frames is back to game px.
+            expect(rig.scissors.at(-1)![2]).toBeCloseTo(deviceBox[0], 6);
+            expect(rig.fills.every(([, , w]) => Math.abs(w - deviceBox[0]) < 1e-6)).toBe(true);
+            expect(Array.from(camera.matrix.matrix)).toEqual(unscaled);
+
+            release();
+            expect(renderScaleOf(rig.game).x).toBe(1);
+            expect(rig.scale.handlers.get('resize')!.some(h => h.fn === rig.renderer.onResize)).toBe(
+                true,
+            );
+        });
+    }
+
+    it('re-rasters a live bubble and a standing label when the screen changes under them', () => {
+        const screen: Screen = { name: 'drag to a 2x monitor', game: [1920, 1080], css: [1280, 720], dpr: 1 };
+        setDpr(1);
+        const rig = fakeGame(screen);
+        installDevicePixelCanvas(rig.game as unknown as Phaser.Game);
+        const camera = squareCamera(1920, 1080, 4, 0, 0);
+        const { scene, created } = stubScene({ camera, game: rig.game });
+        const bubble = createSpeechBubble(scene, 'Hi', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        const label = addWorldText(scene, 4, 10, 10, 'Eevee', 8) as unknown as (typeof created)[0]['text'];
+        // 1280 of 1920: 4 × 2/3 × 8/16 rounds to one texel per grid px
+        expect(bubble.metrics().resolution).toBe(1);
+        expect(label.style.resolution).toBe(1);
+
+        const heard = vi.fn();
+        rig.game.events.on(RENDER_SCALE_CHANGED, heard);
+        setDpr(2);
+        rig.scale.emit('resize');
+        expect(heard).toHaveBeenCalledTimes(1);
+        expect(rig.canvas.width).toBe(2560);
+
+        // The label follows on the event; the bubble on its next position.
+        expect(label.style.resolution).toBe(3);
+        expect(label.scaleX * 4 * (2560 / 1920)).toBeCloseTo(3, 12);
+        bubble.setPosition(20, 20);
+        expect(bubble.metrics().resolution).toBe(3);
+        expect(bubble.metrics().screenScale).toBeCloseTo(1, 12);
+        expect(created[0].text.setResolution).toHaveBeenLastCalledWith(3);
+
+        // Nothing changed → nothing re-rendered.
+        heard.mockClear();
+        rig.scale.emit('resize');
+        expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('leaves a Canvas-renderer game on the game-size backing store', () => {
+        setDpr(2);
+        const rig = fakeGame({ name: 'canvas', game: [1920, 1080], css: [1280, 720], dpr: 2 });
+        rig.renderer.type = 1;
+        installDevicePixelCanvas(rig.game as unknown as Phaser.Game);
+        expect(rig.canvas.width).toBe(1920);
+        expect(renderScaleOf(rig.game)).toEqual({ x: 1, y: 1 });
     });
 });
