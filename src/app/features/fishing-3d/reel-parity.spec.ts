@@ -61,13 +61,13 @@ describe('reel parity: 2D pond vs Lakeside 3D (doc 44 §2.3, F3D-5)', () => {
         }
     });
 
-    it('prints the sharp and slow players beside it (diagnostic, not asserted)', () => {
-        for (const model of REACTION_MODELS.filter(m => m !== typical)) {
+    for (const model of REACTION_MODELS.filter(m => m.name !== 'typical')) {
+        it(`prints the ${model.name} player beside it (diagnostic, not asserted)`, () => {
             const rows = tableFor(model);
             console.info(`\n${formatParityTable(model, rows)}\n`);
             expect(rows).toHaveLength(TIERS.length);
-        }
-    });
+        });
+    }
 
     it('a rarer fish is never easier to land on the 3D reel (slow player)', () => {
         // The tiering is the point of the 3D reel: a rarer fish is never

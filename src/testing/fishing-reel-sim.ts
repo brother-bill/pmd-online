@@ -196,6 +196,8 @@ export function simulate3dCast(
                 m.setTier(tier);
                 schedule<Action3d>(queue, t + player.reaction(), { kind: 'press' });
             }
+            // Nothing to see while the bobber floats: no snapshot to build.
+            if (phase !== 'wrangle' && phase !== 'timing') continue;
             const snap = m.snapshot();
             if (phase === 'wrangle' && snap.swim !== seenSwim) {
                 seenSwim = snap.swim;
@@ -234,7 +236,13 @@ export interface ParityRow {
 
 /**
  * Land rates on both reels, per tier, for `casts` casts. Cast `i` uses the
- * same machine seed and the same player seed on both reels.
+ * same machine seed and the same player seed on both reels, so it is the
+ * same wait and the same strike on both (the wait is each machine's first
+ * draw).
+ *
+ * The 2D reel is played ONCE and its rate stands in every row: its machine
+ * takes no tier at all (doc 27 §4.3 — the reaction never depends on what
+ * bit), so playing it again per tier would only re-roll the same fight.
  */
 export function parityTable(
     model: ReactionModel,
@@ -242,16 +250,18 @@ export function parityTable(
     casts: number,
     settings: ReelSimSettings = DEFAULT_SETTINGS,
 ): ParityRow[] {
-    return tiers.map((tier, tierIndex) => {
-        let landed2d = 0;
+    const machineSeed = (i: number) => 0x5eed + i;
+    const playerSeed = (i: number) => 0x9a7e + i * 31;
+    let landed2d = 0;
+    for (let i = 0; i < casts; i++) {
+        if (simulate2dCast(machineSeed(i), new Player(model, playerSeed(i)), settings) === 'landed') landed2d++;
+    }
+    const rate2d = landed2d / casts;
+    return tiers.map(tier => {
         let landed3d = 0;
         for (let i = 0; i < casts; i++) {
-            const machineSeed = 0x5eed + tierIndex * 1_000_003 + i;
-            const playerSeed = 0x9a7e + tierIndex * 7_919 + i * 31;
-            if (simulate2dCast(machineSeed, new Player(model, playerSeed), settings) === 'landed') landed2d++;
-            if (simulate3dCast(machineSeed, tier, new Player(model, playerSeed), settings) === 'landed') landed3d++;
+            if (simulate3dCast(machineSeed(i), tier, new Player(model, playerSeed(i)), settings) === 'landed') landed3d++;
         }
-        const rate2d = landed2d / casts;
         const rate3d = landed3d / casts;
         return { tier, casts, rate2d, rate3d, gapPts: (rate3d - rate2d) * 100 };
     });

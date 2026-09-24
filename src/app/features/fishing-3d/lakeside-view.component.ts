@@ -321,7 +321,9 @@ interface ParkableLoop {
              status region is always in the DOM, so the line is announced when
              it arrives; the button sits outside it, so it is not read as part
              of the sentence. -->
-        <div class="settings-hint" [hidden]="!fishing.settingsHint()">
+        <!-- Never display:none: a live region that is hidden when its text
+             arrives is not heard by every reader. Empty, it takes no room. -->
+        <div class="settings-hint" [class.on]="fishing.settingsHint()">
             <p class="settings-hint-text" role="status">
                 {{ fishing.settingsHint() ? settingsHintText() : '' }}
             </p>
@@ -604,12 +606,19 @@ interface ParkableLoop {
             .lake-action[aria-disabled='true'] {
                 opacity: 0.6;
             }
-            .settings-hint:not([hidden]) {
+            .settings-hint.on {
                 display: flex;
                 align-items: center;
                 gap: 8px;
                 padding: 4px 8px;
                 border: 1px solid var(--pmd-gold, #ffd54a);
+            }
+            .settings-hint:not(.on) .settings-hint-text {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
             }
             .settings-hint-text {
                 flex: 1;
