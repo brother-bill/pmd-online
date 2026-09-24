@@ -78,6 +78,7 @@ import type { RestaurantLobbyDialogData } from '../../../shared/components/resta
 import { dailySpecial } from './daily-special';
 import { KitchenLink } from './kitchen-link';
 import { RestaurantSessionService } from '../../services/restaurant/restaurant-session.service';
+import { RestaurantLobbyService } from '../../services/restaurant/restaurant-lobby.service';
 import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
@@ -150,7 +151,9 @@ export interface RestaurantStateSnapshot {
     run: { day: number; status: string; till: number } | null;
     /** The radio's track index (§16.1) and the room's layout rows (§15.2) — what planning changes. */
     radioAt: number | null;
-    layout: readonly string[] | null;
+    layout: { rows: readonly string[]; vessels: Readonly<Record<string, 'pot' | 'pan'>> } | null;
+    /** The chef's table this client sits at (doc 45 §3.8): seats in order, who hosts it, a live card. */
+    lobby: { seats: string[]; ready: boolean[]; host: string; proposed: boolean } | null;
     blueprintId: string;
     palette: string;
     chefs: KitchenState['chefs'];
@@ -259,6 +262,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
     private readonly kitchenSession = inject(RestaurantSessionService);
+    private readonly lobby = inject(RestaurantLobbyService);
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -1515,7 +1519,15 @@ export class RestaurantScene extends DistrictScene {
             rttMs: stats?.rttMs ?? null,
             run: state?.run ? { day: state.run.day, status: state.run.status, till: state.run.till } : null,
             radioAt: state?.radio?.at ?? null,
-            layout: state?.layout?.rows ?? null,
+            layout: state?.layout ?? null,
+            lobby: this.lobby.atTable()
+                ? {
+                      seats: this.lobby.seats().map(seat => seat.id),
+                      ready: this.lobby.seats().map(seat => seat.ready),
+                      host: this.lobby.state()?.hostId ?? '',
+                      proposed: this.lobby.proposal() !== null,
+                  }
+                : null,
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
