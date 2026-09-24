@@ -18,12 +18,12 @@ import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-render
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed, padVector } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { gridOf, kitchenHash } from '../../../shared/lib/kitchen/kitchen-machine';
+import { gridOf, initKitchen, kitchenHash, stepKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenSetup, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import { chefCell } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { kitchenRunId } from '../../../shared/lib/kitchen/kitchen-protocol';
-import { parseKitchenIntent, parseRestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-parse';
+import { parseKitchenIntent, parseRestaurantCheckpoint, parseTickInput } from '../../../shared/lib/kitchen/kitchen-parse';
 import { checkpointOf } from '../../../shared/lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../../../shared/lib/kitchen/kitchen-run';
 import { cafeLevel, unlockedDishes } from '../../../shared/lib/economy/restaurant-records';
@@ -73,7 +73,10 @@ import type {
     RestaurantPauseChoice,
     RestaurantPauseData,
 } from '../../../shared/components/overlays/restaurant/pause/restaurant-pause.model';
-import type { RestaurantLobbyDialogData } from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
+import type {
+    RestaurantLobbyDialogData,
+    RestaurantLobbyResult,
+} from '../../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
 import { dailySpecial } from './daily-special';
 import { KitchenLoopback } from './kitchen-loopback';
 import type { KitchenDriver } from './kitchen-driver';
@@ -155,6 +158,8 @@ export interface RestaurantStateSnapshot {
     hash: number;
     desyncs: number;
     isHost: boolean;
+    /** The loopback (Solo, the tutorial) rather than a party's synced session. */
+    solo: boolean;
     blueprintId: string;
     palette: string;
     chefs: KitchenState['chefs'];
@@ -164,6 +169,8 @@ export interface RestaurantStateSnapshot {
     lost: number;
     /** Customers the machine is simulating right now (drawn by R5). */
     customers: number;
+    /** The run's day and status and the radio's dial (§13, §16.1) — null outside a run. */
+    run: { id: string; day: number; status: string; radioAt: number } | null;
 }
 
 const DEFAULT_BLUEPRINT = 'diner';
@@ -733,13 +740,12 @@ export class RestaurantScene extends DistrictScene {
                 },
             },
         );
-        const start = (await firstValueFrom(ref.closed)) as RestaurantStart | undefined;
+        const result = (await firstValueFrom(ref.closed)) as RestaurantLobbyResult | undefined;
         this.dialogBusy = false;
-        if (!start || !this.scene.isActive()) return;
-        // Solo leaves the table before it deals; a start read off the table's
-        // `started` is a party's, and the table host frames it.
-        const table = this.lobby.state();
-        await this.dealStart(start, table ? { hostId: table.hostId } : undefined);
+        if (!result || !this.scene.isActive()) return;
+        // A start read off the table's `started` is a party's, and the table
+        // host frames it; Solo's is this client's alone.
+        await this.dealStart(result.start, result.tableHost ? { hostId: result.tableHost } : undefined);
     }
 
     /**
@@ -1446,6 +1452,7 @@ export class RestaurantScene extends DistrictScene {
             hash: state ? kitchenHash(state) : 0,
             desyncs: kitchen?.desyncs ?? 0,
             isHost: kitchen?.isHost ?? true,
+            solo: kitchen?.solo ?? true,
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
@@ -1465,7 +1472,58 @@ export class RestaurantScene extends DistrictScene {
             served: state?.score.served ?? 0,
             lost: state?.score.lost ?? 0,
             customers: state?.customers.length ?? 0,
+            run: state?.run
+                ? { id: state.run.id, day: state.run.day, status: state.run.status, radioAt: state.radio?.at ?? 0 }
+                : null,
         });
+    }
+
+    /**
+     * `__pmdTestApi.restaurantHostInput()`: one HOST input (§16.6), parsed
+     * like a frame's, through the same sink the planning panel uses. False
+     * when it is malformed, nothing is running, or this client does not host.
+     */
+    debugRestaurantHostInput(raw: unknown): boolean {
+        const input = parseTickInput({ h: raw });
+        const kitchen = this.kitchen;
+        if (!input || !('h' in input) || !kitchen || !kitchen.isHost) return false;
+        kitchen.host(input.h);
+        return true;
+    }
+
+    /**
+     * `__pmdTestApi.restaurantPlantCheckpoint()`: put a WON day 1 on this
+     * save — the run golden's card (`kitchen-run.golden.spec.ts`), cooked by
+     * `KitchenBot` in the pure machine, saved at its planning — so a probe
+     * can reach a planning phase without having to win a day on a real
+     * link. The bot is fetched here, never in the café's own chunk.
+     */
+    async debugPlantCheckpoint(): Promise<string | null> {
+        const { KitchenBot } = await import('../../../shared/lib/kitchen/kitchen-bot');
+        const self = { peer: this.session.selfId, species: this.leaderDexId };
+        let state = initKitchen({
+            seed: 6,
+            blueprintId: 'diner',
+            menu: ['apple_slices', 'sitrus_sizzle'],
+            chefs: [self],
+            assists: { patience: 3, speed: 0, burn: 0 },
+            species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+            run: { dishes: unlockedDishes(this.records.record()), playlist: runPlaylist() },
+        });
+        const bot = new KitchenBot();
+        while (state.phase !== 'ended') state = stepKitchen(state, bot.plan(state));
+        state = stepKitchen(state, [{ h: { kind: 'next' } }]);
+        const checkpoint = checkpointOf(state, {
+            savedAt: Date.now(),
+            palette: {
+                tileset: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.tileset ?? '',
+                variant: atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.variant ?? '',
+            },
+            names: { [self.peer]: this.storyText('story.restaurant.hud.you') },
+        });
+        if (!checkpoint) return null;
+        await this.records.saveCheckpoint(checkpoint);
+        return checkpoint.runId;
     }
 
     /** `__pmdTestApi.restaurantIntent()`: untrusted input, parsed like a wire payload. */

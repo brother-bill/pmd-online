@@ -1,3 +1,4 @@
+import { EnvironmentInjector, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CONCENTRATION } from '../../../shared/lib/minigames/concentration';
 import { localDayKey } from '@singularity/pmd-contracts';
@@ -5,6 +6,7 @@ import { emptyYardRecords, recordYardResult } from '../../../shared/lib/minigame
 import type { YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { TableSnapshot } from '../../../shared/lib/multiplayer/seq-table';
+import { tableStateHash } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
@@ -280,5 +282,83 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
         await Promise.resolve();
         expect(table.state()?.phase).toBe('over');
         expect(table.state()?.outcome).not.toBeNull();
+    });
+});
+
+/**
+ * Two peers on one in-memory link. Delivery is synchronous and to every
+ * other peer; the table code itself decides who acts on what (only the host
+ * validates an intent, only the host's events and snapshots are adopted).
+ */
+class LinkedParty {
+    readonly others: LinkedParty[] = [];
+    onTableIntent?: (envelope: unknown, from: string) => void;
+    onTableEvent?: (event: unknown, from: string) => void;
+    onTableHello?: (payload: unknown, from: string) => void;
+    onTableBye?: (payload: unknown, from: string) => void;
+    onTableSnapshotRequest?: (tableId: string, from: string) => void;
+    onTableSnapshot?: (snapshot: TableSnapshot, from: string) => void;
+
+    constructor(readonly selfId: string) {}
+
+    peers = () => this.others.map(peer => ({ peerId: peer.selfId }));
+    announceTable = (tableId: string, gameId: string, hostId: string, seq: number) => {
+        for (const peer of this.others) peer.onTableHello?.({ tableId, gameId, hostId, seq }, this.selfId);
+    };
+    leaveTable = (tableId: string) => {
+        for (const peer of this.others) peer.onTableBye?.({ tableId }, this.selfId);
+    };
+    sendTableIntent = (envelope: unknown) => {
+        for (const peer of this.others) peer.onTableIntent?.(envelope, this.selfId);
+    };
+    broadcastTableEvents = (events: readonly unknown[]) => {
+        for (const event of events) for (const peer of this.others) peer.onTableEvent?.(event, this.selfId);
+    };
+    requestTableSnapshot = (tableId: string) => {
+        for (const peer of this.others) peer.onTableSnapshotRequest?.(tableId, this.selfId);
+    };
+    sendTableSnapshot = (snapshot: TableSnapshot, to: string) => {
+        this.others.find(peer => peer.selfId === to)?.onTableSnapshot?.(snapshot, this.selfId);
+    };
+}
+
+describe('TableSessionService — two peers open the same table (doc 26 §2, doc 45 §3.8)', () => {
+    // Either order: the first opener may be the one with the lower id (the
+    // newcomer yields) or the higher (the first opener yields to the newcomer).
+    it.each([
+        ['aaa', 'bbb'],
+        ['bbb', 'aaa'],
+    ])("opened by %s then %s: the one that yields adopts the other's table and sits down at it", (first, second) => {
+        const one = new LinkedParty(first);
+        const two = new LinkedParty(second);
+        one.others.push(two);
+        two.others.push(one);
+        const parent = TestBed.inject(EnvironmentInjector);
+        const tableFor = (party: LinkedParty) =>
+            Injector.create({
+                parent,
+                providers: [
+                    { provide: PartySessionService, useValue: party },
+                    { provide: SaveService, useValue: new FakeSave() },
+                    { provide: TableSessionService },
+                ],
+            }).get(TableSessionService);
+        const tableOne = tableFor(one);
+        const tableTwo = tableFor(two);
+
+        // The first walks up while the second is not at the table, so its
+        // hello goes nowhere. The second opens — and hosts — its own copy and
+        // says hello naming itself host. Whoever has the higher id yields: it
+        // elects the other, asks for its snapshot and sits down at it.
+        tableOne.open('gummi-drop');
+        tableTwo.open('gummi-drop');
+
+        for (const table of [tableOne, tableTwo]) {
+            expect(table.state()!.hostId).toBe('aaa');
+            expect([...table.state()!.seats.map(seat => seat.id)].sort()).toEqual(['aaa', 'bbb']);
+        }
+        expect(tableStateHash(tableTwo.state()!)).toBe(tableStateHash(tableOne.state()!));
+        tableOne.close();
+        tableTwo.close();
     });
 });

@@ -730,8 +730,10 @@ export class RestaurantPlanningComponent {
         const destroyRef = inject(DestroyRef);
 
         // The doors opened (or the run ended): planning is over for this panel.
+        // Closed from a microtask: closing destroys this view, which must not
+        // happen while change detection is running its own effects.
         effect(() => {
-            if (!this.planning.active()) this.dialogRef.close();
+            if (!this.planning.active()) queueMicrotask(() => this.dialogRef.close());
         });
 
         // While editing, B and Esc put a piece back instead of closing the

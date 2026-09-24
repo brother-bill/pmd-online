@@ -1711,6 +1711,32 @@ export class TestApiService {
             },
 
             /**
+             * One of the café's HOST inputs (doc 45 §16.6) — `{ kind: 'radio',
+             * at }`, `{ kind: 'layout', rows, vessels }`, `{ kind: 'open',
+             * roster }`, `{ kind: 'next' }` … — parsed like a frame's and sent
+             * down the planning panel's own sink. False when malformed, when
+             * nothing is running, or when this client does not host.
+             */
+            restaurantHostInput: (input: unknown) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantHostInput?: (raw: unknown) => boolean;
+                };
+                return scene?.debugRestaurantHostInput?.(input) ?? false;
+            },
+
+            /**
+             * Put a won day 1 on this save (the run golden's card, cooked by
+             * the bot offline) — so the chef's table's *Continue* tab offers a
+             * run at its planning. Resolves the run id, or null off the café.
+             */
+            restaurantPlantCheckpoint: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugPlantCheckpoint?: () => Promise<string | null>;
+                };
+                return (await scene?.debugPlantCheckpoint?.()) ?? null;
+            },
+
+            /**
              * Open a district station from the district itself, gates and
              * all (`openHubStation`'s sibling for a scene that owns handlers
              * rather than plain dialogs — the dojo's Gate, the Play Yard's
