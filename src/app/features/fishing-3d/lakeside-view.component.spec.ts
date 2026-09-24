@@ -10,6 +10,7 @@ import {
     FishingService,
     type FishingUiPhase,
 } from '../../core/services/fishing/fishing.service';
+import { DialogService } from '../../core/services/dialog/dialog.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
@@ -267,6 +268,55 @@ describe('LakesideViewComponent — input (doc 44 F3D-3)', () => {
         expect(el.querySelector('button.recentre')!.textContent).toContain('story.fishing.ui.lake.recentre');
         expect(canvas.getAttribute('aria-describedby')).toBe('lake-controls-hint');
         expect(el.querySelector('#lake-controls-hint')!.textContent).toMatch(/^story\.fishing\.ui\.lake\.controls\./);
+    });
+
+    it('Controls is a disclosure over the scene: expanded, focus in, Escape or the pad’s B shuts it and focus comes back', async () => {
+        const { fixture, el } = await mounted();
+        const dialogs = TestBed.inject(DialogService);
+        const claim = vi.spyOn(dialogs, 'claimInput');
+        const button = [...el.querySelectorAll<HTMLButtonElement>('.stage-tools button')].find(b =>
+            b.textContent?.includes('story.fishing.ui.lake.controls.button'),
+        )!;
+        const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
+        expect(button.getAttribute('aria-controls')).toBe('lake-controls-panel');
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(panel.hidden).toBe(true);
+        // Shut, the canvas still reads its description from it.
+        expect(panel.querySelector('#lake-controls-hint')).not.toBeNull();
+        expect(panel.getAttribute('role')).toBe('dialog');
+        expect(panel.getAttribute('aria-labelledby')).toBe('lake-controls-title');
+
+        button.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(panel.hidden).toBe(false);
+        expect(panel.contains(document.activeElement)).toBe(true);
+        expect(claim).toHaveBeenCalledWith(expect.objectContaining({ element: panel }));
+
+        // Escape from inside: the panel shuts, and the dialog never hears it.
+        const documentHeard = vi.fn();
+        document.addEventListener('keydown', documentHeard);
+        try {
+            const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            document.activeElement!.dispatchEvent(esc);
+            expect(esc.defaultPrevented).toBe(true);
+        } finally {
+            document.removeEventListener('keydown', documentHeard);
+        }
+        expect(documentHeard).not.toHaveBeenCalled();
+        fixture.detectChanges();
+        expect(panel.hidden).toBe(true);
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(button);
+
+        // The pad's B arrives as the claim's cancel.
+        button.click();
+        fixture.detectChanges();
+        claim.mock.calls.at(-1)![0].cancel();
+        fixture.detectChanges();
+        expect(panel.hidden).toBe(true);
+        expect(document.activeElement).toBe(button);
     });
 
     it('the reel pad appears for the wrangle only, and a press on its end is a full pull', async () => {

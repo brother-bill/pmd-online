@@ -3,6 +3,7 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
     computed,
     effect,
@@ -207,9 +208,41 @@ interface ParkableLoop {
                 role="img"
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
-            <button type="button" class="pmd-button recentre" (click)="camera.recentre()">
-                {{ t('story.fishing.ui.lake.recentre') }}
-            </button>
+            <div class="stage-tools">
+                <!-- The controls help, one press away rather than under the
+                     fold (owner, 2026-09-24): a disclosure over the scene. -->
+                <button
+                    #controlsButton
+                    type="button"
+                    class="pmd-button stage-button"
+                    aria-controls="lake-controls-panel"
+                    [attr.aria-expanded]="controlsOpen()"
+                    (click)="toggleControls()">
+                    {{ t('story.fishing.ui.lake.controls.button') }}
+                </button>
+                <button type="button" class="pmd-button stage-button recentre" (click)="camera.recentre()">
+                    {{ t('story.fishing.ui.lake.recentre') }}
+                </button>
+            </div>
+            <!-- Always in the DOM, hidden when shut: the canvas's
+                 aria-describedby still reads the controls line from it, and
+                 a reader hears the same sentence the panel shows. Escape
+                 (and the pad's B, through the input claim) shuts it and puts
+                 focus back on the Controls button. -->
+            <div
+                #controlsPanel
+                id="lake-controls-panel"
+                class="controls-panel"
+                role="dialog"
+                aria-labelledby="lake-controls-title"
+                aria-describedby="lake-controls-hint"
+                [hidden]="!controlsOpen()">
+                <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
+                <p id="lake-controls-hint" class="controls-text">{{ t(controlsKey()) }}</p>
+                <button #controlsClose type="button" class="pmd-button stage-button" (click)="closeControls()">
+                    {{ t('story.fishing.ui.lake.controls.close') }}
+                </button>
+            </div>
             <!-- The session log (§3.4): the service's lines, newest last.
                  Tracked by an id, not an index, so a full log dropping its
                  oldest line does not re-announce the ones still on show. -->
@@ -377,7 +410,6 @@ interface ParkableLoop {
             }
         </div>
         <p id="lake-quality-hint" class="time-hint">{{ qualityHint() }}</p>
-        <p id="lake-controls-hint" class="time-hint">{{ t(controlsKey()) }}</p>
     `,
     styles: [
         `
@@ -425,14 +457,54 @@ interface ParkableLoop {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
             }
-            .recentre {
+            .stage-tools {
                 position: absolute;
                 top: 6px;
                 right: 6px;
+                display: flex;
+                gap: 6px;
+            }
+            /* Every button on the scene: sized to its words, never under a
+               44 x 44 CSS px target for touch (2.5.8 asks 24). The pane is
+               zoomed by the magnification, so the floor is divided by it —
+               a plain 44px would be 132 real px at 1080p. */
+            .stage-button,
+            .lake-action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 padding: 4px 10px;
-                min-height: 24px;
+                min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
+                min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
+            }
+            .controls-panel {
+                position: absolute;
+                top: calc(14px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
+                right: 6px;
+                z-index: 2;
+                max-width: min(300px, calc(100% - 12px));
+                max-height: calc(100% - 22px - max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+                padding: 8px 10px;
+                background: rgba(8, 14, 28, 0.92);
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+            }
+            .controls-panel[hidden] {
+                display: none;
+            }
+            .controls-title {
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .controls-text {
+                margin: 0;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.35;
             }
             .reel-pad {
                 position: absolute;
@@ -501,7 +573,7 @@ interface ParkableLoop {
             }
             .wrangle {
                 position: absolute;
-                top: 40px;
+                top: calc(14px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
                 right: 6px;
                 width: 150px;
                 padding: 6px;
@@ -645,11 +717,6 @@ interface ParkableLoop {
                 position: absolute;
                 right: 8px;
                 bottom: 8px;
-                min-width: 96px;
-                min-height: 32px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                padding: 6px 14px;
             }
             .lake-action[aria-disabled='true'] {
                 opacity: 0.6;
@@ -728,6 +795,10 @@ export class LakesideViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
+    private readonly controlsButton = viewChild.required<ElementRef<HTMLButtonElement>>('controlsButton');
+    private readonly controlsPanel = viewChild.required<ElementRef<HTMLElement>>('controlsPanel');
+    private readonly controlsClose = viewChild.required<ElementRef<HTMLButtonElement>>('controlsClose');
+    private readonly injector = inject(Injector);
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
     protected readonly pullKeys = LAKE_PULL_KEYS;
@@ -796,6 +867,10 @@ export class LakesideViewComponent {
     /** The reel pad's knob, 0..100% across, centred at rest. */
     protected readonly reelKnob = signal(50);
     protected readonly controlsKey = computed(() => CONTROLS_KEYS[this.inputDevice.device()]);
+    /** The controls help panel over the scene (owner, 2026-09-24). */
+    protected readonly controlsOpen = signal(false);
+    /** While the panel is open the pad's B shuts it, not the pond. */
+    private releaseControlsClaim: (() => void) | null = null;
 
     /** Re-read every `clockCheckMs`, so dusk arrives while the tab is open. */
     private readonly now = signal(new Date());
@@ -894,6 +969,8 @@ export class LakesideViewComponent {
             clearInterval(clock);
             unbindInput();
             uninstallProbe();
+            this.releaseControlsClaim?.();
+            this.releaseControlsClaim = null;
             observer?.disconnect();
             this.scene?.dispose();
             this.scene = null;
@@ -942,6 +1019,37 @@ export class LakesideViewComponent {
                 // Starting, or the wrangle: the button says so and does nothing.
                 return;
         }
+    }
+
+    // ─── the controls help ───
+
+    protected toggleControls(): void {
+        if (this.controlsOpen()) this.closeControls();
+        else this.openControls();
+    }
+
+    /**
+     * Show the help and move into it: focus on its Close button, where a
+     * reader hears the panel's name and the controls sentence (its label and
+     * description), and the pad's walk and A are scoped to it by the claim.
+     */
+    private openControls(): void {
+        this.controlsOpen.set(true);
+        this.releaseControlsClaim?.();
+        this.releaseControlsClaim = this.dialogs.claimInput({
+            element: this.controlsPanel().nativeElement,
+            cancel: () => this.closeControls(),
+        });
+        afterNextRender(() => this.controlsClose().nativeElement.focus(), { injector: this.injector });
+    }
+
+    /** Shut it — Close, Escape, the pad's B, or Controls again — and return focus to Controls. */
+    protected closeControls(): void {
+        if (!this.controlsOpen()) return;
+        this.controlsOpen.set(false);
+        this.releaseControlsClaim?.();
+        this.releaseControlsClaim = null;
+        this.controlsButton().nativeElement.focus();
     }
 
     /** The hint names the settings by the labels the Fish tab shows them with. */
@@ -1182,7 +1290,17 @@ export class LakesideViewComponent {
             camera.wheel(event.deltaY * scale);
         };
         const action = this.actionButton().nativeElement;
+        const host = this.host.nativeElement;
         const keydown = (event: KeyboardEvent): void => {
+            // Escape shuts the controls help first, from anywhere in the
+            // view — stopped here, on the window's capture phase, so the
+            // dialog's own Escape (the CDK's, on the document) never sees it.
+            if (event.key === 'Escape' && this.controlsOpen() && host.contains(event.target as Node)) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.closeControls();
+                return;
+            }
             // The scene's keys work from the action button too: after a
             // cast the focus is there, and the wrangle's arrows must pull
             // the rod rather than walk the dialog's focus away from it.
