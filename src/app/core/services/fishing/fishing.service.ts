@@ -20,6 +20,7 @@ import {
     type FishingPhase,
     type FishingSnapshot,
 } from '../../../shared/lib/fishing/fishing-machine';
+import { resolveTimingWindowScale } from '../../../shared/lib/fishing/fishing-machine-3d';
 import {
     DRAWS_PER_ROLL,
     type FishingCatch,
@@ -169,6 +170,7 @@ export class FishingService {
     private readonly _rod = signal<FishingRodId | null>(null);
     private readonly _patient = signal(false);
     private readonly _simpleReel = signal(false);
+    private readonly _timingWindowScale = signal<number>(BALANCE.fish3dTimingWindowScales[0]);
     private readonly _lastCatch = signal<FishingCatchView | null>(null);
 
     /** The minigame is on screen (hub scene locks player input on this). */
@@ -180,6 +182,8 @@ export class FishingService {
     readonly rod = this._rod.asReadonly();
     readonly patientFishing = this._patient.asReadonly();
     readonly simpleReel = this._simpleReel.asReadonly();
+    /** Lakeside 3D timing-bar zone scale, ×1 / ×1.5 / ×2 (doc 44 §2.4). */
+    readonly timingWindowScale = this._timingWindowScale.asReadonly();
     /** What the last landing put on the hook — the overlay's catch card. */
     readonly lastCatch = this._lastCatch.asReadonly();
 
@@ -189,7 +193,10 @@ export class FishingService {
 
     // ─── Settings (profile.settings — synced, no schema change needed) ───
 
-    /** Load both toggles; Patient fishing defaults ON for coarse pointers. */
+    /**
+     * Load the reel settings. Patient fishing defaults ON, and the 3D timing
+     * window to ×1.5, for coarse pointers (doc 27 §4.2, doc 44 §2.4).
+     */
     async loadSettings(): Promise<void> {
         const profile = await this.save.getProfile();
         const settings = profile.settings ?? {};
@@ -203,6 +210,9 @@ export class FishingService {
                 : coarse,
         );
         this._simpleReel.set(settings['simpleReel'] === true);
+        this._timingWindowScale.set(
+            resolveTimingWindowScale(settings['fish3dTimingWindowScale'], coarse),
+        );
     }
 
     async setPatientFishing(on: boolean): Promise<void> {
@@ -215,7 +225,15 @@ export class FishingService {
         await this.persistSetting('simpleReel', on);
     }
 
-    private async persistSetting(key: string, value: boolean): Promise<void> {
+    /** One of BALANCE.fish3dTimingWindowScales; anything else is ignored. */
+    async setTimingWindowScale(scale: number): Promise<void> {
+        const scales: readonly number[] = BALANCE.fish3dTimingWindowScales;
+        if (!scales.includes(scale)) return;
+        this._timingWindowScale.set(scale);
+        await this.persistSetting('fish3dTimingWindowScale', scale);
+    }
+
+    private async persistSetting(key: string, value: boolean | number): Promise<void> {
         // Read inside the lock: the settings map is shared with chat's mutes
         // and unlock list, and a spread of a stale map drops their keys.
         await this.save.mutateProfile(current => ({
