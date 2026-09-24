@@ -156,12 +156,34 @@ export interface MinigameDef<S, M> {
  * compare equal.
  */
 export function moveKey(move: unknown): string {
-    if (move === null || typeof move !== 'object') return JSON.stringify(move) ?? 'null';
-    if (Array.isArray(move)) return `[${move.map(moveKey).join(',')}]`;
-    const entries = Object.entries(move as Record<string, unknown>)
-        .filter(([, value]) => value !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([key, value]) => `${key}:${moveKey(value)}`).join(',')}}`;
+    // Hot: the café hashes its whole state through this every 20 ticks on
+    // every client, so it builds one string without the entries/filter/map
+    // arrays. The text is unchanged — `JSON.stringify` for every scalar (a
+    // non-finite number is `null`), a hole is empty, `undefined` fields are
+    // skipped, keys in code-unit order.
+    if (move === null || typeof move !== 'object') {
+        if (typeof move === 'number') return Number.isFinite(move) ? String(move) : 'null';
+        return JSON.stringify(move) ?? 'null';
+    }
+    if (Array.isArray(move)) {
+        let text = '[';
+        for (let i = 0; i < move.length; i++) {
+            if (i > 0) text += ',';
+            if (i in move) text += moveKey(move[i]);
+        }
+        return text + ']';
+    }
+    const record = move as Record<string, unknown>;
+    let text = '{';
+    let first = true;
+    for (const key of Object.keys(record).sort()) {
+        const value = record[key];
+        if (value === undefined) continue;
+        if (!first) text += ',';
+        first = false;
+        text += key + ':' + moveKey(value);
+    }
+    return text + '}';
 }
 
 /**

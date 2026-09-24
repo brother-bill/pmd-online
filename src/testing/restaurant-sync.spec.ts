@@ -40,10 +40,12 @@ function replay(start: KitchenSetup, frames: readonly CkFramePayload[]): number 
     return kitchenHash(s);
 }
 
+// Polled every rig step, so it reads `current()` and `pending` — not
+// `stats()`, which hashes the whole state and was most of this file's time.
 const ended = (rig: SyncRig, ids: readonly string[]) => () =>
     ids.every(id => {
-        const stats = rig.session(id).stats();
-        return stats.phase === 'ended' && stats.pending === 0;
+        const session = rig.session(id);
+        return session.current()?.phase === 'ended' && session.pending === 0;
     });
 
 const hashes = (rig: SyncRig, ids: readonly string[]) => ids.map(id => rig.session(id).stats().hash);

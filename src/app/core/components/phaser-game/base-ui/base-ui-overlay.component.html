@@ -25,12 +25,16 @@
          fishing does, and for the same reason: a run survives nothing, but
          the Escape handler has to be mounted the whole time it is up. -->
     <app-rhythm-overlay></app-rhythm-overlay>
-    <!-- Spinda's Café's HUD (doc 45 §4.5). Owns its visibility like the two
-         above: it renders nothing until the café scene publishes a service. -->
-    <app-restaurant-hud></app-restaurant-hud>
-    <!-- The café's planning dock (doc 45 §13.3): renders nothing until a run
-         is between days; it opens the docked planning panel itself. -->
-    <app-restaurant-planning-dock></app-restaurant-planning-dock>
+    <!-- Spinda's Café (doc 45). Deferred: neither half is fetched until the
+         café scene first starts, and once loaded both stay mounted and own
+         their visibility like the two above. The HUD (§4.5) renders nothing
+         until the scene publishes a service; the planning dock (§13.3)
+         nothing until a run is between days, and it opens the docked
+         planning panel itself. -->
+    @defer (when inCafe()) {
+        <app-restaurant-hud></app-restaurant-hud>
+        <app-restaurant-planning-dock></app-restaurant-planning-dock>
+    }
     <!-- The dungeon gate's world map (doc 41 §3.1). Design space, not a CDK
          pane, so the fitted stage lands at the same real pixels at every
          text-size preference; mounted once and owning its visibility, like
