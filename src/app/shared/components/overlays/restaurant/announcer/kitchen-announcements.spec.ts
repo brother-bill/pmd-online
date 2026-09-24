@@ -7,6 +7,7 @@ import { getBlueprint } from '../../../../config/restaurant/blueprints';
 import { layoutOf } from '../../../../lib/kitchen/kitchen-layout';
 import { runIdOf } from '../../../../lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../../../../lib/kitchen/kitchen-run';
+import { KitchenBot } from '../../../../lib/kitchen/kitchen-bot';
 import { resolveCustomerLine } from '../../../../../core/scenes/restaurant/customers/customer-cues';
 import { AnnouncerQueue } from './announcer-queue';
 import { kitchenAnnouncements } from './kitchen-announcements';
@@ -92,27 +93,40 @@ function openOn(day: number, keep = false): KitchenState {
     return s;
 }
 
-/** Step `ticks` ticks, collecting every line the announcer would queue. */
-function listen(start: KitchenState, ticks: number): { lines: AnnouncerLine[]; state: KitchenState } {
+/** Step `ticks` ticks (with the scripted crew cooking, if given), collecting every line the announcer would queue. */
+function listen(
+    start: KitchenState,
+    ticks: number,
+    bot?: KitchenBot,
+): { lines: AnnouncerLine[]; state: KitchenState; placed: Set<number>; served: Set<number> } {
     const lines: AnnouncerLine[] = [...kitchenAnnouncements(undefined, start)];
+    // Orders leave the state with their group, so the run's orders are tallied as they appear.
+    const placed = new Set<number>();
+    const served = new Set<number>();
     let s = start;
     for (let i = 0; i < ticks && s.phase !== 'ended'; i++) {
-        const next = stepKitchen(s, []);
+        const next = stepKitchen(s, bot ? bot.plan(s) : []);
         lines.push(...kitchenAnnouncements(s, next));
+        for (const order of next.orders) {
+            placed.add(order.id);
+            if (order.served) served.add(order.id);
+        }
         s = next;
     }
-    return { lines, state: s };
+    return { lines, state: s, placed, served };
 }
 
 const keys = (lines: AnnouncerLine[]) => lines.map(line => line.key.replace('story.restaurant.', ''));
 
 describe('kitchenAnnouncements', () => {
     it('hears every order placed in a whole service, and the clock', () => {
-        const { lines, state } = listen(initKitchen(setup()), 10_000);
+        const { lines, state, placed, served } = listen(initKitchen(setup()), 10_000, new KitchenBot());
         expect(state.phase).toBe('ended');
-        expect(state.orders.length).toBeGreaterThan(0);
-        const orders = lines.filter(line => line.key === 'story.restaurant.customer.line.order');
-        expect(orders).toHaveLength(state.orders.length);
+        expect(placed.size).toBeGreaterThan(0);
+        expect(served.size).toBeGreaterThan(0);
+        const count = (key: string) => lines.filter(line => line.key === `story.restaurant.customer.line.${key}`).length;
+        expect(count('order')).toBe(placed.size);
+        expect(count('served')).toBe(served.size);
         expect(keys(lines)).toContain('a11y.open');
         expect(keys(lines)).toContain('hud.oneMinute');
         expect(keys(lines)).toContain('hud.lastOrders');

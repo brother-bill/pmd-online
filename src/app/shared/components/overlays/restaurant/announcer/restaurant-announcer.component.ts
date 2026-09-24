@@ -8,6 +8,9 @@ import { AnnouncerQueue } from './announcer-queue';
 import { PATIENCE_LINE_KEYS, kitchenAnnouncements } from './kitchen-announcements';
 import type { AnnouncerLine } from './kitchen-announcements';
 
+/** Appended to every other line (see `say`). */
+const NBSP = String.fromCharCode(0xa0);
+
 /** How often the queue is offered a turn. The queue itself holds the one-a-second pace. */
 const DRAIN_MS = 200;
 
@@ -139,7 +142,7 @@ export class RestaurantAnnouncerComponent {
         const text = resolveCustomerLine(spoken.line, (key, params) => this.t(key, params));
         // A trailing no-break space on every other line: the same sentence
         // twice in a row still changes the region's text, so it is spoken twice.
-        return spoken.n % 2 ? text : `${text} `;
+        return spoken.n % 2 ? text : `${text}${NBSP}`;
     }
 
     protected t(key: string, params?: Record<string, string>): string {

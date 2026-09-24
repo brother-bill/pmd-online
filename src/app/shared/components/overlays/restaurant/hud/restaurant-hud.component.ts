@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
 import { hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
-/** A face per patience stage, beside its word — colour is never the only signal (§6.3). */
-const FACES = [':)', ':|', '>:('] as const;
 
 /**
  * Spinda's Café's HUD (doc 45 §4.5) — DOM over the kitchen, in DESIGN space
@@ -48,7 +47,7 @@ const FACES = [':)', ':|', '>:('] as const;
                                         table: ticket.table,
                                         dish: t(ticket.dish),
                                         seconds: ticket.seconds,
-                                        mood: t({ key: 'story.restaurant.hud.patience.' + ticket.stage }),
+                                        mood: t({ key: patience[ticket.stage].word }),
                                     },
                                 })
                             "
@@ -70,8 +69,8 @@ const FACES = [':)', ':|', '>:('] as const;
                             <div class="patience" aria-hidden="true">
                                 <span class="bar"><span class="fill" [style.width.%]="ticket.patience"></span></span>
                                 <span class="secs">{{ ticket.seconds }}s</span>
-                                <span class="face">{{ faces[ticket.stage] }}</span>
-                                <span class="mood">{{ t({ key: 'story.restaurant.hud.patience.' + ticket.stage }) }}</span>
+                                <span class="face">{{ patience[ticket.stage].face }}</span>
+                                <span class="mood">{{ t({ key: patience[ticket.stage].word }) }}</span>
                             </div>
                         </li>
                     } @empty {
@@ -383,7 +382,8 @@ export class RestaurantHudComponent {
     private readonly store = inject(RestaurantHudStore);
     private readonly trans = inject(TranslationService);
 
-    protected readonly faces = FACES;
+    /** A face and a word per patience stage — colour is never the only signal (§6.3, the audit's table). */
+    protected readonly patience = PATIENCE_SIGNALS;
     protected readonly feed = this.store.feed;
 
     protected readonly clock = computed(() => {
