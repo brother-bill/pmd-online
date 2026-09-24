@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
@@ -31,6 +32,7 @@ import type { HudText } from './restaurant-hud.model';
     standalone: true,
     imports: [RestaurantAnnouncerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RestaurantDayBadgeComponent],
     template: `
         @if (feed(); as f) {
             <section class="hud" [attr.aria-label]="t({ key: 'story.restaurant.hud.label' })">
@@ -107,7 +109,7 @@ import type { HudText } from './restaurant-hud.model';
                     @if (f.tutorial) {
                         <div class="banner tutorial">{{ t({ key: 'story.restaurant.tutorial.hud' }) }}</div>
                     }
-                    <!-- R15's day badge mounts here, by the clock (doc 45 §16.5). -->
+                    <app-restaurant-day-badge></app-restaurant-day-badge>
                 </div>
 
                 <dl class="score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">

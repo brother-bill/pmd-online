@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { localDayKey } from '@singularity/pmd-contracts';
+import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { StoryStateService } from '../story/story-state.service';
@@ -18,6 +18,51 @@ import {
     type PmdRestaurantRecord,
     type RestaurantPayout,
 } from '../../../shared/lib/economy/restaurant-records';
+import {
+    claimQuest,
+    questDayFacts,
+    questGrantId,
+    recordQuestDay,
+    type QuestClaimRefusal,
+    type ResolvedQuestReward,
+} from '../../../shared/lib/economy/restaurant-quests';
+import {
+    addCafeCosmetic,
+    awardMilestones,
+    getCafeCosmetic,
+    milestoneFactsOf,
+    milestoneGrantId,
+    wearCafeCosmetic,
+    type CafeCosmeticRefusal,
+} from '../../../shared/lib/economy/restaurant-rewards';
+import type { MilestoneDef } from '../../../shared/config/restaurant-quests.config';
+
+/** What this session saw of a run, for its summary (§16.5) — the ledger does not keep these. */
+export interface RestaurantRunNotes {
+    /** Best combo over the days settled here, tenths. */
+    bestCombo: number;
+    /** Milestones earned on this run's days. */
+    milestones: string[];
+    /** Quests the run's days completed. */
+    questsDone: string[];
+}
+
+/** What a retired run paid (§13.1) — the summary's pay line. */
+export interface RestaurantRetirePayout {
+    pay: number;
+    banked: number;
+    mult: number;
+    newBestRun: boolean;
+    milestones: string[];
+}
+
+export type QuestClaimResult =
+    | { ok: true; reward: ResolvedQuestReward; paid: number }
+    | { ok: false; reason: QuestClaimRefusal | 'failed' };
+
+export type CafeCosmeticResult =
+    | { ok: true }
+    | { ok: false; reason: CafeCosmeticRefusal | 'poor' | 'failed' };
 
 /**
  * Spinda's Café's face onto `pmdTownRecords.restaurant` (doc 45 §7.3) — the
@@ -46,6 +91,17 @@ export class RestaurantRecordsService {
     private readonly _record = signal<PmdRestaurantRecord>(restaurantRecordOf(undefined));
     /** The last record read or written — for dialogs that want it synchronously. */
     readonly record = this._record.asReadonly();
+
+    /**
+     * Per run id, what the days settled in THIS session saw. In memory on
+     * purpose: a resumed run's summary covers the days played since, and
+     * nothing here is a number anybody is paid by.
+     */
+    private readonly runNotes = new Map<string, RestaurantRunNotes>();
+
+    runNotesFor(runId: string): RestaurantRunNotes {
+        return this.runNotes.get(runId) ?? { bestCombo: 0, milestones: [], questsDone: [] };
+    }
 
     async load(now = new Date()): Promise<PmdRestaurantRecord> {
         const records = await this.save.getTownRecords();
@@ -111,6 +167,18 @@ export class RestaurantRecordsService {
                     bank = null;
                 }
             }
+            // Quests and milestones (§16.4) ride the same mutation as the
+            // pay-once key, so a reload's second settle moves neither.
+            let questsDone: string[] = [];
+            let earned: MilestoneDef[] = [];
+            if (day.fresh) {
+                const quests = recordQuestDay(record, questDayFacts(state), utcDayKey(now));
+                record = quests.record;
+                questsDone = quests.completed;
+                const milestones = awardMilestones(record, milestoneFactsOf(state));
+                record = milestones.record;
+                earned = milestones.earned;
+            }
             const paid = (run ? (runPaid?.pay ?? 0) : day.share) + stale;
             const result: RestaurantPayout = {
                 share: day.share,
@@ -124,10 +192,21 @@ export class RestaurantRecordsService {
                 levelBefore: day.levelBefore,
                 levelAfter: day.levelAfter,
                 newBest: day.newBest,
+                questsDone,
+                milestones: earned.map(m => m.id),
             };
-            return { patch: { restaurant: record }, result: { payout: result, record } };
+            return { patch: { restaurant: record }, result: { payout: result, record, earned } };
         });
         this._record.set(payout.record);
+        if (run) {
+            const notes = this.runNotesFor(run.id);
+            this.runNotes.set(run.id, {
+                bestCombo: Math.max(notes.bestCombo, state.score.bestCombo),
+                milestones: [...notes.milestones, ...(payout.payout.milestones ?? [])],
+                questsDone: [...notes.questsDone, ...(payout.payout.questsDone ?? [])],
+            });
+        }
+        this.grantMilestoneFurniture(payout.earned);
         if (payout.payout.paid > 0) await this.save.earnMoney(payout.payout.paid);
         if (payout.payout.starItem) {
             // Not interactive: the results dialog is about to open, and an
@@ -147,10 +226,11 @@ export class RestaurantRecordsService {
      * (`status: 'retired'`): its bank pays at the multiplier for the days
      * served (§13.1). Idempotent: a paid run has no bank left to pay.
      */
-    async settleRetired(state: KitchenState, now = new Date()): Promise<number> {
+    async settleRetired(state: KitchenState, now = new Date()): Promise<RestaurantRetirePayout> {
         const run = state.run;
-        if (!run || run.status !== 'retired') return 0;
-        const { pay, record } = await this.save.mutateTownRecords(current => {
+        const none: RestaurantRetirePayout = { pay: 0, banked: 0, mult: 1, newBestRun: false, milestones: [] };
+        if (!run || run.status !== 'retired') return none;
+        const { pay, record, result, earned } = await this.save.mutateTownRecords(current => {
             const end = payRun(
                 restaurantRecordOf(current.restaurant),
                 {
@@ -161,11 +241,130 @@ export class RestaurantRecordsService {
                 },
                 now,
             );
-            return { patch: { restaurant: end.record }, result: { pay: end.pay, record: end.record } };
+            // Only a run that still had a bank is settled here: a second call
+            // finds none, and must not award again.
+            const had = end.banked > 0 || end.pay > 0;
+            const milestones = had
+                ? awardMilestones(end.record, milestoneFactsOf(state))
+                : { record: end.record, earned: [] as MilestoneDef[] };
+            const retired: RestaurantRetirePayout = {
+                pay: end.pay,
+                banked: end.banked,
+                mult: end.mult,
+                newBestRun: end.newBestRun,
+                milestones: milestones.earned.map(m => m.id),
+            };
+            return {
+                patch: { restaurant: milestones.record },
+                result: { pay: end.pay, record: milestones.record, result: retired, earned: milestones.earned },
+            };
         });
         this._record.set(record);
         if (pay > 0) await this.save.earnMoney(pay);
-        return pay;
+        this.grantMilestoneFurniture(earned);
+        return result;
+    }
+
+    /** A milestone's furniture, each piece under its own pay-once grant id. */
+    private grantMilestoneFurniture(earned: readonly MilestoneDef[]): void {
+        for (const milestone of earned) {
+            for (const piece of milestone.furniture) {
+                // Not interactive, for the day's reason: a dialog is opening,
+                // and an item with nowhere to go is re-offered at the next drain.
+                void this.grants.grant({
+                    id: milestoneGrantId(milestone.id, piece.itemId),
+                    itemId: piece.itemId,
+                    qty: piece.qty,
+                    source: 'restaurant',
+                });
+            }
+        }
+    }
+
+    // ─── Spinda's board (§16.4) ───
+
+    /**
+     * Claim one of today's quests (UTC day key). The claim and a record or
+     * the budget's share are written first; then the Poké is credited and an
+     * item granted under `restaurant:quest:<dayKey>:<questId>` — its own
+     * pay-once key, so a claim is one delivery however often it is pressed.
+     */
+    async claimQuest(questId: string, now = new Date()): Promise<QuestClaimResult> {
+        const dayKey = utcDayKey(now);
+        let outcome: QuestClaimResult;
+        try {
+            outcome = await this.save.mutateTownRecords(current => {
+                const claim = claimQuest(restaurantRecordOf(current.restaurant), questId, dayKey, localDayKey(now));
+                if (typeof claim === 'string') {
+                    return { patch: {}, result: { ok: false, reason: claim } as QuestClaimResult };
+                }
+                this._record.set(claim.record);
+                return {
+                    patch: { restaurant: claim.record },
+                    result: { ok: true, reward: claim.reward, paid: claim.paid } as QuestClaimResult,
+                };
+            });
+        } catch (error) {
+            console.error('[restaurant] claiming a quest failed', error);
+            return { ok: false, reason: 'failed' };
+        }
+        if (!outcome.ok) return outcome;
+        if (outcome.paid > 0) await this.save.earnMoney(outcome.paid);
+        if (outcome.reward.kind === 'item') {
+            await this.grants.grant({
+                id: questGrantId(dayKey, questId),
+                itemId: outcome.reward.itemId,
+                qty: outcome.reward.qty,
+                source: 'restaurant',
+                interactive: true,
+            });
+        }
+        return outcome;
+    }
+
+    /**
+     * Buy a café cosmetic with Poké and wear it. The Poké goes first
+     * (`spendMoney` is the affordability check); if the owned set then
+     * refuses (bought in another tab meanwhile) the Poké is handed back.
+     */
+    async buyCosmetic(id: string): Promise<CafeCosmeticResult> {
+        const def = getCafeCosmetic(id);
+        if (!def) return { ok: false, reason: 'unknown' };
+        const before = addCafeCosmetic(this._record(), id);
+        if (typeof before === 'string') return { ok: false, reason: before };
+        if (!(await this.save.spendMoney(def.price))) return { ok: false, reason: 'poor' };
+        try {
+            const result = await this.save.mutateTownRecords(current => {
+                const next = addCafeCosmetic(restaurantRecordOf(current.restaurant), id);
+                if (typeof next === 'string') return { patch: {}, result: next };
+                this._record.set(next);
+                return { patch: { restaurant: next }, result: 'ok' as const };
+            });
+            if (result === 'ok') return { ok: true };
+            await this.save.earnMoney(def.price);
+            return { ok: false, reason: result };
+        } catch (error) {
+            console.error('[restaurant] buying a cosmetic failed', error);
+            await this.save.earnMoney(def.price);
+            return { ok: false, reason: 'failed' };
+        }
+    }
+
+    /** Wear an owned café cosmetic in its slot. */
+    async wearCosmetic(id: string): Promise<CafeCosmeticResult> {
+        try {
+            return await this.save.mutateTownRecords(current => {
+                const next = wearCafeCosmetic(restaurantRecordOf(current.restaurant), id);
+                if (typeof next === 'string') {
+                    return { patch: {}, result: { ok: false, reason: next } as CafeCosmeticResult };
+                }
+                this._record.set(next);
+                return { patch: { restaurant: next }, result: { ok: true } as CafeCosmeticResult };
+            });
+        } catch (error) {
+            console.error('[restaurant] wearing a cosmetic failed', error);
+            return { ok: false, reason: 'failed' };
+        }
     }
 
     /** Keep a run's checkpoint on this player's save (§13.4) — planning's start, and the doors opening. */
