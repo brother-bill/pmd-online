@@ -14,10 +14,11 @@ import { test, expect } from '../helpers/fixtures';
  *
  * 1. the pond (warped to — the walk is `landing-round-trip`'s subject) offers
  *    the tab, and the tab mounts a canvas named for the scene;
- * 2. the canvas has PIXELS — read from Playwright's own screenshot of the
+ * 2. the lake is DRAWING — the bench hook counts frames, which a lake whose
+ *    context failed never does (it shows the interrupted card instead) — and
+ *    the canvas has PIXELS, read from Playwright's own screenshot of the
  *    element, i.e. what the compositor shows, not a `readPixels` the page
- *    could fake. A context that failed, a black clear or a single flat fill
- *    all fail the colour count;
+ *    could fake. A black clear or a single flat fill fails the colour count;
  * 3. Cast lands in the pond log (`role="log"`, polite) and the canvas's name
  *    moves to the phase line (§3.4).
  *
