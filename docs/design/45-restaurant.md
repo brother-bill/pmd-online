@@ -2376,6 +2376,31 @@ regulars. i18n: `story.wardrobe.<id>` ×9. Done when every customer on a
 two-client run wears the same looks on both screens, the critic always wears
 the beret, and a day-10 completion puts the golden toque in the wardrobe.
 
+### R18 — Name your café (owner ask, 2026-09-24; shipped)
+
+A café is renamed from a **Sign** field: the planning panel's Tomorrow tab
+(host edits, guests read) and, before day 1, the lobby's Blueprint tab
+(solo, or the table's host). The rule is `shared/lib/kitchen/cafe-sign.ts`:
+1–`signMaxChars` (24) characters once trimmed, no control or bidi
+characters, nothing Team Talk's filter would hide; **empty is Spinda's own
+name**, which is a translated string and so is never stored or synced.
+
+- **Where it lives.** `PmdRestaurantRecord.cafeName` (the save's own café;
+  the town-records schema holds `restaurant` as a plain object, so no bump)
+  and `RunState.sign` (the run's). A run is dealt the HOST's name
+  (`KitchenRunSetup.sign`, like the playlist) — a continued run takes whoever
+  deals it on, so the sign is not the checkpoint's. An unnamed run adds no
+  key and hashes exactly as before.
+- **How it changes.** A `sign { name }` host input, validated in the reducer
+  like every planning input, so every chef's sign changes on the same frame
+  and a refused name is a no-op everywhere. The host's save keeps the new
+  name.
+- **Where it shows.** One signal, `RestaurantRecordsService.cafeName` — the
+  run's sign while a run is on screen, else the save's: the title card's
+  logotype, the day card, the HUD, the results, the run summary, the records
+  board, and the Guild Grounds facade (squeezed to the board, never past it).
+  The announcer says "The sign now reads …" to every chef.
+
 ### Amended briefs (not started, so amended in place)
 
 - **Amends R3 (lobby).** Adds the **Solo** button (§12: one seat, no
