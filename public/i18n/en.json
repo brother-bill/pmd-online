@@ -1069,17 +1069,36 @@
         },
         "wardrobe": {
             "title": "Wardrobe",
-            "hint": "Choose one hat and one necklace for this Pokémon. Save to wear them.",
+            "hint": "Choose one hat, one face piece and one necklace for this Pokémon. Save to wear them.",
             "hat": "Hat",
+            "face": "Face",
             "neck": "Necklace",
             "none_hat": "No hat",
+            "none_face": "Nothing on the face",
             "none_neck": "No necklace",
             "save": "Save appearance",
             "cancel": "Cancel",
             "error": "Could not load or save this appearance. Please try again.",
             "straw-hat": "Straw hat",
             "ribbon-hat": "Blue ribbon hat",
-            "gold-pendant": "Gold pendant"
+            "gold-pendant": "Gold pendant",
+            "chef-toque": "Chef's toque",
+            "golden-toque": "Golden toque",
+            "top-hat": "Top hat",
+            "party-hat": "Party hat",
+            "critic-beret": "Critic's beret",
+            "daisy-pin": "Daisy pin",
+            "monocle": "Monocle",
+            "sunglasses": "Sunglasses",
+            "bow-tie": "Bow tie",
+            "locked": "Locked — {{how}}",
+            "earn": {
+                "cafe-day-5": "Survive day 5 of a run at Spinda's Café",
+                "cafe-critic": "Serve the critic at Spinda's Café",
+                "cafe-three-stars": "Earn 3★ on three days of one run at Spinda's Café",
+                "cafe-day-10": "Complete day 10 at Spinda's Café",
+                "cafe-remix": "Complete a Remix run at Spinda's Café"
+            }
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",

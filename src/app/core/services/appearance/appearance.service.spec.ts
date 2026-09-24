@@ -6,6 +6,7 @@ import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service';
 
 function setup() {
     const profiles = new FakeCollection('id', [{
@@ -13,8 +14,9 @@ function setup() {
         settings: { volume: 0.5 } as Record<string, string | number | boolean>,
     }]);
     const roster = new FakeCollection('id', [{ id: 'a', species: 'Pikachu' }, { id: 'b', species: 'Pikachu' }]);
+    const town = new FakeCollection('id', []);
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: {
-        collections: async () => ({ pmdProfile: profiles, pmdRoster: roster }),
+        collections: async () => ({ pmdProfile: profiles, pmdRoster: roster, pmdTownRecords: town }),
     } }] });
     return { appearance: TestBed.inject(AppearanceService), save: TestBed.inject(SaveService), profiles };
 }
@@ -82,6 +84,15 @@ describe('saved appearances', () => {
         expect(apply).not.toHaveBeenCalled();
     });
 
+    it('refuses an earned piece until it is owned, keeping the rest of the outfit (doc 45 §16.7)', async () => {
+        const { appearance } = setup();
+        expect(await appearance.set('a', ['golden-toque', 'sunglasses'])).toEqual(['sunglasses']);
+        expect(await appearance.get('a')).toEqual(['sunglasses']);
+        await TestBed.inject(WardrobeOwnershipService).grantMilestone('cafe-day-10');
+        expect(await appearance.set('a', ['golden-toque', 'sunglasses'])).toEqual(['golden-toque', 'sunglasses']);
+        expect(await appearance.get('a')).toEqual(['golden-toque', 'sunglasses']);
+    });
+
     it('does not publish a failed save', async () => {
         const { appearance, save } = setup();
         const current = scene();
@@ -99,6 +110,9 @@ describe('appearance wire validation', () => {
         expect(parseAccessoryIds('gold-pendant,ribbon-hat,straw-hat')).toEqual(['straw-hat', 'gold-pendant']);
         expect(parseAccessoryIds('straw-hat,straw-hat,alien')).toEqual(['straw-hat']);
         expect(parseAccessoryIds('gold-pendant,unknown')).toEqual(['gold-pendant']);
+    });
+    it('never filters a peer by ownership: an earned piece on the wire is drawn', () => {
+        expect(parseAccessoryIds('golden-toque,monocle,bow-tie')).toEqual(['golden-toque', 'monocle', 'bow-tie']);
     });
     it('bounds untrusted payloads and defaults old peers and saves to bare', () => {
         for (const raw of [undefined, null, {}, ['straw-hat'], 42, 'x'.repeat(1000), 'https://evil/hat.png', '']) {
