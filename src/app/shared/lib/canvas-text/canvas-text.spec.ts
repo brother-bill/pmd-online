@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { RASTER_GRID_PX, worldTextRaster } from './canvas-text';
+import {
+    RASTER_GRID_PX,
+    textureScreenScale,
+    textureScreenScaleY,
+    worldTextRaster,
+} from './canvas-text';
+import { backingStoreFor } from './device-pixel-canvas';
 
 /**
  * The raster rule behind every world label and every chat bubble (W7a).
@@ -9,19 +15,20 @@ import { RASTER_GRID_PX, worldTextRaster } from './canvas-text';
  * `Math.round(zoom × scale × devicePixelRatio)` themselves. Two things are
  * wrong with that and both are pinned here.
  *
- * 1. **dpr is not a term.** The game canvas is a FIXED backing store
- *    (`scale: { width: 1920, height: 1080, mode: FIT }`), and Phaser's
- *    ScaleManager never reads `devicePixelRatio`. Camera zoom is the entire
- *    world-px → canvas-px conversion; multiplying by dpr asks for a raster
- *    denser than the canvas can hold, and `pixelArt: true` pins Text to
- *    NEAREST, so the surplus is dropped rather than downsampled.
+ * 1. **The screen's density is measured, not guessed.** Multiplying by
+ *    `devicePixelRatio` was wrong while the canvas was a fixed 1920×1080
+ *    backing store (the surplus was dropped by NEAREST), and leaving it out
+ *    was wrong too: the browser then stretched that store onto the screen,
+ *    nearest-neighbour, at 0.67 / 1.33 / … device px per canvas px (R22).
+ *    The backing store is now on device pixels (`device-pixel-canvas.ts`) and
+ *    the raster takes its measured render scale — device px per game px.
  * 2. **The resolution must be whole.** `Text.updateText()` does
  *    `canvas.width = w * resolution`, which the DOM truncates, while
  *    `frame.setSize()` keeps the fractional value — so a fractional
  *    resolution leaves the quad sampling past the texture's last column.
  *
  * The one invariant every case below re-checks: 16 × resolution (texels in
- * the raster) === sizeWorldPx × zoom (pixels it covers on the canvas).
+ * the raster) === sizeWorldPx × zoom × renderScale (device pixels it covers).
  */
 
 /** Float slack: `sizeWorldPx` is 16 × resolution / zoom and 32/3 is not exact. */
@@ -97,5 +104,57 @@ describe('worldTextRaster — one texel per canvas pixel', () => {
         // to 0 and Phaser forces `resolution === 0` back to 1 anyway.
         expect(worldTextRaster(1, 4).resolution).toBe(1);
         expect(worldTextRaster(0.5, 4).resolution).toBe(1);
+    });
+});
+
+/**
+ * R22: the render scale is device px per game px, measured from the canvas's
+ * device box. These are the boxes the Playwright probe runs (the shared
+ * page's 1280×720 at four DPRs), a full 1080p screen, a 125 % 1440p screen,
+ * and the portrait phone, whose game is 2338 wide.
+ */
+describe('worldTextRaster — one texel per DEVICE pixel (R22)', () => {
+    const SCREENS = [
+        { name: '1280x720 @1', game: [1920, 1080], device: [1280, 720] },
+        { name: '1280x720 @1.25', game: [1920, 1080], device: [1600, 900] },
+        { name: '1280x720 @1.5', game: [1920, 1080], device: [1920, 1080] },
+        { name: '1280x720 @2', game: [1920, 1080], device: [2560, 1440] },
+        { name: '2048x1152 @1.25', game: [1920, 1080], device: [2560, 1440] },
+        { name: '1765x993 @1', game: [1920, 1080], device: [1765, 993] },
+        { name: 'phone 390x180 @3', game: [2338, 1080], device: [1170, 540] },
+        { name: 'phone 390x180 @1', game: [2338, 1080], device: [390, 180] },
+    ] as const;
+
+    for (const screen of SCREENS) {
+        it(`${screen.name}: exactly 1 device px per texel at every zoom`, () => {
+            const { scale } = backingStoreFor(
+                screen.game[0],
+                screen.game[1],
+                screen.device[0],
+                screen.device[1],
+            );
+            for (const zoom of [1, 2, 3, 4, 5]) {
+                for (const size of [6, 8, 12, 22, 56]) {
+                    const raster = worldTextRaster(zoom, size, scale);
+                    const where = `${screen.name} zoom ${zoom} size ${size}`;
+                    expect(Number.isInteger(raster.resolution), where).toBe(true);
+                    expect(textureScreenScale(raster, zoom, scale), where).toBeCloseTo(1, 12);
+                    expect(textureScreenScaleY(raster, zoom, scale), where).toBeCloseTo(1, 12);
+                    // …and idempotent under the bubble's resolve-then-resolve
+                    const again = worldTextRaster(zoom, raster.sizeWorldPx, scale);
+                    expect(again.resolution, where).toBe(raster.resolution);
+                }
+            }
+        });
+    }
+
+    it('keeps the square exact on a 1.5x screen: 8 world px is 48 device px, res 3', () => {
+        const raster = worldTextRaster(4, 8, { x: 1.5, y: 1.5 });
+        expect(raster.resolution).toBe(3);
+        expect(raster.sizeWorldPx).toBe(8);
+    });
+
+    it('defaults to render scale 1 — the pre-R22 numbers, for a scene without a game', () => {
+        expect(worldTextRaster(4, 8)).toEqual(worldTextRaster(4, 8, { x: 1, y: 1 }));
     });
 });
