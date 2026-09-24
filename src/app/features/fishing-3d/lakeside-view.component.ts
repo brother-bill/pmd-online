@@ -13,6 +13,8 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { AssetService } from '../../core/services/asset.service';
+import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { FISHING_3D, LAKE_TIME_MODES, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
@@ -49,6 +51,7 @@ interface ParkableLoop {
  *
  * Lifecycle (doc 44 §8.3):
  * - **Open:** the renderer is built on the first render after mount, and
+ *   the party leader is put on the jetty (F3D-2) once the save answers; and
  *   Phaser's loop is put to sleep while the lake is up, so two WebGL
  *   contexts never both draw at 60 Hz on a phone. `sleep()`/`wake()` is the
  *   pair Phaser itself uses for a backgrounded tab; the walker cannot move
@@ -183,6 +186,8 @@ export class LakesideViewComponent {
     protected readonly lakeTime = inject(LakeTimeSettingService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly scenes = inject(SceneService);
+    private readonly save = inject(SaveService);
+    private readonly assets = inject(AssetService);
     private readonly trans = inject(TranslationService);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -220,6 +225,7 @@ export class LakesideViewComponent {
                     night: this.nightTarget(),
                     reducedMotion: this.uiSettings.reduceMotion(),
                     onContextLost: () => this.interrupt(),
+                    resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 });
             } catch (error) {
                 console.error('[Lakeside] renderer could not start', error);
@@ -233,6 +239,7 @@ export class LakesideViewComponent {
                 observer.observe(canvas);
             }
             this.scene.start();
+            void this.showLeader();
         });
 
         destroyRef.onDestroy(() => {
@@ -255,6 +262,17 @@ export class LakesideViewComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
+    }
+
+    /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
+    private async showLeader(): Promise<void> {
+        try {
+            const leader = await this.save.getLeader();
+            if (!leader) return;
+            await this.scene?.showLeader({ dexId: String(leader.dexNo), shiny: leader.shiny });
+        } catch (error) {
+            console.error('[Lakeside] leader could not be read', error);
+        }
     }
 
     private interrupt(): void {
