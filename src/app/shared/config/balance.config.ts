@@ -1796,6 +1796,78 @@ export const BALANCE = {
     fishTicketCapPerDay: 10,
     /** Bonus tickets for catching the daily contest species (once per day). */
     fishContestBonus: 5,
+    // ─── Lakeside 3D reel (doc 44 §2.6, fishing-machine-3d.ts, F3D-4) ───
+    // A second reel over the SAME bite, roll and catch as the 2D pond: these
+    // change how the reel plays, never what was rolled. The strike reuses
+    // fishWaitMinMs/MaxMs and fishStrikeWindowMs above. Camera and render
+    // numbers are presentation and live in fishing-3d.config.ts, not here.
+    /** Master switch for the Lakeside 3D tab, like fishingEnabled. */
+    fish3dEnabled: false,
+    /** Day/night cross-fade (ms). Reduced motion cuts instead. */
+    fish3dDayNightBlendMs: 1_200,
+    /**
+     * Wrangle swim segments, each one seeded direction drawn at the CAST —
+     * the fixed draw count (doc 44 §2.1). A wrangle that outlasts the script
+     * loops it; it never draws again.
+     */
+    fish3dWrangleSegments: 6,
+    /**
+     * One swim segment's length per tier (ms). Rarer fish turn faster. Junk
+     * is not in doc 44's table; it wrangles at the common pace, stated here
+     * rather than inferred in the machine.
+     */
+    fish3dWrangleSegmentMs: {
+        junk: 1_400,
+        common: 1_400,
+        uncommon: 1_200,
+        rare: 1_000,
+        veryRare: 850,
+        legendary: 700,
+    },
+    /** Wrangle progress per second while the rod is held opposite the fish. */
+    fish3dWrangleGainPerSec: 0.35,
+    /**
+     * Tension per second while the rod pulls the SAME way the fish swims.
+     * Tension never rises with time alone and never decays: a fumble is
+     * remembered for the whole wrangle, an idle rod costs only time.
+     */
+    fish3dWrangleTensionPerSec: 0.8,
+    /** Progress lost per second on a slack (or sideways) rod. */
+    fish3dWrangleSlackPerSec: 0.1,
+    /** Timing-bar stops needed per tier — the fish's stamina (doc 44 §2.3). */
+    fish3dTimingReps: { junk: 1, common: 1, uncommon: 2, rare: 3, veryRare: 4, legendary: 5 },
+    /** One bottom-to-top pass of the timing marker (ms), linear. */
+    fish3dTimingSweepMs: {
+        junk: 1_500,
+        common: 1_400,
+        uncommon: 1_300,
+        rare: 1_200,
+        veryRare: 1_100,
+        legendary: 1_000,
+    },
+    /** Green-zone height as a fraction of the bar, centred, at scale ×1. */
+    fish3dTimingZoneFraction: {
+        junk: 0.3,
+        common: 0.26,
+        uncommon: 0.24,
+        rare: 0.22,
+        veryRare: 0.2,
+        legendary: 0.18,
+    },
+    /**
+     * D5 (b): a miss costs nothing but the stop, and the fish survives this
+     * many of them. The next miss after the last allowed one loses it.
+     */
+    fish3dTimingMaxMisses: 2,
+    /**
+     * The "Timing window" accessibility setting (doc 44 §2.4): widens the
+     * ZONE, never the sweep. The first entry is the fine-pointer default;
+     * coarse pointers default to fish3dTimingWindowScaleCoarse.
+     */
+    fish3dTimingWindowScales: [1, 1.5, 2],
+    fish3dTimingWindowScaleCoarse: 1.5,
+    /** The catch's leap from the bobber to the jetty (ms). */
+    fish3dLeapMs: 800,
     /**
      * Roster storage cap enforced by the pond: a catch is refused (with a
      * logged line, never silently lost) once storage holds this many. The
