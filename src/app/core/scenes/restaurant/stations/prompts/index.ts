@@ -7,7 +7,7 @@ import type { WorkMode } from '../../input/work/work-mode';
 import type { KitchenLayerContext } from '../../kitchen-layers';
 import { ROOM_CELL_PX } from '../../restaurant-map';
 import { promptGlyph } from './prompt-glyphs';
-import type { StationPrompt } from './prompt-model';
+import type { PromptVerb, StationPrompt } from './prompt-model';
 import { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
 
 export { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
@@ -145,11 +145,7 @@ export class StationPrompts {
     }
 
     private glyph(verb: 'interact' | 'work'): string {
-        const device =
-            (this.ctx.scene as unknown as { inputDevice?: { device(): InputDevice } }).inputDevice?.device() ??
-            'keyboard';
-        const glyph = promptGlyph(verb, device, activeGamepad());
-        return 'text' in glyph ? glyph.text : this.ctx.storyText(glyph.key);
+        return verbGlyph(this.ctx, verb);
     }
 
     private centre(c: number): { x: number; y: number } {
@@ -161,4 +157,16 @@ export class StationPrompts {
         this.g.destroy();
         this.label.destroy();
     }
+}
+
+/**
+ * A verb as the player's own glyph, resolved: the device they last touched
+ * (the scene's `InputDeviceService`, read structurally) and its binding.
+ * The station prompt and the tutorial coach's lines (R20) both say it this way.
+ */
+export function verbGlyph(ctx: Pick<KitchenLayerContext, 'scene' | 'storyText'>, verb: PromptVerb): string {
+    const device =
+        (ctx.scene as unknown as { inputDevice?: { device(): InputDevice } }).inputDevice?.device() ?? 'keyboard';
+    const glyph = promptGlyph(verb, device, activeGamepad());
+    return 'text' in glyph ? glyph.text : ctx.storyText(glyph.key);
 }

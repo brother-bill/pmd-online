@@ -3575,7 +3575,15 @@
                 "toggle": "alterna",
                 "key": {
                     "space": "Espacio"
-                }
+                },
+                "take": "retirar",
+                "plate": "emplatar",
+                "fry": "freír",
+                "boil": "hervir",
+                "chopFirst": "pícalo antes",
+                "cooking": "cocinando…",
+                "emptyPan": "sartén: trae comida",
+                "emptyPot": "olla: trae comida"
             },
             "lobby": {
                 "title": "Mesa del chef",
@@ -3729,7 +3737,8 @@
                     "parked": "Te desconectaste: miras hasta que acabe el servicio.",
                     "parkedNext": "Te desconectaste: vuelves a la cocina cuando se vuelvan a abrir las puertas."
                 },
-                "labelNamed": "{{name}}: servicio del café"
+                "labelNamed": "{{name}}: servicio del café",
+                "dayNumber": "Día {{day}}"
             },
             "results": {
                 "title": "Fin del servicio — {{layout}}",
@@ -3763,19 +3772,32 @@
                 "leave": "Salir del café"
             },
             "tutorial": {
-                "hud": "Primer turno con Spinda: toma el pedido de una mesa que saluda, cocínalo, emplátalo y sírvelo; luego recoge y friega el plato.",
                 "resultsTitle": "Tu primer turno",
                 "done": "¡Gracias, Spinda!",
                 "pitch": {
                     "0": "¡Oh! Una cara nueva, y justo a tiempo. Viene la hora de comer y hoy estoy torpísima.",
-                    "1": "Un minuto, dos platos: Rodajas de manzana y Salteado de Zidra. Toma el pedido, coge de las cajas, pica en la tabla, emplata y sirve.",
+                    "1": "Un minuto, dos platos: Rodajas de manzana y Salteado de Zidra. Toma el pedido, coge de las cajas, pica en la tabla (el Salteado se fríe en la sartén del fogón), emplata y sirve.",
                     "2": "Y cuando terminen, trae el plato y friégalo: ¡sin platos limpios no hay servicio!"
                 },
                 "title": "¿Ayudas a Spinda?",
                 "body": "Un turno en solitario de un minuto en la Cafetería. En un primer turno nadie se va enfadado.",
                 "yes": "¡A cocinar!",
                 "no": "Ahora no",
-                "thanks": "¡Estupendo! La cocina es tuya cuando quieras. ¡Trae amigos también!"
+                "thanks": "¡Estupendo! La cocina es tuya cuando quieras. ¡Trae amigos también!",
+                "coach": {
+                    "order": "Cuando una mesa salude, acércate y pulsa {{interact}} para tomar el pedido.",
+                    "crate": "Coge el ingrediente: pulsa {{interact}} en su caja, junto a la pared del fondo.",
+                    "board": "Pícalo: déjalo en la tabla de cortar con {{interact}}.",
+                    "chop": "Pica con {{work}} hasta que se enciendan todas las marcas.",
+                    "plate": "Emplátalo: con las manos libres coge un plato del escurridor y pulsa {{interact}} sobre la comida.",
+                    "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
+                    "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
+                    "panDone": "✓ ¡Listo! Trae un plato del escurridor y pulsa {{interact}} sobre la sartén para emplatar.",
+                    "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
+                    "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
+                    "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
+                    "hint": "Intro, Ⓐ o un toque para ocultar"
+                }
             },
             "spinda": {
                 "close": "Cerrar"
