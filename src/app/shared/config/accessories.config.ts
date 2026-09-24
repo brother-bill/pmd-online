@@ -25,12 +25,29 @@ const TOQUE_PIXELS: readonly string[] = [
     '..0000000..',
 ];
 
+/**
+ * The café's pieces ride SpriteCollab's "head" dot, which the regulars' sheets
+ * put at the MOUTH rather than the crown — so a hat's brim sits `CAFE_HAT_Y`
+ * above it, and in profile everything moves back off the snout. Tuned once,
+ * globally, from a probe compositing each piece on the six town regulars'
+ * real Idle frames (doc 45 §16.7 — a per-species table is out of scope).
+ */
+const CAFE_HAT_Y = -7;
+const CAFE_FACE_Y = -3;
+const cafeHatOffset = (x: number) => ({ offset: { x, y: CAFE_HAT_Y } });
+
 /** Behind the head on the three back facings; a slight roll on the sides. */
 const TOQUE_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': { rotation: 4 }, right: { rotation: 6 },
+    'down-right': { rotation: 4, ...cafeHatOffset(-1) }, right: { rotation: 6, ...cafeHatOffset(-2) },
     'up-right': { rotation: 4, layer: 'behind' }, up: { layer: 'behind' },
-    'up-left': { rotation: -4, layer: 'behind' }, left: { rotation: -6 },
-    'down-left': { rotation: -4 },
+    'up-left': { rotation: -4, layer: 'behind' }, left: { rotation: -6, ...cafeHatOffset(2) },
+    'down-left': { rotation: -4, ...cafeHatOffset(1) },
+};
+
+/** No roll: behind on the back facings, back off the snout in profile. */
+const CAFE_HAT_DIRECTIONS: AccessoryDefinition['directions'] = {
+    'down-right': cafeHatOffset(-1), right: cafeHatOffset(-2), left: cafeHatOffset(2), 'down-left': cafeHatOffset(1),
+    'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' },
 };
 
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
@@ -99,7 +116,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     // ── Spinda's Café (doc 45 §16.7): the chef's toque, its rewards, and what customers wear ──
     {
         id: 'chef-toque', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
-        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
         directions: TOQUE_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: TOQUE_PIXELS,
@@ -108,7 +125,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         // The day-10 prize: the toque's shape in gold.
         id: 'golden-toque', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
         unlock: 'earned', earnedBy: 'cafe-day-10',
-        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
         directions: TOQUE_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: TOQUE_PIXELS.map(row => row.replace(/3/g, '2').replace(/8/g, 'B')),
@@ -116,8 +133,8 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'top-hat', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 8 },
         unlock: 'earned', earnedBy: 'cafe-remix',
-        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
-        directions: { 'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' } },
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: CAFE_HAT_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '..0000000..',
@@ -134,8 +151,8 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'party-hat', slot: 'hat', anchor: 'head', pivot: { x: 3.5, y: 8 },
         unlock: 'earned', earnedBy: 'cafe-three-stars',
-        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
-        directions: { 'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' } },
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: CAFE_HAT_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '..333..',
@@ -152,10 +169,13 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'critic-beret', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 4 },
         unlock: 'earned', earnedBy: 'cafe-critic',
-        placement: { offset: { x: 0, y: -4 }, rotation: 0, layer: 'front', hidden: false },
+        placement: { offset: { x: 0, y: CAFE_HAT_Y + 1 }, rotation: 0, layer: 'front', hidden: false },
         directions: {
-            'down-right': { rotation: 6 }, right: { rotation: 10 }, 'up-right': { rotation: 6 },
-            'up-left': { rotation: -6 }, left: { rotation: -10 }, 'down-left': { rotation: -6 },
+            'down-right': { rotation: 6, offset: { x: -1, y: CAFE_HAT_Y + 1 } },
+            right: { rotation: 10, offset: { x: -2, y: CAFE_HAT_Y + 1 } },
+            'up-right': { rotation: 6 }, 'up-left': { rotation: -6 },
+            left: { rotation: -10, offset: { x: 2, y: CAFE_HAT_Y + 1 } },
+            'down-left': { rotation: -6, offset: { x: 1, y: CAFE_HAT_Y + 1 } },
         },
         frameRules: HIDE_PRONE,
         pixels: [
@@ -169,10 +189,12 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         // Tucked over an ear, so it moves to whichever side faces the camera.
         id: 'daisy-pin', slot: 'hat', anchor: 'head', pivot: { x: 2.5, y: 4 },
-        placement: { offset: { x: 3, y: -3 }, rotation: 0, layer: 'front', hidden: false },
+        placement: { offset: { x: 4, y: CAFE_HAT_Y + 1 }, rotation: 0, layer: 'front', hidden: false },
         directions: {
-            'down-left': { offset: { x: -3, y: -3 } }, left: { offset: { x: -3, y: -3 } },
-            'up-left': { offset: { x: -3, y: -3 } }, up: { hidden: true },
+            // In profile the dot is at the snout, so the pin goes back onto the head.
+            'down-right': { offset: { x: 2, y: CAFE_HAT_Y + 1 } }, right: { offset: { x: -2, y: CAFE_HAT_Y + 1 } },
+            'down-left': { offset: { x: -2, y: CAFE_HAT_Y + 1 } }, left: { offset: { x: 2, y: CAFE_HAT_Y + 1 } },
+            'up-left': { offset: { x: -4, y: CAFE_HAT_Y + 1 } }, up: { hidden: true },
         },
         frameRules: HIDE_PRONE,
         pixels: [
@@ -186,8 +208,9 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         // On the right eye: gone whenever that eye faces away.
         id: 'monocle', slot: 'face', anchor: 'head', pivot: { x: 2, y: 2 },
-        placement: { offset: { x: 2, y: 1 }, rotation: 0, layer: 'front', hidden: false },
+        placement: { offset: { x: 2, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
         directions: {
+            'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -3, y: CAFE_FACE_Y } },
             left: { hidden: true }, 'up-left': { hidden: true }, up: { hidden: true }, 'up-right': { hidden: true },
         },
         frameRules: HIDE_PRONE,
@@ -202,8 +225,12 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     },
     {
         id: 'sunglasses', slot: 'face', anchor: 'head', pivot: { x: 5.5, y: 1 },
-        placement: { offset: { x: 0, y: 1 }, rotation: 0, layer: 'front', hidden: false },
-        directions: { 'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true } },
+        placement: { offset: { x: 0, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: {
+            'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -4, y: CAFE_FACE_Y } },
+            'down-left': { offset: { x: 2, y: CAFE_FACE_Y } }, left: { offset: { x: 4, y: CAFE_FACE_Y } },
+            'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
+        },
         frameRules: HIDE_PRONE,
         pixels: [
             '.000...000.',
