@@ -6,6 +6,7 @@ import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.co
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
+import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
 import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets, hudWatching } from './restaurant-hud.model';
 import type { HudText } from './restaurant-hud.model';
 
@@ -19,8 +20,11 @@ import type { HudText } from './restaurant-hud.model';
  * - **Order rail** (top-left): a ticket per open order — dish, table, the
  *   recipe as steps that tick as each exists somewhere in the kitchen
  *   (§16.3), and patience as a bar AND seconds AND a face with its word.
- * - **Clock** (top-centre): m:ss, "Last orders!" at 0:30, the 3-2-1 before
- *   the lights; in a run the day and the lost count against its limit.
+ * - **Clock** (top-centre, ONE row over the room's back wall — R20): the
+ *   café's name and, in a run, the day number and the lost count against its
+ *   limit; m:ss and the 3-2-1; then the day's badge, which carries its name.
+ * - **Notices** (bottom-centre, over the front wall): "Last orders!" at 0:30,
+ *   the spectator's banner, and Spinda's coach on the tutorial shift.
  * - **Score** (top-right): takings, tips, the combo multiplier.
  * - **Chefs** (bottom): a chip per chef — name, what they hold, host / parked.
  *
@@ -32,7 +36,7 @@ import type { HudText } from './restaurant-hud.model';
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
-    imports: [RestaurantAnnouncerComponent, RestaurantDayBadgeComponent],
+    imports: [RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (feed(); as f) {
@@ -83,9 +87,19 @@ import type { HudText } from './restaurant-hud.model';
                     }
                 </ol>
 
+                <!-- One row, over the room's back wall and never below it (R20): the counters start under it. -->
                 <div class="centre">
-                    <!-- The café's name (R18) — the run's sign, the host's in a party. -->
-                    <p class="cafe-name" aria-hidden="true">{{ cafeName() }}</p>
+                    <div class="meta">
+                        <!-- The café's name (R18) — the run's sign, the host's in a party. -->
+                        <p class="cafe-name" aria-hidden="true">{{ cafeName() }}</p>
+                        @if (run(); as r) {
+                            <div class="run" [class.danger]="r.danger">
+                                <span class="sr-only">{{ t({ key: 'story.restaurant.day.card', params: { day: r.day, title: t({ key: r.title }) } }) }}</span>
+                                <span aria-hidden="true">{{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}</span>
+                                <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
+                            </div>
+                        }
+                    </div>
                     @if (clock().phase !== 'other') {
                         <div
                             class="clock"
@@ -100,22 +114,21 @@ import type { HudText } from './restaurant-hud.model';
                             }
                         </div>
                     }
+                    <!-- The day's name lives on its badge (R15), docked here: the day card's rule, all day. -->
+                    <app-restaurant-day-badge></app-restaurant-day-badge>
+                </div>
+
+                <!-- Notices dock over the room's front wall, above the chef chips (R20). -->
+                <div class="notices">
                     @if (clock().phase === 'lastOrders') {
                         <div class="banner">{{ t({ key: 'story.restaurant.hud.lastOrders' }) }}</div>
-                    }
-                    @if (run(); as r) {
-                        <div class="run" [class.danger]="r.danger">
-                            <span>{{ t({ key: 'story.restaurant.day.card', params: { day: r.day, title: t({ key: r.title }) } }) }}</span>
-                            <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
-                        </div>
-                    }
-                    @if (f.tutorial) {
-                        <div class="banner tutorial">{{ t({ key: 'story.restaurant.tutorial.hud' }) }}</div>
                     }
                     @if (watching(); as w) {
                         <div class="banner watching" role="status">{{ t(w) }}</div>
                     }
-                    <app-restaurant-day-badge></app-restaurant-day-badge>
+                    @if (f.tutorial) {
+                        <app-restaurant-tutorial-coach />
+                    }
                 </div>
 
                 <dl class="score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">
@@ -283,29 +296,58 @@ import type { HudText } from './restaurant-hud.model';
                 background: #ff6a5a;
             }
 
+            /* The top row: the room is framed below HUD_RESERVE_PX (restaurant-map.ts),
+               its back wall row is the band this row may use, and the station
+               prompts over the top counters are drawn into that wall — so the row
+               is one line high, never a column. */
             .centre {
                 position: absolute;
-                top: 16px;
+                top: 12px;
                 left: 50%;
+                transform: translateX(-50%);
+                display: flex;
+                flex-direction: row;
+                align-items: flex-start;
+                gap: 12px;
+            }
+            .meta {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 4px;
+            }
+            .notices {
+                position: absolute;
+                left: 50%;
+                bottom: 96px;
                 transform: translateX(-50%);
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 gap: 6px;
             }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
             .cafe-name {
                 margin: 0;
-                padding: 0 12px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                padding: 0 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 letter-spacing: 1px;
                 color: var(--pmd-gold, #f8d030);
                 white-space: nowrap;
             }
             .clock {
                 min-width: 150px;
-                padding: 4px 16px;
+                padding: 2px 16px;
                 text-align: center;
-                font-size: calc(36px * var(--ui-font-scale, 1));
+                font-size: calc(30px * var(--ui-font-scale, 1));
+                line-height: 1.1;
             }
             /* Urgent is a heavier, doubled frame as well as gold: colour is
                never the only signal (doc 45 section 6.3). */
@@ -318,17 +360,18 @@ import type { HudText } from './restaurant-hud.model';
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold, #f8d030);
             }
-            .banner.tutorial,
             .banner.watching {
                 color: #fff;
                 max-width: 520px;
                 text-align: center;
             }
             .run {
+                position: relative;
                 display: flex;
                 gap: 12px;
                 padding: 2px 12px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                white-space: nowrap;
             }
             .run.danger .lost {
                 color: #ff9a8a;
