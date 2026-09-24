@@ -531,7 +531,7 @@ function line(tag, s, prev, dt) {
     return (
         `${tag} d${s.day} t=${String(s.tick).padStart(5)} ${s.phase?.padEnd(10)} hash=${String(s.hash).padStart(10)} served=${s.served} ` +
         `fps=${prev ? Math.round((s.frames - prev.frames) / dt) : '-'} ` +
-        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} bot=${s.bot ? `${s.bot.attached ? 'on' : 'off'}/${s.bot.pressed}` : '-'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
+        `desyncs=${s.desyncs} host=${s.isHost ? 'y' : 'n'} bot=${s.bot ? `${s.bot.attached ? 'on' : 'off'}/${s.bot.pressed} [${(s.bot.crew ?? []).join(' | ')}]` : '-'} rtt p50/p95=${pct(sorted, 50).toFixed(0)}/${pct(sorted, 95).toFixed(0)}ms (n=${s.rttN}) ` +
         `out/s: ${rate(s.out, prev?.out) || '—'}`
     );
 }
@@ -560,6 +560,15 @@ async function main() {
                 '--disable-background-timer-throttling',
                 '--disable-renderer-backgrounding',
                 '--disable-backgrounding-occluded-windows',
+                // Phaser's canvas renderer, not WebGL. A headless box has no
+                // GPU, so WebGL is SwiftShader on the CPU: measured 2026-09-24,
+                // one page painted the café at 10-12 fps and two at 4-5, and
+                // the room ran in 250 ms lurches — the host closed five ticks
+                // per paint, a guest's presses arrived five at a time, and the
+                // round trip printed was the paint (p50 ~420 ms, p95 ~800).
+                // Canvas paints the same café at 60 fps here, which is what
+                // a player's machine does, so the link is what gets measured.
+                '--disable-webgl',
             ],
         });
     const browsers = [await launch(), await launch()];

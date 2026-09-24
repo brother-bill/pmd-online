@@ -35,7 +35,7 @@ type Cmd =
     /** Hold work on the cell until `until`. */
     | { work: number; until: (s: KitchenState) => boolean }
     /** Stand still until `until`. */
-    | { wait: (s: KitchenState) => boolean };
+    | { wait: (s: KitchenState) => boolean; why?: string };
 
 type Job = Generator<Cmd, void, KitchenState>;
 
@@ -91,6 +91,12 @@ export interface KitchenBotOptions {
 
 /** Ticks a command may take before the job is abandoned (a stuck bot is a bug, not a hang). */
 const COMMAND_TIMEOUT = 1200;
+/**
+ * A lagged crew gives up on a command sooner (20 s — any cook time), so a
+ * chef waiting on a station that a given-up job left in a mess is soon free
+ * to clear it (`debris`) rather than stand there for a minute.
+ */
+const LAGGED_COMMAND_TIMEOUT = 400;
 /** Arrival tolerance around a cell centre, units — under half a tick of travel. */
 const CENTRE_SLACK = 25;
 const U = BALANCE.restaurant.cellUnits;
@@ -148,6 +154,20 @@ export class KitchenBot {
             }
         }
         return out;
+    }
+
+    /**
+     * What each chef is doing, for a probe to print — `go 34`, `ia 12`,
+     * `work 40`, `wait`, with the ticks spent on it; `-` with no job.
+     */
+    describe(): string[] {
+        return this.mem.map(mem => {
+            const cmd = mem?.cmd;
+            if (!cmd) return '-';
+            const [kind] = Object.keys(cmd).filter(key => key !== 'why' && key !== 'expect' && key !== 'until');
+            const at = 'go' in cmd ? cmd.go : 'ia' in cmd ? cmd.ia : 'work' in cmd ? cmd.work : (cmd.why ?? '');
+            return `${kind}${at === '' ? '' : ` ${at}`} (${mem.age})`;
+        });
     }
 
     /** Stamp `intent` as chef `c`'s next seq — for a script that presses beside the bot (a run's planning). */
@@ -225,7 +245,7 @@ export class KitchenBot {
             }
             const cmd = mem.cmd;
             mem.age += 1;
-            if (mem.age > COMMAND_TIMEOUT) {
+            if (mem.age > (this.lagged ? LAGGED_COMMAND_TIMEOUT : COMMAND_TIMEOUT)) {
                 this.abort(c, s);
                 continue;
             }
@@ -454,6 +474,11 @@ export class KitchenBot {
                 return this.takeOrder(c, group.id, grid.stations[group.table].c);
             }
         }
+        // 1½. Lagged: what a given-up job left behind, before anyone waits on it.
+        if (this.lagged) {
+            const debris = this.debris(s, grid, c);
+            if (debris) return debris;
+        }
         const plates = s.cells.reduce(
             (sum, cell, i) => sum + (grid.stations[i].kind === 'rack' ? cell.count : 0),
             0,
@@ -481,6 +506,68 @@ export class KitchenBot {
         return null;
     }
 
+    /**
+     * A lagged crew gives up on more jobs (a press a round trip late, a walk
+     * a burst short), and a job given up leaves things where it was: a pan on
+     * a counter no stove job will look for, plates on counters the rack is
+     * waiting for, half a drink in the press. Nobody's reservation covers
+     * them, so the first free chef clears them — the vessel back on an empty
+     * stove, everything else into their hands and `tidy`'s care.
+     */
+    private debris(s: KitchenState, grid: KitchenGrid, c: number): Job | null {
+        const emptyStove = grid.stations.some((st, i) => st.kind === 'stove' && s.cells[i].holds.length === 0 && !this.reserved.has(st.c));
+        for (let i = 0; i < grid.stations.length; i++) {
+            const st = grid.stations[i];
+            const cell = s.cells[i];
+            if (this.reserved.has(st.c) || cell.holds.length === 0) continue;
+            const item = s.items[cell.holds[0]];
+            if (!item) continue;
+            if (st.kind === 'counter' || st.kind === 'pass') {
+                if (item.kind === 'pot' || item.kind === 'pan') {
+                    if (emptyStove) return this.restore(c, st.c, item.kind, (item.contents ?? []).length > 0);
+                    continue;
+                }
+                return this.clear(c, st.c);
+            }
+            if (st.kind === 'board' && cell.worker < 0) return this.clear(c, st.c);
+            if (st.kind === 'press' && cell.progress >= cookTicks('press', cell.holds.length)) return this.clear(c, st.c);
+        }
+        return null;
+    }
+
+    /** Take what sits on `cell` into hand, then tidy it away. */
+    private *clear(c: number, cell: number): Job {
+        this.reserve(cell, c);
+        try {
+            yield { go: cell };
+            yield { ia: cell, expect: s => s.chefs[c].held >= 0 };
+            this.reserved.delete(cell);
+            yield* this.tidy(c);
+        } finally {
+            this.releaseAll(c);
+        }
+    }
+
+    /** A stray pot or pan back on an empty stove — emptied in the bin on the way if it is full. */
+    private *restore(c: number, cell: number, vessel: 'pot' | 'pan', full: boolean): Job {
+        this.reserve(cell, c);
+        try {
+            const stove = yield* this.claimStation(c, 'stove', (s, i) => s.cells[i].holds.length === 0);
+            yield { go: cell };
+            yield { ia: cell, expect: s => s.items[s.chefs[c].held]?.kind === vessel };
+            this.reserved.delete(cell);
+            const bin = full ? gridOf((yield { wait: () => true })).stations.find(st => st.kind === 'bin') : undefined;
+            if (bin) {
+                yield { go: bin.c };
+                yield { ia: bin.c, expect: s => (s.items[s.chefs[c].held]?.contents ?? []).length === 0 };
+            }
+            yield { go: stove };
+            yield { ia: stove, expect: s => s.chefs[c].held < 0 };
+        } finally {
+            this.releaseAll(c);
+        }
+    }
+
     private reserve(cell: number, c: number): void {
         this.reserved.set(cell, c);
     }
@@ -503,6 +590,7 @@ export class KitchenBot {
         const kinds = typeof kind === 'string' ? [kind] : kind;
         let found = -1;
         yield {
+            why: kinds.join('/'),
             wait: s => {
                 const grid = gridOf(s);
                 const here = near ?? chefCell(grid, s.chefs[c]);
@@ -595,6 +683,7 @@ export class KitchenBot {
     private *claimCrate(item: string): Generator<Cmd, number, KitchenState> {
         let cell = -1;
         yield {
+            why: 'crate',
             wait: s => {
                 cell = gridOf(s).stations.find(st => st.kind === 'crate' && st.crate === item)?.c ?? -1;
                 return true;
@@ -647,6 +736,7 @@ export class KitchenBot {
                 yield { go: stove };
                 let burnt = false;
                 yield {
+                    why: 'cooked',
                     wait: s => {
                         const v = vesselOn(s);
                         // Lagged, a chef can reach the stove too late: a burnt
@@ -678,6 +768,7 @@ export class KitchenBot {
             if (press >= 0) {
                 yield { go: press };
                 yield {
+                    why: 'pressed',
                     wait: s => s.cells[gridOf(s).stationAt[press]].progress >= cookTicks('press', pressCount),
                 };
                 yield { ia: press, expect: s => s.items[s.chefs[c].held]?.kind === 'bottle' };
@@ -691,6 +782,7 @@ export class KitchenBot {
             // Serve: this ticket's table, or any open ticket for the same dish.
             let table = -1;
             yield {
+                why: 'serve',
                 wait: s => {
                     const order =
                         s.orders.find(o => o.id === orderId && !o.served) ??
