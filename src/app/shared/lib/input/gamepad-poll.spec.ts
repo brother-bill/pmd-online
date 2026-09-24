@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { activeGamepad, padButtonPressed, padDirection, padVector } from './gamepad-poll';
+import { activeGamepad, padButtonPressed, padDirection, padStick, padVector } from './gamepad-poll';
 import { setVirtualButton, setVirtualPadEnabled, setVirtualStick } from './virtual-pad';
 
 function hardwarePad(overrides: Partial<Gamepad> = {}): Gamepad {
@@ -97,5 +97,24 @@ describe('activeGamepad', () => {
         expect(activeGamepad()?.id).toBe('virtual-touch-pad');
         setVirtualButton(LibGamepadButton.B, true);
         expect(padButtonPressed(activeGamepad(), LibGamepadButton.B)).toBe(true);
+    });
+});
+
+describe('padStick', () => {
+    it('reads the left and right sticks from the standard axes', () => {
+        const pad = hardwarePad({ axes: [0.5, -0.4, -0.9, 0.2] });
+        expect(padStick(pad, 'left')).toEqual({ x: 0.5, y: -0.4 });
+        expect(padStick(pad, 'right')).toEqual({ x: -0.9, y: 0.2 });
+    });
+
+    it('is radially deadzoned and never falls back to the d-pad (the dialog owns it)', () => {
+        const buttons = Array.from({ length: 17 }, (_, i) => ({
+            pressed: i === LibGamepadButton.DPAD_RIGHT,
+            touched: false,
+            value: i === LibGamepadButton.DPAD_RIGHT ? 1 : 0,
+        }));
+        const pad = hardwarePad({ axes: [0.1, 0.1, 0, 0], buttons });
+        expect(padStick(pad, 'left')).toEqual({ x: 0, y: 0 });
+        expect(padStick(null, 'right')).toEqual({ x: 0, y: 0 });
     });
 });
