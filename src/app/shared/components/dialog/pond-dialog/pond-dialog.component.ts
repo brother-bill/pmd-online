@@ -78,7 +78,7 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                 pmdDialogHeader
                 [tabs]="tabs"
                 [selected]="tab()"
-                (selectedChange)="tab.set($event)"
+                (selectedChange)="selectTab($event)"
                 [ariaLabel]="t('story.fishing.ui.title')" />
 
             <!-- appPmdDialogScroll: the panel is a keyboard stop while it
@@ -506,6 +506,22 @@ export class PondDialogComponent {
 
     protected owned(prizeId: string): boolean {
         return (this.record().prizesOwned ?? []).includes(prizeId);
+    }
+
+    /**
+     * Change tab — except away from the lake while its line is out (doc 44
+     * §1.1): the two reels test different skills, so a cast is never carried
+     * from one view into the other, and a stray LB mid-wrangle must not reel
+     * the player's fish in for them. Said, not silently refused.
+     */
+    protected selectTab(tab: PondTab): void {
+        const phase = this.fishing.phase();
+        const lineOut = phase !== 'idle' && phase !== 'landed' && phase !== 'escaped' && phase !== 'missed';
+        if (tab !== this.tab() && this.fishing.reel() === '3d' && lineOut) {
+            this.notice.set(this.t('story.fishing.ui.lake.lineOut'));
+            return;
+        }
+        this.tab.set(tab);
     }
 
     protected cast(): void {

@@ -422,8 +422,10 @@ describe('fishing machine 3D (doc 44 §2)', () => {
             expect(window('uncommon')).toBe(312);
             expect(window('rare')).toBe(264);
             expect(window('veryRare')).toBe(220);
-            expect(window('legendary')).toBe(180);
-            expect(window('legendary', 2)).toBe(360);
+            // F3D-5's parity run moved legendary from 1000 ms × 0.18 (180 ms)
+            // to veryRare's pass: its five stops are what make it harder.
+            expect(window('legendary')).toBe(220);
+            expect(window('legendary', 2)).toBe(440);
         });
     });
 
@@ -463,6 +465,27 @@ describe('fishing machine 3D (doc 44 §2)', () => {
             expect(b.trace).toEqual(a.trace);
             expect(b.end).toEqual(a.end);
             expect(['landed', 'escaped']).toContain(a.end.phase);
+        });
+
+        it('fractional timestamps across segment edges always finish the step (performance.now())', () => {
+            // Frame times a display actually produces: 1000/60 ms apart, never
+            // whole. One of these once landed exactly on a segment edge that
+            // floored to the segment before it, and tick() never returned.
+            for (const seed of [1, 2, 3, 0xf3d5]) {
+                seedGameplayRng(seed);
+                const machine = new FishingMachine3d(cfg({ wrangleSegmentMs: flat(1_000 / 3) }), 0.1);
+                const start = strike(machine, 'rare');
+                const frame = 1_000 / 60;
+                let t = start;
+                let steps = 0;
+                for (; steps < 5_000 && machine.tick(t) === 'wrangle'; steps++) {
+                    const swim = machine.snapshot().swim;
+                    if (swim) machine.setPull(COUNTER_PULL_3D[swim], t);
+                    t += frame;
+                }
+                expect(steps).toBeLessThan(5_000);
+                expect(machine.snapshot().phase).toBe('timing');
+            }
         });
 
         it('a different seed swims a different script', () => {

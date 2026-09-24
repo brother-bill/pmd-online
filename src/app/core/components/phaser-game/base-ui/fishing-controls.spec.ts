@@ -63,7 +63,7 @@ describe('fishing controls in the southern district', () => {
             providers: [
                 { provide: SceneService, useValue: { getSceneChanges: () => new BehaviorSubject({ scene: { key: Scenes.DistrictSouth } }) } },
                 { provide: FishingService, useValue: {
-                    active: () => phase() !== 'idle', phase,
+                    active: () => phase() !== 'idle', pondActive: () => phase() !== 'idle', phase,
                     snapshot: () => snapshot(),
                     rod: () => 'old', lastCatch: () => lastCatch(),
                     simpleReel: () => false, messages: () => [], press,
