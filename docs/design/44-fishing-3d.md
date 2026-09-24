@@ -157,7 +157,7 @@ overlay-prefixed action ids, the doc 27 §11 pattern.
 | Orbit | drag (left button), or arrows / WASD | **right stick**, or left stick outside the wrangle | one-finger drag on the scene |
 | Zoom | wheel, or `+` / `-` | LT / RT | pinch |
 | Recentre | C | R3 | "recentre" button |
-| Cast / strike / stop the marker | Space / E / Enter | A | tap the on-screen A (or the scene, outside a drag) |
+| Cast / strike / stop the marker | Space / Enter (on the scene or the action button; E zooms since F3D-3) | A on the action button | the on-screen action button, taken on touch-down |
 | Wrangle (pull the rod) | ← / → (A / D) | **left stick** | drag on the reel pad (bottom-left) |
 | Day / night override | N | Y | button |
 | Leave | Esc | B | close button |
@@ -257,11 +257,17 @@ real time window depend on where the zone sits (`spike-logic.ts`
 | uncommon | 2 | 1300 ms | 0.24 | 312 ms |
 | rare | 3 | 1200 ms | 0.22 | 264 ms |
 | veryRare | 4 | 1100 ms | 0.20 | 220 ms |
-| legendary | 5 | 1000 ms | 0.18 | 180 ms |
+| legendary | 5 | 1100 ms | 0.20 | 220 ms |
 
 The window is `sweep × zone`: the marker crosses the zone once per pass
 (`timingWindowMs`, spec'd). The spike's stub uses 1100 ms and 0.18, which is
 198 ms, between rare and veryRare.
+
+**F3D-5 retuned the legendary row** (it was 1000 ms × 0.18 = 180 ms). The
+parity spec (`features/fishing-3d/reel-parity.spec.ts`, below) put the
+typical simulated player's legendary land rate 7 points under the 2D reel's
+with it; at veryRare's pass the gap is about 2.5, and the five stops alone
+are what make a legendary the hardest fish.
 
 **Decision for the owner (D5), the miss rule.** The options:
 
@@ -282,6 +288,32 @@ should match the 2D reel's measured rate within a few points. F3D-5 adds a
 simulated-player spec, like `fishing-machine.spec.ts`, that plays both reels
 with the same reaction model and asserts the gap. If the 3D reel is easier
 or harder, the fix is its knobs, never the roll.
+
+**As built (F3D-5).** `features/fishing-3d/reel-parity.spec.ts` plays both
+reels through `src/testing/fishing-reel-sim.ts`: the player notices the
+screen once a 60 Hz frame, reacts after a jittered latency (bite, pull
+bursts, the fish turning), and aims each timing stop at the zone's centre
+with a normal error. "A few points" is asserted as **3**, per tier, for the
+`typical` player (reaction 280 ± 50 ms, aim ± 60 ms); `sharp` (200 ± 30,
+± 35) and `slow` (400 ± 80, ± 90) are printed beside it. The 2D reel is the
+same fight whatever bit, so it lands ~99–100% for all three; the 3D reel is
+tiered on purpose, and for the slow player it parts from the 2D one from
+rare up (the committed seeds give −4.2 / −19.8 / −33.0 points for rare /
+veryRare / legendary at ×1, and −2.7 / −9.3 / −21.3 at ×1.5; an earlier
+seed set gave −6 / −22 / −35, which is the sampling noise of 400 casts).
+The 2D reel is played once per player and stands in every row, because its
+machine takes no tier.
+
+**Owner, 2026-09-24:** that is accepted, and the fights are not lengthened.
+Rarer fish may stay genuinely harder on the 3D reel for a slower player
+*because* Patient fishing and Simple reel give the same odds without the
+timing fight — so they have to be findable: after two rare-or-better fish
+lost on the 3D reel in one session (a missed strike or a lost fight), the
+lake shows a one-line, dismissible hint naming them
+(`story.fishing.ui.lake.settingsHint.*`, a `role="status"` line). It never
+shows again once dismissed (`fish3dSettingsHintDismissed` in the profile
+settings) or while either setting is on. The slow-player table stays in the
+F3D-5 PR body to be revisited with playtest numbers.
 
 ### 2.4 The accessibility setting: timing window scale
 
@@ -330,8 +362,8 @@ fish3dWrangleGainPerSec: 0.35,
 fish3dWrangleTensionPerSec: 0.8,
 fish3dWrangleSlackPerSec: 0.1,
 fish3dTimingReps: { junk: 1, common: 1, uncommon: 2, rare: 3, veryRare: 4, legendary: 5 },
-fish3dTimingSweepMs: { junk: 1_500, common: 1_400, uncommon: 1_300, rare: 1_200, veryRare: 1_100, legendary: 1_000 },
-fish3dTimingZoneFraction: { junk: 0.3, common: 0.26, uncommon: 0.24, rare: 0.22, veryRare: 0.2, legendary: 0.18 },
+fish3dTimingSweepMs: { junk: 1_500, common: 1_400, uncommon: 1_300, rare: 1_200, veryRare: 1_100, legendary: 1_100 },
+fish3dTimingZoneFraction: { junk: 0.3, common: 0.26, uncommon: 0.24, rare: 0.22, veryRare: 0.2, legendary: 0.2 },
 fish3dTimingMaxMisses: 2,             // D5 (b)
 fish3dTimingWindowScales: [1, 1.5, 2],
 fish3dLeapMs: 800,

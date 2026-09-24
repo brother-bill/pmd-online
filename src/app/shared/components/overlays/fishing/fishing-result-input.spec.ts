@@ -64,6 +64,7 @@ function fakeFishing() {
         lastCatch,
         end,
         active: () => phase() !== 'idle',
+        pondActive: () => phase() !== 'idle',
         snapshot: () => ({ progress: 0, tension: 0, pulling: false }),
         rod: () => 'old',
         simpleReel: () => false,

@@ -11,6 +11,7 @@
  * on player reactions. Rarity is NOT rolled here — the bite roll
  * (fishing-roll.ts) happens when the caller sees the 'bite' transition.
  */
+import { BALANCE } from '../../config/balance.config';
 import { randInt } from '../dungeon/rng';
 
 export type FishingPhase =
@@ -36,6 +37,28 @@ export interface FishingMachineConfig {
     patient: boolean;
     /** Simple reel: one press lands the catch — no hold/release timing. */
     simpleReel: boolean;
+}
+
+/**
+ * The machine's config from BALANCE plus the player's two settings — the one
+ * place the 2D reel's numbers are gathered, so `FishingService` and the
+ * parity sim (`src/testing/fishing-reel-sim.ts`) cannot play different reels.
+ */
+export function fishingMachineConfig(settings: { patient: boolean; simpleReel: boolean }): FishingMachineConfig {
+    return {
+        waitMinMs: BALANCE.fishWaitMinMs,
+        waitMaxMs: BALANCE.fishWaitMaxMs,
+        strikeWindowMs: BALANCE.fishStrikeWindowMs,
+        reelDurationMs: BALANCE.fishReelDurationMs,
+        tensionBreak: BALANCE.fishTensionBreak,
+        pullBursts: BALANCE.fishPullBursts,
+        pullBurstMs: BALANCE.fishPullBurstMs,
+        tensionRisePerSec: BALANCE.fishTensionRisePerSec,
+        tensionDecayPerSec: BALANCE.fishTensionDecayPerSec,
+        reelTimeoutMs: BALANCE.fishReelTimeoutMs,
+        patient: settings.patient,
+        simpleReel: settings.simpleReel,
+    };
 }
 
 export interface FishingSnapshot {

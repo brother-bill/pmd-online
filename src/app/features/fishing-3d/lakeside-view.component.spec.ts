@@ -1,10 +1,19 @@
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+    type FishingCatchView,
+    type FishingReel,
+    FishingService,
+    type FishingUiPhase,
+} from '../../core/services/fishing/fishing.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
+import type { FishingSnapshot3d } from '../../shared/lib/fishing/fishing-machine-3d';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakesideViewComponent } from './lakeside-view.component';
 
@@ -15,16 +24,54 @@ import { LakesideViewComponent } from './lakeside-view.component';
  * was interrupted and offers the 2D pond back, and Phaser is not left asleep.
  */
 
-const transStub = { instant: (key: string) => key };
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) =>
+        params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key,
+};
+
+/** Enough of `FishingService` for the view: the session's signals and its commands. */
+function fakeFishing() {
+    const phase = signal<FishingUiPhase>('idle');
+    const reel = signal<FishingReel>('2d');
+    return {
+        phase,
+        reel,
+        active: computed(() => phase() !== 'idle'),
+        snapshot3d: signal<FishingSnapshot3d | null>(null),
+        messages: signal<readonly string[]>([]),
+        lastCatch: signal<FishingCatchView | null>(null),
+        start: vi.fn(async (which: FishingReel) => {
+            reel.set(which);
+            phase.set('starting');
+        }),
+        press: vi.fn(),
+        end: vi.fn(() => {
+            phase.set('idle');
+            reel.set('2d');
+        }),
+        leave: vi.fn(async () => undefined),
+        advance: vi.fn(),
+        setPull: vi.fn(),
+        settingsHint: signal(false),
+        dismissSettingsHint: vi.fn(async () => undefined),
+    };
+}
+
+let fishing = fakeFishing();
+const soundFx = { play: vi.fn() };
 
 function render() {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
+    fishing = fakeFishing();
+    soundFx.play.mockReset();
     TestBed.configureTestingModule({
         imports: [LakesideViewComponent],
         providers: [
             { provide: TranslationService, useValue: transStub },
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
             { provide: SaveService, useValue: { getLeader: () => Promise.resolve(undefined) } },
+            { provide: FishingService, useValue: fishing as unknown as FishingService },
+            { provide: LibSoundFxService, useValue: soundFx },
         ],
     });
     // No WebGL here: say so the way a refusing driver does (null), rather
@@ -211,5 +258,214 @@ describe('LakesideViewComponent — input (doc 44 F3D-3)', () => {
         fixture.componentInstance.setWrangling(false);
         fixture.detectChanges();
         expect(el.querySelector('.reel-pad')).toBeNull();
+    });
+});
+
+/**
+ * F3D-5's seam: the view drives the SAME `FishingService` session the 2D
+ * overlay does, with the 3D reel chosen at the cast, and says every phase.
+ * What the machine does with a press is `fishing-machine-3d.spec.ts`'s, and
+ * the landing is the service's own specs'; this proves the wiring.
+ */
+describe('LakesideViewComponent — the reel (doc 44 F3D-5)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    function snap(overrides: Partial<FishingSnapshot3d> = {}): FishingSnapshot3d {
+        return {
+            phase: 'timing',
+            tier: 'rare',
+            progress: 1,
+            tension: 0.2,
+            swim: null,
+            segment: 0,
+            pull: null,
+            marker: 0.25,
+            zoneHalf: 0.11,
+            stopsLeft: 3,
+            stopsTotal: 3,
+            misses: 0,
+            lastStop: null,
+            ...overrides,
+        };
+    }
+
+    const action = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button.lake-action')!;
+
+    function touch(target: HTMLElement): void {
+        const event = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+        Object.defineProperty(event, 'pointerType', { value: 'touch' });
+        target.dispatchEvent(event);
+    }
+
+    it('the action button casts on the 3D reel, taken on pointerdown (a stop lands when the finger does)', () => {
+        const { el } = render();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
+        touch(action(el));
+        expect(fishing.start).toHaveBeenCalledWith('3d');
+        // The pointer's own click that follows must not act a second time.
+        action(el).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        expect(fishing.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('the pad’s A (a detail-0 click from the dialog bridge) and Space both press', () => {
+        const { fixture, el } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.strike');
+        action(el).click();
+        expect(fishing.press).toHaveBeenCalledTimes(1);
+        const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        action(el).dispatchEvent(space);
+        expect(space.defaultPrevented).toBe(true);
+        expect(fishing.press).toHaveBeenCalledTimes(2);
+    });
+
+    it('Space on the focused scene acts too, and never reaches the dialog', async () => {
+        const { fixture, el } = render();
+        await fixture.whenStable();
+        fishing.reel.set('3d');
+        fishing.phase.set('timing');
+        fixture.detectChanges();
+        const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        el.querySelector('canvas')!.dispatchEvent(space);
+        expect(space.defaultPrevented).toBe(true);
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it('in the wrangle the button presses nothing and says so; a result casts again', () => {
+        const { fixture, el } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('wrangle');
+        fishing.snapshot3d.set(snap({ phase: 'wrangle', swim: 'left', stopsLeft: 0 }));
+        fixture.detectChanges();
+        expect(action(el).getAttribute('aria-disabled')).toBe('true');
+        action(el).click();
+        expect(fishing.press).not.toHaveBeenCalled();
+        // The fish's direction is a glyph and a word, never a colour.
+        expect(el.querySelector('.swim')!.textContent).toContain('←');
+        expect(el.querySelector('.swim')!.textContent).toContain('story.fishing.ui.lake.pull.right');
+        expect(el.querySelector('.reel-pad')).not.toBeNull();
+
+        fishing.phase.set('escaped');
+        fixture.detectChanges();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.again');
+        action(el).click();
+        expect(fishing.end).toHaveBeenCalledOnce();
+        expect(fishing.start).toHaveBeenCalledWith('3d');
+    });
+
+    it('the timing bar draws the zone, the marker and a pip per stop', () => {
+        const { fixture, el } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('timing');
+        fishing.snapshot3d.set(snap({ stopsLeft: 2, misses: 1, lastStop: 'miss' }));
+        fixture.detectChanges();
+        const zone = el.querySelector<HTMLElement>('.timing .zone')!;
+        expect(parseFloat(zone.style.height)).toBeCloseTo(22, 6);
+        expect(parseFloat(el.querySelector<HTMLElement>('.timing .marker')!.style.bottom)).toBeCloseTo(25, 6);
+        const pips = [...el.querySelectorAll('.pip')].map(p => p.getAttribute('data-pip'));
+        expect(pips).toEqual(['hit', 'owed', 'owed', 'miss']);
+        expect(el.querySelector('.timing')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('announces through the session log — only lines the service added — and the bite assertively (§3.4)', () => {
+        const { fixture, el } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('wait');
+        fishing.messages.set(['cast']);
+        fixture.detectChanges();
+        const log = el.querySelector('[role="log"]')!;
+        expect(log.getAttribute('aria-live')).toBe('polite');
+        expect(log.textContent).toContain('cast');
+
+        fishing.phase.set('bite');
+        fishing.messages.set(['cast', 'bite!']);
+        fixture.detectChanges();
+        expect(el.querySelector('[aria-live="assertive"]')!.textContent).toContain('story.fishing.msg.bite');
+        const biteLine = log.querySelectorAll('.log-line')[1];
+
+        fishing.phase.set('wrangle');
+        fishing.messages.set(['cast', 'bite!', 'hooked', 'left']);
+        fixture.detectChanges();
+        expect([...log.querySelectorAll('.log-line')].map(p => p.textContent?.trim())).toEqual(['bite!', 'hooked', 'left']);
+        // A line already on show keeps its node: nothing is re-announced.
+        expect(log.querySelectorAll('.log-line')[0]).toBe(biteLine);
+        expect(el.querySelector('[aria-live="assertive"]')!.textContent?.trim()).toBe('');
+    });
+
+    it('the canvas name gains the phase, and a 2D cast is not the lake’s to draw', () => {
+        const { fixture, el } = render();
+        const canvas = el.querySelector('canvas')!;
+        fishing.reel.set('2d');
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        expect(canvas.getAttribute('aria-label')).not.toContain('story.fishing.ui.lake.phase');
+        expect(el.querySelector('[aria-live="assertive"]')!.textContent?.trim()).toBe('');
+
+        fishing.phase.set('idle');
+        fixture.detectChanges();
+        fishing.reel.set('3d');
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.phase.wait');
+    });
+
+    it('the landing says what came up, where it went, with the shared catch-card words', () => {
+        const { fixture, el } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('timing');
+        fixture.detectChanges();
+        fishing.lastCatch.set({ kind: 'junk', junkKind: 'berry', label: 'Oran Berry', landedIn: 'storage' });
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        const result = el.querySelector('.result')!;
+        expect(result.textContent).toContain('story.fishing.ui.phase.landed');
+        expect(result.textContent).toContain('Oran Berry');
+        expect(result.textContent).toContain('story.fishing.ui.landedIn.storage');
+        expect(el.querySelector('canvas')!.getAttribute('aria-label')).toContain('Oran Berry');
+        expect(soundFx.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+
+    it('the settings hint is a status line naming the Fish tab’s own labels, and dismissible', () => {
+        const { fixture, el } = render();
+        const status = el.querySelector('.settings-hint [role="status"]')!;
+        // The live region exists, empty, before the line arrives.
+        expect(status).not.toBeNull();
+        expect(status.textContent?.trim()).toBe('');
+        expect(el.querySelector('.hint-dismiss')).toBeNull();
+
+        fishing.settingsHint.set(true);
+        fixture.detectChanges();
+        expect(status.textContent).toContain('story.fishing.ui.lake.settingsHint.text');
+        expect(status.textContent).toContain('story.fishing.ui.patient');
+        expect(status.textContent).toContain('story.fishing.ui.simpleReel');
+        const dismiss = el.querySelector<HTMLButtonElement>('.hint-dismiss')!;
+        // The button is not part of the announced sentence.
+        expect(status.contains(dismiss)).toBe(false);
+        dismiss.click();
+        expect(fishing.dismissSettingsHint).toHaveBeenCalledOnce();
+        expect(document.activeElement).toBe(el.querySelector('button.lake-action'));
+    });
+
+    it('closing the lake mid-cast reels the line in, as walking off the 2D pond does', () => {
+        const { fixture } = render();
+        fishing.reel.set('3d');
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        fixture.destroy();
+        expect(fishing.leave).toHaveBeenCalledOnce();
+    });
+
+    it('closing it with no line out, or over a 2D cast, touches nothing', () => {
+        const { fixture } = render();
+        fishing.reel.set('2d');
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        fixture.destroy();
+        expect(fishing.leave).not.toHaveBeenCalled();
     });
 });

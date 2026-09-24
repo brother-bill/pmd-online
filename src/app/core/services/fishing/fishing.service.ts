@@ -19,8 +19,18 @@ import {
     FishingMachine,
     type FishingPhase,
     type FishingSnapshot,
+    fishingMachineConfig,
 } from '../../../shared/lib/fishing/fishing-machine';
-import { resolveTimingWindowScale } from '../../../shared/lib/fishing/fishing-machine-3d';
+import {
+    type Fish3dTier,
+    FishingMachine3d,
+    type FishingPhase3d,
+    type FishingSnapshot3d,
+    type RodPull3d,
+    type SwimDir3d,
+    fishingMachine3dConfig,
+    resolveTimingWindowScale,
+} from '../../../shared/lib/fishing/fishing-machine-3d';
 import {
     DRAWS_PER_ROLL,
     type FishingCatch,
@@ -48,8 +58,36 @@ import { ItemGrantService, type GrantResult } from '../grant/item-grant.service'
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 
-/** Overlay-facing phase: machine phases plus idle and cancellable preparation. */
-export type FishingUiPhase = 'idle' | 'starting' | FishingPhase;
+/**
+ * Which reel a cast plays (doc 44 §1.1): the 2D pond vignette's hold-and-let-go
+ * reel, or the Lakeside 3D view's wrangle + timing bar. The bite, the roll and
+ * the landing are the same either way — only the machine differs.
+ */
+export type FishingReel = '2d' | '3d';
+
+/**
+ * Session phase: machine phases plus idle and cancellable preparation. The 2D
+ * reel's middle phase is `reel`; the 3D reel's are `wrangle` then `timing`.
+ */
+export type FishingUiPhase = 'idle' | 'starting' | FishingPhase | FishingPhase3d;
+
+/**
+ * The settings hint (owner, 2026-09-24): rarer fish stay genuinely harder on
+ * the Lakeside reel for a slower player BECAUSE Patient fishing and Simple
+ * reel give the same odds without the fight — so after this many rare-or-
+ * better fish lost on the 3D reel in one session, the lake says so.
+ */
+const SETTINGS_HINT_AFTER_LOSSES = 2;
+const HINT_TIERS: readonly Fish3dTier[] = ['rare', 'veryRare', 'legendary'];
+/** Profile settings key: the hint was dismissed, and never comes back. */
+const SETTINGS_HINT_DISMISSED = 'fish3dSettingsHintDismissed';
+
+/** Explicit, so every key is greppable (validate:story-keys). */
+const SWIM_KEYS: Readonly<Record<SwimDir3d, string>> = {
+    left: 'story.fishing.msg.lake.swim.left',
+    right: 'story.fishing.msg.lake.swim.right',
+    away: 'story.fishing.msg.lake.swim.away',
+};
 
 /**
  * What came of a prize-wall purchase.
@@ -111,6 +149,11 @@ export interface FishingCatchView {
 
 const TICK_MS = 33;
 
+/** The 3D reel's row for a roll: the bite's tier, or junk (doc 44 §2.3). */
+export function catchTier(caught: FishingCatch): Fish3dTier {
+    return caught.kind === 'pokemon' ? caught.tier : 'junk';
+}
+
 /** A fresh per-landing token for a berry's grant id (`fishingCatchGrantId`). */
 function newLandingToken(): string {
     const uuid = globalThis.crypto?.randomUUID;
@@ -140,9 +183,13 @@ export class FishingService {
 
     private castId = 0;
     private machine: FishingMachine | null = null;
+    /** The Lakeside reel's machine, when the cast is a 3D one (never both). */
+    private machine3d: FishingMachine3d | null = null;
+    /** The last 3D snapshot narrated, so a swim turn or a stop is said once. */
+    private told3d: FishingSnapshot3d | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
     private pendingCatch: FishingCatch | null = null;
-    private lastPhase: FishingPhase | null = null;
+    private lastPhase: FishingPhase | FishingPhase3d | null = null;
     /**
      * The landing still being written to the save, if any. Landings queue
      * behind each other rather than the second being dropped (it used to be
@@ -165,18 +212,34 @@ export class FishingService {
     private readonly pinnedCatches: FishingCatch[] = [];
 
     private readonly _phase = signal<FishingUiPhase>('idle');
+    private readonly _reel = signal<FishingReel>('2d');
     private readonly _snapshot = signal<FishingSnapshot | null>(null);
+    private readonly _snapshot3d = signal<FishingSnapshot3d | null>(null);
     private readonly _messages = signal<readonly string[]>([]);
     private readonly _rod = signal<FishingRodId | null>(null);
     private readonly _patient = signal(false);
     private readonly _simpleReel = signal(false);
     private readonly _timingWindowScale = signal<number>(BALANCE.fish3dTimingWindowScales[0]);
     private readonly _lastCatch = signal<FishingCatchView | null>(null);
+    /** Rare-or-better fish lost on the 3D reel since the app loaded (not saved). */
+    private readonly _rareLost3d = signal(0);
+    private readonly _settingsHintDismissed = signal(false);
 
     /** The minigame is on screen (hub scene locks player input on this). */
     readonly active = computed(() => this._phase() !== 'idle');
+    /** Which reel the session plays; '2d' whenever no 3D cast is out. */
+    readonly reel = this._reel.asReadonly();
+    /**
+     * The 2D pond vignette owns the screen: a session is on and it is not the
+     * Lakeside view's. The overlay renders (and takes the pad) on this alone,
+     * so a 3D cast inside the pond dialog never draws a second pond under it.
+     */
+    readonly pondActive = computed(() => this.active() && this._reel() === '2d');
     readonly phase = this._phase.asReadonly();
+    /** The 2D reel's gauges; null during a 3D cast. */
     readonly snapshot = this._snapshot.asReadonly();
+    /** The 3D reel's wrangle and timing bar; null during a 2D cast. */
+    readonly snapshot3d = this._snapshot3d.asReadonly();
     /** Session log — the overlay renders this as its live region. */
     readonly messages = this._messages.asReadonly();
     readonly rod = this._rod.asReadonly();
@@ -186,6 +249,20 @@ export class FishingService {
     readonly timingWindowScale = this._timingWindowScale.asReadonly();
     /** What the last landing put on the hook — the overlay's catch card. */
     readonly lastCatch = this._lastCatch.asReadonly();
+    /**
+     * The Lakeside view's one-line hint that Patient fishing and Simple reel
+     * give the same odds without the timing fight: shown after
+     * `SETTINGS_HINT_AFTER_LOSSES` rare-or-better fish lost on the 3D reel
+     * this session, and never once it has been dismissed or either setting
+     * is on.
+     */
+    readonly settingsHint = computed(
+        () =>
+            this._rareLost3d() >= SETTINGS_HINT_AFTER_LOSSES &&
+            !this._settingsHintDismissed() &&
+            !this._patient() &&
+            !this._simpleReel(),
+    );
 
     constructor() {
         this.destroyRef.onDestroy(() => this.stopTimer());
@@ -210,6 +287,7 @@ export class FishingService {
                 : coarse,
         );
         this._simpleReel.set(settings['simpleReel'] === true);
+        this._settingsHintDismissed.set(settings[SETTINGS_HINT_DISMISSED] === true);
         this._timingWindowScale.set(
             resolveTimingWindowScale(settings['fish3dTimingWindowScale'], coarse),
         );
@@ -218,6 +296,12 @@ export class FishingService {
     async setPatientFishing(on: boolean): Promise<void> {
         this._patient.set(on);
         await this.persistSetting('patientFishing', on);
+    }
+
+    /** The player closed the settings hint: it is not shown again, on any device. */
+    async dismissSettingsHint(): Promise<void> {
+        this._settingsHintDismissed.set(true);
+        await this.persistSetting(SETTINGS_HINT_DISMISSED, true);
     }
 
     async setSimpleReel(on: boolean): Promise<void> {
@@ -261,21 +345,28 @@ export class FishingService {
 
     // ─── Session ───
 
-    /** Cast the line. Resolves the rod from live progress; no-op if none. */
-    async start(): Promise<void> {
+    /**
+     * Cast the line. Resolves the rod from live progress; no-op if none.
+     * `reel` picks the machine (the pond vignette's, or the Lakeside view's);
+     * everything else — the rod, the bite roll, the landing — is shared.
+     */
+    async start(reel: FishingReel = '2d'): Promise<void> {
         if (this.active()) return;
         const castId = ++this.castId;
+        // Set before the phase leaves idle, so the 2D overlay never draws a
+        // frame of a cast that belongs to the lake.
+        this._reel.set(reel);
         this._phase.set('starting');
         this._messages.set([]);
         try {
-            await this.prepareCast(castId);
+            await this.prepareCast(castId, reel);
         } catch (error) {
             if (castId === this.castId) this.end();
             console.error('[Fishing] cast failed', error);
         }
     }
 
-    private async prepareCast(castId: number): Promise<void> {
+    private async prepareCast(castId: number, reel: FishingReel): Promise<void> {
         // A "Cast again" pressed while the last landing is still writing:
         // let it finish first, so its log lines land in ITS log and not in
         // the fresh one this cast is about to start.
@@ -303,30 +394,40 @@ export class FishingService {
         this._lastCatch.set(null);
         this.pendingCatch = null;
         this.lastPhase = null;
-        this.machine = new FishingMachine(
-            {
-                waitMinMs: BALANCE.fishWaitMinMs,
-                waitMaxMs: BALANCE.fishWaitMaxMs,
-                strikeWindowMs: BALANCE.fishStrikeWindowMs,
-                reelDurationMs: BALANCE.fishReelDurationMs,
-                tensionBreak: BALANCE.fishTensionBreak,
-                pullBursts: BALANCE.fishPullBursts,
-                pullBurstMs: BALANCE.fishPullBurstMs,
-                tensionRisePerSec: BALANCE.fishTensionRisePerSec,
-                tensionDecayPerSec: BALANCE.fishTensionDecayPerSec,
-                reelTimeoutMs: BALANCE.fishReelTimeoutMs,
-                patient: this._patient(),
-                simpleReel: this._simpleReel(),
-            },
-            performance.now(),
-        );
+        this.told3d = null;
+        // The one place the two reels differ: which machine plays the cast.
+        if (reel === '3d') {
+            this.machine3d = new FishingMachine3d(
+                fishingMachine3dConfig({
+                    patient: this._patient(),
+                    simpleReel: this._simpleReel(),
+                    timingWindowScale: this._timingWindowScale(),
+                }),
+                performance.now(),
+            );
+            this._snapshot3d.set(this.machine3d.snapshot());
+        } else {
+            this.machine = new FishingMachine(
+                fishingMachineConfig({ patient: this._patient(), simpleReel: this._simpleReel() }),
+                performance.now(),
+            );
+            this._snapshot.set(this.machine.snapshot());
+        }
         this._phase.set('wait');
-        this._snapshot.set(this.machine.snapshot());
         this.session.updateLocalStatus({ fs: 1 });
         this.timer = setInterval(() => this.step(), TICK_MS);
     }
 
+    /** Confirm: the strike; on the 2D reel, the reel-hold; on the 3D one, a timing stop. */
     press(): void {
+        if (this.machine3d) {
+            const now = performance.now();
+            // As below: publish the bite (and hand its tier over) first.
+            this.onPhase(this.machine3d.tick(now));
+            this.onPhase(this.machine3d.press(now));
+            this.publish3d();
+            return;
+        }
         if (!this.machine) return;
         const now = performance.now();
         // An input may be the first update after the wait. Publish the bite
@@ -339,6 +440,27 @@ export class FishingService {
     release(): void {
         if (!this.machine) return;
         this.onPhase(this.machine.release(performance.now()));
+    }
+
+    /**
+     * The 3D rod's direction from now on (null = slack) — the wrangle's input
+     * (doc 44 §2.2). A no-op on the 2D reel and outside the wrangle.
+     */
+    setPull(pull: RodPull3d | null): void {
+        if (!this.machine3d) return;
+        if (this.machine3d.snapshot().pull === pull) return;
+        this.onPhase(this.machine3d.setPull(pull, performance.now()));
+        this.publish3d();
+    }
+
+    /**
+     * Advance the cast to now and publish it. The session's own interval does
+     * this ~30 times a second; the Lakeside view also calls it once a frame,
+     * so its timing marker is drawn where the machine has it, not up to a
+     * tick behind. Idempotent: the machines are time-stepped.
+     */
+    advance(): void {
+        this.step();
     }
 
     /**
@@ -372,11 +494,15 @@ export class FishingService {
         this.castId++;
         this.stopTimer();
         this.machine = null;
+        this.machine3d = null;
+        this.told3d = null;
         this.pendingCatch = null;
         this.lastPhase = null;
         this._lastCatch.set(null);
         this._phase.set('idle');
+        this._reel.set('2d');
         this._snapshot.set(null);
+        this._snapshot3d.set(null);
         this.session.updateLocalStatus({ fs: 0 });
     }
 
@@ -386,13 +512,53 @@ export class FishingService {
     }
 
     private step(): void {
+        if (this.machine3d) {
+            this.onPhase(this.machine3d.tick(performance.now()));
+            this.publish3d();
+            return;
+        }
         if (!this.machine) return;
         this.onPhase(this.machine.tick(performance.now()));
         this._snapshot.set(this.machine.snapshot());
     }
 
-    private onPhase(phase: FishingPhase): void {
-        if (!this.machine || phase === this.lastPhase) {
+    /**
+     * Publish the 3D snapshot, and narrate what changed inside a phase (doc
+     * 44 §3.4): the fish turning — once per swim segment at most, so a fast
+     * fish cannot flood a screen reader — and each timing stop's result with
+     * the count still to go. Phase EDGES are `onPhase`'s, as on the 2D reel.
+     */
+    private publish3d(): void {
+        const machine = this.machine3d;
+        if (!machine) return;
+        const now = machine.snapshot();
+        const was = this.told3d;
+        this.told3d = now;
+        this._snapshot3d.set(now);
+        if (now.phase === 'wrangle' && now.swim && now.swim !== was?.swim) {
+            this.pushMessage(this.t(SWIM_KEYS[now.swim]));
+        }
+        const stopsBefore = was && was.phase === 'timing' ? was.stopsTotal - was.stopsLeft + was.misses : 0;
+        const stopsNow = now.stopsTotal - now.stopsLeft + now.misses;
+        // A stop that ended the cast is said by the landing or the escape.
+        if (now.phase === 'timing' && was?.phase === 'timing' && stopsNow > stopsBefore) {
+            this.pushMessage(this.t(now.lastStop === 'hit' ? 'story.fishing.msg.lake.hit' : 'story.fishing.msg.lake.miss'));
+            this.pushStopLine(now);
+        }
+    }
+
+    /** "Timing: stop 2 of 3." — which stop the next press is. */
+    private pushStopLine(snap: FishingSnapshot3d): void {
+        this.pushMessage(
+            this.t('story.fishing.msg.lake.stop', {
+                n: String(snap.stopsTotal - snap.stopsLeft + 1),
+                total: String(snap.stopsTotal),
+            }),
+        );
+    }
+
+    private onPhase(phase: FishingPhase | FishingPhase3d): void {
+        if ((!this.machine && !this.machine3d) || phase === this.lastPhase) {
             this._phase.set(phase);
             return;
         }
@@ -409,14 +575,27 @@ export class FishingService {
                 this.pushMessage(this.t('story.fishing.msg.reel'));
                 this.session.updateLocalStatus({ fs: 1 });
                 break;
+            case 'wrangle':
+                // The first swim direction follows from publish3d.
+                this.pushMessage(this.t('story.fishing.msg.lake.hooked'));
+                this.session.updateLocalStatus({ fs: 1 });
+                break;
+            case 'timing': {
+                const snap = this.machine3d?.snapshot();
+                this.pushMessage(this.t('story.fishing.msg.lake.timing'));
+                if (snap) this.pushStopLine(snap);
+                break;
+            }
             case 'missed':
                 this.stopTimer();
+                this.countRareLoss();
                 this.pendingCatch = null;
                 this.pushMessage(this.t('story.fishing.msg.missed'));
                 this.session.updateLocalStatus({ fs: 1 });
                 break;
             case 'escaped':
                 this.stopTimer();
+                this.countRareLoss();
                 this.pendingCatch = null;
                 this.pushMessage(this.t('story.fishing.msg.escaped'));
                 this.session.updateLocalStatus({ fs: 1 });
@@ -431,6 +610,16 @@ export class FishingService {
         }
     }
 
+    /**
+     * A fish that got away on the 3D reel — a missed strike or a lost fight
+     * — counts towards the settings hint when it was rare or better. What
+     * bit is known from the bite, so a missed strike counts as well.
+     */
+    private countRareLoss(): void {
+        if (!this.machine3d || !this.pendingCatch) return;
+        if (HINT_TIERS.includes(catchTier(this.pendingCatch))) this._rareLost3d.update(n => n + 1);
+    }
+
     private async rollAtBite(): Promise<void> {
         const rod = this._rod();
         if (!rod) return;
@@ -439,17 +628,18 @@ export class FishingService {
             common: FISHING_POOLS.common,
             uncommon: FISHING_POOLS.uncommon,
         });
-        const pinned = this.pinnedCatches.shift();
-        if (pinned) {
-            this.pendingCatch = pinned;
-            return;
-        }
-        this.pendingCatch = rollBite({
-            rod,
-            pools: FISHING_POOLS,
-            isKeeperFreed: id => this.progress.isCleared(id),
-            contestSpecies: contest?.species ?? null,
-        });
+        this.pendingCatch =
+            this.pinnedCatches.shift() ??
+            rollBite({
+                rod,
+                pools: FISHING_POOLS,
+                isKeeperFreed: id => this.progress.isCleared(id),
+                contestSpecies: contest?.species ?? null,
+            });
+        // The 3D reel's pace and stamina come from what was rolled — never
+        // the other way round (doc 44 §2.1). Synchronous with the bite edge,
+        // so the strike that follows it plays the right fish.
+        this.machine3d?.setTier(catchTier(this.pendingCatch));
     }
 
     /** Test seam: the next bite lands exactly this (see `pinnedCatches`). */

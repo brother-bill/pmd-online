@@ -339,27 +339,39 @@ export class FishingMachine3d {
     }
 
     private swimAt(nowMs: number): SwimDir3d {
+        return this.swimOf(this.segmentAt(nowMs));
+    }
+
+    private swimOf(segment: number): SwimDir3d {
         const script = this.swimScript;
         // A zero-segment config never swims anywhere but away.
         if (script.length === 0) return 'away';
-        return script[this.segmentAt(nowMs) % script.length];
+        return script[segment % script.length];
     }
 
-    /** Integrate the wrangle, split at every segment edge the frame crosses. */
+    /**
+     * Integrate the wrangle, split at every segment edge the frame crosses.
+     * The segment is COUNTED across the edges, never re-derived from the
+     * time: with fractional timestamps (performance.now() in a browser) a
+     * time sitting exactly on an edge can floor to the segment before it,
+     * and re-deriving it gave the same edge back forever — the loop never
+     * advanced and the tab hung.
+     */
     private stepWrangle(fromMs: number, nowMs: number): void {
         const segMs = this.segmentMs();
+        let segment = this.segmentAt(fromMs);
         while (this.phase === 'wrangle' && fromMs < nowMs) {
-            const nextEdge = this.phaseStartMs + (this.segmentAt(fromMs) + 1) * segMs;
+            const nextEdge = this.phaseStartMs + (segment + 1) * segMs;
             const toMs = Math.min(nowMs, nextEdge);
-            this.integrateWrangle(fromMs, toMs);
-            fromMs = toMs;
+            if (toMs > fromMs) this.integrateWrangle(fromMs, toMs, this.swimOf(segment));
+            fromMs = Math.max(fromMs, toMs);
+            if (toMs >= nextEdge) segment++;
         }
     }
 
     /** One stretch with a constant swim direction and a constant pull. */
-    private integrateWrangle(fromMs: number, toMs: number): void {
+    private integrateWrangle(fromMs: number, toMs: number, swim: SwimDir3d): void {
         const dtSec = (toMs - fromMs) / 1000;
-        const swim = this.swimAt(fromMs);
         if (this.pull === COUNTER_PULL_3D[swim]) {
             const gain = this.cfg.wrangleGainPerSec;
             const needSec = gain > 0 ? (1 - this.progress) / gain : Infinity;
