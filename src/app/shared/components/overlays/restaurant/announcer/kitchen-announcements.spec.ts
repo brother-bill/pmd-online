@@ -1,0 +1,211 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BALANCE } from '../../../../config/balance.config';
+import { gridOf, initKitchen, stepKitchen } from '../../../../lib/kitchen/kitchen-machine';
+import type { KitchenItem, KitchenSetup, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+import { getBlueprint } from '../../../../config/restaurant/blueprints';
+import { layoutOf } from '../../../../lib/kitchen/kitchen-layout';
+import { runIdOf } from '../../../../lib/kitchen/kitchen-run';
+import type { RestaurantCheckpoint } from '../../../../lib/kitchen/kitchen-run';
+import { resolveCustomerLine } from '../../../../../core/scenes/restaurant/customers/customer-cues';
+import { AnnouncerQueue } from './announcer-queue';
+import { kitchenAnnouncements } from './kitchen-announcements';
+import type { AnnouncerLine } from './kitchen-announcements';
+
+/**
+ * The screen reader hears every order and every burn (doc 45 R8's done-when):
+ * a real Diner service is stepped tick by tick, every state diffed like the
+ * announcer diffs the HUD feed, and the lines checked against what happened.
+ */
+
+const R = BALANCE.restaurant;
+const W = 24;
+const U = R.cellUnits;
+const at = (x: number, y: number) => y * W + x;
+
+const EN = JSON.parse(
+    readFileSync(
+        ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json'].map(p => join(process.cwd(), p)).find(existsSync)!,
+        'utf-8',
+    ),
+) as Record<string, unknown>;
+
+function en(key: string, params?: Record<string, string>): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node.replace(/\{\{(\w+)\}\}/g, (_, name: string) => params?.[name] ?? `{{${name}}}`);
+}
+
+const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
+const SOLO = [{ peer: 'aaa', species: 'Pikachu' }];
+
+function setup(overrides: Partial<KitchenSetup> = {}): KitchenSetup {
+    return {
+        seed: 20260923,
+        blueprintId: 'diner',
+        menu: MENU,
+        chefs: SOLO,
+        countdownSeconds: 3,
+        serviceSeconds: 90,
+        ...overrides,
+    };
+}
+
+/** A run on the eve of `day`, opened from its checkpoint and past its countdown (the modifiers spec's path). */
+function openOn(day: number, keep = false): KitchenState {
+    const cp: RestaurantCheckpoint = {
+        v: 1,
+        runId: runIdOf(20260923),
+        day,
+        savedAt: 0,
+        remix: false,
+        blueprintId: 'diner',
+        palette: { tileset: 't', variant: 'v' },
+        layout: layoutOf(getBlueprint('diner')!),
+        menu: MENU,
+        upgrades: [],
+        till: 0,
+        radio: { playlist: ['a', 'b', 'c'], at: 0 },
+        assists: { patience: 0, speed: 0, burn: 0 },
+        rng: 20260923,
+        ledger: Array.from({ length: day - 1 }, (_, i) => ({
+            day: i + 1, takings: 0, served: 0, lost: 0, limit: 4, stars: 1, mods: [],
+        })),
+        cooks: [],
+    };
+    const planning = initKitchen({
+        seed: 0,
+        blueprintId: 'diner',
+        menu: MENU,
+        chefs: SOLO,
+        species: ['Fomantis', 'Wingull', 'Wurmple'],
+        run: { dishes: [...MENU, 'dream_juice'] },
+        resume: cp,
+    });
+    let s = stepKitchen(planning, [{ h: { kind: 'open', roster: [...SOLO] } }]);
+    while (s.phase === 'countdown') s = stepKitchen(s, []);
+    if (!keep) {
+        s = structuredClone(s);
+        s.schedule = [];
+    }
+    return s;
+}
+
+/** Step `ticks` ticks, collecting every line the announcer would queue. */
+function listen(start: KitchenState, ticks: number): { lines: AnnouncerLine[]; state: KitchenState } {
+    const lines: AnnouncerLine[] = [...kitchenAnnouncements(undefined, start)];
+    let s = start;
+    for (let i = 0; i < ticks && s.phase !== 'ended'; i++) {
+        const next = stepKitchen(s, []);
+        lines.push(...kitchenAnnouncements(s, next));
+        s = next;
+    }
+    return { lines, state: s };
+}
+
+const keys = (lines: AnnouncerLine[]) => lines.map(line => line.key.replace('story.restaurant.', ''));
+
+describe('kitchenAnnouncements', () => {
+    it('hears every order placed in a whole service, and the clock', () => {
+        const { lines, state } = listen(initKitchen(setup()), 10_000);
+        expect(state.phase).toBe('ended');
+        expect(state.orders.length).toBeGreaterThan(0);
+        const orders = lines.filter(line => line.key === 'story.restaurant.customer.line.order');
+        expect(orders).toHaveLength(state.orders.length);
+        expect(keys(lines)).toContain('a11y.open');
+        expect(keys(lines)).toContain('hud.oneMinute');
+        expect(keys(lines)).toContain('hud.lastOrders');
+        expect(keys(lines)[lines.length - 1]).toBe('a11y.closed');
+        // …and every line resolves to an English sentence with no hole in it.
+        for (const line of lines) expect(resolveCustomerLine(line, en)).not.toMatch(/\{\{/);
+    });
+
+    it('hears a pot ready on stove 1, then about to burn and burning — both urgent', () => {
+        const s = initKitchen(setup({ countdownSeconds: 0 }));
+        s.schedule = [];
+        s.chefs[0].x = 7 * U + U / 2;
+        s.chefs[0].y = 2 * U + U / 2;
+        const id = s.nextId++;
+        s.items[id] = { id, kind: 'ing', itemId: 'oran_berry', via: [], progress: 0 } as KitchenItem;
+        s.chefs[0].held = id;
+        const pressed = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'ia', c: at(7, 1) } }]);
+        const { lines } = listen(pressed, 700);
+        const stove = lines.filter(line => line.key.startsWith('story.restaurant.a11y.') && line.params['stove']);
+        expect(stove.map(line => [resolveCustomerLine(line, en), !!line.urgent])).toEqual([
+            ['The pot on stove 1 is ready.', false],
+            ['The pot on stove 1 is about to burn!', true],
+            ['Stove 1 is burning!', true],
+        ]);
+    });
+
+    it("reads a run's rule as its countdown starts", () => {
+        const s = initKitchen(setup({ run: {} }));
+        const lines = kitchenAnnouncements(undefined, s);
+        expect(lines).toHaveLength(1);
+        expect(resolveCustomerLine(lines[0], en)).toMatch(/^Day 1: /);
+    });
+
+    it('a one-day service has no rule to read, and an unchanged state says nothing', () => {
+        const s = initKitchen(setup());
+        expect(kitchenAnnouncements(undefined, s)).toEqual([]);
+        expect(kitchenAnnouncements(s, s)).toEqual([]);
+    });
+
+    it('hears a power cut coming, on, and over — twice on day 3', () => {
+        const { lines } = listen(openOn(3), 10_000);
+        const cut = keys(lines).filter(key => key.startsWith('a11y.outage'));
+        expect(cut).toEqual(['a11y.outageWarn', 'a11y.outage', 'a11y.outageOver', 'a11y.outageWarn', 'a11y.outage', 'a11y.outageOver']);
+        expect(lines.find(line => line.key.endsWith('.outage'))?.urgent).toBe(true);
+    });
+
+    it('hears the critic walk in on day 4', () => {
+        const { lines } = listen(openOn(4, true), 10_000);
+        expect(keys(lines).filter(key => key === 'a11y.critic')).toHaveLength(1);
+    });
+
+    it('hears a crate sell out and the restock on day 8', () => {
+        const s = openOn(8);
+        const crate = gridOf(s).stations.findIndex((station, i) => station.kind === 'crate' && s.cells[i].count > 0);
+        expect(crate).toBeGreaterThanOrEqual(0);
+        const empty = structuredClone(s);
+        empty.cells[crate].count = 0;
+        const soldOut = kitchenAnnouncements(s, empty);
+        expect(keys(soldOut)).toContain('a11y.soldOut');
+        expect(resolveCustomerLine(soldOut.find(line => line.key.endsWith('soldOut'))!, en)).toMatch(/ is sold out\.$/);
+        const refilled = structuredClone(empty);
+        refilled.cells[crate].count = 5;
+        expect(keys(kitchenAnnouncements(empty, refilled))).toContain('a11y.restock');
+    });
+});
+
+describe('AnnouncerQueue', () => {
+    const line = (key: string, urgent = false): AnnouncerLine => ({ key, params: {}, urgent: urgent || undefined });
+
+    it('speaks at most one line a second', () => {
+        const queue = new AnnouncerQueue();
+        queue.push(line('a'));
+        queue.push(line('b'));
+        expect(queue.take(0)?.key).toBe('a');
+        expect(queue.take(500)).toBeNull();
+        expect(queue.take(1000)?.key).toBe('b');
+        expect(queue.take(5000)).toBeNull();
+    });
+
+    it('lets an urgent line jump the queue', () => {
+        const queue = new AnnouncerQueue();
+        queue.push(line('a'));
+        queue.push(line('b'));
+        queue.push(line('burn', true));
+        expect(queue.take(0)?.key).toBe('burn');
+        expect(queue.take(1000)?.key).toBe('a');
+    });
+
+    it('drops the oldest polite line when it falls behind, never an urgent one', () => {
+        const queue = new AnnouncerQueue(1000, 2);
+        for (const key of ['a', 'b', 'c']) queue.push(line(key));
+        queue.push(line('x', true));
+        queue.push(line('y', true));
+        expect([0, 1000, 2000, 3000].map(t => queue.take(t)?.key)).toEqual(['x', 'y', 'b', 'c']);
+    });
+});
