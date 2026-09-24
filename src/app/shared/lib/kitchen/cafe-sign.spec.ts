@@ -55,12 +55,15 @@ function planning(sign?: string): KitchenState {
     return initKitchen({ ...SETUP, run, resume: cp });
 }
 
-/** Close the day on screen with nobody cooking. */
+/** Close the day on screen with nobody cooking — restated as a 1★ day survived (`kitchen-run.spec`'s `endDay`). */
 function closeDay(s: KitchenState): KitchenState {
-    const t = structuredClone(s);
+    let t = structuredClone(s);
     t.schedule = [];
     t.clock.end = t.tick + 1;
-    return stepKitchen(t, []);
+    t = stepKitchen(t, []);
+    t.run!.ledger.at(-1)!.stars = 1;
+    t.run!.status = 'on';
+    return t;
 }
 
 describe('checkCafeName — what a sign may say', () => {
