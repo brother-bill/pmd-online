@@ -3,7 +3,10 @@ import {
     clockNightWeight,
     lakeLightingPhase,
     lakeNightTarget,
+    lakePaletteLeg,
     lakePhaseAt,
+    lakeStarWeight,
+    lakeTwilightAt,
     stepNightBlend,
 } from './lake-time';
 
@@ -50,8 +53,35 @@ describe('lake time of day (doc 44 §1.3, D3)', () => {
     });
 
     it('names the light for the canvas description', () => {
-        expect(lakeLightingPhase(0)).toBe('day');
-        expect(lakeLightingPhase(0.5)).toBe('twilight');
-        expect(lakeLightingPhase(1)).toBe('night');
+        expect(lakeLightingPhase(0, 'dusk')).toBe('day');
+        expect(lakeLightingPhase(0.5, 'dusk')).toBe('dusk');
+        expect(lakeLightingPhase(0.5, 'dawn')).toBe('dawn');
+        expect(lakeLightingPhase(1, 'dawn')).toBe('night');
+    });
+
+    it('passes through dawn in the morning and dusk after noon', () => {
+        expect(lakeTwilightAt(at(7))).toBe('dawn');
+        expect(lakeTwilightAt(at(11, 59))).toBe('dawn');
+        expect(lakeTwilightAt(at(12))).toBe('dusk');
+        expect(lakeTwilightAt(at(19))).toBe('dusk');
+        expect(lakeTwilightAt(at(2))).toBe('dawn');
+    });
+
+    it('dusk and dawn are the third and fourth stops of one lerp (§7)', () => {
+        expect(lakePaletteLeg(0, 'dusk')).toEqual({ from: 'day', to: 'dusk', t: 0 });
+        expect(lakePaletteLeg(0.25, 'dusk')).toEqual({ from: 'day', to: 'dusk', t: 0.5 });
+        expect(lakePaletteLeg(0.5, 'dawn')).toEqual({ from: 'day', to: 'dawn', t: 1 });
+        expect(lakePaletteLeg(0.75, 'dawn')).toEqual({ from: 'dawn', to: 'night', t: 0.5 });
+        expect(lakePaletteLeg(1, 'dusk')).toEqual({ from: 'dusk', to: 'night', t: 1 });
+        // The clock peaks each twilight at its midpoint: 19:00 is full dusk, 07:00 full dawn.
+        expect(lakePaletteLeg(clockNightWeight(at(19)), lakeTwilightAt(at(19)))).toMatchObject({ to: 'dusk', t: 1 });
+        expect(lakePaletteLeg(clockNightWeight(at(7)), lakeTwilightAt(at(7))).t).toBeCloseTo(1);
+    });
+
+    it('keeps the stars out of the twilight', () => {
+        expect(lakeStarWeight(0)).toBe(0);
+        expect(lakeStarWeight(0.5)).toBe(0);
+        expect(lakeStarWeight(0.75)).toBeCloseTo(0.5);
+        expect(lakeStarWeight(1)).toBe(1);
     });
 });
