@@ -64,3 +64,32 @@ export function ownsRunMission(entries: readonly RunMission[], missionId: string
 export function mayStageMissionItem(entry: RunMission): boolean {
     return entry.mission.type === 'find-item' && !!entry.mission.target && entry.doc != null;
 }
+
+/**
+ * The deliver jobs on this run that cannot be finished with what was
+ * carried in: nothing loose of the item in the run bag, but some in
+ * Kangaskhan storage (usable or locked — both withdraw into the bag).
+ *
+ * Storage is deliberately NOT a source the client can take from. The bag is
+ * what the team carries (`carryBagIntoRun` MOVES it into the run, and the
+ * run-end loot rules are written against that), so a client five floors
+ * down drawing on the hub's bank would be the one item in the game that
+ * reaches a dungeon without being carried there. What the player needs is
+ * to be told, which is what this list is for.
+ */
+export function deliveryItemsLeftHome(
+    missions: readonly Mission[],
+    looseInBag: (itemKey: string) => number,
+    storage: readonly { itemId: string; qty: number; lockedQty?: number }[],
+): Mission[] {
+    const stored = new Set(
+        storage.filter(row => row.qty + (row.lockedQty ?? 0) > 0).map(row => row.itemId),
+    );
+    return missions.filter(
+        mission =>
+            mission.type === 'deliver-item' &&
+            !!mission.target &&
+            looseInBag(mission.target) <= 0 &&
+            stored.has(mission.target),
+    );
+}

@@ -1,7 +1,7 @@
 import { EventBus, AppEvents } from '../../../events';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../config/item-registry';
-import type { DungeonStateManager } from '../dungeon-state';
+import type { DungeonStateManager, TileState } from '../dungeon-state';
 import { commitShopTheft } from '../kecleon-shop';
 import { emitColumn } from '../sheets/column-vfx';
 import { chance } from '../rng';
@@ -40,6 +40,24 @@ export interface TileInteractionResult {
     stallKind?: string;
     /** Where the thing that produced this result is. */
     at?: GridPosition;
+    /**
+     * A deliver client the leader just stepped up to while carrying what
+     * they want. Rides ALONGSIDE whatever the tile itself produced (a
+     * pickup, a trap) — reaching a client is adjacency, not a tile — and
+     * the engine asks "Give it?" through `resolveDelivery`.
+     */
+    delivery?: DeliveryOffer;
+}
+
+/** "Give <item> to <client>?" — the question a deliver client poses. */
+export interface DeliveryOffer {
+    missionId: string;
+    /** Client species, as the log and the prompt name them. */
+    species: string;
+    /** Item key the client wants. */
+    itemKey: string;
+    /** The client's tile. */
+    at: GridPosition;
 }
 
 /**
@@ -86,8 +104,17 @@ export class TileInteractionHandler {
 
         // Mission clients trigger from ADJACENCY (their own tile is solid),
         // so this runs even when the player's tile carries no state at all
-        this.checkAdjacentMissionClients(pos, context);
+        const delivery = this.checkAdjacentMissionClients(pos, context);
+        const result = this.checkLeaderTile(entity, pos, context);
+        return delivery ? { ...result, delivery } : result;
+    }
 
+    /** The leader's own tile: bazaar counter, shop exit, stairs, item, trap. */
+    private checkLeaderTile(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult {
         // A Secret Bazaar counter, same way and for the same reason (doc 30
         // §1.3.2). Before the tile's own contents: a keeper who hails you is
         // the loudest thing in the room, and the bazaar's own floor items
@@ -371,17 +398,31 @@ export class TileInteractionHandler {
         return found;
     }
 
-    /** Deliver clients already prompted while the player stands next to them. */
-    private readonly promptedClients = new Set<string>();
+    /**
+     * Deliver clients already spoken to on THIS approach, and what was said:
+     * `asked` (you had nothing to give) or `offered` (the Give prompt went up
+     * and you said no). Walking out of range forgets them.
+     */
+    private readonly promptedClients = new Map<string, 'asked' | 'offered'>();
 
     /**
      * Mission clients (doc 05, reworked 2026-07-15): the client's tile is
      * solid, so reaching any of the 8 surrounding tiles counts as reaching
-     * THEM. Rescues thank you and warp away; deliver clients take their
-     * item, or ask for it once per approach (edge-triggered via
-     * promptedClients so idling next to them doesn't spam the log).
+     * THEM. Rescues thank you and warp away.
+     *
+     * Deliver clients never take anything on their own. With the item loose
+     * in the run bag they return a {@link DeliveryOffer} and the engine asks
+     * "Give it?" (`resolveDelivery` spends it on a yes); without it they say
+     * why not, once per approach (edge-triggered via promptedClients, so
+     * idling beside them doesn't spam the log). An `asked` client still
+     * offers the moment you step beside them again holding the item; an
+     * `offered` one you turned down waits until you walk off and come back.
      */
-    private checkAdjacentMissionClients(pos: GridPosition, context: TurnEngineContext): void {
+    private checkAdjacentMissionClients(
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): DeliveryOffer | undefined {
+        let offer: DeliveryOffer | undefined;
         const adjacentNow = new Set<string>();
         for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
@@ -409,37 +450,101 @@ export class TileInteractionHandler {
                 }
 
                 const wanted = client.wants ?? '';
-                const hasItem = this.store
-                    .inventory()
-                    .some(i => i.itemKey === wanted && i.count > 0);
-                if (hasItem) {
-                    this.store.removeFromInventory(wanted, 1);
-                    context.addMessage('dungeon.log.mission.deliver-thanks', {
-                        name: client.species,
-                    });
-                    this.dungeonState.clearMissionClient(cx, cy);
-                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                const said = this.promptedClients.get(client.missionId);
+                if (said === 'offered') continue;
+                // One offer per step: two clients in reach take turns, the
+                // second on your next step beside them.
+                if (!offer && this.looseInBag(wanted) > 0) {
+                    this.promptedClients.set(client.missionId, 'offered');
+                    offer = {
                         missionId: client.missionId,
-                        kind: 'deliver',
-                        satisfied: true,
-                    });
-                } else if (!this.promptedClients.has(client.missionId)) {
-                    this.promptedClients.add(client.missionId);
-                    context.addMessage('dungeon.log.mission.deliver-ask', {
-                        name: client.species,
-                        item: wanted,
-                    });
-                    EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
-                        missionId: client.missionId,
-                        kind: 'deliver',
-                        satisfied: false,
-                    });
+                        species: client.species,
+                        itemKey: wanted,
+                        at: { x: cx, y: cy },
+                    };
+                    continue;
                 }
+                if (said === 'asked') continue;
+                this.promptedClients.set(client.missionId, 'asked');
+                this.askForDelivery(client, context);
+                EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+                    missionId: client.missionId,
+                    kind: 'deliver',
+                    satisfied: false,
+                });
             }
         }
         // Walking away re-arms the ask-again prompt for the next approach
-        for (const id of this.promptedClients) {
+        for (const id of [...this.promptedClients.keys()]) {
             if (!adjacentNow.has(id)) this.promptedClients.delete(id);
         }
+        return offer;
     }
+
+    /**
+     * The player's answer to a {@link DeliveryOffer}. A yes spends exactly
+     * ONE of the item and completes the objective (`MISSION_CLIENT_REACHED`,
+     * which the scene turns into the save write); a no costs nothing and the
+     * client waits. Returns whether the delivery happened.
+     *
+     * Re-checked here, not trusted from the step: a Sticky trap or a
+     * full-bag swap can take the last loose copy between the step and the
+     * answer, and a client handed nothing must not count as handed it.
+     */
+    resolveDelivery(offer: DeliveryOffer, give: boolean, context: TurnEngineContext): boolean {
+        const client = this.dungeonState.getTileStateAt(offer.at.x, offer.at.y)?.hasMissionClient;
+        if (!client || client.missionId !== offer.missionId) return false;
+        if (!give) {
+            context.addMessage('dungeon.log.mission.deliver-declined', { name: client.species });
+            return false;
+        }
+        if (this.store.removeFromInventory(offer.itemKey, 1) < 1) {
+            this.promptedClients.set(client.missionId, 'asked');
+            this.askForDelivery(client, context);
+            return false;
+        }
+        context.addMessage('dungeon.log.mission.deliver-given', {
+            name: client.species,
+            item: itemDisplayName(offer.itemKey),
+        });
+        context.addMessage('dungeon.log.mission.deliver-thanks', { name: client.species });
+        this.dungeonState.clearMissionClient(offer.at.x, offer.at.y);
+        EventBus.emit(AppEvents.MISSION_CLIENT_REACHED, {
+            missionId: client.missionId,
+            kind: 'deliver',
+            satisfied: true,
+        });
+        return true;
+    }
+
+    /**
+     * "Do you have my X?" — and, when the answer is "yes, but not on me",
+     * where it is: stuck to the bag (a Sticky trap; only a Cleanse Orb frees
+     * it) or back in Kangaskhan storage (withdraw it before the next run).
+     */
+    private askForDelivery(
+        client: NonNullable<TileState['hasMissionClient']>,
+        context: TurnEngineContext,
+    ): void {
+        const wanted = client.wants ?? '';
+        const params = { name: client.species, item: itemDisplayName(wanted) };
+        const stuck = this.store
+            .inventory()
+            .some(i => i.itemKey === wanted && i.sticky && i.count > 0);
+        if (stuck) context.addMessage('dungeon.log.mission.deliver-ask-stuck', params);
+        else if (client.stored) context.addMessage('dungeon.log.mission.deliver-ask-stored', params);
+        else context.addMessage('dungeon.log.mission.deliver-ask', params);
+    }
+
+    /** Copies of an item the leader can actually hand over (sticky piles can't be given). */
+    private looseInBag(itemKey: string): number {
+        return this.store
+            .inventory()
+            .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
+    }
+}
+
+/** An item's registry name — a log PARAM, never the raw key (doc 30 §1.7). */
+function itemDisplayName(itemKey: string): string {
+    return ITEM_CONFIGS[itemKey]?.name ?? itemKey;
 }
