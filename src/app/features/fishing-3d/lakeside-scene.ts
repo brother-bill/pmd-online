@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { FISHING_3D as F, type LakePalette, type Rgb } from '../../shared/config/fishing-3d.config';
-import { FISHING_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import { BALANCE } from '../../shared/config/balance.config';
+import { FISHING_ANIMATIONS, FISHING_CATCH_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import type { FishingUiPhase } from '../../core/services/fishing/fishing.service';
+import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { stepNightBlend } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
+import { LakesideTackle } from './lakeside-tackle';
 import {
     shoreZ,
     SKY_FRAGMENT,
@@ -26,7 +30,9 @@ import {
  * The leader stands at the end of the jetty facing the water, idling
  * (`showLeader`, F3D-2): a `PmdBillboard` from `shared/lib/three/`, its sheet
  * fetched by this scene's own `PmdSpriteSheets` and freed with it. The
- * partner is not shown (doc 44 §1.2). The bobber and line arrive with F3D-5.
+ * partner is not shown (doc 44 §1.2). The rod, line, bobber, fish and the
+ * catch's leap are `LakesideTackle`'s (F3D-5), driven through `setReelPhase`
+ * / `setReelWrangle` / `showCatch` by the view as the service publishes.
  * The camera is placed from whatever pose `LakesideCamera` (F3D-3) hands back
  * each frame; this file only turns a pose into a lens.
  */
@@ -61,6 +67,15 @@ export interface LakesideLeader {
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
 const LEADER_FACING = { x: 0, z: -1 } as const;
+/** A catch on the jetty faces the shore — the camera's side — so it is seen front-on. */
+const CATCH_FACING = { x: 0, z: 1 } as const;
+/** Where the rod is held when the frame's `Offsets` mark no hand: beside the body. */
+const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
+
+/** What came up on the line, as the lake draws it (doc 44 §2.5). */
+export type LakesideCatch =
+    | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean }
+    | { readonly kind: 'item'; readonly url: string };
 
 export type { OrbitPose } from './lakeside-camera';
 
@@ -171,6 +186,16 @@ export class LakesideScene {
     private readonly sprites: PmdSpriteSheets;
     private leader: PmdBillboard | null = null;
     private readonly spriteView: BillboardView;
+    private readonly tackle: LakesideTackle;
+    private readonly hand = new THREE.Vector3();
+    /** The leader's role right now, and when a one-shot (the throw) gives way to Idle. */
+    private leaderRole = 'Idle';
+    private leaderRoleUntilMs = Infinity;
+    private catchBillboard: PmdBillboard | null = null;
+    private catchSprite: THREE.Sprite | null = null;
+    private catchHopUntilMs = 0;
+    /** Bumped per catch shown, so a slow sheet cannot land on the next cast's jetty. */
+    private catchToken = 0;
 
     private readonly startedAt = performance.now();
     private last = this.startedAt;
@@ -277,6 +302,8 @@ export class LakesideScene {
         this.scene.add(this.buildLand());
         this.buildJetty();
         this.buildScenery();
+        this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
+        this.scene.add(this.tackle.group);
 
         this.applyPalette();
         this.placeCamera(START_POSE);
@@ -321,9 +348,79 @@ export class LakesideScene {
         this.leader?.dispose();
         this.leader = billboard;
         billboard.setAnchor(new THREE.Vector3(...F.leaderAnchor));
-        billboard.play('Idle', performance.now() - this.startedAt);
+        billboard.play(this.leaderRole, this.clock());
         this.scene.add(billboard.mesh);
         return true;
+    }
+
+    /**
+     * The reel moved to `phase` (an edge). The tackle redraws for it, and the
+     * leader throws on the cast, strains through the wrangle and the timing
+     * bar (`Pull`, falling back per `FISHING_ANIMATION_FALLBACKS`), and stands
+     * otherwise.
+     */
+    setReelPhase(phase: FishingUiPhase): void {
+        if (this.disposed) return;
+        const now = this.clock();
+        this.tackle.setPhase(phase, now);
+        if (phase === 'starting' || phase === 'idle') this.clearCatch();
+        if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
+        else if (phase === 'wrangle' || phase === 'timing') this.playLeader('Pull', now);
+        else this.playLeader('Idle', now);
+    }
+
+    /** The wrangle as it stands: the fish's heading and the rod's lean (-1..1). */
+    setReelWrangle(swim: SwimDir3d | null, pullX: number): void {
+        this.tackle.setWrangle(swim, pullX);
+    }
+
+    /**
+     * Put what was caught in the air (doc 44 §2.5): a Pokémon leaps as its
+     * own billboard playing `Hop`, an item as its icon; either lands on the
+     * jetty beside the leader and stays there until the next cast. Resolves
+     * false when there is nothing to draw or the lake closed first — the
+     * splash has already happened either way.
+     */
+    async showCatch(caught: LakesideCatch): Promise<boolean> {
+        if (this.disposed) return false;
+        const token = ++this.catchToken;
+        try {
+            if (caught.kind === 'pokemon') {
+                const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny });
+                if (this.disposed || token !== this.catchToken) return false;
+                const billboard = new PmdBillboard(sheet, { facing: CATCH_FACING, animation: 'Idle' });
+                this.clearCatch();
+                this.catchBillboard = billboard;
+                const now = this.clock();
+                billboard.play('Hop', now);
+                this.catchHopUntilMs = now + BALANCE.fish3dLeapMs;
+                this.tackle.showCatch(
+                    { kind: 'billboard', object: billboard.mesh, setAnchor: p => billboard.setAnchor(p) },
+                    now,
+                );
+                return true;
+            }
+            const texture = await new THREE.TextureLoader().setCrossOrigin('anonymous').loadAsync(caught.url);
+            if (this.disposed || token !== this.catchToken) {
+                texture.dispose();
+                return false;
+            }
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestFilter;
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+            const size = F.reel.itemSize;
+            sprite.scale.set(size, size, 1);
+            this.clearCatch();
+            this.catchSprite = sprite;
+            this.tackle.showCatch(
+                { kind: 'billboard', object: sprite, setAnchor: p => sprite.position.set(p.x, p.y + size / 2, p.z) },
+                this.clock(),
+            );
+            return true;
+        } catch (error) {
+            if (!this.disposed) console.error('[Lakeside] the catch could not be drawn', error);
+            return false;
+        }
     }
 
     /** Head towards `night` (0..1); fades over `dayNightBlendMs` unless reduced. */
@@ -339,6 +436,7 @@ export class LakesideScene {
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
         this.skyUniforms.uTwinkle.value = on ? 0 : 1;
+        this.tackle.setReducedMotion(on);
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
     }
@@ -365,6 +463,8 @@ export class LakesideScene {
         this.renderer.setAnimationLoop(null);
         this.leader?.dispose();
         this.leader = null;
+        this.clearCatch();
+        this.tackle.dispose();
         this.sprites.dispose();
         this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
         const geometries = new Set<THREE.BufferGeometry>();
@@ -407,9 +507,44 @@ export class LakesideScene {
             this.applyPalette();
         }
 
-        this.leader?.update(now - this.startedAt, this.spriteView);
-        this.skyUniforms.uTime.value = (now - this.startedAt) / 1000;
+        const clock = now - this.startedAt;
+        if (clock >= this.leaderRoleUntilMs) this.playLeader('Idle', clock);
+        if (this.catchBillboard && this.catchHopUntilMs > 0 && clock >= this.catchHopUntilMs) {
+            this.catchHopUntilMs = 0;
+            this.catchBillboard.play('Idle', clock);
+        }
+        this.leader?.update(clock, this.spriteView);
+        const hand =
+            this.leader?.handWorld(this.camera, this.hand) ??
+            this.hand.set(...F.leaderAnchor).add(HAND_FALLBACK);
+        this.tackle.update(clock, hand, this.waterUniforms.uWaveAmp.value);
+        this.catchBillboard?.update(clock, this.spriteView);
+        this.skyUniforms.uTime.value = clock / 1000;
         this.renderer.render(this.scene, this.camera);
+    }
+
+    /** The scene's clock: the billboards', the tackle's and the water's (ms). */
+    private clock(): number {
+        return performance.now() - this.startedAt;
+    }
+
+    private playLeader(role: string, nowMs: number, untilMs = Infinity): void {
+        this.leaderRoleUntilMs = untilMs;
+        if (role === this.leaderRole) return;
+        this.leaderRole = role;
+        this.leader?.play(role, nowMs);
+    }
+
+    private clearCatch(): void {
+        this.catchBillboard?.dispose();
+        this.catchBillboard = null;
+        if (this.catchSprite) {
+            this.catchSprite.removeFromParent();
+            this.catchSprite.material.map?.dispose();
+            this.catchSprite.material.dispose();
+            this.catchSprite = null;
+        }
+        this.catchHopUntilMs = 0;
     }
 
     private placeCamera(pose: Readonly<OrbitPose>): void {

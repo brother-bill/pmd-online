@@ -9,18 +9,38 @@ import {
     inject,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { type InputDevice, InputDeviceService } from '../../core/services/input/input-device.service';
 import { AssetService } from '../../core/services/asset.service';
+import {
+    type CatchDestination,
+    type FishingCatchView,
+    FishingService,
+    type FishingUiPhase,
+} from '../../core/services/fishing/fishing.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { FISHING_3D, LAKE_TIME_MODES, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
+import { UI_SFX_VOLUME, type UiSfxKey } from '../../shared/config/ui-sfx.config';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
+import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
+import {
+    LAKE_ACTION_KEYS,
+    LAKE_PHASE_SCENE_KEYS,
+    LAKE_PULL_KEYS,
+    SWIM_GLYPHS,
+    addedLines,
+    lakeActionFor,
+    lakeActionIdle,
+    rodPullFromVector,
+} from './lake-reel';
 import { lakeLightingPhase, lakeNightTarget } from './lake-time';
 import { LakeTimeSettingService } from './lake-time-setting.service';
 import { LakesideCamera } from './lakeside-camera';
@@ -39,6 +59,22 @@ const CONTROLS_KEYS: Record<InputDevice, string> = {
     gamepad: 'story.fishing.ui.lake.controls.gamepad',
     touch: 'story.fishing.ui.lake.controls.touch',
 };
+
+/** Spelled out whole so validate:story-keys can see every one (the overlay's card, reused). */
+const LANDED_IN_KEYS: Record<CatchDestination, string> = {
+    bag: 'story.fishing.ui.landedIn.bag',
+    storage: 'story.fishing.ui.landedIn.storage',
+    held: 'story.fishing.ui.landedIn.held',
+};
+
+/** The result line's glyph and word: never colour alone (1.4.1). */
+const RESULT_GLYPHS: Partial<Record<FishingUiPhase, string>> = { landed: '★', escaped: '✕', missed: '○' };
+
+/** Visible log lines on the stage; the whole session log is the service's. */
+const LOG_LINES_SHOWN = 3;
+
+/** Pad rumble lengths (doc 44 §2.5): the bite, a timing hit, the catch. */
+const RUMBLE_MS = { bite: 200, hit: 30, catch: 80 } as const;
 
 /** Wheel `deltaMode` → pixels: DOM_DELTA_LINE is ~16px, DOM_DELTA_PAGE a canvas. */
 const WHEEL_LINE_PX = 16;
@@ -96,12 +132,34 @@ interface ParkableLoop {
  *   button, and it reads nothing at all unless this dialog is the one being
  *   driven (`DialogService.drivesInput` — the dialog's `isUiCaptured`), so a
  *   confirm opened over the pond does not also swing the camera.
- * - **Keys** reach the view only while the canvas has focus, and are taken
+ * - **Keys** reach the view only while the canvas (or the reel's action
+ *   button, F3D-5) has focus, and are taken
  *   on the WINDOW's capture phase: that runs before the tab strip's
  *   document listener, so Q/E zoom here instead of changing tabs, and before
  *   the dialog's arrow walk, so an arrow orbits instead of moving focus. Tab
  *   and Esc are not ours and leave as always.
  * `LakesideCamera` owns what all of it MEANS; this only forwards events.
+ *
+ * The reel (F3D-5, doc 44 §2): this view drives `FishingService` exactly as
+ * the 2D overlay does, with `start('3d')` choosing the Lakeside machine —
+ * the bite roll, the landing, the bag / storage / Whiscash delivery and the
+ * catch card's data are the service's and are shared with the 2D pond.
+ * - **One action button** casts, strikes and stops the timing marker; the
+ *   pad's A reaches it through the dialog bridge, Space / Enter on it or on
+ *   the scene, and a touch on it (taken on pointerdown, not click, so a
+ *   stop lands when the finger does).
+ * - **The rod** is the camera's `pull()` in the wrangle, read once a frame
+ *   and handed to the service as a direction.
+ * - **Every frame** also advances the machine (`advance()`), so the timing
+ *   marker is drawn where the machine has it.
+ * - **Announcements** (§3.4) are the service's session log, rendered as this
+ *   stage's `role="log"` polite region; the bite also goes to an assertive
+ *   one. The canvas's name gains a phase line on each phase change.
+ * - **Feedback** (§2.5): the existing UI blips and a pad rumble, and a single
+ *   white pulse per timing hit (never under reduced motion, never more than
+ *   one per stop).
+ * Closing the tab or the dialog reels the line in (`leave()`), which is what
+ * walking away from the 2D pond does.
  */
 @Component({
     selector: 'app-lakeside-view',
@@ -120,6 +178,104 @@ interface ParkableLoop {
                 aria-describedby="lake-controls-hint"></canvas>
             <button type="button" class="pmd-button recentre" (click)="camera.recentre()">
                 {{ t('story.fishing.ui.lake.recentre') }}
+            </button>
+            <!-- The session log (§3.4): the service's lines, newest last.
+                 Tracked by an id, not an index, so a full log dropping its
+                 oldest line does not re-announce the ones still on show. -->
+            <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
+                @for (line of logLines(); track line.id) {
+                    <p class="log-line">{{ line.text }}</p>
+                }
+            </div>
+            <!-- The one time-critical moment, said at once (§3.4). -->
+            <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
+            @if (phase() === 'wrangle' && reel3d(); as snap) {
+                <div class="wrangle">
+                    @if (snap.swim; as swim) {
+                        <p class="swim" [attr.data-swim]="swim">
+                            <span class="swim-glyph" aria-hidden="true">{{ swimGlyphs[swim] }}</span>
+                            {{ t(pullKeys[swim]) }}
+                        </p>
+                    }
+                    <div class="gauge">
+                        <span class="gauge-name">{{ t('story.fishing.ui.progress') }}</span>
+                        <div
+                            class="bar"
+                            role="progressbar"
+                            [attr.aria-label]="t('story.fishing.ui.progress')"
+                            [attr.aria-valuenow]="pct(snap.progress)"
+                            aria-valuemin="0"
+                            aria-valuemax="100">
+                            <div class="fill progress" [style.width.%]="pct(snap.progress)"></div>
+                        </div>
+                    </div>
+                    <div class="gauge">
+                        <span class="gauge-name">{{ t('story.fishing.ui.tension') }}</span>
+                        <div
+                            class="bar"
+                            role="progressbar"
+                            [attr.aria-label]="t('story.fishing.ui.tension')"
+                            [attr.aria-valuenow]="pct(snap.tension)"
+                            aria-valuemin="0"
+                            aria-valuemax="100">
+                            <div class="fill tension" [style.width.%]="pct(snap.tension)"></div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if (phase() === 'timing' && reel3d(); as snap) {
+                <!-- aria-hidden: the log says each stop's number and result,
+                     and a moving marker has nothing a reader could use. The
+                     zone is hatched and bordered, never colour alone (§3.5). -->
+                <div class="timing" aria-hidden="true" [class.flash]="flash()" [class.shake]="shake()">
+                    <div class="timing-bar">
+                        <span
+                            class="zone"
+                            [style.height.%]="snap.zoneHalf * 200"
+                            [style.bottom.%]="(0.5 - snap.zoneHalf) * 100"></span>
+                        <span class="marker" [style.bottom.%]="snap.marker * 100"></span>
+                    </div>
+                    <div class="pips">
+                        @for (pip of pips(); track $index) {
+                            <span class="pip" [attr.data-pip]="pip">{{ pip === 'miss' ? '✕' : '' }}</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if (resultGlyph(); as glyph) {
+                <div class="result" [attr.data-phase]="phase()">
+                    <p class="result-head">
+                        <span aria-hidden="true">{{ glyph }}</span>
+                        {{ t('story.fishing.ui.phase.' + phase()) }}
+                    </p>
+                    @if (phase() === 'landed' && fishing.lastCatch(); as caught) {
+                        <p class="result-name">
+                            {{ caught.label }}
+                            @if (caught.sizeCm) {
+                                {{ t('story.fishing.ui.sizeCm', { n: caught.sizeCm }) }}
+                            }
+                            @if (caught.tier) {
+                                · {{ t('story.fishing.ui.tier.' + caught.tier) }}
+                            }
+                            @if (caught.shiny) {
+                                · ✦ {{ t('story.fishing.ui.shinyBadge') }}
+                            }
+                        </p>
+                        @if (caught.landedIn) {
+                            <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
+                        }
+                    }
+                </div>
+            }
+            <button
+                #actionButton
+                type="button"
+                class="pmd-button pmd-button--primary lake-action"
+                [attr.aria-disabled]="actionIdle() ? 'true' : null"
+                (pointerdown)="actionPointer($event)"
+                (keydown)="actionKey($event)"
+                (click)="actionClick($event)">
+                {{ t(actionKeys[action()]) }}
             </button>
             @if (wrangling()) {
                 <!-- Touch's rod (doc 44 §1.5): one finger cannot both orbit
@@ -238,6 +394,187 @@ interface ParkableLoop {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
+            .log {
+                position: absolute;
+                top: 6px;
+                left: 6px;
+                max-width: 55%;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                pointer-events: none;
+            }
+            .log-line {
+                margin: 0;
+                padding: 2px 6px;
+                background: rgba(8, 14, 28, 0.72);
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+            .wrangle {
+                position: absolute;
+                top: 40px;
+                right: 6px;
+                width: 150px;
+                padding: 6px;
+                background: rgba(8, 14, 28, 0.72);
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+            }
+            .swim {
+                margin: 0 0 4px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .swim-glyph {
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                margin-right: 4px;
+            }
+            .gauge-name {
+                display: block;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .bar {
+                position: relative;
+                height: 8px;
+                margin-bottom: 4px;
+                background: rgba(255, 255, 255, 0.12);
+                border: 1px solid rgba(255, 255, 255, 0.4);
+            }
+            .fill {
+                height: 100%;
+            }
+            .fill.progress {
+                background: var(--pmd-gold, #ffd54a);
+            }
+            /* Hatched, so tension reads apart from progress without colour. */
+            .fill.tension {
+                background: repeating-linear-gradient(45deg, #fff 0 3px, rgba(255, 255, 255, 0.35) 3px 6px);
+            }
+            .timing {
+                position: absolute;
+                top: 50%;
+                right: 18px;
+                height: min(240px, 70%);
+                transform: translateY(-50%);
+                display: flex;
+                gap: 6px;
+            }
+            .timing-bar {
+                position: relative;
+                width: 22px;
+                height: 100%;
+                background: rgba(8, 14, 28, 0.78);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+            }
+            .zone {
+                position: absolute;
+                left: 0;
+                right: 0;
+                border-top: 2px solid #fff;
+                border-bottom: 2px solid #fff;
+                background: repeating-linear-gradient(
+                    -45deg,
+                    rgba(88, 196, 110, 0.85) 0 4px,
+                    rgba(88, 196, 110, 0.4) 4px 8px
+                );
+            }
+            .marker {
+                position: absolute;
+                left: -4px;
+                right: -4px;
+                height: 4px;
+                margin-bottom: -2px;
+                background: var(--pmd-gold, #ffd54a);
+                outline: 1px solid #1a1a2e;
+            }
+            /* One white pulse per hit (2.3.1: never more than once a second
+               — a stop is at least one sweep apart). Off under reduced motion
+               by not being set. */
+            .timing.flash .timing-bar {
+                animation: lake-flash 260ms ease-out 1;
+            }
+            @keyframes lake-flash {
+                from {
+                    box-shadow: 0 0 0 3px #fff;
+                }
+                to {
+                    box-shadow: 0 0 0 0 transparent;
+                }
+            }
+            .timing.shake .timing-bar {
+                animation: lake-shake 240ms linear 1;
+            }
+            @keyframes lake-shake {
+                25% {
+                    transform: translateX(-4px);
+                }
+                75% {
+                    transform: translateX(4px);
+                }
+            }
+            .pips {
+                display: flex;
+                flex-direction: column-reverse;
+                justify-content: center;
+                gap: 4px;
+            }
+            .pip {
+                width: 12px;
+                height: 12px;
+                border: 1px solid #fff;
+                border-radius: 50%;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 12px;
+                text-align: center;
+            }
+            .pip[data-pip='hit'] {
+                background: var(--pmd-gold, #ffd54a);
+            }
+            .result {
+                position: absolute;
+                left: 50%;
+                bottom: 58px;
+                transform: translateX(-50%);
+                max-width: 80%;
+                padding: 6px 10px;
+                background: rgba(8, 14, 28, 0.85);
+                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+                text-align: center;
+            }
+            .result-head,
+            .result-name,
+            .result-where {
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .result-head {
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .lake-action {
+                position: absolute;
+                right: 8px;
+                bottom: 8px;
+                min-width: 96px;
+                min-height: 32px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                padding: 6px 14px;
+            }
+            .lake-action[aria-disabled='true'] {
+                opacity: 0.6;
+            }
             .time {
                 display: flex;
                 align-items: center;
@@ -280,8 +617,49 @@ export class LakesideViewComponent {
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly soundFx = inject(LibSoundFxService);
+    protected readonly fishing = inject(FishingService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
+
+    protected readonly actionKeys = LAKE_ACTION_KEYS;
+    protected readonly pullKeys = LAKE_PULL_KEYS;
+    protected readonly swimGlyphs = SWIM_GLYPHS;
+    protected readonly landedInKeys = LANDED_IN_KEYS;
+
+    /** The session's phase as this view sees it: a 2D cast is not ours to draw. */
+    protected readonly phase = computed<FishingUiPhase>(() =>
+        this.fishing.reel() === '3d' ? this.fishing.phase() : 'idle',
+    );
+    protected readonly reel3d = computed(() => (this.fishing.reel() === '3d' ? this.fishing.snapshot3d() : null));
+    protected readonly action = computed(() => lakeActionFor(this.phase()));
+    protected readonly actionIdle = computed(() => lakeActionIdle(this.phase()));
+    protected readonly resultGlyph = computed(() => RESULT_GLYPHS[this.phase()] ?? null);
+    /** The bite's assertive line: set on the edge, cleared when it passes. */
+    protected readonly biteAlert = computed(() =>
+        this.phase() === 'bite' ? this.t('story.fishing.msg.bite') : '',
+    );
+    /** The timing bar's pips, bottom up: hits, then the stops still owed, then misses. */
+    protected readonly pips = computed<('hit' | 'owed' | 'miss')[]>(() => {
+        const snap = this.reel3d();
+        if (!snap) return [];
+        const hits = snap.stopsTotal - snap.stopsLeft;
+        return [
+            ...Array<'hit'>(hits).fill('hit'),
+            ...Array<'owed'>(Math.max(0, snap.stopsLeft)).fill('owed'),
+            ...Array<'miss'>(snap.misses).fill('miss'),
+        ];
+    });
+    protected readonly flash = signal(false);
+    protected readonly shake = signal(false);
+    protected readonly logLines = signal<readonly { id: number; text: string }[]>([]);
+    private logId = 0;
+    private shownMessages: readonly string[] = [];
+    /** What the canvas's name adds for the reel's phase (§3.4). */
+    private readonly phaseLine = signal<string | null>(null);
+    private lastPhase: FishingUiPhase = 'idle';
+    private lastStops = 0;
 
     protected readonly modes = LAKE_TIME_MODES;
     protected readonly timeLabelKeys = TIME_LABEL_KEYS;
@@ -302,10 +680,18 @@ export class LakesideViewComponent {
     private readonly nightTarget = computed(() => lakeNightTarget(this.lakeTime.mode(), this.now()));
     private readonly sceneLine = signal<string | null>(null);
 
-    /** The canvas's accessible name: what later phases say, else the setting. */
-    protected readonly description = computed(
-        () => this.sceneLine() ?? this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget())]),
-    );
+    /**
+     * The canvas's accessible name: an override when one is set, else the
+     * setting, with the reel's phase line after it ("…under the moon and
+     * stars. The bobber is floating.").
+     */
+    protected readonly description = computed(() => {
+        const override = this.sceneLine();
+        if (override !== null) return override;
+        const setting = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget())]);
+        const phase = this.phaseLine();
+        return phase ? `${setting} ${phase}` : setting;
+    });
 
     private scene: LakesideScene | null = null;
     private parkedLoop: ParkableLoop | null = null;
@@ -338,7 +724,7 @@ export class LakesideViewComponent {
                 this.scene = new LakesideScene(canvas, {
                     night: this.nightTarget(),
                     reducedMotion: this.uiSettings.reduceMotion(),
-                    camera: { step: dt => this.camera.step(dt, this.padForView()) },
+                    camera: { step: dt => this.frame(dt) },
                     onContextLost: () => this.interrupt(),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 });
@@ -357,7 +743,12 @@ export class LakesideViewComponent {
             void this.showLeader();
         });
 
+        this.bindReel();
+
         destroyRef.onDestroy(() => {
+            // Walking away from the lake reels the line in, as leaving the
+            // 2D pond does — a cast never outlives the view drawing it.
+            if (this.fishing.reel() === '3d' && this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
             unbindInput();
             observer?.disconnect();
@@ -383,6 +774,198 @@ export class LakesideViewComponent {
         this.camera.setWrangling(on);
         this.wrangling.set(on);
         this.reelKnob.set(50);
+    }
+
+    // ─── the reel ───
+
+    /** The action button's one verb for the phase: cast, strike, stop — or nothing yet. */
+    protected act(): void {
+        switch (this.phase()) {
+            case 'idle':
+                void this.fishing.start('3d');
+                return;
+            case 'landed':
+            case 'escaped':
+            case 'missed':
+                this.fishing.end();
+                void this.fishing.start('3d');
+                return;
+            case 'wait':
+            case 'bite':
+            case 'timing':
+                this.fishing.press();
+                return;
+            default:
+                // Starting, or the wrangle: the button says so and does nothing.
+                return;
+        }
+    }
+
+    /** A mouse or a finger acts when it lands, not on release (a stop is timed). */
+    protected actionPointer(event: PointerEvent): void {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        this.act();
+    }
+
+    /** Space / Enter act on keydown — Space's own click waits for keyup. */
+    protected actionKey(event: KeyboardEvent): void {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        // Cancelling the keydown also cancels the button's own click for it.
+        event.preventDefault();
+        if (!event.repeat) this.act();
+    }
+
+    /**
+     * Only a click nobody pressed a pointer or a key for: the pad's A, which
+     * the dialog bridge delivers as `element.click()` (detail 0). A pointer's
+     * click already acted on pointerdown.
+     */
+    protected actionClick(event: MouseEvent): void {
+        if (event.detail === 0) this.act();
+    }
+
+    protected pct(value: number | undefined): number {
+        return Math.round(Math.min(1, Math.max(0, value ?? 0)) * 100);
+    }
+
+    /** One frame: the camera's pose, and the reel advanced and fed its rod. */
+    private frame(dtSec: number): ReturnType<LakesideCamera['step']> {
+        const pose = this.camera.step(dtSec, this.padForView());
+        if (this.fishing.reel() === '3d' && this.fishing.active()) {
+            this.fishing.advance();
+            if (untracked(this.phase) === 'wrangle') {
+                const pull = this.camera.pull();
+                this.fishing.setPull(rodPullFromVector(pull));
+                this.scene?.setReelWrangle(untracked(this.reel3d)?.swim ?? null, pull.x);
+            }
+        }
+        return pose;
+    }
+
+    /** Phase edges, stop results, the log and the catch — each once, as they change. */
+    private bindReel(): void {
+        effect(() => {
+            const phase = this.phase();
+            if (phase === this.lastPhase) return;
+            const was = this.lastPhase;
+            this.lastPhase = phase;
+            untracked(() => this.onPhaseEdge(phase, was));
+        });
+
+        // A timing stop's feedback (§2.5): a tick and a pulse on a hit, a
+        // dull blip and a shake on a miss.
+        effect(() => {
+            const snap = this.reel3d();
+            const stops = snap && snap.phase === 'timing' ? snap.stopsTotal - snap.stopsLeft + snap.misses : 0;
+            if (stops <= this.lastStops) {
+                this.lastStops = stops;
+                return;
+            }
+            this.lastStops = stops;
+            const hit = snap?.lastStop === 'hit';
+            untracked(() => {
+                const still = this.uiSettings.reduceMotion();
+                this.playSfx(hit ? 'menuSelect' : 'menuCancel', hit ? UI_SFX_VOLUME.textConfirm : UI_SFX_VOLUME.textSpeak);
+                if (hit) this.rumble(RUMBLE_MS.hit);
+                this.pulse(hit ? this.flash : this.shake, still);
+            });
+        });
+
+        effect(() => {
+            const messages = this.fishing.reel() === '3d' ? this.fishing.messages() : [];
+            untracked(() => this.appendLog(messages));
+        });
+
+        // The catch leaps once the landing has published what it was.
+        effect(() => {
+            const caught = this.phase() === 'landed' ? this.fishing.lastCatch() : null;
+            if (caught) untracked(() => this.drawCatch(caught));
+        });
+    }
+
+    private onPhaseEdge(phase: FishingUiPhase, was: FishingUiPhase): void {
+        this.scene?.setReelPhase(phase);
+        this.setWrangling(phase === 'wrangle');
+        if (phase !== 'timing') this.lastStops = 0;
+        const key = LAKE_PHASE_SCENE_KEYS[phase];
+        const caught = this.fishing.lastCatch();
+        this.phaseLine.set(key ? this.t(key, { catch: caught?.label ?? '' }) : null);
+        switch (phase) {
+            case 'bite':
+                this.playSfx('menuConfirm', UI_SFX_VOLUME.textConfirm);
+                this.rumble(RUMBLE_MS.bite);
+                break;
+            case 'landed':
+                this.playSfx('menuConfirm', UI_SFX_VOLUME.textConfirm);
+                this.rumble(RUMBLE_MS.catch);
+                break;
+            case 'missed':
+            case 'escaped':
+                this.playSfx('menuCancel', UI_SFX_VOLUME.menuNav);
+                break;
+            default:
+                break;
+        }
+        // A fresh cast from the scene's own keys leaves focus on the scene;
+        // a cast from the button leaves it on the button, where the pad's A is.
+        if (was === 'idle' && phase === 'starting' && document.activeElement === document.body) {
+            this.actionButton().nativeElement.focus();
+        }
+    }
+
+    /** Only the lines the service ADDED since the last look get a node. */
+    private appendLog(messages: readonly string[]): void {
+        const fresh = messages.length === 0 ? [] : addedLines(this.shownMessages, messages);
+        this.shownMessages = messages;
+        if (messages.length === 0) {
+            this.logLines.set([]);
+            return;
+        }
+        if (fresh.length === 0) return;
+        const next = [...this.logLines(), ...fresh.map(text => ({ id: ++this.logId, text }))];
+        this.logLines.set(next.slice(-LOG_LINES_SHOWN));
+    }
+
+    private drawCatch(caught: FishingCatchView): void {
+        if (!this.scene) return;
+        if (caught.kind === 'pokemon' && caught.species) {
+            const dexId = getPMDSpriteInfo(caught.species).spriteId;
+            void this.scene.showCatch({ kind: 'pokemon', dexId, shiny: caught.shiny });
+        } else if (caught.itemTexture) {
+            void this.scene.showCatch({ kind: 'item', url: this.assets.getAssetUrl(`item/${caught.itemTexture}.png`) });
+        }
+    }
+
+    /** A one-shot CSS class, re-armed each time; never under reduced motion. */
+    private pulse(flag: ReturnType<typeof signal<boolean>>, reducedMotion: boolean): void {
+        flag.set(false);
+        if (reducedMotion) return;
+        requestAnimationFrame(() => flag.set(true));
+        setTimeout(() => flag.set(false), 300);
+    }
+
+    private playSfx(key: UiSfxKey, volume: number): void {
+        try {
+            this.soundFx.play(key, { volume });
+        } catch {
+            /* sound not loaded — ignore */
+        }
+    }
+
+    /** A pad rumble where the hardware has one (the 2D overlay's, shorter or longer). */
+    private rumble(durationMs: number): void {
+        try {
+            const pad = activeGamepad() as
+                | (Gamepad & { vibrationActuator?: { playEffect?: (type: string, params: object) => Promise<unknown> } })
+                | null;
+            void pad?.vibrationActuator?.playEffect?.('dual-rumble', {
+                duration: durationMs,
+                strongMagnitude: 0.6,
+                weakMagnitude: 0.4,
+            });
+        } catch {
+            /* no haptics — ignore */
+        }
     }
 
     protected reelDown(event: PointerEvent): void {
@@ -440,9 +1023,19 @@ export class LakesideViewComponent {
                 event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
             camera.wheel(event.deltaY * scale);
         };
+        const action = this.actionButton().nativeElement;
         const keydown = (event: KeyboardEvent): void => {
-            if (event.target !== canvas || event.isComposing) return;
+            // The scene's keys work from the action button too: after a
+            // cast the focus is there, and the wrangle's arrows must pull
+            // the rod rather than walk the dialog's focus away from it.
+            if ((event.target !== canvas && event.target !== action) || event.isComposing) return;
             if (event.ctrlKey || event.metaKey || event.altKey) return;
+            if (event.target === canvas && (event.key === ' ' || event.key === 'Enter')) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!event.repeat) this.act();
+                return;
+            }
             if (!camera.keyDown(event.key)) return;
             // Stopped here, on the window's capture phase, so neither the tab
             // strip (Q/E) nor the dialog's walk (arrows, WASD) hears it.

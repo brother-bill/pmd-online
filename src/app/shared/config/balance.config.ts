@@ -1849,7 +1849,7 @@ export const BALANCE = {
         uncommon: 1_300,
         rare: 1_200,
         veryRare: 1_100,
-        legendary: 1_000,
+        legendary: 1_100,
     },
     /** Green-zone height as a fraction of the bar, centred, at scale ×1. */
     fish3dTimingZoneFraction: {
@@ -1858,7 +1858,7 @@ export const BALANCE = {
         uncommon: 0.24,
         rare: 0.22,
         veryRare: 0.2,
-        legendary: 0.18,
+        legendary: 0.2,
     },
     /**
      * D5 (b): a miss costs nothing but the stop, and the fish survives this

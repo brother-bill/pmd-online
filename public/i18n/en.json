@@ -3094,6 +3094,18 @@
                 "rodUnlocked": {
                     "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
                     "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                },
+                "lake": {
+                    "hooked": "Hooked! It's fighting — pull the rod against it.",
+                    "swim": {
+                        "left": "Swimming left — pull right.",
+                        "right": "Swimming right — pull left.",
+                        "away": "Swimming away — pull back."
+                    },
+                    "timing": "It's tiring! Stop the marker in the green zone.",
+                    "stop": "Timing: stop {{n}} of {{total}}.",
+                    "hit": "Hit.",
+                    "miss": "Missed."
                 }
             },
             "junk": {
@@ -3230,10 +3242,33 @@
                     },
                     "recentre": "Recentre",
                     "controls": {
-                        "keyboard": "Camera, with the lake selected: arrows or WASD turn it, Q and E zoom out and in, R puts it back. Or drag with the mouse and scroll to zoom.",
-                        "gamepad": "Camera: either stick turns it (the left stick pulls the rod while a fish fights), LT and RT zoom, R3 puts it back.",
-                        "touch": "Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back. While a fish fights, pull with the pad at the bottom left."
-                    }
+                        "keyboard": "Space or Enter casts, strikes and stops the marker. While a fish fights, the arrows or A and D pull the rod, and S pulls it back. Camera, with the lake selected: arrows or WASD turn it, Q and E zoom out and in, R puts it back. Or drag with the mouse and scroll to zoom.",
+                        "gamepad": "Ⓐ on the action button casts, strikes and stops the marker. While a fish fights, the left stick pulls the rod. Camera: either stick turns it otherwise, the right stick always does, LT and RT zoom, R3 puts it back.",
+                        "touch": "The action button casts, strikes and stops the marker. While a fish fights, pull with the pad at the bottom left. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back."
+                    },
+                    "action": {
+                        "cast": "Cast",
+                        "strike": "Strike!",
+                        "stop": "Stop",
+                        "reeling": "Pull the rod",
+                        "again": "Cast again"
+                    },
+                    "pull": {
+                        "left": "Pull left",
+                        "right": "Pull right",
+                        "back": "Pull back"
+                    },
+                    "phase": {
+                        "cast": "Your line is ready to cast.",
+                        "wait": "The bobber is floating out on the water.",
+                        "bite": "The bobber has been pulled under!",
+                        "wrangle": "A fish is fighting the line, its wake cutting through the water.",
+                        "timing": "The fish is thrashing at the surface.",
+                        "landed": "{{catch}} leapt out of the water onto the jetty.",
+                        "escaped": "The line has gone slack, and the wake heads out into the lake.",
+                        "missed": "The bobber has bobbed back up. Nothing is on the line."
+                    },
+                    "lineOut": "Reel your line in before switching views."
                 }
             }
         },

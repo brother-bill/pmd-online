@@ -2209,6 +2209,18 @@
                 "rodUnlocked": {
                     "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
                     "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                },
+                "lake": {
+                    "hooked": "¡Picó! Está luchando: tira de la caña en contra.",
+                    "swim": {
+                        "left": "Nada a la izquierda: tira a la derecha.",
+                        "right": "Nada a la derecha: tira a la izquierda.",
+                        "away": "Se aleja: tira hacia atrás."
+                    },
+                    "timing": "¡Se está cansando! Detén el marcador en la zona verde.",
+                    "stop": "Precisión: parada {{n}} de {{total}}.",
+                    "hit": "Acierto.",
+                    "miss": "Fallo."
                 }
             },
             "junk": {
@@ -2345,10 +2357,33 @@
                     },
                     "recentre": "Centrar",
                     "controls": {
-                        "keyboard": "Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",
-                        "gamepad": "Cámara: cualquier stick la gira (el izquierdo tira de la caña mientras un pez lucha), LT y RT hacen zoom, R3 la devuelve a su sitio.",
-                        "touch": "Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio. Mientras un pez lucha, tira con el panel de abajo a la izquierda."
-                    }
+                        "keyboard": "Espacio o Intro lanza, tira y detiene el marcador. Mientras un pez lucha, las flechas o A y D tiran de la caña, y S tira hacia atrás. Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",
+                        "gamepad": "Ⓐ en el botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, el stick izquierdo tira de la caña. Cámara: si no, cualquier stick la gira; el derecho siempre. LT y RT hacen zoom, R3 la devuelve a su sitio.",
+                        "touch": "El botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, tira con el panel de abajo a la izquierda. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio."
+                    },
+                    "action": {
+                        "cast": "Lanzar",
+                        "strike": "¡Tira!",
+                        "stop": "Parar",
+                        "reeling": "Tira de la caña",
+                        "again": "Lanzar otra vez"
+                    },
+                    "pull": {
+                        "left": "Tira a la izquierda",
+                        "right": "Tira a la derecha",
+                        "back": "Tira hacia atrás"
+                    },
+                    "phase": {
+                        "cast": "El sedal está listo para lanzar.",
+                        "wait": "El flotador flota en el agua.",
+                        "bite": "¡Algo ha hundido el flotador!",
+                        "wrangle": "Un pez lucha con el sedal y su estela corta el agua.",
+                        "timing": "El pez se agita en la superficie.",
+                        "landed": "{{catch}} ha saltado del agua al embarcadero.",
+                        "escaped": "El sedal se ha aflojado y la estela se aleja lago adentro.",
+                        "missed": "El flotador ha vuelto a subir. No hay nada en el sedal."
+                    },
+                    "lineOut": "Recoge el sedal antes de cambiar de vista."
                 }
             }
         },
