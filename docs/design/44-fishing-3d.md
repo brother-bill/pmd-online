@@ -670,6 +670,10 @@ frame.
 - **Moon:** 10°, further left.
 
 Dawn and dusk (D3) are a third and fourth palette in the same lerp.
+*Built (F3D-6):* the blend scalar still runs 0 (day) to 1 (night); the
+twilight stop sits at 0.5, and which twilight it is follows the clock —
+dawn before noon, dusk after (`lakePaletteLeg` in `lake-time.ts`). So the D3
+clock peaks each at its midpoint, 07:00 and 19:00.
 
 ---
 

@@ -117,7 +117,7 @@ const DUSK: LakePalette = {
  */
 const DAWN: LakePalette = {
     zenith: [0.36, 0.47, 0.76],
-    horizon: [0.98, 0.79, 0.72],
+    horizon: [0.86, 0.68, 0.68],
     lightDir: [-0.3, 0.08, -0.95],
     lightColor: [1, 0.83, 0.66],
     discSize: 0.0011,
@@ -134,7 +134,7 @@ const DAWN: LakePalette = {
     specular: 1.3,
     rim: [1, 0.85, 0.74],
     rimStrength: 0.55,
-    sunGlow: 0.32,
+    sunGlow: 0.2,
     farBank: [0.34, 0.36, 0.42],
     bankReflection: [0.36, 0.36, 0.44],
 };
