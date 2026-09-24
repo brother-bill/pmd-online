@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FISHING_3D as F, type LakePalette, type Rgb } from '../../shared/config/fishing-3d.config';
+import { FISHING_3D as F, type LakePalette, type LakeQuality, type Rgb } from '../../shared/config/fishing-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { FISHING_ANIMATIONS, FISHING_CATCH_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import type { FishingUiPhase } from '../../core/services/fishing/fishing.service';
@@ -7,6 +7,7 @@ import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
+import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
 import { LakesideTackle } from './lakeside-tackle';
@@ -173,6 +174,13 @@ function lerpPalette(a: LivePalette, b: LivePalette, t: number, out: LivePalette
     out.bankReflection.copy(a.bankReflection).lerp(b.bankReflection, t);
 }
 
+/** The lake's surface: a flat square of `segments` quads a side, lying in xz. */
+function waterGeometry(segments: number): THREE.PlaneGeometry {
+    const geo = new THREE.PlaneGeometry(F.water.size, F.water.size, segments, segments);
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+}
+
 /** Height of the land at (x, z): the beach slope, then rolling inland. */
 function landHeight(x: number, z: number): number {
     const s = z - shoreZ(x);
@@ -192,6 +200,10 @@ export class LakesideScene {
     private readonly sun = new THREE.DirectionalLight();
     private readonly skyUniforms;
     private readonly waterUniforms;
+    private readonly water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    private quality: LakeQuality = 'full';
+    /** The last `resize()`, re-applied when the quality step changes the ratio cap. */
+    private lastSize: [number, number, number] | null = null;
 
     /** The four stops of the sky lerp (§7), by name. */
     private readonly stops: Record<LakePaletteStop, LivePalette> = {
@@ -234,6 +246,8 @@ export class LakesideScene {
     private readonly startedAt = performance.now();
     private last = this.startedAt;
     private disposed = false;
+    /** Frame intervals (ms) while a `bench()` is open; null otherwise. */
+    private benchFrames: number[] | null = null;
     private readonly onLost: (e: Event) => void;
 
     constructor(canvas: HTMLCanvasElement, options: LakesideSceneOptions) {
@@ -324,10 +338,8 @@ export class LakesideScene {
             uFogNear: { value: 60 },
             uFogFar: { value: 190 },
         };
-        const waterGeo = new THREE.PlaneGeometry(w.size, w.size, w.segments, w.segments);
-        waterGeo.rotateX(-Math.PI / 2);
         const water = new THREE.Mesh(
-            waterGeo,
+            waterGeometry(w.segments),
             new THREE.ShaderMaterial({
                 uniforms: this.waterUniforms,
                 vertexShader: WATER_VERTEX,
@@ -335,6 +347,7 @@ export class LakesideScene {
             }),
         );
         water.position.set(0, 0, -140);
+        this.water = water;
         this.scene.add(water);
 
         // ── land, lit (Lambert: the cheapest lit material three has) ──
@@ -359,7 +372,9 @@ export class LakesideScene {
      */
     resize(deviceWidth: number, deviceHeight: number, devicePixelRatio: number): void {
         if (this.disposed || deviceWidth <= 0 || deviceHeight <= 0) return;
-        const cap = Math.min(1, F.maxPixelRatio / Math.max(devicePixelRatio, 1));
+        this.lastSize = [deviceWidth, deviceHeight, devicePixelRatio];
+        const maxRatio = this.quality === 'light' ? F.light.maxPixelRatio : F.maxPixelRatio;
+        const cap = Math.min(1, maxRatio / Math.max(devicePixelRatio, 1));
         this.renderer.setPixelRatio(1);
         this.renderer.setSize(
             Math.max(1, Math.round(deviceWidth * cap)),
@@ -493,6 +508,23 @@ export class LakesideScene {
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
     }
 
+    /**
+     * D9's quality step (F3D-7). Light draws the water on a coarser plane
+     * with its ripple layers and sky lookup compiled out, into a drawing
+     * buffer at half the ratio cap; Full is the lake as designed. The
+     * shader recompiles once, on the change.
+     */
+    setQuality(quality: LakeQuality): void {
+        if (this.disposed || quality === this.quality) return;
+        this.quality = quality;
+        const light = quality === 'light';
+        this.water.geometry.dispose();
+        this.water.geometry = waterGeometry(light ? F.light.waterSegments : F.water.segments);
+        this.water.material.defines = light ? { LAKE_LIGHT: '' } : {};
+        this.water.material.needsUpdate = true;
+        if (this.lastSize) this.resize(...this.lastSize);
+    }
+
     /** Start drawing (three's rAF loop). */
     start(): void {
         if (this.disposed) return;
@@ -502,6 +534,33 @@ export class LakesideScene {
 
     stop(): void {
         if (!this.disposed) this.renderer.setAnimationLoop(null);
+    }
+
+    /**
+     * Frame statistics over the next `ms` (doc 44 §9.2): the rate, the
+     * interval spread, the buffer and the draw cost. Instrumentation only —
+     * reached through `__pmdTestApi.lakeside` behind the debug-hooks gate.
+     * Null when the lake closes first.
+     */
+    bench(ms: number): Promise<LakeBench | null> {
+        if (this.disposed) return Promise.resolve(null);
+        const frames: number[] = [];
+        this.benchFrames = frames;
+        const from = performance.now();
+        return new Promise(resolve =>
+            setTimeout(() => {
+                if (this.benchFrames === frames) this.benchFrames = null;
+                if (this.disposed) {
+                    resolve(null);
+                    return;
+                }
+                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                const { calls, triangles } = this.renderer.info.render;
+                resolve(
+                    summariseBench(frames, performance.now() - from, { width: buffer.x, height: buffer.y }, calls, triangles),
+                );
+            }, ms),
+        );
     }
 
     /**
@@ -543,6 +602,7 @@ export class LakesideScene {
 
     private frame(): void {
         const now = performance.now();
+        this.benchFrames?.push(now - this.last);
         const dtMs = Math.min(now - this.last, 100);
         this.last = now;
         const dt = dtMs / 1000;

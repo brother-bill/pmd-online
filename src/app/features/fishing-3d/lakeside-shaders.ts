@@ -162,7 +162,12 @@ void main() {
     float dist = length(cameraPosition - vWorld);
     // Ripples fade out with distance: past ~60 units they alias into
     // sparkle, which is exactly the flicker 2.3.1 asks us not to make.
+    // LAKE_LIGHT (D9's quality step) has none: six noise taps a fragment.
+#ifdef LAKE_LIGHT
+    vec2 rg = vec2(0.0);
+#else
     vec2 rg = rippleGrad(vWorld.xz) * uRipple * (1.0 - smoothstep(25.0, 70.0, dist));
+#endif
     vec3 n = normalize(vec3(-(w.y + rg.x), 1.0, -(w.z + rg.y)));
     vec3 v = normalize(cameraPosition - vWorld);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -174,7 +179,12 @@ void main() {
     // What the water mirrors: the sky, and just above the horizon the far
     // bank's hills and treeline, as a dark band (no reflection pass: the
     // bank is a known height, so it is a function of the ray like the sky).
+    // LAKE_LIGHT skips the sky lookup: grazing water takes the horizon, flat.
+#ifdef LAKE_LIGHT
+    vec3 refl = uHorizon;
+#else
     vec3 refl = skyGradient(r);
+#endif
     refl = mix(refl, uBank, (1.0 - smoothstep(0.015, 0.075, r.y)) * 0.8);
     vec3 col = mix(body, refl, fres * 0.85);
     col += uLightColor * pow(max(dot(r, uLightDir), 0.0), uShininess) * uSpecular;

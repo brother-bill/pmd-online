@@ -304,8 +304,35 @@ export const FISHING_3D = {
         /** A stick or key pull counts past this share of full travel. */
         pullThreshold: 0.35,
     },
+    /**
+     * D9's quality step (F3D-7): what "Light" draws. Measured under
+     * SwiftShader on a 390x844 DPR-3 phone profile (the floor, doc 44 §9.2):
+     * Full held 26-27 fps; the water is the whole cost (hidden, 54 fps), so
+     * Light is a coarser plane (64x64: 35 fps alone), half the drawing
+     * buffer per axis, and the water's two ripple layers and sky lookup off.
+     */
+    light: {
+        maxPixelRatio: 1,
+        waterSegments: 64,
+    },
+    /**
+     * Auto (the default): after the lake has drawn for `warmupMs`, bench
+     * `sampleMs` of frames and step down to Light under `minFps` — D9's
+     * "automatic step from the first seconds of frame times".
+     */
+    autoQuality: {
+        warmupMs: 1_000,
+        sampleMs: 2_000,
+        minFps: 30,
+    },
 } as const;
 
 /** The player's answer to "what time is it at the lake?" (D3). */
 export type LakeTimeMode = 'clock' | 'day' | 'night';
 export const LAKE_TIME_MODES: readonly LakeTimeMode[] = ['clock', 'day', 'night'];
+
+/** How much the lake draws (D9, F3D-7): measured for the device, or pinned. */
+export type LakeQualityMode = 'auto' | 'full' | 'light';
+export const LAKE_QUALITY_MODES: readonly LakeQualityMode[] = ['auto', 'full', 'light'];
+/** What a frame is actually drawn at, once Auto has decided. */
+export type LakeQuality = Exclude<LakeQualityMode, 'auto'>;
