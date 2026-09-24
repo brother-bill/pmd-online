@@ -741,8 +741,9 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (state.phase === 'planning' && run) {
-            // Once per applied tick, like the HUD: the panel derives every row from it.
-            if (this.planning.state() !== state) {
+            // Once per applied tick, like the HUD: the panel derives every row
+            // from it. Not on the way out (Save & leave): nobody is planning.
+            if (this.planning.state() !== state && !this.leaveAtPlanning) {
                 this.planning.publish({
                     state,
                     // Solo, this client is the host; R6's session says otherwise.
