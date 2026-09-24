@@ -44,6 +44,11 @@ export interface KitchenAutopilotPort {
 export class KitchenAutopilot {
     private readonly bot = new KitchenBot(undefined, { lagged: true });
 
+    /** What the crew is doing, chef by chef (`KitchenBot.describe`) — the probe's diagnosis of a stall. */
+    describe(): string[] {
+        return this.bot.describe();
+    }
+
     /** One applied state; presses whatever the crew plans for the local chef. */
     applied(state: KitchenState, port: KitchenAutopilotPort): KitchenIntent[] {
         const me = port.me;

@@ -163,7 +163,7 @@ export interface RestaurantStateSnapshot {
     radioAt: number | null;
     layout: { rows: readonly string[]; vessels: Readonly<Record<string, 'pot' | 'pan'>> } | null;
     /** The crew bot (`restaurantBot`): on, riding this service, states it read, intents it pressed. */
-    bot: { on: boolean; attached: boolean; states: number; pressed: number };
+    bot: { on: boolean; attached: boolean; states: number; pressed: number; crew: string[] };
     /** The chef's table this client sits at (doc 45 §3.8): seats in order, who hosts it, a live card. */
     lobby: { seats: string[]; ready: boolean[]; host: string; proposed: boolean } | null;
     blueprintId: string;
@@ -345,6 +345,8 @@ export class RestaurantScene extends DistrictScene {
     private detachAutopilot?: () => void;
     /** What the crew bot did this visit — the probe's evidence that both clients cooked. */
     private autopilotTally = { states: 0, pressed: 0 };
+    /** The crew bot riding this service, if any — its jobs are the probe's diagnosis of a stall. */
+    private pilot?: KitchenAutopilot;
     private lastMove: KitchenDir = 0;
     /** The one-day service's pay-once id (`kitchenRunId(seed)`); a run keys itself per day. */
     private serviceKey = '';
@@ -1240,7 +1242,8 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (state.phase === 'over') {
-            if (run?.status === 'retired' && this.summaryShownFor !== run.id) {
+            // A spectator banked nothing in this run: no summary of somebody else's pay.
+            if (run?.status === 'retired' && this.summaryShownFor !== run.id && kitchen.self >= 0) {
                 this.summaryShownFor = run.id;
                 void this.closeRetiredRun(state);
             }
@@ -1693,7 +1696,12 @@ export class RestaurantScene extends DistrictScene {
             run: state?.run ? { day: state.run.day, status: state.run.status, till: state.run.till } : null,
             radioAt: state?.radio?.at ?? null,
             layout: state?.layout ?? null,
-            bot: { on: this.autopilot, attached: this.detachAutopilot !== undefined, ...this.autopilotTally },
+            bot: {
+                on: this.autopilot,
+                attached: this.detachAutopilot !== undefined,
+                ...this.autopilotTally,
+                crew: this.pilot?.describe() ?? [],
+            },
             lobby: this.lobby.atTable()
                 ? {
                       seats: this.lobby.seats().map(seat => seat.id),
@@ -1761,6 +1769,7 @@ export class RestaurantScene extends DistrictScene {
 
     private attachAutopilot(): void {
         const pilot = new KitchenAutopilot();
+        this.pilot = pilot;
         const session = this.kitchenSession;
         const tally = this.autopilotTally;
         this.detachAutopilot = session.onEveryApplied(state => {
