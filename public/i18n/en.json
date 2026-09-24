@@ -3253,7 +3253,10 @@
                     "controls": {
                         "keyboard": "Space or Enter casts, strikes and stops the marker. While a fish fights, the arrows or A and D pull the rod, and S pulls it back. Camera, with the lake selected: arrows or WASD turn it, Q and E zoom out and in, R puts it back. Or drag with the mouse and scroll to zoom.",
                         "gamepad": "Ⓐ on the action button casts, strikes and stops the marker. While a fish fights, the left stick pulls the rod. Camera: either stick turns it otherwise, the right stick always does, LT and RT zoom, R3 puts it back.",
-                        "touch": "The action button casts, strikes and stops the marker. While a fish fights, pull with the pad at the bottom left. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back."
+                        "touch": "The action button casts, strikes and stops the marker. While a fish fights, pull with the pad at the bottom left. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
+                        "button": "Controls",
+                        "title": "Controls",
+                        "close": "Close"
                     },
                     "action": {
                         "cast": "Cast",

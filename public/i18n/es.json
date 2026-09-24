@@ -2368,7 +2368,10 @@
                     "controls": {
                         "keyboard": "Espacio o Intro lanza, tira y detiene el marcador. Mientras un pez lucha, las flechas o A y D tiran de la caña, y S tira hacia atrás. Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",
                         "gamepad": "Ⓐ en el botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, el stick izquierdo tira de la caña. Cámara: si no, cualquier stick la gira; el derecho siempre. LT y RT hacen zoom, R3 la devuelve a su sitio.",
-                        "touch": "El botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, tira con el panel de abajo a la izquierda. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio."
+                        "touch": "El botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, tira con el panel de abajo a la izquierda. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
+                        "button": "Controles",
+                        "title": "Controles",
+                        "close": "Cerrar"
                     },
                     "action": {
                         "cast": "Lanzar",
