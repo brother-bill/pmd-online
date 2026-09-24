@@ -329,6 +329,7 @@ export class RestaurantScene extends DistrictScene {
     private titleRef?: DialogRef<RestaurantTitleComponent>;
 
     private roomObjects: Phaser.GameObjects.GameObject[] = [];
+    private recordsBoard?: Phaser.GameObjects.Graphics;
     private chefTable?: TableProp;
 
     /** The running service, if any. */
@@ -418,6 +419,7 @@ export class RestaurantScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.roomObjects = [];
+        this.recordsBoard = undefined;
         this.chefTable = undefined;
         this.kitchen = undefined;
         this.view = undefined;
@@ -490,12 +492,15 @@ export class RestaurantScene extends DistrictScene {
         const cell = recordsBoardWall(this.layout);
         const x = (cell % this.layout.w) * ROOM_CELL_PX;
         const y = Math.floor(cell / this.layout.w) * ROOM_CELL_PX;
+        this.recordsBoard?.destroy();
         const g = this.add.graphics().setDepth(INTERIOR_DEPTHS.wallSkin + 0.5);
         g.fillStyle(0x6e4a2a, 1).fillRect(x + 1, y + 2, ROOM_CELL_PX - 2, ROOM_CELL_PX - 4);
         g.fillStyle(0xc9985a, 1).fillRect(x + 2, y + 3, ROOM_CELL_PX - 4, ROOM_CELL_PX - 6);
         g.fillStyle(0xf8d030, 1).fillRect(x + 6, y + 5, 4, 3).fillRect(x + 7, y + 8, 2, 2).fillRect(x + 6, y + 10, 4, 1);
         g.fillStyle(0xffffff, 0.9).fillRect(x + 3, y + 5, 2, 2).fillRect(x + 11, y + 6, 2, 3);
-        this.roomObjects.push(g);
+        // Not one of `roomObjects`: the room redraws when its atlas and
+        // furniture land, and the board is drawn once, with the stations.
+        this.recordsBoard = g;
     }
 
     protected override async onDistrictCreate(): Promise<void> {
