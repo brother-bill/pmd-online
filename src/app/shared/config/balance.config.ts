@@ -1842,7 +1842,12 @@ export const BALANCE = {
     fish3dWrangleSlackPerSec: 0.1,
     /** Timing-bar stops needed per tier — the fish's stamina (doc 44 §2.3). */
     fish3dTimingReps: { junk: 1, common: 1, uncommon: 2, rare: 3, veryRare: 4, legendary: 5 },
-    /** One bottom-to-top pass of the timing marker (ms), linear. */
+    /**
+     * One bottom-to-top pass of the timing marker (ms), linear. Legendary
+     * shares veryRare's pass (and zone): F3D-5's parity spec found doc 44's
+     * 1000 ms × 0.18 left the typical player 7 points under the 2D reel, so
+     * a legendary is harder by its five stops, not by a narrower window.
+     */
     fish3dTimingSweepMs: {
         junk: 1_500,
         common: 1_400,
