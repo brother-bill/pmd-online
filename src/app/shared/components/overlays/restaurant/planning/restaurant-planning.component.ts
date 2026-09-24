@@ -421,7 +421,9 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                         {{ t(planning.ready() ? 'story.restaurant.planning.ready' : 'story.restaurant.planning.readyUp') }}
                     </button>
                 }
-                <button type="button" class="pmd-button" (click)="close()">
+                <!-- Not mid-edit: Done or Discard are the editor's two ways out,
+                     so the room is never left dressed as a draft nobody holds. -->
+                <button type="button" class="pmd-button" [attr.aria-disabled]="!!planning.draft() || null" (click)="close()">
                     {{ t('story.restaurant.planning.walk') }}
                 </button>
             </div>
@@ -766,7 +768,12 @@ export class RestaurantPlanningComponent {
             if (this.menuKey() !== null) this.drop.set(undefined);
         });
 
-        destroyRef.onDestroy(() => this.releaseEditingInput());
+        destroyRef.onDestroy(() => {
+            // However the panel went (the doors opened, the scene left), a
+            // draft nobody can see any more is dropped, not left on the room.
+            this.planning.stopEditing();
+            this.releaseEditingInput();
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -912,6 +919,7 @@ export class RestaurantPlanningComponent {
     }
 
     protected close(): void {
+        if (this.planning.draft()) return;
         this.dialogRef.close();
     }
 
