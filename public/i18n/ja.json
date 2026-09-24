@@ -3717,7 +3717,11 @@
                     "bottle": "できたドリンク",
                     "mix": "できた料理",
                     "mop": "モップ"
-                }
+                },
+                "syncing": "再同期中…",
+                "synced": "同期中",
+                "syncRtt": "同期中 · {{ms}} ms",
+                "desyncs": "再同期 {{count}} 回"
             },
             "results": {
                 "title": "営業終了 — {{layout}}",

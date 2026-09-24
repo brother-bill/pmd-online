@@ -18,7 +18,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getDungeonById } from '../../config/dungeon-registry';
 import type { DishDef } from '../../config/recipes.config';
 import type { BlueprintDef } from '../../config/restaurant/blueprints';
-import type { KitchenAssists } from '../../lib/kitchen/kitchen-machine';
+import type { KitchenAssists, KitchenRunSetup } from '../../lib/kitchen/kitchen-machine';
 import { PmdDialogFrameComponent } from '../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { RestaurantAssistsComponent } from '../overlays/restaurant/assists/restaurant-assists.component';
@@ -30,17 +30,8 @@ export interface RestaurantLobbyDialogData {
     /** The room on screen, which the draft starts from. */
     blueprintId: string;
     palette: string;
-}
-
-/**
- * What the dialog closes with: the start to deal, and — for a start read off
- * the shared table rather than Solo — the table host, who frames the synced
- * service from tick 0 (§3.8). The table itself is left as the dialog closes,
- * so the scene cannot ask it afterwards.
- */
-export interface RestaurantLobbyResult {
-    start: RestaurantStart;
-    tableHost?: string;
+    /** Our café's run facts (doc 45 §13): a start dealt here is a run. */
+    run?: KitchenRunSetup;
 }
 
 type LobbyTab = 'blueprint' | 'menu' | 'chefs' | 'continue';
@@ -105,8 +96,8 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
  * - **The status line is a polite live region**: a chef readying, a veto
  *   landing and the card changing are announced where they happen.
  *
- * Closes with a `RestaurantLobbyResult` — the start the scene deals from
- * (Solo, or the table's `started`) — or with nothing.
+ * Closes with the `RestaurantStart` the scene deals from (Solo, or the
+ * table's `started`), or with nothing.
  */
 @Component({
     selector: 'app-restaurant-lobby-dialog',
@@ -502,7 +493,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
     ],
 })
 export class RestaurantLobbyDialogComponent {
-    private readonly dialogRef = inject<DialogRef<RestaurantLobbyResult | undefined>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<RestaurantStart | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
@@ -567,14 +558,16 @@ export class RestaurantLobbyDialogComponent {
         if (!this.lobby.atTable()) this.lobby.resetDraft(this.data.blueprintId, this.data.palette);
 
         // The table started: every seated chef's dialog closes on the same
-        // payload, read off the same `started` event.
-        // Closed from a microtask, not from inside the effect: closing
-        // destroys this view, and destroying a view while change detection
-        // is running ITS effects throws ("view[EFFECTS] is not iterable").
+        // payload, read off the same `started` event. Closed from a microtask:
+        // closing destroys this view, and doing that from inside its own
+        // effect, mid change detection, left Angular walking a destroyed
+        // view ("view[EFFECTS] is not iterable" on every chef at Start).
+        let closing = false;
         effect(() => {
             const start = this.lobby.start();
-            const tableHost = this.lobby.state()?.hostId;
-            if (start) queueMicrotask(() => this.dialogRef.close({ start, tableHost } satisfies RestaurantLobbyResult));
+            if (!start || closing) return;
+            closing = true;
+            queueMicrotask(() => this.dialogRef.close(start));
         });
 
         // Walking away from the table is standing up from it — unless it has
@@ -711,8 +704,8 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected solo(): void {
-        const start = this.lobby.solo(this.data.selfSpecies);
-        if (start) this.dialogRef.close({ start } satisfies RestaurantLobbyResult);
+        const start = this.lobby.solo(this.data.selfSpecies, this.data.run);
+        if (start) this.dialogRef.close(start);
     }
 
     protected together(): void {
@@ -721,7 +714,7 @@ export class RestaurantLobbyDialogComponent {
     }
 
     protected startTogether(): void {
-        this.lobby.startTogether(this.data.selfSpecies);
+        this.lobby.startTogether(this.data.selfSpecies, this.data.run);
     }
 
     protected close(): void {
