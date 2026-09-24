@@ -3722,7 +3722,13 @@
                 "syncing": "再同期中…",
                 "synced": "同期中",
                 "syncRtt": "同期中 · {{ms}} ms",
-                "desyncs": "再同期 {{count}} 回"
+                "desyncs": "再同期 {{count}} 回",
+                "watching": {
+                    "spectator": "観戦中 — 来たときには営業がもう始まっていました。",
+                    "spectatorNext": "観戦中 — 次に店を開けるとき、キッチンに入ります。",
+                    "parked": "接続が切れました — 営業が終わるまで観戦します。",
+                    "parkedNext": "接続が切れました — 次に店を開けるとき、キッチンに戻ります。"
+                }
             },
             "results": {
                 "title": "営業終了 — {{layout}}",
