@@ -631,6 +631,10 @@ export class RestaurantPlanningComponent {
     protected readonly tab = signal<PlanningTab>(this.planning.draft() ? 'layout' : 'tomorrow');
     /** The dish chosen to swap out, before its replacement is picked. */
     protected readonly drop = signal<string | undefined>(undefined);
+    private readonly menuKey = computed(() => {
+        const state = this.planning.state();
+        return state ? `${state.run?.id}:${state.run?.day}:${state.menu.join(',')}` : null;
+    });
 
     protected readonly day = computed(() => this.planning.state()?.run?.day ?? 1);
     protected readonly till = computed(() => this.planning.state()?.run?.till ?? 0);
@@ -757,9 +761,9 @@ export class RestaurantPlanningComponent {
             });
 
         // A menu change landed (or planning moved on): forget the half-made swap.
+        // Keyed on the menu's contents — the state itself is new every tick.
         effect(() => {
-            this.planning.state()?.menu;
-            this.drop.set(undefined);
+            if (this.menuKey() !== null) this.drop.set(undefined);
         });
 
         destroyRef.onDestroy(() => this.releaseEditingInput());
