@@ -421,6 +421,50 @@ describe('restaurant sync — a run between days (§13.2, §16.6)', () => {
         expect(late.stats().desyncs).toBe(0);
     });
 
+    it("a spectator seated in a departed chef's place cooks: its presses are not that chef's, already seen", () => {
+        const room = new FakeKitchenRoom({ seed: 11, drop: { ckIntent: 0.1, ckFrame: 0.05 } });
+        const rig = new SyncRig(room);
+        const solo: KitchenSetup = {
+            ...runSetup(),
+            seed: 6,
+            menu: ['apple_slices', 'sitrus_sizzle'],
+            chefs: [pair[0]],
+            assists: { patience: 3, speed: 0, burn: 0 },
+            species: ['Fomantis', 'Wingull', 'Wurmple', 'Cutiefly', 'Wooloo', 'Pansage'],
+        };
+        const bot = new KitchenBot();
+        let s = initKitchen(solo);
+        while (s.phase !== 'ended') s = stepKitchen(s, bot.plan(s));
+        s = stepKitchen(s, [{ h: { kind: 'next' } }]);
+        const checkpoint = checkpointOf(s, { savedAt: 0, palette: { tileset: 'TinyWoods', variant: '0' } })!;
+        // Planning with 'bbb' in seat 1, and 'bbb' walking about it (chefs walk
+        // between days, §13.3): seat 1's watermark climbs to 30.
+        const start: KitchenSetup = { ...solo, chefs: pair, resume: checkpoint };
+        const host = rig.add('aaa', { setup: start, hostId: 'aaa' });
+        const guest = rig.add('bbb', { setup: start, hostId: 'aaa' });
+        for (let i = 0; i < 30; i++) {
+            guest.submit({ kind: 'mv', d: i % 2 ? 3 : 7, x: 0, y: 0 });
+            rig.runUntil(() => false, 60);
+        }
+        expect(rig.runUntil(() => (host.current()!.seen[1] ?? 0) >= 30, 5_000)).toBe(true);
+        expect(host.current()!.phase).toBe('planning');
+
+        // 'bbb' reloads — gone for good — and comes back as 'ccc', a spectator.
+        rig.drop('bbb');
+        const late = rig.add('ccc', { runId: host.run });
+        expect(rig.runUntil(() => late.current()?.phase === 'planning', 5_000)).toBe(true);
+        const roster = host.openRoster(peer => ({ peer, species: 'Chikorita' }));
+        expect(roster.map(seat => seat.peer)).toEqual(['aaa', 'ccc']);
+        host.host({ kind: 'open', roster });
+        expect(rig.runUntil(() => late.me === 1 && late.current()!.phase === 'service', 10_000)).toBe(true);
+
+        // Seat 1's watermark was 'bbb''s: 'ccc''s first presses must still land, and be acked.
+        late.submit({ kind: 'mv', d: 5, x: 0, y: 0 });
+        expect(rig.runUntil(() => host.current()!.chefs[1].move === 5, 5_000)).toBe(true);
+        expect(rig.runUntil(() => late.pending === 0, 5_000)).toBe(true);
+        expect(late.stats().desyncs).toBe(0);
+    });
+
     it("a guest's chop strokes are each delivered — st is counted, never superseded (kitchen-protocol.ts)", () => {
         const room = new FakeKitchenRoom({ seed: 7, latencyMs: [200, 200] });
         const rig = new SyncRig(room);
