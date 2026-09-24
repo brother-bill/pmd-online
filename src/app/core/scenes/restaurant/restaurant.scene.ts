@@ -75,8 +75,11 @@ import { KitchenLoopback } from './kitchen-loopback';
 import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
+import type { KitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
+import { createPlanningLayer } from './planning';
+import { RestaurantPlanningService } from '../../services/restaurant/restaurant-planning.service';
 import { needsTutorial, tutorialSetup, TUTORIAL_PITCH } from './tutorial/tutorial-shift';
 import { createRadioLayer } from './radio';
 import { runPlaylist } from './radio/radio-track';
@@ -223,6 +226,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly planning = inject(RestaurantPlanningService);
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -241,6 +245,12 @@ export class RestaurantScene extends DistrictScene {
     private lastKitchen?: KitchenLoopback;
     private view?: KitchenView;
     private layers: KitchenLayer[] = [];
+    /** The grid the room and the grid-bound layers were drawn for — a buy or a layout commit replaces it. */
+    private layerGrid?: KitchenGrid;
+    /** The cells the room's flat colour is drawn from: the blueprint's, or a run's re-organised room. */
+    private roomKinds?: readonly CellKind[];
+    /** Detach the planning seam's host-input sink. */
+    private detachPlanning?: () => void;
     private lastMove: KitchenDir = 0;
     /** The one-day service's pay-once id (`kitchenRunId(seed)`); a run keys itself per day. */
     private serviceKey = '';
@@ -304,6 +314,9 @@ export class RestaurantScene extends DistrictScene {
         this.kitchen = undefined;
         this.view = undefined;
         this.layers = [];
+        this.layerGrid = undefined;
+        this.roomKinds = undefined;
+        this.detachPlanning = undefined;
         this.lastMove = 0;
         this.serviceKey = '';
         this.tutorialShift = false;
@@ -439,7 +452,8 @@ export class RestaurantScene extends DistrictScene {
         this.roomSet?.destroy();
         for (const object of this.roomObjects) object.destroy();
         this.roomObjects = [];
-        const { w, h, kinds, door } = this.layout;
+        const { w, h, door } = this.layout;
+        const kinds = this.roomKinds ?? this.layout.kinds;
         this.roomSet = buildInteriorSet({
             scene: this,
             room: {
@@ -850,9 +864,30 @@ export class RestaurantScene extends DistrictScene {
 
         const view = new KitchenView(this, this.pokemonLoader);
         this.view = view;
-        const context: KitchenLayerContext = {
+        // Solo, this client is the host: the planning panel's actions are its host inputs.
+        this.detachPlanning = this.planning.attach(input => this.kitchen?.host(input));
+        const grid = gridOf(kitchen.state);
+        const context = this.layerContext(kitchen, grid);
+        this.layerGrid = grid;
+        // A resumed run may stand in a re-organised room (§13.4).
+        if (kitchen.state.layout) {
+            this.roomKinds = grid.kinds;
+            this.drawRoom();
+        }
+        this.layers = [
+            createStationsLayer(context),
+            createCustomersLayer(context),
+            createRadioLayer(context, this.musicService),
+            createPlanningLayer(context, this.planning),
+            createModifiersLayer(context),
+        ];
+        await view.mount(kitchen.state);
+    }
+
+    private layerContext(kitchen: KitchenLoopback, grid: KitchenGrid): KitchenLayerContext {
+        return {
             scene: this,
-            grid: gridOf(kitchen.state),
+            grid,
             layout: this.layout,
             self: kitchen.self,
             reducedMotion: prefersReducedMotion(),
@@ -861,13 +896,31 @@ export class RestaurantScene extends DistrictScene {
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
         };
+    }
+
+    /**
+     * The room changed shape under the service — a planning buy (a slot
+     * became a stove), a layout commit, a menu change moving the crates, or
+     * the day's off-menu request (§14 day 9). The machine's grid is the
+     * truth, so the flat room and every layer bound to a grid are rebuilt on
+     * it. It only happens between shifts or at the doors' opening, when no
+     * customer is in the room.
+     */
+    private followGrid(kitchen: KitchenLoopback): void {
+        const grid = gridOf(kitchen.state);
+        if (grid === this.layerGrid) return;
+        this.layerGrid = grid;
+        this.roomKinds = grid.kinds;
+        this.drawRoom();
+        const context = this.layerContext(kitchen, grid);
+        for (const layer of this.layers) layer.destroy();
         this.layers = [
             createStationsLayer(context),
             createCustomersLayer(context),
             createRadioLayer(context, this.musicService),
+            createPlanningLayer(context, this.planning),
             createModifiersLayer(context),
         ];
-        await view.mount(kitchen.state);
     }
 
     /** One of the local chef's intents, as if pressed (`__pmdTestApi.restaurantIntent`). */
@@ -897,6 +950,7 @@ export class RestaurantScene extends DistrictScene {
         this.readPause(kitchen);
         this.readMove(kitchen);
         kitchen.advance();
+        this.followGrid(kitchen);
         const alpha = kitchen.alpha();
         this.view?.render(kitchen.state, kitchen.prev, alpha);
         for (const layer of this.layers) layer.render(kitchen.state, kitchen.prev, alpha);
@@ -937,6 +991,7 @@ export class RestaurantScene extends DistrictScene {
     private followPhase(kitchen: KitchenLoopback): void {
         const state = kitchen.state;
         const run = state.run;
+        if (state.phase !== 'planning' && this.planning.state()) this.planning.clear();
         if (state.phase === 'countdown' && run) {
             const key = `${run.id}:${run.day}`;
             if (this.dayCardKey !== key) {
@@ -954,6 +1009,16 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (state.phase === 'planning' && run) {
+            // Once per applied tick, like the HUD: the panel derives every row
+            // from it. Not on the way out (Save & leave): nobody is planning.
+            if (this.planning.state() !== state && !this.leaveAtPlanning) {
+                this.planning.publish({
+                    state,
+                    // Solo, this client is the host; R6's session says otherwise.
+                    host: true,
+                    cafeLevel: cafeLevel(this.records.record().xp),
+                });
+            }
             const key = `${run.id}:${run.day}`;
             if (this.checkpointKey === key) return;
             this.checkpointKey = key;
@@ -1314,12 +1379,21 @@ export class RestaurantScene extends DistrictScene {
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
         this.hud.clear();
+        this.planning.clear();
+        this.detachPlanning?.();
+        this.detachPlanning = undefined;
         this.publishedState = undefined;
         const chef = kitchen.state.chefs[kitchen.self];
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
+        this.layerGrid = undefined;
         this.view?.destroy();
         this.view = undefined;
+        // The lobby walks the room as authored (its colliders are the blueprint's).
+        if (this.roomKinds) {
+            this.roomKinds = undefined;
+            this.drawRoom();
+        }
 
         const sprite = this.player?.sprite;
         const body = sprite?.body as Phaser.Physics.Arcade.Body | undefined;
@@ -1377,6 +1451,9 @@ export class RestaurantScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hud.clear();
+        this.planning.clear();
+        this.detachPlanning?.();
+        this.detachPlanning = undefined;
         for (const layer of this.layers) layer.destroy();
         this.layers = [];
         this.view?.destroy();
