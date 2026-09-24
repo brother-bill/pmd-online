@@ -316,6 +316,21 @@ interface ParkableLoop {
                 </div>
             }
         </div>
+        <!-- The settings hint (owner, 2026-09-24): after two rare-or-better
+             fish lost on this reel, the equal-odds settings are named. The
+             status region is always in the DOM, so the line is announced when
+             it arrives; the button sits outside it, so it is not read as part
+             of the sentence. -->
+        <div class="settings-hint" [hidden]="!fishing.settingsHint()">
+            <p class="settings-hint-text" role="status">
+                {{ fishing.settingsHint() ? settingsHintText() : '' }}
+            </p>
+            @if (fishing.settingsHint()) {
+                <button type="button" class="pmd-button hint-dismiss" (click)="dismissSettingsHint()">
+                    {{ t('story.fishing.ui.lake.settingsHint.dismiss') }}
+                </button>
+            }
+        </div>
         <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.time.label')" aria-describedby="lake-time-hint">
             <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.time.label') }}</span>
             @for (mode of modes; track mode) {
@@ -589,6 +604,25 @@ interface ParkableLoop {
             .lake-action[aria-disabled='true'] {
                 opacity: 0.6;
             }
+            .settings-hint:not([hidden]) {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 4px 8px;
+                border: 1px solid var(--pmd-gold, #ffd54a);
+            }
+            .settings-hint-text {
+                flex: 1;
+                margin: 0;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .hint-dismiss {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                padding: 4px 10px;
+                min-height: 24px;
+            }
             .time {
                 display: flex;
                 align-items: center;
@@ -814,6 +848,21 @@ export class LakesideViewComponent {
                 // Starting, or the wrangle: the button says so and does nothing.
                 return;
         }
+    }
+
+    /** The hint names the settings by the labels the Fish tab shows them with. */
+    protected settingsHintText(): string {
+        return this.t('story.fishing.ui.lake.settingsHint.text', {
+            patient: this.t('story.fishing.ui.patient'),
+            simple: this.t('story.fishing.ui.simpleReel'),
+            tab: this.t('story.fishing.ui.tab.fish'),
+        });
+    }
+
+    /** Close the hint for good, and keep focus in the lake rather than on nothing. */
+    protected dismissSettingsHint(): void {
+        void this.fishing.dismissSettingsHint();
+        this.actionButton().nativeElement.focus();
     }
 
     /** A mouse or a finger acts when it lands, not on release (a stop is timed). */

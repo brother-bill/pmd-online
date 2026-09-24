@@ -3268,7 +3268,11 @@
                         "escaped": "The line has gone slack, and the wake heads out into the lake.",
                         "missed": "The bobber has bobbed back up. Nothing is on the line."
                     },
-                    "lineOut": "Reel your line in before switching views."
+                    "lineOut": "Reel your line in before switching views.",
+                    "settingsHint": {
+                        "text": "Tip: “{{patient}}” and “{{simple}}”, on the {{tab}} tab, give the same odds without the timing fight.",
+                        "dismiss": "Dismiss"
+                    }
                 }
             }
         },

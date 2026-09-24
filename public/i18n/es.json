@@ -2383,7 +2383,11 @@
                         "escaped": "El sedal se ha aflojado y la estela se aleja lago adentro.",
                         "missed": "El flotador ha vuelto a subir. No hay nada en el sedal."
                     },
-                    "lineOut": "Recoge el sedal antes de cambiar de vista."
+                    "lineOut": "Recoge el sedal antes de cambiar de vista.",
+                    "settingsHint": {
+                        "text": "Consejo: «{{patient}}» y «{{simple}}», en la pestaña {{tab}}, dan las mismas probabilidades sin la lucha de precisión.",
+                        "dismiss": "Descartar"
+                    }
                 }
             }
         },
