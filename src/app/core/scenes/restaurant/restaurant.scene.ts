@@ -322,6 +322,13 @@ export class RestaurantScene extends DistrictScene {
     private checkpointKey?: string;
     /** *Leave* on a live run's results: walk out once planning's checkpoint is saved. */
     private leaveAtPlanning = false;
+    /**
+     * This client's results are still open. A guest reads them at their own
+     * pace, and the host's `next` can put the run in planning first — the
+     * planning panel waits for them to be closed rather than opening over
+     * them (the dock opens it once, as planning is published).
+     */
+    private readingResults = false;
     /** The run whose summary has opened, so a frozen `over` shows it once. */
     private summaryShownFor?: string;
     /** The tablecloth the room was last drawn in (§16.4) — redrawn when Spinda's shop changes it. */
@@ -379,6 +386,7 @@ export class RestaurantScene extends DistrictScene {
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
+        this.readingResults = false;
         this.summaryShownFor = undefined;
         this.drawnCloth = '';
         this.publishedState = undefined;
@@ -885,6 +893,7 @@ export class RestaurantScene extends DistrictScene {
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
+        this.readingResults = false;
         this.publishedState = undefined;
         this.holdRunner = false;
         this.restartFrom = { setup, open: setup.resume !== undefined };
@@ -1069,7 +1078,8 @@ export class RestaurantScene extends DistrictScene {
         if (state.phase === 'planning' && run) {
             // Once per applied tick, like the HUD: the panel derives every row
             // from it. Not on the way out (Save & leave): nobody is planning.
-            if (this.planning.state() !== state && !this.leaveAtPlanning) {
+            // Not over this client's own results either, until they close.
+            if (this.planning.state() !== state && !this.leaveAtPlanning && !this.readingResults) {
                 this.planning.publish({
                     state,
                     host: kitchen.isHost,
@@ -1120,6 +1130,7 @@ export class RestaurantScene extends DistrictScene {
         if (!this.scene.isActive() || this.kitchen !== kitchen) return;
 
         this.dialogBusy = true;
+        this.readingResults = true;
         const ref = this.dialogService.open<RestaurantResultsComponent, RestaurantResultsData>(
             RestaurantResultsComponent,
             {
@@ -1134,6 +1145,7 @@ export class RestaurantScene extends DistrictScene {
         );
         const choice = ((await firstValueFrom(ref.closed)) as RestaurantResultsChoice | undefined) ?? 'continue';
         this.dialogBusy = false;
+        this.readingResults = false;
         if (!this.scene.isActive() || this.kitchen !== kitchen) return;
 
         const run = state.run;
