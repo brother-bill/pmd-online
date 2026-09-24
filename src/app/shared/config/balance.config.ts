@@ -2547,6 +2547,8 @@ export const BALANCE = {
             staleBankDays: 7,
             /** Pay-once keys (`runId:day`, a service id) each player remembers (§7.3). */
             paidKeysKept: 50,
+            /** Longest café name the Sign field takes, in characters (R18) — what the facade's board holds. */
+            signMaxChars: 24,
         },
 
         // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──

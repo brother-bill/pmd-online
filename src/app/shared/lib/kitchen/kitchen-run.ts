@@ -73,6 +73,12 @@ export interface RunState {
     /** The menu tab's one change this planning phase has been spent. */
     menuDone: boolean;
     today?: DayToday;
+    /**
+     * The café's name on its sign (R18) — the dealer's, then whatever the
+     * host hangs in planning. Absent = Spinda's own (the default is a
+     * translated string, never state), so a run nobody named hashes as before.
+     */
+    sign?: string;
 }
 
 /** The radio (§16.1): 0 = today's track, 1…n = the run's playlist in order. */

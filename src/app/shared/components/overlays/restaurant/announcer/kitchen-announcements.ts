@@ -5,6 +5,7 @@ import type { CustomerLine } from '../../../../../core/scenes/restaurant/custome
 import { VESSEL_SIGNALS, kitchenFxCues } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { dayOf, gridOf, outageAt } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 
 /**
  * What the café's live region says (doc 45 §6.2), diffed out of two states —
@@ -23,7 +24,9 @@ import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
  * - **the clock** — the day's rule as the countdown starts, doors open,
  *   one minute left, last orders, doors closed;
  * - **the day's events** (§14): a power cut coming / on / over, the rush,
- *   the critic's arrival, a spill, a crate sold out, the restock.
+ *   the critic's arrival, a spill, a crate sold out, the restock;
+ * - **the sign** (R18): the host hung a new name in planning — said to every
+ *   chef off the frame that carried it, so a guest hears it too.
  */
 
 export type AnnouncerLine = CustomerLine;
@@ -51,6 +54,13 @@ export function kitchenAnnouncements(prev: KitchenState | undefined, state: Kitc
         return lines;
     }
     const grid = gridOf(state);
+
+    if (state.run && prev.run?.id === state.run.id && state.run.sign !== prev.run.sign) {
+        lines.push({
+            key: 'story.restaurant.sign.hung',
+            params: { name: state.run.sign ?? { key: CAFE_NAME_DEFAULT_KEY } },
+        });
+    }
 
     // The clock first: "the doors are open" should lead the first order.
     if (state.phase === 'countdown' && prev.phase !== 'countdown') lines.push(...dayRule(state));

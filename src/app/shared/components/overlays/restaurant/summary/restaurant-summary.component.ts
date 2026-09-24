@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getFurnitureDef } from '../../../../config/furniture-registry';
 import { getItemDef } from '../../../../config/item-registry';
@@ -27,6 +29,7 @@ import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-s
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
+            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <div class="body">
                 <ol class="days" [attr.aria-label]="t('story.restaurant.summary.daysLabel')">
@@ -100,6 +103,13 @@ import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-s
         `
             app-pmd-dialog-frame {
                 width: min(520px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
+            }
+            .cafe-name {
+                margin: 0 0 2px;
+                font-size: 12px;
+                line-height: 1.3;
+                letter-spacing: 1px;
+                color: var(--pmd-gold, #f8d030);
             }
             .title {
                 margin: 0 0 6px;
@@ -199,6 +209,11 @@ export class RestaurantSummaryComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly d = inject<RestaurantSummaryData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
+    /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.t(CAFE_NAME_DEFAULT_KEY);
+    }
 
     protected readonly questKey = questKey;
     protected readonly milestoneKey = milestoneKey;

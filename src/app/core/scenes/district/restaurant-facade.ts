@@ -82,6 +82,12 @@ export const RESTAURANT_FACADE = {
     signDy: 8,
     /** Sign text size in world px (the districts' crisp-text scale, as the marquee's). */
     signSizeWorldPx: 8,
+    /**
+     * The widest the name may letter, world px: the board right of the
+     * spiral. A longer name (R18: the player's own, up to 24 characters) is
+     * squeezed to it rather than painted past the board's edge.
+     */
+    signTextMaxWidth: 56,
     /** Spinda's spiral, painted on the sign's left end. */
     spiralRadius: 4,
     /** The chalk menu board on the wall, under the awning's lip and over the door. */
@@ -338,7 +344,7 @@ export interface FacadeOptions {
         sizeWorldPx: number,
         colour: string,
     ) => Phaser.GameObjects.Text | undefined;
-    /** The café's name for the sign. */
+    /** The café's name for the sign — `rename` changes it (R18). */
     name: string;
     /** Today's special, already worded for the board (empty = no board). */
     special: string;
@@ -356,6 +362,8 @@ export class RestaurantFacade {
     private readonly texts: Phaser.GameObjects.Text[] = [];
     private readonly busyText?: Phaser.GameObjects.Text;
     private readonly signText?: Phaser.GameObjects.Text;
+    /** The sign lettering's crisp-text scale before any squeeze. */
+    private readonly signScale: number = 1;
     private style?: FacadeStyle;
     private frontAlpha = 1;
     private lastInside = -1;
@@ -382,6 +390,10 @@ export class RestaurantFacade {
             return made;
         };
         this.signText = text(this.layout.signText, opts.name, def.signSizeWorldPx, def.signTextColour);
+        if (this.signText) {
+            this.signScale = this.signText.scaleX;
+            this.fitSign();
+        }
         if (opts.open) {
             text(this.layout.boardText, opts.special, def.boardSizeWorldPx, def.boardTextColour);
         }
@@ -424,6 +436,22 @@ export class RestaurantFacade {
         this.front.clear();
         this.drawFront();
         this.signText?.setColor('#' + style.sign[1].toString(16).padStart(6, '0'));
+    }
+
+    /** Hang a new name on the sign (R18) — the player's own café, or Spinda's. */
+    rename(name: string): void {
+        if (!this.signText || this.signText.text === name) return;
+        this.signText.setText(name);
+        this.fitSign();
+    }
+
+    /** Squeeze the lettering to the board: its own scale, or narrower for a long name. */
+    private fitSign(): void {
+        const sign = this.signText;
+        if (!sign) return;
+        sign.setScale(this.signScale);
+        const max = this.def.signTextMaxWidth;
+        if (sign.displayWidth > max) sign.setScale(this.signScale * (max / sign.displayWidth));
     }
 
     destroy(): void {

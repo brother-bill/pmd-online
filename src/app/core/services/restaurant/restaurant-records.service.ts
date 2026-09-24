@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { localDayKey, utcDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { ItemGrantService } from '../grant/item-grant.service';
@@ -12,6 +12,7 @@ import {
     keepRunCheckpoint,
     payRun,
     payStaleBanks,
+    renameCafe,
     restaurantRecordForDay,
     restaurantRecordOf,
     settleDay,
@@ -36,6 +37,7 @@ import {
     type CafeCosmeticRefusal,
 } from '../../../shared/lib/economy/restaurant-rewards';
 import type { MilestoneDef } from '../../../shared/config/restaurant-quests.config';
+import type { CafeNameRefusal } from '../../../shared/lib/kitchen/cafe-sign';
 
 /** What this session saw of a run, for its summary (§16.5) — the ledger does not keep these. */
 export interface RestaurantRunNotes {
@@ -59,6 +61,8 @@ export interface RestaurantRetirePayout {
 export type QuestClaimResult =
     | { ok: true; reward: ResolvedQuestReward; paid: number }
     | { ok: false; reason: QuestClaimRefusal | 'failed' };
+
+export type CafeRenameResult = { ok: true; name: string | null } | { ok: false; reason: CafeNameRefusal | 'failed' };
 
 export type CafeCosmeticResult =
     | { ok: true }
@@ -91,6 +95,32 @@ export class RestaurantRecordsService {
     private readonly _record = signal<PmdRestaurantRecord>(restaurantRecordOf(undefined));
     /** The last record read or written — for dialogs that want it synchronously. */
     readonly record = this._record.asReadonly();
+
+    /**
+     * The sign of the run on screen (R18): `undefined` while no run is (the
+     * café is this save's own), `null` for a run hung with Spinda's name.
+     */
+    private readonly _runSign = signal<string | null | undefined>(undefined);
+
+    /**
+     * The café's name — THE one signal every surface reads (R18): the title
+     * and day cards, the HUD, the results, the run summary, the records board
+     * and the facade on the Guild Grounds. While a run is on screen it is
+     * that run's sign — in a party the HOST's café (doc 45 §13.4: the host
+     * owns the run), hung through the session — and otherwise this save's own.
+     * Null is Spinda's own name, which the surface translates
+     * (`CAFE_NAME_DEFAULT_KEY`): a name is never an i18n key, and the default
+     * is never a stored string.
+     */
+    readonly cafeName = computed<string | null>(() => {
+        const run = this._runSign();
+        return run !== undefined ? run : (this._record().cafeName ?? null);
+    });
+
+    /** The café scene: the run on screen now carries this sign — `undefined` once none is. */
+    showRunSign(sign: string | null | undefined): void {
+        this._runSign.set(sign);
+    }
 
     /**
      * Per run id, what the days settled in THIS session saw. In memory on
@@ -363,6 +393,30 @@ export class RestaurantRecordsService {
             });
         } catch (error) {
             console.error('[restaurant] wearing a cosmetic failed', error);
+            return { ok: false, reason: 'failed' };
+        }
+    }
+
+    /**
+     * Rename this player's café (R18) — the lobby's Sign field, and the
+     * host's own save when they hang a new sign in planning. `''` is
+     * Spinda's own name back. The rule is `checkCafeName`, the machine's.
+     */
+    async renameCafe(raw: string): Promise<CafeRenameResult> {
+        try {
+            return await this.save.mutateTownRecords(current => {
+                const next = renameCafe(restaurantRecordOf(current.restaurant), raw);
+                if (typeof next === 'string') {
+                    return { patch: {}, result: { ok: false, reason: next } as CafeRenameResult };
+                }
+                this._record.set(next);
+                return {
+                    patch: { restaurant: next },
+                    result: { ok: true, name: next.cafeName ?? null } as CafeRenameResult,
+                };
+            });
+        } catch (error) {
+            console.error('[restaurant] renaming the café failed', error);
             return { ok: false, reason: 'failed' };
         }
     }

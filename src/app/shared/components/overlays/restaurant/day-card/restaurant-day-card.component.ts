@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
+import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { NESTED_PARAMS } from './restaurant-day-card.model';
 import type { DayCardText, DayCardView } from './restaurant-day-card.model';
@@ -40,7 +42,10 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
         <app-pmd-dialog-frame class="card" [label]="heading">
             <div class="head" pmdDialogHeader>
                 <span class="icon" aria-hidden="true">{{ card.glyph }}</span>
-                <h2 class="title">{{ heading }}</h2>
+                <div class="head-text">
+                    <p class="cafe-name">{{ cafeName() }}</p>
+                    <h2 class="title">{{ heading }}</h2>
+                </div>
             </div>
             <div class="body">
                 <p class="rule">{{ t({ key: card.ruleKey }) }}</p>
@@ -97,6 +102,12 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 font-size: 24px;
                 line-height: 1.2;
             }
+            .cafe-name {
+                font-size: 12px;
+                line-height: 1.3;
+                letter-spacing: 1px;
+                color: var(--pmd-gold, #f8d030);
+            }
             .title {
                 margin: 0;
                 font-size: 20px;
@@ -130,6 +141,7 @@ export class RestaurantDayCardComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly card = inject<DayCardDialogData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly records = inject(RestaurantRecordsService);
     private readonly openedAt = Date.now();
 
     protected readonly heading = this.t({
@@ -156,6 +168,11 @@ export class RestaurantDayCardComponent {
 
     protected dismiss(): void {
         this.dialogRef.close();
+    }
+
+    /** The café's name (R18): the run's sign — the host's in a party. */
+    protected cafeName(): string {
+        return this.records.cafeName() ?? this.resolve(CAFE_NAME_DEFAULT_KEY);
     }
 
     protected t(text: DayCardText): string {
