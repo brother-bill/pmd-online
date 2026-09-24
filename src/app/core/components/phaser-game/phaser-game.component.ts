@@ -36,6 +36,7 @@ import { TransferNoticeBannerComponent } from '../../../shared/components/overla
 import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
+import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 
 @Component({
@@ -189,11 +190,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
     private restoreGameClock?: () => void;
+    private releaseDevicePixels?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
         this.releaseKeyboardScope?.();
         this.restoreGameClock?.();
+        this.releaseDevicePixels?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -238,6 +241,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // is unfocused and for its first 120 frames, which below 60fps is a
         // slow-motion switch on the whole simulation (see game-clock.ts)
         this.restoreGameClock = keepGameClockRealTime(this.game);
+        // …and the canvas's backing store is one pixel per DEVICE pixel, not
+        // a 1920x1080 image the browser stretches nearest-neighbour by 1.33
+        // or 0.67 — the grain on every world label and bubble (R22). The game
+        // size above is untouched; see device-pixel-canvas.ts
+        this.releaseDevicePixels = installDevicePixelCanvas(this.game);
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();

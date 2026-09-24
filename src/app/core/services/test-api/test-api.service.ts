@@ -1026,6 +1026,22 @@ export class TestApiService {
                 return scene?.chatBubbles?.describe() ?? [];
             },
 
+            /**
+             * R22: for every world label and bubble text the active scene
+             * draws, device px per texel and the corner's sub-pixel offset,
+             * read off the quad handed to the GPU on the next frame against
+             * the canvas's device-pixel box. Crisp is 1 and 0. See
+             * `world-text-probe.ts`; null before a scene exists.
+             */
+            worldTextPixelGrid: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as Scene | null;
+                if (!scene?.game) return null;
+                const { probeWorldTextGrid } = await import(
+                    '../../../shared/lib/canvas-text/world-text-probe'
+                );
+                return probeWorldTextGrid(scene);
+            },
+
             // ─── emotes (doc 23 §11) ───
             /**
              * Play an emote as the local player, by registry id
