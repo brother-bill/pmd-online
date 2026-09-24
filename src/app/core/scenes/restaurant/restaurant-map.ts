@@ -1,7 +1,8 @@
 import { Scenes } from '../../../shared/enums/scenes';
 import type { BlueprintDef, CellKind } from '../../../shared/config/restaurant/blueprints';
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
-import { blueprintKinds } from '../../../shared/lib/kitchen/kitchen-grid';
+import { blueprintKinds, isWallKind } from '../../../shared/lib/kitchen/kitchen-grid';
+import { DungeonTileSelector } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
 import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
@@ -80,6 +81,7 @@ const DOOR_REACH_PX = 6;
 /** Cell kinds the lobby walker cannot stand on. Seats, the aisle and the door are floor then. */
 const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
     'wall',
+    'partition',
     'crate',
     'stove',
     'board',
@@ -110,6 +112,7 @@ const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
 export const LOBBY_ANCHORS: Readonly<
     Record<string, { chefTable: [number, number]; spinda: [number, number]; records: [number, number] }>
 > = {
+    open: { chefTable: [6, 10], spinda: [17, 10], records: [1, 10] },
     diner: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
     split: { chefTable: [17, 10], spinda: [17, 6], records: [1, 10] },
     terrace: { chefTable: [5, 10], spinda: [16, 10], records: [20, 8] },
@@ -415,9 +418,43 @@ export function recordsBoardWall(layout: RestaurantLayout): number {
         const nx = x + dx;
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= layout.w || ny >= layout.h) continue;
+        // An outer wall, never a `partition`: planning may move those, and a
+        // board hung on one would be left hanging in the air.
         if (layout.kinds[ny * layout.w + nx] === 'wall') return ny * layout.w + nx;
     }
     return y * layout.w + x;
+}
+
+/** One cell's wall-or-floor art: the atlas section and its DTEF frame index. */
+export interface RoomTile {
+    section: 'wall' | 'floor';
+    index: number;
+}
+
+/** The dungeon renderer's own 47-rule table — the café does not get a second one. */
+const DTEF = new DungeonTileSelector();
+
+/**
+ * The room's walls and floor, autotiled (R21): each cell resolves its
+ * 8-neighbour mask to a DTEF frame through `DungeonTileSelector` — exactly
+ * how a dungeon floor is drawn — so corners, edges, the inside walls and the
+ * doorway join instead of every cell repeating one tile.
+ *
+ * Two terrains: walls (the outer ring and any `partition`) and floor
+ * (everything else — furniture stands ON floor). Past the room's edge is
+ * "more of the same": the outer ring reads as a solid wall rather than a
+ * rim, and the doorway's floor runs on out into the street.
+ */
+export function roomTiles(w: number, h: number, kinds: readonly CellKind[]): RoomTile[] {
+    return kinds.map((kind, c) => {
+        const x = c % w;
+        const y = Math.floor(c / w);
+        const wall = isWallKind(kind);
+        const index = DTEF.getTileIndexFor(x, y, (nx, ny) =>
+            nx < 0 || ny < 0 || nx >= w || ny >= h ? true : isWallKind(kinds[ny * w + nx]) === wall,
+        );
+        return { section: wall ? 'wall' : 'floor', index };
+    });
 }
 
 /** Walkable for the lobby walker — the complement of what `restaurantLayout` makes solid. */

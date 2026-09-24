@@ -19,10 +19,13 @@ import { dishStations, dishVessels } from './kitchen-recipes';
  *
  * What may move: every station (crate, stove WITH its pot or pan, board,
  * counter, rack, sink, bin, press, radio, the stove and board slots, and the
- * placeable upgrades) and every table with its seats. What may not: walls,
- * the door, the customer path and queue, the Split Kitchen's passes, and the
- * chef spawns. Customers only walk the authored `,` cells, so fixing them is
- * what keeps every customer route valid by construction.
+ * placeable upgrades), every table with its seats, and the inside wall
+ * segments (`partition`, R21) — which may also be put away, never added.
+ * What may not: the outer walls, the door, the customer path and queue, the
+ * Split Kitchen's passes, and the chef spawns. Customers only walk the
+ * authored `,` cells, so fixing them is what keeps every customer route
+ * valid by construction; a partition moved into the kitchen is checked by
+ * the same floor and reach rules as any other piece.
  */
 
 export interface KitchenLayout {
@@ -203,6 +206,8 @@ export function validateLayout(
         else if (kind === 'counter') ok = n >= counters.min && n <= counters.min + counters.extra;
         else if (kind === 'seat') ok = n === was + 2 * Math.max(0, placedTables - tables.min);
         else if (PLACEABLE[kind]) ok = n <= owned(upgrades, PLACEABLE[kind]!);
+        // An inside wall may come down; a layout never builds a new one.
+        else if (kind === 'partition') ok = n <= was;
         else ok = n === was;
         if (!ok) fail('count', { kind });
     }

@@ -4292,6 +4292,7 @@
                 "wonder_parfait": "Wonder Parfait"
             },
             "blueprint": {
+                "open": "Open Kitchen",
                 "diner": "Diner",
                 "split": "Split Kitchen",
                 "terrace": "Terrace"
@@ -4967,7 +4968,8 @@
                     "radio": "radio",
                     "hatch": "serving hatch",
                     "bell": "call bell",
-                    "mop": "mop and bucket"
+                    "mop": "mop and bucket",
+                    "partition": "inside wall"
                 }
             },
             "a11y": {

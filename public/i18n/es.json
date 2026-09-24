@@ -3407,6 +3407,7 @@
                 "wonder_parfait": "Parfait maravilla"
             },
             "blueprint": {
+                "open": "Cocina abierta",
                 "diner": "Cafetería",
                 "split": "Cocina dividida",
                 "terrace": "Terraza"
@@ -4082,7 +4083,8 @@
                     "radio": "radio",
                     "hatch": "ventanilla",
                     "bell": "campanilla",
-                    "mop": "fregona y cubo"
+                    "mop": "fregona y cubo",
+                    "partition": "tabique"
                 }
             },
             "a11y": {

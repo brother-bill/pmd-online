@@ -4,6 +4,7 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { KitchenChefSeat, KitchenRunSetup } from '../../../shared/lib/kitchen/kitchen-machine';
 import { vetoThreshold } from '../../../shared/lib/multiplayer/seq-table';
 import type { TableSeat } from '../../../shared/lib/multiplayer/seq-table';
+import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprints';
 import { PartySessionService } from '../party/party-session.service';
 import { TableSessionService } from '../party/table-session.service';
 import { ProgressService } from '../progress/progress.service';
@@ -65,7 +66,7 @@ export class RestaurantLobbyService {
 
     private readonly _unlocks = signal<RestaurantUnlocks>(NEW_PLAYER_UNLOCKS);
     private readonly _checkpoints = signal<readonly RestaurantCheckpointEntry[]>([]);
-    private readonly _draft = signal<RestaurantConfig>(quickStartConfig('diner'));
+    private readonly _draft = signal<RestaurantConfig>(quickStartConfig(DEFAULT_BLUEPRINT_ID));
 
     /** Café progress the lobby offers from — the host's, since it is their café (§1.2). */
     readonly unlocks = this._unlocks.asReadonly();
