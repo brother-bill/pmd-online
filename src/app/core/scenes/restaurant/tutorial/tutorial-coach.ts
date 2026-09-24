@@ -16,7 +16,7 @@ import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } fr
  * Now the card is ONE step, read off the machine's state: what the local
  * chef is holding and what the kitchen holds decide what the next thing to
  * do is (`coachStep`). The card closes on its own the moment that step is
- * done — the state stops asking for it — and on A / Enter / a tap
+ * done — the state stops asking for it — and on A / E / a tap
  * (`TutorialCoach.dismiss`). Each step is shown ONCE a shift: the second
  * order does not re-explain the first, and the fry steps (`pan`, `frying`,
  * `panDone`) are the one walk through the pan the shift gives.
@@ -132,7 +132,7 @@ export class TutorialCoach {
         return this.shown;
     }
 
-    /** A / Enter / a tap: this card is read. */
+    /** A / E / a tap: this card is read. */
     dismiss(): void {
         if (!this.shown) return;
         this.done.add(this.shown);
