@@ -3106,10 +3106,6 @@
                 "no-status": "状態異常なし",
                 "floor": "地下{{floor}}階",
                 "log": "直近のターン",
-                "turn": "ターン{{turn}}：",
-                "older": "前へ",
-                "newer": "次へ",
-                "page": "{{page}} / {{total}}",
                 "return": "戻る"
             },
             "floorCard": {
@@ -3135,6 +3131,28 @@
                 "body": "{{name}}に たのまれた {{item}}が バッグに ある。わたす?",
                 "give": "{{item}}を わたす",
                 "keep": "いまは やめておく"
+            },
+            "logPages": {
+                "turn": "ターン{{turn}}：",
+                "older": "前へ",
+                "newer": "次へ",
+                "page": "{{page}} / {{total}}"
+            },
+            "lastLog": {
+                "open": "前回の探検",
+                "title": "前回の探検",
+                "unnamed": "探検",
+                "outcome": {
+                    "defeat": "地下{{floor}}階で倒れた。",
+                    "clear": "地下{{floor}}階で踏破した。",
+                    "escape": "地下{{floor}}階から脱出した。",
+                    "left": "地下{{floor}}階で探検を中断した。"
+                },
+                "log": "探検の記録",
+                "truncated": "最新の{{count}}行を表示しています。",
+                "empty": "まだ探検の記録はありません。次の探検から戻ると、ここで何が起きたかを読めます。",
+                "noLines": "この探検では何も記録されなかった。",
+                "close": "閉じる"
             }
         },
         "district": {
