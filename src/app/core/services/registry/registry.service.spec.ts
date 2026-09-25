@@ -324,17 +324,19 @@ describe('RegistryService — replaying the queue (doc 28 §5)', () => {
 describe('RegistryService — drain pacing (prod 429 loop)', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
-        // The spacing test spies on the real `setTimeout`. Restoring it here
-        // rather than only on the happy path keeps the spy out of whichever
-        // spec file shares this worker (see CLAUDE.md on `isolate: false`).
-        vi.restoreAllMocks();
+        // The spacing test runs on a fake clock. Restoring it here rather
+        // than only on the happy path keeps it out of whichever spec file
+        // shares this worker (see CLAUDE.md on `isolate: false`).
+        vi.useRealTimers();
     });
 
-    /** A register that always mints, counting what it was asked. */
+    /** A register that always mints, counting what it was asked and when. */
     function mintingServer() {
         const urls: string[] = [];
+        const sentAt: number[] = [];
         const fetchMock = vi.fn(async (url: string) => {
             urls.push(String(url));
+            sentAt.push(Date.now());
             return new Response(
                 JSON.stringify({
                     pokemon: pokemon(`uuid-${urls.length}`),
@@ -343,27 +345,47 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
             );
         });
         vi.stubGlobal('fetch', fetchMock);
-        return urls;
+        return { urls, sentAt };
+    }
+
+    /**
+     * Run a drain to completion on the fake clock. The clock only moves when
+     * a timer is due, and then exactly to it, so a gap in `sentAt` is the
+     * spacing the drain asked for and nothing else. Each pass yields a real
+     * macrotask first, which lets the storage and fetch awaits between the
+     * sleeps settle without this loop knowing how many there are.
+     */
+    async function drainOnFakeClock(drain: Promise<unknown>): Promise<void> {
+        let done = false;
+        void drain.finally(() => (done = true));
+        while (!done) await vi.runAllTimersAsync();
+        await drain;
     }
 
     it('spends a bounded, spaced number of writes per drain and keeps the rest queued', async () => {
-        const urls = mintingServer();
-        const sleeps = vi.spyOn(globalThis, 'setTimeout');
+        // Only the clock: IndexedDB stand-ins and `Response.json()` keep
+        // their real scheduling. This drain used to sleep the real
+        // `drainSpacingMs` between writes, 1.6 s of wall clock per run.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        const { urls, sentAt } = mintingServer();
         const queue = queuedMints(REGISTRY.drainWriteBudget + 4);
         const { registry, save } = setup(queue.map(q => entry({ id: q.body.localId })));
         await save.updateTownRecords({ pendingRegistrations: queue });
 
-        await registry.syncPending();
+        const start = Date.now();
+        await drainOnFakeClock(registry.syncPending());
 
         expect(urls).toHaveLength(REGISTRY.drainWriteBudget);
         expect((await save.getTownRecords()).pendingRegistrations).toHaveLength(4);
         expect(registry.syncStatus().pending).toBe(4);
-        // Spaced, not burst: one gap BETWEEN each pair of writes.
-        const spacing = sleeps.mock.calls.filter(([, ms]) => ms === REGISTRY.drainSpacingMs);
-        expect(spacing).toHaveLength(REGISTRY.drainWriteBudget - 1);
+        // Spaced, not burst: one full gap BETWEEN each pair of writes, and
+        // none before the first.
+        expect(sentAt[0]).toBe(start);
+        const gaps = sentAt.slice(1).map((t, i) => t - sentAt[i]);
+        expect(gaps).toEqual(Array(REGISTRY.drainWriteBudget - 1).fill(REGISTRY.drainSpacingMs));
 
         // And the remainder goes out on the next visit rather than being lost.
-        await registry.syncPending();
+        await drainOnFakeClock(registry.syncPending());
         expect(urls).toHaveLength(REGISTRY.drainWriteBudget + 4);
         expect((await save.getTownRecords()).pendingRegistrations).toEqual([]);
         expect(registry.syncStatus().pending).toBe(0);
