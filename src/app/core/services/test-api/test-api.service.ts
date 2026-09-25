@@ -425,6 +425,33 @@ export class TestApiService {
         });
     }
 
+    private loadersBusy(): {
+        scene: string;
+        state: number;
+        queued: string[];
+        inflight: string[];
+        processing: number;
+    }[] {
+        const game = this.scenes.getCurrentScene()?.game;
+        if (!game) return [];
+        return game.scene
+            .getScenes(true)
+            .filter(
+                s =>
+                    s.load.isLoading() ||
+                    s.load.list.size > 0 ||
+                    s.load.inflight.size > 0 ||
+                    s.load.queue.size > 0,
+            )
+            .map(s => ({
+                scene: s.scene.key,
+                state: s.load.state,
+                queued: s.load.list.getArray().map(f => f.key),
+                inflight: s.load.inflight.getArray().map(f => f.key),
+                processing: s.load.queue.size,
+            }));
+    }
+
     private cameraSample(): CameraSample | null {
         const scene = this.scenes.getCurrentScene() as unknown as {
             cameras?: {
@@ -2131,13 +2158,15 @@ export class TestApiService {
              * flight, so an atlas lands at the same game time on every run.
              * True before any scene exists: no loader, nothing in flight.
              */
-            loadersIdle: () => {
-                const game = this.scenes.getCurrentScene()?.game;
-                if (!game) return true;
-                return game.scene
-                    .getScenes(true)
-                    .every(s => !s.load.isLoading() && s.load.list.size === 0 && s.load.inflight.size === 0);
-            },
+            loadersIdle: () => this.loadersBusy().length === 0,
+            /**
+             * What `loadersIdle` is waiting on: per busy scene, the file keys
+             * queued, in flight, and how many are being processed. QUEUED
+             * files need a game step to start (a file added to a loader that
+             * is already running waits for `LoaderPlugin#update`); in-flight
+             * and processing ones do not.
+             */
+            loadersBusy: () => this.loadersBusy(),
 
             /**
              * The main camera's world bounds and viewport, so a capture can

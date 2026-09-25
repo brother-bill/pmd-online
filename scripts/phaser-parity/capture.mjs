@@ -22,11 +22,15 @@
  * - `determinism.js` seeds `Math.random` and starts the wall clock at a
  *   fixed instant (midday, 2026-09-25 UTC), and the context pins the
  *   timezone and locale.
- * - Setup (booting, loading a map, opening a door) runs on the REAL clock.
- *   Then the clock is frozen, the frame is staged (weather, a chat line, a
- *   held key), and exactly `SETTLE_FRAMES` frames of 1/60 s are stepped
- *   before the shot — so every tween, fade and bubble the staging started is
- *   at the same point of its life on every run.
+ * - The clock is frozen BEFORE each transition (Play, a road, a door, the
+ *   dungeon gate) and stepped by hand from there, 1/60 s a frame. A scene
+ *   has ARRIVED when its camera has finished fading in (`cameraEffects`) and
+ *   whatever it stages is standing; every frame is counted from that point
+ *   (`ARRIVAL_FRAMES`, then `SETTLE_FRAMES` after staging the shot).
+ * - Game time never moves while a Phaser loader has work (`advance`,
+ *   `loadersIdle`): an atlas that takes 80 ms on one run and 800 ms on the
+ *   next lands at the same GAME time on both, so the Pokémon it belongs to
+ *   starts its idle loop on the same frame.
  * - A real DPR needs its own BROWSER (`--force-device-scale-factor`), not a
  *   context: in chrome-headless-shell `deviceScaleFactor` changes
  *   `devicePixelRatio` and leaves the canvas's device box at CSS pixels
@@ -36,11 +40,11 @@
  *   box: 1280×720 CSS px at DPR 2 is a 2560×1440 file. `manifest.json`
  *   records the size and fails the run if it is not viewport × DPR.
  *
- * What stays unpinned is what the network times: an atlas that lands a frame
- * later starts its idle loop a frame later, and a wandering townsperson has
- * had one more step. `--repeat` measures exactly that (two passes over the
- * same build, diffed) and writes it to the manifest as `noise`; the
- * reference README states the number and `diff.mjs` budgets from it.
+ * What stays unpinned is what a raw `fetch` or IndexedDB times (a sprite
+ * manifest read before its atlas is queued, a save write): the residue is a
+ * sprite a frame out of phase. `--repeat` measures exactly that (two passes
+ * over the same build, diffed) and writes it to the manifest as `noise`;
+ * the budgets `diff.mjs` holds a candidate to are built from it.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -120,20 +124,30 @@ const freeze = page => page.evaluate(() => window.__tcClock.freeze());
 
 /**
  * Advance the frozen clock one frame — but never while a Phaser loader has a
- * file queued or in flight (`loadersIdle`). Game time stands still while an
- * atlas downloads, so a Pokémon that appears when its sprite lands appears
- * at the same GAME time on every run and starts its idle loop on the same
- * frame, however slow the CDN was. (Phaser's loader needs no game step to
- * make progress unless more than 32 files are queued — `LoaderPlugin#update`
- * — so holding the clock cannot stall it.)
+ * file IN FLIGHT or being processed (`loadersBusy`). Game time stands still
+ * while an atlas downloads, so a Pokémon that appears when its sprite lands
+ * appears at the same GAME time on every run and starts its idle loop on the
+ * same frame, however slow the CDN was.
+ *
+ * Only in flight: a file merely QUEUED has to have the frame. A file added
+ * to a loader that is already running waits in `list` for
+ * `LoaderPlugin#update` to start it, and that runs on a game step — holding
+ * the clock for it holds it forever (every Pokémon a district stages after
+ * its first batch is exactly that).
  */
 async function advance(page) {
-    const deadline = Date.now() + LOAD_HOLD_MS;
+    const started = Date.now();
+    const deadline = started + LOAD_HOLD_MS;
     while (Date.now() < deadline) {
-        const idle = await page.evaluate(() => window.__pmdTestApi?.loadersIdle?.() ?? true).catch(() => true);
-        if (idle) break;
+        const loading = await page
+            .evaluate(() =>
+                (window.__pmdTestApi?.loadersBusy?.() ?? []).some(b => b.inflight.length > 0 || b.processing > 0),
+            )
+            .catch(() => false);
+        if (!loading) break;
         await sleep(20);
     }
+    if (Date.now() >= deadline) log(`   !! a loader held the clock for ${LOAD_HOLD_MS} ms — moving on`);
     await page.evaluate(ms => window.__tcClock.advance(ms), FRAME_MS);
 }
 
