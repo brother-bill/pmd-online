@@ -13,6 +13,8 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { SparLobbyComponent } from '../spar-lobby/spar-lobby.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { openPartyStatus } from '../party-status-dialog/party-status-dialog.component';
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -80,6 +82,10 @@ import { rankBadgeView } from '../../../config/rank.config';
                 <li class="peer waiting">Waiting for teammates…</li>
                 }
             </ul>
+            <!-- HP, conditions and measured ping for everyone listed above -->
+            <button type="button" class="pmd-button" (click)="openStatus()">
+                {{ trans.instant('story.party.status.open') }}
+            </button>
             <button type="button" class="pmd-button" (click)="leave()">Leave party</button>
             } @else {
             <button type="button" class="pmd-button" (click)="create()">Create a party</button>
@@ -208,7 +214,8 @@ import { rankBadgeView } from '../../../config/rank.config';
 })
 export class PartyDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
-    private readonly trans = inject(TranslationService);
+    protected readonly trans = inject(TranslationService);
+    private readonly dialogService = inject(DialogService);
     /**
      * The peer's rank badge — named, since the row says nothing else about
      * their rank. Older peers send the glyph without a tier; see
@@ -261,6 +268,10 @@ export class PartyDialogComponent {
         }
         const joined = await this.session.joinParty(code);
         this.notice.set(joined ? `Joined party ${code}!` : 'Could not reach the signaling network.');
+    }
+
+    protected openStatus(): void {
+        openPartyStatus(this.dialogService);
     }
 
     protected async leave(): Promise<void> {

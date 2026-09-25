@@ -34,6 +34,14 @@ import type { KitchenMessage } from '../restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../restaurant/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import {
+    deriveConnection,
+    type DepartedPeer,
+    type PeerConnectionMetric,
+    type PeerConnectionState,
+    type PeerConnectionView,
+} from '../../../shared/lib/multiplayer/party-status';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from './share-code';
@@ -196,6 +204,19 @@ export interface PeerPresence {
     lastSeen: number;
 }
 
+export type { PeerConnectionState, PeerConnectionView };
+
+/**
+ * One ping (`rttProbe`) or its echo (`rttReply`). The id is the prober's own
+ * counter and the only field: the reply carries no timestamp of the
+ * responder's, because the round trip is timed entirely on the prober's
+ * clock — two clocks are never compared, so no one-way latency is claimed.
+ */
+interface RttProbePayload {
+    [key: string]: number;
+    id: number;
+}
+
 interface PresencePayload {
     [key: string]: string | number;
     name: string;
@@ -344,8 +365,19 @@ export class PartySessionService {
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
+    private sendRttProbeAction?: (payload: RttProbePayload, to: string) => void;
+    private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
     private sendRunStartAction?: (payload: RunStartPayload) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
+    /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
+    private rttTimer?: ReturnType<typeof setInterval>;
+    private rttProbeId = 0;
+    /** The one outstanding probe per peer; a newer probe supersedes it. */
+    private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
+    /** When we last echoed each peer — a peer cannot make us reply faster than this. */
+    private readonly lastRttReply = new Map<string, number>();
+    /** Full-HP numbers for the leader off the roster — what town presence carries. */
+    private townHp: { hp: number; maxHp: number } | null = null;
     private localStatus: PresencePayload = {
         accessories: '',
         name: 'Rescue Team',
@@ -389,6 +421,22 @@ export class PartySessionService {
 
     private readonly _shareCode = signal<string | null>(null);
     private readonly _peers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
+    /**
+     * Last presence of peers the transport reported gone, for the party status
+     * screen's "disconnected" row. Display only — never membership: nothing
+     * that decides who is in a round, a vote or a floor reads it.
+     */
+    private readonly _departedPeers = signal<ReadonlyMap<string, DepartedPeer<PeerPresence>>>(
+        new Map(),
+    );
+    private readonly _peerConnections = signal<ReadonlyMap<string, PeerConnectionMetric>>(new Map());
+    /** Local presence is a plain object; this makes its public projection reactive. */
+    private readonly localPresenceRevision = signal(0);
+    /**
+     * Bumped on every ping tick, so time-derived states (stale ping, stale HP,
+     * a departed row expiring) re-render even when no packet arrives.
+     */
+    private readonly _statusClock = signal(0);
     private readonly _unavailable = signal(false);
     /** Makes `hasLivePeers()` reactive without treating presence as connectivity. */
     private readonly peerConnectionRevision = signal(0);
@@ -406,6 +454,16 @@ export class PartySessionService {
     /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
     readonly unavailable = this._unavailable.asReadonly();
     readonly peers = computed(() => [...this._peers().values()]);
+    /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
+    readonly departedPeers = computed(() =>
+        [...this._departedPeers().values()].filter(entry => !this._peers().has(entry.presence.peerId)),
+    );
+    /** Our own presence as teammates receive it, for our row on the status screen. */
+    readonly localPresence = computed<PeerPresence>(() => {
+        this.localPresenceRevision();
+        return { ...this.localStatus, peerId: selfId, lastSeen: Date.now() };
+    });
+    readonly statusClock = this._statusClock.asReadonly();
     readonly selfId = selfId;
 
     /** Hub registers this to react to a party member starting a run. */
@@ -574,8 +632,14 @@ export class PartySessionService {
         const isCurrentRoom = (): boolean => this.room === room;
 
         const presence = room.makeAction<PresencePayload>('presence');
+        const rttProbe = room.makeAction<RttProbePayload>('rttProbe');
+        const rttReply = room.makeAction<RttProbePayload>('rttReply');
         const runStart = room.makeAction('runStart');
         this.sendPresenceAction = payload => void presence.send(payload);
+        this.sendRttProbeAction = (payload, to) =>
+            void rttProbe.send(payload, { target: to } as never);
+        this.sendRttReplyAction = (payload, to) =>
+            void rttReply.send(payload, { target: to } as never);
         this.sendRunStartAction = payload => void runStart.send(payload as never);
 
         presence.onMessage = (payload, context) => {
@@ -588,6 +652,35 @@ export class PartySessionService {
                 peerId: context.peerId, lastSeen: Date.now(),
             });
             this._peers.set(next);
+            const departed = new Map(this._departedPeers());
+            if (departed.delete(context.peerId)) this._departedPeers.set(departed);
+            this.markPeerConnected(context.peerId);
+        };
+
+        rttProbe.onMessage = (payload, context) => {
+            if (!isCurrentRoom() || !this.validRttProbe(payload)) return;
+            // Echo at most once per gap per peer — a probe costs us a send,
+            // and nothing obliges us to answer a flood.
+            const now = Date.now();
+            const last = this.lastRttReply.get(context.peerId);
+            if (last !== undefined && now - last < BALANCE.partyPingReplyMinGapMs) return;
+            this.lastRttReply.set(context.peerId, now);
+            this.sendRttReplyAction?.({ id: payload.id }, context.peerId);
+        };
+        rttReply.onMessage = (payload, context) => {
+            if (!isCurrentRoom() || !this.validRttProbe(payload)) return;
+            const pending = this.pendingRtt.get(context.peerId);
+            if (!pending || pending.id !== payload.id) return;
+            this.pendingRtt.delete(context.peerId);
+            const metric = this._peerConnections().get(context.peerId);
+            if (!metric?.connected) return;
+            const next = new Map(this._peerConnections());
+            next.set(context.peerId, {
+                ...metric,
+                rttMs: Math.max(0, Math.round(Date.now() - pending.sentAt)),
+                measuredAt: Date.now(),
+            });
+            this._peerConnections.set(next);
         };
 
         runStart.onMessage = payload => {
@@ -852,6 +945,8 @@ export class PartySessionService {
         room.onPeerJoin = peerId => {
             if (!isCurrentRoom()) return;
             this.peerConnectionRevision.update(value => value + 1);
+            this.markPeerConnected(peerId);
+            this.probePeer(peerId);
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
@@ -869,11 +964,29 @@ export class PartySessionService {
             this.onKitchenPeerLeave?.(peerId);
             this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
+            const departed = next.get(peerId);
+            if (departed) {
+                const remembered = new Map(this._departedPeers());
+                remembered.set(peerId, { presence: departed, leftAt: Date.now() });
+                this._departedPeers.set(remembered);
+            }
             next.delete(peerId);
             this._peers.set(next);
+            this.pendingRtt.delete(peerId);
+            this.lastRttReply.delete(peerId);
+            const connections = new Map(this._peerConnections());
+            const metric = connections.get(peerId);
+            connections.set(peerId, {
+                connected: false,
+                connectedAt: metric?.connectedAt ?? Date.now(),
+                measuredAt: metric?.measuredAt ?? null,
+                rttMs: metric?.rttMs ?? null,
+            });
+            this._peerConnections.set(connections);
         };
 
         this._shareCode.set(code);
+        this._unavailable.set(false);
         // Survive a reload (owner, 2026-09-21). Written on every join, not
         // only on a rejoin: the code a refresh needs is the one from the
         // party you were in, whichever way you got into it.
@@ -898,6 +1011,7 @@ export class PartySessionService {
                     : null,
             );
         }, PRESENCE_INTERVAL_MS);
+        this.rttTimer = setInterval(() => this.pingTick(), BALANCE.partyPingProbeMs);
         return true;
     }
 
@@ -921,7 +1035,13 @@ export class PartySessionService {
             clearInterval(this.heartbeat);
             this.heartbeat = undefined;
         }
+        if (this.rttTimer) {
+            clearInterval(this.rttTimer);
+            this.rttTimer = undefined;
+        }
         this.sendPresenceAction = undefined;
+        this.sendRttProbeAction = undefined;
+        this.sendRttReplyAction = undefined;
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
@@ -956,8 +1076,12 @@ export class PartySessionService {
         // Nothing held for one party may reach the next one (doc 23's session
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
+        this.pendingRtt.clear();
+        this.lastRttReply.clear();
         this._shareCode.set(null);
         this._peers.set(new Map());
+        this._departedPeers.set(new Map());
+        this._peerConnections.set(new Map());
         const previousLeave = this.roomLeave;
         this.roomLeave = (async () => {
             await previousLeave;
@@ -1025,8 +1149,24 @@ export class PartySessionService {
             if (value !== undefined) next[key] = value;
         }
         next.accessories = parseAccessoryIds(next.accessories).join(',');
+        // Leaving a run: the dungeon's last HP beat (possibly 0 after a
+        // faint) and its statuses do not follow us into town, where the
+        // leader is whole again — the same numbers the identity carries.
+        if (this.localStatus.location === 'dungeon' && next.location !== 'dungeon') {
+            this.applyTownVitals(next);
+        }
         this.localStatus = next;
+        this.localPresenceRevision.update(value => value + 1);
         this.broadcastPresence();
+    }
+
+    /**
+     * Current link state to one peer (see `deriveConnection`). A measured
+     * 0 ms stays distinct from "no measurement": the latter is `rttMs: null`.
+     */
+    connectionFor(peerId: string): PeerConnectionView {
+        this._statusClock();
+        return deriveConnection(this._peerConnections().get(peerId), Date.now(), this._unavailable());
     }
 
     /**
@@ -1370,6 +1510,84 @@ export class PartySessionService {
         this.sendPresenceAction?.(this.localStatus);
     }
 
+    /**
+     * The ping tick: re-derive time-based states, drop long-departed rows,
+     * and send each connected peer one probe. A reply slower than the tick is
+     * superseded and never counted — it reads as stale instead.
+     */
+    private pingTick(): void {
+        const now = Date.now();
+        const departed = this._departedPeers();
+        if ([...departed.values()].some(entry => now - entry.leftAt >= BALANCE.partyDepartedVisibleMs)) {
+            const kept = new Map(departed);
+            const connections = new Map(this._peerConnections());
+            for (const [peerId, entry] of departed) {
+                if (now - entry.leftAt < BALANCE.partyDepartedVisibleMs) continue;
+                kept.delete(peerId);
+                if (!connections.get(peerId)?.connected) connections.delete(peerId);
+            }
+            this._departedPeers.set(kept);
+            this._peerConnections.set(connections);
+        }
+        this._statusClock.update(value => value + 1);
+        for (const peerId of Object.keys(this.room?.getPeers() ?? {})) {
+            this.markPeerConnected(peerId);
+            this.probePeer(peerId);
+        }
+    }
+
+    private validRttProbe(payload: unknown): payload is RttProbePayload {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+        const id = (payload as { id?: unknown }).id;
+        return typeof id === 'number' && Number.isSafeInteger(id) && id >= 0;
+    }
+
+    /**
+     * Open (or re-open) the link record for a peer. A reconnect starts from
+     * "measuring": a round trip measured on the old connection says nothing
+     * about the new one.
+     */
+    private markPeerConnected(peerId: string): void {
+        if (this._peerConnections().get(peerId)?.connected) return;
+        const next = new Map(this._peerConnections());
+        next.set(peerId, { connected: true, connectedAt: Date.now(), measuredAt: null, rttMs: null });
+        this._peerConnections.set(next);
+    }
+
+    /** One targeted request; the echoed id is timed locally as a full RTT. */
+    private probePeer(peerId: string): void {
+        if (!this.sendRttProbeAction) return;
+        const probe = { id: ++this.rttProbeId };
+        this.pendingRtt.set(peerId, { id: probe.id, sentAt: Date.now() });
+        this.sendRttProbeAction(probe, peerId);
+    }
+
+    /**
+     * Town HP: the leader at full health (the roster keeps no damage between
+     * runs). Separate from the identity read so a roster row this cannot
+     * derive stats for still announces a name — HP just reads as unknown.
+     */
+    private rosterVitals(
+        leader: Parameters<typeof createRosterStats>[0] | null | undefined,
+    ): { hp: number; maxHp: number } | null {
+        if (!leader) return null;
+        try {
+            const stats = createRosterStats(leader);
+            return Number.isFinite(stats.maxHp) && stats.maxHp > 0
+                ? { hp: stats.maxHp, maxHp: stats.maxHp }
+                : null;
+        } catch {
+            return null;
+        }
+    }
+
+    private applyTownVitals(status: PresencePayload): void {
+        status.hp = this.townHp?.hp ?? 0;
+        status.maxHp = this.townHp?.maxHp ?? 0;
+        status.st = '';
+        status.stg = '';
+    }
+
     /** The identity fields, read off the save. `reannounceIdentity` re-runs it. */
     private async loadLocalIdentity(): Promise<void> {
         try {
@@ -1378,6 +1596,7 @@ export class PartySessionService {
                 this.save.getLeader(),
             ]);
             const rank = rankForRp(profile.rankPoints);
+            this.townHp = this.rosterVitals(leader);
             this.localStatus = {
                 ...this.localStatus,
                 name: profile.teamName,
@@ -1392,6 +1611,10 @@ export class PartySessionService {
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,
             };
+            // In a run the dungeon's own beat owns HP and statuses; a leader
+            // switch re-announcing mid-floor must not heal us on their screens.
+            if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
+            this.localPresenceRevision.update(value => value + 1);
             this.broadcastPresence();
         } catch {
             /* identity stays default */
