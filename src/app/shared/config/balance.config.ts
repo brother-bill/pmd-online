@@ -1712,6 +1712,11 @@ export const BALANCE = {
      * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
      */
     fish3dEnabled: true,
+    /**
+     * Second door on Spinda's Café for the 3D renderer experiment (doc 48).
+     * Off removes the walk-up entirely; the established 2D café is unchanged.
+     */
+    cafe3dEnabled: true,
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,

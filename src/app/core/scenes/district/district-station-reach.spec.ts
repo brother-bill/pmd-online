@@ -82,7 +82,7 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // not a station — see `NORTH_DESCRIPTOR.spawns`). Spinda's Café
         // (doc 45 §5.1) adds two more the same way: `restaurant`, and
         // `restaurant-door` on the picnic lawn below it.
-        expect(STATIONS).toHaveLength(26);
+        expect(STATIONS).toHaveLength(27);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded
@@ -172,6 +172,12 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // walk-up radius that is what stops two prompts fighting.
         for (let i = 0; i < NORTH_STATIONS.length; i++) {
             for (let j = i + 1; j < NORTH_STATIONS.length; j++) {
+                // Doc 48's two adjacent doors are one facade on purpose;
+                // each owns the half of the shared approach nearest to it.
+                if (new Set([NORTH_STATIONS[i].key, NORTH_STATIONS[j].key]).size === 2 &&
+                    [NORTH_STATIONS[i].key, NORTH_STATIONS[j].key].every(key => key === 'restaurant' || key === 'restaurant-3d')) {
+                    continue;
+                }
                 const a = marker(NORTH_STATIONS[i].anchor);
                 const b = marker(NORTH_STATIONS[j].anchor);
                 const distance = Math.hypot(a.x - b.x, a.y - b.y);

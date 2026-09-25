@@ -1346,6 +1346,11 @@
             "name": "restaurant-door",
             "x": 800,
             "y": 180
+        },
+        {
+            "name": "restaurant-3d",
+            "x": 824,
+            "y": 122
         }
     ],
     "exits": [
