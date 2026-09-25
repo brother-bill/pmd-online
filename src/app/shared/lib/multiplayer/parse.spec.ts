@@ -156,6 +156,7 @@ describe('parse gate — floor intents', () => {
             },
             { kind: 'faint', by: 'peer-b' },
             { kind: 'forfeit' },
+            { kind: 'stairsWait', waiting: true, floor: 2, transitionId: 3 },
             { kind: 'defeatEnemy', enemyId: 'enemy-3' },
             { kind: 'damageEnemy', enemyId: 'enemy-3', damage: 9 },
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
@@ -294,6 +295,11 @@ describe('parse gate — floor intents', () => {
         expect(
             parseFloorIntent({ kind: 'attack', direction: 'up', moveName: 'Tackle', vfx: 'boom' }),
         ).toBeNull();
+        for (const transitionId of [0, -1, 1.5, Infinity, '2']) {
+            expect(parseFloorIntent({
+                kind: 'stairsWait', waiting: true, transitionId,
+            })).toBeNull();
+        }
     });
 
     /**
@@ -363,6 +369,7 @@ describe('parse gate — floor events', () => {
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },
             { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
+            { kind: 'peerAtStairs', peerId: 'p', waiting: true, transitionId: 3 },
             {
                 kind: 'itemClaimRejected',
                 peerId: 'p',
@@ -448,6 +455,8 @@ describe('parse gate — floor snapshots', () => {
                 '12,7': { trapType: 'Mud', gone: true },
             },
             trapReports: { bbb: 4 },
+            atStairs: ['bbb'],
+            stairsTransitions: { bbb: 3 },
             defeatedEnemies: ['enemy-1'],
             reinforcements: [
                 { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },

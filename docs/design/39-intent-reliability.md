@@ -52,11 +52,11 @@ were lost, and nothing else.
 | Sequence number | `FloorEvent.seq` (`protocol.ts:398-402`) | **none** |
 | Duplicate suppression | `event.seq <= state.seq` (`floor-sync.service.ts:1384`) | **none** |
 | Gap detection | `seq !== state.seq + 1` → history request (`:1385-1388`) | **none** |
-| Retransmit | `FloorHistoryPage` journal replay (`:208-262`) | three bespoke timers, one reconciler |
+| Retransmit | `FloorHistoryPage` journal replay (`:208-262`) | four bespoke timers, one reconciler |
 | Silent-divergence detector | 5 s `stateHash` (`:1800-1826`) | **none** (and the hash structurally cannot see a lost intent — see §1.3) |
 | Whole-state heal | host snapshot (`:741-780`) | n/a |
 
-### §1.2 The four back-stops that exist, and what each one covers
+### §1.2 The five back-stops that exist, and what each one covers
 
 Each was added after a specific bug, and each covers exactly one intent:
 
@@ -65,6 +65,7 @@ Each was added after a specific bug, and each covers exactly one intent:
 | `CLAIM_REASSERT_INTERVAL_MS` re-assert | `floor-sync.service.ts:1099-1115`, host answers a repeat with the standing verdict `floor-host.ts:304-390` | `claimItem` |
 | `DEFEAT_REASSERT_INTERVAL_MS` re-assert | `dungeon.scene.ts:1193-1231`, idempotent host-side `floor-host.ts:421` | `defeatEnemy` |
 | `reassertSelfFaint` | `floor-sync.service.ts:993-1004`, idempotent host-side `floor-host.ts:605-632` | `faint` |
+| `reassertStairsWait` | `floor-sync.service.ts`, numbered newest-transition-wins state with a shared watermark | `stairsWait` |
 | `reconcileSelfPosition` | `dungeon.scene.ts:1092-1131` | `move` — and it is a *reconciler*, not a retry: it re-reports where we actually stand, then rubber-bands after ~1.5 s |
 
 Everything else is fire-and-forget. If lost, it is lost permanently:
@@ -322,7 +323,7 @@ interface OutboxEntry {
 - **Retirement.** An entry leaves the outbox when
   `state.intentSeen[selfId] >= entry.seq`. That is the *only* retirement
   rule — no per-kind "did my effect land?" predicates, which is exactly
-  what makes this one mechanism replace three bespoke ones.
+what makes this one mechanism replace four bespoke ones.
 - **Resend.** On the existing `FLOOR_SWEEP_INTERVAL_MS` tick
   (`:792-797`, already the home of `reassertPendingClaims`), resend every
   entry older than **`INTENT_RESEND_INTERVAL_MS = 2000`** — the value
@@ -353,11 +354,13 @@ interface OutboxEntry {
   longer holds, and a landed hit that the host never heard is precisely the
   thing worth retrying. It stays in the outbox like everything else.
 
-**The three bespoke back-stops are deleted:** `reassertPendingClaims`
+**The four bespoke back-stops are deleted:** `reassertPendingClaims`
 (`floor-sync.service.ts:1099-1115`), `reassertPendingDefeats`
 (`dungeon.scene.ts:1193-1231`), `reassertSelfFaint`
-(`floor-sync.service.ts:993-1004`), plus the `pendingDefeatReports` map and
-the `faintReport` slot. `pendingClaims` **stays** — it is the optimistic-
+(`floor-sync.service.ts:993-1004`) and `reassertStairsWait`, plus the
+`pendingDefeatReports` map, `faintReport` slot and stairs retry slot. The
+stairs transition id/watermark itself stays: the generic envelope replaces
+delivery, not newest-transition-wins semantics. `pendingClaims` **stays** — it is the optimistic-
 rollback ledger (`onClaimRejected`, `:1084-1092`), not a retry mechanism,
 and only its `sentAt` field goes.
 
@@ -399,7 +402,7 @@ better than reporting a stale one the mover has already walked off.
 | Walked out of the shop with unpaid wares | `kecleonTheft` — own intent, own seq | ✓ |
 | Trap damage / status / KO | Owner-authoritative (doc 10 §2.1 bucket 2) — reaches others via presence, and its shared consequences are separate intents (`dropItem`, `faint`, `damageEnemy`) | ✓ |
 | Warp trap / knockback destination | An ordinary absolute `move` — which is exactly what supersede reports | ✓ |
-| Stairs | Not a floor intent at all: the stairs flow is its own path (`waitingAtStairs`, floor advance) and never rides the intent channel | ✓ |
+| Stairs | `stairsWait` is a floor intent, but its latest-state semantics use an explicit `floor`, a narrow `transitionId` and the shared `stairsTransitions` watermark. Retries keep that id; later on/off changes supersede it and old-floor reports are refused. The generic outbox may carry it later, but must preserve this newest-transition-wins rule | ✓ |
 | **Per-step tile triggers on OTHER clients** — `onPeerStepped` → `checkPeerMonsterHouse` (`floor-sync.service.ts:445`, `:1407-1414`; `dungeon.scene.ts:2720-2723`) | The `peerMoved` event for **each** step | ✗ — the one real gap |
 
 **The fix: supersede the position, carry the path.** The `move` intent
