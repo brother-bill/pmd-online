@@ -134,6 +134,11 @@ export class DarknessLayer {
                         solid.setDisplaySize(width, tile);
                         solid.setPosition(runStart * tile - this.originX, y * tile - this.originY);
                         rt.erase(solid);
+                        // Phaser 4 buffers a RenderTexture's draws until
+                        // `render()`, and a buffered draw holds its game
+                        // object BY REFERENCE: unflushed, every run would be
+                        // erased where the one eraser ends up.
+                        rt.render();
                         runStart = -1;
                     }
                 }
@@ -153,6 +158,8 @@ export class DarknessLayer {
             );
             rt.erase(falloff);
         }
+        // …and nothing reaches the texture at all without it (doc 47 §2.5).
+        rt.render();
     }
 
     /** Top-left of the render texture in world px (negative: the margin). */
