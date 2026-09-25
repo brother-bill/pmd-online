@@ -18,6 +18,7 @@ import { isStationCell } from '../input/kitchen-target';
 import { itemTexture, tokenTexture } from './kitchen-item-art';
 import { ImagePool, TextPool } from './kitchen-pools';
 import { stationTag, stationTagKey } from './station-tags';
+import { whereItGoes } from './where-it-goes';
 import type { StationTag } from './station-tags';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
@@ -43,7 +44,9 @@ import { KITCHEN_TEXT_PX } from '../kitchen-text';
  * - over every chef, what they carry, and the dirty-plate count;
  * - for the local chef, an outline on the station a press would hit
  *   (`facingTarget` — the same function the press uses) with its name, the
- *   reach on a press and a red cross when the machine refused it.
+ *   reach on a press and a red cross when the machine refused it; and while
+ *   they carry something, gold corners and an arrow on every station it goes
+ *   to next, with that station's tag in gold (`where-it-goes.ts`, R23).
  *
  * Tables are NOT drawn here: what sits on them — served food, coins, the
  * dirty plates left behind — is R5's `customers/` layer, with the customers.
@@ -72,6 +75,9 @@ const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
  */
 const TAG_PX = KITCHEN_TEXT_PX.label;
 const TAG_MIN_PX = 6;
+const TAG_COLOUR = '#f4f1e4';
+/** A tag on a station the held item goes to next (`where-it-goes.ts`). */
+const TAG_LIT = '#ffd54f';
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 
@@ -101,6 +107,8 @@ const COLOURS = {
     done: 0x5ad16a,
     warn: 0xffb020,
     target: 0xffffff,
+    goes: 0xffd54f,
+    goesEdge: 0x3a2a0a,
     bonk: 0xff4a4a,
 } as const;
 
@@ -128,7 +136,7 @@ export class StationsView {
     private readonly glyphs: TextPool;
     private readonly nameLabel: Phaser.GameObjects.Text;
     /** Station index → its always-on tag on the block's front (R23). */
-    private readonly tags = new Map<number, { text: Phaser.GameObjects.Text; tag: StationTag }>();
+    private readonly tags = new Map<number, { text: Phaser.GameObjects.Text; tag: StationTag; colour: string }>();
     private lastBonk = -1;
     private bonkCell = -1;
     private bonkUntil = 0;
@@ -156,24 +164,29 @@ export class StationsView {
      * standing in front covers it, and the outline's name label over the
      * block says the same thing then.
      */
-    private drawTag(state: KitchenState, station: StationDef, at: number): void {
+    private drawTag(state: KitchenState, station: StationDef, at: number, lit: boolean): void {
         const tag = stationTag(state, station, at);
         const shown = this.tags.get(at);
         if (!tag) {
             shown?.text.setVisible(false);
             return;
         }
+        const colour = lit ? TAG_LIT : TAG_COLOUR;
         if (shown?.tag === tag) {
             shown.text.setVisible(true);
+            if (shown.colour !== colour) {
+                shown.text.setColor(colour);
+                shown.colour = colour;
+            }
             return;
         }
         shown?.text.destroy();
         const { x } = this.centre(station.c);
         const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
-        const text = this.tagText(x, bottom + 0.5, this.ctx.storyText(stationTagKey(tag))).setDepth(
-            this.rowDepth(station.c) + ON_ROW * 3,
-        );
-        this.tags.set(at, { text, tag });
+        const text = this.tagText(x, bottom + 0.5, this.ctx.storyText(stationTagKey(tag)))
+            .setColor(colour)
+            .setDepth(this.rowDepth(station.c) + ON_ROW * 3);
+        this.tags.set(at, { text, tag, colour });
     }
 
     /**
@@ -182,7 +195,7 @@ export class StationsView {
      * A long word is set smaller rather than spilling onto its neighbour.
      */
     private tagText(x: number, y: number, word: string): Phaser.GameObjects.Text {
-        const style = { stroke: '#000000', strokeThickness: 2, color: '#f4f1e4' };
+        const style = { stroke: '#000000', strokeThickness: 2, color: TAG_COLOUR };
         let text = this.ctx.text(x, y, word, TAG_PX, style).setOrigin(0.5, 1);
         if (text.displayWidth > PX - 1) {
             const size = Math.max(TAG_MIN_PX, (TAG_PX * (PX - 1)) / text.displayWidth);
@@ -224,10 +237,12 @@ export class StationsView {
         this.glyphs.begin();
 
         const grid = this.ctx.grid;
+        const lit = new Set(whereItGoes(state, grid, this.ctx.self));
         grid.stations.forEach((station, at) => {
             this.drawStation(state, station, at);
-            this.drawTag(state, station, at);
+            this.drawTag(state, station, at, lit.has(station.c));
         });
+        this.drawWhereItGoes(lit, target);
         state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
         this.drawTarget(state, target, reach);
 
@@ -379,6 +394,32 @@ export class StationsView {
             const { x, y } = this.centre(this.bonkCell);
             this.ui.lineStyle(2, COLOURS.bonk, 1);
             this.ui.lineBetween(x - 4, y - 4, x + 4, y + 4).lineBetween(x + 4, y - 4, x - 4, y + 4);
+        }
+    }
+
+    /**
+     * Where the held item goes next (R23): gold corners and a gold arrow
+     * bobbing over each such station — the arrow only where the chef is not
+     * already facing it, since that one has the outline and its prompt. The
+     * arrow is a shape AND a colour (§6.3); under reduced motion it holds still.
+     */
+    private drawWhereItGoes(lit: ReadonlySet<number>, target: number): void {
+        if (lit.size === 0) return;
+        const w = this.ctx.grid.w;
+        const t = this.ctx.scene.time.now;
+        const still = this.ctx.reducedMotion;
+        const alpha = still ? 1 : 0.65 + 0.35 * Math.sin(t / 220);
+        const bob = still ? 0 : Math.round(Math.sin(t / 180) * 1.5);
+        for (const c of lit) {
+            const x = (c % w) * PX;
+            const y = Math.floor(c / w) * PX;
+            this.ui.lineStyle(1, COLOURS.goes, alpha);
+            this.corners(x, y);
+            if (c === target) continue;
+            const cx = x + PX / 2;
+            const tip = y - 2 + bob;
+            this.ui.fillStyle(COLOURS.goesEdge, 1).fillTriangle(cx - 4, tip - 5, cx + 4, tip - 5, cx, tip + 0.5);
+            this.ui.fillStyle(COLOURS.goes, 1).fillTriangle(cx - 3, tip - 4.5, cx + 3, tip - 4.5, cx, tip - 0.5);
         }
     }
 
