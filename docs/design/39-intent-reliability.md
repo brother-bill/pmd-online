@@ -1,15 +1,17 @@
 # 39 — Intent reliability (peer → host: seq, ack, resend)
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — PR
-#240, 2026-09-21, opened by the fleet runner. The owner has since **answered
-§6's eight open questions** (PR #242), so the shape below is agreed — but
-**nothing under `src/` is built and there is no implementation ticket yet**.
-Doc 18 is what happens when a fleet proposal is read as a work order: the
-answers in §6 are a decision about the DESIGN, not authorisation to ship it._
+_Provenance: written as a fleet proposal in PR #240 (2026-09-21), with the
+owner's §6 decisions folded in by PR #242. The dungeon-floor channel was
+implemented on 2026-09-25; table and dojo-lobby delivery remain follow-up
+scope._
 
-**Status: design, not built.** Owner decisions folded in 2026-09-21 (§6);
-nothing under `src/` changes until there is an implementation ticket. Audit
-date 2026-09-21, verified against `main` @ `582e484`.
+**Status: floor channel built; table and dojo lobby not built.** The shared
+`intent-seen.ts` / `intent-outbox.ts` helpers and the dungeon wiring implement
+the sequenced floor outbox, ordered watermark, dedupe, retry bound and
+host-migration state described in §2.2–§2.9. Move-path collapsing, refund/UI
+policy, tables and the dojo lobby remain follow-up scope. Measurements and
+remaining uncertainty are recorded in
+`docs/audit/2026-09-25-coop-intent-delivery.md`.
 
 Owner brief: *"We need the best multiplayer experience that is in sync."*
 
