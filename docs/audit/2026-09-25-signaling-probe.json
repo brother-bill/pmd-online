@@ -1,0 +1,572 @@
+{
+  "note": "Evidence for design doc 49. Produced by docs/audit/probe-signaling-relays.mjs (--all --trials 3) and probe-party-connect.mjs (--runs 3) from a US fleet box; no addresses recorded. The allRelays rows predate the TLS-reason refinement, so failed-open notes read as undici generic errors.",
+  "probeHost": "fleet box, country US (ipinfo), cgroup 4 CPU",
+  "allRelays": {
+    "measuredAt": "2026-09-25T16:55:31.545Z",
+    "trials": 3,
+    "rows": [
+      {
+        "relay": "wss://basspistol.org",
+        "delivered": "3/3",
+        "openMs": 326,
+        "echoMs": 101,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://bucket.coracle.social",
+        "delivered": "3/3",
+        "openMs": 290,
+        "echoMs": 83,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://chorus.almostmachines.dev",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://chorus.pjv.me",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://communities.nos.social",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Connection was closed before it was established."
+      },
+      {
+        "relay": "wss://ftp.halifax.rwth-aachen.de/nostr",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://hol.is",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://hornetstorage.net/relay",
+        "delivered": "0/3",
+        "openMs": 79,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "Unregistered kind 21932 not allowed"
+      },
+      {
+        "relay": "wss://koru.bitcointxoko.org",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://nos.lol",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://nostr-01.uid.ovh",
+        "delivered": "3/3",
+        "openMs": 287,
+        "echoMs": 90,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr-01.yakihonne.com",
+        "delivered": "3/3",
+        "openMs": 729,
+        "echoMs": 339,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr-relay.corb.net",
+        "delivered": "3/3",
+        "openMs": 158,
+        "echoMs": 46,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr.data.haus",
+        "delivered": "3/3",
+        "openMs": 463,
+        "echoMs": 223,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr.islandarea.net",
+        "delivered": "3/3",
+        "openMs": 150,
+        "echoMs": 46,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr.sathoarder.com",
+        "delivered": "3/3",
+        "openMs": 309,
+        "echoMs": 138,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://nostr.self-determined.de",
+        "delivered": "1/3",
+        "openMs": 342,
+        "echoMs": 212,
+        "accepted": "yes",
+        "note": "rate-limited: you note too much"
+      },
+      {
+        "relay": "wss://nostr.tegila.com.br",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://nostr.vulpem.com",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://purplerelay.com",
+        "delivered": "0/3",
+        "openMs": 79,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "Write error: mdb_txn_commit: No space left on device"
+      },
+      {
+        "relay": "wss://relay-can.zombi.cloudrodion.com",
+        "delivered": "3/3",
+        "openMs": 78,
+        "echoMs": 38,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay-rpi.edufeed.org",
+        "delivered": "0/3",
+        "openMs": 357,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "blocked: ephemeral kinds are not accepted on this relay"
+      },
+      {
+        "relay": "wss://relay.agorist.space",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Connection was closed before it was established."
+      },
+      {
+        "relay": "wss://relay.angor.io",
+        "delivered": "3/3",
+        "openMs": 301,
+        "echoMs": 191,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay.artio.inf.unibe.ch",
+        "delivered": "0/3",
+        "openMs": 328,
+        "echoMs": null,
+        "accepted": "yes",
+        "note": "no delivery"
+      },
+      {
+        "relay": "wss://relay.binaryrobot.com",
+        "delivered": "3/3",
+        "openMs": 345,
+        "echoMs": 197,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay.damus.io",
+        "delivered": "1/3",
+        "openMs": 253,
+        "echoMs": 143,
+        "accepted": "yes",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://relay.froth.zone",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://relay.libernet.app",
+        "delivered": "0/3",
+        "openMs": 454,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "blocked: ephemeral events not accepted"
+      },
+      {
+        "relay": "wss://relay.mostr.pub",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://relay.mostro.network",
+        "delivered": "0/3",
+        "openMs": 52,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "no delivery"
+      },
+      {
+        "relay": "wss://relay.nostr.place",
+        "delivered": "0/3",
+        "openMs": 169,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "pow: insufficient leading-zero bits"
+      },
+      {
+        "relay": "wss://relay.nostrdice.com",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://relay.notoshi.win",
+        "delivered": "3/3",
+        "openMs": 1025,
+        "echoMs": 399,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay.sigit.io",
+        "delivered": "3/3",
+        "openMs": 340,
+        "echoMs": 210,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay02.lnfi.network",
+        "delivered": "3/3",
+        "openMs": 523,
+        "echoMs": 173,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://relay2.angor.io",
+        "delivered": "3/3",
+        "openMs": 293,
+        "echoMs": 200,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://schnorr.me",
+        "delivered": "3/3",
+        "openMs": 91,
+        "echoMs": 123,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://slick.mjex.me",
+        "delivered": "0/3",
+        "openMs": 59,
+        "echoMs": null,
+        "accepted": "NO",
+        "note": "error: internal error"
+      },
+      {
+        "relay": "wss://social.amanah.eblessing.co",
+        "delivered": "3/3",
+        "openMs": 301,
+        "echoMs": 178,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://staging.yabu.me",
+        "delivered": "3/3",
+        "openMs": 507,
+        "echoMs": 204,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://strfry.openhoofd.nl",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://strfry.shock.network",
+        "delivered": "2/3",
+        "openMs": 31,
+        "echoMs": 109,
+        "accepted": "yes",
+        "note": "no delivery"
+      },
+      {
+        "relay": "wss://testnet-relay.samt.st",
+        "delivered": "0/3",
+        "openMs": null,
+        "echoMs": null,
+        "accepted": "-",
+        "note": "Received network error or non-101 status code."
+      },
+      {
+        "relay": "wss://top.testrelay.top",
+        "delivered": "3/3",
+        "openMs": 108,
+        "echoMs": 17,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://x.kojira.io",
+        "delivered": "3/3",
+        "openMs": 583,
+        "echoMs": 285,
+        "accepted": "yes",
+        "note": ""
+      },
+      {
+        "relay": "wss://yabu.me/v2",
+        "delivered": "3/3",
+        "openMs": 500,
+        "echoMs": 198,
+        "accepted": "yes",
+        "note": ""
+      }
+    ]
+  },
+  "connect": {
+    "measuredAt": "2026-09-25T17:12:14.127Z",
+    "runs": 3,
+    "results": [
+      {
+        "scenario": "pinned",
+        "run": 1,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 171,
+        "joinMs": 298,
+        "route": "direct-lan",
+        "iceRttMs": 1,
+        "pingMs": 0,
+        "openRelays": "3/6 + 3/6"
+      },
+      {
+        "scenario": "pinned",
+        "run": 2,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 110,
+        "joinMs": 261,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 0,
+        "openRelays": "3/6 + 3/6"
+      },
+      {
+        "scenario": "pinned",
+        "run": 3,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 115,
+        "joinMs": 261,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "3/6 + 3/6"
+      },
+      {
+        "scenario": "legacy",
+        "run": 1,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 74,
+        "joinMs": 1445,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "4/5 + 4/5"
+      },
+      {
+        "scenario": "legacy",
+        "run": 2,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 92,
+        "joinMs": 1143,
+        "route": "direct-lan",
+        "iceRttMs": 1,
+        "pingMs": 0,
+        "openRelays": "4/5 + 4/5"
+      },
+      {
+        "scenario": "legacy",
+        "run": 3,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 89,
+        "joinMs": 1232,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "4/5 + 4/5"
+      },
+      {
+        "scenario": "mixed",
+        "run": 1,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 109,
+        "joinMs": 1021,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 0,
+        "openRelays": "4/5 + 6/6"
+      },
+      {
+        "scenario": "mixed",
+        "run": 2,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 109,
+        "joinMs": 3041,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "4/5 + 6/6"
+      },
+      {
+        "scenario": "mixed",
+        "run": 3,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 87,
+        "joinMs": 1086,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "4/5 + 6/6"
+      },
+      {
+        "scenario": "dead-first",
+        "run": 1,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 110,
+        "joinMs": 360,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "5/7 + 5/7"
+      },
+      {
+        "scenario": "dead-first",
+        "run": 2,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 117,
+        "joinMs": 234,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "3/7 + 3/7"
+      },
+      {
+        "scenario": "dead-first",
+        "run": 3,
+        "paired": true,
+        "asExpected": true,
+        "relayMs": 112,
+        "joinMs": 262,
+        "route": "direct-lan",
+        "iceRttMs": 0,
+        "pingMs": 1,
+        "openRelays": "3/7 + 3/7"
+      },
+      {
+        "scenario": "all-dead",
+        "run": 1,
+        "paired": false,
+        "asExpected": true,
+        "relayMs": 90,
+        "joinMs": null,
+        "route": null,
+        "iceRttMs": null,
+        "pingMs": null,
+        "openRelays": "3/4 + 3/4"
+      },
+      {
+        "scenario": "all-dead",
+        "run": 2,
+        "paired": false,
+        "asExpected": true,
+        "relayMs": 83,
+        "joinMs": null,
+        "route": null,
+        "iceRttMs": null,
+        "pingMs": null,
+        "openRelays": "3/4 + 3/4"
+      },
+      {
+        "scenario": "all-dead",
+        "run": 3,
+        "paired": false,
+        "asExpected": true,
+        "relayMs": 66,
+        "joinMs": null,
+        "route": null,
+        "iceRttMs": null,
+        "pingMs": null,
+        "openRelays": "3/4 + 3/4"
+      }
+    ]
+  }
+}
