@@ -307,6 +307,9 @@ const CHAT_HOLD_MAX = 10;
 // Up to 8 players per session including self. Trystero is a full WebRTC
 // mesh, so connection count grows quadratically — 8 is the practical top.
 const MAX_PEERS = 7;
+
+/** The share code `stagePeer` marks a roomless session with (see there). */
+const STAGED_PARTY_CODE = 'STAGED';
 const PRESENCE_INTERVAL_MS = 3000;
 
 /**
@@ -1062,6 +1065,29 @@ export class PartySessionService {
             return this.peers().filter(p => (p.location ?? 'dungeon') === 'dungeon');
         }
         return this.peers().filter(p => p.location === location);
+    }
+
+    /**
+     * Put a peer in the room with no connection behind it — for
+     * `__pmdTestApi.stagePeer` and nothing else. The Phaser parity frames
+     * (doc 47 P4-1) need a teammate's name label over a ghost, and a second
+     * real client would put public signalling relays in the middle of a
+     * pixel diff. The presence lands in the same map a received one does, so
+     * every ghost layer draws it exactly as it would a real teammate; the
+     * next `leaveParty` drops it like any other.
+     *
+     * Ghost layers only draw while a party is active, so outside one this
+     * also marks the session active under `STAGED_PARTY_CODE` WITHOUT
+     * joining a room: nothing is sent (every send is an unset action), and
+     * nothing is remembered for a reload. A real code would put two parity
+     * runs on one box into the same room — the code generator draws from
+     * `Math.random`, which the capture seeds.
+     */
+    stagePeer(presence: PeerPresence): void {
+        if (this._shareCode() === null) this._shareCode.set(STAGED_PARTY_CODE);
+        const next = new Map(this._peers());
+        next.set(presence.peerId, presence);
+        this._peers.set(next);
     }
 
     /**
