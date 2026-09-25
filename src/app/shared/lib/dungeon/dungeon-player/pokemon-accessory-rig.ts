@@ -6,17 +6,33 @@ import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, OffsetData } f
 
 const TEXTURE_KEY = 'pmd-accessories-v1';
 
-/** One tiny shared atlas per game; no per-species assets or extra animation clocks. */
+/**
+ * One tiny shared atlas per game; no per-species assets or extra animation clocks.
+ * Painted cell by cell onto a canvas texture (Phaser 4 removed
+ * `TextureManager#generate`, which did exactly this with a palette).
+ */
 function ensureTexture(scene: Phaser.Scene): void {
     if (scene.textures.exists(TEXTURE_KEY)) return;
     const width = Math.max(...ACCESSORIES.map(def => def.pixels[0].length));
-    const data = ACCESSORIES.flatMap(def => def.pixels.map(row => row.padEnd(width, '.')));
-    const texture = scene.textures.generate(TEXTURE_KEY, { data, palette: ACCESSORY_PALETTE, pixelWidth: 1 });
+    const rows = ACCESSORIES.flatMap(def => def.pixels);
+    const texture = scene.textures.createCanvas(TEXTURE_KEY, width, rows.length);
+    if (!texture) return;
+    const context = texture.getContext();
+    const palette = ACCESSORY_PALETTE as Record<string, string>;
+    rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+            const colour = palette[row[x]];
+            if (!colour) continue;
+            context.fillStyle = colour;
+            context.fillRect(x, y, 1, 1);
+        }
+    });
     let y = 0;
     for (const def of ACCESSORIES) {
-        texture?.add(def.id, 0, 0, y, def.pixels[0].length, def.pixels.length);
+        texture.add(def.id, 0, 0, y, def.pixels[0].length, def.pixels.length);
         y += def.pixels.length;
     }
+    texture.refresh();
 }
 
 /** Only equipped bodies own a rig. Images follow the body's rendered frame and transforms. */

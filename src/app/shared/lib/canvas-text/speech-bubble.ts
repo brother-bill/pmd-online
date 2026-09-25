@@ -46,7 +46,7 @@ import type { RenderScale } from './device-pixel-canvas';
  * sat 0 screen px from its sprite on one frame and 4 on the next, flipping on
  * 9 of 18 walking frames. Two more fixes:
  *
- * 4. *Snap like the sprite, not near it.* With `camera.roundPixels` on (the
+ * 4. *Go where the sprite goes, not near it.* With `camera.roundPixels` on (the
  *    game config turns it on everywhere), Phaser 3.90's `batchSprite` /
  *    `batchTexture` draw a Sprite or a Text at `Math.floor(x)` — which is why
  *    a name label, a plain Text handed the sprite's own x, never wobbles. A
@@ -54,14 +54,20 @@ import type { RenderScale } from './device-pixel-canvas';
  *    this file has to do it, and it used to do it with `Math.round`: at
  *    x = 543.19 the sprite drew at 543 and the bubble at 543, at 583.72 the
  *    sprite drew at 583 and the bubble at 584 — one world px, four screen px,
- *    every time the walker's fraction crossed a half. `snapBubbleAnchor`
- *    floors exactly when the renderer floors, so bubble and sprite always
- *    land on the same grid line. Whether that line is a whole SCREEN pixel is
- *    then the camera's business, and both cameras in this app guarantee it
- *    at an integer zoom: a district floors its scroll to a world pixel and
- *    the dungeon snaps it to a screen pixel (`camera-pixel-grid.ts`). That is
- *    also why this runs on `postupdate` and does not need to wait for the
- *    camera: the camera moves bubble and sprite by the same translation.
+ *    every time the walker's fraction crossed a half. The bubble floored
+ *    exactly when the renderer floored, so bubble and sprite always landed
+ *    on the same grid line.
+ *
+ *    **Phaser 4 floors nothing** (doc 47 P4-3): `TransformerImage` draws a
+ *    Sprite, a Text and a Container child at the object's own x. The sprite
+ *    still lands on a whole device pixel — every texture is sampled NEAREST
+ *    at an integer texel scale, which puts it on the pixel its corner rounds
+ *    to — and the bubble's text rounds its corner the same way
+ *    (`addCrispText`). So the bubble now takes the sprite's x as it is: the
+ *    same world x rounds to the same device pixel in both, and a floor would
+ *    be the one-world-pixel gap this item was written to close. That is also
+ *    why this runs on `postupdate` and does not need to wait for the camera:
+ *    the camera moves bubble and sprite by the same translation.
  * 5. *A raster that outlives its zoom.* The text was rastered once, for the
  *    zoom at creation. The dungeon's wheel/pinch and the hub's dev zoom keys
  *    move the camera under a live bubble, and a texture rastered for zoom 5
@@ -79,9 +85,10 @@ import type { RenderScale } from './device-pixel-canvas';
  * 6. *The raster is per device pixel.* `worldTextRaster` takes the canvas's
  *    render scale (device px per game px) and the bubble re-reads it with
  *    the zoom on every `setPosition`, re-rastering when either moved.
- * 7. *The quad's corner is a whole device pixel.* `addCrispText` has Phaser
- *    round a text quad after the camera matrix even at a fractional
- *    zoom × render scale (tiles cannot be rounded there; a lone quad can).
+ * 7. *The quad's corner is a whole device pixel.* `addCrispText` rounds a
+ *    text quad's corner after the camera matrix even at a fractional
+ *    zoom × render scale (tiles cannot be rounded there; a lone quad can),
+ *    and moves the quad with it so its size is never rounded.
  *
  * What "final on-screen scale 1" means here: the text is a 16px-grid raster
  * (`RASTER_GRID_PX` — the only size Pokemon-MD shapes at) and the object's
@@ -163,7 +170,7 @@ export interface SpeechBubbleOptions {
  * texel of the text raster is one DEVICE pixel (the backing store is on device
  * pixels since R22), so
  * NEAREST neither drops rows nor stretches them. `x`/`y` are the world pixel
- * the renderer draws the followed sprite at (`snapBubbleAnchor`).
+ * the renderer draws the followed sprite at — its own position (4).
  */
 export interface SpeechBubbleMetrics {
     zoom: number;
@@ -211,20 +218,6 @@ const DEFAULT_MAX_WIDTH_PX = 110;
 function evenCeil(value: number): number {
     const whole = Math.ceil(value);
     return whole % 2 === 0 ? whole : whole + 1;
-}
-
-/**
- * Where to put a bubble so it lands on the same pixel as the sprite it
- * follows — (4) in the header.
- *
- * Phaser 3.90 draws a Sprite or a Text at `Math.floor(x)` whenever
- * `camera.roundPixels` is on, and draws a Container wherever it is. So the
- * bubble floors exactly when the camera would floor its sprite, and passes
- * the value through when it would not (a camera with the flag off draws the
- * sprite fractionally too, and a bubble snapped away from it is the wobble).
- */
-export function snapBubbleAnchor(value: number, roundPixels: boolean): number {
-    return roundPixels ? Math.floor(value) : value;
 }
 
 /** The camera facts a bubble re-reads every time it is positioned. */
@@ -376,11 +369,8 @@ export function createSpeechBubble(
             ) {
                 reraster(camera.zoom, camera.renderScale);
             }
-            // The pixel the renderer draws the followed sprite at — (4)
-            position = {
-                x: snapBubbleAnchor(x, camera.roundPixels),
-                y: snapBubbleAnchor(y, camera.roundPixels),
-            };
+            // Where the renderer draws the followed sprite: its own x — (4)
+            position = { x, y };
             container.setPosition(position.x, position.y);
         },
         destroy(): void {

@@ -230,37 +230,95 @@ export function addWorldText(
 
 /**
  * Land a text quad's top-left corner on a whole device pixel whenever the
- * camera rounds at all (`roundPixels`), not only when zoom × render scale is
- * whole.
+ * camera rounds at all (`roundPixels`), not only when the text is unscaled —
+ * and move the rest of the quad WITH it, so its size is never rounded.
  *
- * Phaser rounds a quad's corner after the camera matrix, and it switches that
- * off unless the zoom is an integer — the right call for TILES, which are
- * rounded one by one and would part by a pixel at a fractional scale. A text
- * quad is on its own, so rounding it cannot open a seam, and without it a
- * 1:1 raster sits at a fractional device offset: every texel straddles two
- * pixels. With the backing store on device pixels (`device-pixel-canvas.ts`)
- * the render scale is fractional on most screens, so this is the case that
- * matters. Instance-level, so only world text is touched.
+ * Phaser 4 decides vertex rounding per object (`vertexRoundMode`), and its
+ * default, `safeAuto`, rounds only a quad the camera neither scales nor
+ * rotates — the right call for TILES, which are rounded one by one and would
+ * part by a pixel at a fractional scale. World text is ALWAYS scaled (a dense
+ * raster drawn at `1 / resolution`, under a zoomed camera), so the default
+ * would never round it, and a 1:1 raster at a fractional device offset has
+ * every texel straddling two pixels. A text quad is on its own, so rounding
+ * it cannot open a seam. With the backing store on device pixels
+ * (`device-pixel-canvas.ts`) the rounding is in device px, which is the case
+ * that matters. Instance-level, so only world text is touched.
+ *
+ * The WHETHER is Phaser's own: `vertexRoundMode = 'fullAuto'` (round whenever
+ * the camera rounds). The HOW is not. Phaser 4 rounds all four vertices on
+ * their own, which is exact for a label at its raster zoom (a whole number of
+ * device px wide) but lets a label drawn at any other zoom — the square at
+ * zoom 2, a pinch — come out a pixel wider or narrower than its texels
+ * (0.4943 texel/device px where 0.5 was asked; the P4-1 `square-z2` frame).
+ * Phaser 3's `TransformMatrix#setQuad` rounded the top-left corner and
+ * shifted the other three by the same amount, and that is what the
+ * Transformer below does: Phaser's `TransformerImage` computes the quad
+ * unrounded, then the corner is snapped and the size kept.
+ *
+ * (Phaser 3 took the decision off `camera.renderRoundPixels`, which this
+ * used to force on per draw by wrapping `renderWebGL`. Phaser 4 snapshots
+ * `renderWebGL` into the object's render steps at construction, so a wrap on
+ * the instance would never run.)
  */
-function snapTextToDevicePixels(label: Phaser.GameObjects.Text): void {
-    const base = (label as { renderWebGL?: unknown }).renderWebGL;
-    if (typeof base !== 'function') return;
-    interface Camera { roundPixels: boolean; renderRoundPixels: boolean }
-    (label as { renderWebGL?: unknown }).renderWebGL = function (
-        this: unknown,
-        renderer: unknown,
-        src: unknown,
-        camera: Camera,
-        ...rest: unknown[]
-    ): unknown {
-        const before = camera.renderRoundPixels;
-        camera.renderRoundPixels = camera.roundPixels;
-        try {
-            return base.call(this, renderer, src, camera, ...rest);
-        } finally {
-            camera.renderRoundPixels = before;
-        }
+export const WORLD_TEXT_VERTEX_ROUND_MODE = 'fullAuto';
+
+/** The slice of a Phaser 4 Transformer render node a Submitter drives. */
+interface TransformerNode {
+    name: string;
+    readonly quad: Float32Array | number[];
+    run(drawingContext: { camera: unknown }, gameObject: RoundingObject, ...rest: unknown[]): void;
+}
+
+interface RoundingObject {
+    vertexRoundMode: string;
+    willRoundVertices(camera: unknown, onlyTranslated: boolean): boolean;
+}
+
+/** One corner-snapping Transformer per render-node manager (i.e. per game). */
+const cornerSnappers = new WeakMap<object, TransformerNode>();
+
+function cornerSnappingTransformer(manager: { getNode(name: string): unknown }): TransformerNode | null {
+    const known = cornerSnappers.get(manager);
+    if (known) return known;
+    const base = manager.getNode('TransformerImage') as TransformerNode | null;
+    if (!base || typeof base.run !== 'function') return null;
+    const node: TransformerNode = {
+        name: 'PmdWorldTextTransformer',
+        get quad() {
+            return base.quad;
+        },
+        run(drawingContext, gameObject, ...rest) {
+            const mode = gameObject.vertexRoundMode;
+            gameObject.vertexRoundMode = 'off';
+            try {
+                base.run(drawingContext, gameObject, ...rest);
+            } finally {
+                gameObject.vertexRoundMode = mode;
+            }
+            if (!gameObject.willRoundVertices(drawingContext.camera, false)) return;
+            const q = base.quad;
+            const dx = Math.round(q[0]) - q[0];
+            const dy = Math.round(q[1]) - q[1];
+            for (let i = 0; i < 8; i += 2) {
+                q[i] += dx;
+                q[i + 1] += dy;
+            }
+        },
     };
+    cornerSnappers.set(manager, node);
+    return node;
+}
+
+/** `vertexRoundMode` and the corner-snapping Transformer, on one label. */
+function snapTextToDevicePixels(scene: Phaser.Scene, label: Phaser.GameObjects.Text): void {
+    // A plain write, not `setVertexRoundMode`: spec doubles need no method.
+    label.vertexRoundMode = WORLD_TEXT_VERTEX_ROUND_MODE;
+    const manager = (scene.sys?.renderer as { renderNodes?: { getNode(name: string): unknown } } | undefined)
+        ?.renderNodes;
+    const node = manager && cornerSnappingTransformer(manager);
+    if (node && typeof label.setRenderNodeRole === 'function') {
+        label.setRenderNodeRole('Transformer', node as unknown as Phaser.Renderer.WebGL.RenderNodes.RenderNode);
+    }
 }
 
 export function addCrispText(
@@ -285,7 +343,7 @@ export function addCrispText(
     // canvasToTexture hard-codes NEAREST for every Text raster regardless of
     // the source scaleMode (setFilter would be a silent no-op) — and NEAREST
     // on a resolution-matched raster is precisely the pixel-crisp look we want.
-    snapTextToDevicePixels(label);
+    snapTextToDevicePixels(scene, label);
 
     // Keep metrics honest across text changes (e.g. the hub interact prompt)
     const baseSetText = label.setText.bind(label);

@@ -46,20 +46,19 @@ test.describe('personality quiz through the real scenes', () => {
         // first option. The quiz picks 10 random questions; after the last
         // answer the scene computes the nature and completes the quiz.
         const firstOption = page.locator('app-personality-quiz-overlay button').first();
+        const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
         for (let i = 0; i < 30; i++) {
             if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
                 break;
             }
-            // The menu re-renders between questions — a missed click just
-            // retries. Waiting for the LABEL to change rather than for 300ms
-            // is what makes that retry honest: a slow re-render used to be
-            // answered by clicking the previous question's button again.
-            const asked = await firstOption.textContent().catch(() => null);
+            // Different questions can have the same first answer ("Yes.").
+            // Wait for the question itself, not the answer label, to advance.
+            const asked = await question.textContent().catch(() => null);
             await firstOption.click({ timeout: 2000 }).catch(() => undefined);
             await expect
                 .poll(
                     async () =>
-                        (await firstOption.textContent().catch(() => null)) !== asked ||
+                        (await question.textContent().catch(() => null)) !== asked ||
                         (await page.evaluate(() =>
                             (window as any).__pmdTestApi.isQuizCompleted(),
                         )),

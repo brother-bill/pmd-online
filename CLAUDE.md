@@ -146,8 +146,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   Two things now hold the line, and new code has to pick one of them:
   - **Scope what can be scoped.** State that describes a specific object
     belongs ON that object, never in a process-wide flag or counter: sprite
-    refcounts hang off the game's texture registry, and
-    `patchPhaserGamepadPlugin` off the prototype it patched. An `installed`
+    refcounts hang off the game's texture registry, and the corner-snapping
+    world-text Transformer off the game's render-node manager. An `installed`
     boolean speaks for the whole worker, which is a lie the moment a second
     game, or a spec file with its own phaser stub, holds a second one.
   - **What is genuinely global is reset per test** by
@@ -230,7 +230,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (SPACE on a checkbox, a typed space, arrows on a volume slider —
   playtest 2026-09-12). `shared/lib/input/scope-phaser-keyboard.ts` scopes
   the preventDefault to keys the focused control is NOT going to act on;
-  it is installed once next to `patchPhaserGamepadPlugin()`. If a key
+  it is installed once, right after the `Phaser.Game` is constructed. If a key
   "does nothing" in a dialog, check that file before patching a control —
   and never widen the capture instead. Scoping only the default action,
   never the dispatch, is deliberate: swallowing the event desynchronises

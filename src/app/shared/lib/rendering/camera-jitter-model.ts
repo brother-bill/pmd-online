@@ -3,31 +3,33 @@
  * frame by frame, under a lerp-following camera at an integer zoom.
  *
  * This is not a guess about Phaser — it is a transcription of the two pieces
- * of arithmetic that decide where a pixel lands, both from phaser 3.90.0:
+ * of arithmetic that decide where a pixel lands. On phaser 4.2.1:
  *
- *   1. `Camera.preRender` (src/cameras/2d/Camera.js:489)
+ *   1. `Camera#preRender` (src/cameras/2d/Camera.js:522-640)
  *        sx = Linear(sx, follow.x - originX, lerp.x)
- *        if (this.roundPixels) { sx = Math.floor(sx); }
- *        this.scrollX = sx;                       // ← the floored value is
- *                                                 //   what next frame lerps
- *                                                 //   FROM. It is a feedback
- *                                                 //   loop, not a display
- *                                                 //   rounding.
- *   2. `TransformMatrix.setQuad` (src/gameobjects/components/TransformMatrix.js:926)
- *        rx0 = Math.floor(x0 + 0.5)               // whole SCREEN px, and the
- *                                                 //   rest of the quad is
- *                                                 //   shifted by the same dx
- *      reached for every Sprite/Image/Text/TilemapLayer via
- *      `MultiPipeline.batchTexture`, which passes `camera.renderRoundPixels`
- *      — itself `roundPixels && Number.isInteger(zoom)`.
+ *        this.scrollX = sx;                        // continuous: v4 never
+ *                                                  //   floors the scroll,
+ *        matrix.translate(-sx - originX, …)        //   and bakes it into
+ *                                                  //   the camera matrix
+ *   2. `TransformerImage#run` (src/renderer/webgl/renderNodes/transformer/
+ *      TransformerImage.js) — the quad, after the camera matrix, has every
+ *      vertex `Math.round`ed when `willRoundVertices(camera, onlyTranslate)`
+ *      says so. The default `vertexRoundMode` (`safeAuto`) says so only for
+ *      a quad the camera neither scales nor rotates — never at zoom 5. But
+ *      the game samples every texture NEAREST (`pixelArt: true`), and at an
+ *      integer texel scale a quad whose corner sits at 52.4 fills exactly the
+ *      pixels a quad at 52 would: the sampler rounds what the vertex did
+ *      not. So a sprite still LANDS on `Math.round(screen)`.
  *
- * So `roundPixels` on the camera does TWO different jobs off one flag, and
- * the first one is the expensive one: **the scroll is quantised to a whole
- * WORLD pixel, which at zoom 5 is five screen pixels.** A walker covers
- * `dungeonWalkSpeedPxPerSec / 60` = 1.6 world px a frame; the camera can only
- * answer that in 1s and 2s, so it advances 5 screen px on some frames and 10
- * on others while every sprite advances 8. The difference is what the eye
- * sees, and it changes sign twice a frame-pair.
+ * Phaser 3.90 (what the shipped fix was measured on) differed in step 1:
+ * `if (this.roundPixels) sx = Math.floor(sx)` was written back into
+ * `scrollX`, so the next frame lerped FROM the floored value — a feedback
+ * loop that quantised the camera to a whole WORLD pixel, five screen pixels
+ * at zoom 5. A walker covers `dungeonWalkSpeedPxPerSec / 60` = 1.6 world px a
+ * frame; that camera could only answer in 1s and 2s, so it advanced 5 screen
+ * px on some frames and 10 on others while every sprite advanced 8. That
+ * grid is still here as `world-pixel`, the recorded before; Phaser 4 alone
+ * is `none` with the sprites rounded.
  *
  * `simulateWalk` below runs that loop and reports the per-frame screen deltas
  * for the leader (integrated per frame, `DungeonPlayer.updateMovement`) and
@@ -44,12 +46,14 @@
 /**
  * What the camera's scroll is quantised to before the frame is drawn.
  *
- * - `world-pixel` — Phaser's own `roundPixels` behaviour: `Math.floor(scroll)`.
+ * - `world-pixel` — Phaser 3's own `roundPixels` behaviour: `Math.floor(scroll)`
+ *   fed back into the next frame's lerp. Gone in Phaser 4; kept as the
+ *   measured before.
  * - `screen-pixel` — the fix: `Math.round(scroll * zoom) / zoom`, so the
  *   camera can still move a single screen pixel at a time, and a world texel
  *   still lands on a whole screen pixel (the reason `roundPixels` existed).
- * - `none` — `roundPixels = false`: a continuous scroll, and no sprite
- *   rounding either, because the same flag drives `renderRoundPixels`.
+ * - `none` — a continuous scroll: Phaser 4's `roundPixels`, or Phaser 3's
+ *   with the flag off.
  */
 export type ScrollGrid = 'world-pixel' | 'screen-pixel' | 'none';
 
@@ -62,6 +66,13 @@ export interface WalkProbeOptions {
     lerp: number;
     /** Which grid the scroll is quantised to. */
     grid: ScrollGrid;
+    /**
+     * Whether a sprite lands on a whole screen pixel. Defaults to what each
+     * grid meant on Phaser 3 — on unless `none` (the flag off), and only at
+     * an integer zoom. Phaser 4 at any grid is `true` (see the header: the
+     * NEAREST sampler rounds at an integer texel scale).
+     */
+    roundSprites?: boolean;
     /** Frames to sample. */
     frames?: number;
     /** Nominal frame time in ms. */
@@ -114,7 +125,9 @@ export function snapScroll(scroll: number, zoom: number, grid: ScrollGrid): numb
 }
 
 /**
- * Where a world x lands on screen, as `setQuad` would put it.
+ * Where a world x lands on screen: `Math.round` when the sprite is rounded
+ * (Phaser 3's `setQuad` wrote it `Math.floor(x + 0.5)`, the same number;
+ * Phaser 4's `TransformerImage` or the NEAREST sampler, see the header).
  *
  * The constant part of Phaser's camera matrix (viewport origin, camera x) is
  * a fixed offset that cancels in every delta taken here, so it is left out.
@@ -160,11 +173,12 @@ export function simulateWalk(options: WalkProbeOptions): WalkProbeSeries {
         viewportWidth = DEFAULT_VIEWPORT_W,
         frameJitter = 0,
         seed = 1,
+        roundSprites,
     } = options;
 
     const anchor = viewportWidth / 2; // camera origin 0.5
     const pxPerMs = speedPxPerSec / 1000;
-    const roundSprite = grid !== 'none' && Number.isInteger(zoom);
+    const roundSprite = roundSprites ?? (grid !== 'none' && Number.isInteger(zoom));
 
     let leader = 5000;
     let ally = leader - ALLY_TRAIL_PX;

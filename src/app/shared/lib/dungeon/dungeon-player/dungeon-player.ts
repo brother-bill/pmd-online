@@ -1063,7 +1063,8 @@ export class DungeonPlayer {
             if (spriteAnim) {
                 this.sprite.anims.currentAnim = spriteAnim;
                 this.sprite.anims.setCurrentFrame(spriteAnim.frames[0]);
-
+            }
+            if (spriteAnim && shadowAnim) {
                 this.shadow.anims.currentAnim = shadowAnim;
                 this.shadow.anims.setCurrentFrame(shadowAnim.frames[0]);
             }

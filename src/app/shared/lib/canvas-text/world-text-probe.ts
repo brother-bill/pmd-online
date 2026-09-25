@@ -7,7 +7,8 @@ import type { RenderScale } from './device-pixel-canvas';
  * The R22 probe (`__pmdTestApi.worldTextPixelGrid()`): for every world label
  * and bubble text the active scene is drawing, the two numbers that decide
  * whether it reaches the screen crisp — read off the quad Phaser actually
- * handed the GPU on the next frame, not re-derived from the model.
+ * handed the GPU on the next frame (its `Transformer` render node's output,
+ * after vertex rounding), not re-derived from the model.
  *
  * - `texelToDevice` — device px per text texel. Exactly 1, or NEAREST is
  *   doubling some texel columns and dropping others.
@@ -43,9 +44,19 @@ export interface WorldTextGridReport {
     texts: WorldTextGrid[];
 }
 
-/** Phaser's MultiPipeline keeps the last text quad in `_tempMatrix3.quad`. */
-interface QuadPipeline {
-    _tempMatrix3?: { quad: ArrayLike<number> };
+/**
+ * The render-node slice the probe reads. A Text's `Transformer` node (Phaser
+ * 4's `TransformerImage`, shared by every image-like object) keeps the quad
+ * it last computed — rounded, in the drawing context's px — in `quad`, and a
+ * Text draws through it synchronously from its last render step.
+ */
+interface TransformerLike {
+    quad?: ArrayLike<number>;
+}
+interface RenderStepsLike {
+    _renderSteps?: ((...args: unknown[]) => unknown)[];
+    customRenderNodes?: { Transformer?: TransformerLike };
+    defaultRenderNodes?: { Transformer?: TransformerLike };
 }
 
 function worldTexts(list: readonly Phaser.GameObjects.GameObject[]): Phaser.GameObjects.Text[] {
@@ -96,20 +107,23 @@ export async function probeWorldTextGrid(scene: Phaser.Scene): Promise<WorldText
     const drawn = new Map<Phaser.GameObjects.Text, number[]>();
     const restore: (() => void)[] = [];
     for (const text of texts) {
-        const own = Object.prototype.hasOwnProperty.call(text, 'renderWebGL');
-        const base = (text as unknown as { renderWebGL: (...a: unknown[]) => unknown }).renderWebGL;
-        (text as unknown as { renderWebGL: (...a: unknown[]) => unknown }).renderWebGL = function (
-            this: unknown,
-            ...args: unknown[]
-        ) {
+        // Phaser 4 copies `renderWebGL` into `_renderSteps` at construction
+        // (filters prepend their own step), so the draw is the LAST step —
+        // wrapping the instance's `renderWebGL` would never run.
+        const own = text as unknown as RenderStepsLike;
+        const steps = own._renderSteps;
+        if (!steps?.length) continue;
+        const base = steps[steps.length - 1];
+        const probe = function (this: unknown, ...args: unknown[]): unknown {
             const result = base.apply(this, args);
-            const quad = (text.pipeline as unknown as QuadPipeline)?._tempMatrix3?.quad;
-            if (quad) drawn.set(text, Array.from(quad));
+            const transformer = own.customRenderNodes?.Transformer ?? own.defaultRenderNodes?.Transformer;
+            if (transformer?.quad) drawn.set(text, Array.from(transformer.quad));
             return result;
         };
+        steps[steps.length - 1] = probe;
         restore.push(() => {
-            if (own) (text as unknown as { renderWebGL: unknown }).renderWebGL = base;
-            else delete (text as unknown as { renderWebGL?: unknown }).renderWebGL;
+            const at = steps.indexOf(probe);
+            if (at >= 0) steps[at] = base;
         });
     }
     await new Promise<void>(resolve => game.events.once('postrender', () => resolve()));
