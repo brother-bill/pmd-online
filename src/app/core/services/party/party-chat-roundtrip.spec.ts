@@ -85,6 +85,11 @@ function partyBus() {
                 Object.fromEntries([...room.connected].map(id => [id, {}])),
             leave: () => {
                 room.left = true;
+                for (const other of rooms) {
+                    if (!room.connected.delete(other.peerId)) continue;
+                    other.connected.delete(room.peerId);
+                    other.onPeerLeave?.(room.peerId);
+                }
                 return Promise.resolve();
             },
             set onPeerJoin(handler: (peerId: string) => void) {
@@ -132,23 +137,23 @@ describe('party chat round trip', () => {
         });
     });
 
-    afterEach(() => {
-        for (const session of sessions.splice(0)) session.leaveParty();
+    afterEach(async () => {
+        await Promise.all(sessions.splice(0).map(session => session.leaveParty()));
         TestBed.resetTestingModule();
         vi.clearAllMocks();
     });
 
-    function connect(): PartySessionService {
+    async function connect(): Promise<PartySessionService> {
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         sessions.push(session);
-        session.joinParty('ABCDEF');
+        await session.joinParty('ABCDEF');
         return session;
     }
 
-    it('carries a line each way once the room is connected, tagged with the TRANSPORT sender', () => {
+    it('carries a line each way once the room is connected, tagged with the TRANSPORT sender', async () => {
         const { rooms, linkPeers } = partyBus();
-        const a = connect();
-        const b = connect();
+        const a = await connect();
+        const b = await connect();
         linkPeers(rooms[0], rooms[1]);
         a.onChat = vi.fn();
         b.onChat = vi.fn();
@@ -167,10 +172,10 @@ describe('party chat round trip', () => {
         expect(b.onChat).toHaveBeenCalledTimes(1);
     });
 
-    it('holds what was said before anyone was reachable, and sends it when they are', () => {
+    it('holds what was said before anyone was reachable, and sends it when they are', async () => {
         const { rooms, linkPeers } = partyBus();
-        const joiner = connect();
-        const waiting = connect();
+        const joiner = await connect();
+        const waiting = await connect();
         waiting.onChat = vi.fn();
 
         // The window: joined, active, nobody connected yet.
@@ -189,19 +194,19 @@ describe('party chat round trip', () => {
             rooms[0].peerId,
         );
         // Flushed, not replayed: a second peer arriving does not re-say it.
-        const late = connect();
+        const late = await connect();
         late.onChat = vi.fn();
         linkPeers(rooms[0], rooms[2]);
         expect(late.onChat).not.toHaveBeenCalled();
         expect(waiting.onChat).toHaveBeenCalledTimes(2);
     });
 
-    it('drops a held line that went stale rather than delivering a ghost of it', () => {
+    it('drops a held line that went stale rather than delivering a ghost of it', async () => {
         vi.useFakeTimers();
         try {
             const { rooms, linkPeers } = partyBus();
-            const joiner = connect();
-            const waiting = connect();
+            const joiner = await connect();
+            const waiting = await connect();
             waiting.onChat = vi.fn();
 
             joiner.sendChat(line('still here?', 0));
@@ -220,18 +225,58 @@ describe('party chat round trip', () => {
         }
     });
 
-    it('never carries a held line into the next party', () => {
+    it('never carries a held line into the next party', async () => {
         const { rooms, linkPeers } = partyBus();
-        const joiner = connect();
+        const joiner = await connect();
         joiner.sendChat(line('meant for the old party', 0));
-        joiner.leaveParty();
+        await joiner.leaveParty();
 
         // Re-joining builds a fresh room; the fake hands out a new one, so
         // rooms[1] is this session's second room, not the other player's.
-        joiner.joinParty('ZYXWVU');
-        const other = connect();
+        await joiner.joinParty('ZYXWVU');
+        const other = await connect();
         other.onChat = vi.fn();
         linkPeers(rooms[1], rooms[2]);
         expect(other.onChat).not.toHaveBeenCalled();
+    });
+
+    it('keeps the host room usable when its last guest leaves and rejoins', async () => {
+        const { rooms, linkPeers } = partyBus();
+        const host = await connect();
+        const guest = await connect();
+        linkPeers(rooms[0], rooms[1]);
+        expect(host.hasLivePeers()).toBe(true);
+
+        await guest.leaveParty();
+        expect(host.isActive()).toBe(true);
+        expect(host.shareCode()).toBe('ABCDEF');
+        expect(host.hasLivePeers()).toBe(false);
+
+        const returningGuest = await connect();
+        linkPeers(rooms[0], rooms[2]);
+        expect(host.hasLivePeers()).toBe(true);
+        expect(returningGuest.hasLivePeers()).toBe(true);
+    });
+
+    it('ignores delayed messages and leave callbacks from a replaced room', async () => {
+        const { rooms, linkPeers } = partyBus();
+        const session = await connect();
+        const oldPresence = rooms[0].actions.get('presence')!.onMessage!;
+        const oldLeave = rooms[0].onPeerLeave!;
+
+        await session.joinParty('ZYXWVU');
+        const currentPeer = await connect();
+        linkPeers(rooms[1], rooms[2]);
+        currentPeer.updateLocalStatus({ location: 'hub' });
+        expect(session.peers().map(peer => peer.peerId)).toEqual([rooms[2].peerId]);
+
+        oldPresence(
+            { name: 'Old room', species: 'Eevee', accessories: '' },
+            { peerId: 'stale-peer' },
+        );
+        oldLeave(rooms[2].peerId);
+
+        expect(session.shareCode()).toBe('ZYXWVU');
+        expect(session.peers().map(peer => peer.peerId)).toEqual([rooms[2].peerId]);
     });
 });

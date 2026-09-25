@@ -17,7 +17,7 @@ import { PartyDialogComponent } from './party-dialog.component';
  * face without a second player: Create a party -> the code is on screen ->
  * Close. That walk is the whole of what this pins — `createParty` answers a
  * share code synchronously (peers arrive later or never), so the dialog shows
- * it the moment the button is pressed.
+ * it as soon as the room has finished opening.
  */
 
 /** Only the surface the dialog reads. */
@@ -27,17 +27,17 @@ class FakeSession {
     readonly unavailable = signal(false);
     readonly peers = signal<unknown[]>([]);
 
-    createParty(): string {
+    async createParty(): Promise<string> {
         this.shareCode.set('QK7PW3');
         this.isActive.set(true);
         return 'QK7PW3';
     }
 
-    joinParty(): boolean {
+    async joinParty(): Promise<boolean> {
         return true;
     }
 
-    leaveParty(): void {
+    async leaveParty(): Promise<void> {
         this.shareCode.set(null);
         this.isActive.set(false);
     }
@@ -87,6 +87,7 @@ describe('PartyDialogComponent — Create a party', () => {
     it('shows the share code the moment the party is created', async () => {
         const ui = await setup();
         ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
         ui.fixture.detectChanges();
 
         expect(ui.session.isActive()).toBe(true);
