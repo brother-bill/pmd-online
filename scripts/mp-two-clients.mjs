@@ -564,7 +564,8 @@ async function runBossScenario(a, b) {
     const state = c =>
         c.page.evaluate(() => ({
             onBossFloor: window.__pmdTestApi.runState().onBossFloor,
-            enemies: window.__pmdTestApi.dungeonState().enemyCount,
+            enemies: window.__pmdTestApi.dungeonState().bossCount,
+            ready: window.__pmdTestApi.playerPromptReady(),
             mirrors: window.__pmdTestApi.peerMirrors(),
             selfId: window.__pmdTestApi.partyState().selfId,
             messages: window.__pmdTestApi.dungeonState().messages ?? [],
@@ -590,7 +591,7 @@ async function runBossScenario(a, b) {
     const deadline = Date.now() + 180_000;
     for (;;) {
         const [sa, sb] = [await state(a), await state(b)];
-        if (sa.enemies > 0 && sb.enemies > 0) break;
+        if (sa.enemies > 0 && sb.enemies > 0 && sa.ready && sb.ready) break;
         if (Date.now() > deadline) {
             note('the cutscene never handed over — is a choice box waiting?');
             break;

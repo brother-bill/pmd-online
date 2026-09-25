@@ -107,6 +107,7 @@ import {
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
+    selectedStoryMissionId,
 } from '../../../shared/lib/missions/run-missions';
 import type { RunMission } from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
@@ -167,6 +168,8 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
+import { SharedCutsceneService } from '../../services/party/shared-cutscene.service';
+import type { SharedCutsceneRun } from '../../services/party/shared-cutscene.service';
 import type { ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import {
@@ -378,6 +381,7 @@ export class DungeonScene extends BaseScene {
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
     private readonly floorSync = inject(FloorSyncService);
+    private readonly sharedCutscenes = inject(SharedCutsceneService);
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
@@ -488,14 +492,44 @@ export class DungeonScene extends BaseScene {
      * forgot the mirror would read as "chat sat over the boss intro again".
      */
     private _cutsceneActive = false;
+    /** Turn lock displaced by a host announcement before our script starts. */
+    private remoteCutscenePreviousTurnLock: boolean | null = null;
 
     private get cutsceneActive(): boolean {
-        return this._cutsceneActive;
+        return this._cutsceneActive || this.sharedCutscenes.blocking();
     }
 
     private set cutsceneActive(active: boolean) {
         this._cutsceneActive = active;
-        this.dungeonTurnStore.setCutsceneActive(active);
+        if (active) {
+            // The local script now owns the lock. Do not restore the value a
+            // remote pre-lock displaced underneath it.
+            this.remoteCutscenePreviousTurnLock = null;
+        }
+        this.dungeonTurnStore.setCutsceneActive(active || this.sharedCutscenes.blocking());
+    }
+
+    /**
+     * A host announcement can beat our local annihilation/entry callback.
+     * Lock immediately on that network fact, then hand ownership to the local
+     * script when it starts or restore the exact prior value on cancellation.
+     */
+    private syncSharedCutsceneControlLock(): void {
+        const remote = this.sharedCutscenes.blocking();
+        const player = this.player;
+        if (remote && !this._cutsceneActive && player && this.remoteCutscenePreviousTurnLock === null) {
+            this.remoteCutscenePreviousTurnLock = player.turnLocked;
+            player.turnLocked = true;
+            this.refreshLeaderSwitchLock();
+        } else if (
+            !remote && !this._cutsceneActive && player &&
+            this.remoteCutscenePreviousTurnLock !== null
+        ) {
+            player.turnLocked = this.remoteCutscenePreviousTurnLock;
+            this.remoteCutscenePreviousTurnLock = null;
+            this.refreshLeaderSwitchLock();
+        }
+        this.dungeonTurnStore.setCutsceneActive(this._cutsceneActive || remote);
     }
 
     /** The saved roster leader driving species/level/xp/moves this run. */
@@ -987,6 +1021,7 @@ export class DungeonScene extends BaseScene {
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
+            this.syncSharedCutsceneControlLock();
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
@@ -1768,6 +1803,7 @@ export class DungeonScene extends BaseScene {
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
     private startMultiplayerFloor(): void {
+        this.sharedCutscenes.prepareFloor(`${this.run.runSeed()}:${this.dungeonTurnStore.floorNumber()}:`);
         // One-shot, consumed on the FIRST floor this run builds: it describes
         // the arrival (we followed a party that was already underground), not
         // the run. Every floor after this one is entered with the party.
@@ -3531,6 +3567,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private cleanupTurnSystem(preserveMissionItemClaims = false): void {
+        this.sharedCutscenes?.reset();
         this.closeSparResult();
         this.clearStairsVote();
         this.floorSync.stopFloor(preserveMissionItemClaims);
@@ -8263,6 +8300,46 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Bind this local story/cast to the party's authoritative dismissal order.
+     *
+     * The mission id is identity, not ownership: the starter already selected
+     * the one physical story objective in `missionPlan`; each client's text,
+     * choice results and story writes still come from its own save.
+     */
+    private beginSharedBossCutscene(
+        ctx: BossCutsceneContext,
+        phase: 'intro' | 'outro',
+    ): { ctx: BossCutsceneContext; run: SharedCutsceneRun } {
+        const floor = this.dungeonTurnStore.floorNumber();
+        const storyMission = selectedStoryMissionId(this.run.missionPlan()) ?? 'main-story';
+        const scriptId = `boss:${phase}:${ctx.dungeonId}:${storyMission}`;
+        const instanceId = `${this.run.runSeed()}:${floor}:${scriptId}`;
+        const participants = new Set([
+            this.session.selfId,
+            ...this.session.peers()
+                .filter(peer => (peer.location ?? 'dungeon') === 'dungeon')
+                .map(peer => peer.peerId),
+        ]);
+        const hostId = this.floorSync.currentHostId() ?? this.session.selfId;
+        participants.add(hostId);
+        const run = this.sharedCutscenes.begin({
+            instanceId,
+            scriptId,
+            floor,
+            hostId,
+            participants: [...participants],
+        });
+        const localSay = ctx.say;
+        return {
+            run,
+            ctx: {
+                ...ctx,
+                say: lines => run.dialog(() => localSay(lines)),
+            },
+        };
+    }
+
+    /**
      * Keyed say-pipeline for dungeon cutscenes, cast by `bossCutsceneCast`
      * from the party in this run — a swapped leader is who the boss cutscene
      * shows. Read from this client's own save, so in a shared boss room each
@@ -8638,6 +8715,8 @@ export class DungeonScene extends BaseScene {
             ctx.script.cast.partner.dexNo,
         ]);
 
+        const shared = this.beginSharedBossCutscene(ctx, 'intro');
+        const syncedCtx = shared.ctx;
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
@@ -8648,14 +8727,21 @@ export class DungeonScene extends BaseScene {
             // it): A1-9 Surrounded Sea = grieving Lugia finale, A1-7
             // Western Cave = Testing-mood Mewtwo. Everyone else runs the
             // guardian comedy skeleton.
-            if (ctx.dungeonId === 'surrounded-sea') {
-                await playLugiaIntro(this.lugiaCtx(ctx));
-            } else if (ctx.dungeonId === 'western-cave') {
-                await playMewtwoIntro(ctx);
+            if (syncedCtx.dungeonId === 'surrounded-sea') {
+                await playLugiaIntro(this.lugiaCtx(syncedCtx));
+            } else if (syncedCtx.dungeonId === 'western-cave') {
+                await playMewtwoIntro(syncedCtx);
             } else {
-                await playBossIntro(ctx);
+                await playBossIntro(syncedCtx);
             }
+            await shared.run.complete();
+        } catch (error) {
+            // A host script failure is authoritative cancellation; a guest
+            // failure withdraws only that guest so everyone else can recover.
+            shared.run.cancel(this.floorSync.isHosting());
+            throw error;
         } finally {
+            shared.run.cancel();
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.bossIntroActive = false;
@@ -8682,36 +8768,42 @@ export class DungeonScene extends BaseScene {
     private async runBossOutroCinematic(): Promise<void> {
         const ctx = await this.buildBossCutsceneCtx();
         if (!ctx) return;
-        await this.preloadCutscenePortraits([
-            ctx.playerDexNo,
-            ctx.boss.dexNo,
-            ctx.script.cast.partner.dexNo,
-        ]);
+        const shared = this.beginSharedBossCutscene(ctx, 'outro');
+        const syncedCtx = shared.ctx;
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         this.refreshLeaderSwitchLock();
         try {
+            await this.preloadCutscenePortraits([
+                ctx.playerDexNo,
+                ctx.boss.dexNo,
+                ctx.script.cast.partner.dexNo,
+            ]);
+
             // Raids skip the authored guardian outros for the same reason
             // they skip the story beats: the scripted scene is about meeting
             // that legendary for the first time in the story, which a weekly
             // raid is not. They get the generic victory beat instead.
-            const dungeonId = this.run.isRaid() ? '' : ctx.dungeonId;
+            const dungeonId = this.run.isRaid() ? '' : syncedCtx.dungeonId;
             if (dungeonId === 'surrounded-sea') {
-                await playLugiaOutro(this.lugiaCtx(ctx));
+                await playLugiaOutro(this.lugiaCtx(syncedCtx));
             } else if (dungeonId === 'western-cave') {
-                await playMewtwoOutro(ctx);
+                await playMewtwoOutro(syncedCtx);
             } else {
-                const picks = await playBossOutro(ctx);
+                const picks = await playBossOutro(syncedCtx);
                 const savings = picks[BIDOOF_SAVINGS_CHOICE_ID];
                 if (savings) {
                     await this.storyState.setChoice(BIDOOF_SAVINGS_CHOICE_ID, savings);
                 }
             }
             await this.recordBossStoryBeats(ctx.dungeonId);
+            await shared.run.complete();
         } catch (error) {
+            shared.run.cancel(this.floorSync.isHosting());
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
+            shared.run.cancel();
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.refreshLeaderSwitchLock();

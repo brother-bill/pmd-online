@@ -709,6 +709,11 @@ export class FloorSyncService {
         return this.host !== null;
     }
 
+    /** Authority named by the applied floor state (shared-cutscene barriers reuse it). */
+    currentHostId(): string | null {
+        return this.state?.hostId ?? null;
+    }
+
     /**
      * How far into the host's ordered event stream this client has actually
      * APPLIED (doc 10 §2) — `-1` off a floor.
