@@ -71,6 +71,15 @@ const REFUSAL_KEYS: Record<WikiCommentRefusal, string> = {
     offline: 'story.wiki.comments.error.offline',
 };
 
+/**
+ * What a page may show: never a deleted comment. The server already leaves
+ * them out; this is the same rule held on the client, so a tombstone from a
+ * server older than that rule is not drawn either.
+ */
+function live(items: readonly WikiComment[]): WikiComment[] {
+    return items.filter(item => !item.deleted);
+}
+
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -103,6 +112,16 @@ const YEAR = 365 * DAY;
  * thread comes oldest-first, each with its own cursor, and "load more" appends
  * rather than replacing — an offset page would repeat a row every time someone
  * else commented while this player was reading (see `paging.ts`).
+ *
+ * **A deleted comment is never on the page** (owner, 2026-09-24: "probably
+ * don't need to show that there were comments in the wiki that were already
+ * deleted"). The server leaves them out of both reads and out of every
+ * `replyCount`; `live()` holds the same line here, so an older server's
+ * tombstone is not drawn either. A deleted reply's answers stay on the flat
+ * thread, answering the thread. A deleted opener's thread is led by its
+ * oldest live reply — the server sends that reply in the opener's place, with
+ * the thread's id in its `rootId`, which is why threads are keyed by
+ * `threadId()` rather than by the row's own id.
  *
  * **Comments sort into the patch they were made in** (owner, 2026-09-23). A
  * native `<select>` lists the releases from the patch notes endpoint plus
@@ -302,8 +321,17 @@ export class WikiCommentsComponent {
         return this.threads()[rootId] ?? CLOSED;
     }
 
+    /**
+     * The thread a top-level row opens: its own id, or — when the row is a
+     * reply standing in for a deleted opener — the thread's, which is the
+     * id `…/:rootId/replies` answers to.
+     */
+    protected threadId(comment: WikiComment): string {
+        return comment.rootId ?? comment.id;
+    }
+
     protected repliesLabel(comment: WikiComment): string {
-        const key = this.thread(comment.id).open
+        const key = this.thread(this.threadId(comment)).open
             ? 'story.wiki.comments.hideReplies'
             : 'story.wiki.comments.showReplies';
         return this.t(key, { count: comment.replyCount });
@@ -319,9 +347,10 @@ export class WikiCommentsComponent {
      */
     protected parentName(rootId: string, comment: WikiComment): string | null {
         if (!comment.parentId || comment.parentId === rootId) return null;
+        // A parent that is not on the thread was deleted (or stands in for
+        // the opener): either way the reply reads as answering the thread.
         const parent = this.thread(rootId).items.find(item => item.id === comment.parentId);
-        if (!parent || parent.deleted) return null;
-        return parent.authorName;
+        return parent?.authorName ?? null;
     }
 
     /**
@@ -370,7 +399,7 @@ export class WikiCommentsComponent {
             return;
         }
         this.unreachable.set(false);
-        this.roots.set(page.items);
+        this.roots.set(live(page.items));
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
     }
@@ -388,7 +417,7 @@ export class WikiCommentsComponent {
             return;
         }
         this.unreachable.set(false);
-        this.roots.update(current => [...current, ...page.items]);
+        this.roots.update(current => [...current, ...live(page.items)]);
         this.cursor.set(page.nextCursor);
         this.hasMore.set(page.hasMore);
     }
@@ -473,7 +502,7 @@ export class WikiCommentsComponent {
         const existing = this.thread(rootId).items;
         this.patchThread(rootId, {
             loading: false,
-            items: cursor ? [...existing, ...page.items] : page.items,
+            items: live(cursor ? [...existing, ...page.items] : page.items),
             cursor: page.nextCursor,
             hasMore: page.hasMore,
         });
@@ -549,7 +578,7 @@ export class WikiCommentsComponent {
     protected async postReply(event: Event, comment: WikiComment): Promise<void> {
         event.preventDefault();
         if (!this.canPostReply()) return;
-        const rootId = comment.rootId ?? comment.id;
+        const rootId = this.threadId(comment);
         this.posting.set(true);
         const result = await this.comments.postComment(this.replyDraft(), comment.id);
         this.posting.set(false);
@@ -614,6 +643,15 @@ export class WikiCommentsComponent {
      */
     protected async remove(comment: WikiComment): Promise<void> {
         this.confirming.set(null);
+        const threadId = this.threadId(comment);
+        const opener = this.roots().some(item => item.id === comment.id);
+        // An opener with answers hands its thread to the oldest of them, and
+        // that reply has to be on the page to take its place. Read it BEFORE
+        // the delete: after it, the server lists that reply as the opener and
+        // leaves it off the thread.
+        if (opener && comment.replyCount > 0 && this.thread(threadId).items.length === 0) {
+            await this.loadReplies(threadId);
+        }
         this.posting.set(true);
         const result = await this.comments.deleteComment(comment.id);
         this.posting.set(false);
@@ -621,8 +659,56 @@ export class WikiCommentsComponent {
             this.refuse(result.reason);
             return;
         }
-        this.replace(result.comment);
+        if (opener) this.dropOpener(comment, threadId);
+        else this.dropReply(comment, threadId);
         this.announce(this.t('story.wiki.comments.removed'));
+        // The control that was pressed is gone with its comment. The thread's
+        // own toggle is the nearest thing left; the composer above the list
+        // (or the patch filter, for a player past the cap) when it is gone too.
+        this.focusAfterRender(
+            `#wc-toggle-${threadId}`,
+            '#wiki-comment-body',
+            '#wiki-comment-patch',
+        );
+    }
+
+    /**
+     * A top-level row went. Its thread's oldest live reply leads the thread
+     * now — exactly what the server will list in its place — and the count
+     * on the toggle loses the reply that moved up.
+     */
+    private dropOpener(comment: WikiComment, threadId: string): void {
+        const thread = this.thread(threadId);
+        const [next, ...rest] = thread.items;
+        const left = Math.max(0, comment.replyCount - 1);
+        if (next) {
+            this.roots.update(current =>
+                current.map(item =>
+                    item.id === comment.id ? { ...next, replyCount: left } : item,
+                ),
+            );
+            this.patchThread(threadId, { items: rest, open: thread.open && left > 0 });
+        } else if (comment.replyCount > 0) {
+            // The thread could not be read, so the page cannot say who leads
+            // it now; the server can.
+            void this.reload();
+        } else {
+            this.roots.update(current => current.filter(item => item.id !== comment.id));
+        }
+    }
+
+    /** A reply went: off its thread, and out of the thread's count. */
+    private dropReply(comment: WikiComment, threadId: string): void {
+        this.patchThread(threadId, {
+            items: this.thread(threadId).items.filter(item => item.id !== comment.id),
+        });
+        this.roots.update(current =>
+            current.map(item =>
+                this.threadId(item) === threadId
+                    ? { ...item, replyCount: Math.max(0, item.replyCount - 1) }
+                    : item,
+            ),
+        );
     }
 
     // ─── plumbing ───
@@ -650,10 +736,17 @@ export class WikiCommentsComponent {
         this.injector.get(DialogService).open(SignInDialogComponent, undefined, { scaled: false });
     }
 
-    /** Swap a comment for the row the server just returned (edit, delete). */
+    /**
+     * Swap a comment for the row the server just returned (an edit). A
+     * top-level row keeps the count it had: an edit cannot change it, and a
+     * reply standing in for an opener comes back counting its direct answers
+     * rather than its thread.
+     */
     private replace(updated: WikiComment): void {
         this.roots.update(current =>
-            current.map(item => (item.id === updated.id ? updated : item)),
+            current.map(item =>
+                item.id === updated.id ? { ...updated, replyCount: item.replyCount } : item,
+            ),
         );
         const rootId = updated.rootId;
         if (!rootId) return;
@@ -670,7 +763,9 @@ export class WikiCommentsComponent {
     private bumpReplyCount(rootId: string): void {
         this.roots.update(current =>
             current.map(item =>
-                item.id === rootId ? { ...item, replyCount: item.replyCount + 1 } : item,
+                this.threadId(item) === rootId
+                    ? { ...item, replyCount: item.replyCount + 1 }
+                    : item,
             ),
         );
     }
@@ -697,10 +792,17 @@ export class WikiCommentsComponent {
      * it exists. `afterNextRender` is the house idiom for this (doc 29 §6b —
      * a page turn that drops focus to `<body>` is the defect it prevents).
      */
-    private focusAfterRender(selector: string): void {
+    private focusAfterRender(...selectors: string[]): void {
         afterNextRender(
             () => {
-                this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+                const root = this.host.nativeElement;
+                for (const selector of selectors) {
+                    const target = root.querySelector<HTMLElement>(selector);
+                    if (target) {
+                        target.focus();
+                        return;
+                    }
+                }
             },
             { injector: this.injector },
         );

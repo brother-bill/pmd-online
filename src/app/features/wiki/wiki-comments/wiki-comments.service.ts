@@ -126,9 +126,9 @@ export class WikiCommentsService {
     }
 
     /**
-     * Delete your own comment. The answer is the TOMBSTONE, not a 204: the row
-     * is still on the page (its replies still hang off it), and the shape the
-     * client should now draw is the one the server just sent back.
+     * Delete your own comment. The answer is the TOMBSTONE, not a 204: the
+     * page takes the row away (a player never sees a deleted comment), and
+     * the tombstone's `id`/`rootId` say where it was.
      */
     deleteComment(id: string): Promise<WikiCommentWrite> {
         return this.write('DELETE', `/pmd/wiki/comments/${encodeURIComponent(id)}`);

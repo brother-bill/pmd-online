@@ -73,7 +73,11 @@
         <li>
             <ng-container
                 [ngTemplateOutlet]="commentBlock"
-                [ngTemplateOutletContext]="{ $implicit: comment, rootId: null }"></ng-container>
+                [ngTemplateOutletContext]="{
+                    $implicit: comment,
+                    rootId: null,
+                    threadId: threadId(comment)
+                }"></ng-container>
         </li>
         }
     </ol>
@@ -103,28 +107,27 @@
     One comment, whether it is a thread's root or an answer inside it. `rootId`
     is null for a root and the thread's id for a reply — the only difference
     between the two renderings, so there is exactly one copy of a comment's
-    byline, body, composer and controls.
+    byline, body, composer and controls. `threadId` is the thread a ROOT row
+    opens: its own id, or the thread's when the row is a reply standing in for
+    a deleted opener. There is no deleted rendering: a deleted comment is never
+    on this page.
 -->
-<ng-template #commentBlock let-comment let-rootId="rootId">
+<ng-template #commentBlock let-comment let-rootId="rootId" let-threadId="threadId">
     <article
         class="comment"
         [class.reply]="rootId"
-        [class.removed]="comment.deleted"
-        [attr.aria-labelledby]="comment.deleted ? null : 'wc-author-' + comment.id"
-        [attr.aria-label]="comment.deleted ? t('story.wiki.comments.deletedArticle') : null">
+        [attr.aria-labelledby]="'wc-author-' + comment.id">
         <p class="byline">
-            @if (!comment.deleted) {
             <!--
-                    The portrait is decorative: it is derived from the same
-                    hash as the pseudonym and shows the species the name
-                    already says, so `alt=""` is the honest value — a screen
-                    reader that announced it would read the species twice.
-                -->
+                The portrait is decorative: it is derived from the same hash
+                as the pseudonym and shows the species the name already says,
+                so `alt=""` is the honest value — a screen reader that
+                announced it would read the species twice.
+            -->
             @if (portraitFor(comment); as url) {
             <img class="author-portrait" [src]="url" alt="" />
             }
             <span class="author" [id]="'wc-author-' + comment.id">{{ comment.authorName }}</span>
-            }
             <time [attr.datetime]="comment.createdAt" [attr.title]="absolute(comment.createdAt)">
                 {{ relative(comment.createdAt) }}
             </time>
@@ -171,14 +174,12 @@
                 </button>
             </span>
         </form>
-        } @else if (comment.deleted) {
-        <p class="body removed-body">{{ t('story.wiki.comments.deletedBody') }}</p>
         } @else {
         <p class="body">{{ comment.body }}</p>
         }
 
         <p class="actions">
-            @if (!comment.deleted && canWrite()) {
+            @if (canWrite()) {
             <button
                 type="button"
                 class="link-button"
@@ -203,9 +204,10 @@
             <button
                 type="button"
                 class="link-button"
-                [attr.aria-expanded]="thread(comment.id).open"
-                [attr.aria-controls]="'wc-thread-' + comment.id"
-                (click)="toggleReplies(comment.id)">
+                [id]="'wc-toggle-' + threadId"
+                [attr.aria-expanded]="thread(threadId).open"
+                [attr.aria-controls]="'wc-thread-' + threadId"
+                (click)="toggleReplies(threadId)">
                 {{ repliesLabel(comment) }}
             </button>
             }
@@ -257,23 +259,23 @@
                 </button>
             </span>
         </form>
-        } @if (!rootId && thread(comment.id).open) {
-        <ol class="replies" [id]="'wc-thread-' + comment.id">
-            @for (reply of thread(comment.id).items; track reply.id) {
+        } @if (!rootId && thread(threadId).open) {
+        <ol class="replies" [id]="'wc-thread-' + threadId">
+            @for (reply of thread(threadId).items; track reply.id) {
             <li>
                 <ng-container
                     [ngTemplateOutlet]="commentBlock"
                     [ngTemplateOutletContext]="{
                         $implicit: reply,
-                        rootId: comment.id
+                        rootId: threadId
                     }"></ng-container>
             </li>
             }
         </ol>
-        @if (thread(comment.id).loading) {
+        @if (thread(threadId).loading) {
         <p class="thread-status">{{ t('story.wiki.comments.loading') }}</p>
-        } @else if (thread(comment.id).hasMore) {
-        <button type="button" class="pmd-button more" (click)="loadMoreReplies(comment.id)">
+        } @else if (thread(threadId).hasMore) {
+        <button type="button" class="pmd-button more" (click)="loadMoreReplies(threadId)">
             {{ t('story.wiki.comments.moreReplies') }}
         </button>
         } }
