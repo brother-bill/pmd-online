@@ -1159,6 +1159,9 @@ function moveChefs(s: KitchenState, grid: KitchenGrid): void {
         if (chef.work >= 0) stopWork(s, grid, c);
         const [dx, dy] = DIRS[chef.move];
         let speed: number = dx !== 0 && dy !== 0 ? R.chefSpeedDiagonal : R.chefSpeedStraight;
+        if (s.appliances.includes('running_shoes')) {
+            speed = Math.floor(speed * R.upgrades.running_shoes.speedMult);
+        }
         if (wet !== 10 && s.puddles!.some(p => p.c === chefCell(grid, chef))) {
             speed = Math.floor((speed * wet) / 10);
         }

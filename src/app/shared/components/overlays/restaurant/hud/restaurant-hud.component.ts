@@ -7,7 +7,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
-import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets, hudWatching } from './restaurant-hud.model';
+import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets, hudUpgrades, hudWatching } from './restaurant-hud.model';
 import type { HudStage, HudText } from './restaurant-hud.model';
 
 
@@ -28,7 +28,8 @@ import type { HudStage, HudText } from './restaurant-hud.model';
  * - **Notices** (bottom-centre, over the front wall): "Last orders!" at 0:30,
  *   the spectator's banner, and Spinda's coach on the tutorial shift.
  * - **Score** (top-right): takings, tips, the combo multiplier.
- * - **Chefs** (bottom): a chip per chef — name, what they hold, host / parked.
+ * - **Chips** (bottom): visible run upgrades, then one chip per chef — name,
+ *   what they hold, host / parked.
  *
  * It owns its visibility: nothing renders until the café scene publishes a
  * service to `RestaurantHudStore`, and it is `pointer-events: none` whole —
@@ -190,20 +191,29 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                     <div class="countdown" aria-hidden="true">{{ clock().text }}</div>
                 }
 
-                <ul class="chefs" [attr.aria-label]="t({ key: 'story.restaurant.hud.chefs' })">
-                    @for (chef of chefs(); track chef.index) {
-                        <li class="chip" [class.self]="chef.self" [class.parked]="chef.parked">
-                            <span class="name">{{ chef.self ? t({ key: 'story.restaurant.hud.you' }) : chef.name }}</span>
-                            @if (chef.host && chefs().length > 1) {
-                                <span class="tag">{{ t({ key: 'story.restaurant.hud.host' }) }}</span>
+                <div class="chips">
+                    @if (upgrades().length > 0) {
+                        <ul class="upgrades" [attr.aria-label]="t({ key: 'story.restaurant.hud.upgrades' })">
+                            @for (upgrade of upgrades(); track upgrade.key) {
+                                <li class="chip upgrade">{{ t(upgrade) }}</li>
                             }
-                            @if (chef.parked) {
-                                <span class="tag">{{ t({ key: 'story.restaurant.hud.parked' }) }}</span>
-                            }
-                            <span class="held">{{ chef.held ? t(chef.held) : t({ key: 'story.restaurant.hud.emptyHands' }) }}</span>
-                        </li>
+                        </ul>
                     }
-                </ul>
+                    <ul class="chefs" [attr.aria-label]="t({ key: 'story.restaurant.hud.chefs' })">
+                        @for (chef of chefs(); track chef.index) {
+                            <li class="chip" [class.self]="chef.self" [class.parked]="chef.parked">
+                                <span class="name">{{ chef.self ? t({ key: 'story.restaurant.hud.you' }) : chef.name }}</span>
+                                @if (chef.host && chefs().length > 1) {
+                                    <span class="tag">{{ t({ key: 'story.restaurant.hud.host' }) }}</span>
+                                }
+                                @if (chef.parked) {
+                                    <span class="tag">{{ t({ key: 'story.restaurant.hud.parked' }) }}</span>
+                                }
+                                <span class="held">{{ chef.held ? t(chef.held) : t({ key: 'story.restaurant.hud.emptyHands' }) }}</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
                 @if (sync(); as link) {
                     <p class="sync chip" [class.trouble]="link.trouble">
                         <span>{{ t(link.text) }}</span>
@@ -509,16 +519,24 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                 color: var(--pmd-gold, #f8d030);
             }
 
-            .chefs {
+            .chips {
                 position: absolute;
                 left: 50%;
                 bottom: 16px;
                 transform: translateX(-50%);
+                display: flex;
+                gap: 8px;
+            }
+            .chefs,
+            .upgrades {
                 margin: 0;
                 padding: 0;
                 list-style: none;
                 display: flex;
                 gap: 8px;
+            }
+            .upgrade {
+                color: var(--pmd-gold, #f8d030);
             }
             .chip {
                 display: flex;
@@ -587,6 +605,10 @@ export class RestaurantHudComponent {
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];
+    });
+    protected readonly upgrades = computed(() => {
+        const feed = this.feed();
+        return feed ? hudUpgrades(feed.state) : [];
     });
     protected readonly sync = computed(() => {
         const feed = this.feed();
