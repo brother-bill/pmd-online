@@ -29,6 +29,7 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
     factory: () => joinRoom,
 });
 import { SaveService } from '../save/save.service';
+import { RosterIdentityService } from '../save/roster-identity.service';
 import type { KitchenMessage } from '../restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../restaurant/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
@@ -321,6 +322,7 @@ const PRESENCE_INTERVAL_MS = 3000;
 @Injectable({ providedIn: 'root' })
 export class PartySessionService {
     private readonly save = inject(SaveService);
+    private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
     private readonly joinRoom = inject(JOIN_ROOM);
 
@@ -358,6 +360,16 @@ export class PartySessionService {
         vf: 0,
         fs: 0,
     };
+
+    constructor() {
+        // Evolution mutates the leader in place, so no party-slot change can
+        // otherwise tell presence that its identity is stale. Read the save
+        // again after the committed row and push immediately. A nonleader's
+        // evolution is deliberately quiet: presence describes only slot 0.
+        this.rosterIdentity.changes.subscribe(({ after }) => {
+            if (after.partySlot === 0) void this.reannounceIdentity();
+        });
+    }
 
     private readonly _shareCode = signal<string | null>(null);
     private readonly _peers = signal<ReadonlyMap<string, PeerPresence>>(new Map());

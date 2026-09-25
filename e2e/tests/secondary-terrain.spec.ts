@@ -174,12 +174,13 @@ test.describe('secondary terrain: a Water-type leader in a water dungeon', () =>
         // Over the 90s default: real asset loads (tileset + sprites), plus a
         // walk across a floor that is bounded by progress, not by seconds.
         test.slow();
-        const { page } = game;
         await game.skipWithoutAssets(DUNGEON_ASSETS);
 
         // Piplup: a Water type, so `traversal.water` is true and the floor's
         // pools are shortcuts rather than walls.
         await game.reset({ starter: { nature: 'Docile', species: 'Piplup' } });
+        // reset may recycle the worker browser; use its current page.
+        const { page } = game;
 
         // Pinned, so floor 1 is the floor measured in
         // `src/testing/e2e-floor-seeds.ts` — 20 secondary tiles, all of them
