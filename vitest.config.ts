@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { unitTestWorkers } from './test-workers';
+import { unitTestWorkers } from './src/testing/test-workers';
 
 /**
  * The unit suite's own vitest settings, wired in by `angular.json`'s
@@ -7,8 +7,9 @@ import { unitTestWorkers } from './test-workers';
  * `isolate: false`). `--runner-config vitest-order-probe.config.ts` replaces
  * this file rather than adding to it, which is what the probe wants.
  *
- * It lives here rather than at the app root because a root file is in no
- * tsconfig, and the typed lint refuses to parse a file outside every project.
+ * It sits at the app root beside the probe, and like the probe it is listed
+ * in `tsconfig.spec.json`'s include: a root file outside every tsconfig is
+ * one the typed lint refuses to parse and `tsc` never checks.
  *
  * One setting: the worker count, sized to the CPUs the cgroup grants rather
  * than the cores the host reports — see `test-workers.ts` for why 23 workers

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
 /**
- * How many vitest workers the unit suite may run — read by `vitest.config.ts` here.
+ * How many vitest workers the unit suite may run — read by the app root's `vitest.config.ts`.
  *
  * Vitest sizes its pool from `os.availableParallelism() - 1`, and inside a
  * container that is the HOST's core count: the fleet box reports 24 while
