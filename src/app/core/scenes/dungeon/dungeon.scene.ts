@@ -98,9 +98,11 @@ import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { carryBagIntoRun } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
+import { deliverPrompt } from './deliver-prompt';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
+    deliveryItemsLeftHome,
     mayStageMissionItem,
     ownsRunMission,
     runMissionsFromShared,
@@ -569,6 +571,11 @@ export class DungeonScene extends BaseScene {
     /** Shared (non-owned) missions we've seen completed this run. */
     private sharedMissionsDone = new Set<string>();
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
+    /**
+     * Items a deliver job on this run wants that were in storage, not the
+     * bag, on the way in (`warnDeliveriesLeftInStorage`).
+     */
+    private storedDeliveryItems = new Set<string>();
     private missionClientSprites = new Map<
         string,
         { destroy(): void; warpAway?(): void }
@@ -2534,6 +2541,18 @@ export class DungeonScene extends BaseScene {
         // and every price live in `secret-bazaar.ts`; this opens the dialog
         // and puts what came back into the log.
         this.turnEngine.onBazaarStall = async kind => this.openBazaarStall(kind);
+
+        // Deliver jobs (doc 05): stepping up to the client with their item
+        // loose in the bag asks before anything leaves it. The engine spends
+        // the one copy on a yes; a no leaves the client waiting.
+        this.turnEngine.onDeliveryOffer = async offer =>
+            this.dialogService.confirm(
+                deliverPrompt(offer, (key, params) => {
+                    const value = this.trans.instant(key, params);
+                    return typeof value === 'string' ? value : key;
+                }),
+                STORY_DIALOG_BACKDROP,
+            );
 
         // Reviver Seed on a fainted ALLY: the player decides — an auto-spent
         // seed on a sacrificial Bidoof was a real economy grief. Focus opens
@@ -6873,6 +6892,29 @@ export class DungeonScene extends BaseScene {
             }
         }
         this.publishMissionObjectives();
+        await this.warnDeliveriesLeftInStorage();
+    }
+
+    /**
+     * A deliver job whose item is in Kangaskhan storage and not in the bag
+     * cannot be finished on this run — only the bag comes along
+     * (`carryBagIntoRun`). Say so on the way in rather than five floors
+     * down, and flag the client so its own line says where the item is.
+     */
+    private async warnDeliveriesLeftInStorage(): Promise<void> {
+        this.storedDeliveryItems = new Set();
+        const wanted = deliveryItemsLeftHome(
+            this.activeMissions.map(({ mission }) => mission),
+            itemKey => this.dungeonTurnStore.looseCount(itemKey),
+            await this.saveService.getStorage().catch(() => []),
+        );
+        for (const mission of wanted) {
+            this.storedDeliveryItems.add(mission.target!);
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.deliver-in-storage', {
+                name: mission.client,
+                item: ITEM_CONFIGS[mission.target!]?.name ?? mission.target!,
+            });
+        }
     }
 
     /** HUD job tracker (doc 05): this run's objectives, human-readable. */
@@ -7010,6 +7052,7 @@ export class DungeonScene extends BaseScene {
             species,
             kind,
             wants,
+            stored: !!wants && this.storedDeliveryItems.has(wants),
         });
         try {
             const sprite = getPMDSpriteInfo(species);
