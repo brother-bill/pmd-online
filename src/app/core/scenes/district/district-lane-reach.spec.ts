@@ -261,7 +261,7 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // picnic ground's stump table and the guildhall's east side, so those
         // arrivals come round — the juice bar's situation, one lawn east.
         restaurant: ['S'],
-        'restaurant-3d': ['S'],
+        'restaurant-3d': ['N'],
     };
 
     const SOUTH_LANES: Record<string, string[]> = {
