@@ -374,7 +374,7 @@ const IQ_SKILLS_INERT: Record<string, string> = {
     Escapist: 'The original FAQ says it has no real effect. It has none here either.',
     Collector: 'Deposit boxes exist now, but nothing raises the rate they turn up at — the floor tables treat a box like any other rare drop.',
     'Item Master': 'Allies never decide to use an item on their own, so there is nothing to improve.',
-    'Item Catcher': 'Nothing in this game throws items at your team.',
+    'Item Catcher': 'No enemy throws items at your team, and a teammate always catches food and other items with no thrown effect, skill or not.',
     'Nature Gifter': 'Seeds and berries still affect only the Pokémon that eats them.',
 };
 
@@ -1018,7 +1018,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ],
             } },
             { title: 'Throwing and sticky items', paragraphs: [
-                `Many seeds deliver their effect to a thrown target. Berries can support teammates. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
+                `Many seeds deliver their effect to a thrown target. Berries can support teammates. Food and other items with no thrown effect are caught by the teammate they hit and go into their bag, never eaten on the spot — if that bag is full, the item drops at their feet. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
                 'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter, and it clears both kinds — bag piles and held items alike. Check what you are throwing: using a status seed yourself can inflict its status on you.',
             ], note: 'A held item can become sticky too. A Sticky Trap rolls over the leader’s bag slots and the stepper’s own held item together, so a partner with nothing but a scarf on will lose the scarf to it every time. Enemies’ held items are never affected.' },
             { title: 'The full catalogue', paragraphs: [

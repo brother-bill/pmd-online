@@ -577,8 +577,12 @@ export class FloorSyncService {
      * must not be missed hang off this.
      */
     onPeerStepped?: (peerId: string, to: GridPos) => void;
-    /** A teammate's item hit the floor — put it on our tile state too. */
-    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number) => void;
+    /**
+     * A teammate's item hit the floor — put it on our tile state too.
+     * `catchIt` is set when the item was thrown to US (doc 06 §3.6): once it
+     * is on our floor, we pick it up.
+     */
+    onPeerItemDropped?: (at: GridPos, itemKey: string, count: number, catchIt: boolean) => void;
     /**
      * Somebody ELSE snatched the item on this tile — take it off our floor.
      *
@@ -1530,9 +1534,18 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'throwItem', direction, itemKey, spd });
     }
 
-    /** An item left our bag onto the floor — everyone else materializes it. */
-    reportItemDropped(at: GridPos, itemKey: string, count = 1): void {
-        this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey, count });
+    /**
+     * An item left our bag onto the floor — everyone else materializes it.
+     * `catcher` is the teammate a thrown item was handed to, who picks it up.
+     */
+    reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string): void {
+        this.submitIntent({
+            kind: 'dropItem',
+            at: { ...at },
+            itemKey,
+            count,
+            ...(catcher !== undefined ? { catcher } : {}),
+        });
     }
 
     /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
@@ -2245,6 +2258,7 @@ export class FloorSyncService {
                 { ...event.body.at },
                 event.body.itemKey,
                 event.body.count ?? 1,
+                event.body.catcherPeerId === this.session.selfId,
             );
         }
         if (event.body.kind === 'peerThrew' && event.body.peerId !== this.session.selfId) {

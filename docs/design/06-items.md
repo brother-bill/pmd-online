@@ -51,6 +51,19 @@ export interface ItemDef {
    travel the line. Thrown seeds apply their *eat* effect to the target
    (Sleep Seed → sleeps the enemy) — this is the PMD-critical interaction
    and already half-exists for Sleep Seed.
+   **Catching (owner, 2026-09-25).** An item a throw does nothing with — no
+   `throwable.damage`, no `applyEffectOnHit`: Apples, Gummis, orbs, TMs,
+   held items — is CAUGHT by the first teammate it reaches, never eaten on
+   hit (`isCatchableThrow`; `heal-belly` is not a supportive throw effect).
+   A local ally shares the bag, so nothing is spent. A remote teammate's bag
+   is on their client: the item leaves the thrower's bag once and lands as a
+   floor item at their feet, the `dropItem` naming them as `catcher`, and
+   their client picks it up through the ordinary pickup — one ordered drop,
+   one host claim (doc 10 §2), so no retry or race puts it in two bags. A
+   full bag, a KO or a catcher who left leaves it on the floor for anyone.
+   Ammunition and on-hit berries/seeds keep their hit semantics: rocks
+   bounce off teammates, supportive berries go off on them via
+   `itemHitPeer`, and enemies never catch.
 3. **Orb effects** — room/floor scope resolution reusing `range-resolver.ts`
    `room`/`floor` ranges.
 4. **Reviver Seed** — intercept in the faint path in `combat-resolver.ts`

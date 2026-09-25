@@ -545,6 +545,17 @@ export class FloorHost {
                 const dropper = state.peers[from];
                 if (!dropper) return [];
                 if (chebyshev(dropper.pos, intent.at) > BALANCE.throwRange) return [];
+                // A caught throw (doc 06 §3.6) names who takes it. A catcher
+                // who is not on this floor — gone, or never was — or is the
+                // thrower is dropped from the event and the item simply lies
+                // there: the drop is the real item, the catch only a pickup
+                // on somebody's behalf, so refusing the name loses nothing.
+                const catcherPeerId =
+                    intent.catcher !== undefined &&
+                    intent.catcher !== from &&
+                    state.peers[intent.catcher]
+                        ? intent.catcher
+                        : undefined;
                 return [
                     this.emit({
                         kind: 'itemDropped',
@@ -558,6 +569,7 @@ export class FloorHost {
                         // case, because the classic full-bag SWAP drops onto
                         // the very tile it just took an item from.
                         instanceId: this.mintInstanceId(),
+                        ...(catcherPeerId !== undefined ? { catcherPeerId } : {}),
                     }),
                 ];
             }
