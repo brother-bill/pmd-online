@@ -1,4 +1,4 @@
-import { Scene } from 'phaser';
+import Phaser, { Scene } from 'phaser';
 import { Subject } from 'rxjs';
 import { inject } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';

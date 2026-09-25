@@ -1,6 +1,7 @@
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
+import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';

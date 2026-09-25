@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';

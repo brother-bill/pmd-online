@@ -1,12 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-// Scene modules read Phaser's UMD camera constants at import time.
-vi.hoisted(async () => {
-    const { phaserModuleMock } = await import('../../../../testing/phaser.mock');
-    vi.stubGlobal('Phaser', phaserModuleMock()['default']);
-});
-afterAll(() => vi.unstubAllGlobals());
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
