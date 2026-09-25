@@ -72,9 +72,12 @@ const PROTOCOL_KINDS = [
     // before the report can be re-asserted at all — doc 39 §2.2's rule, for
     // the one kind that needs it today.
     'trapSprung', 'trapResolved',
+    // Co-op mission objectives use the same intent-up / ordered-event-down
+    // spine, so completion survives history replay and late-join snapshots.
+    'completeMission', 'missionCompleted',
 ].sort();
 
-describe('multiplayer surface (T3: presence only, no protocol growth)', () => {
+describe('multiplayer surface (pinned protocol growth)', () => {
     it('protocol.ts still declares exactly the pinned intent/event kinds', () => {
         const source = readFileSync(
             join(SRC, 'shared/lib/multiplayer/protocol.ts'),

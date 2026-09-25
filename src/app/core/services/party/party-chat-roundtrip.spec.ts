@@ -3,6 +3,7 @@ import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
+import type { Mission } from '@singularity/pmd-contracts';
 
 /**
  * Party chat over the wire, both directions (doc 23 §1, doc 10 §2).
@@ -170,6 +171,32 @@ describe('party chat round trip', () => {
         // A claimed identity on the payload changes nothing: `fromPeerId` is
         // the transport's answer and the only honest one (MP-1).
         expect(b.onChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('collects a connected guest’s accepted missions with transport ownership', async () => {
+        const { rooms, linkPeers } = partyBus();
+        const host = await connect();
+        const guest = await connect();
+        linkPeers(rooms[0], rooms[1]);
+        const makeMission = (id: string): Mission => ({
+            id,
+            kind: 'daily',
+            type: 'rescue',
+            dungeonId: 'tiny-woods',
+            targetFloor: 2,
+            client: 'Caterpie',
+            target: 'Caterpie',
+            difficulty: 1,
+            reward: { money: 100, rp: 10 },
+        });
+        guest.onMissionPlanRequest = async dungeonId =>
+            dungeonId === 'tiny-woods' ? [makeMission('guest-job')] : [];
+
+        await expect(host.collectMissionOffers('tiny-woods', [makeMission('host-job')]))
+            .resolves.toEqual([
+                { peerId: host.selfId, missions: [makeMission('host-job')] },
+                { peerId: rooms[1].peerId, missions: [makeMission('guest-job')] },
+            ]);
     });
 
     it('holds what was said before anyone was reachable, and sends it when they are', async () => {
