@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { inject } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';

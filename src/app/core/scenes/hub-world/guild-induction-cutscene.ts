@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type {
     CutsceneAnimationDecl,
