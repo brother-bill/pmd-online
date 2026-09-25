@@ -759,7 +759,7 @@ The scene exposes **two empty layer slots** (`stations/index.ts`,
   "customerPath": [[23, 12], [20, 12], …],               // door → queue → aisle, cells
   "queue": [[22, 12], [21, 12], [20, 12]],
   "chefSpawns": [[4, 4], [6, 4], [8, 4], [10, 4]],
-  "service": { "seconds": 240, "stars": [400, 800, 1300] }
+  "service": { "seconds": 240, "stars": [300, 700, 1200], "starDishes": [6, 12, 18] }
 }
 ```
 
@@ -1033,7 +1033,12 @@ stars    = thresholds from the blueprint, × (0.7 + 0.3 × chefs / 4) for team s
 ```
 
 A competent solo Diner service is ~12–15 dishes → ~550 Poké of takings; a
-good four-chef service ~35 dishes → ~1 500, i.e. ~540 each at ×1.45. That
+good four-chef service ~35 dishes → ~1 500, i.e. ~540 each at ×1.45.
+_(Those were R1's estimates. The arrival curve brings ~14 groups to a
+four-chef service. Under relaxed patience, the bot crews measured in #708
+served 5–11 dishes solo, 7–14 with two chefs and 8–19 with four on the
+default menus. The star ladders were re-fitted to those numbers; §13.1
+has the decision.)_ That
 sits beside a Tiny Woods run, not above a dungeon, which is the intent: the
 café is a place to spend time with friends, not the best farm in town. D2
 has the alternatives.
@@ -1486,6 +1491,33 @@ title card ─▶ lobby ─▶ [ day N intro card ─▶ service (§1.3) ─▶ 
   team that never lost anyone and never served anyone either. Under the
   relaxed-patience assist nobody leaves, so only 0★ (measured in dishes,
   §6.4) can lose a day.
+- **The star ladders fit a steady day** (#708, decided 2026-09-24, option
+  (a)). R17 measured two-chef Diner days that lost nobody and still scored
+  0★ (161 and 292 takings, three and six dishes), so the lost-day rule
+  ended runs that nobody had failed. The ladders were written against
+  §7.2's "~35 dishes", and R1 had already noted that the arrival curve
+  brings only ~14 groups. The ladders were re-fitted to the curve, and the
+  lost-day rule stays as it is. It was **not** switched on only from day 2
+  (option (b)).
+
+  | Layout | `stars` (takings, 4 chefs) | `starDishes` (relaxed) |
+  |---|---|---|
+  | Open Kitchen, Diner | 400/800/1300 → **300/700/1200** | 8/14/20 → **6/12/18** |
+  | Split Kitchen | 450/900/1400 → **340/790/1290** | 9/15/21 → **7/13/19** |
+  | Terrace | 500/1000/1500 → **375/875/1385** | 10/16/22 → **8/14/20** |
+
+  The Diner's per-rung ratio (×0.75, ×0.875, ×12⁄13 on takings, rounded
+  to 5; ×0.75, ×6⁄7, ×0.9 on dishes, rounded) is applied to every layout.
+  Re-measured after R19's faster chefs with the crew bot through two real
+  sessions in the fake room (`restaurant-balance.spec.ts`). On the OLD ladders a relaxed
+  two-chef day already made 1★ at 20 and 60 ms one-way. The Diner, though,
+  cleared it with no dishes to spare (7 served at 60 ms, and 1★ needs 7).
+  A steady day with nobody lost still scored 0★ solo in 8 of 32 seeds
+  (Split 5/8) and with two chefs at patience 2 on the Split Kitchen. The
+  smaller change was not enough. On the new ladders, none of the 320
+  measured days (solo, two and four chefs; relaxed, patience 2 and
+  standard; 20 and 60 ms) scores 0★ without losing a customer. At four
+  chefs 3★ stays rare (1 of 64 days), which is intended.
 - A lost day **ends the run at that day**; surviving day 10 **completes** it.
   Either way the run summary (§16.5) pays (§16.4, D5).
 - **Retire.** In planning the host can *Close the café*: the run ends as if

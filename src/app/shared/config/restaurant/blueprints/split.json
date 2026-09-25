@@ -49,8 +49,8 @@
     "chefSpawns": [[3, 2], [7, 3], [14, 3], [18, 3]],
     "service": {
         "seconds": 240,
-        "stars": [450, 900, 1400],
-        "starDishes": [9, 15, 21]
+        "stars": [340, 790, 1290],
+        "starDishes": [7, 13, 19]
     },
     "unlockLevel": 3,
     "defaultMenu": ["apple_slices", "sitrus_sizzle", "dream_juice"]

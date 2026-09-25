@@ -760,21 +760,21 @@ describe('kitchen machine — parking (§3.6)', () => {
 describe('kitchen machine — score, stars and pay (§7.2, D2)', () => {
     it('grades stars against the blueprint, scaled for team size and lifted by assists', () => {
         const s = quiet({ chefs: FOUR });
-        s.score.takings = 800;
+        s.score.takings = 700;
         expect(starsFor(s)).toBe(2);
-        s.score.takings = 1299;
+        s.score.takings = 1199;
         expect(starsFor(s)).toBe(2);
-        s.score.takings = 1300;
+        s.score.takings = 1200;
         expect(starsFor(s)).toBe(3);
         const solo = quiet({ chefs: [FOUR[0]] });
-        solo.score.takings = Math.round(1300 * 0.775);
+        solo.score.takings = Math.round(1200 * 0.775);
         expect(starsFor(solo)).toBe(3);
         const assisted = quiet({ chefs: FOUR, assists: { patience: 1, speed: 0, burn: 0 } });
-        assisted.score.takings = 1300;
+        assisted.score.takings = 1200;
         expect(starsFor(assisted)).toBe(2);
         const relaxed = quiet({ chefs: FOUR, assists: { patience: 3, speed: 0, burn: 0 } });
         relaxed.score.takings = 99_999;
-        relaxed.score.served = 14;
+        relaxed.score.served = 12;
         expect(starsFor(relaxed)).toBe(2);
     });
 
