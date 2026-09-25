@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DungeonSelectDialogComponent } from './dungeon-select-dialog.component';
@@ -9,6 +10,7 @@ import { ProgressionService } from '../../../../core/services/progression/progre
 import { SaveService } from '../../../../core/services/save/save.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import {
     DUNGEON_REGISTRY,
     bossLevel,
@@ -69,7 +71,18 @@ describe('DungeonSelectDialogComponent', () => {
         await TestBed.configureTestingModule({
             imports: [DungeonSelectDialogComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: vi.fn() } },
+                {
+                    provide: DialogRef,
+                    useValue: {
+                        close: vi.fn(),
+                        keydownEvents: new Subject<KeyboardEvent>(),
+                        backdropClick: new Subject<MouseEvent>(),
+                        disableClose: false,
+                    },
+                },
+                // The info pane's input claim; the two-step flow through the
+                // REAL bridge is dungeon-select-entry.spec.ts.
+                { provide: DialogService, useValue: { claimInput: () => () => undefined } },
                 { provide: TranslationService, useValue: transStub },
                 {
                     provide: ProgressService,

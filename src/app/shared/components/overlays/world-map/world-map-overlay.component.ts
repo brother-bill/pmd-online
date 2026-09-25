@@ -24,8 +24,8 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { WorldMapArtService } from '../../../../core/services/world-map/world-map-art.service';
 import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
 import type { DungeonDef } from '../../../config/dungeon-registry';
-import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../config/pit-config';
-import { RAID_FLOORS, RAID_ID } from '../../../config/raid-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../../config/pit-config';
+import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { dungeonIdsInRegion, getRegion, threadsInRegion } from '../../../config/regions.config';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import type { WorldMapNodeDef, WorldMapNodeState } from '../../../config/world-map.config';
@@ -155,8 +155,10 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
  * Selecting a node opens DungeonSelectDialogComponent scoped to that region,
  * docked on the side away from the node so the node stays visible. Closing
  * it with a dungeon closes the map with it — the same answer the gate always
- * gave, so the scene's launch path does not move. The Pit and the Raid skip
- * the panel, as their rows always skipped the party confirm.
+ * gave, so the scene's launch path does not move. The Pit and the Raid open
+ * the same dialog straight onto their own info pane (`entry`), so a node is
+ * never entered on the press that selected it — the pane's Enter is a
+ * second, separate press (player feedback 2026-09-24).
  *
  * ## Art (§4, §9)
  *
@@ -898,7 +900,7 @@ export class WorldMapOverlayComponent {
     private readonly focusRequest = signal(0);
     private focusServed = 0;
 
-    /** The region panel is up — see `openRegion` for why it lags the dialog. */
+    /** The region panel is up — see `openPanel` for why it lags the dialog. */
     protected readonly panelOpen = signal(false);
     private readonly raidClaimed = signal(false);
 
@@ -1024,7 +1026,12 @@ export class WorldMapOverlayComponent {
             name: `${week.raid.boss} Raid`,
             state: 'open',
             current: false,
-            band: this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
+            // The level wall is on the card, not only one press in: "you
+            // can't check the level" was the report (2026-09-24).
+            band: `${this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band')} · ${this.t(
+                'dungeon_select.level_range',
+                { min: raidEnemyLevel(1), max: raidEnemyLevel(RAID_FLOORS), boss: raidBossLevel() },
+            )}`,
             progress: this.t(
                 claimed ? 'dungeon_select.raid_blurb_claimed' : 'dungeon_select.raid_blurb_unclaimed',
                 { floors: RAID_FLOORS },
@@ -1356,7 +1363,7 @@ export class WorldMapOverlayComponent {
     /**
      * Is this press ours? Only while the map is up, and never while a dialog
      * is — the region panel owns every key while it is open (§6.2), and for
-     * one macrotask after it closes (see `openRegion`).
+     * one macrotask after it closes (see `openPanel`).
      */
     private ownsInput(): boolean {
         return this.map.isOpen() && !this.panelOpen() && !this.dialogs.hasOpenDialogs();
@@ -1425,23 +1432,24 @@ export class WorldMapOverlayComponent {
         if (node) this.activate(node);
     }
 
-    /** One activation path for every node: tap, click, Enter and pad A. */
+    /**
+     * One activation path for every node: tap, click, Enter and pad A. It
+     * only ever OPENS something — a region's list, or the Pit's or the
+     * Raid's info pane — and never enters a run by itself.
+     */
     protected activate(node: WorldMapNodeView): void {
         if (!this.ownsInput()) return;
-        if (node.def.kind === 'pit') {
-            this.finish({ id: PIT_ID } as unknown as DungeonDef);
+        if (node.def.kind === 'pit' || node.def.kind === 'raid') {
+            this.openPanel(node, { entry: node.def.kind });
             return;
         }
-        if (node.def.kind === 'raid') {
-            this.finish({ id: RAID_ID } as unknown as DungeonDef);
-            return;
-        }
-        this.openRegion(node);
+        this.openPanel(node, { regionId: node.id });
     }
 
     /**
-     * The second level (§7): the gate's list, scoped to this region, docked
-     * on the side AWAY from the node so the node stays in view.
+     * The second level (§7): the gate's list scoped to this region — or,
+     * for the Pit and the Raid, their info pane — docked on the side AWAY
+     * from the node so the node stays in view.
      *
      * `panelOpen` drops a macrotask AFTER the dialog closes, not with it.
      * The press that closes the panel (B, Escape) is still being dispatched
@@ -1450,14 +1458,14 @@ export class WorldMapOverlayComponent {
      * the lag that same press would reach here too and close the map
      * behind the panel it just closed.
      */
-    private openRegion(node: WorldMapNodeView): void {
+    private openPanel(node: WorldMapNodeView, data: DungeonSelectDialogData): void {
         this.soundFx.play('menuConfirm', { volume: UI_SFX_VOLUME.menuNav });
         this.panelOpen.set(true);
         const dockRight = node.def.x < WORLD_MAP.stageW / 2;
         const ref = this.dialogs.open<DungeonSelectDialogComponent, DungeonSelectDialogData>(
             DungeonSelectDialogComponent,
             {
-                data: { regionId: node.id },
+                data,
                 panelClass: dockRight ? 'pmd-dialog-pane--dock-right' : 'pmd-dialog-pane--dock-left',
             },
         );

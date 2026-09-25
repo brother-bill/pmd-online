@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { hasModifierKey } from '@angular/cdk/keycodes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
@@ -24,6 +37,7 @@ import {
     PIT_ENTRY_LEVEL,
     PIT_ID,
     PIT_NAME,
+    PIT_SEGMENT_FLOORS,
 } from '../../../config/pit-config';
 import {
     RAID_FLOORS,
@@ -38,6 +52,15 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import type { Mission } from '@singularity/pmd-contracts';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../config/balance.config';
+import {
+    bossMatchup,
+    isUnderLevel,
+    raidRecommendedLevel,
+    recommendedLevelFor,
+    teamTopLevel,
+} from './dungeon-entry-info';
 
 interface DungeonRow {
     kind: 'dungeon';
@@ -132,17 +155,60 @@ type GateRow = SpecialRow | GroupRow | DungeonRow;
  * list. With no `regionId` the gate is the whole flat list it always was —
  * kept on purpose, as the fallback surface and for anything that opens the
  * gate without the map.
+ *
+ * `entry` opens straight onto the Pit's or the Raid's info pane instead of
+ * a list: on the map those are nodes rather than rows, and a node used to
+ * enter on the press that selected it. With no list behind the pane, its
+ * Cancel closes the dialog.
  */
 export interface DungeonSelectDialogData {
     regionId?: string;
+    entry?: 'pit' | 'raid';
+}
+
+/** What the info pane is open on. */
+type EntryTarget = { kind: 'dungeon'; row: DungeonRow } | { kind: 'pit' } | { kind: 'raid' };
+
+/** One line of the info pane's fact list. */
+interface EntryFact {
+    label: string;
+    value: string;
+}
+
+/** The info pane, resolved: every string translated, every number derived. */
+interface EntryInfo {
+    kind: EntryTarget['kind'];
+    /** What the dialog closes with on Enter (a def, or the Pit/Raid sentinel). */
+    result: DungeonDef;
+    title: string;
+    band: string;
+    /** Null for the Pit — everyone enters at the same level, so none is recommended. */
+    recommended: number | null;
+    facts: EntryFact[];
+    rules: string[];
 }
 
 /**
  * Dungeon-select list (doc 02 DoD + doc 08 §1): unlocked dungeons with
  * recommended level, rank band, boss silhouette (revealed after first
- * clear), and active-mission markers; locked entries greyed. Selecting a
- * dungeon opens the party-confirmation panel (current party, bag summary)
- * before entering. Closes with the chosen DungeonDef (or undefined).
+ * clear), and active-mission markers; locked entries greyed. Closes with the
+ * chosen DungeonDef (or undefined).
+ *
+ * ## Entering is two steps, on every input (player feedback 2026-09-24)
+ *
+ * Selecting ANY entry — a dungeon, the Pit, the Raid — opens its info pane:
+ * the level it is recommended for, its floors, its boss, and the team's own
+ * levels beside them. Entering is the pane's Enter, a separate press. When
+ * the team's strongest member is under the recommended level the pane says
+ * so in the footer, both buttons are described by that warning, and focus
+ * opens on Cancel rather than Enter.
+ *
+ * The pane claims the dialog bridge's input (`DialogService.claimInput`)
+ * with `guardConfirm`, which is the Reviver Seed prompt's rule
+ * (`ConfirmGrace`): an A or an Enter still held from the press that opened
+ * the pane has to be let go before anything confirms, and nothing confirms
+ * for `BALANCE.confirmGraceMs`. B and Escape step back to the list — or
+ * close the dialog when there is no list behind the pane.
  */
 @Component({
     selector: 'app-dungeon-select-dialog',
@@ -156,17 +222,15 @@ export interface DungeonSelectDialogData {
         AutoScrollOverflowDirective,
     ],
     template: `
-        <!-- Both branches live inside @if/@else, so the confirm-actions row
-             cannot reach the footer slot (projection only sees top-level
-             nodes) — it stays in the body flow, as before. -->
         <!-- List mode: NOTHING scrolls — .dungeon-list is a cursor list, so it
              renders a window of rows and the rail below says which page they
-             are (doc 29). Confirm mode is a short panel; the body owns it. -->
+             are (doc 29). Info mode is a short panel; the body owns it, and
+             its confirm row is the footer (see .entry-confirm). -->
         <app-pmd-dialog-frame
-            label="Choose a dungeon"
-            [class.confirming]="confirming()"
-            [scroll]="confirming() ? 'body' : 'none'">
-            @if (!confirming()) {
+            [label]="t('dungeon_select.dialog_label')"
+            [class.confirming]="!!info()"
+            [scroll]="info() ? 'body' : 'none'">
+            @if (!info()) {
             <!-- The heading and the pinned-content caption share ONE line
                  box. The caption is what is left of the old pinned banners
                  (job 607): it says the pit and the raid are open, it is not
@@ -338,49 +402,104 @@ export interface DungeonSelectDialogData {
             <!-- Inside this @if branch, like everything else here: content
                  projection only sees top-level nodes. -->
             <app-pmd-cursor-rail [list]="list" />
-            } @else {
-            <!-- Party confirmation panel (doc 08 §1): party + bag, then enter -->
-            <h2 class="title">{{ confirming()!.def.displayName }}</h2>
-            <p class="confirm-meta">
-                {{ confirming()!.band }} band · Lv ~{{ confirming()!.recommendedLevel }} ·
-                {{ confirming()!.def.floors }} floors + boss
-            </p>
-            <h3 class="section">{{ onlineParty() ? 'Entering together' : 'Your party' }}</h3>
-            <ul class="rows">
-                @if (onlineParty()) {
-                <!-- Online expedition: the REAL entrants — you + connected
-                     players. Partners/allies sit out of multiplayer runs. -->
-                @for (entrant of onlineEntrants(); track entrant.id) {
-                <li class="row">
-                    <span>
-                        {{ entrant.species }}
-                        <small>Lv {{ entrant.level }}</small>
-                        @if (entrant.name) { <small>· {{ entrant.name }}</small> }
-                    </span>
-                    <span class="slot">{{ entrant.slot }}</span>
-                </li>
+            } @else if (info(); as entry) {
+            <!-- The info pane (player feedback 2026-09-24): everything a
+                 player needs to decide, stated BEFORE anything is entered —
+                 the level it is recommended for, its floors, its boss, and
+                 the team's own levels beside them. Selecting a row only ever
+                 opens this; entering is the footer's Enter, a second and
+                 separate press. -->
+            <section class="entry-info" role="group" aria-labelledby="dungeon-entry-title">
+                <h2 class="title" id="dungeon-entry-title">{{ entry.title }}</h2>
+                <p class="confirm-meta">{{ entry.band }}</p>
+                <dl class="facts">
+                    @for (fact of entry.facts; track fact.label) {
+                    <div class="fact">
+                        <dt>{{ fact.label }}</dt>
+                        <dd>{{ fact.value }}</dd>
+                    </div>
+                    }
+                </dl>
+                @if (entry.rules.length > 0) {
+                <h3 class="section">{{ t('dungeon_select.info.rules_heading') }}</h3>
+                <ul class="rules">
+                    @for (rule of entry.rules; track rule) {
+                    <li>{{ rule }}</li>
+                    }
+                </ul>
                 }
-                <li class="row note">Partners stay home during online expeditions.</li>
-                } @else { @for (member of party(); track member.id) {
-                <li class="row">
-                    <span>{{ member.species }} <small>Lv {{ member.level }}</small></span>
-                    <span class="slot">{{ member.partySlot === 0 ? 'Leader' : 'Ally' }}</span>
-                </li>
-                } @empty {
-                <li class="row">No party — complete the quiz first!</li>
-                } }
-            </ul>
-            <h3 class="section">Bag</h3>
-            <p class="confirm-meta">{{ bagSummary() }}</p>
-            <div class="confirm-actions">
-                <button type="button" class="pmd-button action" (click)="confirming.set(null)">
-                    Back
-                </button>
-                <button type="button" class="pmd-button action enter" (click)="enter()">
-                    Enter!
-                </button>
-            </div>
+                <h3 class="section">
+                    {{
+                        t(
+                            onlineParty()
+                                ? 'dungeon_select.info.party_online'
+                                : 'dungeon_select.info.party_heading'
+                        )
+                    }}
+                </h3>
+                <ul class="rows">
+                    @if (onlineParty()) {
+                    <!-- Online expedition: the REAL entrants — you + connected
+                         players. Partners/allies sit out of multiplayer runs. -->
+                    @for (entrant of onlineEntrants(); track entrant.id) {
+                    <li class="row">
+                        <span>
+                            {{ entrant.species }}
+                            <small>{{ levelLabel(entrant.level) }}</small>
+                            @if (entrant.name) { <small>· {{ entrant.name }}</small> }
+                        </span>
+                        <span class="slot">{{ entrant.slot }}</span>
+                    </li>
+                    }
+                    <li class="row note">{{ t('dungeon_select.info.party_online_note') }}</li>
+                    } @else { @for (member of party(); track member.id) {
+                    <li class="row">
+                        <span>{{ member.species }} <small>{{ levelLabel(member.level) }}</small></span>
+                        <span class="slot">{{
+                            t(member.partySlot === 0 ? 'dungeon_select.info.slot_leader' : 'dungeon_select.info.slot_ally')
+                        }}</span>
+                    </li>
+                    } @empty {
+                    <li class="row">{{ t('dungeon_select.info.party_none') }}</li>
+                    } }
+                </ul>
+                <h3 class="section">{{ t('dungeon_select.info.bag_heading') }}</h3>
+                <p class="confirm-meta">{{ bagSummary() }}</p>
+            </section>
             }
+            <!-- The confirm: pinned in the footer so Cancel, Enter and the
+                 warning that decides between them never scroll out of view.
+                 A top-level node (projection only sees those); it is hidden
+                 rather than removed in list mode so the slot stays put. -->
+            <div class="entry-confirm" pmdDialogFooter [hidden]="!info()">
+                @if (info()) { @if (underLevel()) {
+                <!-- Described-by from BOTH buttons: focus opens on Cancel,
+                     so a screen reader reads the warning with the first
+                     thing it lands on, and again from Enter. -->
+                <p class="under-level" id="dungeon-entry-warning">
+                    <span aria-hidden="true">⚠ </span>{{ underLevelLabel() }}
+                </p>
+                }
+                <div class="confirm-actions">
+                    <button
+                        #cancelButton
+                        type="button"
+                        class="pmd-button action"
+                        [attr.aria-describedby]="underLevel() ? 'dungeon-entry-warning' : null"
+                        (click)="back()">
+                        {{ t('dungeon_select.info.cancel') }}
+                    </button>
+                    <button
+                        #enterButton
+                        type="button"
+                        class="pmd-button action enter"
+                        [attr.aria-describedby]="underLevel() ? 'dungeon-entry-warning' : null"
+                        (click)="enter()">
+                        {{ t('dungeon_select.info.enter') }}
+                    </button>
+                </div>
+                }
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -831,10 +950,64 @@ export interface DungeonSelectDialogData {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            /* The info pane's facts: a label column and a value column.
+               Screen space, so every line states its box (the values carry
+               an en dash and a slash the game font may lack — 1, not
+               0.625, for the same reason as the rows above). */
+            .facts {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 4px 12px;
+                margin: 0 0 8px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .fact {
+                display: contents;
+            }
+
+            .fact dt {
+                opacity: 0.8;
+            }
+
+            .fact dd {
+                margin: 0;
+                color: #80d8ff;
+            }
+
+            .rules {
+                margin: 0 0 8px;
+                padding-left: 18px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .rules li {
+                margin-bottom: 2px;
+            }
+
+            .entry-confirm {
+                padding-top: 8px;
+            }
+
+            /* The under-level warning: amber AND a glyph AND a sentence, so
+               nothing about it rests on colour (1.4.1). It wraps — it is the
+               one line on this pane a player must read whole. */
+            .under-level {
+                margin: 0 0 8px;
+                padding: 6px 8px;
+                border: 1px solid var(--pmd-gold, rgba(255, 213, 79, 0.6));
+                border-radius: 4px;
+                background: rgba(255, 213, 79, 0.12);
+                color: var(--pmd-gold-bright);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
             .confirm-actions {
                 display: flex;
                 justify-content: space-between;
-                margin-top: 10px;
             }
 
             .action {
@@ -866,11 +1039,28 @@ export class DungeonSelectDialogComponent {
         ? getRegion(this.data.regionId)
         : undefined;
 
+    private readonly dialogs = inject(DialogService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
+
     /** dungeonId → accepted-mission count, loaded once on open. */
     private readonly missionCounts = signal<Record<string, number>>({});
-    protected readonly confirming = signal<DungeonRow | null>(null);
+    /** The entry whose info pane is open, or null for the list. */
+    private readonly entry = signal<EntryTarget | null>(null);
     protected readonly party = signal<PmdRosterEntry[]>([]);
+    /** Resolves once `party` holds the save's party, not the empty default. */
+    private readonly partyLoaded: Promise<void>;
     protected readonly bagSummary = signal('');
+
+    /** Opened straight onto the Pit's or the Raid's pane, with no list behind it. */
+    private readonly standalone = this.data?.entry ?? null;
+    /** The list's cursor when the pane opened, so Cancel puts it back there. */
+    private listCursor = 0;
+    private releaseClaim: (() => void) | null = null;
+
+    private readonly list = viewChild(PmdCursorListDirective);
+    private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
+    private readonly enterButton = viewChild<ElementRef<HTMLButtonElement>>('enterButton');
 
     /** Online expedition: the confirm panel shows real entrants, not the roster. */
     protected readonly onlineParty = computed(
@@ -882,17 +1072,17 @@ export class DungeonSelectDialogComponent {
         const leader = this.party().find(m => m.partySlot === 0);
         const you = {
             id: 'self',
-            species: leader?.species ?? 'Your leader',
+            species: leader?.species ?? this.t('dungeon_select.info.your_leader'),
             level: leader?.level ?? 1,
             name: '',
-            slot: 'You',
+            slot: this.t('dungeon_select.info.slot_you'),
         };
         const peers = this.session.peers().map(p => ({
             id: p.peerId,
             species: p.species,
             level: p.level ?? 1,
             name: p.name,
-            slot: 'Online',
+            slot: this.t('dungeon_select.info.slot_online'),
         }));
         return [you, ...peers];
     });
@@ -1134,9 +1324,24 @@ export class DungeonSelectDialogComponent {
         // (ProgressService.applyUnlocks unions), so a late refresh is late,
         // never wrong.
         void this.progression.refresh();
-        // Loaded on open rather than on choose(): the confirm panel is one
+        // Loaded on open rather than on choose(): the info pane is one
         // keypress away and must not render an empty party for a frame.
-        void this.save.getParty().then(party => this.party.set(party));
+        this.partyLoaded = this.save.getParty().then(party => this.party.set(party));
+
+        // Escape and a backdrop tap are Cancel while the pane is up — back to
+        // the list, not out of the gate. `disableClose` is what stops the CDK
+        // closing the whole dialog on them first (see `openInfo`).
+        this.dialogRef.keydownEvents.pipe(takeUntilDestroyed()).subscribe(event => {
+            if (event.key !== 'Escape' || !this.entry() || hasModifierKey(event)) return;
+            event.preventDefault();
+            this.back();
+        });
+        this.dialogRef.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
+            if (this.entry()) this.back();
+        });
+        inject(DestroyRef).onDestroy(() => this.releaseInput());
+
+        if (this.standalone) this.openInfo({ kind: this.standalone });
     }
 
     // ─── Why a door is shut (doc 21 §4.3) ───
@@ -1167,7 +1372,7 @@ export class DungeonSelectDialogComponent {
         return this.t('dungeon_select.level_range', { min, max, boss });
     }
 
-    private t(key: string, params?: Record<string, string | number>): string {
+    protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
 
@@ -1178,14 +1383,6 @@ export class DungeonSelectDialogComponent {
 
     /** The pit opens once the first dungeon proves the loop. */
     private readonly pitUnlocked = computed(() => this.progress.isCleared('tiny-woods'));
-
-    /**
-     * Endless mode (pit-config): closes with an id-only sentinel — the hub
-     * routes PIT_ID to startPitRun instead of a registry run.
-     */
-    private enterPit(): void {
-        this.dialogRef.close({ id: PIT_ID } as unknown as DungeonDef);
-    }
 
     // ─── Weekly raid (raid-config) ───
 
@@ -1213,11 +1410,6 @@ export class DungeonSelectDialogComponent {
      */
     private readonly raidClaimed = signal(false);
 
-    /** Same id-only sentinel pattern as the pit; the hub routes RAID_ID. */
-    private enterRaid(): void {
-        this.dialogRef.close({ id: RAID_ID } as unknown as DungeonDef);
-    }
-
     private async loadRaidClaim(): Promise<void> {
         // Resolve the week first: "already claimed" is meaningless until we
         // know WHICH week we are asking about, and the server may disagree
@@ -1227,10 +1419,11 @@ export class DungeonSelectDialogComponent {
     }
 
     /**
-     * One activation path for every row of the list. The two specials skip
-     * the party-confirmation panel exactly as their banners did — the pit
-     * takes a level-5 copy of the party and the raid is a drop-in, so there
-     * is no party composition to confirm.
+     * One activation path for every row of the list. A group row folds; every
+     * other row opens its info pane — the Pit and the Raid included, which
+     * used to enter on this one press. The Pit and the Raid still close with
+     * an id-only sentinel (`PIT_ID` / `RAID_ID`) that the hub routes to its
+     * own launch, rather than a registry def.
      */
     protected choose(row: GateRow): void {
         if (row.kind === 'region' || row.kind === 'route') {
@@ -1240,29 +1433,246 @@ export class DungeonSelectDialogComponent {
             }));
             return;
         }
+        // The row's own index, not the list's cursor: a tap does not focus
+        // a button on every browser (Safari), so the cursor can be elsewhere.
+        this.listCursor = Math.max(0, this.rows().findIndex(r => r.id === row.id));
         // Negated against 'dungeon' rather than tested for each special:
         // SpecialRow's own discriminant is a union, so excluding 'pit' and
         // then 'raid' one at a time never narrows the union away.
         if (row.kind !== 'dungeon') {
-            if (row.kind === 'pit') this.enterPit();
-            else this.enterRaid();
+            this.openInfo({ kind: row.kind === 'pit' ? 'pit' : 'raid' });
             return;
         }
         if (!row.unlocked) return;
-        this.confirming.set(row);
-        void this.loadConfirmPanel();
+        this.openInfo({ kind: 'dungeon', row });
     }
 
+    /**
+     * Step one of two: the info pane. Nothing is entered here — see the
+     * class header for the input rules the claim brings with it.
+     */
+    private openInfo(target: EntryTarget): void {
+        this.entry.set(target);
+        this.dialogRef.disableClose = true;
+        this.releaseInput();
+        this.releaseClaim = this.dialogs.claimInput({
+            element: this.host.nativeElement,
+            cancel: () => this.back(),
+            guardConfirm: true,
+        });
+        void this.loadBagSummary();
+        // Focus waits for the party: whether the team is under-levelled is
+        // what decides between Cancel and Enter, and the party is still
+        // loading when the map opens a pane straight away.
+        void this.partyLoaded.then(() => {
+            afterNextRender(
+                {
+                    write: () => {
+                        if (this.entry() !== target) return;
+                        const button = this.underLevel() ? this.cancelButton() : this.enterButton();
+                        button?.nativeElement.focus();
+                    },
+                },
+                { injector: this.injector },
+            );
+        });
+    }
+
+    /** Cancel, B, Escape: back to the list — or out, with no list behind. */
+    protected back(): void {
+        if (!this.entry()) return;
+        if (this.standalone) {
+            this.dialogRef.close(undefined);
+            return;
+        }
+        this.releaseInput();
+        this.entry.set(null);
+        this.dialogRef.disableClose = false;
+        const cursor = this.listCursor;
+        afterNextRender(
+            {
+                write: () => {
+                    const list = this.list();
+                    list?.moveTo(cursor);
+                    list?.focusCursor();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** Step two: the explicit confirm. */
     protected enter(): void {
-        const row = this.confirming();
-        if (row) this.dialogRef.close(row.def);
+        const info = this.info();
+        if (info) this.dialogRef.close(info.result);
     }
 
-    private async loadConfirmPanel(): Promise<void> {
-        // Party is already loaded on open (see the constructor).
+    private releaseInput(): void {
+        this.releaseClaim?.();
+        this.releaseClaim = null;
+    }
+
+    private async loadBagSummary(): Promise<void> {
         const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
-        const total = bag.reduce((sum, e) => sum + e.qty, 0);
-        this.bagSummary.set(`${bag.length}/${cap} slots used · ${total} items carried`);
+        const items = bag.reduce((sum, e) => sum + e.qty, 0);
+        this.bagSummary.set(
+            this.t('dungeon_select.info.bag_summary', { used: bag.length, cap, items }),
+        );
+    }
+
+    // ─── The info pane ───
+
+    /** Every level the team entering would bring: the entrants online, else the party. */
+    private readonly teamLevels = computed(() =>
+        this.onlineParty()
+            ? this.onlineEntrants().map(entrant => entrant.level)
+            : this.party().map(member => member.level),
+    );
+
+    protected readonly teamTop = computed(() => teamTopLevel(this.teamLevels()));
+
+    protected readonly underLevel = computed(() => {
+        const info = this.info();
+        return !!info && isUnderLevel(this.teamTop(), info.recommended);
+    });
+
+    protected readonly underLevelLabel = computed(() => {
+        const info = this.info();
+        if (!info || info.recommended === null) return '';
+        return this.t(
+            info.kind === 'raid'
+                ? 'dungeon_select.info.under_level_raid'
+                : 'dungeon_select.info.under_level',
+            { team: this.teamTop() ?? 0, recommended: info.recommended },
+        );
+    });
+
+    protected levelLabel(level: number): string {
+        return this.t('dungeon_select.info.member_level', { level });
+    }
+
+    protected readonly info = computed<EntryInfo | null>(() => {
+        const target = this.entry();
+        if (!target) return null;
+        if (target.kind === 'dungeon') return this.dungeonInfo(target.row);
+        return target.kind === 'pit' ? this.pitInfo() : this.raidInfo();
+    });
+
+    private fact(key: string, value: string): EntryFact {
+        return { label: this.t(`dungeon_select.info.label.${key}`), value };
+    }
+
+    /** Boss type and weaknesses — only for a boss the player may already name. */
+    private matchupFacts(species: string): EntryFact[] {
+        const matchup = bossMatchup(species);
+        if (!matchup) return [];
+        const facts = [this.fact('boss_type', matchup.types.join(' / '))];
+        if (matchup.weakTo.length > 0) facts.push(this.fact('weak_to', matchup.weakTo.join(', ')));
+        return facts;
+    }
+
+    private dungeonInfo(row: DungeonRow): EntryInfo {
+        const recommended = recommendedLevelFor(row.def);
+        const boss = row.def.boss;
+        const bossValue = !row.cleared
+            ? this.t('dungeon_select.info.value.boss_hidden', { level: row.bossLv })
+            : (boss.count ?? 1) > 1
+              ? this.t('dungeon_select.info.value.boss_swarm', {
+                    species: boss.species,
+                    count: boss.count ?? 1,
+                    level: row.bossLv,
+                })
+              : this.t('dungeon_select.info.value.boss', { species: boss.species, level: row.bossLv });
+        return {
+            kind: 'dungeon',
+            result: row.def,
+            title: row.def.displayName,
+            band: this.t('dungeon_select.info.band', { band: row.band }),
+            recommended,
+            facts: [
+                this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
+                this.fact(
+                    'enemies',
+                    this.t('dungeon_select.info.value.enemies', { min: row.levelMin, max: row.levelMax }),
+                ),
+                this.fact('floors', this.t('dungeon_select.info.value.floors', { floors: row.def.floors })),
+                this.fact('boss', bossValue),
+                // The boss is a silhouette until the first clear (doc 08
+                // §1), and its types would name it — so they wait too.
+                ...(row.cleared ? this.matchupFacts(boss.species) : []),
+            ],
+            rules: [],
+        };
+    }
+
+    private pitInfo(): EntryInfo {
+        return {
+            kind: 'pit',
+            result: { id: PIT_ID } as unknown as DungeonDef,
+            title: PIT_NAME,
+            band: this.t('dungeon_select.pit_band'),
+            recommended: null,
+            facts: [
+                this.fact('floors', this.t('dungeon_select.info.value.floors_endless')),
+                this.fact(
+                    'entry_level',
+                    this.t('dungeon_select.info.value.pit_level', { level: PIT_ENTRY_LEVEL }),
+                ),
+                this.fact(
+                    'boss',
+                    this.t('dungeon_select.info.value.pit_boss', { interval: PIT_BOSS_INTERVAL }),
+                ),
+            ],
+            rules: [
+                this.t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
+                this.t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+                this.t('dungeon_select.info.pit_rule.items'),
+            ],
+        };
+    }
+
+    private raidInfo(): EntryInfo {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        const boss = week.raid.boss;
+        const recommended = raidRecommendedLevel();
+        const claimed = this.raidClaimed();
+        return {
+            kind: 'raid',
+            result: { id: RAID_ID } as unknown as DungeonDef,
+            title: this.raidName(),
+            band: this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
+            recommended,
+            facts: [
+                this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
+                this.fact(
+                    'enemies',
+                    this.t('dungeon_select.info.value.enemies', {
+                        min: this.raidLevels.min,
+                        max: this.raidLevels.max,
+                    }),
+                ),
+                this.fact('floors', this.t('dungeon_select.info.value.floors', { floors: RAID_FLOORS })),
+                this.fact(
+                    'boss',
+                    this.t('dungeon_select.info.value.boss_shiny', {
+                        species: boss,
+                        level: this.raidLevels.boss,
+                    }),
+                ),
+                // A raid names its legendary up front — it is the headline.
+                ...this.matchupFacts(boss),
+            ],
+            rules: [
+                this.t(
+                    claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim',
+                    { boss },
+                ),
+                this.t('dungeon_select.info.raid_rule.hp'),
+                this.t('dungeon_select.info.raid_rule.enrage', {
+                    percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),
+                }),
+            ],
+        };
     }
 
     private async loadMissionCounts(): Promise<void> {

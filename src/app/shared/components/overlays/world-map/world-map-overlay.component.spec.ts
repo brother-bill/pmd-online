@@ -19,6 +19,7 @@ import { DungeonSelectDialogComponent } from '../../dialog/dungeon-select-dialog
 import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { RAID_FLOORS, raidBossLevel, raidEnemyLevel } from '../../../config/raid-config';
 import { REGIONS, dungeonIdsInRegion } from '../../../config/regions.config';
 import { WORLD_MAP_NODES } from '../../../config/world-map.config';
 
@@ -230,17 +231,58 @@ describe('WorldMapOverlayComponent', () => {
         expect(name).toContain(lookup(`dungeon_select.region.${HOME}.name`));
     });
 
-    it('puts the Pit and the Raid first once the first dungeon is cleared, and the Pit skips the panel', async () => {
-        const { fixture, map, dialogOpen } = setup({ arrived: [HOME], cleared: ['tiny-woods'] });
-        const answer = map.open();
+    it('puts the Pit and the Raid first once the first dungeon is cleared', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: ['tiny-woods'] });
+        void map.open();
         await settle(fixture);
         const buttons = nodeButtons(fixture.nativeElement);
         expect(buttons.slice(0, 2).map(b => b.dataset['node'])).toEqual(['pit', 'raid']);
         expect(buttons[0].textContent).toContain(PIT_NAME);
-        buttons[0].click();
-        expect(dialogOpen).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Player feedback 2026-09-24: a node that entered on the press that
+     * selected it was the misclick that sent a team into the raid. Both
+     * specials open their info pane now; the pane's Enter is the second,
+     * explicit press (dungeon-select-entry.spec.ts), and its answer closes
+     * the map exactly as a region's list does.
+     */
+    it('opens the Pit’s and the Raid’s info pane rather than entering on one press', async () => {
+        const { fixture, map, dialogOpen, dialogClosed } = setup({
+            arrived: [HOME],
+            cleared: ['tiny-woods'],
+        });
+        const answer = map.open();
+        await settle(fixture);
+        const [pit, raid] = nodeButtons(fixture.nativeElement);
+        raid.click();
+        expect(dialogOpen).toHaveBeenLastCalledWith(
+            DungeonSelectDialogComponent,
+            expect.objectContaining({ data: { entry: 'raid' } }),
+        );
+        expect(map.isOpen()).toBe(true);
+        dialogClosed[0].next(undefined);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        pit.click();
+        expect(dialogOpen).toHaveBeenLastCalledWith(
+            DungeonSelectDialogComponent,
+            expect.objectContaining({ data: { entry: 'pit' } }),
+        );
+        dialogClosed[1].next({ id: PIT_ID });
         expect(((await answer) as DungeonDef).id).toBe(PIT_ID);
         expect(map.isOpen()).toBe(false);
+    });
+
+    it('states the raid’s level wall on its node, not only one press in', async () => {
+        const { fixture, map } = setup({ arrived: [HOME], cleared: ['tiny-woods'] });
+        void map.open();
+        await settle(fixture);
+        const raid = nodeButtons(fixture.nativeElement)[1];
+        const levels = lookup('dungeon_select.level_range')
+            .replace('{{min}}', String(raidEnemyLevel(1)))
+            .replace('{{max}}', String(raidEnemyLevel(RAID_FLOORS)))
+            .replace('{{boss}}', String(raidBossLevel()));
+        expect(raid.textContent).toContain(levels);
     });
 
     it('walks the road with every arrow and opens the node with Enter; Escape backs out', async () => {

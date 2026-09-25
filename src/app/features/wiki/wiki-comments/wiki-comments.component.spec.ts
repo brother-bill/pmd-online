@@ -334,28 +334,6 @@ describe('WikiCommentsComponent', () => {
 
             expect(portraitStub.getTraitsForVariant).toHaveBeenCalledTimes(2);
         });
-
-        it('gives a tombstone no name and no face', async () => {
-            const host = (
-                await render(
-                    serviceStub({
-                        listComments: vi.fn(async () =>
-                            page([
-                                comment({
-                                    deleted: true,
-                                    authorName: '',
-                                    authorAvatar: null,
-                                    body: '',
-                                }),
-                            ]),
-                        ),
-                    }),
-                )
-            ).nativeElement as HTMLElement;
-
-            expect(host.querySelector('.author')).toBeNull();
-            expect(host.querySelector('img.author-portrait')).toBeNull();
-        });
     });
 
     describe('the list', () => {
@@ -404,31 +382,94 @@ describe('WikiCommentsComponent', () => {
             expect(buttons(host, 'story.wiki.comments.loadMore')).toHaveLength(0);
         });
 
-        it('renders a deleted comment as a tombstone that still holds its place', async () => {
-            const tombstone = comment({
+        /**
+         * Owner, 2026-09-24: "probably don't need to show that there were
+         * comments in the wiki that were already deleted." The server leaves
+         * them out; this is the client holding the same line, so no reading of
+         * a stale or older server's page can put one back.
+         */
+        it('does not render a deleted comment, at the top level or in a thread', async () => {
+            const root = comment({ authorName: 'Riolu', replyCount: 1 });
+            const gone = comment({
                 deleted: true,
                 authorName: '',
                 authorAvatar: null,
                 body: '',
                 replyCount: 2,
             });
-            const host = (
-                await render(serviceStub({ listComments: vi.fn(async () => page([tombstone])) }))
-            ).nativeElement as HTMLElement;
-
-            expect(host.textContent).toContain(lookup('story.wiki.comments.deletedBody'));
-            const article = host.querySelector('article.comment')!;
-            // Nobody to name, so the article is labelled rather than pointing
-            // at a byline that is not there.
-            expect(article.getAttribute('aria-labelledby')).toBeNull();
-            expect(article.getAttribute('aria-label')).toBe(
-                lookup('story.wiki.comments.deletedArticle'),
+            const goneReply = comment({
+                deleted: true,
+                authorName: '',
+                authorAvatar: null,
+                body: '',
+                rootId: root.id,
+                parentId: root.id,
+            });
+            const answer = comment({
+                authorName: 'Munchlax',
+                rootId: root.id,
+                parentId: goneReply.id,
+                body: 'It was on B3.',
+            });
+            const fixture = await render(
+                serviceStub({
+                    listComments: vi.fn(async () => page([gone, root])),
+                    listReplies: vi.fn(async () => page([goneReply, answer])),
+                }),
             );
-            // Its thread is still reachable.
-            expect(
-                buttons(host, 'story.wiki.comments.deletedBody').length +
-                    host.querySelectorAll('[aria-expanded]').length,
-            ).toBeGreaterThan(0);
+            const host = fixture.nativeElement as HTMLElement;
+
+            expect(host.querySelectorAll('.comment-list > li')).toHaveLength(1);
+            expect(host.querySelector(`#wc-author-${gone.id}`)).toBeNull();
+
+            button(host, 'story.wiki.comments.showReplies', { count: 1 }).click();
+            await flush(fixture);
+
+            const thread = host.querySelector(`#wc-thread-${root.id}`)!;
+            expect(thread.querySelectorAll('li')).toHaveLength(1);
+            // The answer to the deleted reply reads as an answer to the
+            // thread: no "in reply to" pointing at nobody.
+            expect(thread.textContent).toContain('It was on B3.');
+            expect(thread.querySelector('.in-reply-to')).toBeNull();
+            // Nothing on the page says a comment was ever there.
+            expect(host.querySelectorAll('article.comment')).toHaveLength(2);
+            for (const article of host.querySelectorAll('article.comment')) {
+                expect(article.querySelector('.author')!.textContent!.trim()).not.toBe('');
+                expect(article.querySelector('.body')!.textContent!.trim()).not.toBe('');
+            }
+        });
+
+        it('opens a deleted opener’s thread by the thread’s id, under the reply that leads it', async () => {
+            // What the server sends for a thread whose opener was deleted: its
+            // oldest live reply, in the opener's place.
+            const standIn = comment({
+                id: 'stand-in',
+                authorName: 'Munchlax',
+                rootId: 'gone-root',
+                parentId: 'gone-root',
+                replyCount: 1,
+            });
+            const next = comment({
+                authorName: 'Bidoof',
+                rootId: 'gone-root',
+                parentId: standIn.id,
+            });
+            const listReplies = vi.fn(async () => page([next]));
+            const fixture = await render(
+                serviceStub({ listReplies, listComments: vi.fn(async () => page([standIn])) }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            const toggle = button(host, 'story.wiki.comments.showReplies', { count: 1 });
+            expect(toggle.getAttribute('aria-controls')).toBe('wc-thread-gone-root');
+            toggle.click();
+            await flush(fixture);
+
+            expect(listReplies).toHaveBeenCalledWith('gone-root', null);
+            const thread = host.querySelector('#wc-thread-gone-root')!;
+            expect(thread.textContent).toContain('Bidoof');
+            // It answers the row leading the thread, so it names nobody.
+            expect(thread.querySelector('.in-reply-to')).toBeNull();
         });
     });
 
@@ -512,10 +553,101 @@ describe('WikiCommentsComponent', () => {
             button(host, 'story.wiki.comments.deleteYes').click();
             await flush(fixture);
             expect(deleteComment).toHaveBeenCalledWith(mine.id);
-            expect(host.textContent).toContain(lookup('story.wiki.comments.deletedBody'));
+            // Gone, not a tombstone: only Riolu's comment is left.
+            expect([...host.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Riolu',
+            ]);
+            expect(host.querySelectorAll('article.comment')).toHaveLength(1);
             expect(host.querySelector('[role="status"]')!.textContent).toContain(
                 lookup('story.wiki.comments.removed'),
             );
+            // The pressed control went with the comment; focus did not drop
+            // to <body>.
+            expect(document.activeElement).toBe(host.querySelector('#wiki-comment-body'));
+        });
+
+        it('hands a deleted opener’s thread to its oldest reply, as the server will', async () => {
+            const mine = comment({ isMine: true, authorName: 'You', replyCount: 2 });
+            const first = comment({ authorName: 'Munchlax', rootId: mine.id, parentId: mine.id });
+            const second = comment({ authorName: 'Bidoof', rootId: mine.id, parentId: first.id });
+            const listReplies = vi.fn(async () => page([first, second]));
+            const deleteComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: { ...mine, deleted: true, body: '', authorName: '', isMine: false },
+                }),
+            );
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    deleteComment,
+                    listReplies,
+                    listComments: vi.fn(async () => page([mine])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+
+            button(host, 'story.wiki.comments.delete').click();
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.deleteYes').click();
+            await flush(fixture);
+
+            // The thread was closed, so it was read BEFORE the delete — after
+            // it, the server would have left its new opener off the list.
+            expect(listReplies).toHaveBeenCalledBefore(deleteComment);
+            const list = host.querySelector('.comment-list')!;
+            expect(list.querySelector('.author')!.textContent).toBe('Munchlax');
+            expect(list.textContent).not.toContain('You');
+            const toggle = button(host, 'story.wiki.comments.showReplies', { count: 1 });
+            expect(document.activeElement).toBe(toggle);
+            toggle.click();
+            await flush(fixture);
+            const thread = host.querySelector(`#wc-thread-${mine.id}`)!;
+            expect([...thread.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Bidoof',
+            ]);
+        });
+
+        it('takes a deleted reply off its thread and out of the count', async () => {
+            const root = comment({ authorName: 'Riolu', replyCount: 2 });
+            const mine = comment({
+                isMine: true,
+                authorName: 'You',
+                rootId: root.id,
+                parentId: root.id,
+            });
+            const theirs = comment({ authorName: 'Bidoof', rootId: root.id, parentId: mine.id });
+            const deleteComment = vi.fn(
+                async (): Promise<WikiCommentWrite> => ({
+                    ok: true,
+                    comment: { ...mine, deleted: true, body: '', authorName: '', isMine: false },
+                }),
+            );
+            const fixture = await render(
+                serviceStub({
+                    signedIn: true,
+                    deleteComment,
+                    listComments: vi.fn(async () => page([root])),
+                    listReplies: vi.fn(async () => page([mine, theirs])),
+                }),
+            );
+            const host = fixture.nativeElement as HTMLElement;
+            button(host, 'story.wiki.comments.showReplies', { count: 2 }).click();
+            await flush(fixture);
+
+            button(host, 'story.wiki.comments.delete').click();
+            fixture.detectChanges();
+            button(host, 'story.wiki.comments.deleteYes').click();
+            await flush(fixture);
+
+            const thread = host.querySelector(`#wc-thread-${root.id}`)!;
+            expect([...thread.querySelectorAll('.author')].map(a => a.textContent)).toEqual([
+                'Bidoof',
+            ]);
+            // Bidoof answered the deleted reply; now it answers the thread.
+            expect(thread.querySelector('.in-reply-to')).toBeNull();
+            const toggle = button(host, 'story.wiki.comments.hideReplies', { count: 1 });
+            expect(document.activeElement).toBe(toggle);
         });
 
         it('edits my own comment in place', async () => {
