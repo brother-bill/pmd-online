@@ -10,31 +10,44 @@ import {
 
 /**
  * A stand-in for `Phaser.Cameras.Scene2D.Camera` that does the two things
- * this module cares about, the way phaser 3.90.0 does them
- * (`Camera.preRender`, src/cameras/2d/Camera.js:489):
+ * this module cares about, the way phaser 4.2.1 does them
+ * (`Camera#preRender`, src/cameras/2d/Camera.js:522-640):
  *
- *   - lerps the scroll towards the follow target, then
- *   - `Math.floor`s it to a whole WORLD pixel if `roundPixels` is set, and
- *   - publishes `renderRoundPixels` for the batcher.
+ *   - lerps the scroll towards the follow target — continuously, never
+ *     floored, whatever `roundPixels` says — and
+ *   - bakes that scroll into the view matrix (here just its translation:
+ *     `e = -scrollX * zoom`), which is what the frame renders with.
  *
  * No Phaser import: a real camera needs a game, a renderer and a canvas, and
  * none of them would make this assertion truer.
  */
-function fakeCamera(zoom = 5): FollowingCamera & { follow?: { x: number; y: number } } {
-    const cam: FollowingCamera & {
-        follow?: { x: number; y: number };
-        lerp: number;
-        anchor: number;
-    } = {
+type FakeCamera = FollowingCamera & {
+    follow?: { x: number; y: number };
+    lerp: number;
+    anchor: number;
+    matrix: { e: number; f: number; translate(x: number, y: number): unknown };
+};
+
+function fakeCamera(zoom = 5): FakeCamera {
+    const matrix = {
+        e: 0,
+        f: 0,
+        translate(x: number, y: number) {
+            matrix.e += x * cam.zoomX;
+            matrix.f += y * cam.zoomY;
+            return matrix;
+        },
+    };
+    const cam: FakeCamera = {
         scrollX: 0,
         scrollY: 0,
         zoomX: zoom,
         zoomY: zoom,
         roundPixels: true,
-        renderRoundPixels: true,
         lerp: 0.1,
         anchor: 0,
         follow: undefined,
+        matrix,
         startFollow(target, roundPixels = true, lerpX = 1) {
             cam.follow = target;
             cam.roundPixels = roundPixels;
@@ -42,16 +55,12 @@ function fakeCamera(zoom = 5): FollowingCamera & { follow?: { x: number; y: numb
             return cam;
         },
         preRender() {
-            cam.renderRoundPixels =
-                cam.roundPixels && Number.isInteger(cam.zoomX) && Number.isInteger(cam.zoomY);
             if (cam.follow) {
                 cam.scrollX += (cam.follow.x - cam.anchor - cam.scrollX) * cam.lerp;
                 cam.scrollY += (cam.follow.y - cam.anchor - cam.scrollY) * cam.lerp;
             }
-            if (cam.roundPixels) {
-                cam.scrollX = Math.floor(cam.scrollX);
-                cam.scrollY = Math.floor(cam.scrollY);
-            }
+            matrix.e = -cam.scrollX * cam.zoomX;
+            matrix.f = -cam.scrollY * cam.zoomY;
         },
     };
     return cam;
@@ -70,7 +79,7 @@ describe('snapToScreenPixel', () => {
 });
 
 describe('installScreenPixelGrid', () => {
-    it('leaves the scroll on the screen grid instead of the world grid', () => {
+    it('leaves the scroll on the screen grid', () => {
         const cam = fakeCamera();
         cam.follow = { x: 100, y: 100 };
         installScreenPixelGrid(cam);
@@ -82,11 +91,20 @@ describe('installScreenPixelGrid', () => {
         expect(Number.isInteger(Math.round(cam.scrollX * 5 * 1e6) / 1e6)).toBe(true);
     });
 
-    it('keeps sprite rounding on — that half of roundPixels is wanted', () => {
+    it('moves THIS frame\'s matrix with the snap — Phaser 4 baked the unsnapped scroll into it', () => {
+        const cam = fakeCamera();
+        cam.follow = { x: 137.37, y: 0 };
+        installScreenPixelGrid(cam);
+        cam.preRender();
+        // What the frame renders with is the snapped scroll, on a whole screen px.
+        expect(cam.matrix.e).toBeCloseTo(-cam.scrollX * 5, 9);
+        expect(Math.abs(cam.matrix.e - Math.round(cam.matrix.e))).toBeLessThan(1e-9);
+    });
+
+    it('leaves the scene\'s roundPixels as it set it', () => {
         const cam = fakeCamera();
         installScreenPixelGrid(cam);
         cam.preRender();
-        expect(cam.renderRoundPixels).toBe(true);
         expect(cam.roundPixels).toBe(true);
     });
 
@@ -95,9 +113,8 @@ describe('installScreenPixelGrid', () => {
         cam.follow = { x: 137, y: 137 };
         installScreenPixelGrid(cam);
         cam.preRender();
-        expect(cam.renderRoundPixels).toBe(false);
-        // …and the scroll is left continuous rather than snapped to a grid
-        // that would not put a texel on a whole screen pixel anyway.
+        // The scroll is left continuous rather than snapped to a grid that
+        // would not put a texel on a whole screen pixel anyway.
         expect(cam.scrollX).toBeCloseTo(13.7, 10);
     });
 
@@ -107,7 +124,6 @@ describe('installScreenPixelGrid', () => {
         cam.follow = { x: 137, y: 137 };
         installScreenPixelGrid(cam);
         cam.preRender();
-        expect(cam.renderRoundPixels).toBe(false);
         expect(cam.scrollX).toBeCloseTo(13.7, 10);
     });
 
@@ -130,14 +146,14 @@ describe('installScreenPixelGrid', () => {
         expect(hasScreenPixelGrid(b)).toBe(false);
     });
 
-    it('restores Phaser behaviour when removed', () => {
+    it('restores Phaser behaviour when removed — a continuous scroll', () => {
         const cam = fakeCamera();
-        cam.follow = { x: 137, y: 137 };
+        cam.follow = { x: 137.37, y: 137 };
         installScreenPixelGrid(cam);
         removeScreenPixelGrid(cam);
         expect(hasScreenPixelGrid(cam)).toBe(false);
         cam.preRender();
-        expect(cam.scrollX).toBe(Math.floor(cam.scrollX));
+        expect(cam.scrollX).toBeCloseTo(13.737, 10);
     });
 });
 

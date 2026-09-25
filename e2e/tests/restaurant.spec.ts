@@ -211,8 +211,15 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         // scene ignores the Escape that closed a dialog, so press until it opens).
         const pause = page.locator('app-restaurant-pause');
         await expect(async () => {
-            if (!(await pause.isVisible())) await page.keyboard.press('Escape');
-            await expect(pause).toBeVisible({ timeout: 1500 });
+            if (await pause.isVisible()) return;
+            // JustDown is sampled by the scene frame. A zero-duration press
+            // can release (and clear it) before Phaser samples the key.
+            await page.keyboard.down('Escape');
+            try {
+                await expect(pause).toBeVisible({ timeout: 1500 });
+            } finally {
+                await page.keyboard.up('Escape');
+            }
         }).toPass({ timeout: 15_000 });
         // Paused is a runner flag: no tick passes while the menu is up.
         const paused = (await cafe(page))!.tick;

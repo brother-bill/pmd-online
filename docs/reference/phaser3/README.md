@@ -101,10 +101,9 @@ every budget to the bare slack.
 - **The text grid.** For every world text in a frame, `diff.mjs` also
   compares R22's own numbers against the reference's: device px per texel
   (crisp = 1) and the sub-pixel corner offset (crisp = 0), measured by
-  `__pmdTestApi.worldTextPixelGrid()` just after the shot. That probe hooks
-  v3's `renderWebGL` and `_tempMatrix3`, which v4 deleted (doc 47 §2.1), so
-  it answers only once P4-2 has ported it. Until then the diff says nothing
-  about the grid rather than something wrong.
+  `__pmdTestApi.worldTextPixelGrid()` just after the shot. P4-2 ported that
+  probe to v4 (it reads the text's Transformer render node); the v4 results
+  are in doc 47 §14.
 - A pass is not a verdict. P4-2's gate is "the P4-1 text frames match".
   That means the `square-*` frames within budget, with the grid unchanged
   and the diff PNGs looked at. A fail is not a verdict either: open the
