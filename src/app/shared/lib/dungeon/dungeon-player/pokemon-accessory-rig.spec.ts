@@ -12,13 +12,14 @@ import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offset
 function rigScene() {
     const events = new EventEmitter();
     const images: ReturnType<typeof makeImage>[] = [];
-    const texture = { add: vi.fn() };
+    const context = { fillStyle: '', fillRect: vi.fn() };
+    const texture = { add: vi.fn(), refresh: vi.fn(), getContext: () => context };
     let generated = false;
     const scene = {
         events,
         textures: {
             exists: vi.fn(() => generated),
-            generate: vi.fn(() => { generated = true; return texture; }),
+            createCanvas: vi.fn(() => { generated = true; return texture; }),
         },
         add: {
             image: vi.fn(() => { const image = makeImage(); images.push(image); return image; }),
@@ -126,7 +127,7 @@ describe('PokemonAccessoryRig', () => {
         const first = f.mount([ACCESSORIES[0], ACCESSORIES[2]]);
         const second = f.mount();
         for (let i = 0; i < 20; i++) f.events.emit('postupdate');
-        expect(f.scene.textures.generate).toHaveBeenCalledTimes(1);
+        expect(f.scene.textures.createCanvas).toHaveBeenCalledTimes(1);
         expect(f.scene.add.image).toHaveBeenCalledTimes(3);
         expect(f.scene.add.sprite).not.toHaveBeenCalled();
         expect(f.images.every(image => image.setDepth.mock.calls.length === 1)).toBe(true);

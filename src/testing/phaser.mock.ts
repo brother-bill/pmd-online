@@ -127,29 +127,38 @@ export const PHASER_EVENTS = {
 } as const;
 
 /**
- * The gamepad plugin, as a class with a prototype to patch.
+ * The gamepad plugin, as a class.
  *
  * Defined at module scope, so every `phaserModuleMock()` call in a worker
  * hands out the SAME class — which is the truth being modelled: a worker has
- * one Phaser. `patch-phaser-gamepad.ts` is bundled into a chunk every spec
- * file shares (`isolate: false`), so its `import Phaser from 'phaser'` binds
- * once, to whichever mock was live when the first file to touch that chunk
- * loaded it. A per-file `vi.mock` carrying a gamepad surface therefore only
- * reaches the subject when its file happens to be that first one; any other
- * file in the worker leaves the subject reading a phaser with no
- * `Input.Gamepad` at all. Shipping the surface here removes the race instead
- * of letting each spec file bet on winning it.
+ * one Phaser. (It used to carry the prototype `patchPhaserGamepadPlugin`
+ * patched; Phaser 4 fixed the vendor bug and the patch is gone — its guard,
+ * `phaser-gamepad-upstream.spec.ts`, loads the real prototype instead.)
  */
 class GamepadPlugin {}
 
 /**
- * The `Phaser.Input` surface the gamepad patch and the walkers reach for.
+ * The `Phaser.Input` surface the walkers reach for.
  * Key codes are Phaser's own (`Input.Keyboard.KeyCodes`), verbatim.
  */
 export const PHASER_INPUT = {
     Events: { UPDATE: 'update' },
     Gamepad: { GamepadPlugin },
     Keyboard: { KeyCodes: { SHIFT: 16, ESC: 27, SPACE: 32, OPEN_BRACKET: 219, CLOSED_BRACKET: 221 } },
+} as const;
+
+/**
+ * Phaser 4's tint blend modes (`src/renderer/TintModes.js`), verbatim —
+ * `setTintFill` is gone; a fill is `setTint(c).setTintMode(TintModes.FILL)`.
+ */
+export const PHASER_TINT_MODES = {
+    MULTIPLY: 0,
+    FILL: 1,
+    ADD: 2,
+    SCREEN: 4,
+    OVERLAY: 5,
+    HARD_LIGHT: 6,
+    MULTIPLY_TWO: 7,
 } as const;
 
 /**
@@ -165,6 +174,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
         Scene: TestScene,
         Events: { EventEmitter: TestEventEmitter },
         Input: PHASER_INPUT,
+        TintModes: PHASER_TINT_MODES,
         ...PHASER_EVENTS,
         ...extra,
     };

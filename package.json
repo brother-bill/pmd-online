@@ -70,7 +70,7 @@
         "@singularity/ngx-utils": "workspace:*",
         "@singularity/pmd-contracts": "workspace:*",
         "@smogon/calc": "^0.10.0",
-        "phaser": "^3.90.0",
+        "phaser": "4.2.1",
         "posthog-js": "^1.379.0",
         "rxdb": "^16.21.1",
         "rxjs": "catalog:",

@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
+import { describe, expect, it, vi } from 'vitest';
 import {
     RASTER_GRID_PX,
+    WORLD_TEXT_VERTEX_ROUND_MODE,
+    addCrispText,
     textureScreenScale,
     textureScreenScaleY,
     worldTextRaster,
@@ -156,5 +159,87 @@ describe('worldTextRaster — one texel per DEVICE pixel (R22)', () => {
 
     it('defaults to render scale 1 — the pre-R22 numbers, for a scene without a game', () => {
         expect(worldTextRaster(4, 8)).toEqual(worldTextRaster(4, 8, { x: 1, y: 1 }));
+    });
+});
+
+/**
+ * Phaser 4 rounds all four vertices of a quad on their own; a world label
+ * rounds only its top-left corner and moves the quad with it (Phaser 3's
+ * `setQuad`), so a label drawn off its raster zoom keeps its exact size.
+ */
+describe('addCrispText — the corner-snapping Transformer', () => {
+    /** `TransformerImage`, reduced: a quad from the label's corners, rounded per vertex if asked. */
+    function fakeRenderNodes() {
+        const base = {
+            name: 'TransformerImage',
+            quad: new Float32Array(8),
+            corner: { left: 0, top: 0, width: 0, height: 0 },
+            run(_dc: unknown, go: { vertexRoundMode: string }) {
+                const { left, top, width, height } = base.corner;
+                // TL, BL, BR, TR — Phaser 4's order
+                base.quad.set([left, top, left, top + height, left + width, top + height, left + width, top]);
+                if (go.vertexRoundMode !== 'off') base.quad.set(Array.from(base.quad, Math.round));
+            },
+        };
+        return { base, manager: { getNode: (name: string) => (name === 'TransformerImage' ? base : null) } };
+    }
+
+    function sceneWith(manager: unknown) {
+        const roles: Record<string, { run(...a: unknown[]): void; quad: ArrayLike<number> }> = {};
+        const label = {
+            text: 'Kecleon',
+            vertexRoundMode: 'safeAuto',
+            style: {},
+            setText: vi.fn(),
+            setRenderNodeRole: vi.fn((role: string, node: (typeof roles)[string]) => {
+                roles[role] = node;
+                return label;
+            }),
+            willRoundVertices(camera: { roundPixels: boolean }) {
+                return label.vertexRoundMode === 'fullAuto' && camera.roundPixels;
+            },
+        };
+        const scene = { add: { text: () => label }, sys: { renderer: { renderNodes: manager } } };
+        return { scene: scene as unknown as Phaser.Scene, label, roles };
+    }
+
+    it('snaps the corner to a whole pixel and keeps a fractional width', () => {
+        const { base, manager } = fakeRenderNodes();
+        const { scene, label, roles } = sceneWith(manager);
+        addCrispText(scene, 0, 0, 'Kecleon', {});
+        expect(label.vertexRoundMode).toBe(WORLD_TEXT_VERTEX_ROUND_MODE);
+
+        // 0.5 device px per texel over 63 texels: 31.5 px wide, at x 100.3
+        base.corner = { left: 100.3, top: 40.6, width: 31.5, height: 8 };
+        const node = roles['Transformer'];
+        node.run({ camera: { roundPixels: true } }, label);
+        const q = Array.from(node.quad);
+        expect(q[0]).toBe(100);
+        expect(q[1]).toBe(41);
+        expect(q[6] - q[0]).toBeCloseTo(31.5, 5);
+        expect(q[3] - q[1]).toBeCloseTo(8, 5);
+        // the base node ran unrounded, and the label's own mode is back
+        expect(label.vertexRoundMode).toBe(WORLD_TEXT_VERTEX_ROUND_MODE);
+    });
+
+    it('leaves the quad alone when the camera does not round', () => {
+        const { base, manager } = fakeRenderNodes();
+        const { scene, label, roles } = sceneWith(manager);
+        addCrispText(scene, 0, 0, 'Kecleon', {});
+        base.corner = { left: 100.3, top: 40.6, width: 31.5, height: 8 };
+        roles['Transformer'].run({ camera: { roundPixels: false } }, label);
+        expect(roles['Transformer'].quad[0]).toBeCloseTo(100.3, 5);
+    });
+
+    it('is one node per game, and nothing without a renderer', () => {
+        const { manager } = fakeRenderNodes();
+        const a = sceneWith(manager);
+        const b = sceneWith(manager);
+        addCrispText(a.scene, 0, 0, 'A', {});
+        addCrispText(b.scene, 0, 0, 'B', {});
+        expect(a.roles['Transformer']).toBe(b.roles['Transformer']);
+        const bare = sceneWith(undefined);
+        addCrispText(bare.scene, 0, 0, 'C', {});
+        expect(bare.label.setRenderNodeRole).not.toHaveBeenCalled();
     });
 });

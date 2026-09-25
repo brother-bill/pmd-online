@@ -3,8 +3,8 @@
  * `__pmdTestApi.renderJitter()`.
  *
  * The in-app probe measures a REAL walk in a browser; this replays the same
- * two pieces of Phaser arithmetic (`Camera.preRender` and
- * `TransformMatrix.setQuad`, both transcribed in camera-jitter-model.ts)
+ * two pieces of Phaser arithmetic (`Camera#preRender` and the quad's
+ * rounding, both transcribed in camera-jitter-model.ts)
  * against the shipped tuning numbers, so a before/after can be produced
  * without standing up a dev server. They count the same thing — per-frame
  * screen-space deltas — so their numbers are comparable.
@@ -44,11 +44,13 @@ interface Candidate {
     grid: ScrollGrid;
     lerp: number;
     note: string;
+    roundSprites?: boolean;
 }
 
 /**
  * The four cameras the third jitter ticket asked to be tried, in the order
- * it asked for them. `screen-pixel` is what ships.
+ * it asked for them, then Phaser 4's own `roundPixels` (doc 47 P4-3).
+ * `screen-pixel` is what ships.
  */
 const CANDIDATES: Candidate[] = [
     {
@@ -75,6 +77,13 @@ const CANDIDATES: Candidate[] = [
         lerp: BALANCE.dungeonCameraLerp,
         note: 'SHIPPED (camera-pixel-grid.ts) — scroll on 1/zoom, sprites still snapped',
     },
+    {
+        label: 'Phaser 4 roundPixels, no grid, lerp 0.1',
+        grid: 'none',
+        roundSprites: true,
+        lerp: BALANCE.dungeonCameraLerp,
+        note: 'v4 without camera-pixel-grid — continuous scroll, sprites on the pixel grid',
+    },
 ];
 
 const rows = CANDIDATES.map(candidate => {
@@ -83,6 +92,7 @@ const rows = CANDIDATES.map(candidate => {
         speedPxPerSec: BALANCE.dungeonWalkSpeedPxPerSec,
         lerp: candidate.lerp,
         grid: candidate.grid,
+        roundSprites: candidate.roundSprites,
         frames,
         frameJitter,
     });
