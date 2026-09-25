@@ -3523,6 +3523,7 @@
                 "intro": "Qué cambió en cada versión del juego, de la más reciente a la más antigua.",
                 "loading": "Cargando notas del parche…",
                 "empty": "Todavía no se ha publicado ninguna nota del parche.",
+                "noDetails": "No hay detalles disponibles para esta versión.",
                 "unreachable": "No se han podido cargar las notas del parche.",
                 "retry": "Reintentar",
                 "loadMore": "Cargar notas del parche anteriores",

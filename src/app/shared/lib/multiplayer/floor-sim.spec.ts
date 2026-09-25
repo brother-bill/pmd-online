@@ -15,6 +15,7 @@ import {
     seedEnemies,
     startSparringMatch,
     stepSpendsAction,
+    stairsTransitionWatermark,
     teamOf,
     trapReportWatermark,
     upsertPeer,
@@ -989,6 +990,10 @@ describe('a defeated player leaves the board and leaves the round', () => {
  * off the combat grid.
  */
 describe('a player waiting on the stairs leaves the round', () => {
+    it('uses the canonical 30-second party wait', () => {
+        expect(BALANCE.stairsVoteMs).toBe(30_000);
+    });
+
     /** PEER steps onto the stairs at (7,5) and parks there. */
     function parkAtStairs(
         host: FloorHost,
@@ -1121,10 +1126,129 @@ describe('a player waiting on the stairs leaves the round', () => {
 
     it('a waiter who leaves the floor leaves the stairs list with it', () => {
         const host = new FloorHost(2);
-        let state = parkAtStairs(host, seedCombat(seedState()));
+        let state = seedCombat(seedState());
+        state = host.validate(state, PEER, {
+            kind: 'stairsWait', waiting: true, transitionId: 7,
+        }).reduce(applyEvent, state);
         state = applyEvent(state, host.peerLeft(PEER));
         expect(state.atStairs).toEqual([]);
+        expect(stairsTransitionWatermark(state, PEER)).toBe(0);
         expect(state.peers[PEER]).toBeUndefined();
+
+        // A rejoin is a fresh floor membership. Its first transition starts
+        // at 1 and must not be muted by the departed incarnation's watermark.
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        const rejoin = host.validate(state, PEER, {
+            kind: 'stairsWait', waiting: true, transitionId: 1,
+        });
+        expect(rejoin.map(event => event.body.kind)).toContain('peerAtStairs');
+    });
+
+    it.each([
+        { waiter: HOST, fighter: PEER, stairs: { x: 5, y: 6 } },
+        { waiter: PEER, fighter: HOST, stairs: { x: 7, y: 5 } },
+    ])('keeps host and guest sims moving when $waiter is parked', ({ waiter, fighter, stairs }) => {
+        const authority = new FloorHost(2);
+        let hostState = seedCombat(seedState());
+        let guestState = seedCombat(seedState());
+        const deliver = (events: FloorEvent[]) => {
+            hostState = events.reduce(applyEvent, hostState);
+            guestState = events.reduce(applyEvent, guestState);
+            expect(floorStateHash(guestState)).toBe(floorStateHash(hostState));
+        };
+
+        deliver(authority.validate(hostState, waiter, { kind: 'move', to: stairs, spd: 2 }));
+        deliver(authority.validate(hostState, waiter, {
+            kind: 'stairsWait', waiting: true, transitionId: 1,
+        }));
+        expect(roundLaggards(hostState)).toEqual([fighter]);
+
+        for (let turn = 0; turn < 3; turn++) {
+            const events = authority.validate(hostState, fighter, {
+                kind: 'attack', direction: 'down', moveName: 'Tackle',
+            });
+            expect(events.map(event => event.body.kind)).toEqual([
+                'peerActed', 'roundAdvanced',
+            ]);
+            deliver(events);
+        }
+        expect(hostState.round).toBe(3);
+        expect(engagedPeers(hostState).has(waiter)).toBe(false);
+    });
+
+    it('closes empty combat despite a guest partial allowance', () => {
+        const authority = new FloorHost(2);
+        let hostState = seedCombat(seedState());
+        let guestState = seedCombat(seedState());
+        const deliver = (events: FloorEvent[]) => {
+            hostState = events.reduce(applyEvent, hostState);
+            guestState = events.reduce(applyEvent, guestState);
+        };
+
+        // Guest has spent only half its doubled-speed allowance. Even after
+        // the enemy goes, `spent > 0` alone would otherwise keep it engaged.
+        deliver(authority.validate(hostState, PEER, {
+            kind: 'move', to: { x: 6, y: 4 }, spd: 2,
+        }));
+        deliver(authority.validate(hostState, HOST, {
+            kind: 'stairsWait', waiting: true, transitionId: 1,
+        }));
+        expect(hostState.round).toBe(0);
+        expect(engagedPeers(hostState)).toEqual(new Set([PEER]));
+
+        // A defeat report can overtake the action callback that produced it.
+        // Removing the final enemy is itself the combat boundary; waiting for
+        // free-roam movement here left the guest's optimistic turn closed.
+        const cleared = authority.validate(hostState, PEER, {
+            kind: 'defeatEnemy', enemyId: 'enemy-9',
+        });
+        expect(cleared.map(event => event.body.kind)).toEqual([
+            'enemyDefeated', 'roundAdvanced',
+        ]);
+        deliver(cleared);
+        expect(engagedPeers(hostState).size).toBe(0);
+        expect(roundLaggards(hostState)).toEqual([]);
+        expect(hostState.round).toBe(1);
+        expect(floorStateHash(guestState)).toBe(floorStateHash(hostState));
+    });
+
+    it('ignores delayed and duplicate stairs transitions after a cancellation', () => {
+        const authority = new FloorHost(2);
+        let state = seedCombat(seedState());
+
+        // Network delay reverses the two messages: cancel #2 reaches the
+        // host before enter #1. It still has to record #2 even though the
+        // current boolean is already false, or #1 can resurrect the wait.
+        const cancel = authority.validate(state, PEER, {
+            kind: 'stairsWait', waiting: false, transitionId: 2,
+        });
+        expect(cancel.map(event => event.body.kind)).toEqual(['peerAtStairs']);
+        state = cancel.reduce(applyEvent, state);
+        expect(stairsTransitionWatermark(state, PEER)).toBe(2);
+        expect(state.atStairs).toEqual([]);
+
+        expect(authority.validate(state, PEER, {
+            kind: 'stairsWait', waiting: true, transitionId: 1,
+        })).toEqual([]);
+        expect(authority.validate(state, PEER, {
+            kind: 'stairsWait', waiting: false, transitionId: 2,
+        })).toEqual([]);
+        expect(state.atStairs).toEqual([]);
+
+        const reenter = authority.validate(state, PEER, {
+            kind: 'stairsWait', waiting: true, transitionId: 3,
+        });
+        state = reenter.reduce(applyEvent, state);
+        expect(state.atStairs).toEqual([PEER]);
+        expect(stairsTransitionWatermark(state, PEER)).toBe(3);
+    });
+
+    it('refuses a delayed stairs transition from the previous floor', () => {
+        const authority = new FloorHost(2);
+        const state = seedCombat(seedState());
+        expect(authority.validate(state, PEER, {
+            kind: 'stairsWait', waiting: true, floor: 1, transitionId: 9,
+        })).toEqual([]);
     });
 
     it('replays to identical hashes on independent sims', () => {
