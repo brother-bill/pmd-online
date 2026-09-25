@@ -3421,8 +3421,6 @@
                 "delete": "削除",
                 "deleteConfirm": "このコメントを削除しますか？返信はそのまま残ります。",
                 "deleteYes": "はい、削除します",
-                "deletedBody": "[削除済み]",
-                "deletedArticle": "削除されたコメント",
                 "compose": {
                     "label": "コメントを書く",
                     "placeholder": "コツ、訂正、質問など。",
