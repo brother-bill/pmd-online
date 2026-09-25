@@ -221,12 +221,22 @@ export type FloorIntent =
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
-     * and carries NO item or money: what was taken is the thief's own
-     * owner-authoritative business (doc 19 §1: a peer never names an item
-     * into anyone else's bag). All the floor needs to agree on is that the
-     * brothers are hostile now, and the host orders that for everyone.
+     * and carries NO item or money: the host derives the value from the
+     * shared shop claims, while the thief's bag remains owner-authoritative.
+     * `cause` distinguishes the one debt-free trigger, striking the keeper.
      */
-    | { kind: 'kecleonTheft' }
+    | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
+    /**
+     * The owner has resolved some or all of their host-visible Kecleon debt.
+     * Payment settles every held ware. A return names the original shelf
+     * tiles that were physically restored; sticky/consumed wares stay owed.
+     */
+    | {
+          kind: 'kecleonCheckout';
+          action: 'paid' | 'returned';
+          items?: GridPos[];
+          transactionId?: number;
+      }
     /**
      * I am standing on the stairs waiting for the party (or I am back in the
      * fight). Costs no action — it is a consequence of the step that already
@@ -333,7 +343,15 @@ export type FloorEventBody =
      * `FloorItemInstance`): a claim that arrives after the tile has been
      * re-stocked by a drop must not retire the new stack.
      */
-    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string; instanceId: string }
+    | {
+          kind: 'itemClaimed';
+          peerId: string;
+          at: GridPos;
+          itemKey: string;
+          instanceId: string;
+          count?: number;
+          shopPrice?: number;
+      }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     /**
      * A `reviveTeammate` intent was refused: nobody is down under that id
@@ -474,7 +492,21 @@ export type FloorEventBody =
     | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
-    | { kind: 'shopTurnedHostile'; byPeerId: string }
+    | { kind: 'shopTurnedHostile'; byPeerId: string; value?: number }
+    /** Host-validated payment/return of the exact shop instances still owed. */
+    | {
+          kind: 'shopDebtSettled';
+          peerId: string;
+          action: 'paid' | 'returned';
+          transactionId?: number;
+          items: {
+              at: GridPos;
+              instanceId: string;
+              itemKey: string;
+              count: number;
+              price: number;
+          }[];
+      }
     /**
      * A trap resolved, ordered for the whole floor (doc 30 §1.2 + doc 10 §2).
      *

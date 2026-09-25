@@ -43,13 +43,11 @@ const PROTOCOL_KINDS = [
     // any other. Pinned here deliberately — the guard is against ACCIDENTAL
     // growth, and each of these was added by the sparring ticket on purpose.
     'faint', 'forfeit', 'matchEnded', 'matchRestarted', 'peerFainted', 'peerForfeited',
-    // In-dungeon Kecleon shop (G3, doc 30 §1.3): one intent and one event,
-    // and deliberately no more. Stock, prices and placement all derive from
-    // the floor seed (authority bucket 1), purchases and sales move only the
-    // buyer's OWN run money and bag, and the theft intent carries no item and
-    // no amount — the single fact the floor has to agree on is that the
-    // brothers are hostile now, which the host orders for everyone.
-    'kecleonTheft', 'shopTurnedHostile',
+    // In-dungeon Kecleon shop (G3, doc 30 §1.3): theft plus checkout each
+    // have an ordered verdict. Stock still derives from the floor seed, but
+    // its claims now carry host-visible debt so a guest's return/payment and
+    // the resulting hostility cannot exist on only one client.
+    'kecleonTheft', 'kecleonCheckout', 'shopTurnedHostile', 'shopDebtSettled',
     // Floor turn limit + wind (G6, doc 30 §1.3): one event, no intent. The
     // counter is the shared floor clock and is already identical on every
     // client, so nothing about the COUNT travels — only the host's verdict

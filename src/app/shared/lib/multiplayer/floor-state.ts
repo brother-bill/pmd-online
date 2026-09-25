@@ -42,9 +42,9 @@ export interface EnemyReinforcement {
  * retire the new stack instead of the old one, and the ledger would have no
  * way to tell two identical Oran Berries apart.
  *
- * Ids are minted by the HOST and never by a client, so every peer agrees on
- * them without a round trip: `FloorHost` derives them from the event seq,
- * which is already the one ordered, host-owned counter on the floor.
+ * Runtime ids are minted by the HOST from its ordered event seq. Deterministic
+ * Kecleon stock uses `shop:x,y`, seeded identically before anybody can claim
+ * it, so its ownership is authoritative without an extra round trip.
  */
 export interface FloorItemInstance {
     id: string;
@@ -53,6 +53,16 @@ export interface FloorItemInstance {
     count: number;
     /** Peer who snatched it, or undefined while it is still free. */
     by?: string;
+    /** Kecleon's price while this instance is still unpaid. */
+    shopPrice?: number;
+}
+
+export interface ShopDebtEntry {
+    at: GridPos;
+    instanceId: string;
+    itemKey: string;
+    count: number;
+    price: number;
 }
 
 /**
@@ -113,14 +123,16 @@ export interface FloorSimState {
      * take an item peers kept, and a peer could take one the host was then
      * told had been snatched.
      *
-     * Only tiles the floor has had to agree on appear here: the seeded
-     * spawn is identical on every client, so an untouched item needs no
-     * entry. An entry is minted the first time one is claimed or dropped.
-     * That also makes the ledger the exact answer a late joiner needs —
-     * which items are gone, and which have been added — on top of the floor
-     * it generates for itself from the shared run seed.
+     * Ordinary seeded loot appears only after a claim; deterministic shop
+     * stock appears from floor start because its price is the authority for
+     * debt. Runtime drops appear immediately. Together those entries are the
+     * exact answer a late joiner needs on top of its seeded floor.
      */
     items: Record<string, FloorItemInstance>;
+    /** Once true, every outstanding ware is theft and the shelf is free loot. */
+    shopHostile?: boolean;
+    /** Highest host-ordered checkout per peer; rejects delayed settlement. */
+    shopTransactions?: Record<string, number>;
     /**
      * THE trap ledger (doc 30 §1.2), tile key "x,y" → what the floor agreed
      * about that trap. Missing on an older snapshot reads as "nobody has
@@ -690,6 +702,44 @@ export function floorItemLedger(
     });
 }
 
+/** Deterministic shop stock becomes host-visible before anybody can claim it. */
+export function seedShopItems(
+    state: FloorSimState,
+    entries: { at: GridPos; itemKey: string; count: number; price: number }[],
+): FloorSimState {
+    if (entries.length === 0) return state;
+    const items = { ...state.items };
+    for (const entry of entries) {
+        const key = tileKey(entry.at);
+        if (items[key]) continue;
+        items[key] = {
+            id: `shop:${key}`,
+            itemKey: entry.itemKey,
+            count: entry.count,
+            shopPrice: entry.price,
+        };
+    }
+    return { ...state, items };
+}
+
+/** The exact host-authoritative wares one peer still owes Kecleon for. */
+export function shopDebtFor(state: FloorSimState, peerId: string): ShopDebtEntry[] {
+    if (state.shopHostile) return [];
+    return floorItemLedger(state)
+        .filter(({ item }) => item.by === peerId && item.shopPrice !== undefined)
+        .map(({ at, item }) => ({
+            at,
+            instanceId: item.id,
+            itemKey: item.itemKey,
+            count: item.count,
+            price: item.shopPrice!,
+        }));
+}
+
+export function shopTransactionWatermark(state: FloorSimState, peerId: string): number {
+    return state.shopTransactions?.[peerId] ?? 0;
+}
+
 /** What the floor agreed about the trap on this tile, if anything. */
 export function floorTrapAt(
     state: FloorSimState,
@@ -813,11 +863,57 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     [key]: {
                         id: body.instanceId,
                         itemKey: prev?.itemKey ?? body.itemKey,
-                        count: prev?.count ?? 1,
+                        count: prev?.count ?? body.count ?? 1,
                         by: body.peerId,
+                        shopPrice: prev?.shopPrice ?? body.shopPrice,
                     },
                 },
             };
+        }
+
+        case 'shopDebtSettled': {
+            const seen = shopTransactionWatermark(next, body.peerId);
+            if (
+                (body.transactionId !== undefined && body.transactionId <= seen) ||
+                (body.transactionId === undefined && seen > 0)
+            ) {
+                return next;
+            }
+            const items = { ...next.items };
+            for (const settled of body.items) {
+                const key = tileKey(settled.at);
+                const item = items[key];
+                if (
+                    !item ||
+                    item.id !== settled.instanceId ||
+                    item.by !== body.peerId ||
+                    item.shopPrice === undefined
+                ) {
+                    continue;
+                }
+                if (body.action === 'returned') {
+                    items[key] = { ...item, by: undefined };
+                } else {
+                    const { shopPrice: _shopPrice, ...owned } = item;
+                    items[key] = owned;
+                }
+            }
+            const shopTransactions = body.transactionId === undefined
+                ? next.shopTransactions
+                : {
+                    ...(next.shopTransactions ?? {}),
+                    [body.peerId]: body.transactionId,
+                };
+            return { ...next, items, shopTransactions };
+        }
+
+        case 'shopTurnedHostile': {
+            const items: Record<string, FloorItemInstance> = {};
+            for (const [key, item] of Object.entries(next.items)) {
+                const { shopPrice: _shopPrice, ...loot } = item;
+                items[key] = loot;
+            }
+            return { ...next, items, shopHostile: true };
         }
 
         case 'itemDropped': {
@@ -909,6 +1005,8 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             delete trapReports[body.peerId];
             const stairsTransitions = { ...(next.stairsTransitions ?? {}) };
             delete stairsTransitions[body.peerId];
+            const shopTransactions = { ...(next.shopTransactions ?? {}) };
+            delete shopTransactions[body.peerId];
             return {
                 ...next,
                 peers,
@@ -916,6 +1014,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 downed: withoutDowned(next, body.peerId),
                 atStairs: withoutStairsWaiter(next, body.peerId),
                 stairsTransitions,
+                shopTransactions,
             };
         }
 
@@ -1164,9 +1263,11 @@ export function floorStateHash(state: FloorSimState): number {
         for (let i = 0; i < key.length; i++) mix(key.charCodeAt(i));
         for (let i = 0; i < item.id.length; i++) mix(item.id.charCodeAt(i));
         mix(item.count);
+        mix(item.shopPrice ?? 0);
         const by = item.by ?? '';
         for (let i = 0; i < by.length; i++) mix(by.charCodeAt(i));
     }
+    mix(state.shopHostile === true ? 1 : 0);
     // The trap ledger, mixed only when SOMETHING has touched a trap — the
     // same conditional trick `downed` and the sparring block use, so a floor
     // whose traps nobody has met hashes exactly the bytes it always did and
@@ -1193,6 +1294,10 @@ export function floorStateHash(state: FloorSimState): number {
             for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
             mix(state.trapReports![peerId]);
         }
+    }
+    for (const peerId of Object.keys(state.shopTransactions ?? {}).sort()) {
+        for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
+        mix(state.shopTransactions![peerId]);
     }
     for (const id of [...state.defeatedEnemies].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));

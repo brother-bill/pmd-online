@@ -1776,6 +1776,18 @@ export class DungeonScene extends BaseScene {
             this.run.sparring() ?? undefined,
             { joiningInProgress },
         );
+        this.floorSync.seedFloorShop(
+            this.dungeonState.getShopTiles().flatMap(at => {
+                const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+                if (!item || item.pickedUp || item.shopPrice === undefined) return [];
+                return [{
+                    at,
+                    itemKey: item.itemKey,
+                    count: item.count,
+                    price: item.shopPrice,
+                }];
+            }),
+        );
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -2801,8 +2813,43 @@ export class DungeonScene extends BaseScene {
             this.startMultiplayerFloor();
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
-            this.floorSync.onShopTurnedHostile = () => {
+            this.floorSync.onShopTurnedHostile = byPeerId => {
+                if (byPeerId !== this.session.selfId) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.shop.thief');
+                }
+                // One robbery turns every outstanding hold into theft. Each
+                // owner banks only their own value; direct store mutation
+                // avoids echoing a second theft intent back to the host.
+                if (this.dungeonTurnStore.unpaidItems().length > 0) {
+                    this.dungeonTurnStore.commitShopTheft();
+                }
                 void this.turnShopHostile();
+            };
+            this.turnEngine.onShopDebtSettled = (action, items) => {
+                this.floorSync.reportKecleonCheckout(
+                    action,
+                    items.map(item => ({ ...item.from })),
+                );
+            };
+            this.floorSync.onShopDebtSettled = (peerId, action, items) => {
+                if (action !== 'returned' || peerId === this.session.selfId) return;
+                for (const item of items) {
+                    this.dungeonState.setShopItemAt(
+                        item.at.x,
+                        item.at.y,
+                        item.itemKey,
+                        item.count,
+                        item.price,
+                    );
+                    EventBus.emit(AppEvents.ITEM_DROPPED, {
+                        x: item.at.x,
+                        y: item.at.y,
+                        itemKey: item.itemKey,
+                        count: item.count,
+                        replicated: true,
+                        shopReturn: true,
+                    });
+                }
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
@@ -3733,7 +3780,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ITEM_DROPPED, data => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
-            if (this.session.isActive() && !data.replicated) {
+            if (this.session.isActive() && !data.replicated && !data.shopReturn) {
                 this.floorSync.reportItemDropped(
                     { x: data.x, y: data.y },
                     data.itemKey,
@@ -4260,17 +4307,20 @@ export class DungeonScene extends BaseScene {
         // brothers hostile immediately — the thief should never get a quiet
         // floor while an intent round-trips — and in a party the intent goes
         // out so the HOST spawns one authoritative posse for everyone.
-        this.onBus(AppEvents.KECLEON_THEFT, () => {
+        this.onBus(AppEvents.KECLEON_THEFT, data => {
             // A theft committed as the run ENDS (Escape Orb, the run-end
             // catch-all) is bookkeeping, not a fight: the rank penalty still
             // lands, but there is nobody left on the floor to hunt and the
             // hub's own BGM is two frames away.
             if (this.dungeonTurnStore.endReason() !== null) {
+                if (this.session.isActive()) {
+                    this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
+                }
                 this.dungeonTurnStore.setShopHostile(true);
                 return;
             }
             if (this.session.isActive()) {
-                this.floorSync.reportKecleonTheft();
+                this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
                 // The host's own theft is ordered back to it through
                 // shopTurnedHostile, so only a puppet acts locally here.
                 if (this.floorSync.isHosting()) return;
@@ -5955,6 +6005,7 @@ export class DungeonScene extends BaseScene {
      * settles both halves of it — what the party took, and what it dropped.
      */
     private adoptSharedFloor(state: FloorSimState): void {
+        if (state.shopHostile) void this.turnShopHostile();
         for (const enemyId of state.defeatedEnemies) {
             const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
             if (!enemy) continue;
@@ -6309,7 +6360,10 @@ export class DungeonScene extends BaseScene {
      * divergence the ordered event stream can never repair by itself.
      */
     private reconcileFloorItems(
-        ledger: { at: GridPosition; item: { itemKey: string; count: number; by?: string } }[],
+        ledger: {
+            at: GridPosition;
+            item: { itemKey: string; count: number; by?: string; shopPrice?: number };
+        }[],
     ): void {
         if (ledger.length === 0) return;
         for (const { at, item } of ledger) {
@@ -6319,8 +6373,25 @@ export class DungeonScene extends BaseScene {
             }
             // Still free: a drop we may never have heard about. Re-lay it.
             const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
-            if (existing && !existing.pickedUp && existing.itemKey === item.itemKey) continue;
-            this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+            if (
+                existing &&
+                !existing.pickedUp &&
+                existing.itemKey === item.itemKey &&
+                existing.shopPrice === item.shopPrice
+            ) {
+                continue;
+            }
+            if (item.shopPrice !== undefined) {
+                this.dungeonState.setShopItemAt(
+                    at.x,
+                    at.y,
+                    item.itemKey,
+                    item.count,
+                    item.shopPrice,
+                );
+            } else {
+                this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+            }
         }
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());

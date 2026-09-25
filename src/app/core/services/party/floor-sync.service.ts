@@ -22,6 +22,8 @@ import {
     roundLaggards,
     roundShouldAdvance,
     seedEnemies,
+    seedShopItems,
+    shopTransactionWatermark,
     startSparringMatch,
     stepSpendsAction,
     tileKey,
@@ -33,6 +35,7 @@ import {
 import type {
     FloorItemInstance,
     FloorSimState,
+    ShopDebtEntry,
     FloorTrapState,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
@@ -382,6 +385,10 @@ export class FloorSyncService {
             this.stairsTransitionSeq,
             stairsTransitionWatermark(snapshot, this.session.selfId),
         );
+        this.shopTransactionSeq = Math.max(
+            this.shopTransactionSeq,
+            shopTransactionWatermark(snapshot, this.session.selfId),
+        );
         this.pendingSpends = [];
         this.lastActions.clear();
         this.armRoundTimer();
@@ -439,6 +446,8 @@ export class FloorSyncService {
     } | null = null;
     /** Per-floor sender counter for ordered stairs on/off transitions. */
     private stairsTransitionSeq = 0;
+    /** Per-floor checkout order; a delayed return cannot settle a later hold. */
+    private shopTransactionSeq = 0;
     /**
      * Our own trap reports, by `reportId`, awaiting the host's ordered
      * `trapResolved` (doc 30 §1.2, reliability per doc 39 §1.2's taxonomy).
@@ -595,6 +604,12 @@ export class FloorSyncService {
      * the host is the one that pours the wave in.
      */
     onShopTurnedHostile?: (byPeerId: string) => void;
+    /** Payment/return ordered by the host; returns must reappear everywhere. */
+    onShopDebtSettled?: (
+        peerId: string,
+        action: 'paid' | 'returned',
+        items: ShopDebtEntry[],
+    ) => void;
     /**
      * The host's floor clock ran out (doc 30 §1.3): the wind takes the whole
      * party, so every non-host settles the same collapse off this event
@@ -913,6 +928,10 @@ export class FloorSyncService {
                     this.stairsTransitionSeq,
                     stairsTransitionWatermark(snapshot, this.session.selfId),
                 );
+                this.shopTransactionSeq = Math.max(
+                    this.shopTransactionSeq,
+                    shopTransactionWatermark(snapshot, this.session.selfId),
+                );
                 // The snapshot carries the item ledger, so this is both the
                 // late joiner's first sight of which items are already gone
                 // and the heal for a client whose `claimItem` was lost —
@@ -976,6 +995,13 @@ export class FloorSyncService {
         this.refreshRoundSignals();
     }
 
+    /** Seed deterministic Kecleon stock into the same ledger claims use. */
+    seedFloorShop(entries: { at: GridPos; itemKey: string; count: number; price: number }[]): void {
+        if (!this.state) return;
+        this.state = seedShopItems(this.state, entries);
+        this.refreshRoundSignals();
+    }
+
     stopFloor(): void {
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
@@ -1009,9 +1035,12 @@ export class FloorSyncService {
         this.trapReportSeq = 0;
         this.onTrapResolved = undefined;
         this.onFloorTrapsSynced = undefined;
+        this.onShopTurnedHostile = undefined;
+        this.onShopDebtSettled = undefined;
         this.faintReport = null;
         this.stairsReport = null;
         this.stairsTransitionSeq = 0;
+        this.shopTransactionSeq = 0;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
@@ -1477,13 +1506,19 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey, count });
     }
 
-    /**
-     * We walked off with Kecleon's wares (doc 30 §1.3). Carries nothing but
-     * the fact — what was taken stays in our own client-authoritative bag —
-     * and the host's ordered `shopTurnedHostile` is what the floor agrees on.
-     */
-    reportKecleonTheft(): void {
-        this.submitIntent({ kind: 'kecleonTheft' });
+    /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
+    reportKecleonTheft(cause: 'unpaid' | 'assault' = 'unpaid'): void {
+        this.submitIntent({ kind: 'kecleonTheft', cause });
+    }
+
+    /** Report a local payment or the exact wares successfully put back. */
+    reportKecleonCheckout(action: 'paid' | 'returned', items: GridPos[] = []): void {
+        this.submitIntent({
+            kind: 'kecleonCheckout',
+            action,
+            items,
+            transactionId: ++this.shopTransactionSeq,
+        });
     }
 
     // ─── host duties ───
@@ -1817,6 +1852,21 @@ export class FloorSyncService {
 
         if (event.body.kind === 'shopTurnedHostile') {
             this.onShopTurnedHostile?.(event.body.byPeerId);
+        }
+
+        if (
+            event.body.kind === 'shopDebtSettled' &&
+            (
+                event.body.transactionId === undefined ||
+                shopTransactionWatermark(this.state, event.body.peerId) >
+                    shopTransactionWatermark(before, event.body.peerId)
+            )
+        ) {
+            this.onShopDebtSettled?.(
+                event.body.peerId,
+                event.body.action,
+                event.body.items.map(item => ({ ...item, at: { ...item.at } })),
+            );
         }
 
         // A trap resolved somewhere on the floor (doc 30 §1.2).
@@ -2164,7 +2214,8 @@ export class FloorSyncService {
             if (strikes >= needed) {
                 this.sweepStrikes.delete(peerId);
                 mplog('turn', `presence sweep: ${sid(peerId)} ${verdict} — leaving floor`);
-                events.push(this.host.peerLeft(peerId));
+                const scratch = events.reduce(applyEvent, this.state);
+                events.push(...this.host.peerDeparture(scratch, peerId));
             }
         }
         if (events.length === 0) return;
