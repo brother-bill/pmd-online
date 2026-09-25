@@ -4408,6 +4408,7 @@
                 "intro": "What changed in each release of the game, newest first.",
                 "loading": "Loading patch notes…",
                 "empty": "No patch notes have been published yet.",
+                "noDetails": "No details are available for this release.",
                 "unreachable": "Patch notes could not be loaded just now.",
                 "retry": "Try again",
                 "loadMore": "Load older patch notes",
