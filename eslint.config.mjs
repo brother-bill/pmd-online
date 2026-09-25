@@ -1,5 +1,6 @@
 import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
+import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 
 const config = createAngularConfig({
     prefix: 'app',
@@ -24,6 +25,13 @@ config.push({
         // Exclude dungeon-mystery library fork from linting
         'src/app/shared/lib/dungeon-mystery/**',
     ],
+});
+
+// Phaser is imported, never read off the UMD global (doc 47, P4-0).
+config.push({
+    files: ['**/*.ts'],
+    plugins: { pmd: { rules: { 'no-global-phaser': noGlobalPhaser } } },
+    rules: { 'pmd/no-global-phaser': 'error' },
 });
 
 // Override specific rules for pmd-online
