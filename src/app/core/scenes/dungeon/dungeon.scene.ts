@@ -124,7 +124,7 @@ import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-sta
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import { assignArenaSlots, assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
-import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
+import type { EscortLiveState, FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { recallParty } from '../../services/party/remembered-party';
 import {
@@ -431,8 +431,13 @@ export class DungeonScene extends BaseScene {
     private lastMoveCommitAt = 0;
     /** Host: last enemy HP broadcast per id — onRoundCompleted diffs against it. */
     private lastEnemyHpSync = new Map<string, number>();
+    /** Escort completions reached during floor construction, reported after the floor ledger starts. */
+    private pendingEscortCompletions: string[] = [];
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
+    /** Puppet: shared escort position drift before the resync snap. */
+    private escortDriftStrikes = new Map<string, number>();
+    private escortsLoading = new WeakMap<EntityGrid, Map<string, Promise<void>>>();
     /**
      * Enemies whose EXP this client has already banked — our own kills
      * (paid by the engine's local award) and teammates' kills we took a cut
@@ -1326,6 +1331,7 @@ export class DungeonScene extends BaseScene {
         // last reported tile arrives a sample late.
         this.publishDownedTeammates();
         this.reconcileReplicatedEnemies();
+        void this.reconcileReplicatedEscorts();
         this.reconcileSelfPosition();
     }
 
@@ -1375,6 +1381,103 @@ export class DungeonScene extends BaseScene {
                 enemy.warpTo({ ...live.pos }, live.dir as Direction8);
             }
             if (live.hp >= 0) enemy.stats.hp = Math.min(enemy.stats.maxHp, live.hp);
+        }
+    }
+
+    /** Keep shared mission escorts on the host's live position and HP. */
+    private async reconcileReplicatedEscorts(
+        adopted?: Readonly<Record<string, EscortLiveState>>,
+    ): Promise<void> {
+        if (this.floorSync.isHosting() || !this.turnEngine || !this.entityGrid) return;
+        const states = adopted ?? this.floorSync.escortStates();
+        for (const [id, live] of Object.entries(states)) {
+            let escort = this.entityGrid.getAllAllies().find(ally => ally.id === id);
+            if (live.defeated || live.hp <= 0) {
+                if (escort) this.turnEngine.defeatReplicatedEscort(id);
+                this.escortDriftStrikes.delete(id);
+                continue;
+            }
+            if (!escort) {
+                await this.spawnReplicatedEscort(live);
+                escort = this.entityGrid.getAllAllies().find(ally => ally.id === id);
+                if (!escort) continue;
+            }
+            if (escort.stats.hp !== live.hp) this.turnEngine.setReplicatedEscortHp(id, live.hp);
+            const posMatches = escort.position.x === live.pos.x && escort.position.y === live.pos.y;
+            const dirMatches = escort.direction === live.dir;
+            if (posMatches && dirMatches) {
+                this.escortDriftStrikes.delete(id);
+                continue;
+            }
+            const strikes = (this.escortDriftStrikes.get(id) ?? 0) + 1;
+            if (strikes < 2) {
+                this.escortDriftStrikes.set(id, strikes);
+                continue;
+            }
+            this.escortDriftStrikes.delete(id);
+            if (!posMatches && !this.entityGrid.claimStep(escort, { ...escort.position }, { ...live.pos })) {
+                continue;
+            }
+            (escort as EnemyEntity).warpTo({ ...live.pos }, live.dir as Direction8);
+        }
+    }
+
+    private async spawnReplicatedEscort(live: EscortLiveState): Promise<void> {
+        const grid = this.entityGrid;
+        const engine = this.turnEngine;
+        const floor = this.dungeonTurnStore.floorNumber();
+        if (!grid || !engine) return;
+        let gridLoads = this.escortsLoading.get(grid);
+        if (gridLoads?.has(live.escortId)) return;
+        if (!gridLoads) {
+            gridLoads = new Map();
+            this.escortsLoading.set(grid, gridLoads);
+        }
+        const pending = (async () => {
+            const sprite = getPMDSpriteInfo(live.species);
+            const moves = await getDefaultMoveset(live.species, live.level);
+            const manager = await this.pokemonLoader.loadPokemon(
+                this,
+                sprite.spriteId,
+                live.species,
+                { animations: animationsForMoves(moves) },
+            );
+            if (
+                !manager || this.entityGrid !== grid || this.turnEngine !== engine ||
+                this.dungeonTurnStore.floorNumber() !== floor
+            ) return;
+            if (grid.getAllAllies().some(ally => ally.id === live.escortId)) return;
+            // The authoritative entry can disappear while sprite assets are
+            // loading (for example, the escort faints before a floor change).
+            // Never fall back to the stale pre-await snapshot: it could revive
+            // that escort on the newly built floor.
+            const current = this.floorSync.escortStates()[live.escortId];
+            if (!current) return;
+            if (current.defeated || current.hp <= 0) return;
+            const stats = createEntityStats(live.species, live.level);
+            stats.maxHp = current.maxHp;
+            stats.hp = Math.max(1, Math.min(current.maxHp, current.hp));
+            const escort = new EnemyEntity(
+                live.escortId,
+                live.species,
+                sprite.spriteId,
+                { ...current.pos },
+                this,
+                new PMDAnimationDriver(this, manager),
+                stats,
+                moves,
+            );
+            escort.isAlly = true;
+            escort.direction = current.dir as Direction8;
+            grid.add(escort);
+        })();
+        gridLoads.set(live.escortId, pending);
+        try {
+            await pending;
+        } finally {
+            if (gridLoads.get(live.escortId) === pending) {
+                gridLoads.delete(live.escortId);
+            }
         }
     }
 
@@ -1814,6 +1917,7 @@ export class DungeonScene extends BaseScene {
             {
                 joiningInProgress,
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
+                escorts: this.floorEscortSnapshots(),
                 missionItems: [...(this.missionItemTiles ?? [])].map(
                     ([missionId, item]) => ({ missionId, ...item }),
                 ),
@@ -1831,7 +1935,13 @@ export class DungeonScene extends BaseScene {
                 }];
             }),
         );
-        this.floorSync.onMissionCompleted = missionId => this.settleMissionCompletion(missionId);
+        this.floorSync.onMissionCompleted = missionId => {
+            if (this.activeMissions.find(entry => entry.mission.id === missionId)?.mission.type === 'escort') {
+                this.settleEscortCompletion(missionId);
+            } else {
+                this.settleMissionCompletion(missionId);
+            }
+        };
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -1863,6 +1973,24 @@ export class DungeonScene extends BaseScene {
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
         this.floorSync.onFloorAdopted = state => this.adoptSharedFloor(state);
+        for (const missionId of this.pendingEscortCompletions.splice(0)) {
+            this.floorSync.reportMissionCompleted(missionId);
+        }
+    }
+
+    private floorEscortSnapshots(): EscortLiveState[] {
+        return (this.entityGrid?.getAllAllies() ?? [])
+            .filter(ally => ally.id.startsWith('escort-') && ally.stats.hp > 0)
+            .map(ally => ({
+                escortId: ally.id,
+                missionId: ally.id.slice('escort-'.length),
+                species: ally.speciesName,
+                level: ally.stats.level,
+                pos: { ...ally.position },
+                dir: ally.direction,
+                hp: ally.stats.hp,
+                maxHp: ally.stats.maxHp,
+            }));
     }
 
     private leaveSparArena(): void {
@@ -3141,6 +3269,12 @@ export class DungeonScene extends BaseScene {
                         { ...enemy.position },
                         hits ?? [],
                     );
+                    this.syncHostEscortHitResults(hits ?? []);
+                }
+            };
+            this.turnEngine.onEscortMoved = (escort, to, direction) => {
+                if (this.floorSync.isHosting()) {
+                    this.floorSync.hostAnnounceEscortMove(escort.id, to, direction);
                 }
             };
             this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
@@ -3148,6 +3282,16 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onEnemyHpSet = (enemyId, hp) => {
                 this.lastEnemyHpSync.set(enemyId, hp);
                 this.turnEngine?.setReplicatedEnemyHp(enemyId, hp);
+            };
+            this.floorSync.onEscortMoved = (escortId, to, direction) =>
+                this.turnEngine?.applyReplicatedEscortMove(escortId, to, direction as Direction8);
+            this.floorSync.onEscortHpSet = (escortId, hp) => {
+                this.lastEnemyHpSync.set(escortId, hp);
+                this.turnEngine?.setReplicatedEscortHp(escortId, hp);
+            };
+            this.floorSync.onEscortDefeated = escortId => {
+                this.turnEngine?.defeatReplicatedEscort(escortId);
+                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
             };
             // Player-inflicted enemy statuses/stat drops (doc 10 §2.1):
             // report ours, replay everyone else's — stat stages feed damage
@@ -3177,6 +3321,28 @@ export class DungeonScene extends BaseScene {
                     visualDelayMs: 0,
                     replicated: true,
                 });
+            };
+            this.floorSync.onEscortDamageIntent = (escortId, damage) => {
+                if (!this.floorSync.isHosting()) return;
+                const escort = this.entityGrid?.getAllAllies().find(ally => ally.id === escortId);
+                if (!escort || !escortId.startsWith('escort-') || escort.stats.hp <= 0) return;
+                escort.stats.hp = Math.max(0, escort.stats.hp - damage);
+                this.lastEnemyHpSync.set(escortId, escort.stats.hp);
+                this.floorSync.hostSetEscortHp(escortId, escort.stats.hp);
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: escortId,
+                    damage,
+                    remainingHp: escort.stats.hp,
+                    visualDelayMs: 0,
+                    replicated: true,
+                });
+                if (escort.stats.hp === 0) {
+                    EventBus.emit(AppEvents.ENTITY_DEFEATED, {
+                        entityId: escortId,
+                        defeatedBy: 'party',
+                    });
+                    this.turnEngine?.defeatReplicatedEscort(escortId);
+                }
             };
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
             this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
@@ -4327,6 +4493,26 @@ export class DungeonScene extends BaseScene {
             ) {
                 this.floorSync.reportEnemyDamage(data.entityId, data.damage);
             }
+            if (
+                this.session.isActive() &&
+                !data.replicated &&
+                data.damage > 0 &&
+                data.entityId.startsWith('escort-')
+            ) {
+                if (this.floorSync.isHosting()) {
+                    const escort = this.entityGrid?.getAllAllies().find(ally => ally.id === data.entityId);
+                    // Enemy attacks are replayed from their exact ReplicatedHit
+                    // payload. Sending escortHpSet here would arrive first and
+                    // make a puppet subtract the same hit twice. The host emits
+                    // the absolute clamp after enemyActed has been broadcast.
+                    if (escort && this.dungeonTurnStore.phase() !== 'enemy') {
+                        this.lastEnemyHpSync.set(data.entityId, escort.stats.hp);
+                        this.floorSync.hostSetEscortHp(data.entityId, escort.stats.hp);
+                    }
+                } else {
+                    this.floorSync.reportEscortDamage(data.entityId, data.damage);
+                }
+            }
         });
 
         this.onBus(AppEvents.ENTITY_DEFEATED, data => {
@@ -4347,7 +4533,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                if (!this.session.isActive()) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                } else if (this.floorSync.isHosting()) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                    // An enemy attack's ordered hit packet comes first; its
+                    // onEnemyActed callback follows with the HP clamp and KO.
+                    if (this.dungeonTurnStore.phase() !== 'enemy') {
+                        this.floorSync.hostDefeatEscort(data.entityId);
+                    }
+                }
                 return;
             }
             if (!data.entityId.startsWith('outlaw-')) return;
@@ -4607,6 +4802,7 @@ export class DungeonScene extends BaseScene {
         // adapter's live stats/moves and re-init with freshEntry=false, or
         // startDungeon() wipes floor/belly/inventory back to a B1F fresh entry
         const midRun = this.dungeonTurnStore.dungeonActive();
+        if (midRun && this.session.isActive()) this.floorSync.hostCarryEscorts();
         if (midRun && opts.captureCarry !== false) this.captureCarryOver();
 
         // Same reason the enemies are carried below: the floor did not
@@ -5634,6 +5830,9 @@ export class DungeonScene extends BaseScene {
         };
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            // Multiplayer escorts carry through FloorSync's shared ledger;
+            // copying them into the solo carry map would let local state win.
+            if (this.session.isActive() && ally.id.startsWith('escort-')) continue;
             // Fainted allies sit out the rest of the run (PMD rule)
             if (ally.stats.hp > 0) {
                 this.allyCarry.set(ally.id, {
@@ -6125,6 +6324,7 @@ export class DungeonScene extends BaseScene {
                 shiny: spawn.shiny === true,
             });
         }
+        void this.reconcileReplicatedEscorts(state.escorts ?? {});
         this.takeRememberedSpot(state);
         this.stepOffOccupiedSpawn(state);
         const pos = this.playerAdapter?.position;
@@ -6630,6 +6830,41 @@ export class DungeonScene extends BaseScene {
                 this.lastEnemyHpSync.set(enemy.id, enemy.stats.hp);
                 this.floorSync.hostSetEnemyHp(enemy.id, enemy.stats.hp);
             }
+        }
+        for (const escort of this.entityGrid?.getAllAllies() ?? []) {
+            if (!escort.id.startsWith('escort-')) continue;
+            if (this.lastEnemyHpSync.get(escort.id) !== escort.stats.hp) {
+                this.lastEnemyHpSync.set(escort.id, escort.stats.hp);
+                this.floorSync.hostSetEscortHp(escort.id, escort.stats.hp);
+            }
+        }
+    }
+
+    /**
+     * Enemy attacks already carry the exact escort damage for puppet replay.
+     * Follow that hit event with an absolute HP clamp, then the KO event, so
+     * snapshots/hashes agree without applying the same damage twice.
+     */
+    private syncHostEscortHitResults(hits: readonly ReplicatedHit[]): void {
+        if (!this.session.isActive() || !this.floorSync.isHosting()) return;
+        const escortIds = new Set(
+            hits.filter(hit => hit.targetEscortId && !hit.miss && (hit.damage > 0 || (hit.heal ?? 0) > 0))
+                .map(hit => hit.targetEscortId!),
+        );
+        for (const escortId of escortIds) {
+            const shared = this.floorSync.escortStates()[escortId];
+            if (!shared) continue;
+            const local = this.entityGrid?.getAllAllies().find(ally => ally.id === escortId);
+            const damage = hits
+                .filter(hit => hit.targetEscortId === escortId && !hit.miss)
+                .reduce((total, hit) => total + hit.damage, 0);
+            const healing = hits
+                .filter(hit => hit.targetEscortId === escortId && !hit.miss)
+                .reduce((total, hit) => total + (hit.heal ?? 0), 0);
+            const hp = local?.stats.hp ?? Math.max(0, Math.min(shared.maxHp, shared.hp - damage + healing));
+            this.lastEnemyHpSync.set(escortId, hp);
+            this.floorSync.hostSetEscortHp(escortId, hp);
+            if (hp <= 0) this.floorSync.hostDefeatEscort(escortId);
         }
     }
 
@@ -7296,6 +7531,21 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
+    private settleEscortCompletion(missionId: string): void {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (!entry || entry.mission.type !== 'escort') return;
+        if (entry.doc ? entry.doc.status !== 'accepted' : this.sharedMissionsDone.has(missionId)) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
+            name: entry.mission.client,
+        });
+        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
+        if (this.ownsMission(missionId)) {
+            void this.saveService.completeMission(missionId, { escorted: true });
+        }
+        this.markMissionObjectiveDone(missionId);
+    }
+
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
     private ownsMission(missionId: string): boolean {
         return ownsRunMission(this.activeMissions, missionId);
@@ -7468,21 +7718,16 @@ export class DungeonScene extends BaseScene {
      */
     private async spawnEscortClients(floor: number): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
-        // Escort allies are local-only entities — allies don't exist in MP
-        // runs (doc 10 §5), so escorts sit the expedition out entirely
-        // (identical skip on every client keeps rng draws aligned)
-        if (this.session.isActive()) {
-            if (this.activeMissions.some(({ mission }) => mission.type === 'escort')) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-offline-only');
-            }
-            return;
-        }
+        const multiplayer = this.session.isActive();
+        const reserved = new Set<string>();
         for (const { mission } of this.activeMissions) {
             if (mission.type !== 'escort') continue;
             const escortId = `escort-${mission.id}`;
 
             // Fainted mid-run (not in carry-over) → this attempt failed
-            const carried = this.allyCarry.get(escortId);
+            const localCarry = multiplayer ? undefined : this.allyCarry.get(escortId);
+            const sharedCarry = multiplayer ? this.floorSync.carriedEscort(escortId) : null;
+            const carried = localCarry ?? sharedCarry;
             if (floor > 1 && !carried) {
                 continue;
             }
@@ -7490,28 +7735,37 @@ export class DungeonScene extends BaseScene {
             // Reached the destination floor alive → mission complete
             if (floor >= mission.targetFloor) {
                 if (floor > 1 && carried) {
-                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
-                        name: mission.client,
-                    });
-                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
-                    void this.saveService.completeMission(mission.id, { escorted: true });
-                    this.markMissionObjectiveDone(mission.id);
+                    if (multiplayer) {
+                        this.pendingEscortCompletions.push(mission.id);
+                    } else {
+                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
+                            name: mission.client,
+                        });
+                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
+                        void this.saveService.completeMission(mission.id, { escorted: true });
+                        this.markMissionObjectiveDone(mission.id);
+                    }
                     this.allyCarry.delete(escortId);
                 }
                 continue;
             }
 
-            const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+            const pos = multiplayer
+                ? this.findFreeMissionTile(reserved)
+                : this.findAdjacentFreeTile(this.playerAdapter.position);
             if (!pos) continue;
+            reserved.add(`${pos.x},${pos.y}`);
             const spriteInfo = getPMDSpriteInfo(mission.client);
 
             // Fragile: a few levels under the floor curve, no carry inflation
-            const level = Math.max(
+            const level = sharedCarry?.level ?? localCarry?.stats.level ?? Math.max(
                 1,
                 this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - 2,
             );
             // Moveset before sprite — it names the animation set (see spawnAllyEntity).
-            const moves = carried ? [...carried.moves] : await getDefaultMoveset(mission.client, level);
+            const moves = localCarry
+                ? [...localCarry.moves]
+                : await getDefaultMoveset(mission.client, level);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 spriteInfo.spriteId,
@@ -7520,9 +7774,19 @@ export class DungeonScene extends BaseScene {
             );
             if (!manager) continue;
 
-            const stats = carried
-                ? { ...carried.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
+            const stats = localCarry
+                ? {
+                      ...localCarry.stats,
+                      statStages: { ...DEFAULT_PMD_STAT_STAGES },
+                      travelSpeed: 1,
+                      charging: undefined,
+                      lastDamageTaken: undefined,
+                  }
                 : createEntityStats(mission.client, level);
+            if (sharedCarry) {
+                stats.maxHp = sharedCarry.maxHp;
+                stats.hp = Math.max(1, Math.min(sharedCarry.maxHp, sharedCarry.hp));
+            }
 
             const driver = new PMDAnimationDriver(this, manager);
             const escort = new EnemyEntity(
@@ -7536,6 +7800,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             escort.isAlly = true;
+            if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
             this.entityGrid.add(escort);
             if (floor === 1 && !carried) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
@@ -7615,7 +7880,7 @@ export class DungeonScene extends BaseScene {
      * client picks the IDENTICAL tile for each objective (doc 10 §2) —
      * Math.random here was why teammates never saw each other's outlaws.
      */
-    private findFreeMissionTile(): GridPosition | null {
+    private findFreeMissionTile(reserved?: ReadonlySet<string>): GridPosition | null {
         const tiles = this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data
             .list_tiles;
         const anchor = this.mpSeededSpawn ?? this.playerAdapter?.position ?? { x: 0, y: 0 };
@@ -7625,6 +7890,7 @@ export class DungeonScene extends BaseScene {
             const tile = tiles[x]?.[y];
             if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
             if (Math.abs(x - anchor.x) + Math.abs(y - anchor.y) < 8) continue;
+            if (reserved?.has(`${x},${y}`)) continue;
             const state = this.dungeonState.getTileStateAt(x, y);
             if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
                 continue;
@@ -7776,6 +8042,7 @@ export class DungeonScene extends BaseScene {
             : BALANCE.floorEntryFadeOutMs);
 
         void this.persistLeader();
+        this.floorSync.hostCarryEscorts();
         this.captureCarryOver();
         // Clean up turn system
         this.cleanupTurnSystem(true);
@@ -7950,6 +8217,7 @@ export class DungeonScene extends BaseScene {
             BOSS_BATTLE_BGM,
         ]);
 
+        this.floorSync.hostCarryEscorts();
         this.captureCarryOver();
         this.run.enterBossFloor();
         this.bossIntroDone = false;

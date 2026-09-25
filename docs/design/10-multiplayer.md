@@ -185,10 +185,12 @@ orbs matter in MP).
   `party-session.service.ts`; Trystero is a full WebRTC mesh, so connection
   count grows quadratically and 8 is the practical top). The original plan
   said 2–4; the code has allowed 8 since the mesh cap was written.
-  Each player brings their own party leader only in MP (allies are solo-only
-  — "party runs are leader-only" in `dungeon.scene.ts`; escort allies are
-  local-only entities. 8 players × 3 pokémon × enemies is a turn-rotation
-  nightmare; revisit later).
+  Each player brings their own party leader only in MP (personal party allies
+  remain solo-only — "party runs are leader-only" in `dungeon.scene.ts`).
+  Mission escorts are shared floor entities: the host orders their movement,
+  HP, defeat and floor-transition carry state separately from peer danger.
+  Personal parties remain excluded because 8 players × 3 pokémon × enemies is
+  a turn-rotation nightmare.
 - Presence: name, rank badge (doc 04), species, floor, HP shown in a party
   sidebar; simple canned emotes + the message log as chat surface.
 - The party room is owned by the root-scoped `PartySessionService`, not by a

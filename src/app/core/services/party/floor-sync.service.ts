@@ -22,6 +22,7 @@ import {
     roundLaggards,
     roundShouldAdvance,
     seedEnemies,
+    seedEscorts,
     seedMissionFloorItems,
     seedShopItems,
     shopTransactionWatermark,
@@ -35,6 +36,7 @@ import {
 } from '../../../shared/lib/multiplayer/floor-state';
 import type {
     FloorItemInstance,
+    EscortLiveState,
     MissionItemClaim,
     MissionFloorItem,
     FloorSimState,
@@ -157,6 +159,8 @@ export class FloorSyncService {
     private host: FloorHost | null = null;
     /** We arrived on a floor the party was already playing — see `canAdoptSnapshot`. */
     private coldJoin = false;
+    /** Living escort carry survives the reducer reset at a floor rebuild. */
+    private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
     private pendingWork: (() => void)[] = [];
     private pendingEffects = 0;
@@ -198,6 +202,12 @@ export class FloorSyncService {
     onFloorAdopted?: (state: FloorSimState) => void;
     /** An objective reached the authoritative completion ledger. */
     onMissionCompleted?: (missionId: string, byPeerId: string) => void;
+    /** Host-ordered escort movement, vitals and defeat fan out to the scene. */
+    onEscortMoved?: (escortId: string, to: GridPos, direction: string) => void;
+    onEscortHpSet?: (escortId: string, hp: number) => void;
+    onEscortDefeated?: (escortId: string) => void;
+    /** Host only: apply a peer's reported damage to its local escort entity. */
+    onEscortDamageIntent?: (escortId: string, damage: number, fromPeerId: string) => void;
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
@@ -813,6 +823,17 @@ export class FloorSyncService {
         return this.state?.enemies ?? {};
     }
 
+    /** Reducer view of current escort identity, position and HP. */
+    escortStates(): Record<string, EscortLiveState> {
+        return this.state?.escorts ?? {};
+    }
+
+    /** HP carried from the preceding floor, or null when the escort did not survive it. */
+    carriedEscort(escortId: string): EscortLiveState | null {
+        const escort = this.carriedEscorts[escortId];
+        return escort ? { ...escort, pos: { ...escort.pos } } : null;
+    }
+
     /**
      * Is OUR player engaged — the same predicate the round gate uses
      * (`engagedPeers`: in combat range, or already acted this round)?
@@ -874,6 +895,7 @@ export class FloorSyncService {
             joiningInProgress?: boolean;
             missionIds?: readonly string[];
             missionItems?: readonly MissionFloorItem[];
+            escorts?: readonly EscortLiveState[];
         },
     ): void {
         const carriedClaims = Object.keys(this.state?.missionItemClaims ?? {}).length > 0
@@ -887,6 +909,8 @@ export class FloorSyncService {
         this.state = initialFloorState(floor, hostId, options?.missionIds);
         this.state = { ...this.state, missionItemClaims: carriedClaims };
         this.carriedMissionItemClaims = {};
+        this.state = seedEscorts(this.state, options?.escorts ?? []);
+        this.carriedEscorts = {};
         this.state = seedMissionFloorItems(this.state, options?.missionItems ?? []);
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
@@ -1063,8 +1087,16 @@ export class FloorSyncService {
             this.carriedMissionItemClaims = this.cloneMissionItemClaims(
                 this.state.missionItemClaims ?? {},
             );
+            const carried = Object.keys(this.state.carriedEscorts ?? {}).length > 0
+                ? this.state.carriedEscorts!
+                : Object.fromEntries(
+                    Object.entries(this.state.escorts ?? {})
+                        .filter(([, escort]) => !escort.defeated && escort.hp > 0),
+                );
+            this.carriedEscorts = this.cloneEscortStates(carried);
         } else if (!preserveMissionItemClaims) {
             this.carriedMissionItemClaims = {};
+            this.carriedEscorts = {};
         }
         this.floorArrivals.clear();
         this.clearIntentRecovery();
@@ -1090,6 +1122,10 @@ export class FloorSyncService {
         this.onReplayPending = undefined;
         this.onFloorAdopted = undefined;
         this.onMissionCompleted = undefined;
+        this.onEscortMoved = undefined;
+        this.onEscortHpSet = undefined;
+        this.onEscortDefeated = undefined;
+        this.onEscortDamageIntent = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
@@ -1443,6 +1479,17 @@ export class FloorSyncService {
         );
     }
 
+    private cloneEscortStates(
+        escorts: Readonly<Record<string, EscortLiveState>>,
+    ): Record<string, EscortLiveState> {
+        return Object.fromEntries(
+            Object.entries(escorts).map(([escortId, escort]) => [
+                escortId,
+                { ...escort, pos: { ...escort.pos } },
+            ]),
+        );
+    }
+
     /**
      * Hand the whole TRAP ledger to the scene, and re-anchor our own report
      * counter past whatever the shared state already remembers about us.
@@ -1516,6 +1563,12 @@ export class FloorSyncService {
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
     reportEnemyDamage(enemyId: string, damage: number): void {
         this.submitIntent({ kind: 'damageEnemy', enemyId, damage });
+    }
+
+    /** Our local sim damaged an escort; the host applies and re-broadcasts it. */
+    reportEscortDamage(escortId: string, damage: number): void {
+        if (damage <= 0) return;
+        this.submitIntent({ kind: 'damageEscort', escortId, damage });
     }
 
     /** Our move inflicted status/stage effects on an enemy — order it for all. */
@@ -1608,6 +1661,42 @@ export class FloorSyncService {
     hostSetEnemyHp(enemyId: string, hp: number): void {
         if (!this.host || !this.state) return;
         this.broadcastAndApply([this.host.setEnemyHp(enemyId, hp)]);
+    }
+
+    /** Host-ordered escort movement, for every other peer to replay. */
+    hostAnnounceEscortMove(escortId: string, to: GridPos, direction: string): void {
+        if (!this.host || !this.state) return;
+        const escort = this.state.escorts?.[escortId];
+        if (!escort || escort.defeated || escort.hp <= 0) return;
+        this.broadcastAndApply([this.host.escortMoved(escortId, { ...to }, direction)]);
+    }
+
+    /** Authoritative escort HP after a host-simulated or peer-reported hit. */
+    hostSetEscortHp(escortId: string, hp: number): void {
+        if (!this.host || !this.state) return;
+        const escort = this.state.escorts?.[escortId];
+        if (!escort || escort.defeated) return;
+        this.broadcastAndApply([
+            this.host.setEscortHp(escortId, Math.max(0, Math.min(escort.maxHp, hp))),
+        ]);
+    }
+
+    /** The host confirms a KO so every client removes the same escort. */
+    hostDefeatEscort(escortId: string): void {
+        if (!this.host || !this.state) return;
+        const escort = this.state.escorts?.[escortId];
+        if (!escort || escort.defeated) return;
+        this.broadcastAndApply([this.host.defeatEscort(escortId)]);
+    }
+
+    /** Host snapshots the survivors before the current floor is rebuilt. */
+    hostCarryEscorts(): void {
+        if (!this.host || !this.state) return;
+        const hasLivingEscort = Object.values(this.state.escorts ?? {}).some(
+            escort => !escort.defeated && escort.hp > 0,
+        );
+        if (!hasLivingEscort) return;
+        this.broadcastAndApply([this.host.carryEscorts()]);
     }
 
     // ─── internals ───
@@ -1839,6 +1928,12 @@ export class FloorSyncService {
         // authoritative HP via hostSetEnemyHp
         if (intent.kind === 'damageEnemy') {
             this.onEnemyDamageIntent?.(intent.enemyId, intent.damage, from);
+            return;
+        }
+        if (intent.kind === 'damageEscort') {
+            const escort = this.state.escorts?.[intent.escortId];
+            if (!escort || escort.defeated || escort.hp <= 0) return;
+            this.onEscortDamageIntent?.(intent.escortId, intent.damage, from);
             return;
         }
         // Sparring KO (doc 25 §5): HP is owner-authoritative, but a faint
@@ -2239,6 +2334,15 @@ export class FloorSyncService {
         }
         if (event.body.kind === 'enemyHpSet' && !this.host) {
             this.onEnemyHpSet?.(event.body.enemyId, event.body.hp);
+        }
+        if (event.body.kind === 'escortMoved' && !this.host) {
+            this.onEscortMoved?.(event.body.escortId, { ...event.body.to }, event.body.direction);
+        }
+        if (event.body.kind === 'escortHpSet' && !this.host) {
+            this.onEscortHpSet?.(event.body.escortId, event.body.hp);
+        }
+        if (event.body.kind === 'escortDefeated' && !this.host) {
+            this.onEscortDefeated?.(event.body.escortId);
         }
         // Everyone EXCEPT the reporter applies (the reporter's own combat
         // resolution already did — this includes the HOST when a puppet

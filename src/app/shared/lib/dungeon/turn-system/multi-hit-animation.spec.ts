@@ -47,6 +47,7 @@ function harness() {
     const internal = engine as unknown as {
         ppTracker: PPTracker;
         executeAttackStrike(action: EntityAction, deductPp: boolean): Promise<void>;
+        applyStruggleDamage(attacker: DungeonEntity, action: { direction?: string }): CombatResult[];
         performEntityAttack(attacker: DungeonEntity, action: EntityAction): Promise<void>;
         playCombatStrikes(attacker: DungeonEntity, action: EntityAction, first: Promise<void>,
             report: (results: CombatResult[]) => void): Promise<void>;
@@ -54,7 +55,7 @@ function harness() {
         defeatEntity(target: DungeonEntity): Promise<void>;
     };
     internal.ppTracker.initEntity(player.id, player.moves);
-    return { engine, internal, player, enemy, store };
+    return { engine, internal, player, enemy, grid, store };
 }
 
 const action: EntityAction = { type: 'attack', moveName: 'Fury Attack' };
@@ -141,5 +142,65 @@ describe('multi-hit animation and replication', () => {
         expect(puppet.player.playDamageFlash).toHaveBeenCalledTimes(3);
         expect(damage.mock.calls.filter(([event]) => event === AppEvents.ENTITY_DAMAGED)).toHaveLength(3);
         expect(rng).not.toHaveBeenCalled();
+    });
+
+    it('encodes and replays host enemy damage to a shared mission escort', async () => {
+        const host = harness();
+        const hostEscort = entity('escort-daily-escort', false);
+        hostEscort.isAlly = true;
+        hostEscort.position = { x: 3, y: 1 };
+        host.grid.add(hostEscort);
+
+        const packets: ReplicatedHit[][] = [];
+        host.enemy.direction = 'right';
+        const attack: EntityAction = { ...action, direction: 'right' };
+        const first = host.enemy.executeAction(attack, host.engine);
+        const pending = host.internal.playCombatStrikes(host.enemy, attack, first, results => {
+            packets.push(host.internal.buildReplicatedHits(results));
+        });
+        await vi.runAllTimersAsync();
+        await pending;
+
+        expect(hostEscort.stats.hp).toBeLessThan(1000);
+        expect(packets.length).toBeGreaterThan(0);
+        expect(packets.every(hits => hits.length === 1 && hits[0].targetEscortId === hostEscort.id))
+            .toBe(true);
+
+        const puppet = harness();
+        const puppetEscort = entity(hostEscort.id, false);
+        puppetEscort.isAlly = true;
+        puppetEscort.position = { x: 3, y: 1 };
+        puppet.grid.add(puppetEscort);
+        const rng = vi.fn(() => { throw new Error('Puppets must not roll combat'); });
+        setGameplayRng(rng);
+        const replay = packets.map(hits => puppet.engine.applyReplicatedEnemyAttack(
+            'enemy', 'right', 'Fury Attack', hits,
+        ));
+        await vi.runAllTimersAsync();
+        await Promise.all(replay);
+
+        expect(puppetEscort.stats.hp).toBe(hostEscort.stats.hp);
+        puppet.engine.setReplicatedEscortHp(hostEscort.id, hostEscort.stats.hp);
+        expect(puppetEscort.stats.hp).toBe(hostEscort.stats.hp);
+        expect(rng).not.toHaveBeenCalled();
+    });
+
+    it('keeps a Struggle KO in the host hit packet after the escort leaves the grid', () => {
+        const host = harness();
+        const escort = entity('escort-daily-escort', false);
+        escort.isAlly = true;
+        escort.position = { x: 3, y: 1 };
+        escort.stats.hp = 1;
+        host.grid.add(escort);
+
+        const results = host.internal.applyStruggleDamage(host.enemy, { direction: 'right' });
+        expect(host.grid.getById(escort.id)).toBeUndefined();
+
+        expect(host.internal.buildReplicatedHits(results)).toEqual([
+            expect.objectContaining({
+                targetEscortId: escort.id,
+                damage: 1,
+            }),
+        ]);
     });
 });

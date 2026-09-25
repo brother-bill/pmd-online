@@ -291,6 +291,8 @@ export class TurnEngine implements TurnEngineContext {
      * effects) so puppets apply identical numbers instead of re-rolling.
      */
     onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
+    /** MP host: announce shared mission-escort steps; the host already moved the ally locally. */
+    onEscortMoved?: (escort: DungeonEntity, to: GridPosition, direction: Direction8) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
     onRoundCompleted?: () => void;
     /** MP: the local session peer id — maps replicated hits to "my player". */
@@ -1216,9 +1218,9 @@ export class TurnEngine implements TurnEngineContext {
             // 2026-07-21 anti-body-block ordering) but their walk tweens run
             // WITH the player's step, so the party visibly moves together
             // (original PMD feel). Attacks queue and run after the batch.
-            // MP party runs are leader-only (doc 10 §1) — allies are a
-            // solo-only concern, so living inside the non-puppet branch is
-            // fine.
+            // Roster allies remain local-only in MP (doc 10 §1). The host
+            // simulates shared mission escorts in this phase and relays their
+            // movement/hits, so puppets stay out of their decision loop.
             const allyAttackThunks: (() => Promise<void>)[] = [];
             // Front to back (ally-order.ts): the ally nearest the leader
             // steps first, so the one behind it finds that tile vacated
@@ -1999,6 +2001,7 @@ export class TurnEngine implements TurnEngineContext {
                     const action = await ally.waitForAction(claimedContext, true);
                     if (action.type === 'move' && action.targetPosition) {
                         this.entityGrid.moveEntity(ally, { ...ally.position }, action.targetPosition);
+                        this.announceEscortMove(ally, action.targetPosition, action.direction);
                         claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
                         this.queueTrapStep(ally, action.targetPosition);
                         movementPromises.push(ally.executeAction(action, this));
@@ -2565,6 +2568,7 @@ export class TurnEngine implements TurnEngineContext {
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
             this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+            this.announceEscortMove(entity, action.targetPosition, action.direction);
             this.queueTrapStep(entity, action.targetPosition);
             deferMoveAnim(entity.executeAction(action, this));
         } else {
@@ -2572,6 +2576,7 @@ export class TurnEngine implements TurnEngineContext {
 
             if (action.type === 'move' && action.targetPosition) {
                 this.entityGrid.moveEntity(entity, oldPos, action.targetPosition);
+                this.announceEscortMove(entity, action.targetPosition, action.direction);
                 await this.checkEntityTrap(entity, action.targetPosition);
             }
         }
@@ -3884,6 +3889,7 @@ export class TurnEngine implements TurnEngineContext {
             entity.position = pos;
         }
         this.entityGrid.moveEntity(entity, oldPos, pos);
+        this.announceEscortMove(entity, pos, entity.direction);
         // Warped enemies leave the enemy phase's replication path — announce
         // the displacement so puppet clients don't keep a stale position
         if (isEnemy(entity) && !this.isPuppet()) {
@@ -3908,7 +3914,9 @@ export class TurnEngine implements TurnEngineContext {
         for (const result of results) {
             if (!result.targetId) continue; // whiff into empty air
             const target = this.getEntitiesById(result.targetId);
-            if (!target) continue;
+            // Struggle removes a KO'd target before returning its result, so
+            // its stable escort id is the only remaining way to serialize it.
+            if (!target && !result.targetId.startsWith('escort-')) continue;
             const hit: ReplicatedHit = {
                 miss: !result.hit,
                 damage: result.damage,
@@ -3921,16 +3929,20 @@ export class TurnEngine implements TurnEngineContext {
                         : undefined,
                 heal: result.healed && result.healed > 0 ? result.healed : undefined,
             };
-            if (target.isRemotePeer) {
+            if (!target) {
+                hit.targetEscortId = result.targetId;
+            } else if (target.isRemotePeer) {
                 hit.targetPeerId = (target as { peerId?: string }).peerId;
             } else if (target.isPlayer) {
                 hit.targetPeerId = this.localPeerId?.();
             } else if (!target.isAlly) {
                 hit.targetEnemyId = target.id;
+            } else if (target.id.startsWith('escort-')) {
+                hit.targetEscortId = target.id;
             } else {
-                continue; // local-only allies don't exist in MP runs
+                continue; // roster allies are local-only; shared escorts use their explicit target above
             }
-            if (hit.targetPeerId || hit.targetEnemyId) hits.push(hit);
+            if (hit.targetPeerId || hit.targetEnemyId || hit.targetEscortId) hits.push(hit);
         }
         return hits;
     }
@@ -3984,6 +3996,52 @@ export class TurnEngine implements TurnEngineContext {
         this.queueReplicatedMoveAnim(enemyId, () =>
             enemy.executeAction({ type: 'move', direction, targetPosition: to }, this),
         );
+    }
+
+    /** Replay a host-ordered escort step on a puppet client. */
+    applyReplicatedEscortMove(escortId: string, to: GridPosition, direction: Direction8): void {
+        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
+        if (!escort || !escortId.startsWith('escort-') || escort.stats.hp <= 0) return;
+        const oldPos = { ...escort.position };
+        if (!this.entityGrid.claimStep(escort, oldPos, to)) return;
+        this.store.syncEntities(this.snapshotEntities());
+        this.queueReplicatedMoveAnim(escortId, () =>
+            escort.executeAction({ type: 'move', direction, targetPosition: to }, this),
+        );
+    }
+
+    /** Clamp a shared escort replica to the host's live HP. */
+    setReplicatedEscortHp(escortId: string, hp: number): void {
+        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
+        if (!escort || !escortId.startsWith('escort-')) return;
+        const nextHp = Math.max(0, Math.min(escort.stats.maxHp, Math.floor(hp)));
+        const damage = Math.max(0, escort.stats.hp - nextHp);
+        escort.stats.hp = nextHp;
+        if (damage > 0) {
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                entityId: escortId,
+                damage,
+                remainingHp: nextHp,
+                visualDelayMs: 0,
+                replicated: true,
+            });
+        }
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** Remove an escort after the host's ordered defeat event. */
+    defeatReplicatedEscort(escortId: string): void {
+        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
+        if (!escort || !escortId.startsWith('escort-')) return;
+        escort.stats.hp = 0;
+        this.removeEntity(escort);
+        this.store.syncEntities(this.snapshotEntities());
+    }
+
+    private announceEscortMove(entity: DungeonEntity, to: GridPosition, direction?: Direction8): void {
+        if (entity.isAlly && entity.id.startsWith('escort-') && !this.isPuppet()) {
+            this.onEscortMoved?.(entity, { ...to }, direction ?? entity.direction);
+        }
     }
 
     /**
@@ -4109,6 +4167,10 @@ export class TurnEngine implements TurnEngineContext {
                     );
             } else if (hit.targetEnemyId) {
                 target = this.enemies.find(e => e.id === hit.targetEnemyId);
+            } else if (hit.targetEscortId) {
+                target = this.entityGrid
+                    .getAllAllies()
+                    .find(a => a.id === hit.targetEscortId && a.id.startsWith('escort-'));
             }
             results.push(
                 CombatResolver.applyReplicatedHit(enemy, target, moveName, hit, real, this),

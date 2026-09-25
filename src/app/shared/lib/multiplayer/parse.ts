@@ -10,6 +10,7 @@ import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
 import type {
     EnemyLiveState,
+    EscortLiveState,
     FloorItemInstance,
     MissionItemClaim,
     FloorPeerState,
@@ -469,6 +470,12 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (!enemyId || damage === null) return null;
             return { kind: 'damageEnemy', enemyId, damage };
         }
+        case 'damageEscort': {
+            const escortId = id(raw['escortId']);
+            const damage = amount(raw['damage']);
+            if (!escortId?.startsWith('escort-') || damage === null) return null;
+            return { kind: 'damageEscort', escortId, damage };
+        }
         case 'enemyEffect': {
             const enemyId = id(raw['enemyId']);
             const status = optional(raw['status'], statuses);
@@ -547,6 +554,7 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         if (!isRecord(entry)) return null;
         const targetPeerId = optional(entry['targetPeerId'], v => id(v));
         const targetEnemyId = optional(entry['targetEnemyId'], v => id(v));
+        const targetEscortId = optional(entry['targetEscortId'], v => id(v));
         const miss = optional(entry['miss'], flag);
         const damage = amount(entry['damage']);
         const crit = optional(entry['crit'], flag);
@@ -555,11 +563,12 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         const stages = optional(entry['boosts'], boosts);
         const heal = optional(entry['heal'], amount);
         if (damage === null) return null;
-        if (bad(targetPeerId) || bad(targetEnemyId) || bad(miss) || bad(crit)) return null;
+        if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (bad(eff) || bad(status) || bad(stages) || bad(heal)) return null;
         return {
             targetPeerId: targetPeerId ?? undefined,
             targetEnemyId: targetEnemyId ?? undefined,
+            targetEscortId: targetEscortId ?? undefined,
             miss: miss ?? undefined,
             damage,
             crit: crit ?? undefined,
@@ -841,6 +850,25 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (!enemyId || hp === null) return null;
             return { kind: 'enemyHpSet', enemyId, hp };
         }
+        case 'escortMoved': {
+            const escortId = id(raw['escortId']);
+            const to = tile(raw['to']);
+            const direction = id(raw['direction']);
+            if (!escortId?.startsWith('escort-') || !to || !direction) return null;
+            return { kind: 'escortMoved', escortId, to, direction };
+        }
+        case 'escortHpSet': {
+            const escortId = id(raw['escortId']);
+            const hp = int(raw['hp'], 0, Number.MAX_SAFE_INTEGER);
+            if (!escortId?.startsWith('escort-') || hp === null) return null;
+            return { kind: 'escortHpSet', escortId, hp };
+        }
+        case 'escortDefeated': {
+            const escortId = id(raw['escortId']);
+            return escortId?.startsWith('escort-') ? { kind: 'escortDefeated', escortId } : null;
+        }
+        case 'escortsCarried':
+            return { kind: 'escortsCarried' };
         case 'enemyEffectSet': {
             const enemyId = id(raw['enemyId']);
             const byPeerId = id(raw['byPeerId']);
@@ -1011,6 +1039,25 @@ function enemyState(value: unknown): EnemyLiveState | null {
     const hp = int(value['hp'], -1, Number.MAX_SAFE_INTEGER);
     if (!pos || !dir || hp === null) return null;
     return { pos, dir, hp };
+}
+
+function escortState(value: unknown, key: string): EscortLiveState | null {
+    if (!isRecord(value)) return null;
+    const escortId = id(value['escortId']);
+    const missionId = id(value['missionId']);
+    const species = id(value['species']);
+    const level = int(value['level'], 1, MAX_LEVEL);
+    const pos = tile(value['pos']);
+    const dir = id(value['dir']);
+    const hp = int(value['hp'], 0, Number.MAX_SAFE_INTEGER);
+    const maxHp = int(value['maxHp'], 1, Number.MAX_SAFE_INTEGER);
+    const defeated = optional(value['defeated'], flag);
+    if (
+        !escortId || escortId !== key || !missionId || escortId !== `escort-${missionId}` ||
+        !species || level === null || !pos || !dir || hp === null || maxHp === null ||
+        hp > maxHp || bad(defeated)
+    ) return null;
+    return { escortId, missionId, species, level, pos, dir, hp, maxHp, defeated: defeated ?? undefined };
 }
 
 /** Item-ledger keys are `tileKey()` output — "x,y", nothing else. */
@@ -1217,6 +1264,12 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     );
     const freeMoves = optional(raw['freeMoves'], v => int(v, 0, Number.MAX_SAFE_INTEGER));
     const enemies = optional(raw['enemies'], v => map(v, MAX_ENEMY_IDS, enemyState));
+    const escorts = optional(raw['escorts'], v =>
+        map(v, MAX_SHARED_MISSIONS, (entry, key) => escortState(entry, key)),
+    );
+    const carriedEscorts = optional(raw['carriedEscorts'], v =>
+        map(v, MAX_SHARED_MISSIONS, (entry, key) => escortState(entry, key)),
+    );
     // EXP participation (2026-09-21): a client that missed the ordered
     // `enemyDefeated` learns from the snapshot who that kill owed.
     const enemyParticipants = optional(raw['enemyParticipants'], v =>
@@ -1229,7 +1282,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
-    if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
     if (
@@ -1268,6 +1321,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (stairsTransitions !== undefined) state.stairsTransitions = stairsTransitions;
     if (freeMoves !== undefined) state.freeMoves = freeMoves;
     if (enemies !== undefined) state.enemies = enemies;
+    if (escorts !== undefined) state.escorts = escorts;
+    if (carriedEscorts !== undefined) state.carriedEscorts = carriedEscorts;
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
