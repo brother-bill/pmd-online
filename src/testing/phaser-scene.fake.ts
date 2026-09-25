@@ -88,6 +88,9 @@ export interface FakeSprite {
     setRotation(rotation: number): FakeSprite;
     setScale(x?: number, y?: number): FakeSprite;
     setTint(): FakeSprite;
+    /** Phaser 4: how the tint blends (`TintModes`); `setTintFill` is gone. */
+    tintMode: number;
+    setTintMode(mode: number): FakeSprite;
     clearTint(): FakeSprite;
     on(event: string, fn: () => void): FakeSprite;
     once(event: string, fn: () => void): FakeSprite;
@@ -303,6 +306,11 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
             return sprite;
         },
         setTint: () => sprite,
+        tintMode: 0,
+        setTintMode(mode) {
+            sprite.tintMode = mode;
+            return sprite;
+        },
         clearTint: () => sprite,
         on(event, fn) {
             listeners.set(event, [...(listeners.get(event) ?? []), fn]);

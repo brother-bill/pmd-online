@@ -80,7 +80,10 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await capture('2026-09-25-cafe3d-front-night', 0.35, true);
     await capture('2026-09-25-cafe3d-side-night', 1.75, true);
 
-    await dialog.getByRole('button', { name: 'Leave café' }).click();
+    // The pane is magnified: its frame must keep the exit on screen.
+    const leave = dialog.getByRole('button', { name: 'Leave café', exact: true });
+    await expect(leave).toBeInViewport();
+    await leave.click();
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DistrictNorthScene');
 });

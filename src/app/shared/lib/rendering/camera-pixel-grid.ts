@@ -1,94 +1,90 @@
 /**
- * The dungeon camera's pixel grid: snap the scroll to a SCREEN pixel, not to
- * a world one.
+ * The dungeon camera's pixel grid: keep the scroll on a SCREEN pixel.
  *
- * ## What was wrong
+ * ## Why it exists (Phaser 3)
  *
- * `camera.roundPixels = true` does two jobs off one flag (phaser 3.90.0):
+ * On phaser 3.90.0 `camera.roundPixels = true` did two jobs off one flag:
  *
  *   - **render** — `renderRoundPixels = roundPixels && Number.isInteger(zoom)`
- *     is handed to `TransformMatrix.setQuad`, which puts every Sprite, Text
- *     and TilemapLayer quad on a whole SCREEN pixel. This is the one we want:
- *     it is what keeps 24px pixel-art crisp at zoom 5.
- *   - **scroll** — `Camera.preRender` does `sx = Math.floor(sx)` and writes
- *     that back into `scrollX`, so the camera's own position is quantised to
- *     a whole WORLD pixel and the next frame's lerp starts from the floored
- *     value. At zoom 5 a world pixel is FIVE screen pixels. This one is the
- *     bug.
+ *     put every Sprite, Text and TilemapLayer quad on a whole SCREEN pixel.
+ *     That one we want: it keeps 24px pixel-art crisp at zoom 5.
+ *   - **scroll** — `Camera.preRender` did `sx = Math.floor(sx)` and wrote
+ *     that back into `scrollX`, so the camera was quantised to a whole WORLD
+ *     pixel — five screen pixels at zoom 5 — and the next frame lerped from
+ *     the floored value. That one was the bug.
  *
  * A walker covers `dungeonWalkSpeedPxPerSec / 60` = 1.6 world px a frame — 8
- * screen px. A camera that may only answer in whole world pixels advances 5
+ * screen px. A camera that could only answer in whole world pixels advanced 5
  * screen px on some frames and 10 on others, so every moving sprite's screen
- * delta alternates +3, −2, +3, −2. Measured over 60 frames of a walk
+ * delta alternated +3, −2, +3, −2. Measured over 60 frames of a walk
  * (`pnpm run measure:camera-jitter`, dt 16.67ms, zoom 5, lerp 0.1):
  *
- *   scroll grid               Δ spread    reversals   with a ±10% clock
- *   world-pixel (was shipped)   −2..8      31 / 31     −3..9    32 / 32
- *   none (roundPixels=false)   0.01..7.2    0 /  0   −0.64..6.85 16 / 16
- *   world-pixel, lerp 1.0       −2..3      47 / 47     −3..4    46 / 46
- *   screen-pixel (this)          0..7       0 /  0     −1..7    14 / 14
+ *   scroll grid                   Δ spread    reversals   with a ±10% clock
+ *   world-pixel (Phaser 3 floor)    −2..8      31 / 31     −3..9    32 / 32
+ *   none, sprites unrounded        0.01..7.2    0 /  0   −0.64..6.85 16 / 16
+ *   world-pixel, lerp 1.0           −2..3      47 / 47     −3..4    46 / 46
+ *   screen-pixel (this)              0..7       0 /  0     −1..7    14 / 14
+ *   none, sprites rounded (Phaser 4) 0..7       0 /  0     −1..7     7 /  7
  *
  * (spread = min..max per-frame screen delta; reversals = leader / ally, over
  * 60 frames. The right-hand pair repeats the run with frame times wobbling
- * ±10%, which is the honest case: with an uneven clock BOTH grids reverse
+ * ±10%, which is the honest case: with an uneven clock every grid reverses
  * sometimes, because a sprite's own subpixel position crosses a rounding
  * boundary either way. What changes is how big a reversal can be — one
- * screen pixel here, five on the world grid, that being the size of the step
- * each camera is allowed to take.)
+ * screen pixel on the screen grid, five on the world grid.)
  *
- * Three things fall out of that table, and the third is the reason this file
- * is in `rendering/` and not in the ally's tween:
+ * Three things fall out of that table:
  *
  *   1. **The leader's series is the ally's series.** The camera is a shared
  *      translation, so its quantisation error lands on every sprite in the
  *      frame by exactly the same amount — it does NOT cancel for the follow
- *      target (the standing theory going into this; it is wrong, and the two
- *      columns above are identical because there is nothing to cancel with a
- *      0.1 lerp lagging ~14 world px behind). What is ally-specific is
- *      attention: the leader is the thing the eye tracks and the camera
- *      chases, so his wobble reads as the camera breathing and the partner's
- *      reads as the partner being broken.
+ *      target. What is ally-specific is attention: the leader is the thing
+ *      the eye tracks, so his wobble reads as the camera breathing and the
+ *      partner's reads as the partner being broken.
  *   2. **lerp 1.0 is worse, not better** — a camera pinned to the leader
- *      re-floors a moving target every single frame, so it steps 5/10/5/10
- *      forever instead of only while catching up.
- *   3. **`roundPixels = false` fixes the motion and breaks the art**: the
- *      same flag is what snaps sprites and tiles to the screen grid, so the
- *      whole scene starts sampling nearest-neighbour texels at fractional
- *      offsets — which is the "blurry" half of the same report.
+ *      re-floors a moving target every single frame.
+ *   3. **`roundPixels = false` fixed the motion and broke the art** on
+ *      Phaser 3: the same flag snapped sprites and tiles to the screen grid.
+ *
+ * ## Phaser 4 (doc 47 P4-3)
+ *
+ * Phaser 4's `Camera#preRender` never floors the scroll (the world-pixel
+ * row is history), and it BAKES the scroll into `camera.matrix` instead of
+ * leaving it to each object's batch. Sprites still land on whole screen
+ * pixels — not because the camera says so (the default `vertexRoundMode`
+ * rounds only unscaled quads) but because every texture is sampled NEAREST
+ * at an integer texel scale (`camera-jitter-model.ts`). So Phaser 4 alone is
+ * the last row, which is at least as good as this grid: equal on a steady
+ * clock, fewer reversals (7 vs 14, both bounded at −1 px) on an uneven one.
+ *
+ * The grid stays, deliberately: the upgrade is parity first (doc 47 D3, D6),
+ * and this row is the camera the dungeon shipped with. Retiring it is a
+ * one-line change in `followDungeonLeader` with the table above as its
+ * before/after; it is not made here.
  *
  * ## What this does
  *
- * Keep the render half, replace the scroll half. `preRender` is wrapped per
- * camera: `roundPixels` is switched off for the duration of Phaser's own
- * follow/lerp step (so the floor never runs), the resulting scroll is snapped
- * to `1 / zoom` of a world pixel — i.e. to a whole screen pixel — and the
- * flag is put back before the render pass so every reader downstream
- * (`renderRoundPixels`, and the handful of game objects like NineSlice and
- * BitmapText that read `camera.roundPixels` directly) behaves exactly as it
- * did. Nothing about crispness changes: at an integer zoom, `scroll * zoom`
- * being an integer is precisely the condition for a world texel to land on a
- * whole screen pixel, which the world-pixel floor was a needlessly coarse way
- * of guaranteeing.
- *
- * The camera matrix does not have to be rebuilt after the snap — Phaser's
- * matrix carries origin, rotation and zoom only (`Camera.preRender`), and
- * scroll is applied per object at batch time — so a value written after the
- * base call is the value that frame renders with.
+ * `preRender` is wrapped per camera: after Phaser's own follow/lerp step the
+ * scroll is snapped to `1 / zoom` of a world pixel — i.e. to a whole screen
+ * pixel — and because Phaser 4 has already built this frame's matrices from
+ * the unsnapped scroll, `matrix` and `matrixCombined` are moved by the same
+ * amount (a translation by −Δscroll in world units; the view matrix carries
+ * the zoom). The lerp next frame starts from the snapped value, exactly as it
+ * did on Phaser 3, so the table's screen-pixel row still describes it. At an
+ * integer zoom, `scroll * zoom` being an integer is precisely the condition
+ * for a world texel to land on a whole screen pixel.
  *
  * ## Where it is installed
  *
  * `followDungeonLeader()` is the ONE way the dungeon points its camera at the
  * leader (scene entry, floor advance, boss arena, leader switch, mega swap,
  * warp landing — seven `startFollow` calls before this existed, each with the
- * lerp written out again). A new one goes through here too, or the next
- * leader switch quietly re-opens the bug for the rest of the run.
+ * lerp written out again). A new one goes through here too.
  *
  * Districts and the plot follow the same camera through
- * `district-plumbing.followWithFixedZoom` and have the same arithmetic at
- * zoom 3; they are NOT changed here, because the measurement above was taken
- * for the dungeon's numbers and an outdoor map's camera is bounded (a
- * sub-pixel scroll interacts with `clampX`/`clampY`, see below). Adopting it
- * there is a follow-up with its own before/after.
+ * `district-plumbing.followWithFixedZoom` and do NOT get the grid: on
+ * Phaser 3 they were on the world-pixel floor (the table's first row at
+ * their zoom), and on Phaser 4 they are on the last row.
  *
  * Bounds note: `preRender` clamps to the camera bounds BEFORE this snap, so a
  * snapped scroll can sit up to half a screen pixel outside them. Every map in
@@ -100,9 +96,8 @@
  * The slice of `Phaser.Cameras.Scene2D.Camera` this module touches.
  *
  * Structural on purpose — the helpers below are unit-tested against a plain
- * object, and nothing here needs a real game. `renderRoundPixels` is
- * `readonly` in Phaser's typings (it is assigned inside `preRender` every
- * frame); writing it is the whole point of the wrap, so it is writable here.
+ * object, and nothing here needs a real game. The matrices and the view
+ * rectangle are optional so a camera double that has none still snaps.
  */
 export interface PixelGridCamera {
     scrollX: number;
@@ -110,8 +105,18 @@ export interface PixelGridCamera {
     zoomX: number;
     zoomY: number;
     roundPixels: boolean;
-    renderRoundPixels: boolean;
     preRender(): void;
+    /** Phaser 4's view matrix — carries the scroll (`Camera#preRender`). */
+    matrix?: TranslatableMatrix;
+    /** …and the view matrix after the camera's screen position. */
+    matrixCombined?: TranslatableMatrix;
+    midPoint?: { x: number; y: number };
+    worldView?: { x: number; y: number };
+}
+
+/** `TransformMatrix#translate`: post-multiply by a translation in local units. */
+interface TranslatableMatrix {
+    translate(x: number, y: number): unknown;
 }
 
 /** A sprite the camera can follow — structural, as above. */
@@ -164,8 +169,8 @@ export function hasScreenPixelGrid(camera: PixelGridCamera): boolean {
 }
 
 /**
- * Wrap `camera.preRender` so the scroll lands on the screen-pixel grid
- * instead of the world-pixel one. Idempotent per camera.
+ * Wrap `camera.preRender` so the scroll lands on the screen-pixel grid.
+ * Idempotent per camera.
  */
 export function installScreenPixelGrid(camera: PixelGridCamera): void {
     const patched = camera as PatchedCamera;
@@ -174,23 +179,26 @@ export function installScreenPixelGrid(camera: PixelGridCamera): void {
     const base = camera.preRender.bind(camera);
     patched[PIXEL_GRID] = { base };
     camera.preRender = () => {
-        // The flag the scene asked for. Phaser reads it twice inside
-        // preRender — once to decide `renderRoundPixels`, once to floor the
-        // scroll — and only the second read is unwanted, so it is switched
-        // off across the base call and both results are restored after.
-        const wanted = camera.roundPixels;
+        base();
         const zoomX = camera.zoomX;
         const zoomY = camera.zoomY;
-        const griddable = Number.isInteger(zoomX) && Number.isInteger(zoomY);
-
-        camera.roundPixels = false;
-        base();
-        if (wanted && griddable) {
-            camera.scrollX = snapToScreenPixel(camera.scrollX, zoomX);
-            camera.scrollY = snapToScreenPixel(camera.scrollY, zoomY);
+        if (!camera.roundPixels || !Number.isInteger(zoomX) || !Number.isInteger(zoomY)) return;
+        const dx = snapToScreenPixel(camera.scrollX, zoomX) - camera.scrollX;
+        const dy = snapToScreenPixel(camera.scrollY, zoomY) - camera.scrollY;
+        if (dx === 0 && dy === 0) return;
+        camera.scrollX += dx;
+        camera.scrollY += dy;
+        // This frame's matrices were built from the unsnapped scroll.
+        camera.matrix?.translate(-dx, -dy);
+        camera.matrixCombined?.translate(-dx, -dy);
+        if (camera.midPoint) {
+            camera.midPoint.x += dx;
+            camera.midPoint.y += dy;
         }
-        camera.roundPixels = wanted;
-        camera.renderRoundPixels = wanted && griddable;
+        if (camera.worldView) {
+            camera.worldView.x += dx;
+            camera.worldView.y += dy;
+        }
     };
 }
 
@@ -212,8 +220,8 @@ export function removeScreenPixelGrid(camera: PixelGridCamera): void {
  *
  * `roundPixels` is passed as `true` — `startFollow`'s second argument sets
  * the camera flag — because the dungeon renders 24px art at an integer zoom
- * and wants its sprites on the screen grid. The wrap installed underneath is
- * what keeps the same flag from also coarsening the scroll.
+ * and wants its scroll on the screen grid; the wrap installed underneath
+ * reads that flag.
  */
 export function followDungeonLeader(
     camera: FollowingCamera,

@@ -18,6 +18,7 @@ import { DialogService } from '../../core/services/dialog/dialog.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { PmdDialogFrameComponent } from '../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
 import { cellOfPos, gridOf, initKitchen, stepKitchen, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
@@ -40,19 +41,12 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
 @Component({
     selector: 'app-cafe-3d-view',
     standalone: true,
+    imports: [PmdDialogFrameComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <section class="cafe3d" aria-labelledby="cafe3d-title">
-            <header>
-                <div>
-                    <h2 id="cafe3d-title">{{ t('story.restaurant.cafe3d.title') }}</h2>
-                    <p>{{ t('story.restaurant.cafe3d.intro') }}</p>
-                </div>
-                <button type="button" class="pmd-button" (click)="close()">
-                    {{ t('story.restaurant.cafe3d.leave') }}
-                </button>
-            </header>
-
+        <app-pmd-dialog-frame size="full"
+            [title]="t('story.restaurant.cafe3d.title')"
+            [subtitle]="t('story.restaurant.cafe3d.intro')">
             <div class="stage">
                 <canvas
                     #canvas
@@ -95,15 +89,16 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
             </div>
             <p id="cafe3d-controls" class="hint">{{ t('story.restaurant.cafe3d.controls') }}</p>
             <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
-        </section>
+            <button pmdDialogFooter type="button" class="pmd-button" (click)="close()">
+                {{ t('story.restaurant.cafe3d.leave') }}
+            </button>
+        </app-pmd-dialog-frame>
     `,
     styles: [`
-        :host { display: block; width: min(94vw, 1100px); }
-        .cafe3d { color: #fff8df; background: #17130f; border: 2px solid var(--pmd-gold, #ffd54a); padding: 12px; }
-        header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
-        h2 { margin: 0; color: var(--pmd-gold, #ffd54a); font-size: calc(18px * var(--ui-font-scale, 1)); line-height: 1.1; }
-        header p, .hint, .status { margin: 4px 0 0; font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; }
-        .stage { position: relative; margin-top: 10px; height: min(62vh, 620px); min-height: 300px; background: #101722; overflow: hidden; }
+        :host { display: block; }
+        .hint, .status { margin: 4px 0 0; font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; }
+        /* The pane magnifies lengths; the frame owns the viewport cap and scroll. */
+        .stage { position: relative; height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333)); min-height: 100px; background: #101722; overflow: hidden; }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -3px; }
         canvas:focus-visible { outline: 3px solid #fff; }
         .stage-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }

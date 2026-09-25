@@ -33,10 +33,14 @@ interface FakeRenderTexture {
     /** One entry per paint: the fills and erases, in order. */
     ops: string[];
     fills: { color: number; alpha: number }[];
+    /** What reached the texture: erases land only on `render()` (below). */
     erases: { key: string; x: number; y: number; w: number; h: number }[];
+    /** Erases buffered since the last `render()` — the stamp itself, as Phaser 4 holds it. */
+    pending: FakeStamp[];
     clear(): void;
     fill(color: number, alpha: number): void;
     erase(stamp: FakeStamp): void;
+    render(): void;
     setOrigin(): FakeRenderTexture;
     setDepth(v: number): FakeRenderTexture;
     setName(v: string): FakeRenderTexture;
@@ -95,20 +99,30 @@ function fakeScene() {
                     ops: [],
                     fills: [],
                     erases: [],
+                    pending: [],
                     clear: () => void texture.ops.push('clear'),
                     fill: (color, alpha) => {
                         texture.ops.push('fill');
                         texture.fills.push({ color, alpha });
                     },
+                    // Phaser 4's DynamicTexture: `erase` pushes a DRAW command
+                    // holding the game object by reference, and nothing is
+                    // drawn until `render()` — so a stamp moved before the
+                    // flush is drawn where it ended up.
                     erase: stamp => {
                         texture.ops.push(`erase:${stamp.key}`);
-                        texture.erases.push({
-                            key: stamp.key,
-                            x: stamp.x,
-                            y: stamp.y,
-                            w: stamp.displayWidth,
-                            h: stamp.displayHeight,
-                        });
+                        texture.pending.push(stamp);
+                    },
+                    render: () => {
+                        for (const stamp of texture.pending.splice(0)) {
+                            texture.erases.push({
+                                key: stamp.key,
+                                x: stamp.x,
+                                y: stamp.y,
+                                w: stamp.displayWidth,
+                                h: stamp.displayHeight,
+                            });
+                        }
                     },
                     setOrigin: () => texture,
                     setDepth: v => ((texture.depth = v), texture),
@@ -193,6 +207,10 @@ describe('DarknessLayer — mounting', () => {
         expect(texture.ops[0]).toBe('clear');
         expect(texture.ops[1]).toBe('fill');
         expect(texture.ops.slice(2).every(op => op.startsWith('erase:'))).toBe(true);
+        // …and every one of them reached the texture (Phaser 4 buffers
+        // until `render()`).
+        expect(texture.pending).toEqual([]);
+        expect(texture.erases.length).toBe(texture.ops.length - 2);
     });
 
     it('never animates — a mask edge that pulsed would fail reduced motion', () => {
@@ -263,6 +281,9 @@ describe('DarknessLayer — what it erases', () => {
             const rects = rt()!.erases.slice(from).filter(e => e.key === 'darkness:solid');
             expect(rects).toHaveLength(6); // rows 2..7 of the ringed room
             expect(rects.every(r => r.w === 7 * TILE)).toBe(true);
+            // …one per ROW: the eraser moves between runs, and a flush that
+            // came after the moves would stamp all six on the last row.
+            expect(new Set(rects.map(r => r.y)).size).toBe(6);
         }
     });
 });
