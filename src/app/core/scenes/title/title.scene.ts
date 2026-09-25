@@ -248,7 +248,19 @@ export class TitleScene extends BaseScene {
             // is captured through the scene camera, i.e. in the camera's
             // space, and only an external filter samples it there — an
             // internal one samples the shine's own local framebuffer.
-            shine.enableFilters().filters?.external.addMask(face);
+            shine.enableFilters();
+            // The filter camera must use the shine's object bounds so its
+            // source coordinates include the device-scaled scene transform.
+            // Context focus keeps the source in game coordinates while the
+            // external mask is captured in device pixels, hiding the shine
+            // at common render scales.
+            shine.filtersFocusContext = false;
+            const mask = shine.filters?.external.addMask(face);
+            if (mask) {
+                // Phaser sizes this dynamic texture to the filter target's
+                // backing pixels; multiplying by renderScale would double it.
+                mask.scaleFactor = 1;
+            }
             logo.add(shine);
             this.tweens.add({
                 targets: shine,

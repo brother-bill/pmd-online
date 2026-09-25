@@ -578,6 +578,61 @@ export class TestApiService {
         spriteLoadMeter.install(true);
         void this.installEventLogs();
 
+        interface MaskLike {
+            maskGameObject?: { text?: string; displayWidth?: number };
+            scaleFactor: number;
+            _dynamicTexture?: {
+                width: number;
+                height: number;
+                snapshot(callback: (image: HTMLImageElement) => void): void;
+            };
+        }
+        interface ShineLike {
+            list?: unknown[];
+            filters?: { external?: { list?: MaskLike[] } };
+            filterCamera?: { width: number; height: number };
+            x: number;
+            displayWidth: number;
+            parentContainer?: { alpha: number };
+            active: boolean;
+            visible: boolean;
+            setVisible(visible: boolean): void;
+        }
+        interface LocatedTitleShine {
+            scene: Scene;
+            shine: ShineLike;
+            mask: MaskLike;
+        }
+        let cachedTitleShine: LocatedTitleShine | null = null;
+        let frozenTitleShine: LocatedTitleShine | null = null;
+        let shouldResumeTitleShine = false;
+        let originalTitleShineX = 0;
+        let originalTitleShineVisible = true;
+        const locateTitleShine = (): LocatedTitleShine | null => {
+            if (frozenTitleShine) return frozenTitleShine;
+            const scene = this.scenes.getCurrentScene() as unknown as
+                | (Scene & { children?: { list?: unknown[] } })
+                | undefined;
+            if (!scene) return cachedTitleShine;
+            if (scene.scene.key !== 'TitleScene') return null;
+            if (cachedTitleShine?.scene === scene && cachedTitleShine.shine.active) return cachedTitleShine;
+
+            const pending = [...(scene.children?.list ?? [])] as unknown as ShineLike[];
+            while (pending.length > 0) {
+                const shine = pending.pop();
+                if (!shine) continue;
+                if (Array.isArray(shine.list)) pending.push(...(shine.list as ShineLike[]));
+                const mask = shine.filters?.external?.list?.find(
+                    filter => filter.maskGameObject?.text === 'PMD Online',
+                );
+                if (mask) {
+                    cachedTitleShine = { scene, shine, mask };
+                    return cachedTitleShine;
+                }
+            }
+            return null;
+        };
+
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
             // ─── read: live dungeon state ───
             dungeonState: () => ({
@@ -730,6 +785,126 @@ export class TestApiService {
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
+            /**
+             * DPR regression seam for the title's external mask. Returns
+             * copied metadata and a packed alpha>8 glyph bitmap, never live
+             * Phaser objects.
+             */
+            titleShineRenderSeam: async (includeMaskAlpha = true, freezeAtCenter = false) => {
+                const located = locateTitleShine();
+                if (!located) {
+                    return null;
+                }
+                const { scene, shine, mask } = located;
+                const texture = mask._dynamicTexture;
+                if (!texture) return null;
+
+                const renderer = scene.game.renderer as unknown as { width: number; height: number };
+                const metadata = {
+                    scene: scene.scene.key,
+                    dpr: window.devicePixelRatio,
+                    renderer: { width: renderer.width, height: renderer.height },
+                    maskFactor: mask.scaleFactor,
+                    maskTexture: { width: texture.width, height: texture.height },
+                    filterCamera: shine.filterCamera
+                        ? { width: shine.filterCamera.width, height: shine.filterCamera.height }
+                        : null,
+                    shineX: shine.x,
+                    faceWidth: mask.maskGameObject?.displayWidth ?? shine.displayWidth,
+                    logoAlpha: shine.parentContainer?.alpha ?? 0,
+                    frozen: !!frozenTitleShine,
+                };
+                if (
+                    freezeAtCenter &&
+                    metadata.logoAlpha > 0.98 &&
+                    Math.abs(metadata.shineX) < metadata.faceWidth * 0.08
+                ) {
+                    const manager = scene.scene.manager;
+                    shouldResumeTitleShine = !manager.isPaused(scene.scene.key);
+                    frozenTitleShine = located;
+                    originalTitleShineX = shine.x;
+                    originalTitleShineVisible = shine.visible;
+                    if (shouldResumeTitleShine) manager.pause(scene.scene.key);
+                    metadata.frozen = true;
+                }
+                if (!includeMaskAlpha) return metadata;
+
+                const maskAlpha = await new Promise<{
+                    width: number;
+                    height: number;
+                    threshold: number;
+                    packed: Uint8Array;
+                    count: number;
+                    bounds: { minX: number; minY: number; maxX: number; maxY: number } | null;
+                } | null>(resolve => {
+                    texture.snapshot(image => {
+                        const width = image.naturalWidth;
+                        const height = image.naturalHeight;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const context = canvas.getContext('2d', { willReadFrequently: true });
+                        if (!context) {
+                            resolve(null);
+                            return;
+                        }
+                        context.drawImage(image, 0, 0);
+                        const alpha = context.getImageData(0, 0, width, height).data;
+                        const threshold = 8;
+                        const packed = new Uint8Array(Math.ceil((width * height) / 8));
+                        let count = 0;
+                        let minX = width;
+                        let minY = height;
+                        let maxX = -1;
+                        let maxY = -1;
+                        for (let y = 0; y < height; y += 1) {
+                            for (let x = 0; x < width; x += 1) {
+                                const index = y * width + x;
+                                if (alpha[index * 4 + 3] <= threshold) continue;
+                                packed[index >>> 3] |= 1 << (index & 7);
+                                count += 1;
+                                minX = Math.min(minX, x);
+                                minY = Math.min(minY, y);
+                                maxX = Math.max(maxX, x);
+                                maxY = Math.max(maxY, y);
+                            }
+                        }
+                        resolve({
+                            width,
+                            height,
+                            threshold,
+                            packed,
+                            count,
+                            bounds: count ? { minX, minY, maxX, maxY } : null,
+                        });
+                    });
+                });
+                if (!maskAlpha) return null;
+
+                return { ...metadata, maskAlpha };
+            },
+            /** Toggle only this scene's shine for paired render captures. */
+            titleShineVisible: (visible: boolean): boolean => {
+                const located = locateTitleShine();
+                if (!located) return false;
+                located.shine.setVisible(visible);
+                return true;
+            },
+            /** Restore the shine state and release a scene frozen by the capture seam. */
+            titleShineResume: (): boolean => {
+                if (!frozenTitleShine) return false;
+                frozenTitleShine.shine.x = originalTitleShineX;
+                frozenTitleShine.shine.setVisible(originalTitleShineVisible);
+                if (shouldResumeTitleShine) {
+                    frozenTitleShine.scene.scene.manager.resume(frozenTitleShine.scene.scene.key);
+                }
+                frozenTitleShine = null;
+                cachedTitleShine = null;
+                shouldResumeTitleShine = false;
+                originalTitleShineVisible = true;
+                return true;
+            },
 
             // ─── party orders + leader switch (doc 30 §1.5) ───
             /**
