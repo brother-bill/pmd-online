@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { BaseScene } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
@@ -82,13 +82,6 @@ function createScene(): TestScene {
 }
 
 describe('BaseScene onBus cleanup', () => {
-    beforeAll(() => {
-        // handleShutdown reads the Phaser UMD global for scene-event keys.
-        (globalThis as { Phaser?: unknown }).Phaser = {
-            Scenes: { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
-        };
-    });
-
     /**
      * Two of the three assertions below are NEGATIVE — "this listener did not
      * run after shutdown" — and nothing can fail on an emitter that calls
@@ -157,12 +150,6 @@ describe('BaseScene onBus cleanup', () => {
  * rest of that scene's teardown. See `BaseScene.handleShutdown`.
  */
 describe('BaseScene teardown ordering', () => {
-    beforeAll(() => {
-        (globalThis as { Phaser?: unknown }).Phaser = {
-            Scenes: { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
-        };
-    });
-
     afterEach(() => {
         while (liveScenes.length > 0) liveScenes.pop()?.shutdownNow();
         EventBus.removeAllListeners();

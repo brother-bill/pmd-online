@@ -293,7 +293,10 @@ down or visibly wrong:
    calls `this.events.on(Phaser.Scenes.Events.SHUTDOWN, …)` —
    `district.scene.ts:85-86` even does so at module load. **This is
    fixable on v3 today and is filed below as P4-0; this job does not fix
-   it.** (The first rough grep counted 44 files; that figure included the
+   it.**
+   _(Landed 2026-09-25, fleet job #1310: the 36 sites import `phaser`, and
+   `pmd/no-global-phaser` in `eslint-rules/` — which reported exactly these
+   36 on the unfixed tree and none of the type-only files — fails the next.)_ (The first rough grep counted 44 files; that figure included the
    type-only files.)
 2. **Device-pixel canvas** (§2.1) — structural cast.
 3. **World-text snapping** (§2.1) — the flag it forces no longer decides.
