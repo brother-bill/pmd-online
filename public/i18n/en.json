@@ -3567,6 +3567,37 @@
                 "title": "Revive who?",
                 "hint": "Spend the {{item}} on a fallen teammate. No need to reach them first.",
                 "where": "B{{floor}}F ({{x}},{{y}}) · {{tiles}} tiles"
+            },
+            "status": {
+                "open": "Co-op Status",
+                "aria": "Co-op party status",
+                "title": "Co-op Party",
+                "code": "Party code {{code}}",
+                "solo": "You are not in a co-op party. Create or join one from Play Together to see your teammates here.",
+                "count": "Players connected: {{count}}",
+                "list": "Party members",
+                "you": "(you)",
+                "level": "Lv {{level}}",
+                "hp-stale": "{{hp}} of {{max}} HP (last known)",
+                "hp-unknown": "HP not shared",
+                "conditions": "Conditions: {{list}}",
+                "conditions-none": "No status conditions",
+                "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
+                "conn": {
+                    "self": "This device",
+                    "connected": "Connected · ping {{ms}} ms round trip",
+                    "measuring": "Connected · measuring ping…",
+                    "unavailable": "Ping unavailable",
+                    "stale": "No recent reply · last ping {{ms}} ms",
+                    "disconnected": "Disconnected"
+                },
+                "chip": {
+                    "connected": "{{ms}}ms",
+                    "measuring": "ping…",
+                    "unavailable": "no ping",
+                    "stale": "{{ms}}ms?",
+                    "disconnected": "offline"
+                }
             }
         },
         "settings": {

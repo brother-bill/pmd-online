@@ -130,6 +130,24 @@ export const BALANCE = {
     partyMissionPlanWaitMs: 6_000,
 
     /**
+     * Party status screen (co-op ping + HP). `partyPingProbeMs` is how often
+     * each connected peer gets ONE targeted `rttProbe`; the echo is timed
+     * locally as a full round trip — nothing here pretends to know the
+     * one-way latency. A measurement older than `partyPingStaleMs` (three
+     * missed probes) reads as stale, and a connection that has never answered
+     * inside that window reads as "ping unavailable" (an older build without
+     * the probe channel). Presence older than `partyPresenceStaleMs` (three
+     * missed 3s heartbeats) marks HP as last-known. A peer that left stays on
+     * the screen as disconnected for `partyDepartedVisibleMs`, then drops off.
+     * `partyPingReplyMinGapMs` caps how often we echo one peer's probes.
+     */
+    partyPingProbeMs: 5_000,
+    partyPingStaleMs: 15_000,
+    partyPresenceStaleMs: 10_000,
+    partyDepartedVisibleMs: 60_000,
+    partyPingReplyMinGapMs: 1_000,
+
+    /**
      * How a defeat's EXP is shared across the humans who fought it (owner
      * report 2026-09-21 — before this, only the client that landed the
      * final blow was paid at all).

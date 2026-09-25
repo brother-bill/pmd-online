@@ -50,6 +50,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -186,11 +187,21 @@ const PAD_ACTIONS = {
                 (click)="openStatus()">
                 {{ t('story.status.open') }}
             </button>
-            @if (canRest()) {
+            <!-- Co-op party status: human teammates' HP, conditions and the
+                 measured ping to each. "Party" above is the recruited team;
+                 this is the online one, hence its own word. -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 7"
                 (mouseenter)="selectIndex(7)"
+                (click)="openPartyStatus()">
+                {{ t('story.party.status.open') }}
+            </button>
+            @if (canRest()) {
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 8"
+                (mouseenter)="selectIndex(8)"
                 (click)="doRest()">
                 Rest (save & leave)
             </button>
@@ -549,9 +560,9 @@ export class DungeonGroundMenuComponent {
             !!megaEligibility(p.speciesName, p.heldItem, p.moves)
         );
     });
-    /** Menu index of the Mega Evolve entry (after Status / optional Rest). */
+    /** Menu index of the Mega Evolve entry (after Co-op Status / optional Rest). */
     protected megaIndex(): number {
-        return this.canRest() ? 8 : 7;
+        return this.canRest() ? 9 : 8;
     }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
@@ -1304,6 +1315,12 @@ export class DungeonGroundMenuComponent {
         openStatusPanel(this.dialogService, leader, this.store.currentWeather());
     }
 
+    /** Same screen and opener as the town Tab menu and the party rail. */
+    protected openPartyStatus(): void {
+        this.closeMenu();
+        openPartyStatus(this.dialogService);
+    }
+
     /** Park the run on the expedition board and head home (doc 05 §4). */
     protected doRest(): void {
         this.closeMenu();
@@ -1619,7 +1636,8 @@ export class DungeonGroundMenuComponent {
                 else if (idx === 4) this.openAudioSettings();
                 else if (idx === 5) this.openParty();
                 else if (idx === 6) this.openStatus();
-                else if (idx === 7 && this.canRest()) this.doRest();
+                else if (idx === 7) this.openPartyStatus();
+                else if (idx === 8 && this.canRest()) this.doRest();
                 else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
                 break;
             case 'party': {
@@ -1694,7 +1712,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 8 : 7) + (this.canMega() ? 1 : 0);
+                return (this.canRest() ? 9 : 8) + (this.canMega() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
             case 'link-moves':

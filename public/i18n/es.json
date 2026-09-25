@@ -2682,6 +2682,37 @@
                 "title": "¿A quién reanimas?",
                 "hint": "Usa la {{item}} en un compañero caído. No hace falta llegar hasta él.",
                 "where": "B{{floor}} ({{x}},{{y}}) · {{tiles}} casillas"
+            },
+            "status": {
+                "open": "Estado cooperativo",
+                "aria": "Estado del equipo cooperativo",
+                "title": "Equipo cooperativo",
+                "code": "Código de equipo {{code}}",
+                "solo": "No estás en un equipo cooperativo. Crea uno o únete desde Jugar juntos para ver aquí a tus compañeros.",
+                "count": "Jugadores conectados: {{count}}",
+                "list": "Miembros del equipo",
+                "you": "(tú)",
+                "level": "Nv. {{level}}",
+                "hp-stale": "{{hp}} de {{max}} PS (último dato)",
+                "hp-unknown": "PS no compartidos",
+                "conditions": "Estados: {{list}}",
+                "conditions-none": "Sin problemas de estado",
+                "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
+                "conn": {
+                    "self": "Este dispositivo",
+                    "connected": "Conectado · ping de {{ms}} ms (ida y vuelta)",
+                    "measuring": "Conectado · midiendo el ping…",
+                    "unavailable": "Ping no disponible",
+                    "stale": "Sin respuesta reciente · último ping {{ms}} ms",
+                    "disconnected": "Desconectado"
+                },
+                "chip": {
+                    "connected": "{{ms}} ms",
+                    "measuring": "ping…",
+                    "unavailable": "sin ping",
+                    "stale": "{{ms}} ms?",
+                    "disconnected": "fuera"
+                }
             }
         },
         "settings": {
