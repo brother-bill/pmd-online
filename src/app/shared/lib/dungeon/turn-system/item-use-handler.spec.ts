@@ -467,7 +467,8 @@ describe('peer-thrown supportive items (doc 10 §2 owner authority)', () => {
         expect(isSupportiveEffect('heal-hp')).toBe(true);
         expect(isSupportiveEffect('cure-status')).toBe(true);
         expect(isSupportiveEffect('restore-pp')).toBe(true);
-        expect(isSupportiveEffect('heal-belly')).toBe(true);
+        // Food is CAUGHT by a teammate, never eaten on hit (2026-09-25)
+        expect(isSupportiveEffect('heal-belly')).toBe(false);
         expect(isSupportiveEffect('damage')).toBe(false);
         expect(isSupportiveEffect('warp')).toBe(false);
         expect(isSupportiveEffect('apply-status')).toBe(false);

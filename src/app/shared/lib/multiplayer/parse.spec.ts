@@ -163,6 +163,7 @@ describe('parse gate — floor intents', () => {
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
             { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
+            { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red', catcher: 'peer-b' },
             { kind: 'kecleonTheft', cause: 'unpaid' },
             {
                 kind: 'kecleonCheckout',
@@ -289,6 +290,14 @@ describe('parse gate — floor intents', () => {
         }
     });
 
+    it('refuses a caught throw whose catcher is not a peer id', () => {
+        for (const catcher of [null, 7, '', { peerId: 'p' }]) {
+            expect(
+                parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'apple_red', catcher }),
+            ).toBeNull();
+        }
+    });
+
     it('refuses a hit that would HEAL its target, and a malformed optional field', () => {
         expect(
             parseFloorIntent({ kind: 'attackHitPeer', targetPeerId: 'p', damage: -9999 }),
@@ -400,6 +409,7 @@ describe('parse gate — floor events', () => {
             { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },
+            { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', instanceId: 'i2:9', catcherPeerId: 'q' },
             { kind: 'moveRejected', peerId: 'p', at: { x: 1, y: 1 }, reason: 'occupied' },
             { kind: 'peerAtStairs', peerId: 'p', waiting: true, transitionId: 3 },
             {

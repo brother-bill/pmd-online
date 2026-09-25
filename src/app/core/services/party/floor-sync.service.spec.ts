@@ -1023,6 +1023,86 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         });
     });
 
+    /**
+     * A thrown Apple caught by a teammate (doc 06 §3.6, owner 2026-09-25).
+     * The host arbitration is floor-sim.spec.ts; these are the clients: the
+     * catcher is told exactly once, whatever the transport repeats, and
+     * nobody else is told to catch.
+     */
+    describe('a caught throw reaches its catcher once', () => {
+        const AT: GridPos = { x: 6, y: 5 };
+        interface Drop {
+            at: GridPos;
+            itemKey: string;
+            count: number;
+            catchIt: boolean;
+        }
+
+        function listen(): Drop[] {
+            const drops: Drop[] = [];
+            sync.onPeerItemDropped = (at, itemKey, count, catchIt) =>
+                void drops.push({ at, itemKey, count, catchIt });
+            return drops;
+        }
+
+        it('host → guest: our drop goes out naming the catcher', () => {
+            hostFloor();
+            sync.reportItemDropped(AT, 'apple_red', 1, PEER);
+            const drops = session.sent.filter(e => e.body.kind === 'itemDropped');
+            expect(drops).toHaveLength(1);
+            expect(drops[0].body).toMatchObject({
+                byPeerId: SELF, catcherPeerId: PEER, itemKey: 'apple_red', count: 1,
+            });
+        });
+
+        it('guest → host: the host catches, and a resent intent is not a second apple', () => {
+            hostFloor();
+            const drops = listen();
+            const envelope = {
+                from: PEER, seq: 1, sentAt: 0,
+                intent: { kind: 'dropItem', at: AT, itemKey: 'apple_red', catcher: SELF },
+            };
+            session.onFloorIntent!(envelope, PEER);
+            session.onFloorIntent!(envelope, PEER);
+            expect(drops).toEqual([{ at: AT, itemKey: 'apple_red', count: 1, catchIt: true }]);
+            expect(session.sent.filter(e => e.body.kind === 'itemDropped')).toHaveLength(1);
+        });
+
+        it('guest → guest: the host relays it and does not catch it itself', () => {
+            hostFloor();
+            const drops = listen();
+            session.onFloorIntent!(
+                { from: PEER, seq: 1, sentAt: 0, intent: { kind: 'dropItem', at: AT, itemKey: 'apple_red', catcher: VICTIM } },
+                PEER,
+            );
+            expect(drops).toEqual([{ at: AT, itemKey: 'apple_red', count: 1, catchIt: false }]);
+            expect(session.sent.find(e => e.body.kind === 'itemDropped')?.body)
+                .toMatchObject({ catcherPeerId: VICTIM });
+        });
+
+        it('follower: named, we catch — once, however often or late the event comes', () => {
+            followFloor('aaa-host');
+            const drops = listen();
+            const event: FloorEvent = { seq: 1, floor: 1, body: {
+                kind: 'itemDropped', byPeerId: PEER, at: AT, itemKey: 'apple_red',
+                instanceId: 'i1:1', catcherPeerId: SELF,
+            } };
+            session.onFloorEvent!(event, 'aaa-host');
+            session.onFloorEvent!(event, 'aaa-host');
+            expect(drops).toEqual([{ at: AT, itemKey: 'apple_red', count: 1, catchIt: true }]);
+        });
+
+        it('follower: a catch named for somebody else only puts the item down', () => {
+            followFloor('aaa-host');
+            const drops = listen();
+            session.onFloorEvent!({ seq: 1, floor: 1, body: {
+                kind: 'itemDropped', byPeerId: 'aaa-host', at: AT, itemKey: 'apple_red',
+                instanceId: 'i1:1', catcherPeerId: PEER,
+            } }, 'aaa-host');
+            expect(drops).toEqual([{ at: AT, itemKey: 'apple_red', count: 1, catchIt: false }]);
+        });
+    });
+
     // ─── a defeated player leaves the round (owner report 2026-09-21) ───
 
     /** Put an enemy on the floor so the danger-scoped lockstep is live. */
