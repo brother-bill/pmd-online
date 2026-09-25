@@ -1,5 +1,6 @@
 import { EnemyAI } from './enemy-ai';
-import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { createEntityStats } from './entity-stats-factory';
+import type { DungeonEntity, EntityStatus, GridPosition, TurnEngineContext } from './entity-types';
 
 /** Minimal ally that follows the leader (no hostiles in sight). */
 function makeAlly(iq?: number, iqGroup?: string): DungeonEntity {
@@ -89,6 +90,144 @@ describe('EnemyAI — Wary Fighter retreat', () => {
         expect(action.type).toBe('move');
         expect(action.targetPosition).toEqual({ x: 5, y: 6 }); // away from (5,4)
         expect(ally.stats.waryRetreat).toBe(false); // consumed
+    });
+});
+
+describe('EnemyAI — deterministic target selection', () => {
+    function body(
+        id: string,
+        position: GridPosition,
+        options: {
+            enemy?: boolean;
+            boss?: boolean;
+            peer?: boolean;
+            hp?: number;
+            statuses?: EntityStatus[];
+        } = {},
+    ): DungeonEntity {
+        const enemy = options.enemy ?? false;
+        const species = options.boss ? 'Articuno' : enemy ? 'Rattata' : 'Pikachu';
+        const stats = createEntityStats(species, options.boss ? 50 : 5);
+        stats.hp = options.hp ?? stats.hp;
+        return {
+            id,
+            speciesName: species,
+            pokemonId: options.boss ? '0144' : enemy ? '0019' : '0025',
+            position: { ...position },
+            direction: 'right',
+            isPlayer: !enemy && !options.peer,
+            isAlly: options.peer ?? false,
+            isBoss: options.boss ?? false,
+            moves: ['Tackle'],
+            stats,
+            statuses: options.statuses ?? [],
+        } as unknown as DungeonEntity;
+    }
+
+    function board(
+        enemy: DungeonEntity,
+        targets: DungeonEntity[],
+        walls: GridPosition[] = [],
+    ): TurnEngineContext {
+        const wall = (p: GridPosition) => walls.some(w => w.x === p.x && w.y === p.y);
+        return {
+            isWalkable: (p: GridPosition) => !wall(p),
+            isWalkableFor: (_entity: DungeonEntity, p: GridPosition) => !wall(p),
+            getEntityAt: (p: GridPosition) =>
+                [enemy, ...targets].find(e => e.position.x === p.x && e.position.y === p.y),
+            getEntitiesById: (id: string) => [enemy, ...targets].find(e => e.id === id),
+            canMoveTo: (_entity: DungeonEntity, p: GridPosition) =>
+                !wall(p) && !targets.some(e => e.stats.hp > 0 && e.position.x === p.x && e.position.y === p.y),
+        } as unknown as TurnEngineContext;
+    }
+
+    function selectedPosition(enemy: DungeonEntity): GridPosition | undefined {
+        return (enemy as DungeonEntity & { lastKnownPlayerPos?: GridPosition }).lastKnownPlayerPos;
+    }
+
+    it('makes ordinary enemies and bosses choose nearest, not the last coordinate scanned', () => {
+        for (const boss of [false, true]) {
+            const enemy = body('enemy', { x: 5, y: 5 }, { enemy: true, boss });
+            const nearerEarlierInScan = body('peer-near', { x: 3, y: 5 }, { peer: true });
+            const fartherLaterInScan = body('player-far', { x: 8, y: 5 });
+
+            EnemyAI.decide(enemy, board(enemy, [nearerEarlierInScan, fartherLaterInScan]));
+
+            expect(selectedPosition(enemy), `boss=${boss}`).toEqual(nearerEarlierInScan.position);
+        }
+    });
+
+    it('keeps scan-order ties stable without consuming randomness', () => {
+        const enemy = body('boss', { x: 5, y: 5 }, { enemy: true });
+        const first = body('peer-first', { x: 3, y: 5 }, { peer: true });
+        const second = body('player-second', { x: 7, y: 5 });
+        const context = board(enemy, [first, second]);
+
+        for (let turn = 0; turn < 5; turn++) {
+            EnemyAI.decide(enemy, context);
+            expect(selectedPosition(enemy)).toEqual(first.position);
+        }
+    });
+
+    it('skips dead, invisible and wall-phased bodies and selects a valid fallback', () => {
+        const enemy = body('boss', { x: 5, y: 5 }, { enemy: true });
+        const dead = body('dead', { x: 4, y: 4 }, { hp: 0 });
+        const invisible = body('invisible', { x: 4, y: 5 }, {
+            statuses: [{ type: 'invisible', turnsLeft: 3 }],
+        });
+        const inWall = body('in-wall', { x: 5, y: 4 });
+        const valid = body('valid', { x: 7, y: 5 });
+
+        EnemyAI.decide(enemy, board(enemy, [dead, invisible, inWall, valid], [inWall.position]));
+
+        expect(selectedPosition(enemy)).toEqual(valid.position);
+    });
+
+    it('retargets immediately after death or board removal (disconnect/stairs)', () => {
+        const enemy = body('boss', { x: 5, y: 5 }, { enemy: true });
+        const targets = [
+            body('peer', { x: 4, y: 5 }, { peer: true }),
+            body('player', { x: 7, y: 5 }),
+        ];
+        const context = board(enemy, targets);
+
+        EnemyAI.decide(enemy, context);
+        expect(selectedPosition(enemy)).toEqual(targets[0].position);
+
+        targets[0].stats.hp = 0;
+        EnemyAI.decide(enemy, context);
+        expect(selectedPosition(enemy)).toEqual(targets[1].position);
+
+        targets.splice(1, 1); // peer mirror removal: disconnect or waiting on stairs
+        const replacement = body('remaining-player', { x: 5, y: 7 });
+        targets.push(replacement);
+        EnemyAI.decide(enemy, context);
+        expect(selectedPosition(enemy)).toEqual(replacement.position);
+    });
+
+    it('does not turn Taunt into an MMO-style threat or target lock', () => {
+        const enemy = body('taunted-boss', { x: 5, y: 5 }, {
+            enemy: true,
+            statuses: [{ type: 'taunt', turnsLeft: 3 }],
+        });
+        const nearer = body('nearer', { x: 4, y: 5 });
+        const farther = body('farther', { x: 8, y: 5 });
+
+        EnemyAI.decide(enemy, board(enemy, [nearer, farther]));
+
+        expect(selectedPosition(enemy)).toEqual(nearer.position);
+    });
+
+    it('waits on the nearest visible target when temporarily path-blocked', () => {
+        const enemy = body('enemy', { x: 5, y: 5 }, { enemy: true });
+        const target = body('player', { x: 7, y: 5 });
+        const context = board(enemy, [target]);
+        context.canMoveTo = () => false;
+
+        const action = EnemyAI.decide(enemy, context);
+
+        expect(selectedPosition(enemy)).toEqual(target.position);
+        expect(action.type).toBe('wait');
     });
 });
 
