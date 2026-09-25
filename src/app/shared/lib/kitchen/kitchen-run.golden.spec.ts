@@ -70,6 +70,11 @@ const MOVED = [
  * The ledger, till and hash all move with that. R19's lost-day rule cannot
  * touch this pin: the run plays under relaxed patience, which has no
  * lost-customer limit, and no day lost a customer anyway.
+ *
+ * Checked, not moved, by #708's star re-fit (the Diner's star dishes 8/14/20
+ * → 6/12/18, doc 45 §13.1): solo, a 2★ day needs round(12 × 0.775 × the
+ * day's arrival scale) = 9, 10 and 10 dishes on days 1–3, against 8, 9 and
+ * 8 served — so every day is still 1★ and the ledger, till and hash stand.
  */
 const GOLDEN = {
     // 387 − 150 (the plate rack) + 396 + 403.
