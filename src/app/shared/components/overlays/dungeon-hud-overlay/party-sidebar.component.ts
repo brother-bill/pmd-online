@@ -10,6 +10,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
+    type PeerConnectionView,
     type PeerPresence,
 } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
@@ -19,6 +20,11 @@ import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import {
+    CONNECTION_CHIP_KEY,
+    CONNECTION_TEXT,
+    openPartyStatus,
+} from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
@@ -125,8 +131,13 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
             </div>
             }
-            <!-- Readouts first, then the rail's two buttons -->
+            <!-- Readouts first, then the rail's buttons -->
             <ng-container [ngTemplateOutlet]="statusEntry" />
+            <!-- Everyone's HP, conditions and measured ping in one place.
+                 The ground menu has the same entry for keyboard and pad. -->
+            <button type="button" class="pmd-button status-btn" (click)="openPartyStatus()">
+                {{ t('story.party.status.open') }}
+            </button>
             @if (canForfeit()) {
             <!-- Bowing out is never blocked (doc 25 §6) and it is the one
                  way to end a match nobody has to wait for -->
@@ -195,6 +206,14 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     }
                     <!-- Guild seal (doc 28 §2): glyph AND word, both states -->
                     <app-registered-seal class="seal" [registered]="peer.vf === 1" />
+                    <!-- Measured round trip, compact. The short form is for
+                         the eye; a screen reader gets the whole sentence,
+                         so "measuring" can never be heard as 0 ms. -->
+                    @let link = session.connectionFor(peer.peerId);
+                    <span class="ping-chip" [attr.data-state]="link.state">
+                        <span aria-hidden="true">{{ connectionGlyph(link.state) }} {{ pingChip(link) }}</span>
+                        <span class="sr-only">{{ pingSentence(link) }}</span>
+                    </span>
                 </div>
                 <div
                     class="hp-bar"
@@ -351,6 +370,13 @@ import { locationKeyFor } from '../../../config/scene-registry';
 
             .peer-detail .seal {
                 margin-left: 4px;
+            }
+
+            .ping-chip {
+                float: right;
+                margin-left: 4px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                opacity: 0.85;
             }
 
             .hp-bar {
@@ -530,6 +556,22 @@ export class PartySidebarComponent implements OnDestroy {
         const leader = this.store.playerEntity();
         if (!leader) return;
         openStatusPanel(this.dialogService, leader, this.store.currentWeather());
+    }
+
+    protected openPartyStatus(): void {
+        openPartyStatus(this.dialogService);
+    }
+
+    protected connectionGlyph(state: PeerConnectionView['state']): string {
+        return CONNECTION_TEXT[state].glyph;
+    }
+
+    protected pingChip(link: PeerConnectionView): string {
+        return this.t(CONNECTION_CHIP_KEY[link.state], { ms: link.rttMs ?? 0 });
+    }
+
+    protected pingSentence(link: PeerConnectionView): string {
+        return this.t(CONNECTION_TEXT[link.state].key, { ms: link.rttMs ?? 0 });
     }
 
     protected async forfeit(): Promise<void> {
