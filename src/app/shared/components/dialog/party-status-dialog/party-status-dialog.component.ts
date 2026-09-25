@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -14,6 +14,7 @@ import {
     type PartyStatusRow,
     type PeerConnectionView,
 } from '../../../lib/multiplayer/party-status';
+import { formatConnectionReport } from './party-connection-report';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -55,7 +56,7 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
  * updates are left out of it on purpose, or it would talk every five seconds.
  * The frame supplies the dialog role, focus trap and scroll owner;
  * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
- * the Close button, the one control.
+ * the footer controls.
  */
 @Component({
     selector: 'app-party-status-dialog',
@@ -114,12 +115,45 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                     }
                 </ul>
                 <p class="note">{{ t('story.party.status.note') }}</p>
+                @if (reportStatusKey(); as statusKey) {
+                <p
+                    class="report-status"
+                    [attr.role]="reportStatus() === 'fallback' || reportStatus() === 'unavailable' ? 'alert' : 'status'">
+                    {{ t(statusKey) }}
+                </p>
+                }
+                @if (reportStatus() === 'fallback' && reportText()) {
+                <div class="report-fallback">
+                    <label for="party-connection-report">{{ t('story.party.status.report.fallback-label') }}</label>
+                    <textarea
+                        #reportField
+                        id="party-connection-report"
+                        rows="8"
+                        readonly
+                        spellcheck="false"
+                        [value]="reportText()"></textarea>
+                    <button type="button" class="pmd-button select-report" (click)="reportField.select()">
+                        {{ t('story.party.status.report.select') }}
+                    </button>
+                </div>
+                }
                 }
             </div>
 
-            <button type="button" class="pmd-button close" pmdDialogFooter (click)="close()">
-                {{ t('story.status.close') }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                @if (session.isActive()) {
+                <button
+                    type="button"
+                    class="pmd-button copy-report"
+                    [disabled]="reportStatus() === 'preparing'"
+                    (click)="copyConnectionReport()">
+                    {{ t(reportStatus() === 'preparing' ? 'story.party.status.report.preparing' : 'story.party.status.report.copy') }}
+                </button>
+                }
+                <button type="button" class="pmd-button close" (click)="close()">
+                    {{ t('story.status.close') }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -148,6 +182,39 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
             .note {
                 font-size: 11px;
                 opacity: 0.75;
+            }
+
+            .report-status {
+                margin: 0;
+                font-size: 12px;
+            }
+
+            .report-fallback {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-size: 12px;
+            }
+
+            .report-fallback textarea {
+                box-sizing: border-box;
+                width: 100%;
+                max-height: calc(26vh * var(--ui-dialog-zoom-inv));
+                min-height: 120px;
+                resize: vertical;
+                color: inherit;
+                background: rgba(0, 0, 0, 0.45);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                font: inherit;
+                line-height: 1.35;
+            }
+
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 8px;
+                margin-top: 8px;
             }
 
             .members {
@@ -246,8 +313,7 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
             }
 
             .close {
-                margin-top: 8px;
-                align-self: flex-end;
+                margin: 0;
             }
         `,
     ],
@@ -256,6 +322,22 @@ export class PartyStatusDialogComponent {
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly reportText = signal('');
+    protected readonly reportStatus = signal<'idle' | 'preparing' | 'copied' | 'fallback' | 'unavailable'>('idle');
+    protected readonly reportStatusKey = computed(() => {
+        switch (this.reportStatus()) {
+            case 'preparing':
+                return 'story.party.status.report.status-preparing';
+            case 'copied':
+                return 'story.party.status.report.status-copied';
+            case 'fallback':
+                return 'story.party.status.report.status-fallback';
+            case 'unavailable':
+                return 'story.party.status.report.status-unavailable';
+            default:
+                return null;
+        }
+    });
 
     /**
      * Rebuilt on any presence, membership or link change, and on the
@@ -323,6 +405,31 @@ export class PartyStatusDialogComponent {
     protected connectionText(row: PartyStatusRow): string {
         if (!row.connection) return this.t('story.party.status.conn.self');
         return this.t(CONNECTION_TEXT[row.connection.state].key, { ms: row.connection.rttMs ?? 0 });
+    }
+
+    /** Collect and copy diagnostics only after the player activates this control. */
+    protected async copyConnectionReport(): Promise<void> {
+        if (!this.session.isActive() || this.reportStatus() === 'preparing') return;
+        this.reportText.set('');
+        this.reportStatus.set('preparing');
+        try {
+            const diagnostics = await this.session.connectionDiagnostics();
+            const members = this.session.peers().map(({ peerId, name, species }) => ({ peerId, name, species }));
+            const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params));
+            this.reportText.set(report);
+
+            try {
+                const clipboard = globalThis.navigator?.clipboard;
+                if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
+                await clipboard.writeText(report);
+                this.reportText.set('');
+                this.reportStatus.set('copied');
+            } catch {
+                this.reportStatus.set('fallback');
+            }
+        } catch {
+            this.reportStatus.set('unavailable');
+        }
     }
 
     protected close(): void {
