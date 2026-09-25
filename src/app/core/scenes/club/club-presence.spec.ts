@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -157,8 +157,11 @@ function peer(over: Partial<PeerPresence> = {}): PeerPresence {
 }
 
 /** What `ClubScene.ghosts()` passes, so the spec drives the shipped options. */
-function clubLayer(over: Partial<PeerGhostOptions> = {}): PeerGhostLayer {
-    return new PeerGhostLayer(fakeScene, loader, {
+function clubLayer(
+    over: Partial<PeerGhostOptions> = {},
+    pokemonLoader: PokemonLoaderService = loader,
+): PeerGhostLayer {
+    return new PeerGhostLayer(fakeScene, pokemonLoader, {
         scale: CLUB_WALK.scale,
         labelDy: GHOST_LABEL_DY,
         addLabel: (x, y) => fakeLabel(x, y),
@@ -375,6 +378,43 @@ describe('entering the club clears the outdoor presence ghost', () => {
 // ──────────────────────────────────────────── the club's own ghost, on the floor
 
 describe('a ghost on the dance floor', () => {
+    it('lets the evolved body supersede an old atlas that arrives late', async () => {
+        const releases = new Map<string, (manager: unknown) => void>();
+        const destroyed = { Squirtle: vi.fn(), Wartortle: vi.fn() };
+        const loadPokemon = vi.fn(
+            (_scene: unknown, _id: string, species: string) =>
+                new Promise(resolve => releases.set(species, resolve)),
+        );
+        const layer = clubLayer(
+            {},
+            { loadPokemon } as unknown as PokemonLoaderService,
+        );
+
+        layer.render([peer({ species: 'Squirtle' })]);
+        layer.render([peer({ species: 'Wartortle' })]);
+        expect(loadPokemon).toHaveBeenCalledTimes(2);
+        expect(loadPokemon).toHaveBeenLastCalledWith(
+            fakeScene,
+            '0008',
+            'Wartortle',
+            { animations: ['Idle', 'Walk'] },
+        );
+
+        releases.get('Wartortle')!({ destroy: destroyed.Wartortle });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(layer.snapshot()).toHaveLength(1);
+        expect(layer.snapshot()[0]?.species).toBe('Wartortle');
+
+        // The pre-evolution request is allowed to finish (a browser cannot
+        // cancel Phaser's shared loader), but it owns no body anymore.
+        releases.get('Squirtle')!({ destroy: destroyed.Squirtle });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(layer.snapshot()).toHaveLength(1);
+        expect(layer.snapshot()[0]?.species).toBe('Wartortle');
+        expect(destroyed.Squirtle).toHaveBeenCalledOnce();
+        expect(destroyed.Wartortle).not.toHaveBeenCalled();
+    });
+
     it("is drawn at the room's scale, not a district's", async () => {
         const seen: FakeSprite[] = [];
         const layer = clubLayer({ sort: sprite => void seen.push(sprite as FakeSprite) });

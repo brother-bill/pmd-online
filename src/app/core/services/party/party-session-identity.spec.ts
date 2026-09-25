@@ -2,10 +2,18 @@ import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
+import { RosterIdentityService } from '../save/roster-identity.service';
+import type { PmdRosterEntry } from '../database/database.service';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
     onMessage?: (payload: unknown, context: { peerId: string }) => void;
+}
+
+interface FakeRoom {
+    peerId: string;
+    actions: Map<string, Action>;
+    onPeerJoin?: (peerId: string) => void;
 }
 
 /**
@@ -16,11 +24,6 @@ interface Action {
  * ARGUMENT the transport supplies rather than a field in the payload.
  */
 function partyBus() {
-    interface FakeRoom {
-        peerId: string;
-        actions: Map<string, Action>;
-        onPeerJoin?: (peerId: string) => void;
-    }
     const rooms: FakeRoom[] = [];
     const fake: typeof joinRoom = (() => {
         const room: FakeRoom = {
@@ -108,6 +111,22 @@ describe('party presence — a leader change re-announces the identity', () => {
     /** Let the two awaited save reads inside `loadLocalIdentity` settle. */
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
+    const rosterEntry = (
+        species: string,
+        partySlot: number,
+        level = 12,
+    ): PmdRosterEntry => ({
+        id: 'starter',
+        species,
+        dexNo: species === 'Wartortle' ? 8 : 7,
+        level,
+        xp: 0,
+        moves: [],
+        partySlot,
+        isBossRecruit: false,
+        recruitedAt: '2026-09-25T00:00:00.000Z',
+    });
+
     it('moves the species a teammate sees, and carries the level and seal with it', async () => {
         const rooms = partyBus();
         const sender = await connect();
@@ -148,6 +167,40 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(presence.mock.calls.length).toBe(before + 1);
+    });
+
+    it('pushes a leader evolution now, ignores a nonleader evolution, and serves late joiners', async () => {
+        const rooms = partyBus();
+        await connect();
+        const receiver = await connect();
+        await settle();
+        const identity = TestBed.inject(RosterIdentityService);
+        const presence = rooms[0].actions.get('presence')!.send;
+        const before = presence.mock.calls.length;
+
+        // A party ally changing form is not our advertised identity.
+        identity.publish({
+            before: rosterEntry('Squirtle', 1),
+            after: rosterEntry('Wartortle', 1),
+        });
+        await settle();
+        expect(presence.mock.calls.length).toBe(before);
+
+        leader = { species: 'Wartortle', level: 16 };
+        identity.publish({
+            before: rosterEntry('Squirtle', 0, 16),
+            after: rosterEntry('Wartortle', 0, 16),
+        });
+        await settle();
+        expect(receiver.peers().find(p => p.peerId === rooms[0].peerId)?.species).toBe(
+            'Wartortle',
+        );
+
+        const late = await connect();
+        await settle();
+        // Trystero's peer-join callback makes the existing peer respond with
+        // its already-evolved identity rather than a join-time snapshot.
+        expect(late.peers().find(p => p.peerId === rooms[0].peerId)?.species).toBe('Wartortle');
     });
 
     it('is a no-op outside a session, and after leaving one', async () => {

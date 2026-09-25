@@ -249,6 +249,7 @@ export class LandingScene extends DistrictScene {
 
     /** A dialog closed: re-read the pond's Gate, then the labels it colours. */
     protected override onUiClosed(): void {
+        super.onUiClosed();
         void this.hasPondBeat().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.pondUnlocked) return;
             this.pondUnlocked = unlocked;
