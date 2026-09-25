@@ -92,6 +92,8 @@ export interface FloorSimState {
     /** Last applied event seq — gap detection triggers a resync request. */
     seq: number;
     hostId: string;
+    /** Host-ordered, contiguous peer-to-host delivery watermarks. */
+    intentSeen?: Record<string, number>;
     peers: Record<string, FloorPeerState>;
     /** Round lockstep (doc 10 §3): the current world round. */
     round: number;
@@ -234,6 +236,7 @@ export function initialFloorState(
         floor,
         seq: 0,
         hostId,
+        intentSeen: {},
         peers: {},
         round: 0,
         freeMoves: 0,
@@ -759,6 +762,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
     const body = event.body;
 
     switch (body.kind) {
+        case 'intentsSeen':
+            return { ...next, intentSeen: { ...(next.intentSeen ?? {}), ...body.through } };
+
         case 'peerMoved': {
             // In-place reports (spawn announcement, room-index refresh, a
             // rejoining peer) are free — only an actual tile change spends
@@ -919,9 +925,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             delete trapReports[body.peerId];
             const stairsTransitions = { ...(next.stairsTransitions ?? {}) };
             delete stairsTransitions[body.peerId];
+            const intentSeen = { ...(next.intentSeen ?? {}) };
+            delete intentSeen[body.peerId];
             return {
                 ...next,
                 peers,
+                intentSeen,
                 trapReports,
                 downed: withoutDowned(next, body.peerId),
                 atStairs: withoutStairsWaiter(next, body.peerId),
@@ -1163,6 +1172,10 @@ export function floorStateHash(state: FloorSimState): number {
     mix(state.floor);
     mix(state.round);
     mix(state.freeMoves ?? 0);
+    for (const peerId of Object.keys(state.intentSeen ?? {}).sort()) {
+        for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
+        mix(state.intentSeen![peerId]);
+    }
     for (const peerId of Object.keys(state.peers).sort()) {
         const peer = state.peers[peerId];
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));

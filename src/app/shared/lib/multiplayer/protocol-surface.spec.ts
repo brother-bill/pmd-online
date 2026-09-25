@@ -75,6 +75,9 @@ const PROTOCOL_KINDS = [
     // Co-op mission objectives use the same intent-up / ordered-event-down
     // spine, so completion survives history replay and late-join snapshots.
     'completeMission', 'missionCompleted',
+    // Doc 39: one ordered delivery watermark closes the unreliable
+    // peer→host hop without adding per-action acknowledgement kinds.
+    'intentsSeen',
 ].sort();
 
 describe('multiplayer surface (pinned protocol growth)', () => {
