@@ -116,4 +116,23 @@ describe('a walk under the shipped camera numbers', () => {
         expect(Math.min(...world.ally)).toBeLessThanOrEqual(-3);
         expect(signFlips(screen.ally)).toBeLessThan(signFlips(world.ally));
     });
+
+    it('Phaser 4 alone (no scroll floor, sprites on the pixel grid) is no worse than the grid', () => {
+        // doc 47 P4-3: the row camera-pixel-grid.ts keeps as its before/after
+        // for retiring the grid. Equal on a steady clock; on an uneven one,
+        // still bounded to one screen pixel, and fewer reversals.
+        const phaser4 = (frameJitter: number) =>
+            simulateWalk({
+                zoom: BALANCE.dungeonZoom.base,
+                speedPxPerSec: BALANCE.dungeonWalkSpeedPxPerSec,
+                lerp: BALANCE.dungeonCameraLerp,
+                grid: 'none',
+                roundSprites: true,
+                frameJitter,
+            });
+        expect(signFlips(phaser4(0).ally)).toBe(0);
+        const uneven = phaser4(0.2);
+        expect(Math.min(...uneven.ally)).toBeGreaterThanOrEqual(-1);
+        expect(signFlips(uneven.ally)).toBeLessThanOrEqual(signFlips(walk('screen-pixel', undefined, 0.2).ally));
+    });
 });

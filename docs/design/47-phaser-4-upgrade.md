@@ -728,3 +728,145 @@ v4.0.0):
 **Docs for agents:** there is no Phaser API MCP usable here. The "Phaser Game
 Agent MCP" (`npx @phaserjs/game-agent`) is a paid cloud game builder
 (credits), and the Phaser Editor MCP needs Phaser Editor. `https://docs.phaser.io/llms.txt` (HTTP 404) and `llms-full.txt` (HTTP 404) — not served; use the API docs at `https://docs.phaser.io/api-documentation/api-documentation` and the migration guide.
+
+## §14 The upgrade (P4-2 … P4-6, fleet job #1313, 2026-09-25)
+
+pmd-online runs on **`phaser: 4.2.1`** (exact, D5). The singularity lockfile
+is the operator's to regenerate from that pin (P4-6); nothing here edits it.
+
+### What changed, per step
+
+- **P4-2, the gate.** `device-pixel-canvas.ts` wraps ONE v4 entry,
+  `renderer.render(scene, children, camera)` — the per-scene-camera call into
+  the `Camera` render node. For the pass the camera is a device-px camera:
+  `matrix` and `matrixCombined` take the render scale on their output,
+  `matrixExternal` moves only its translation, and `_x/_y/_width/_height`
+  (which the node turns into its scissor, framebuffer size and background /
+  flash / fade rects) scale with them; `finally` restores all of it. Not the
+  render node itself: a filtered game object runs a NESTED pass through the
+  node with a parent transform already in device px. World text keeps
+  `vertexRoundMode = 'fullAuto'` (v4's per-object rounding) but draws through
+  a corner-snapping Transformer (`canvas-text.ts`): v4 rounds the four
+  vertices separately, which put a label drawn off its raster zoom at
+  0.4943 texel/device px instead of 0.5 (`square-z2`); v3's `setQuad` rounded
+  the corner and moved the quad, and so does this. `world-text-probe` reads
+  the quad off the text's Transformer node. Also found: v4 copies
+  `renderWebGL` into `_renderSteps` at construction, so the v3-era
+  instance wraps (the text snap, the probe) silently never ran.
+- **P4-3.** `camera-jitter-model.ts` re-derived from v4's `Camera#preRender`
+  (no scroll floor; scroll baked into `camera.matrix`) and the NEAREST
+  sampler (a sprite still lands on `Math.round(screen)` at an integer texel
+  scale). `camera-pixel-grid` kept, and now moves this frame's `matrix` /
+  `matrixCombined` / `midPoint` / `worldView` with the snap (v4 has already
+  built them from the unsnapped scroll). The speech bubble no longer floors
+  its anchor: v3 floored every sprite (`MultiPipeline.batchSprite`), v4
+  floors none, and a floor would re-open the 2026-09-23 gap.
+- **P4-4.** Accessory atlas via `textures.createCanvas`; title shine via
+  `filters.external.addMask(face)`; the darkness RenderTexture calls
+  `render()` — after every move of its shared eraser too, because v4 buffers
+  a DRAW command holding the game object BY REFERENCE; the type-only
+  errors (`fillPoints`, `anims.get`, `make.image`, the loader's native
+  `Set`s). No `setTintFill` exists in `src/`. The weather TileSprite needed
+  nothing: on v4 WebGL `texture.key` IS the art and every `displayTexture`
+  read was already `?.`-guarded with that fallback.
+- **P4-5.** `patchPhaserGamepadPlugin` retired — v4.2.1 ships its guards;
+  `phaser-gamepad-upstream.spec.ts` holds Phaser's REAL prototype (loaded
+  from source by path) to the sparse-array cases, which throw on 3.90.
+  Test doubles gain `TintModes` / `setTintMode`.
+- **P4-6.** `pnpm run test` 527 files / 7,449 tests (the four goldens, 17
+  tests, identical); `tsc` app + spec 0; `eslint .` 0;
+  `validate:story-keys` 0; Playwright `ui-scale-probe` (6), `fishing-3d`,
+  `restaurant`, `dungeon-run`, `landing-round-trip`: 10 / 10.
+
+### The gate (R22, `ui-scale-probe.spec.ts`, real DPRs)
+
+| DPR | device box | render scale | every resting label + the bubble |
+|---|---|---|---|
+| 1 | 1280×720 | 0.6667 | 1.0000 texel/device px, offset 0.000 |
+| 1.25 | 1600×900 | 0.8333 | 1.0000, 0.000 |
+| 1.5 | 1920×1080 | 1.0000 | 1.0000, 0.000 |
+| 2 | 2560×1440 | 1.3333 | 1.0000, 0.000 |
+
+Negative control: the same build with world text left at `safeAuto` fails
+DPR 1 (`↑ Guild Grounds` offset 0.333).
+
+### P4-1 frames, v4 against v3 (differing px, % of frame)
+
+Two baselines: the committed reference, and a v3 capture of TODAY's main
+(same scripts, `ng build --configuration e2e` of main on 3.90.0) — the café
+changed on main after the reference (restaurant R23), which v3-today shows at
+0.95 % against the reference and 0 everywhere else.
+
+| frame | DPR 1 vs reference | vs v3-today | DPR 2 vs reference | vs v3-today | why |
+|---|---|---|---|---|---|
+| `square-z4` | 14 (0.002) | 14 | 29 (0.001) | 29 | ok; text grid identical |
+| `square-z2` | 686 (0.074) | 686 | 1,671 (0.045) | 1,671 | only the two minified (0.5 texel) sign labels; grid identical |
+| `square-z1` | 227 (0.025) | 227 | 731 (0.020) | 731 | ok; grid identical |
+| `north-walk` | 1,195 (0.130) | 986 | 3,898 (0.106) | 4,471 | the walker and the Stadium cones: v4 floors neither the lerped scroll nor the sprite |
+| `cafe` | 9,255 (1.004) | 588 (0.064) | 39,102 (1.061) | 4,403 (0.119) | R23 content; the rest is tile-edge pixels |
+| `club` | 27,557 (2.990) | 14,521 | 258,229 (7.005) | 157,154 | cone EDGES only (the sweep is 1.4 % / 6.9 % v3-against-v3); ADD interiors unchanged |
+| `dungeon-fog-dark` | 0 | 0 | 0 | 0 | after the `render()` fix (40 % before it) |
+| `dungeon-rain` | 0 | 0 | 0 | 0 | |
+| `lakeside-3d` | 0 | 0 | 0 | 0 | |
+| `dialog-200` | 0 | 0 | 0 | 0 | |
+| `title` | 27.8 % | 27.8 % | 27.7 % | 27.7 % | a different painting (below) |
+| `main-menu` | 61.0 % | 61.0 % | 61.1 % | 61.1 % | a different painting (below) |
+
+`diff.mjs`: "world text grid identical in all 7 frames that have one".
+
+**The paintings are the harness, not the renderer.** The preloader picks both
+paintings with `Math.random`, which the capture seeds; Phaser 4 draws a
+different number of `Math.random` values (texture UUIDs) before the
+preloader runs, so the seeded stream hands the pick a different number. The
+logo, byline and prompt are identical by eye. Pinning the pick in the
+capture is a follow-up for `scripts/phaser-parity/`.
+
+### Jitter (the model, `pnpm run measure:camera-jitter`, zoom 5, 60 frames)
+
+| camera | reversals, steady clock | spread | reversals, ±10 % clock | spread |
+|---|---|---|---|---|
+| world-pixel floor (v3 `roundPixels`) | 31 / 31 | −2..8 | 32 / 32 | −3..9 |
+| screen-pixel grid (ships, kept) | 0 / 0 | 0..7 | 14 / 14 | −1..7 |
+| Phaser 4 alone (no grid, sprites on the pixel grid) | 0 / 0 | 0..7 | 7 / 7 | −1..7 |
+
+The 2026-09-17 hub numbers are Arcade stepping (the 48px wall snap, the 15
+stationary frames at 144 Hz), which v4 leaves as it was (`World.js` /
+`Body.js` differ only by an internal `Set`); their replay harness was never
+committed, so they were not re-run. A live `__pmdTestApi.renderJitter` walk
+on the v4 build ran (0–3 reversals per 60-frame sample, holding each arrow in turn)
+but is not a clean A/B and is not claimed as one.
+
+### Bundle (production build, gzip 9 / brotli 11)
+
+| | v3.90.0 (main) | v4.2.1 | Δ |
+|---|---|---|---|
+| Phaser chunk raw | 1,209,377 B | 1,388,786 B | +179,409 (+14.8 %) |
+| Phaser chunk gzip | 330,908 B | 370,036 B | +39,128 (+11.8 %) |
+| Phaser chunk brotli | 264,947 B | 296,447 B | +31,500 (+11.9 %) |
+| All JS gzip | 2,681,978 B | 2,720,887 B | +38,909 (+1.5 %) |
+| Initial bundle | 59.01 kB | 59.01 kB | 0 |
+| Chunks assigning a global `Phaser` | 1 | 0 | |
+| `Module 'phaser' … is not ESM` warning | yes | no | |
+
+### Behaviour (decided)
+
+- **The dungeon keeps its screen-pixel grid** (parity, D3/D6), although the
+  model rates Phaser 4 alone at least as well. Retiring it is one line in
+  `followDungeonLeader`, with the table above as the before/after.
+- **Districts and the square move more smoothly than on v3**: v3 floored
+  their lerped scroll to a world pixel (the table's first row at zoom 3–4);
+  v4 does not, and nothing re-adds it.
+- **World text rounds its corner and keeps its size** (v3's rule), not v4's
+  per-vertex rounding.
+- **The title shine is an EXTERNAL mask.** The face is captured through the
+  scene camera; only an external filter samples it in that space.
+
+### Known follow-ups (not blocking parity)
+
+- **The title shine shows only at render scale 1** (e.g. DPR 1.5 at
+  1280×720): at other scales the Mask filter hides the whole shine; cause not
+  found. Unmasked it draws at every DPR. v3 never drew it at all, so this is
+  no regression.
+- **Rain at DPR 2** matched here, but v4 draws TileSprites with a new shader;
+  keep an eye on it in the soak.
+- Pin the painting pick in the parity capture (above).
