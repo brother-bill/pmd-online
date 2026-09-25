@@ -90,35 +90,6 @@ function pressSpace(element: HTMLElement): boolean {
     return true;
 }
 
-function pressEnter(element: HTMLElement): void {
-    element.focus();
-    element.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-    );
-}
-
-/** Arrow keycodes Phaser's walker captures, so the layer above sees them. */
-const ARROW_KEYCODE: Record<string, number> = {
-    ArrowLeft: 37,
-    ArrowUp: 38,
-    ArrowRight: 39,
-    ArrowDown: 40,
-};
-
-/** An arrow press on a focused control; returns the event so a spec can
- *  ask whether anyone cancelled it. */
-function pressArrow(element: HTMLElement, key: keyof typeof ARROW_KEYCODE): KeyboardEvent {
-    element.focus();
-    const event = new KeyboardEvent('keydown', {
-        key,
-        keyCode: ARROW_KEYCODE[key],
-        bubbles: true,
-        cancelable: true,
-    } as KeyboardEventInit);
-    element.dispatchEvent(event);
-    return event;
-}
-
 /** The name a screen reader computes for a native checkbox. */
 function accessibleName(box: HTMLInputElement): string {
     const aria = box.getAttribute('aria-label');
@@ -204,23 +175,8 @@ describe('checkbox keyboard operability', () => {
         TestBed.resetTestingModule();
     });
 
-    describe('Whiscash Pond — Patient Fishing, Simple Reel', () => {
-        const patient = signal(false);
-        const simpleReel = signal(false);
-        let setPatient: ReturnType<typeof vi.fn>;
-        let setSimpleReel: ReturnType<typeof vi.fn>;
-
+    describe('Whiscash Pond — lake fishing', () => {
         beforeEach(() => {
-            patient.set(false);
-            simpleReel.set(false);
-            setPatient = vi.fn((on: boolean) => {
-                patient.set(on);
-                return Promise.resolve();
-            });
-            setSimpleReel = vi.fn((on: boolean) => {
-                simpleReel.set(on);
-                return Promise.resolve();
-            });
             TestBed.configureTestingModule({
                 providers: [
                     { provide: DialogRef, useValue: { close: () => undefined } },
@@ -228,16 +184,10 @@ describe('checkbox keyboard operability', () => {
                     {
                         provide: FishingService,
                         useValue: {
-                            patientFishing: patient.asReadonly(),
-                            simpleReel: simpleReel.asReadonly(),
-                            setPatientFishing: setPatient,
-                            setSimpleReel: setSimpleReel,
-                            loadSettings: () => Promise.resolve(),
-                            contestSpeciesToday: () => null,
+                            phase: signal('idle'),
                             gateContext: () => Promise.resolve(null),
                             buyPrize: () => Promise.resolve('refused' as const),
                             heldForYou: () => Promise.resolve([]),
-                            start: () => Promise.resolve(),
                         },
                     },
                     {
@@ -248,78 +198,11 @@ describe('checkbox keyboard operability', () => {
             });
         });
 
-        it('toggles Patient Fishing on SPACE', async () => {
+        it('shows no retired Patient Fishing or Simple Reel checkboxes', async () => {
             openIn(PondDialogComponent);
             await settle();
-            const [box] = boxes();
-            expect(pressSpace(box)).toBe(true);
-            expect(setPatient).toHaveBeenCalledWith(true);
-            expect(patient()).toBe(true);
-        });
-
-        it('toggles Simple Reel on SPACE', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            const box = boxes()[1];
-            expect(pressSpace(box)).toBe(true);
-            expect(setSimpleReel).toHaveBeenCalledWith(true);
-            expect(simpleReel()).toBe(true);
-        });
-
-        it('toggles back off on a second SPACE', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            const [box] = boxes();
-            pressSpace(box);
-            tick();
-            pressSpace(box);
-            expect(setPatient).toHaveBeenLastCalledWith(false);
-            expect(patient()).toBe(false);
-        });
-
-        it('also answers ENTER, the key the player reached for', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            const [box] = boxes();
-            pressEnter(box);
-            expect(setPatient).toHaveBeenCalledWith(true);
-        });
-
-        /**
-         * PLAYTEST 2026-09-14: "the arrow keys stop moving along the grid
-         * list when it hits a checkbox". `DialogService.onKeydown` bailed on
-         * `tagName === 'INPUT'`, which is right for a slider or a text field
-         * and wrong for a checkbox — it has no native arrow behaviour, so the
-         * declined key was handled by nobody and the roving walk simply died
-         * wherever a checkbox sat in the order. Asserted here, on the
-         * SHIPPED chain, and not only in the register that reported it:
-         * every dialog with a checkbox had it.
-         */
-        it('keeps walking focus when an arrow lands on a checkbox', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            const [box] = boxes();
-            // Claiming the key IS the fix: the old tag-name bail declined it
-            // and nobody else was going to handle it. (That the walk then
-            // lands on the next control is asserted in dialog.service.spec.ts,
-            // which patches the `offsetParent` visibility test jsdom pins to
-            // null — here the shipped chain is the point, not the landing.)
-            expect(pressArrow(box, 'ArrowDown').defaultPrevented).toBe(true);
-            expect(pressArrow(box, 'ArrowUp').defaultPrevented).toBe(true);
-            // …and the key did not toggle the box on its way past
-            expect(setPatient).not.toHaveBeenCalled();
-        });
-
-        it('exposes checkbox role, checked state and a name', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            const found = boxes();
-            expect(found.length).toBe(2);
-            for (const box of found) expectCheckboxSemantics(box);
-            expect(found[0].checked).toBe(false);
-            patient.set(true);
-            tick();
-            expect(found[0].checked).toBe(true);
+            expect(boxes()).toHaveLength(0);
+            expect([...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button.tab')]).toHaveLength(3);
         });
     });
 

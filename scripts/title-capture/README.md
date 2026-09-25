@@ -194,8 +194,8 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
   in `words` is filled from this at capture time (`capture/numbers.json`);
   nothing in `edit.json` is a hand-typed count.
 - `setTeamName(name)` — the name over a peer's head.
-- `setFishingAssists(patient, simpleReel)` — the settings-screen assists, so
-  a catch lands on film without reading line tension.
+- `openHubStation('pond')` — opens the lake; fishing starts automatically,
+  and one `fishingPress()` during the bite lands the catch.
 
 ## Uploading
 

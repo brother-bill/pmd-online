@@ -11,6 +11,13 @@ roll is local, every catch is your own roster, and the only server-touching
 part — the daily contest species — falls back to the device clock and
 produces the same answer._
 
+> **Interaction update (#822):** the minigame and setting details in this
+> document describe the retired design. Opening the pond now opens the 3D
+> lake and starts a cast; the player presses one configured strike during
+> the timed bite window. There is no 2D reel, hold/release phase, or
+> Patient/Simple fishing choice. The reward, progression, contest, and
+> grant-ledger rules below remain the fishing authority.
+
 **The owner's ask:** *"catch any water type pokemon, even legendaries (all
 with their own spawn chance based on rarity/strength/etc). Timed event
 minigame. somehow need to figure out how this is balanced (maybe all pokemon
@@ -730,15 +737,15 @@ are invisible to CI.
 - **Contest day key**: `contestSpeciesForDayKey` identical for a server day
   key and a device day key that agree; a spec in `pmd-contracts` mirrors the
   visitor spec.
-- **e2e** (deploy-time, not in fleet jobs): open the pond, cast in Patient +
-  Simple mode via `__pmdTestApi.openHubStation('pond')` and a `fishingState()`
-  hook, land one catch, assert the roster gained a level-5 entry in storage.
+- **e2e** (deploy-time, not in fleet jobs): open the pond, wait for the
+  automatic cast to reach its bite, strike once, and assert the roster gained
+  a level-5 entry in storage.
 
 ## Definition of done
 
 - [x] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2 — shipped (the pond now lives on the Landing, doc 32; `e2e/tests/landing-round-trip.spec.ts`, with the pier walk in `district-lane-reach.spec.ts`)
 - [x] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec — shipped (`scripts/generate-fishing-pools.ts`, `fishing-pools.spec.ts`, `fishing.config.spec.ts`)
-- [x] ~~`FishingSession`~~ phases with the seeded five-draw roll; Patient fishing and Simple reel settings — shipped as `FishingService` + `FishingPhase` / `FishingUiPhase` (`core/services/fishing/fishing.service.ts`); there is no `FishingSession` type
+- [x] Bite roll and shared landing effects — `FishingService` owns rewards and records; `FishingMachine3d` owns the timed bite and single strike (#822)
 - [ ] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec
 - [ ] Level-5 catches via `addToRoster(..., {toStorage: true})` with `origin: 'pond'`; storage-full refusal; roster release path
 - [ ] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor

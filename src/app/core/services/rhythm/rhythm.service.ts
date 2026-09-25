@@ -39,7 +39,8 @@ export type RhythmPhase = 'idle' | 'loading' | 'leadIn' | 'playing' | 'results' 
  * Owns the clock, the chart fetch, the music and the payout; owns NO rules.
  * Judgement, scoring and the note highway all live in
  * `shared/lib/minigames/rhythm/`, which is why they are covered by specs that
- * never build a canvas. Same split as `FishingService` over `FishingMachine`.
+ * never build a canvas. Like fishing, the service owns results and the
+ * component presents a separate pure time-stepped machine.
  *
  * ## The clock is the music
  *

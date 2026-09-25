@@ -2402,9 +2402,10 @@
                 "prizesHelp": "Bought with pond tickets — one per catch you land.",
                 "lake": {
                     "loading": "Preparando el lago…",
-                    "loadFailed": "No se pudo cargar la vista del lago. El estanque 2D sigue funcionando.",
+                    "loadFailed": "No se pudo cargar el lago 3D. Cierra el estanque e inténtalo de nuevo.",
                     "interrupted": "La vista del lago se interrumpió.",
-                    "back2d": "Volver al estanque 2D",
+                    "unavailableTitle": "El lago 3D no está disponible",
+                    "unavailable": "Es posible que este navegador no admita WebGL o que el modo de ahorro de datos impida cargar el lago. Desactiva el ahorro de datos o prueba un navegador compatible con WebGL. Puedes cerrar el estanque abajo.",
                     "scene": {
                         "day": "Un embarcadero de madera que se adentra en un lago de día, con juncos y rocas en la orilla cercana, árboles detrás y una orilla lejana boscosa en la bruma.",
                         "dawn": "Un embarcadero de madera que se adentra en un lago al amanecer, con el sol recién salido a la izquierda y una neblina rosada sobre la orilla lejana.",
@@ -2428,19 +2429,16 @@
                     },
                     "recentre": "Centrar",
                     "controls": {
-                        "keyboard": "Espacio o Intro lanza, tira y detiene el marcador. Mientras un pez lucha, las flechas o A y D tiran de la caña, y S tira hacia atrás. Cámara, con el lago seleccionado: las flechas o WASD la giran, Q y E alejan y acercan, R la devuelve a su sitio. También puedes arrastrar con el ratón y usar la rueda para el zoom.",
-                        "gamepad": "Ⓐ en el botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, el stick izquierdo tira de la caña. Cámara: si no, cualquier stick la gira; el derecho siempre. LT y RT hacen zoom, R3 la devuelve a su sitio.",
-                        "touch": "El botón de acción lanza, tira y detiene el marcador. Mientras un pez lucha, tira con el panel de abajo a la izquierda. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
+                        "keyboard": "Cuando el flotador se hunda, pulsa {{strike}} una vez para pescarlo. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
+                        "gamepad": "Pulsa {{strike}} una vez cuando se hunda el flotador para pescarlo. Cámara: cualquier stick la gira, LT y RT hacen zoom y R3 la centra.",
+                        "touch": "Toca una vez el botón de acción cuando se hunda el flotador para pescarlo. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
                         "button": "Controles",
                         "title": "Controles",
                         "close": "Cerrar"
                     },
                     "action": {
-                        "cast": "Lanzar",
-                        "strike": "¡Tira!",
-                        "stop": "Parar",
-                        "reeling": "Tira de la caña",
-                        "again": "Lanzar otra vez"
+                        "waiting": "Esperando una picada…",
+                        "strike": "¡Pescar!"
                     },
                     "pull": {
                         "left": "Tira a la izquierda",

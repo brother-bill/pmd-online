@@ -220,10 +220,8 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await expect(page.locator('app-pond-dialog')).toBeVisible({ timeout: 30_000 });
         // …by its accessible name, which is what a screen reader announces.
         await expect(page.getByRole('dialog', { name: 'Whiscash Pond' })).toBeVisible();
-        // The minigame through its own hooks (doc 27): the rod resolves off
-        // live progress, so a line in the water proves the Gate the station
-        // reads and the one the service reads agree.
-        await page.evaluate(() => (window as any).__pmdTestApi.startFishing());
+        // Opening the pond starts the lake automatically. A line in the
+        // water proves the station and fishing service read the same Gate.
         await expect(async () => {
             const state = await page.evaluate(() =>
                 (window as any).__pmdTestApi.fishingState(),

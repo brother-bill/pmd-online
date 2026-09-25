@@ -44,8 +44,8 @@ interface JudgementFlash {
 
 /**
  * The note highway (doc 26 §10.5) — DOM over the club scene, the same shape as
- * `FishingOverlayComponent`: the rules live in `RhythmService` /
- * `RhythmMachine`, and this component only forwards input and draws.
+ * lake presentation: the rules live in `RhythmService` / `RhythmMachine`,
+ * and this component only forwards input and draws.
  *
  * ## Why DOM and not the canvas
  *

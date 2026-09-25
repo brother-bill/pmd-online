@@ -410,19 +410,15 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
     /** Fishing at the Landing: the bite, the strike, the catch. */
     async function fishing({ browser, url }) {
         const { page } = await boot(browser, url);
-        await page.evaluate(() => window.__pmdTestApi.setFishingAssists(true, true));
         await setHudHidden(page, true, { hud: false });
         await takeRoad(page, 'south', 'DistrictSouthScene');
-        // Cast on the frozen clock and step (unfilmed) to the bite: waiting
-        // for it on the real clock left the scene canvas black on film.
-        // Patient fishing holds the bite until the press.
         const film = await startFilm(page, { fps: FPS });
-        await page.evaluate(() => window.__pmdTestApi.startFishing());
+        // Opening the pond starts its only fishing view and automatically
+        // casts. The film clock steps through the wait to the bite.
+        await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
         if (!(await film.settle(() => window.__pmdTestApi.fishingState().phase === 'bite', { maxFrames: 20 * FPS }))) {
             throw new Error('no bite in 20s of game time');
         }
-        await film.seconds(0.5);
-        await page.evaluate(() => window.__pmdTestApi.fishingPress());
         await film.seconds(0.5);
         await page.evaluate(() => window.__pmdTestApi.fishingPress());
         await film.seconds(EDIT.shots.fishing.catchSeconds);

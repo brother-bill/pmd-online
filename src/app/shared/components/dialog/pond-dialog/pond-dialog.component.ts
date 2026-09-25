@@ -37,19 +37,11 @@ interface LogRow {
     shiny: boolean;
 }
 
-type PondTab = 'fish' | 'log' | 'rods' | 'lake';
+type PondTab = 'lake' | 'log' | 'rods';
 
 /**
- * Whiscash Pond station dialog (doc 27): Fish / Log / Rods & Prizes tabs.
- * The Fish tab hands off to the fishing overlay; the Log is the dex-style
- * catch record with silhouettes for unseen species; Rods & Prizes shows the
- * would-be Charter gates for each rod and spends pond tickets.
- *
- * Lakeside 3D (doc 44, D1) is a fourth tab, offered only when
- * `BALANCE.fish3dEnabled` and the device passes the capability gate. Its
- * view sits in a `@defer` block and is used nowhere else in this file, so
- * the compiler splits it — and three.js with it — into a chunk that is
- * requested the first time the tab opens. The 2D pond stays the default.
+ * Whiscash Pond opens directly into the deferred Lakeside view. Log and
+ * Rods & Prizes remain available as separate information and inventory tabs.
  */
 @Component({
     selector: 'app-pond-dialog',
@@ -94,47 +86,23 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
-                @if (tab() === 'fish') {
-                    <p class="blurb">{{ t('story.fishing.ui.blurb') }}</p>
-                    <!-- The playtest question this tab exists to answer is
-                         "how does one fish?" — so the loop is spelled out
-                         above the Cast button, not left to the overlay the
-                         player only reaches by pressing it. -->
-                    <h3 class="section">{{ t('story.fishing.ui.how.title') }}</h3>
-                    <ol class="steps">
-                        @for (step of howSteps; track step) {
-                            <li>{{ t(step) }}</li>
+                @if (tab() === 'lake') {
+                    @if (lakeAvailable) {
+                        <!-- One dynamic import site, so Three.js stays in the
+                             lake chunk and is fetched only when the pond opens. -->
+                        @defer (on immediate) {
+                            <app-lakeside-view (leave)="dialogRef.close()" />
+                        } @loading (minimum 200ms) {
+                            <p class="lake-status" role="status">{{ t('story.fishing.ui.lake.loading') }}</p>
+                        } @error {
+                            <p class="lake-status" role="alert">{{ t('story.fishing.ui.lake.loadFailed') }}</p>
                         }
-                    </ol>
-                    <p class="rod-line">
-                        {{ t('story.fishing.ui.currentRod') }}:
-                        <span class="gold">{{ rodName() }}</span>
-                    </p>
-                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.currentRodHint') }}</p>
-                    <p class="setting-hint no-indent">{{ t('story.fishing.ui.ticketsHelp', ticketParams) }}</p>
-                    @if (contestSpecies(); as contest) {
-                        <p class="contest-line">
-                            {{ t('story.fishing.ui.contestToday', { species: contest }) }}
-                        </p>
+                    } @else {
+                        <div class="lake-unavailable" role="status" aria-live="polite">
+                            <h3 class="section first">{{ t('story.fishing.ui.lake.unavailableTitle') }}</h3>
+                            <p class="lake-status">{{ t('story.fishing.ui.lake.unavailable') }}</p>
+                        </div>
                     }
-                    <label class="setting">
-                        <input
-                            type="checkbox"
-                            [checked]="fishing.patientFishing()"
-                            (change)="onPatientChange($event)"
-                        />
-                        {{ t('story.fishing.ui.patient') }}
-                    </label>
-                    <p class="setting-hint">{{ t('story.fishing.ui.patientHint') }}</p>
-                    <label class="setting">
-                        <input
-                            type="checkbox"
-                            [checked]="fishing.simpleReel()"
-                            (change)="onSimpleReelChange($event)"
-                        />
-                        {{ t('story.fishing.ui.simpleReel') }}
-                    </label>
-                    <p class="setting-hint">{{ t('story.fishing.ui.simpleReelHint') }}</p>
                 } @else if (tab() === 'log') {
                     <p class="log-summary">
                         {{ t('story.fishing.ui.totalCatches', { n: record().totalCatches }) }}
@@ -165,17 +133,6 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                             </li>
                         }
                     </ul>
-                } @else if (tab() === 'lake') {
-                    <!-- on immediate: the chunk is requested when the tab
-                         opens, never before (no idle prefetch) — a player
-                         who never opens it never downloads three.js. -->
-                    @defer (on immediate) {
-                        <app-lakeside-view (leave)="tab.set('fish')" />
-                    } @loading (minimum 200ms) {
-                        <p class="lake-status" role="status">{{ t('story.fishing.ui.lake.loading') }}</p>
-                    } @error {
-                        <p class="lake-status" role="alert">{{ t('story.fishing.ui.lake.loadFailed') }}</p>
-                    }
                 } @else {
                     <h3 class="section first">{{ t('story.fishing.ui.rods') }}</h3>
                     <p class="setting-hint no-indent">{{ t('story.fishing.ui.rodsHelp') }}</p>
@@ -231,11 +188,6 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                 @if (notice()) {
                     <p class="notice" role="status">{{ notice() }}</p>
                 }
-                @if (tab() === 'fish') {
-                    <button type="button" class="pmd-button pmd-button--primary action" (click)="cast()">
-                        {{ t('story.fishing.ui.cast') }}
-                    </button>
-                }
                 <button type="button" class="pmd-button action" (click)="dialogRef.close()">
                     {{ t('story.fishing.ui.leave') }}
                 </button>
@@ -281,9 +233,6 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .blurb,
-            .rod-line,
-            .contest-line,
             .log-summary {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 margin: 0 0 8px;
@@ -412,18 +361,15 @@ export class PondDialogComponent {
     private readonly trans = inject(TranslationService);
 
     /** Asked once, when the dialog opens (doc 44 §8.4). */
-    private readonly lakeAvailable = inject(LAKESIDE_AVAILABLE)();
+    protected readonly lakeAvailable = inject(LAKESIDE_AVAILABLE)();
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly { key: PondTab; label: string }[] = [
-        { key: 'fish', label: this.t('story.fishing.ui.tab.fish') },
+        { key: 'lake', label: this.t('story.fishing.ui.tab.lake') },
         { key: 'log', label: this.t('story.fishing.ui.tab.log') },
         { key: 'rods', label: this.t('story.fishing.ui.tab.rods') },
-        ...(this.lakeAvailable
-            ? [{ key: 'lake' as const, label: this.t('story.fishing.ui.tab.lake') }]
-            : []),
     ];
-    protected readonly tab = signal<PondTab>('fish');
+    protected readonly tab = signal<PondTab>('lake');
     protected readonly record = signal<PmdFishingRecord>(emptyFishingRecord());
     protected readonly notice = signal<string>('');
     /** What Whiscash is holding because the bag and storeroom were full. */
@@ -436,28 +382,9 @@ export class PondDialogComponent {
             .join(', ');
         return this.t('story.fishing.ui.held', { items });
     });
-    protected readonly contestSpecies = signal<string | null>(null);
     protected readonly rods = FISHING_RODS;
     protected readonly prizes = FISHING_PRIZES;
     protected readonly linesTotal = BALANCE.fishLinesTotal;
-
-    /** The cast→strike→reel→land loop, in order. */
-    protected readonly howSteps = [
-        'story.fishing.ui.how.1',
-        'story.fishing.ui.how.2',
-        'story.fishing.ui.how.3',
-        'story.fishing.ui.how.4',
-    ];
-
-    /**
-     * The ticket economy, read from BALANCE rather than written into the
-     * copy — a tuning change must not be able to make the help text lie.
-     */
-    protected readonly ticketParams = {
-        perCatch: BALANCE.fishTicketsPerCatch,
-        cap: BALANCE.fishTicketCapPerDay,
-        bonus: BALANCE.fishContestBonus,
-    };
 
     private readonly gate = signal<RodGateContext | null>(null);
 
@@ -486,7 +413,6 @@ export class PondDialogComponent {
 
     constructor() {
         void this.refresh();
-        void this.fishing.loadSettings();
         // Anything this save owns but was never handed over (a prize bought
         // back when the wall recorded ownership and nothing else, a catch
         // that came up while the bag and storeroom were full) lands in the
@@ -494,13 +420,6 @@ export class PondDialogComponent {
         // dialog twice grants nothing twice — and whatever still does not
         // fit is SAID, so a held catch is never simply missing.
         void this.refreshHeld();
-        this.contestSpecies.set(this.fishing.contestSpeciesToday());
-    }
-
-    protected rodName(): string {
-        const rec = this.record();
-        const def = FISHING_RODS.find(r => r.id === rec.rod);
-        return def ? this.t(def.nameKey) : rec.rod;
     }
 
     protected isRodUnlocked(rod: FishingRodId): boolean {
@@ -513,24 +432,17 @@ export class PondDialogComponent {
     }
 
     /**
-     * Change tab — except away from the lake while its line is out (doc 44
-     * §1.1): the two reels test different skills, so a cast is never carried
-     * from one view into the other, and a stray LB mid-wrangle must not reel
-     * the player's fish in for them. Said, not silently refused.
+     * Keep the deferred view mounted while a fish is on the line. Switching
+     * to the Log or Rods tab is available between bites and after results.
      */
     protected selectTab(tab: PondTab): void {
         const phase = this.fishing.phase();
-        const lineOut = phase !== 'idle' && phase !== 'landed' && phase !== 'escaped' && phase !== 'missed';
-        if (tab !== this.tab() && this.fishing.reel() === '3d' && lineOut) {
+        const lineOut = phase === 'starting' || phase === 'wait' || phase === 'bite';
+        if (tab !== this.tab() && lineOut) {
             this.notice.set(this.t('story.fishing.ui.lake.lineOut'));
             return;
         }
         this.tab.set(tab);
-    }
-
-    protected cast(): void {
-        this.dialogRef.close();
-        void this.fishing.start();
     }
 
     protected canAfford(costTickets: number): boolean {
@@ -564,14 +476,6 @@ export class PondDialogComponent {
         );
         await this.refresh();
         if (outcome === 'owed') await this.refreshHeld();
-    }
-
-    protected onPatientChange(event: Event): void {
-        void this.fishing.setPatientFishing((event.target as HTMLInputElement).checked);
-    }
-
-    protected onSimpleReelChange(event: Event): void {
-        void this.fishing.setSimpleReel((event.target as HTMLInputElement).checked);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
