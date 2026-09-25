@@ -36,16 +36,15 @@ Delete this file before opening the PR.
    header rewritten); `measure:camera-jitter` has a "Phaser 4 roundPixels, no
    grid" row: 0/0 reversals steady, 7 vs screen-pixel grid's 14 at ±10 % clock.
 
+5. **P4-3 done (unit level):** `camera-pixel-grid` kept (parity, decided) and
+   fixed for v4 — after the snap it translates `matrix`/`matrixCombined`/
+   `midPoint`/`worldView` by −Δscroll. Spec double is v4's preRender. Speech
+   bubble no longer floors its anchor (`snapBubbleAnchor` removed): v4 floors
+   no sprite. Jitter-model spec has the Phaser 4 row. NOT yet re-measured live
+   (hub `renderJitter` on v3 vs v4 builds) — optional.
+
 ## Left
 
-- **P4-3:** `camera-pixel-grid.ts` is WRONG on v4 as written: v4's
-  `Camera#preRender` bakes scroll into `camera.matrix`, so snapping `scrollX`
-  after `base()` does not move this frame's render. Either retire the grid
-  (model says v4 native is better) or re-translate `matrix`/`matrixCombined`
-  after the snap. Update its spec + `camera-jitter-model.spec.ts`. The speech
-  bubble's `snapBubbleAnchor` floors because v3 floored sprite x
-  (MultiPipeline.batchSprite:375) — v4 does NOT floor sprites, so the bubble
-  should pass through (see speech-bubble.ts header item 4).
 - **P4-4:** weather TileSprite (`displayTexture` is null in WebGL on v4) +
   test-api reads (`test-api.service.ts` ~163-175, ~2757-2813); dungeon-rain@dpr2
   was 17 % over; `setTintFill` (none found in src). Look at café (1 %),
