@@ -499,9 +499,10 @@ export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
     const from = text(raw['from']);
     const sentAt = num(raw['sentAt']);
     const seq = optional(raw['seq'], value => int(value, 1, Number.MAX_SAFE_INTEGER));
+    const floor = optional(raw['floor'], value => int(value, 0, Number.MAX_SAFE_INTEGER));
     const intent = parseFloorIntent(raw['intent']);
-    if (from === null || sentAt === null || bad(seq) || !intent) return null;
-    return { from, intent, sentAt, seq: seq ?? undefined };
+    if (from === null || sentAt === null || bad(seq) || bad(floor) || !intent) return null;
+    return { from, intent, sentAt, seq: seq ?? undefined, floor: floor ?? undefined };
 }
 
 // ─── floor: events (host → everyone) ───

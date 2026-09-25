@@ -74,7 +74,7 @@ class FakeSession {
         void this.snapshotsSent.push({ state, to });
 
     onFloorIntent?: (
-        envelope: { from: string; intent: unknown; sentAt: number; seq?: number },
+        envelope: { from: string; intent: unknown; sentAt: number; seq?: number; floor?: number },
         from: string,
     ) => void;
     onFloorEvent?: (event: FloorEvent, from: string) => void;
@@ -133,6 +133,35 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isHosting()).toBe(false);
         session.sent = [];
     }
+
+    it('elects an expected co-op arrival before acknowledging any local sequence', () => {
+        const arriving = '000-loading-host';
+        session.presence = [{ ...dungeonPresence(arriving, 0), location: 'hub' }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: arriving, pos: { x: 6, y: 5 }, roomIndex: 0 },
+        ]);
+        expect(sync.isHosting()).toBe(false);
+        sync.submitIntent({ kind: 'move', to: { x: 5, y: 6 } });
+        expect(session.intentsSent.at(-1)?.seq).toBe(1);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+        session.presence = [dungeonPresence(arriving, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+    });
+
+    it('expires an expected co-op arrival that stays in the hub', () => {
+        const arriving = '000-loading-host';
+        session.presence = [{ ...dungeonPresence(arriving, 0), location: 'hub' }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([{ peerId: arriving, pos: { x: 6, y: 5 } }]);
+        expect(sync.isHosting()).toBe(false);
+        vi.setSystemTime(Date.now() + FLOOR_SWEEP_INTERVAL_MS * 10);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+    });
 
     it('keeps the lobby host through arena loading, then handles its departure normally', () => {
         const opener = '000-opener';
@@ -500,6 +529,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         );
         expect(order).toEqual(['vfx', 'damage']);
         expect(session.sent).toHaveLength(3);
+        expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 2 } } });
     });
 
     it('measures one retained intent through loss, retry and ordered acknowledgement', async () => {
@@ -539,6 +569,82 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
         expect(sent.map(envelope => envelope.seq)).toEqual([1]);
         expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, maxTries: 1, resends: 1 });
+    });
+
+    it('ignores a delayed intent from the previous floor before reserving its sequence', () => {
+        hostFloor();
+        const damage = vi.fn();
+        sync.onEnemyDamageIntent = damage;
+        const envelope = { from: PEER, seq: 1, floor: 0,
+            intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: 7 }, sentAt: 0 };
+        session.onFloorIntent!(envelope, PEER);
+        expect(damage).not.toHaveBeenCalled();
+        expect(session.sent).toEqual([]);
+        session.onFloorIntent!({ ...envelope, floor: 1 }, PEER);
+        expect(damage).toHaveBeenCalledOnce();
+    });
+
+    it('retains an exhausted sequence through snapshot recovery so later inputs are not stranded', async () => {
+        followFloor('aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        const first = session.intentsSent[0];
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, giveUps: 1 });
+        expect(sync.desync()).toBeNull();
+        session.onSnapshot!(initialFloorState(1, 'aaa-host'), 'aaa-host');
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent.at(-1)).toEqual(first);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, maxTries: 1 });
+        session.onFloorEvent!({ seq: 1, floor: 1,
+            body: { kind: 'intentsSeen', through: { [SELF]: 1 } } }, 'aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        expect(session.intentsSent.at(-1)?.seq).toBe(2);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+    });
+
+    it('retires an exhausted action when the recovery snapshot proves it was delivered', async () => {
+        followFloor('aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        const count = session.intentsSent.length;
+        session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), intentSeen: { [SELF]: 1 } }, 'aaa-host');
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent).toHaveLength(count);
+        expect(sync.intentDeliveryStats().pending).toBe(0);
+        expect(sync.desync()).toBeNull();
+    });
+
+    it('reports a failed connection if intent reconciliation never arrives', async () => {
+        followFloor('aaa-host');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            sync.submitIntent({ kind: 'wait' });
+            await vi.advanceTimersByTimeAsync(
+                (FLOOR_SWEEP_INTERVAL_MS + INTENT_RESEND_INTERVAL_MS) * INTENT_RESEND_MAX_TRIES,
+            );
+            expect(sync.desync()).toContain('unacknowledged actions');
+            expect(sync.myTurn()).toBe(false);
+            const count = session.intentsSent.length;
+            sync.submitIntent({ kind: 'wait' });
+            expect(session.intentsSent).toHaveLength(count);
+        } finally { error.mockRestore(); }
+    });
+
+    it('bounds jittered payloads together with their seq window and recovers evicted arrivals', () => {
+        hostFloor();
+        const damage = vi.fn();
+        sync.onEnemyDamageIntent = damage;
+        const deliver = (seq: number) => session.onFloorIntent!({ from: PEER, seq,
+            intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: seq }, sentAt: 0 }, PEER);
+        for (let seq = 100; seq >= 2; seq--) deliver(seq);
+        expect(sync.intentDeliveryStats().buffered).toBe(32);
+        expect(damage).not.toHaveBeenCalled();
+        deliver(1);
+        expect(damage).toHaveBeenCalledTimes(33);
+        expect(sync.intentDeliveryStats().buffered).toBe(0);
+        for (let seq = 34; seq <= 100; seq++) deliver(seq);
+        expect(damage).toHaveBeenCalledTimes(100);
+        expect(damage.mock.calls.map(call => call[1])).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
     });
 
     it.each(['round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {

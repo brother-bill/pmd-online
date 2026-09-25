@@ -644,7 +644,12 @@ let reportWatch = () => {};
 async function main() {
     const browser = await chromium.launch({
         headless: HEADLESS,
-        args: ['--autoplay-policy=no-user-gesture-required'],
+        args: [
+            '--autoplay-policy=no-user-gesture-required',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+        ],
     });
 
     note(`dev server: ${URL}`);
@@ -723,41 +728,27 @@ async function main() {
         // must be identical — which is what makes "he sees an enemy I don't"
         // a desync rather than two different random floors.
         const SEED = Number(opt('seed', '20260802'));
-        for (const c of [a, b]) {
-            const tinyWoods = c.page.getByRole('button', { name: /tiny woods/i });
-            let opened = false;
-            for (let tries = 0; tries < 20 && !opened; tries++) {
-                // The hub binds Enter to the dungeon select, but so does the
-                // CHAT composer — and in a party chat is live, so a blind
-                // Enter can land in the message box instead and never open
-                // anything. Drop focus first, and back out of whatever the
-                // previous press opened, before trying again.
-                await c.page.evaluate(() => document.activeElement?.blur?.());
-                await c.page.keyboard.press('Enter');
-                await new Promise(r => setTimeout(r, 800));
-                if (await tinyWoods.isVisible().catch(() => false)) {
-                    opened = true;
-                    break;
-                }
-                await c.page.keyboard.press('Escape');
-                await new Promise(r => setTimeout(r, 400));
-            }
-            if (!opened) {
-                note(`${c.tag}: could not open the dungeon select — skipping its entry`);
-                continue;
-            }
-            await tinyWoods.click();
-            await c.page.evaluate(s => window.__pmdTestApi.startRun('tiny-woods', s), SEED);
-            await c.page.getByRole('button', { name: /enter!/i }).click();
-        }
+        // Use the same launchRun seam as the browser suite. The old probe
+        // expected a Tiny Woods button before opening its world-map node,
+        // then silently skipped entry and reported a hub run as a dungeon run.
+        // Pin the seed before launchRun (startRun beforehand is overwritten).
+        // One player starts the expedition; B follows the real runStart
+        // broadcast. Independently launching both clients races two runs.
+        const launched = await a.page.evaluate(seed => {
+            const api = window.__pmdTestApi;
+            api.pinNextRunSeed(seed);
+            return api.enterDungeon('tiny-woods');
+        }, SEED);
+        if (!launched) throw new Error('A: dungeon launch refused');
         for (const c of [a, b]) {
             await until(
                 c.page,
                 () =>
                     window.__pmdTestApi.dungeonState().dungeonActive === true &&
-                    !!window.__pmdTestApi.dungeonState().player,
+                    !!window.__pmdTestApi.dungeonState().player &&
+                    window.__pmdTestApi.playerPromptReady(),
                 { label: `${c.tag} dungeon`, timeout: 90_000 },
-            ).catch(e => note(`${c.tag}: ${e.message}`));
+            );
         }
         note(`both entered on seed ${SEED}`);
         const hostA = await a.page.evaluate(() => window.__pmdTestApi.isFloorHost());
@@ -951,7 +942,9 @@ async function main() {
                         seq: r.seq ?? null,
                         replaying: r.replaying === true,
                         // Sorted so a pure ordering difference never reads as a desync.
-                        enemies: (d.enemies ?? [])
+                        delivery: r.delivery ?? null,
+                        sharedEnemies: r.sharedEnemies ?? {},
+                        enemies: (r.liveEnemies ?? d.enemies ?? [])
                             .map(e => `${e.id}@${e.x},${e.y}:${e.hp}`)
                             .sort(),
                         ghosts: (api.hubGhosts?.() ?? []).length,
@@ -999,6 +992,7 @@ async function main() {
             if (line === last) return; // don't spam a standing disagreement
             last = line;
             console.log(`\n  ✗ DESYNC ${stamp()}  seq ${sa.seq}  ${line}\n`);
+            console.log(JSON.stringify({ a: { delivery: sa.delivery, shared: sa.sharedEnemies }, b: { delivery: sb.delivery, shared: sb.sharedEnemies } }));
         };
         // `unref` so the watcher never outlives the run: a bare setInterval
         // keeps node's event loop alive, so `--watch --seconds n` hung forever

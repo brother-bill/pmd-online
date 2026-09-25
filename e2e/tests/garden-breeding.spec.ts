@@ -205,10 +205,13 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         const seeds = seeded.flowers.filter((f: any) => f.stage === 'seed');
         const seed = seeds[0];
         // A child of the pair: same species, a legal genotype, standing in a
-        // cell that touches both parents (the gap they lean over).
+        // cell that touches the breeding pair in the garden's 8-neighbourhood.
         expect(seed.species).toBe('tulip');
         expect(seed.genes).toMatch(/^[0-2]{3}$/);
         expect(seed.roomId).toBe('yard');
+        // breedingCells / flowersTouch use all eight neighbours (including
+        // diagonals). Manhattan distance rejected valid seeded corner cells
+        // such as (3,3) beside (2,4), depending on the plot's generated seed.
         // Adjacent to a parent, stated as the RULE rather than as the two
         // cells the rule happened to leave free: the pair moved when W5a
         // (doc 33 §3) made the yard the ground around the door, and a spec
@@ -220,7 +223,7 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(
             parents.some(
                 parent =>
-                    Math.abs(parent.x - seed.x) + Math.abs(parent.y - seed.y) === 1,
+                    Math.max(Math.abs(parent.x - seed.x), Math.abs(parent.y - seed.y)) === 1,
             ),
             `the seed landed at ${seed.x},${seed.y}, next to neither parent`,
         ).toBe(true);

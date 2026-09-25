@@ -164,6 +164,9 @@ export class FloorSyncService {
     private readonly bufferedIntents = new Map<string, Map<number, IntentEnvelope>>();
     private intentResends = 0;
     private intentGiveUps = 0;
+    /** Expected co-op arrivals participate in election while their scene loads. */
+    private readonly floorArrivals = new Map<string, number>();
+    private intentRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly journal = new FloorEventJournal();
     private historyRequestId = 0;
     private latestSeenSeq = 0;
@@ -235,6 +238,7 @@ export class FloorSyncService {
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
         this.clearRecovery();
+        this.clearIntentRecovery();
         this.pendingWork = [];
         this.pendingWorldReports = [];
         this._myTurn.set(false);
@@ -295,6 +299,7 @@ export class FloorSyncService {
             if (this.canAdoptSnapshot()) {
                 this.clearRecovery();
                 this.onRecoveryChanged?.(false);
+            if (this.intentRecoveryTimer) this.session.requestSnapshot(this.state.floor);
                 this.session.requestSnapshot(this.state.floor);
                 return;
             }
@@ -400,6 +405,7 @@ export class FloorSyncService {
             this.intentOutbox,
             snapshot.intentSeen?.[this.session.selfId] ?? 0,
         );
+        this.finishIntentRecovery();
         this.stairsTransitionSeq = Math.max(
             this.stairsTransitionSeq,
             stairsTransitionWatermark(snapshot, this.session.selfId),
@@ -912,6 +918,7 @@ export class FloorSyncService {
                     this.intentOutbox,
                     snapshot.intentSeen?.[this.session.selfId] ?? 0,
                 );
+                this.finishIntentRecovery();
                 this.stairsTransitionSeq = Math.max(
                     this.stairsTransitionSeq,
                     stairsTransitionWatermark(snapshot, this.session.selfId),
@@ -958,10 +965,17 @@ export class FloorSyncService {
      */
     seedExpectedPeers(peers: { peerId: string; pos: GridPos; roomIndex?: number }[]): void {
         if (!this.state) return;
+        const arrived = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
         for (const peer of peers) {
+            if (peer.peerId !== this.session.selfId && !arrived.has(peer.peerId)) {
+                this.floorArrivals.set(peer.peerId, Date.now() + FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_HUB);
+            }
             if (this.state.peers[peer.peerId]) continue;
             this.state = upsertPeer(this.state, peer.peerId, peer.pos, peer.roomIndex);
         }
+        // Election must use the same expected roster as turn quorum before
+        // our first local intent can be acknowledged by a temporary host.
+        this.reevaluateHost();
         this.refreshRoundSignals();
     }
 
@@ -977,6 +991,8 @@ export class FloorSyncService {
     }
 
     stopFloor(): void {
+        this.floorArrivals.clear();
+        this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
         this.sparArrivals.clear();
@@ -1053,6 +1069,7 @@ export class FloorSyncService {
         if (this.host) {
             const report = () => this.handleIntentEnvelope(this.session.selfId, {
                 from: this.session.selfId,
+                floor: this.state!.floor,
                 intent,
                 sentAt: now,
                 seq,
@@ -1066,6 +1083,7 @@ export class FloorSyncService {
             }
             const sent = this.session.sendFloorIntent({
                 from: this.session.selfId,
+                floor: this.state!.floor,
                 intent,
                 sentAt: now,
                 seq,
@@ -1469,8 +1487,12 @@ export class FloorSyncService {
         // immediately on a foreign host. The agreed lobby roster gives all
         // clients the same initial election before presence catches up.
         for (const peerId of onFloor) this.sparArrivals.delete(peerId);
+        for (const peerId of onFloor) this.floorArrivals.delete(peerId);
+        for (const [peerId, deadline] of this.floorArrivals) {
+            if (Date.now() >= deadline) this.floorArrivals.delete(peerId);
+        }
         const arriving = this.session.peers()
-            .filter(peer => this.sparArrivals.has(peer.peerId))
+            .filter(peer => this.sparArrivals.has(peer.peerId) || this.floorArrivals.has(peer.peerId))
             .map(peer => peer.peerId);
         return electHost([...onFloor, ...arriving]);
     }
@@ -1501,6 +1523,7 @@ export class FloorSyncService {
      */
     private handleIntentEnvelope(from: string, envelope: IntentEnvelope): void {
         if (!this.host || !this.state) return;
+        if (envelope.floor !== undefined && envelope.floor !== this.state.floor) return;
         if (envelope.seq === undefined) {
             this.handleIntent(from, envelope.intent);
             return;
@@ -1508,7 +1531,8 @@ export class FloorSyncService {
         // A faint can legitimately beat the presence sample that proves it.
         // Leave it unreceived so the ONE outbox retries the same seq; do not
         // acknowledge a deferred refusal and invent a second KO mechanism.
-        if (envelope.intent.kind === 'faint' && (this.hpFor(from) ?? 1) > 0) return;
+        if (envelope.seq > seenOf(this.intentSeen, from) &&
+            envelope.intent.kind === 'faint' && (this.hpFor(from) ?? 1) > 0) return;
         const bySeq = this.bufferedIntents.get(from) ?? new Map<number, IntentEnvelope>();
         if (envelope.seq > seenOf(this.intentSeen, from) && !bySeq.has(envelope.seq)) {
             bySeq.set(envelope.seq, envelope);
@@ -1517,6 +1541,10 @@ export class FloorSyncService {
         const received = record(this.intentSeen, this.intentAhead, from, envelope.seq);
         this.intentSeen = received.seen;
         this.intentAhead = received.ahead;
+        // Bound payload storage to the same accepted window as the seq book.
+        // record() can evict a high seq when a lower missing one arrives.
+        const retained = new Set([...(received.ahead[from] ?? []), ...received.ready]);
+        for (const seq of bySeq.keys()) if (!retained.has(seq)) bySeq.delete(seq);
         const released: (() => void)[] = [];
         for (const seq of received.ready) {
             const ready = bySeq.get(seq);
@@ -1535,6 +1563,11 @@ export class FloorSyncService {
         // effect produced above. Retries therefore cannot replay a swing,
         // damage report or particle, and a successor host inherits dedupe.
         const through = seenOf(this.intentSeen, from);
+        if (received.verdict === 'duplicate' && through <= (this.state.intentSeen?.[from] ?? 0)) {
+            // Lost downstream ack: answer without replaying an effect or
+            // manufacturing another ordered event for all party members.
+            this.session.sendSnapshot(this.state, from);
+        }
         if (through > (this.state.intentSeen?.[from] ?? 0)) {
             // `handleIntent` may just have queued a whole gameplay batch.
             // Queue the watermark behind it so seq order and presentation
@@ -1553,7 +1586,7 @@ export class FloorSyncService {
 
     /** Resend only at the transport edge; presentation is never replayed. */
     private sweepIntentOutbox(): void {
-        if (!this.state || this.intentOutbox.entries.length === 0) return;
+        if (!this.state || this._desync() || this.intentRecoveryTimer || this.intentOutbox.entries.length === 0) return;
         const now = Date.now();
         const timing = {
             intervalMs: INTENT_RESEND_INTERVAL_MS,
@@ -1565,6 +1598,7 @@ export class FloorSyncService {
         for (const entry of retry.due) {
             const envelope: IntentEnvelope = {
                 from: this.session.selfId,
+                floor: this.state.floor,
                 intent: entry.payload,
                 sentAt: entry.firstSentAt,
                 seq: entry.seq,
@@ -1587,15 +1621,35 @@ export class FloorSyncService {
             }
         }
         const expired = giveUpAt(this.intentOutbox, now, timing);
-        this.intentOutbox = expired.box;
         if (expired.given.length > 0) {
             this.intentGiveUps += expired.given.length;
-            const given = new Set(expired.given.map(entry => entry.seq));
-            this.pendingSpends = this.pendingSpends.filter(seq => !given.has(seq));
-            mplog('resync', `gave up ${expired.given.length} floor intent(s); requesting snapshot`);
+            // Never drop a seq here: a snapshot cannot fill a host's missing
+            // upstream sequence. Keep exact payloads until its watermark
+            // retires them, then resume only the still-unacknowledged ones.
+            mplog('resync', `reconciling ${expired.given.length} exhausted floor intent(s)`);
+            this.intentRecoveryTimer = setTimeout(() => {
+                this.intentRecoveryTimer = null;
+                this.failDesync('Host did not reconcile unacknowledged actions');
+            }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
             this.session.requestSnapshot(this.state.floor);
-            this.refreshRoundSignals();
         }
+    }
+
+    private clearIntentRecovery(): void {
+        if (this.intentRecoveryTimer) clearTimeout(this.intentRecoveryTimer);
+        this.intentRecoveryTimer = null;
+    }
+
+    /** Only an accepted host snapshot starts another bounded delivery cycle. */
+    private finishIntentRecovery(): void {
+        if (!this.intentRecoveryTimer) return;
+        this.clearIntentRecovery();
+        this.intentOutbox = {
+            ...this.intentOutbox,
+            entries: this.intentOutbox.entries.map(entry => ({
+                ...entry, tries: 0, lastSentAt: Date.now() - INTENT_RESEND_INTERVAL_MS,
+            })),
+        };
     }
 
     /** Read-only measurements for probes and deterministic network tests. */
@@ -1605,6 +1659,7 @@ export class FloorSyncService {
         maxTries: number;
         resends: number;
         giveUps: number;
+        buffered: number;
     } {
         const entries = this.intentOutbox.entries;
         return {
@@ -1613,6 +1668,7 @@ export class FloorSyncService {
             maxTries: entries.reduce((max, entry) => Math.max(max, entry.tries), 0),
             resends: this.intentResends,
             giveUps: this.intentGiveUps,
+            buffered: [...this.bufferedIntents.values()].reduce((sum, entries) => sum + entries.size, 0),
         };
     }
 
@@ -1750,6 +1806,7 @@ export class FloorSyncService {
                 this.pendingSpends = this.pendingSpends.filter(seq => seq > through);
             }
         }
+        if (event.body.kind === 'peerLeftFloor') this.floorArrivals.delete(event.body.peerId);
         if (event.body.kind === 'peerLeftFloor' && this.host) {
             const pruned = prune(this.intentSeen, this.intentAhead, event.body.peerId);
             this.intentSeen = pruned.seen;
@@ -2100,6 +2157,7 @@ export class FloorSyncService {
                 this.intentOutbox,
                 this.state.intentSeen?.[this.session.selfId] ?? 0,
             );
+            this.finishIntentRecovery();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
             this.armRoundTimer();
         }
