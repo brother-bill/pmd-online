@@ -33,7 +33,6 @@ import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/ch
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
-import { patchPhaserGamepadPlugin } from '../../../shared/lib/input/patch-phaser-gamepad';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -230,7 +229,6 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.injectableService.createInjectableClass(MainMenuScene),
         ]);
         this.config.scene = new BootScene(preloader, this.assetService);
-        patchPhaserGamepadPlugin();
         this.game = new Phaser.Game({ ...this.config });
         // The walker's keys (SPACE, arrows, WASD) are captured window-wide
         // the moment a scene builds its player; scope the preventDefault so
