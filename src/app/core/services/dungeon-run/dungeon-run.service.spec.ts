@@ -322,6 +322,14 @@ describe('the previous expedition\'s log (hub "Last Expedition")', () => {
             { ...valid, lines: [{ key: 7, turn: 1 }] },
             { ...valid, lines: [{ key: 'k', turn: 1, params: { name: null } }] },
             { ...valid, lines: lines(LAST_RUN_LOG_LINES + 1) },
+            {
+                ...valid,
+                lines: [{
+                    key: 'dungeon.log.combat.fainted',
+                    params: { name: 'x'.repeat(LAST_RUN_LOG_MAX_CHARS) },
+                    turn: 1,
+                }],
+            },
         ];
         for (const stored of cases) {
             localStorage.setItem(
