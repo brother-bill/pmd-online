@@ -1636,7 +1636,9 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 48,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"
@@ -1654,7 +1656,9 @@
             "frames_per_row": 1,
             "frame_width": 48,
             "frame_height": 24,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"
@@ -1780,7 +1784,9 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 48,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"
@@ -1870,7 +1876,9 @@
             "frames_per_row": 1,
             "frame_width": 48,
             "frame_height": 24,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"
@@ -1888,7 +1896,9 @@
             "frames_per_row": 1,
             "frame_width": 48,
             "frame_height": 24,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"
@@ -1906,7 +1916,9 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 36,
-            "row_directions": [],
+            "row_directions": [
+                "down"
+            ],
             "flip_hint": false,
             "notes": [
                 "explicit authored layout"

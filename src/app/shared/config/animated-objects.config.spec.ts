@@ -157,6 +157,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
      */
     const HAND_SIZED = new Set(['chest', 'sign', 'pot', 'tent', 'fence', 'campfire']);
 
+    // Doc 42 authors new pieces on a 24px grid and draws them at 2/3 scale.
+    // Their gameplay footprints predate the artwork and must not grow.
+    const AUTHORED_24 = new Set(['table', 'chair_wood', 'teaset', 'crate', 'barrel', 'bench', 'bell']);
+
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
     const MAX_W = 4;
     const MAX_H = 3;
@@ -170,7 +174,7 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // footprint is a prop drawn at the wrong scale forever, and nothing
         // at runtime complains about it.
         const derived = all.filter(
-            def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id),
+            def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id),
         );
         expect(derived.length).toBe(34);
         for (const def of derived) {
@@ -186,6 +190,20 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             expect(def.footprint, def.id).toEqual({
                 w: cells(sheet!.frame_width, MAX_W),
                 h: cells(sheet!.frame_height, MAX_H),
+            });
+        }
+    });
+
+    it('draws every newly authored restaurant prop at the specified 24-to-16 grid scale', () => {
+        for (const id of AUTHORED_24) {
+            const def = FURNITURE_REGISTRY[id];
+            const sheet = SHEETS.get(def.baseTexture)!;
+            expect(sheet, id).toBeDefined();
+            expect(sheet.frames_per_row, id).toBe(1);
+            expect(sheet.rows, id).toBe(1);
+            expect(artSize(def, 0), id).toEqual({
+                w: sheet.frame_width * 2 / 3,
+                h: sheet.frame_height * 2 / 3,
             });
         }
     });
