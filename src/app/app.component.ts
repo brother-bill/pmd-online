@@ -7,9 +7,10 @@ import { TestApiService } from './core/services/test-api/test-api.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
+import { LibApiAvailabilityBannerComponent } from '@singularity/ngx-ui';
 
 @Component({
-    imports: [RouterModule],
+    imports: [RouterModule, LibApiAvailabilityBannerComponent],
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',

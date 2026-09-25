@@ -374,22 +374,18 @@ async function measureWorldText(
     line: string,
 ): Promise<void> {
     expectRealDpr(await settledGrid(page, dpr), viewport, dpr);
-    await page.evaluate(text => (window as any).__pmdTestApi.sendChat(text), line);
-    // The pop-in has to finish: its 0.6→1 scale is a resample by design, and
-    // the rule is stated for the resting bubble.
-    await expect
-        .poll(
-            () =>
-                page.evaluate(
-                    () =>
-                        ((window as any).__pmdTestApi.chatBubbles() as {
-                            metrics: { scale: number } | null;
-                        }[])[0]?.metrics?.scale ?? 0,
-                ),
-            { message: `dpr ${dpr}: no resting bubble`, timeout: 5_000 },
-        )
-        .toBe(1);
-    const report = await settledGrid(page, dpr);
+    // Capture in the page on rendered frames. A round trip through CDP can
+    // miss the entire resting lifetime of a bubble on a busy software renderer.
+    const report = await page.evaluate(async text => {
+        const api = (window as any).__pmdTestApi;
+        if (!api.sendChat(text)) throw new Error('Chat probe was refused');
+        const deadline = performance.now() + 5_000;
+        while (performance.now() < deadline) {
+            const frame = await api.worldTextPixelGrid() as GridReport | null;
+            if (frame?.texts.some(label => label.text === text && label.resting)) return frame;
+        }
+        throw new Error('No rendered frame contained the resting chat bubble');
+    }, line);
     expectRealDpr(report, viewport, dpr);
     // Printed for the PR table: these are the measured numbers.
     console.log(

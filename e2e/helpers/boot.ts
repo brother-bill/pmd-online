@@ -329,7 +329,7 @@ export async function waitForFloor(page: Page, engine = true): Promise<void> {
                         return (
                             state.dungeonActive &&
                             !!state.player &&
-                            (!needEngine || api.turnPacing() !== null)
+                            (!needEngine || api.playerPromptReady())
                         );
                     },
                     engine,
