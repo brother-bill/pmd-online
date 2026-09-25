@@ -225,6 +225,25 @@ async function newClient(browser, url, { storage = {}, query = 'title=0' } = {})
         [SEED, EPOCH, storage],
     );
     await context.addInitScript({ content: DETERMINISM });
+    // CSS animations and transitions run on the compositor's clock, which the
+    // virtual clock cannot stop — the menu cursor's pulse was the one
+    // difference between two runs of the main menu. Every one of them
+    // finishes instantly instead, so DOM chrome is always in its end state.
+    // The canvas is the subject here; the DOM is only in the frame.
+    await context.addInitScript(() => {
+        const css =
+            '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important;' +
+            ' animation-iteration-count: 1 !important; transition-duration: 0s !important;' +
+            ' transition-delay: 0s !important; caret-color: transparent !important; }';
+        const add = () => {
+            const tag = document.createElement('style');
+            tag.id = 'parity-no-css-motion';
+            tag.textContent = css;
+            document.head.appendChild(tag);
+        };
+        if (document.head) add();
+        else document.addEventListener('DOMContentLoaded', add, { once: true });
+    });
     await context.addInitScript({ content: VIRTUAL_CLOCK });
     const page = await context.newPage();
     page.on('pageerror', e => log(`   !! ${String(e).slice(0, 200)}`));
