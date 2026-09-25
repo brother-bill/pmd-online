@@ -42,7 +42,14 @@
     let vnow = 0;
     /** Date.now() − performance.now() at the moment of freezing. */
     let epoch = 0;
-    const now = () => (frozen ? vnow : native.now());
+    /**
+     * How far ahead of the browser's clocks the page's run, once a
+     * `freeze(at)` has jumped it forward and it has been thawed since. 0
+     * unless `at` was used, so the title capture never sees it.
+     */
+    let offset = 0;
+    const realNow = () => native.now() + offset;
+    const now = () => (frozen ? vnow : realNow());
 
     let nextId = 1;
     /** id → { fn, args, due, every, handle } */
@@ -119,16 +126,29 @@
     };
 
     performance.now = now;
-    Date.now = () => (frozen ? Math.floor(epoch + vnow) : native.dateNow());
+    Date.now = () => (frozen ? Math.floor(epoch + vnow) : native.dateNow() + offset);
 
     window.__tcClock = {
         isFrozen: () => frozen,
         now,
-        /** Stop the clock where it is; everything pending waits for `advance`. */
-        freeze() {
+        /**
+         * Stop the clock where it is; everything pending waits for `advance`.
+         *
+         * `at` (ms of `performance.now()`) freezes it at that instant instead
+         * — a jump FORWARD, so it must be later than now. The Phaser parity
+         * capture uses it because a scene's update gets the raw frame
+         * timestamp, and anything drawn off `sin(time)` (the Stadium's
+         * spotlights) is only the same picture twice if that absolute number
+         * is. Timers that fall due inside the jump run on the first advance.
+         */
+        freeze(at) {
             if (frozen) return;
-            vnow = native.now();
-            epoch = native.dateNow() - vnow;
+            const current = realNow();
+            if (at !== undefined && at < current) {
+                throw new Error(`freeze(${at}) is in the past (now ${Math.round(current)})`);
+            }
+            vnow = at ?? current;
+            epoch = native.dateNow() + offset - current;
             frozen = true;
             for (const t of timers.values()) {
                 if (t.handle !== null) native.clearTimeout(t.handle);
@@ -142,6 +162,9 @@
         /** Hand time back to the browser (both clocks jump forward to real). */
         thaw() {
             if (!frozen) return;
+            // Never backwards: a clock frozen at a jumped-forward instant
+            // keeps its lead instead of snapping back to the browser's.
+            offset = Math.max(offset, vnow - native.now());
             frozen = false;
             for (const [id, t] of timers) armTimer(id, t);
             for (const [id, f] of frames) f.handle = native.raf(() => runFrame(id));
