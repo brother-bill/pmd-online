@@ -25,6 +25,7 @@ import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
@@ -2102,6 +2103,41 @@ export class TestApiService {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            /**
+             * The main camera's running effects: `fading` from a `fadeIn` /
+             * `fadeOut` until it completes. Every arrival fades in from black
+             * once the map is READY, which is an async moment — so the
+             * Phaser parity capture (doc 47 P4-1) steps its frozen clock
+             * until this goes false and counts its frames from there. Null
+             * before a scene exists.
+             */
+            cameraEffects: () => {
+                const cam = this.scenes.getCurrentScene()?.cameras?.main;
+                if (!cam) return null;
+                return {
+                    fading: cam.fadeEffect.isRunning,
+                    flashing: cam.flashEffect.isRunning,
+                    alpha: cam.alpha,
+                };
+            },
+            /**
+             * True when no running scene's loader has a file queued or in
+             * flight. Sprites arrive through `scene.load` well after a scene
+             * has arrived (a townsperson, a ghost, a weather sheet), so the
+             * parity capture (doc 47 P4-1) holds a frame until this has
+             * stayed true for a while — a frame taken earlier shows
+             * Phaser's missing-texture box where the Pokémon will be. It
+             * also HOLDS the capture's frozen clock while a load is in
+             * flight, so an atlas lands at the same game time on every run.
+             * True before any scene exists: no loader, nothing in flight.
+             */
+            loadersIdle: () => {
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) return true;
+                return game.scene
+                    .getScenes(true)
+                    .every(s => !s.load.isLoading() && s.load.list.size === 0 && s.load.inflight.size === 0);
+            },
 
             /**
              * The main camera's world bounds and viewport, so a capture can
@@ -2283,6 +2319,40 @@ export class TestApiService {
                     };
                 });
             },
+
+            /**
+             * A standing teammate nobody is connected as (doc 47 P4-1): the
+             * ghost, its shadow and its name label drawn by the map's own
+             * ghost layer, without a second client or a signalling relay.
+             * The Phaser parity frames use it; a multiplayer spec wants two
+             * real clients instead, because the wire is its subject.
+             *
+             *   __pmdTestApi.stagePeer({ name: 'Eevee', species: 'Eevee', x: 900, y: 700 })
+             */
+            stagePeer: (peer: {
+                name: string;
+                species: string;
+                x: number;
+                y: number;
+                dir?: string;
+                location?: PresenceLocation;
+                peerId?: string;
+            }) =>
+                this.session.stagePeer({
+                    peerId: peer.peerId ?? `staged-${peer.name}`,
+                    name: peer.name,
+                    species: peer.species,
+                    badge: '',
+                    location: peer.location ?? 'hub',
+                    floor: 0,
+                    hp: 1,
+                    maxHp: 1,
+                    x: peer.x,
+                    y: peer.y,
+                    dir: peer.dir ?? 'down',
+                    mv: 0,
+                    lastSeen: Date.now(),
+                }),
 
             /**
              * Party ghosts in whatever SHARED ROOM is live — a district, the
