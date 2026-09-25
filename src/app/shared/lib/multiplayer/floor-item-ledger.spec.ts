@@ -6,6 +6,7 @@ import {
     floorStateHash,
     initialFloorState,
     isItemClaimed,
+    seedMissionFloorItems,
     upsertPeer,
 } from './floor-state';
 import type { FloorSimState } from './floor-state';
@@ -53,6 +54,69 @@ function apply(state: FloorSimState, events: FloorEvent[]): FloorSimState {
 }
 
 describe('floor item ledger — claiming', () => {
+    it('routes one quest-item instance to an owner and rejects a wrong objective claim', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, HOST, ['find-a', 'find-b']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        state = seedMissionFloorItems(state, [
+            {
+                at: AT,
+                itemKey: 'oran_berry',
+                missionId: 'find-a',
+                ownerPeerIds: [HOST],
+            },
+        ]);
+
+        expect(host.validate(state, PEER, {
+            kind: 'claimItem',
+            at: AT,
+            itemKey: 'oran_berry',
+            missionId: 'find-b',
+        })[0].body).toMatchObject({ kind: 'itemClaimRejected', peerId: PEER });
+
+        const won = host.validate(state, PEER, {
+            kind: 'claimItem',
+            at: AT,
+            itemKey: 'oran_berry',
+            missionId: 'find-a',
+        });
+        expect(won[0].body).toMatchObject({
+            kind: 'itemClaimed',
+            peerId: PEER,
+            missionId: 'find-a',
+            recipientPeerId: HOST,
+        });
+        state = apply(state, won);
+        expect(floorItemAt(state, AT)).toMatchObject({
+            by: PEER,
+            missionId: 'find-a',
+            ownerPeerIds: [HOST],
+            recipientPeerId: HOST,
+        });
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed).toEqual(state);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('lets an objective owner who picks the item keep its sole physical copy', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, HOST, ['shared']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        state = seedMissionFloorItems(state, [{
+            at: AT,
+            itemKey: 'oran_berry',
+            missionId: 'shared',
+            ownerPeerIds: [HOST, PEER],
+        }]);
+
+        const [event] = host.validate(state, PEER, {
+            kind: 'claimItem', at: AT, itemKey: 'oran_berry', missionId: 'shared',
+        });
+        expect(event.body).toMatchObject({ peerId: PEER, recipientPeerId: PEER });
+    });
+
     it('a claim is recorded against the tile, whoever sent it', () => {
         // Host-first and peer-first must be the SAME rule. Before the fix
         // only one of these produced a broadcast the other clients saw.

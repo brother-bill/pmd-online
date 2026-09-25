@@ -109,6 +109,7 @@ import {
     runMissionsFromShared,
     selectedStoryMissionId,
 } from '../../../shared/lib/missions/run-missions';
+import type { RunMission } from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
@@ -598,9 +599,13 @@ export class DungeonScene extends BaseScene {
     /** Accepted missions targeting the active dungeon (doc 05). */
     /** doc === null ⇒ a teammate's shared mission (we render/spawn it but
      *  never write its save state — completion is the owner's). */
-    private activeMissions: { doc: PmdMissionDoc | null; mission: Mission }[] = [];
+    private activeMissions: RunMission<PmdMissionDoc>[] = [];
     /** Shared (non-owned) missions we've seen completed this run. */
     private sharedMissionsDone = new Set<string>();
+    /** Find-item evidence carried by this run; a final collapse clears it. */
+    private foundMissionItems = new Set<string>();
+    /** Ordered quest claims already applied on this floor (snapshot/replay dedupe). */
+    private settledMissionItemClaims = new Set<string>();
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
     /**
      * Items a deliver job on this run wants that were in storage, not the
@@ -613,6 +618,11 @@ export class DungeonScene extends BaseScene {
     >();
     /** Tile half of each client, so an ordered peer completion removes it too. */
     private missionClientTiles = new Map<string, GridPosition>();
+    /** Owner-routed find-item instances placed on this floor. */
+    private missionItemTiles = new Map<
+        string,
+        { at: GridPosition; itemKey: string; ownerPeerIds: string[] }
+    >();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: {
         stats: EntityStats;
@@ -1795,6 +1805,9 @@ export class DungeonScene extends BaseScene {
             {
                 joiningInProgress,
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
+                missionItems: [...(this.missionItemTiles ?? [])].map(
+                    ([missionId, item]) => ({ missionId, ...item }),
+                ),
             },
         );
         this.floorSync.seedFloorShop(
@@ -3030,6 +3043,19 @@ export class DungeonScene extends BaseScene {
             // joiner, or a heal after a desync. Make our floor say what the
             // shared one says — no more, no less.
             this.floorSync.onFloorItemsSynced = ledger => this.reconcileFloorItems(ledger);
+            this.floorSync.onMissionItemClaimed = (
+                missionId,
+                claimantPeerId,
+                recipientPeerId,
+                itemKey,
+                count,
+            ) => this.settleMissionItemClaim(
+                missionId,
+                claimantPeerId,
+                recipientPeerId,
+                itemKey,
+                count,
+            );
             // Traps (doc 30 §1.2). Our own sim resolves one → report it; a
             // teammate's → make our floor agree. Without this half the floor
             // disagreed about which traps were visible, and — the part a
@@ -4120,17 +4146,32 @@ export class DungeonScene extends BaseScene {
                         carriedQty - inventory.reduce((sum, e) => sum + e.qty, 0);
                 }
             }
+            // A final collapse loses the quest item and its evidence. SOS
+            // freezes retain both in the parked run for the eventual exit.
+            if (endReason === 'defeat' && !runFrozen) {
+                for (const { doc, mission } of this.activeMissions) {
+                    if (
+                        doc?.status === 'accepted' &&
+                        mission.type === 'find-item' &&
+                        this.foundMissionItems?.has(mission.id)
+                    ) {
+                        await this.saveService.updateMissionProgress(mission.id, { found: false });
+                    }
+                }
+            }
             // find-item missions complete on ANY exit except a collapse (doc
             // 05 §1) — awaited so the credits below see the final statuses.
-            // The read queues behind every pickup's `found` write, and only
-            // a job whose OWN flag is set completes: one pickup satisfied one
-            // job (`missionForPickup`), so it completes one job here too.
+            // Plan-item evidence may survive a parked run, but the collapse
+            // branch above removes it before another attempt can inherit it.
             if (endReason !== 'defeat') {
                 const fresh = await this.saveService.getMissions();
                 for (const { doc, mission } of this.activeMissions) {
                     if (mission.type !== 'find-item' || doc?.status !== 'accepted') continue;
-                    if (fresh.find(m => m.id === mission.id)?.progress['found']) {
-                        await this.saveService.setMissionStatus(mission.id, 'completed');
+                    if (
+                        this.foundMissionItems?.has(mission.id) ||
+                        fresh.find(m => m.id === mission.id)?.progress['found']
+                    ) {
+                        await this.saveService.completeMission(mission.id, { found: true });
                     }
                 }
             }
@@ -4150,6 +4191,8 @@ export class DungeonScene extends BaseScene {
                 }
             }
             this.activeMissions = [];
+            this.foundMissionItems?.clear();
+            this.settledMissionItemClaims?.clear();
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
             this.missionClientTiles?.clear();
@@ -4405,15 +4448,35 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             // MP first-claim arbitration (doc 10 §2): optimistic + rollback
             if (this.session.isActive()) {
-                this.floorSync.claimItem({ x: data.x, y: data.y }, data.itemKey, data.count);
+                this.floorSync.claimItem(
+                    { x: data.x, y: data.y },
+                    data.itemKey,
+                    data.count,
+                    data.missionId,
+                );
+            }
+            // Owner-routed plan items settle only after the host confirms
+            // the exact physical instance. Solo has no arbitration step.
+            if (data.missionId) {
+                if (!this.session.isActive()) {
+                    this.recordFoundMissionItem(data.missionId, data.itemKey);
+                }
+                return;
             }
             // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
             // of ours still wanting this item. It used to mark every
             // same-item job in the dungeon found, so two Mt. Thunder jobs
             // were both paid for one item. The scene's copy of the doc is
             // updated at once, so a second pickup this turn picks the next.
-            const satisfied = missionForPickup(this.activeMissions, data.itemKey);
+            const satisfied = missionForPickup(
+                // Owner-aware plan jobs are tied to their staged physical
+                // instance; an ordinary berry cannot satisfy one while
+                // leaving its quest berry free to become extra loot.
+                this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
+                data.itemKey,
+            );
             if (satisfied) {
+                (this.foundMissionItems ??= new Set<string>()).add(satisfied.mission.id);
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
                 satisfied.doc = {
                     ...satisfied.doc,
@@ -6370,7 +6433,13 @@ export class DungeonScene extends BaseScene {
     private reconcileFloorItems(
         ledger: {
             at: GridPosition;
-            item: { itemKey: string; count: number; by?: string; shopPrice?: number };
+            item: {
+                itemKey: string;
+                count: number;
+                by?: string;
+                missionId?: string;
+                shopPrice?: number;
+            };
         }[],
     ): void {
         if (ledger.length === 0) return;
@@ -6385,7 +6454,8 @@ export class DungeonScene extends BaseScene {
                 existing &&
                 !existing.pickedUp &&
                 existing.itemKey === item.itemKey &&
-                existing.shopPrice === item.shopPrice
+                existing.shopPrice === item.shopPrice &&
+                existing.missionId === item.missionId
             ) {
                 continue;
             }
@@ -6398,7 +6468,13 @@ export class DungeonScene extends BaseScene {
                     item.shopPrice,
                 );
             } else {
-                this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+                this.dungeonState.setItemAt(
+                    at.x,
+                    at.y,
+                    item.itemKey,
+                    item.count,
+                    item.missionId,
+                );
             }
         }
         this.itemManager?.clear();
@@ -6969,6 +7045,7 @@ export class DungeonScene extends BaseScene {
         const def = this.run.dungeon();
         this.activeMissions = [];
         this.sharedMissionsDone.clear();
+        this.foundMissionItems?.clear();
         if (!def) {
             this.publishMissionObjectives();
             return;
@@ -6981,6 +7058,7 @@ export class DungeonScene extends BaseScene {
                 docs,
                 def.id,
             );
+            this.restoreFoundMissionItems();
             this.publishMissionObjectives();
             await this.warnDeliveriesLeftInStorage();
             return;
@@ -6997,8 +7075,22 @@ export class DungeonScene extends BaseScene {
                 }
             }
         }
+        this.restoreFoundMissionItems();
         this.publishMissionObjectives();
         await this.warnDeliveriesLeftInStorage();
+    }
+
+    /** Restore parked-run find evidence from the accepted ledger. */
+    private restoreFoundMissionItems(): void {
+        for (const { doc, mission } of this.activeMissions) {
+            if (
+                mission.type === 'find-item' &&
+                doc?.status === 'accepted' &&
+                doc.progress['found']
+            ) {
+                (this.foundMissionItems ??= new Set<string>()).add(mission.id);
+            }
+        }
     }
 
     /**
@@ -7028,11 +7120,80 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.setMissionObjectives(
             this.activeMissions.map(({ doc, mission }) => ({
                 label: this.missionObjectiveLabel(mission),
-                done: doc
-                    ? doc.status !== 'accepted'
-                    : this.sharedMissionsDone.has(mission.id),
+                done:
+                    this.foundMissionItems?.has(mission.id) ||
+                    (doc
+                        ? doc.status !== 'accepted'
+                        : this.sharedMissionsDone.has(mission.id)),
             })),
         );
+    }
+
+    /** Record exact find-item evidence; terminal collapse removes it again. */
+    private recordFoundMissionItem(missionId: string, itemKey: string): void {
+        if (this.foundMissionItems?.has(missionId)) return;
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (
+            !entry ||
+            entry.mission.type !== 'find-item' ||
+            entry.mission.target !== itemKey
+        ) {
+            return;
+        }
+        (this.foundMissionItems ??= new Set<string>()).add(missionId);
+        if (entry.doc?.status === 'accepted') {
+            entry.doc = {
+                ...entry.doc,
+                progress: { ...entry.doc.progress, found: true },
+            };
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
+            // Durable across a parked/resumed run. A terminal collapse
+            // clears it below, so only carrying the item to a live exit pays.
+            void this.saveService.updateMissionProgress(missionId, { found: true });
+        }
+        this.publishMissionObjectives();
+    }
+
+    /**
+     * Apply the host's quest-item verdict. A helper's optimistic bag copy is
+     * removed and the selected real owner receives that same single copy.
+     * Both transfer and ledger credit require this device's accepted doc.
+     */
+    private settleMissionItemClaim(
+        missionId: string,
+        claimantPeerId: string,
+        recipientPeerId: string,
+        itemKey: string,
+        count: number,
+    ): void {
+        if (this.settledMissionItemClaims?.has(missionId)) return;
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (
+            !entry ||
+            entry.mission.type !== 'find-item' ||
+            entry.mission.target !== itemKey
+        ) {
+            return;
+        }
+        (this.settledMissionItemClaims ??= new Set<string>()).add(missionId);
+        const selfId = this.session.selfId;
+        const owned = entry.doc?.status === 'accepted';
+        const alreadyFound = this.foundMissionItems?.has(missionId) === true;
+        if (
+            claimantPeerId === selfId &&
+            (alreadyFound || recipientPeerId !== selfId || !owned)
+        ) {
+            this.dungeonTurnStore.removeFromInventory(itemKey, count);
+        }
+        if (
+            !alreadyFound &&
+            recipientPeerId === selfId &&
+            claimantPeerId !== selfId &&
+            owned
+        ) {
+            this.dungeonTurnStore.receiveMissionItem(itemKey, count);
+        }
+        if (!alreadyFound) this.recordFoundMissionItem(missionId, itemKey);
     }
 
     /** A completion landed mid-run — tick the tracker line off. */
@@ -7112,6 +7273,8 @@ export class DungeonScene extends BaseScene {
         // Floor coordinates belong to this build only. A completion replay
         // must never clear the old floor’s tile on the new floor.
         this.missionClientTiles.clear();
+        this.missionItemTiles?.clear();
+        this.settledMissionItemClaims?.clear();
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
@@ -7135,11 +7298,20 @@ export class DungeonScene extends BaseScene {
                 // this reads the same stream — skipping the draw would hand two
                 // party clients different skies. Only the placement is gated.
                 const pos = this.findFreeMissionTile();
-                // MP-1 (doc 19 §1): a teammate's shared find-item mission
-                // names the item key, so staging it for a job we never accepted
-                // is a peer minting loot into our bag and then our save.
                 if (pos && mayStageMissionItem(entry)) {
-                    this.dungeonState.setItemAt(pos.x, pos.y, mission.target);
+                    // A plan objective is seeded into the shared claim ledger
+                    // below. The legacy starter-list bridge lacks owner data,
+                    // so only its local owner stages the untagged old shape.
+                    const ownerPeerIds = entry.ownerPeerIds ?? [];
+                    const missionId = ownerPeerIds.length > 0 ? mission.id : undefined;
+                    this.dungeonState.setItemAt(pos.x, pos.y, mission.target, 1, missionId);
+                    if (missionId) {
+                        (this.missionItemTiles ??= new Map()).set(missionId, {
+                            at: { ...pos },
+                            itemKey: mission.target,
+                            ownerPeerIds: [...ownerPeerIds],
+                        });
+                    }
                     this.itemManager?.clear();
                     this.itemManager?.renderItems(this.dungeonState.getItemLocations());
                 }

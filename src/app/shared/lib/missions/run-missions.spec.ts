@@ -13,6 +13,7 @@ import {
 interface AcceptedDoc {
     id: string;
     status: string;
+    missionJson: Record<string, unknown>;
 }
 
 function mission(over: Partial<Mission> & Pick<Mission, 'id'>): Mission {
@@ -45,7 +46,11 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         expect(
             runMissionsFromPlan(
                 plan,
-                [{ id: 'guest-delivery', status: 'accepted' }],
+                [{
+                    id: 'guest-delivery',
+                    status: 'accepted',
+                    missionJson: guest as unknown as Record<string, unknown>,
+                }],
                 'tiny-woods',
             ).map(entry => [entry.mission.id, entry.doc?.id ?? null]),
         ).toEqual([
@@ -75,7 +80,7 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         )).toBe('story-guest');
     });
 
-    it('does not advertise find-item or escort objectives before their entity models are shared', () => {
+    it('advertises owner-routed find-item objectives but still excludes local-only escorts', () => {
         const plan = buildDungeonMissionPlan('tiny-woods', [{
             peerId: 'guest',
             missions: [
@@ -84,7 +89,56 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
                 mission({ id: 'rescue', type: 'rescue' }),
             ],
         }]);
-        expect(plan.entries.map(entry => entry.mission.id)).toEqual(['rescue']);
+        expect(plan.entries.map(entry => entry.mission.id)).toEqual(['find', 'rescue']);
+        const entries = runMissionsFromPlan<AcceptedDoc>(plan, [], 'tiny-woods');
+        expect(mayStageMissionItem(entries[0])).toBe(true);
+    });
+
+    it('keeps distinct same-item jobs as distinct physical objectives', () => {
+        const first = mission({ id: 'first', target: 'oran_berry' });
+        const second = mission({ id: 'second', target: 'oran_berry' });
+        const plan = buildDungeonMissionPlan('tiny-woods', [
+            { peerId: 'host', missions: [first] },
+            { peerId: 'guest', missions: [second] },
+        ]);
+
+        expect(plan.entries).toEqual([
+            { mission: first, ownerPeerIds: ['host'] },
+            { mission: second, ownerPeerIds: ['guest'] },
+        ]);
+    });
+
+    it('preserves owners when equivalent mission properties arrive in a different order', () => {
+        const accepted = mission({ id: 'reordered' });
+        const reordered = Object.fromEntries(Object.entries(accepted).reverse()) as Mission;
+        reordered.reward = { rp: accepted.reward.rp, money: accepted.reward.money };
+        const plan = buildDungeonMissionPlan('tiny-woods', [
+            { peerId: 'host', missions: [accepted] },
+            { peerId: 'guest', missions: [reordered] },
+        ]);
+        expect(plan.entries[0].ownerPeerIds).toEqual(['guest', 'host']);
+        const doc = {
+            id: accepted.id, status: 'accepted',
+            missionJson: accepted as unknown as Record<string, unknown>,
+        };
+        expect(runMissionsFromPlan(plan, [doc], 'tiny-woods')[0].doc).toBe(doc);
+    });
+
+    it('does not treat a modified plan payload as our accepted contract', () => {
+        const accepted = mission({ id: 'same-id', target: 'apple_red' });
+        const modified = mission({ id: 'same-id', target: 'reviver_seed' });
+        const plan = {
+            dungeonId: 'tiny-woods',
+            entries: [{ mission: modified, ownerPeerIds: ['host'] }],
+        };
+
+        const [entry] = runMissionsFromPlan(plan, [{
+            id: accepted.id,
+            status: 'accepted',
+            missionJson: accepted as unknown as Record<string, unknown>,
+        }], 'tiny-woods');
+        expect(entry.doc).toBeNull();
+        expect(mayStageMissionItem(entry)).toBe(true);
     });
     it('pairs the starter’s list with our own accepted docs, in the list’s order', () => {
         const shared = [
@@ -93,8 +147,16 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
             mission({ id: 'm-3' }),
         ];
         const docs: AcceptedDoc[] = [
-            { id: 'm-3', status: 'accepted' },
-            { id: 'm-1', status: 'completed' },
+            {
+                id: 'm-3',
+                status: 'accepted',
+                missionJson: shared[2] as unknown as Record<string, unknown>,
+            },
+            {
+                id: 'm-1',
+                status: 'completed',
+                missionJson: shared[0] as unknown as Record<string, unknown>,
+            },
         ];
 
         const entries = runMissionsFromShared(shared, docs, 'tiny-woods');
@@ -105,7 +167,11 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         expect(entries[0].doc).toBeNull();
         // …and order follows the SHARED list, which is what keeps every
         // client's mission-spawn rng draws aligned.
-        expect(entries[1].doc).toEqual({ id: 'm-3', status: 'accepted' });
+        expect(entries[1].doc).toEqual({
+            id: 'm-3',
+            status: 'accepted',
+            missionJson: shared[2],
+        });
         expect(ownsRunMission(entries, 'm-3')).toBe(true);
         expect(ownsRunMission(entries, 'm-1')).toBe(false);
         expect(ownsRunMission(entries, 'nonexistent')).toBe(false);

@@ -53,8 +53,21 @@ export interface FloorItemInstance {
     count: number;
     /** Peer who snatched it, or undefined while it is still free. */
     by?: string;
+    /** Staged find-item objective, absent for ordinary floor loot. */
+    missionId?: string;
+    /** Accepted-plan owners eligible for objective credit. */
+    ownerPeerIds?: string[];
+    /** Owner carrying the sole physical copy after a helper pickup. */
+    recipientPeerId?: string;
     /** Kecleon's price while this instance is still unpaid. */
     shopPrice?: number;
+}
+
+export interface MissionFloorItem {
+    at: GridPos;
+    itemKey: string;
+    missionId: string;
+    ownerPeerIds: readonly string[];
 }
 
 export interface ShopDebtEntry {
@@ -267,6 +280,28 @@ export function initialFloorState(
         enemies: {},
         enemyParticipants: {},
     };
+}
+
+/** Seed the owner-routed quest items every client placed from the run plan. */
+export function seedMissionFloorItems(
+    state: FloorSimState,
+    entries: readonly MissionFloorItem[],
+): FloorSimState {
+    if (entries.length === 0) return state;
+    const items = { ...state.items };
+    for (const entry of entries) {
+        if (!(state.missionIds ?? []).includes(entry.missionId)) continue;
+        const owners = [...new Set(entry.ownerPeerIds)].sort();
+        if (owners.length === 0) continue;
+        items[tileKey(entry.at)] = {
+            id: `mission:${entry.missionId}`,
+            itemKey: entry.itemKey,
+            count: 1,
+            missionId: entry.missionId,
+            ownerPeerIds: owners,
+        };
+    }
+    return { ...state, items };
 }
 
 /** Is this peer out of play on this floor (defeated, awaiting a revive)? */
@@ -870,6 +905,16 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'itemClaimed': {
             const key = tileKey(body.at);
             const prev = next.items[key];
+            // A quest verdict is valid only for the plan-seeded objective on
+            // this exact tile. An event cannot manufacture owner routing.
+            if (
+                body.missionId !== undefined &&
+                (prev?.missionId !== body.missionId ||
+                    (!(prev.ownerPeerIds ?? []).includes(body.recipientPeerId ?? '') &&
+                        body.recipientPeerId !== body.peerId))
+            ) {
+                return next;
+            }
             // The claim names the instance it won. If the tile has moved on
             // since (a drop re-stocked it), this is a ruling about an item
             // that no longer exists — record nothing, or the fresh stack
@@ -899,6 +944,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         itemKey: prev?.itemKey ?? body.itemKey,
                         count: prev?.count ?? body.count ?? 1,
                         by: body.peerId,
+                        missionId: prev?.missionId ?? body.missionId,
+                        ownerPeerIds: prev?.ownerPeerIds,
+                        recipientPeerId: body.recipientPeerId,
                         shopPrice: prev?.shopPrice ?? body.shopPrice,
                     },
                 },
@@ -1316,6 +1364,14 @@ export function floorStateHash(state: FloorSimState): number {
         mix(item.shopPrice ?? 0);
         const by = item.by ?? '';
         for (let i = 0; i < by.length; i++) mix(by.charCodeAt(i));
+        if (item.missionId !== undefined) {
+            for (let i = 0; i < item.missionId.length; i++) mix(item.missionId.charCodeAt(i));
+            for (const owner of item.ownerPeerIds ?? []) {
+                for (let i = 0; i < owner.length; i++) mix(owner.charCodeAt(i));
+            }
+            const recipient = item.recipientPeerId ?? '';
+            for (let i = 0; i < recipient.length; i++) mix(recipient.charCodeAt(i));
+        }
     }
     mix(state.shopHostile === true ? 1 : 0);
     // The trap ledger, mixed only when SOMETHING has touched a trap — the
