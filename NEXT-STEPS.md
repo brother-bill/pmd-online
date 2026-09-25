@@ -43,6 +43,17 @@ Delete this file before opening the PR.
    no sprite. Jitter-model spec has the Phaser 4 row. NOT yet re-measured live
    (hub `renderJitter` on v3 vs v4 builds) — optional.
 
+6. Baseline: v3 capture of TODAY's main (`/tmp/p4v3`, built from `../pmd-online-v3`
+   with `ng build --configuration e2e --output-path /tmp/p4-e2e-v3`). Against the
+   committed reference it is 0 px everywhere except café (0.95 %, restaurant R23
+   content landed after P4-1). Diff v4 with `--ref /tmp/p4v3`.
+7. Title shine: switched to `filters.external.addMask(face)`. Verified VISIBLE and
+   clipped to the logo at DPR 1.5 (render scale 1). At render scale != 1 (DPR 1, 2)
+   the mask hides the whole shine — cause not found (the device-pixel seam scales
+   the scene camera during the pass; the Mask filter's DynamicTexture capture goes
+   through that camera). v3 never drew the shine at all, so no regression; FOLLOW-UP.
+   Unmasked, the shine draws at every DPR (checked).
+
 ## Left
 
 - **P4-4:** weather TileSprite (`displayTexture` is null in WebGL on v4) +
