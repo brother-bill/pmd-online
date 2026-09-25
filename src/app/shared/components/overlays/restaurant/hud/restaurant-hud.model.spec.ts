@@ -3,7 +3,7 @@ import { getDish } from '../../../../config/recipes.config';
 import { BALANCE } from '../../../../config/balance.config';
 import { initKitchen } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
-import { dishChain, hudChefs, hudTickets, hudWatching, ticketChain } from './restaurant-hud.model';
+import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, ticketChain } from './restaurant-hud.model';
 import type { RestaurantHudFeed } from './restaurant-hud.model';
 
 /** The watching banner (doc 45 §3.6): who is only watching, and until when. */
@@ -42,6 +42,14 @@ describe('hudWatching', () => {
 
     it('a spectator has no chip marked "you" — nobody in the roster is them', () => {
         expect(hudChefs(feed(run(), -1, 'spectator')).some(chip => chip.self)).toBe(false);
+    });
+});
+
+describe('hudUpgrades', () => {
+    it('keeps Running Shoes visible without duplicating a one-stack upgrade', () => {
+        const s = run();
+        s.appliances = ['running_shoes', 'running_shoes', 'second_stove'];
+        expect(hudUpgrades(s)).toEqual([{ key: 'story.restaurant.upgrade.running_shoes.name' }]);
     });
 });
 

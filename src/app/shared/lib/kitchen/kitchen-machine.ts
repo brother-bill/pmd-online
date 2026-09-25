@@ -1150,6 +1150,14 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
 
 // ─── movement ───
 
+/** One movement step after run upgrades, kept here with the reducer rule the bot predicts. */
+export function chefMoveSpeed(appliances: readonly string[], diagonal: boolean): number {
+    const base = diagonal ? R.chefSpeedDiagonal : R.chefSpeedStraight;
+    return appliances.includes('running_shoes')
+        ? Math.floor(base * R.upgrades.running_shoes.speedMult)
+        : base;
+}
+
 function moveChefs(s: KitchenState, grid: KitchenGrid): void {
     // A puddle is a slow row in the movement table, not a force: prediction stays exact.
     const def = s.puddles && s.puddles.length > 0 ? dayOf(s) : null;
@@ -1158,7 +1166,7 @@ function moveChefs(s: KitchenState, grid: KitchenGrid): void {
         if (chef.parked || chef.move === 0) return;
         if (chef.work >= 0) stopWork(s, grid, c);
         const [dx, dy] = DIRS[chef.move];
-        let speed: number = dx !== 0 && dy !== 0 ? R.chefSpeedDiagonal : R.chefSpeedStraight;
+        let speed = chefMoveSpeed(s.appliances, dx !== 0 && dy !== 0);
         if (wet !== 10 && s.puddles!.some(p => p.c === chefCell(grid, chef))) {
             speed = Math.floor((speed * wet) / 10);
         }
