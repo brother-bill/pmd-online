@@ -229,6 +229,7 @@ export class GuildGroundsScene extends DistrictScene {
 
     /** Re-read the dojo gate for its walk-up prompt and keeper tint. */
     protected override onUiClosed(): void {
+        super.onUiClosed();
         void this.isDojoUnlocked().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.dojoUnlocked) return;
             this.dojoUnlocked = unlocked;

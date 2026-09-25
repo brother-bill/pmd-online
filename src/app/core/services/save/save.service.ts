@@ -55,6 +55,7 @@ import {
     normaliseMissionDocs,
 } from '../../../shared/lib/missions/mission-status';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
+import { RosterIdentityService } from './roster-identity.service';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -156,6 +157,8 @@ export class SaveService {
      * through the flush, which needs this service back.
      */
     private readonly unlockLedger = inject(UnlockLedgerStore);
+    /** Tells already-mounted sprite adapters to re-read a changed roster row. */
+    private readonly rosterIdentity = inject(RosterIdentityService);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -1254,10 +1257,22 @@ export class SaveService {
      * else — id, slot, level, xp, moves, held item — is preserved. Stats
      * recompute from the new species at spawn time by construction.
      */
-    async applyEvolution(id: string, toSpecies: string, toDexNo: number): Promise<void> {
+    async applyEvolution(
+        id: string,
+        toSpecies: string,
+        _toDexNo: number,
+    ): Promise<PmdRosterEntry | undefined> {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return;
+        if (!doc) return undefined;
+        const before = doc.toJSON() as PmdRosterEntry;
+        // Species is the canonical identity. Do not persist a caller-supplied
+        // dex number beside it: one mismatched pair makes the town load one
+        // body while combat derives another species' stats. Evolution options
+        // already come from this same dex, and this lookup keeps test/debug
+        // callers on that invariant too.
+        const target = getPMDSpecies(toSpecies);
+        if (!target) throw new Error(`Unknown evolution target: ${toSpecies}`);
         // Recorded, not checked (owner 2026-09-21). The server holds no dex,
         // so it cannot say whether Squirtle may become Wartortle at this level
         // — and this ticket is explicit that nothing here starts validating
@@ -1267,10 +1282,13 @@ export class SaveService {
         // progress is a thing an operator can now go and look at.
         await this.unlockLedger.record(
             'evolution',
-            `${id}:${toSpecies}`,
+            `${id}:${target.name}`,
             await this.unlockLedger.snapshot(await this.getProfile()),
         );
-        await doc.incrementalPatch({ species: toSpecies, dexNo: toDexNo });
+        const after = { ...before, species: target.name, dexNo: target.num };
+        await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo });
+        this.rosterIdentity.publish({ before, after });
+        return after;
     }
 
     /** True when this boss species was already recruited (uniqueness, doc 03 §2). */
