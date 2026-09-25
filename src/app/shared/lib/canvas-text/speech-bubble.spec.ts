@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { createSpeechBubble, snapBubbleAnchor } from './speech-bubble';
+import { createSpeechBubble } from './speech-bubble';
 import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
 import { addWorldText, worldTextRasterOf } from './canvas-text';
 import {
@@ -236,18 +236,19 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         expect(stroke.args[3]).toBe(boxH - 1);
     });
 
-    it('floors the anchor, as the renderer floors the sprite it follows', () => {
+    it('takes the anchor as it is, where the renderer draws the sprite it follows', () => {
         const { scene, container } = stubScene();
         const bubble = createSpeechBubble(scene, 'hi', {
             zoom: 4,
             textSizeWorldPx: 8,
             reducedMotion: true,
         });
-        // 63.7 used to ROUND to 64 while the sprite drew at 63: the 2026-09-23
-        // shake, one world px (four screen px) whenever the fraction crossed .5.
+        // 63.7 used to ROUND to 64 while the sprite drew at 63 (Phaser 3
+        // floored sprites): the 2026-09-23 shake. Phaser 4 floors nothing, so
+        // a floor here would be that gap again, the other way round.
         bubble.setPosition(120.4, 63.7);
-        expect([container.x, container.y]).toEqual([120, 63]);
-        expect([bubble.metrics().x, bubble.metrics().y]).toEqual([120, 63]);
+        expect([container.x, container.y]).toEqual([120.4, 63.7]);
+        expect([bubble.metrics().x, bubble.metrics().y]).toEqual([120.4, 63.7]);
     });
 
     it('stops moving once destroyed', () => {
@@ -302,17 +303,20 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
 
 /**
  * The 2026-09-23 report: "blurry and shakes while moving". What decides where
- * a thing lands on the canvas is Phaser 3.90's renderer, so it is modelled
+ * a thing lands on the canvas is Phaser 4.2's renderer, so it is modelled
  * here exactly as it behaves with `camera.roundPixels` on:
  *
- *   - `batchSprite` / `batchTexture` FLOOR a Sprite's or a Text's world x;
- *   - a Container's renderer does NOT — it applies `container.x` as is;
- *   - the camera matrix is `translate(W/2) · zoom · translate(-W/2)`, and each
- *     object subtracts `scrollX` at batch time.
+ *   - a Sprite, a Text and a Container child are all drawn at the object's
+ *     own world x — Phaser 4 floors none of them (Phaser 3's `batchSprite`
+ *     did, and the bubble used to copy that floor);
+ *   - the camera matrix is `translate(W/2) · zoom · translate(-W/2 - scroll)`;
+ *   - the sprite lands on the device pixel its corner rounds to (NEAREST at
+ *     an integer texel scale), and so does the bubble's text (its corner is
+ *     rounded, `addCrispText`).
  *
  * and the two scroll grids this app actually runs are both covered: a
- * district's (Phaser's own world-pixel floor) and the dungeon's screen-pixel
- * snap (`camera-pixel-grid.ts`).
+ * district's (continuous on Phaser 4) and the dungeon's screen-pixel snap
+ * (`camera-pixel-grid.ts`).
  *
  * There is no UI-scale axis here: the magnification setting is DOM-only
  * (`--ui-magnification`, `ui-scale.config.ts`) and never reaches the Phaser
@@ -322,10 +326,10 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
  */
 describe('createSpeechBubble — glued to its sprite on whole screen pixels', () => {
     const WIDTH = 1920;
-    const project = (worldX: number, scrollX: number, zoom: number, floored: boolean) =>
-        ((floored ? Math.floor(worldX) : worldX) - scrollX - WIDTH / 2) * zoom + WIDTH / 2;
+    const project = (worldX: number, scrollX: number, zoom: number) =>
+        (worldX - scrollX - WIDTH / 2) * zoom + WIDTH / 2;
     const grids = {
-        'district (world-pixel scroll)': (scroll: number) => Math.floor(scroll),
+        'district (continuous scroll)': (scroll: number) => scroll,
         'dungeon (screen-pixel scroll)': (scroll: number, zoom: number) =>
             snapToScreenPixel(scroll, zoom),
     };
@@ -352,26 +356,15 @@ describe('createSpeechBubble — glued to its sprite on whole screen pixels', ()
                     scroll = snapScroll(scroll + (spriteX - 960 - scroll) * 0.1, zoom);
                     bubble.setPosition(spriteX, spriteY - 26);
 
-                    const bubbleScreen = project(container.x, scroll, zoom, false);
-                    const spriteScreen = project(spriteX, scroll, zoom, true);
-                    expect(Number.isInteger(container.x)).toBe(true);
-                    expect(Number.isInteger(container.y)).toBe(true);
-                    expect(bubbleScreen, `step ${step}`).toBeCloseTo(Math.round(bubbleScreen), 9);
-                    // Glued: the same screen x as the sprite, every frame
-                    expect(bubbleScreen, `step ${step}`).toBeCloseTo(spriteScreen, 9);
-                    expect(container.y - Math.floor(spriteY)).toBe(-26);
+                    // Glued: the same device pixel as the sprite, every frame
+                    const bubblePx = Math.round(project(container.x, scroll, zoom));
+                    const spritePx = Math.round(project(spriteX, scroll, zoom));
+                    expect(bubblePx, `step ${step}`).toBe(spritePx);
+                    expect(container.y - spriteY).toBeCloseTo(-26, 9);
                 }
             });
         }
     }
-
-    it('passes a fractional anchor through when the camera does not round', () => {
-        // With roundPixels off Phaser draws the sprite fractionally too, and a
-        // bubble snapped away from it would be the wobble all over again.
-        expect(snapBubbleAnchor(10.6, false)).toBe(10.6);
-        expect(snapBubbleAnchor(10.6, true)).toBe(10);
-        expect(snapBubbleAnchor(-0.4, true)).toBe(-1);
-    });
 
     it('re-rasters for a zoom that moved under it, instead of resampling', () => {
         const camera = { zoom: 5, roundPixels: true };
