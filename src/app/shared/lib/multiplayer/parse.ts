@@ -11,6 +11,7 @@ import { normalizeRuleset } from './dojo-ruleset';
 import type {
     EnemyLiveState,
     FloorItemInstance,
+    MissionItemClaim,
     FloorPeerState,
     FloorSimState,
 } from './floor-state';
@@ -348,6 +349,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (!at || !key || bad(missionId)) return null;
             return { kind: 'claimItem', at, itemKey: key, missionId: missionId ?? undefined };
         }
+        case 'adoptMissionItem': {
+            const missionId = id(raw['missionId']);
+            return missionId ? { kind: 'adoptMissionItem', missionId } : null;
+        }
         case 'dropItem': {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
@@ -622,11 +627,18 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const instanceId = id(raw['instanceId']);
             const missionId = optional(raw['missionId'], value => id(value));
             const recipientPeerId = optional(raw['recipientPeerId'], value => id(value));
+            const ownerPending = optional(raw['ownerPending'], flag);
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
             const shopPrice = optional(raw['shopPrice'], amount);
             if (!peerId || !at || !key || !instanceId) return null;
-            if (bad(missionId) || bad(recipientPeerId) || bad(count) || bad(shopPrice)) return null;
+            if (
+                bad(missionId) || bad(recipientPeerId) || bad(ownerPending) ||
+                bad(count) || bad(shopPrice)
+            ) return null;
             if ((missionId === undefined) !== (recipientPeerId === undefined)) return null;
+            if (ownerPending !== undefined && (missionId === undefined || recipientPeerId !== peerId)) {
+                return null;
+            }
             return {
                 kind: 'itemClaimed',
                 peerId,
@@ -635,9 +647,16 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 instanceId,
                 missionId: missionId ?? undefined,
                 recipientPeerId: recipientPeerId ?? undefined,
+                ownerPending: ownerPending ?? undefined,
                 count: count ?? undefined,
                 shopPrice: shopPrice ?? undefined,
             };
+        }
+        case 'missionItemAdopted': {
+            const missionId = id(raw['missionId']);
+            const recipientPeerId = id(raw['recipientPeerId']);
+            if (!missionId || !recipientPeerId) return null;
+            return { kind: 'missionItemAdopted', missionId, recipientPeerId };
         }
         case 'itemDropped': {
             const byPeerId = id(raw['byPeerId']);
@@ -1026,6 +1045,33 @@ function floorItem(value: unknown): FloorItemInstance | null {
     };
 }
 
+function missionItemClaim(value: unknown, missionId: string): MissionItemClaim | null {
+    if (!isRecord(value)) return null;
+    const embeddedMissionId = id(value['missionId']);
+    const key = itemKey(value['itemKey']);
+    const count = int(value['count'], 1, BALANCE.itemStackCap);
+    const claimantPeerId = id(value['claimantPeerId']);
+    const ownerPeerIds = list(value['ownerPeerIds'], MAX_PEERS_IN_SNAPSHOT, entry => id(entry));
+    const recipientPeerId = id(value['recipientPeerId']);
+    const ownerPending = optional(value['ownerPending'], flag);
+    if (
+        embeddedMissionId !== missionId || !key || count === null || !claimantPeerId ||
+        !ownerPeerIds || ownerPeerIds.length === 0 || !recipientPeerId || bad(ownerPending)
+    ) {
+        return null;
+    }
+    if (ownerPending === true && recipientPeerId !== claimantPeerId) return null;
+    return {
+        missionId,
+        itemKey: key,
+        count,
+        claimantPeerId,
+        ownerPeerIds: [...new Set(ownerPeerIds)].sort(),
+        recipientPeerId,
+        ownerPending: ownerPending ?? undefined,
+    };
+}
+
 function matchState(value: unknown): DojoMatchState | null {
     if (!isRecord(value)) return null;
     const seats = list(value['seats'], MAX_SEATS, entry => id(entry));
@@ -1088,6 +1134,12 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // lost an intent heals. Keys carry the tile, so both are checked here.
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
+    );
+    const missionItemClaims = optional(raw['missionItemClaims'], value =>
+        map(value, MAX_SHARED_MISSIONS, (entry, key) => {
+            const missionId = id(key);
+            return missionId ? missionItemClaim(entry, missionId) : null;
+        }),
     );
     const shopDebts = optional(raw['shopDebts'], value => map(value, MAX_TILE_KEYS, (entry, key) => {
         if (!isRecord(entry)) return null;
@@ -1167,7 +1219,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
-    if (bad(missionIds) || bad(completedMissions)) return null;
+    if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
     if (
         bad(enemyParticipants) ||
@@ -1196,6 +1248,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     };
     if (missionIds !== undefined) state.missionIds = missionIds;
     if (completedMissions !== undefined) state.completedMissions = completedMissions;
+    if (missionItemClaims !== undefined) state.missionItemClaims = missionItemClaims;
     if (intentSeen !== undefined) state.intentSeen = intentSeen;
     if (traps !== undefined) state.traps = traps;
     if (trapReports !== undefined) state.trapReports = trapReports;
