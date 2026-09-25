@@ -60,8 +60,8 @@ import {
     applyPeerPresenceToMirror,
     captureEnemyCarry,
     createEntityStats,
+    createRosterStats,
     createKecleonStats,
-    applyPermanentBoosts,
     addCombatBonus,
     getBossMoveset,
     getDefaultMoveset,
@@ -258,7 +258,7 @@ import {
     resolveMega,
     megaEligibility,
 } from '../../../shared/lib/pokemon-data';
-import { applyIqStatSkills, iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
+import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { RescueRewardDialogComponent } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
@@ -459,7 +459,12 @@ export class DungeonScene extends BaseScene {
             lastMv?: number;
         }
     >();
-    private ghostsLoading = new Set<string>();
+    private ghostsLoading = new Map<string, string>();
+    /** Latest render identity, so a late old-species/forme load is discarded. */
+    private ghostWanted = new Map<
+        string,
+        { species: string; x: number; y: number; mega: string }
+    >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
@@ -1596,6 +1601,17 @@ export class DungeonScene extends BaseScene {
         const floor = this.dungeonTurnStore.floorNumber();
         const onFloor = this.session.peersOnFloor(floor);
         const present = new Set(onFloor.map(p => p.peerId));
+        for (const peer of onFloor) {
+            this.ghostWanted.set(peer.peerId, {
+                species: peer.species,
+                x: peer.x,
+                y: peer.y,
+                mega: peer.mega ?? '',
+            });
+        }
+        for (const peerId of this.ghostWanted.keys()) {
+            if (!present.has(peerId)) this.ghostWanted.delete(peerId);
+        }
 
         // Remove ghosts that left the floor/party
         for (const [peerId, ghost] of this.ghostSprites) {
@@ -1634,12 +1650,13 @@ export class DungeonScene extends BaseScene {
                 this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
                 continue;
             }
-            if (this.ghostsLoading.has(peer.peerId)) continue;
             // Never spawn off a placeholder identity — wait for the peer's
             // presence to carry their real species instead of substituting
             if (!this.knownSpecies(peer.species)) continue;
-            this.ghostsLoading.add(peer.peerId);
-            void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y, peerMega);
+            const signature = `${peer.species}:${peerMega}`;
+            if (this.ghostsLoading.get(peer.peerId) === signature) continue;
+            this.ghostsLoading.set(peer.peerId, signature);
+            void this.spawnGhost(peer.peerId, peer.species, peerMega);
         }
 
         this.reconcilePeerMirrors(onFloor, present);
@@ -1923,10 +1940,9 @@ export class DungeonScene extends BaseScene {
     private async spawnGhost(
         peerId: string,
         species: string,
-        x: number,
-        y: number,
         mega = '',
     ): Promise<void> {
+        const signature = `${species}:${mega}`;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A mega-evolved teammate renders in their mega art; the loader
@@ -1940,9 +1956,18 @@ export class DungeonScene extends BaseScene {
                 species,
                 { ...(mega ? { mega } : {}), animations: DUNGEON_ACTOR_ANIMATIONS },
             );
-            if (!manager || this.ghostSprites.has(peerId)) return;
+            const latest = this.ghostWanted.get(peerId);
+            if (!manager) return;
+            if (
+                !latest ||
+                `${latest.species}:${latest.mega}` !== signature ||
+                this.ghostSprites.has(peerId)
+            ) {
+                manager.destroy();
+                return;
+            }
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(tileToWorld(x), tileToWorld(y));
+            const sprites = driver.initSprites(tileToWorld(latest.x), tileToWorld(latest.y));
             driver.ensureAnimations();
             driver.setIdle('down');
             // Translucent so teammates never read as targetable entities
@@ -1958,7 +1983,9 @@ export class DungeonScene extends BaseScene {
                 walking: false,
             });
         } finally {
-            this.ghostsLoading.delete(peerId);
+            if (this.ghostsLoading.get(peerId) === signature) {
+                this.ghostsLoading.delete(peerId);
+            }
         }
     }
 
@@ -1969,6 +1996,7 @@ export class DungeonScene extends BaseScene {
         }
         this.ghostSprites.clear();
         this.ghostsLoading.clear();
+        this.ghostWanted?.clear();
         for (const mirror of this.peerMirrors.values()) {
             this.entityGrid?.remove(mirror);
         }
@@ -2237,7 +2265,12 @@ export class DungeonScene extends BaseScene {
             leaderMegaForme?.megaSpecies,
         );
         this.playerAdapter.megaForme = leaderMegaForme?.forme;
-        if (this.leaderEntry && this.leaderEntry.xp > 0) {
+        if (this.leaderEntry && freshEntry) {
+            this.playerAdapter.stats = createRosterStats(
+                this.leaderEntry,
+                leaderMegaForme?.megaSpecies,
+            );
+        } else if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
@@ -2284,13 +2317,6 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.dexNo ?? 0,
             getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
         );
-        if (freshEntry) {
-            // Vitamin boosts persist on the roster (doc 06 §4) — applied on
-            // top of the computed stats, BEFORE the multiplicative IQ skills.
-            applyPermanentBoosts(this.playerAdapter.stats, this.leaderEntry?.statBoosts);
-            applyIqStatSkills(this.playerAdapter.stats);
-        }
-
         this.playerAdapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
@@ -5549,20 +5575,12 @@ export class DungeonScene extends BaseScene {
 
         const stats = carry
             ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
-            : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
-        if (!carry && entry.xp > 0) {
-            stats.xp = entry.xp;
-        }
+            : createRosterStats(entry, mega?.megaSpecies);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
-        if (!carry) {
-            // Vitamin boosts before multiplicative IQ skills (mirrors leader)
-            applyPermanentBoosts(stats, entry.statBoosts);
-            applyIqStatSkills(stats);
-        }
         const accessoryIds = await this.appearance.get(entry.id);
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right

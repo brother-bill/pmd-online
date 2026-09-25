@@ -30,6 +30,8 @@ export class HubWorldPlayer {
     private isInitialized = false;
     private readonly lifetime: PlayerLifetime;
     private unbindSprite?: () => void;
+    /** Newest requested species replacement; late atlas loads retire themselves. */
+    private replacementVersion = 0;
     /**
      * While a one-shot anim (attack/move flourish) plays, the idle-every-frame
      * refresh in update() must not stomp it. Timestamp (not a bool) so a move
@@ -356,45 +358,56 @@ export class HubWorldPlayer {
      */
     public async switchPokemon(pokemonId: string, animations = this.animations) {
         if (!this.isInitialized || !this.lifetime.active) return;
+        const version = ++this.replacementVersion;
+        const nextId = pokemonId.padStart(4, '0');
+        const nextManager = new PokemonSpriteManager(this.scene, nextId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations,
+        });
+
+        try {
+            // Keep the current body live while the replacement is fetched.
+            // Apart from avoiding a blank walker, this gives a newer
+            // evolution request a stable position to inherit while an older
+            // atlas is still in flight.
+            nextManager.preloadManifest();
+            await new Promise<void>(resolve => {
+                this.scene.load.once('complete', resolve);
+                this.scene.load.start();
+            });
+
+            if (!this.lifetime.active || version !== this.replacementVersion) {
+                nextManager.destroy();
+                return;
+            }
+            await nextManager.initialize();
+            if (!this.lifetime.active || version !== this.replacementVersion) {
+                // The superseded manager may have acquired its atlases after
+                // the newer request began. It owns no sprite, so release now.
+                nextManager.destroy();
+                return;
+            }
+        } catch (error) {
+            nextManager.destroy();
+            throw error;
+        }
+
+        const accessories = this.animationDriver.getAccessories();
+        const oldX = this.sprite.x;
+        const oldY = this.sprite.y;
+        const oldManager = this.pokemonManager;
+
         this.isInitialized = false;
         // An intentional replacement keeps the player lifetime, not the old
         // sprite's listeners. An external sprite destroy retires the player.
         this.unbindSprite?.();
-        const accessories = this.animationDriver.getAccessories();
-        const oldX = this.sprite.x;
-        const oldY = this.sprite.y;
-
         this.sprite.destroy();
         this.shadow.destroy();
-        // The old walker's atlases go back to Phaser with it. Its sprites
-        // are gone a line above, and any still-live manager of the same
-        // species keeps its own hold on the shared keys, so this frees the
-        // previous leader and nothing else.
-        this.pokemonManager?.destroy();
 
-        // Initialize new pokemon
-        this.pokemonId = pokemonId.padStart(4, '0');
+        this.pokemonId = nextId;
         this.animations = animations;
-        this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
-            resolveUrl: rel => this.assetService.getAssetUrl(rel),
-            animations: this.animations,
-        });
-
-        this.pokemonManager.preloadManifest();
-        await new Promise<void>(resolve => {
-            this.scene.load.once('complete', resolve);
-            this.scene.load.start();
-        });
-
-        if (!this.lifetime.active) return;
-        const manager = this.pokemonManager;
-        await manager.initialize();
-        if (!this.lifetime.active) {
-            // A completion callback may have acquired keys after shutdown.
-            manager.destroy();
-            return;
-        }
-        this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager);
+        this.pokemonManager = nextManager;
+        this.animationDriver = new PMDAnimationDriver(this.scene, nextManager);
 
         this.animationDriver.setAccessories(accessories);
 
@@ -412,6 +425,10 @@ export class HubWorldPlayer {
 
         this.bindSprite();
         this.isInitialized = true;
+
+        // Only after the new body is mounted: shared keys stay held across the
+        // handoff, while species-specific keys from the old body are released.
+        oldManager.destroy();
     }
 
     private bindSprite(): void {
@@ -437,6 +454,7 @@ export class HubWorldPlayer {
     }
 
     private releaseResources(): void {
+        this.replacementVersion++;
         this.isInitialized = false;
         this.velocity.x = 0;
         this.velocity.y = 0;

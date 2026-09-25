@@ -797,7 +797,9 @@ export class TestApiService {
             walkerBody: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     player?: {
+                        currentPokemonId?: string;
                         sprite?: {
+                            texture?: { key: string };
                             x: number;
                             y: number;
                             displayOriginX: number;
@@ -818,6 +820,8 @@ export class TestApiService {
                 if (!sprite || !body) return null;
                 const centre = { x: body.x + body.width / 2, y: body.y + body.height / 2 };
                 return {
+                    pokemonId: scene.player?.currentPokemonId,
+                    textureKey: sprite.texture?.key,
                     sprite: { x: sprite.x, y: sprite.y },
                     frame: {
                         w: sprite.frame?.realWidth ?? 0,
