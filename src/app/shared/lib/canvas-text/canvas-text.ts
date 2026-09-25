@@ -229,39 +229,27 @@ export function addWorldText(
 }
 
 /**
- * Land a text quad's top-left corner on a whole device pixel whenever the
- * camera rounds at all (`roundPixels`), not only when zoom × render scale is
- * whole.
+ * Land a text quad's corners on whole device pixels whenever the camera
+ * rounds at all (`roundPixels`), not only when the text is unscaled.
  *
- * Phaser rounds a quad's corner after the camera matrix, and it switches that
- * off unless the zoom is an integer — the right call for TILES, which are
- * rounded one by one and would part by a pixel at a fractional scale. A text
- * quad is on its own, so rounding it cannot open a seam, and without it a
- * 1:1 raster sits at a fractional device offset: every texel straddles two
- * pixels. With the backing store on device pixels (`device-pixel-canvas.ts`)
- * the render scale is fractional on most screens, so this is the case that
- * matters. Instance-level, so only world text is touched.
+ * Phaser 4 decides vertex rounding per object (`vertexRoundMode`), and its
+ * default, `safeAuto`, rounds only a quad the camera neither scales nor
+ * rotates — the right call for TILES, which are rounded one by one and would
+ * part by a pixel at a fractional scale. World text is ALWAYS scaled (a dense
+ * raster drawn at `1 / resolution`, under a zoomed camera), so the default
+ * would never round it, and a 1:1 raster at a fractional device offset has
+ * every texel straddling two pixels. A text quad is on its own, so rounding
+ * it cannot open a seam: `fullAuto` rounds it whenever the camera rounds. With
+ * the backing store on device pixels (`device-pixel-canvas.ts`) the rounding
+ * is in device px, which is the case that matters. Instance-level, so only
+ * world text is touched.
+ *
+ * (Phaser 3 made the same call off `camera.renderRoundPixels`, which this
+ * used to force on per draw by wrapping `renderWebGL`. Phaser 4 snapshots
+ * `renderWebGL` into the object's render steps at construction, so a wrap on
+ * the instance would never run.)
  */
-function snapTextToDevicePixels(label: Phaser.GameObjects.Text): void {
-    const base = (label as { renderWebGL?: unknown }).renderWebGL;
-    if (typeof base !== 'function') return;
-    interface Camera { roundPixels: boolean; renderRoundPixels: boolean }
-    (label as { renderWebGL?: unknown }).renderWebGL = function (
-        this: unknown,
-        renderer: unknown,
-        src: unknown,
-        camera: Camera,
-        ...rest: unknown[]
-    ): unknown {
-        const before = camera.renderRoundPixels;
-        camera.renderRoundPixels = camera.roundPixels;
-        try {
-            return base.call(this, renderer, src, camera, ...rest);
-        } finally {
-            camera.renderRoundPixels = before;
-        }
-    };
-}
+export const WORLD_TEXT_VERTEX_ROUND_MODE = 'fullAuto';
 
 export function addCrispText(
     scene: Phaser.Scene,
@@ -285,7 +273,8 @@ export function addCrispText(
     // canvasToTexture hard-codes NEAREST for every Text raster regardless of
     // the source scaleMode (setFilter would be a silent no-op) — and NEAREST
     // on a resolution-matched raster is precisely the pixel-crisp look we want.
-    snapTextToDevicePixels(label);
+    // A plain write, not `setVertexRoundMode`: spec doubles need no method.
+    label.vertexRoundMode = WORLD_TEXT_VERTEX_ROUND_MODE;
 
     // Keep metrics honest across text changes (e.g. the hub interact prompt)
     const baseSetText = label.setText.bind(label);

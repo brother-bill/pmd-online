@@ -91,25 +91,35 @@ function stubScene(
             },
             once: vi.fn(),
             /**
-             * Phaser 3.90's Text draw, reduced to the corner that decides the
-             * offset: the camera matrix times the quad's world top-left, then
-             * `TransformMatrix.setQuad`'s `Math.floor(x + 0.5)` when the camera
-             * rounds for this draw. `world` is set by the test.
+             * Phaser 4.2's Text draw, reduced to the corners that decide the
+             * offset: `TransformerImage` multiplies the camera's combined
+             * matrix into the quad's world corners, then rounds every vertex
+             * with `Math.round` when `willRoundVertices` says so — per object,
+             * by `vertexRoundMode` (`safeAuto` is Phaser's default and rounds
+             * only a quad the camera neither scales nor rotates). `world` is
+             * set by the test.
              */
             world: { left: 0, top: 0 },
+            vertexRoundMode: 'safeAuto',
             drawn: null as null | { left: number; top: number; width: number; height: number },
-            renderWebGL(
-                _renderer: unknown,
-                _src: unknown,
-                camera: { matrix: { matrix: ArrayLike<number> }; renderRoundPixels: boolean },
-            ) {
-                const [a, , , d, e, f] = Array.from(camera.matrix.matrix);
-                const round = (v: number) => (camera.renderRoundPixels ? Math.floor(v + 0.5) : v);
+            draw(camera: { matrixCombined: { matrix: ArrayLike<number> }; roundPixels: boolean }) {
+                const [a, , , d, e, f] = Array.from(camera.matrixCombined.matrix);
+                const onlyTranslate = a === 1 && d === 1;
+                const rounds =
+                    text.vertexRoundMode === 'full' ||
+                    (text.vertexRoundMode === 'fullAuto' && camera.roundPixels) ||
+                    (text.vertexRoundMode === 'safe' && onlyTranslate) ||
+                    (text.vertexRoundMode === 'safeAuto' && onlyTranslate && camera.roundPixels);
+                const round = (v: number) => (rounds ? Math.round(v) : v);
+                const left = a * text.world.left + e;
+                const top = d * text.world.top + f;
+                const right = left + a * text.width * text.scaleX;
+                const bottom = top + d * text.height * text.scaleY;
                 text.drawn = {
-                    left: round(a * text.world.left + e),
-                    top: round(d * text.world.top + f),
-                    width: a * text.width * text.scaleX,
-                    height: d * text.height * text.scaleY,
+                    left: round(left),
+                    top: round(top),
+                    width: round(right) - round(left),
+                    height: round(bottom) - round(top),
                 };
             },
             setResolution: vi.fn((value: number) => {
@@ -513,34 +523,40 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
         { name: 'phone 390x180 @1', game: [2338, 1080], css: [390, 180.15], dpr: 1 },
     ];
 
+    /** A camera pass's scene camera, reduced to what Phaser 4's `Camera` render node reads. */
+    interface FakeCamera {
+        _x: number;
+        _y: number;
+        _width: number;
+        _height: number;
+        readonly x: number;
+        readonly y: number;
+        readonly width: number;
+        readonly height: number;
+        zoom: number;
+        zoomX: number;
+        zoomY: number;
+        roundPixels: boolean;
+        renderRoundPixels: boolean;
+        matrix: { matrix: Float32Array };
+        matrixExternal: { matrix: Float32Array };
+        matrixCombined: { matrix: Float32Array };
+    }
+
     function fakeGame(screen: Screen) {
         const scissors: number[][] = [];
         const fills: number[][] = [];
-        const pipeline = {
-            drawFillRect(x: number, y: number, w: number, h: number) {
-                fills.push([x, y, w, h]);
-            },
-        };
-        interface CameraRect {
-            width: number;
-            height: number;
-        }
         interface FakeRenderer {
             type: number;
-            gl: object;
             isBooted: boolean;
             width: number;
             height: number;
             resize(w: number, h: number): void;
             onResize: (...args: unknown[]) => unknown;
-            pipelines: { MULTI_PIPELINE: typeof pipeline };
-            preRenderCamera(this: FakeRenderer, camera: CameraRect): void;
-            postRenderCamera(this: FakeRenderer, camera: CameraRect): void;
-            pushScissor(x: number, y: number, w: number, h: number): void;
+            render(scene: unknown, children: { draw(c: FakeCamera): void }[], camera: FakeCamera): void;
         }
         const renderer: FakeRenderer = {
             type: 2,
-            gl: {},
             isBooted: true,
             width: screen.game[0],
             height: screen.game[1],
@@ -549,18 +565,15 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
                 renderer.height = h;
             },
             onResize: vi.fn(),
-            pipelines: { MULTI_PIPELINE: pipeline },
-            // Phaser's own camera chrome: scissor + background from the
-            // camera's GAME-px rect, fade/flash the same way afterwards.
-            preRenderCamera(camera) {
-                this.pushScissor(0, 0, camera.width, camera.height);
-                this.pipelines.MULTI_PIPELINE.drawFillRect(0, 0, camera.width, camera.height);
-            },
-            postRenderCamera(camera) {
-                this.pipelines.MULTI_PIPELINE.drawFillRect(0, 0, camera.width, camera.height);
-            },
-            pushScissor(x: number, y: number, w: number, h: number) {
-                scissors.push([x, y, w, h]);
+            // Phaser 4's `Camera` render node, as `renderer.render` enters
+            // it: scissor and background from the camera's own x/y/width/
+            // height, the children through the camera's matrices, then the
+            // fade/flash rect the same way as the background.
+            render(_scene, children, camera) {
+                scissors.push([camera.x, camera.y, camera.width, camera.height]);
+                fills.push([camera.x, camera.y, camera.width, camera.height]);
+                for (const child of children) child.draw(camera);
+                fills.push([camera.x, camera.y, camera.width, camera.height]);
             },
         };
         const scale = { ...emitter(), gameSize: { width: screen.game[0], height: screen.game[1] } };
@@ -574,19 +587,39 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
         return { game, renderer, canvas, scale, scissors, fills };
     }
 
-    /** A camera over the square: zoom 4, a fractional follow already floored to the world grid. */
-    function squareCamera(gameW: number, gameH: number, zoom: number, scrollX: number, scrollY: number) {
+    /**
+     * A camera over the square: zoom 4 about the viewport's centre, at a
+     * whole-pixel scroll. Phaser 4's `matrix` carries the scroll, and with
+     * the camera at (0, 0) the combined matrix is the same numbers.
+     */
+    function squareCamera(gameW: number, gameH: number, zoom: number, scrollX: number, scrollY: number): FakeCamera {
         const e = (-scrollX - gameW / 2) * zoom + gameW / 2;
         const f = (-scrollY - gameH / 2) * zoom + gameH / 2;
         return {
+            _x: 0,
+            _y: 0,
+            _width: gameW,
+            _height: gameH,
+            get x() {
+                return this._x;
+            },
+            get y() {
+                return this._y;
+            },
+            get width() {
+                return this._width;
+            },
+            get height() {
+                return this._height;
+            },
             zoom,
             zoomX: zoom,
             zoomY: zoom,
-            width: gameW,
-            height: gameH,
             roundPixels: true,
             renderRoundPixels: Number.isInteger(zoom),
             matrix: { matrix: new Float32Array([zoom, 0, 0, zoom, e, f]) },
+            matrixExternal: { matrix: new Float32Array([1, 0, 0, 1, 0, 0]) },
+            matrixCombined: { matrix: new Float32Array([zoom, 0, 0, zoom, e, f]) },
         };
     }
 
@@ -667,16 +700,11 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
                 top: 318.4 - 26 - (label.height * label.scaleY) / 2,
             };
 
-            // One camera pass, the way WebGLRenderer.render runs it.
-            const r = rig.renderer as unknown as {
-                preRenderCamera(c: unknown): void;
-                postRenderCamera(c: unknown): void;
-            };
-            const unscaled = Array.from(camera.matrix.matrix);
-            r.preRenderCamera(camera);
-            bubbleText.renderWebGL(rig.renderer, bubbleText, camera);
-            label.renderWebGL(rig.renderer, label, camera);
-            r.postRenderCamera(camera);
+            // One camera pass, the way CameraManager.render runs it.
+            const unscaled = [camera.matrix, camera.matrixExternal, camera.matrixCombined].map(m =>
+                Array.from(m.matrix),
+            );
+            rig.renderer.render({}, [bubbleText, label], camera);
 
             for (const [what, text] of [
                 ['bubble', bubbleText],
@@ -695,10 +723,14 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
             expect(bubble.metrics().screenScaleY).toBeCloseTo(1, 12);
 
             // The camera's own chrome followed it onto device px, and the
-            // matrix input reads between frames is back to game px.
+            // matrices and viewport input reads between frames are back to
+            // game px.
             expect(rig.scissors.at(-1)![2]).toBeCloseTo(deviceBox[0], 6);
             expect(rig.fills.every(([, , w]) => Math.abs(w - deviceBox[0]) < 1e-6)).toBe(true);
-            expect(Array.from(camera.matrix.matrix)).toEqual(unscaled);
+            expect([camera.matrix, camera.matrixExternal, camera.matrixCombined].map(m => Array.from(m.matrix))).toEqual(
+                unscaled,
+            );
+            expect([camera.x, camera.y, camera.width, camera.height]).toEqual([0, 0, ...screen.game]);
 
             release();
             expect(renderScaleOf(rig.game).x).toBe(1);

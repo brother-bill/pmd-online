@@ -31,18 +31,21 @@ import type Phaser from 'phaser';
  * snapped box the browser paints into), and resizes Phaser's WebGL renderer
  * to match. The GAME keeps its size: `game.scale.gameSize`, every camera's
  * `x/y/width/height`, input's pointer maths and every scene's layout stay in
- * the 1920×1080 space they were written in. Only the camera's render matrix
- * gains one factor — the render scale, device px per game px — and only for
- * the duration of that camera's draw (`preRenderCamera` → `postRenderCamera`),
- * so `getWorldPoint` and friends never see it.
+ * the 1920×1080 space they were written in. Only the camera's render
+ * matrices (and the viewport its render pass scissors and fills) gain one
+ * factor — the render scale, device px per game px — and only for the
+ * duration of that camera's draw (`renderer.render`, Phaser 4's per-camera
+ * entry into its `Camera` render node), so `getWorldPoint` and friends never
+ * see it.
  *
  * Consequences, each relied on elsewhere:
  * - world text asks for `resolution = zoom × renderScale × size / 16`
  *   (`worldTextRaster`), and one texel covers one device pixel;
- * - `roundPixels` rounds in DEVICE pixels, because rounding happens after the
- *   camera matrix (`TransformMatrix.setQuad`) — so a text quad's top-left
- *   lands on a whole device pixel (`addCrispText` asks for that rounding on
- *   text even when the zoom × scale product is fractional);
+ * - vertex rounding happens in DEVICE pixels, because Phaser 4 rounds the
+ *   quad after the camera matrix (`TransformerImage`, per object by
+ *   `vertexRoundMode`) — so a text quad's corners land on whole device
+ *   pixels (`addCrispText` asks for that rounding on text even when the
+ *   zoom × scale product is fractional);
  * - the canvas CSS is never touched: the HUD's `--ui-scale` model reads the
  *   container, and the container is unchanged.
  *
@@ -66,7 +69,8 @@ export const RENDER_SCALE_CHANGED = 'pmd-render-scale-changed';
 
 /**
  * The largest backing store allocated, in pixels: a 4K screen. Phaser's
- * pipelines keep full-frame render targets at the renderer's size, so this
+ * drawing contexts (the base one, and any pooled framebuffer a camera or a
+ * filter composites through) are sized from the renderer, so this
  * bounds the GPU memory the fix can cost. A bigger box renders at the capped
  * density and lets the browser do the (then small) remaining stretch.
  */
@@ -118,12 +122,12 @@ export function isWholePixel(value: number): boolean {
 
 /**
  * Where a quad's top-left corner lands in device pixels after the renderer's
- * rounding — the number the R22 probe reports as "offset". `rounds` is
- * `camera.renderRoundPixels` for the draw (Phaser rounds with
- * `Math.floor(x + 0.5)`, see `TransformMatrix.setQuad`).
+ * rounding — the number the R22 probe reports as "offset". `rounds` is the
+ * object's `willRoundVertices` answer for the draw (Phaser 4 rounds every
+ * vertex with `Math.round`, see `TransformerImage`).
  */
 export function renderedCorner(backingPx: number, rounds: boolean): number {
-    return rounds ? Math.floor(backingPx + 0.5) : backingPx;
+    return rounds ? Math.round(backingPx) : backingPx;
 }
 
 /** Sub-pixel distance from the nearest whole device pixel, in [0, 0.5]. */
@@ -137,28 +141,47 @@ export function subPixelOffset(devicePx: number): number {
 /** The slice of Phaser's WebGLRenderer this module drives. */
 interface WebGLRendererLike {
     type: number;
-    gl?: unknown;
     width: number;
     height: number;
     isBooted?: boolean;
     resize(width: number, height: number): unknown;
     onResize: (...args: unknown[]) => unknown;
-    preRenderCamera(camera: CameraLike): void;
-    postRenderCamera(camera: CameraLike): void;
-    pushScissor(x: number, y: number, w: number, h: number, dbh?: number): unknown;
-    pipelines?: { MULTI_PIPELINE?: FillRectPipeline | null };
+    /** One scene camera's pass: `CameraManager.render` calls it per visible camera. */
+    render(scene: unknown, children: unknown, camera: CameraLike): void;
 }
 
-interface FillRectPipeline {
-    drawFillRect(x: number, y: number, w: number, h: number, ...rest: unknown[]): unknown;
+/** A 2D affine matrix as Phaser stores it: `[a, b, c, d, e, f]`. */
+interface MatrixLike {
+    matrix: Float32Array | number[];
 }
 
+/**
+ * The camera fields a v4 camera pass reads in GAME px. The four underscored
+ * ones are the storage behind `x/y/width/height` — the public setters call
+ * `updateSystem()`, which a per-frame swap has no business doing.
+ */
 interface CameraLike {
-    matrix: { matrix: Float32Array | number[] };
+    matrix: MatrixLike;
+    matrixExternal: MatrixLike;
+    matrixCombined: MatrixLike;
+    _x: number;
+    _y: number;
+    _width: number;
+    _height: number;
     zoomX: number;
     zoomY: number;
     roundPixels: boolean;
     renderRoundPixels: boolean;
+}
+
+/** `S × m` for `S = scale(sx, sy)` — m's output lands in device px. */
+function scaleRows(m: Float32Array | number[], sx: number, sy: number): void {
+    m[0] *= sx;
+    m[2] *= sx;
+    m[4] *= sx;
+    m[1] *= sy;
+    m[3] *= sy;
+    m[5] *= sy;
 }
 
 /** Phaser.WEBGL — not imported, so this file stays loadable in a spec. */
@@ -247,73 +270,60 @@ function attach(game: Phaser.Game): () => void {
     }
 
     // ─── the camera pass ───
-    // Between preRenderCamera and postRenderCamera the camera's matrix maps
-    // game px → device px; its scissor, background fill and fade/flash rects
-    // (all drawn from camera.x/y/width/height, in game px) are scaled with it.
-    const basePre = renderer.preRenderCamera;
-    const basePost = renderer.postRenderCamera;
-    const basePushScissor = renderer.pushScissor;
-    let chrome = false;
-    let saved: number[] | null = null;
-    let patchedPipeline: FillRectPipeline | null = null;
-    let baseFillRect: FillRectPipeline['drawFillRect'] | null = null;
-
-    const patchFillRect = (): void => {
-        const pipeline = renderer.pipelines?.MULTI_PIPELINE ?? null;
-        if (!pipeline || pipeline === patchedPipeline) return;
-        patchedPipeline = pipeline;
-        baseFillRect = pipeline.drawFillRect;
-        const own = baseFillRect;
-        pipeline.drawFillRect = function (x, y, w, h, ...rest) {
-            return chrome
-                ? own.call(this, x * scale.x, y * scale.y, w * scale.x, h * scale.y, ...rest)
-                : own.call(this, x, y, w, h, ...rest);
-        };
-    };
-
-    renderer.pushScissor = function (x, y, w, h, dbh) {
-        return chrome
-            ? basePushScissor.call(this, x * scale.x, y * scale.y, w * scale.x, h * scale.y, dbh)
-            : basePushScissor.call(this, x, y, w, h, dbh);
-    };
-
-    renderer.preRenderCamera = function (camera) {
-        patchFillRect();
+    // Phaser 4's camera pass is the `Camera` render node, entered once per
+    // scene camera through `renderer.render`. For the length of that call the
+    // camera is a DEVICE-px camera: its three matrices map into device px,
+    // and its viewport (`x/y/width/height`, from which the node takes its
+    // scissor, its framebuffer size and the background / flash / fade rects)
+    // is scaled with them. Afterwards every field is put back, so
+    // `getWorldPoint`, input and every scene's layout never see it.
+    //
+    // Why this entry and not the render node itself: a game object with
+    // filters (the title's masked shine) runs a NESTED camera pass through
+    // the same node, with its own filter camera and a parent transform built
+    // from ours — already in device px. Scaling there would scale it twice.
+    const baseRender = renderer.render;
+    renderer.render = function (scene, children, camera) {
+        if (scale.x === 1 && scale.y === 1) {
+            baseRender.call(this, scene, children, camera);
+            return;
+        }
         const m = camera.matrix.matrix;
-        saved = [m[0], m[1], m[2], m[3], m[4], m[5]];
-        m[0] *= scale.x;
-        m[2] *= scale.x;
-        m[4] *= scale.x;
-        m[1] *= scale.y;
-        m[3] *= scale.y;
-        m[5] *= scale.y;
-        // Phaser rounds a quad only when a whole world px is a whole screen
-        // px (integer zoom). The screen is now device px, so the test is on
-        // zoom × scale — otherwise adjacent tiles, each rounded on its own,
-        // would part by a pixel.
+        const e = camera.matrixExternal.matrix;
+        const c = camera.matrixCombined.matrix;
+        const saved = [Array.from(m), Array.from(e), Array.from(c)];
+        const { _x, _y, _width, _height } = camera;
+        // The view (scroll, zoom, rotation) and the combined matrix take the
+        // scale on their output; the external one is the camera's screen
+        // POSITION only, which moves to device px but must not re-scale the
+        // (already device-sized) framebuffer quad it places.
+        scaleRows(m, scale.x, scale.y);
+        scaleRows(c, scale.x, scale.y);
+        e[4] *= scale.x;
+        e[5] *= scale.y;
+        camera._x = _x * scale.x;
+        camera._y = _y * scale.y;
+        camera._width = _width * scale.x;
+        camera._height = _height * scale.y;
+        // Phaser would call a quad roundable when one world px is a whole
+        // screen px (integer zoom). The screen is now device px, so the test
+        // is on zoom × scale — see `snapWorldTextToDevicePixels` for text.
         camera.renderRoundPixels =
             camera.roundPixels &&
             isWholePixel(camera.zoomX * scale.x) &&
             isWholePixel(camera.zoomY * scale.y);
-        chrome = true;
         try {
-            basePre.call(this, camera);
+            baseRender.call(this, scene, children, camera);
         } finally {
-            chrome = false;
-        }
-    };
-
-    renderer.postRenderCamera = function (camera) {
-        chrome = true;
-        try {
-            basePost.call(this, camera);
-        } finally {
-            chrome = false;
-            if (saved) {
-                const m = camera.matrix.matrix;
-                for (let i = 0; i < 6; i++) m[i] = saved[i];
-                saved = null;
+            for (let i = 0; i < 6; i++) {
+                m[i] = saved[0][i];
+                e[i] = saved[1][i];
+                c[i] = saved[2][i];
             }
+            camera._x = _x;
+            camera._y = _y;
+            camera._width = _width;
+            camera._height = _height;
         }
     };
 
@@ -323,10 +333,7 @@ function attach(game: Phaser.Game): () => void {
         observer?.disconnect();
         game.scale.off('resize', apply);
         game.scale.on('resize', phaserOnResize, renderer);
-        renderer.preRenderCamera = basePre;
-        renderer.postRenderCamera = basePost;
-        renderer.pushScissor = basePushScissor;
-        if (patchedPipeline && baseFillRect) patchedPipeline.drawFillRect = baseFillRect;
+        renderer.render = baseRender;
         scales.delete(game);
     };
 }

@@ -241,10 +241,11 @@ export class TitleScene extends BaseScene {
                 .setAlpha(0.55)
                 .setAngle(18)
                 .setBlendMode(Phaser.BlendModes.ADD);
-            // The mask is the face's own pixels: the container's transform
-            // is applied to the mask source as well, so the two stay aligned
-            // through the bob.
-            shine.setMask(face.createBitmapMask());
+            // The mask is the face's own pixels (Phaser 4's Mask filter —
+            // BitmapMask is gone): the container's transform is applied to
+            // the mask source as well ('world' view transform), so the two
+            // stay aligned through the bob.
+            shine.enableFilters().filters?.internal.addMask(face);
             logo.add(shine);
             this.tweens.add({
                 targets: shine,
