@@ -54,6 +54,10 @@ const SETUP = {
  * served (7), 4 lost (6), 690 takings (465). The day's lost-day rule (R19's
  * other change) cannot touch this pin — a one-day service has none — and the
  * clock still closes the doors at the same tick.
+ *
+ * Checked, not moved, by #708's star re-fit (the Diner's ladder 400/800/1300
+ * → 300/700/1200, doc 45 §13.1): four chefs scale nothing, and 690 takings
+ * is still 1★ — ten short of the new 2★ — so the score and every hash stand.
  */
 const GOLDEN = {
     tick: 4860,
