@@ -177,6 +177,12 @@ export interface FloorSimState {
      * Missing on older snapshots reads as nobody waiting.
      */
     atStairs?: string[];
+    /**
+     * Highest stairs transition applied per peer. This is shared authority,
+     * not transport bookkeeping: a migrated host and a cold joiner must both
+     * reject a delayed transition that predates the current on/off state.
+     */
+    stairsTransitions?: Record<string, number>;
     reinforcements: EnemyReinforcement[];
     /** Enemy live sync (host-ordered) — snapshots carry it so late joiners
      *  and migrated hosts resume from replicated positions/HP. Missing on
@@ -229,6 +235,7 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         defeatedEnemies: [],
         downed: [],
         atStairs: [],
+        stairsTransitions: {},
         reinforcements: [],
         enemies: {},
         enemyParticipants: {},
@@ -248,6 +255,11 @@ export function livePeers(state: FloorSimState): FloorPeerState[] {
 /** Is this peer parked on the stairs, waiting out the party's vote? */
 export function isAtStairs(state: FloorSimState, peerId: string): boolean {
     return state.atStairs?.includes(peerId) ?? false;
+}
+
+/** Highest host-ordered stairs transition observed for this peer. */
+export function stairsTransitionWatermark(state: FloorSimState, peerId: string): number {
+    return state.stairsTransitions?.[peerId] ?? 0;
 }
 
 /**
@@ -605,6 +617,28 @@ export function roundComplete(state: FloorSimState): boolean {
     return (state.freeMoves ?? 0) >= peers.length;
 }
 
+/**
+ * Should an authoritative membership/enemy change close the current round?
+ *
+ * `roundComplete` intentionally switches to the free-roam movement quota
+ * when nobody is engaged. That is correct for a floor that STARTED free, but
+ * wrong for the event that just ENDED combat: the old round still has to be
+ * retired once so clients clear optimistic spends and run one ordered world
+ * boundary. Otherwise an enemy defeat, stairs wait, KO, or departure that
+ * removes the final combatant can strand a guest waiting on a round that no
+ * longer has an enemy or participant able to complete it.
+ */
+export function roundShouldAdvance(before: FloorSimState, after: FloorSimState): boolean {
+    if (roundComplete(after)) return true;
+    const dangerEnded =
+        !isSparring(before) &&
+        peersInDanger(before).size > 0 &&
+        peersInDanger(after).size === 0;
+    const obligationRosterEmptied =
+        engagedPeers(before).size > 0 && engagedPeers(after).size === 0;
+    return dangerEnded || obligationRosterEmptied;
+}
+
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
     const engaged = engagedPeers(state);
@@ -805,14 +839,37 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         }
 
         case 'peerAtStairs': {
-            // Idempotent in both directions: the intent is re-asserted until
-            // its ordered echo lands (there is no ack channel), so every
-            // repeat past the first has to change nothing.
-            if (isAtStairs(next, body.peerId) === body.waiting) return next;
-            if (!body.waiting) {
-                return { ...next, atStairs: withoutStairsWaiter(next, body.peerId) };
+            const seen = stairsTransitionWatermark(next, body.peerId);
+            // Once this peer has spoken the numbered protocol, an older or
+            // duplicate transition — including an unnumbered legacy echo —
+            // can advance the event seq but cannot rewrite participation.
+            if (
+                (body.transitionId !== undefined && body.transitionId <= seen) ||
+                (body.transitionId === undefined && seen > 0)
+            ) {
+                return next;
             }
-            return { ...next, atStairs: [...(next.atStairs ?? []), body.peerId] };
+            const stairsTransitions = body.transitionId === undefined
+                ? next.stairsTransitions
+                : { ...(next.stairsTransitions ?? {}), [body.peerId]: body.transitionId };
+            // A newer transition can repeat the same boolean. Keep its
+            // watermark anyway: that is what rejects an older opposite flag
+            // arriving later.
+            if (isAtStairs(next, body.peerId) === body.waiting) {
+                return { ...next, stairsTransitions };
+            }
+            if (!body.waiting) {
+                return {
+                    ...next,
+                    atStairs: withoutStairsWaiter(next, body.peerId),
+                    stairsTransitions,
+                };
+            }
+            return {
+                ...next,
+                atStairs: [...(next.atStairs ?? []), body.peerId],
+                stairsTransitions,
+            };
         }
 
         case 'trapResolved': {
@@ -850,12 +907,15 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // for the rest of the floor — a silent, total mute.
             const trapReports = { ...(next.trapReports ?? {}) };
             delete trapReports[body.peerId];
+            const stairsTransitions = { ...(next.stairsTransitions ?? {}) };
+            delete stairsTransitions[body.peerId];
             return {
                 ...next,
                 peers,
                 trapReports,
                 downed: withoutDowned(next, body.peerId),
                 atStairs: withoutStairsWaiter(next, body.peerId),
+                stairsTransitions,
             };
         }
 
@@ -1152,6 +1212,13 @@ export function floorStateHash(state: FloorSimState): number {
     // until the first vote opens).
     for (const id of [...(state.atStairs ?? [])].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    // The transition watermark decides whether a later packet may change
+    // round membership, so two hosts that disagree on it are already
+    // divergent even when today's atStairs boolean happens to match.
+    for (const id of Object.keys(state.stairsTransitions ?? {}).sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+        mix(state.stairsTransitions![id]);
     }
     for (const r of [...state.reinforcements].sort((a, b) =>
         a.enemyId < b.enemyId ? -1 : a.enemyId > b.enemyId ? 1 : 0,
