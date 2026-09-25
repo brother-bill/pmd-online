@@ -91,7 +91,6 @@ import type {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
-import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -428,12 +427,6 @@ export class DungeonScene extends BaseScene {
     private lastEnemyHpSync = new Map<string, number>();
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
-    /**
-     * Puppet: enemies our sim killed, awaiting the host's ordered
-     * `enemyDefeated` echo — id → last time we reported it (see
-     * reassertPendingDefeats).
-     */
-    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
     /**
      * Enemies whose EXP this client has already banked — our own kills
      * (paid by the engine's local award) and teammates' kills we took a cut
@@ -1251,51 +1244,7 @@ export class DungeonScene extends BaseScene {
         // last reported tile arrives a sample late.
         this.publishDownedTeammates();
         this.reconcileReplicatedEnemies();
-        this.reassertPendingDefeats();
-        // Our own KO rides the same back-stop as our enemy kills: the host
-        // cross-checks it against the HP published a few lines above, so the
-        // first report can legitimately beat its own evidence.
-        this.floorSync.reassertSelfFaint();
         this.reconcileSelfPosition();
-    }
-
-    /**
-     * Upstream (peer → host) reliability back-stop (doc 10 §4).
-     *
-     * Every other bucket of shared state has a reconciler, but the intent
-     * channel itself had none: `submitIntent` is fire-and-forget, and it is
-     * silently dropped when the receiving client isn't the host yet (join
-     * race), is mid host-migration, or the datagram never lands. A lost
-     * `defeatEnemy` was UNRECOVERABLE — the enemy stayed dead on the killer's
-     * screen and alive on everyone else's, forever:
-     *  - the periodic state hash can't see it (both sides agree the enemy is
-     *    NOT in `defeatedEnemies`; the divergence is only in the local sim),
-     *  - reconcileReplicatedEnemies skips locally-dead enemies by design.
-     *
-     * So the killer re-asserts its own KO until the host's ordered
-     * `enemyDefeated` comes back. `defeatEnemy` is idempotent host-side
-     * (`isEnemyDefeated` short-circuits duplicates), which is exactly why the
-     * DEFEAT is what we replay and not the damage — re-sending `damageEnemy`
-     * would double-apply.
-     */
-    private reassertPendingDefeats(): void {
-        if (this.pendingDefeatReports.size === 0) return;
-        if (!this.session.isActive() || this.floorSync.isHosting()) {
-            this.pendingDefeatReports.clear();
-            return;
-        }
-        const now = Date.now();
-        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
-            if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
-                this.pendingDefeatReports.delete(enemyId);
-                continue;
-            }
-            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            // Replayed verbatim, `byPlayer` included: a retry that forgot
-            // the team earned this kill would pay the party nothing.
-            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
-            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
-        }
     }
 
     /**
@@ -1363,11 +1312,6 @@ export class DungeonScene extends BaseScene {
             this.lastReportedPos = { ...pos };
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
-
-        // Our stairs flag is fire-and-forget like every other intent, so it
-        // is re-asserted until the host's ordered echo lands — nothing else
-        // would ever re-send it, because a waiter has stopped taking turns.
-        this.floorSync.reassertStairsWait();
 
         // Round lockstep (doc 10 §3): a player who can't act right now —
         // downed awaiting revive, waiting on the stairs, or watching a
@@ -3058,7 +3002,6 @@ export class DungeonScene extends BaseScene {
             };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
-            this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
             this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -4174,16 +4117,8 @@ export class DungeonScene extends BaseScene {
                 // pay a solo player either, and the party's EXP fan-out
                 // hangs off this flag, so it must not pay one here.
                 const byPlayer = this.wasPlayerKill(data.defeatedBy);
-                // Remember it until the host's ordered `enemyDefeated` event
-                // comes back — intents are fire-and-forget, and a lost one
-                // used to leave the enemy dead here and alive everywhere else
-                // forever (see reassertPendingDefeats).
-                if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, {
-                        lastSentAt: Date.now(),
-                        byPlayer,
-                    });
-                }
+                // The sequenced floor outbox retains this report until the
+                // host's ordered delivery watermark acknowledges it.
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
