@@ -9,7 +9,9 @@ import { FakeKitchenRoom, SyncRig } from './restaurant-sync.harness';
  * crew bot on each client (`KitchenAutopilot`, the same crew
  * `__pmdTestApi.restaurantBot` runs), a real `KitchenSession` pair in the
  * fake room at a FIXED one-way latency, the layout's quick-start menu under
- * the relaxed-patience assist, a whole four-minute day 1 of a run.
+ * the relaxed-patience assist, a whole four-minute day 1 of a run. R24 runs
+ * the same matrix at its ≈7-cells/s base pace and with Running Shoes: a
+ * steady crew must still earn a star without making 3★ automatic.
  *
  * Nobody can be lost under relaxed patience, so the only way that day is
  * lost is 0★ — and R17 measured exactly that: a steady day, nobody lost, 0★,
@@ -23,7 +25,7 @@ const PAIR = [
     { peer: 'bbb', species: 'Chikorita' },
 ];
 
-function steadyDay(blueprintId: string, menu: readonly string[], latencyMs: number) {
+function steadyDay(blueprintId: string, menu: readonly string[], latencyMs: number, shoes: boolean) {
     const room = new FakeKitchenRoom({ seed: 45_0708, latencyMs: [latencyMs, latencyMs] });
     const rig = new SyncRig(room);
     const start: KitchenSetup = {
@@ -33,6 +35,7 @@ function steadyDay(blueprintId: string, menu: readonly string[], latencyMs: numb
         chefs: PAIR,
         countdownSeconds: 1,
         assists: { patience: 3, speed: 0, burn: 0 },
+        appliances: shoes ? ['running_shoes'] : [],
         run: { playlist: ['a', 'b', 'c', 'd'] },
     };
     for (const chef of PAIR) {
@@ -45,17 +48,21 @@ function steadyDay(blueprintId: string, menu: readonly string[], latencyMs: numb
     return host.current()!;
 }
 
-describe('restaurant balance — a steady two-chef day earns a star (doc 45 §13.1)', () => {
+describe('restaurant balance — a steady two-chef day earns 1–2 stars (doc 45 §13.1)', () => {
     for (const blueprint of BLUEPRINTS) {
         for (const latencyMs of [20, 60]) {
-            it(`${blueprint.id}, relaxed patience, ${latencyMs} ms one way: nobody lost, at least 1★, the run goes on`, () => {
-                const s = steadyDay(blueprint.id, blueprint.defaultMenu, latencyMs);
-                expect(s.score.lost).toBe(0);
-                expect(s.score.served).toBeGreaterThan(0);
-                expect(s.score.stars).toBeGreaterThanOrEqual(1);
-                expect(s.run!.status).toBe('on');
-                // A four-minute day of a cooking crew, twice over (host and guest).
-            }, 60_000);
+            for (const shoes of [false, true]) {
+                const pace = shoes ? 'Running Shoes' : 'base speed';
+                it(`${blueprint.id}, ${pace}, relaxed patience, ${latencyMs} ms one way: 1–2★ and the run goes on`, () => {
+                    const s = steadyDay(blueprint.id, blueprint.defaultMenu, latencyMs, shoes);
+                    expect(s.score.lost).toBe(0);
+                    expect(s.score.served).toBeGreaterThan(0);
+                    expect(s.score.stars).toBeGreaterThanOrEqual(1);
+                    expect(s.score.stars).toBeLessThan(3);
+                    expect(s.run!.status).toBe('on');
+                    // A four-minute day of a cooking crew, twice over (host and guest).
+                }, 60_000);
+            }
         }
     }
 });

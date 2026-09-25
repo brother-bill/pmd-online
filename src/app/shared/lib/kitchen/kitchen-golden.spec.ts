@@ -58,29 +58,35 @@ const SETUP = {
  * Checked, not moved, by #708's star re-fit (the Diner's ladder 400/800/1300
  * → 300/700/1200, doc 45 §13.1): four chefs scale nothing, and 690 takings
  * is still 1★ — ten short of the new 2★ — so the score and every hash stand.
+ *
+ * Re-pinned by R24: the base walk is 90/63 units a tick (≈ 7 cells/s), up
+ * from R19's 70/49. Positions diverge immediately. The bot still serves 9
+ * and loses 4, but the faster routes change which orders land and when:
+ * takings are 614 (from 690), tips 90 (from 138), with two fewer buses before close.
+ * The service remains 1★, so the #708 ladder still judges it as intended.
  */
 const GOLDEN = {
     tick: 4860,
-    hash: 346645859,
+    hash: 2709381081,
     score: {
-        takings: 690,
-        tips: 138,
-        combo: 13,
+        takings: 614,
+        tips: 90,
+        combo: 12,
         bestCombo: 15,
         served: 9,
         lost: 4,
         burnt: 0,
-        perDish: { oran_stew: 6, apple_slices: 2, sitrus_sizzle: 1 },
+        perDish: { oran_stew: 5, apple_slices: 3, sitrus_sizzle: 1 },
         stars: 1,
         tally: {
-            species: { Sunflora: 2, Wooloo: 2, Wurmple: 2, Fomantis: 2, Cutiefly: 1 },
+            species: { Sunflora: 2, Wooloo: 2, Wurmple: 1, Fomantis: 2, Cutiefly: 1 },
             strokes: 0,
-            bussed: 8,
+            bussed: 6,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 871981551, 2000: 718352575, 3000: 2035088564, 4000: 75681200 },
+    hashes: { 1000: 373358951, 2000: 291018692, 3000: 480378314, 4000: 2576846074 },
 };
 
 interface Played {

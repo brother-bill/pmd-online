@@ -286,10 +286,11 @@ describe('kitchen machine — movement', () => {
         const y0 = s.chefs[0].y;
         const right = stepKitchen(s, [mv(0, 3)]);
         const diag = stepKitchen(s, [mv(0, 4)]);
-        expect(right.chefs[0].x - x0).toBe(Math.floor(R.chefSpeedStraight * 1.25));
+        expect(R.upgrades.running_shoes.speedMult).toBe(1.25);
+        expect(right.chefs[0].x - x0).toBe(Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult));
         expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([
-            Math.floor(R.chefSpeedDiagonal * 1.25),
-            Math.floor(R.chefSpeedDiagonal * 1.25),
+            Math.floor(R.chefSpeedDiagonal * R.upgrades.running_shoes.speedMult),
+            Math.floor(R.chefSpeedDiagonal * R.upgrades.running_shoes.speedMult),
         ]);
     });
 
