@@ -244,8 +244,11 @@ export class TitleScene extends BaseScene {
             // The mask is the face's own pixels (Phaser 4's Mask filter —
             // BitmapMask is gone): the container's transform is applied to
             // the mask source as well ('world' view transform), so the two
-            // stay aligned through the bob.
-            shine.enableFilters().filters?.internal.addMask(face);
+            // stay aligned through the bob. EXTERNAL, not internal: the face
+            // is captured through the scene camera, i.e. in the camera's
+            // space, and only an external filter samples it there — an
+            // internal one samples the shine's own local framebuffer.
+            shine.enableFilters().filters?.external.addMask(face);
             logo.add(shine);
             this.tweens.add({
                 targets: shine,
