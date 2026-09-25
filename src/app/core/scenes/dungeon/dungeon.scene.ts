@@ -6961,6 +6961,9 @@ export class DungeonScene extends BaseScene {
 
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
+        // Floor coordinates belong to this build only. A completion replay
+        // must never clear the old floor’s tile on the new floor.
+        this.missionClientTiles.clear();
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the

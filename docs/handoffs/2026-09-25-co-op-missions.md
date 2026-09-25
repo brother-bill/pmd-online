@@ -34,11 +34,10 @@ item must be carried in the run bag:
   bag item at interaction time. It never looks for a floor item beside the
   recipient.
 
-The recollection that “item and recipient were on the same floor” can still be
-true by coincidence when the ordinary dungeon loot table rolls that item. It is
-not a delivery guarantee in the implemented data/runtime, and making it one
-would duplicate an item the player may already have carried. The established
-carry-the-item rule is therefore preserved.
+This evidence describes this app’s current behavior, not the historical PMD
+games. Same-floor delivery-item placement is not guaranteed here. This slice
+preserves the carry-the-item rule; whether delivery jobs should instead supply
+their requested item is a separate gameplay decision.
 
 ## Deliberate next slices
 
