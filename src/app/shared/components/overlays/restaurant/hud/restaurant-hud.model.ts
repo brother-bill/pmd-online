@@ -1,9 +1,10 @@
 import { BALANCE } from '../../../../config/balance.config';
 import { getItemDef } from '../../../../config/item-registry';
-import { getDish, isCookedStep } from '../../../../config/recipes.config';
-import type { DishComponent } from '../../../../config/recipes.config';
-import { dayOf, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
+import { dishIngredients, getDish, isCookedStep } from '../../../../config/recipes.config';
+import type { DishDef, IngredientStep } from '../../../../config/recipes.config';
+import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../../../lib/kitchen/kitchen-recipes';
 import { lostLimit } from '../../../../lib/kitchen/kitchen-run';
 
 /**
@@ -65,17 +66,37 @@ export interface HudClock {
 }
 
 export interface HudTicketStep {
-    /** Short label — an ingredient, or the vessel it cooks in. */
+    /** An ingredient as the dish wants it: "Chopped Sitrus Berry", "2× Oran Berry". */
     label: HudText;
     /** Something in the kitchen already is this step (§16.3's tick). */
     done: boolean;
+}
+
+/**
+ * A station a dish passes through, in order (R23): crate → board → the
+ * vessel → plate → the table. The names are the stations' own world labels
+ * (`story.restaurant.station.tag.*`), so the card says "Pan" and so does the
+ * stove the pan is on.
+ */
+export type HudStage = 'crate' | 'board' | 'pot' | 'pan' | 'press' | 'plate' | 'table';
+
+export interface HudChainStep {
+    stage: HudStage;
+    label: HudText;
+    /** Reached somewhere in the kitchen / the one to do now / after that. */
+    state: 'done' | 'next' | 'todo';
 }
 
 export interface HudTicket {
     id: number;
     table: number;
     dish: HudText;
+    /** What goes in it. */
     steps: HudTicketStep[];
+    /** Where it goes, with the next undone station marked (R23). */
+    chain: HudChainStep[];
+    /** The `next` stage's label, for the ticket's accessible name. */
+    next: HudText;
     /** 0–100, the bar's length. */
     patience: number;
     seconds: number;
@@ -154,31 +175,113 @@ export function hudRun(state: KitchenState): HudRun | null {
     };
 }
 
-const sameVia = (a: readonly string[] | undefined, b: readonly string[]) =>
-    (a ?? []).length === b.length && b.every((step, i) => a?.[i] === step);
-
-/** Does some item anywhere in the kitchen already satisfy this step? */
-function stepDone(state: KitchenState, step: DishComponent): boolean {
-    const items = Object.values(state.items);
-    if (!isCookedStep(step)) {
-        return items.some(item => item.kind === 'ing' && item.itemId === step.item && sameVia(item.via, step.via));
+/** A tick for each ingredient the dish wants, grouped: two Oran Berries are one "2×" step. */
+function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
+    const groups: { step: IngredientStep; count: number }[] = [];
+    for (const step of dishIngredients(dish)) {
+        const key = ingredientKey(step.item, step.via);
+        const group = groups.find(g => ingredientKey(g.step.item, g.step.via) === key);
+        if (group) group.count += 1;
+        else groups.push({ step, count: 1 });
     }
-    const holds = (item: KitchenItem) => {
-        const inside = (item.contents ?? []).map(id => state.items[id]).filter(Boolean);
-        return step.of.every(want => inside.some(have => have.itemId === want.item));
-    };
-    return items.some(item => {
-        if (step.vessel === 'press') return item.kind === 'bottle' && holds(item);
-        return (item.kind === step.vessel || item.kind === 'mix') && item.progress > 0 && !item.burnt && holds(item);
+    return groups.map(({ step, count }) => {
+        const name = getItemDef(step.item)?.name ?? step.item;
+        const item = count > 1 ? `${count}× ${name}` : name;
+        return {
+            label: { key: `story.restaurant.hud.step.${step.via.includes('chop') ? 'chopped' : 'raw'}`, params: { item } },
+            done: countOf(state, step.item, step.via) >= count,
+        };
     });
 }
 
-function stepLabel(step: DishComponent): HudText {
-    if (isCookedStep(step)) return { key: `story.restaurant.hud.step.${step.vessel}` };
-    const name = getItemDef(step.item)?.name ?? step.item;
-    return step.via.includes('chop')
-        ? { key: 'story.restaurant.hud.step.chopped', params: { item: name } }
-        : { key: 'story.restaurant.hud.step.raw', params: { item: name } };
+/** Ingredient tokens of `itemId` that have been through at least `via` — wherever they are now. */
+function countOf(state: KitchenState, itemId: string, via: readonly string[]): number {
+    let n = 0;
+    for (const item of Object.values(state.items)) {
+        if (item.kind === 'ing' && item.itemId === itemId && via.every((step, i) => item.via?.[i] === step)) n += 1;
+    }
+    return n;
+}
+
+/** The stations a dish passes through (§2.4's derived step graph), in order. */
+export function dishChain(dish: DishDef): HudStage[] {
+    const out: HudStage[] = ['crate'];
+    if (dishIngredients(dish).some(step => step.via.includes('chop'))) out.push('board');
+    for (const component of dish.components) {
+        if (isCookedStep(component) && !out.includes(component.vessel)) out.push(component.vessel);
+    }
+    if (dish.served === 'plate') out.push('plate');
+    out.push('table');
+    return out;
+}
+
+/**
+ * Has the kitchen got this dish as far as `stage`? Like the ingredient
+ * ticks, "somewhere in the kitchen" — a Sitrus already frying counts for
+ * every Sizzle on the rail, which is also where the next one would come from.
+ */
+function stageReached(state: KitchenState, dish: DishDef, stage: HudStage): boolean {
+    const wanted = dishIngredients(dish);
+    const items = Object.values(state.items);
+    switch (stage) {
+        case 'crate':
+            return wanted.every(step => countOf(state, step.item, []) >= wanted.filter(w => w.item === step.item).length);
+        case 'board':
+            // The chopping covers only part of a stew: its raw berries still have to be out of the crates.
+            return stageReached(state, dish, 'crate') && wanted.every(
+                step => !step.via.includes('chop') || countOf(state, step.item, step.via) >= wanted.filter(w => sameStep(w, step)).length,
+            );
+        case 'pot':
+        case 'pan':
+        case 'press': {
+            const component = dish.components.find(c => isCookedStep(c) && c.vessel === stage);
+            if (!component || !isCookedStep(component)) return false;
+            const keys = component.of.map(step => ingredientKey(step.item, step.via));
+            return items.some(item => {
+                const done = (item.kind === stage && isCooked(item)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
+                return done && sameMultiset(contentKeys(state, item), keys);
+            });
+        }
+        case 'plate': {
+            const keys = dishKeys(dish);
+            return items.some(item => item.kind === 'plate' && sameMultiset(contentKeys(state, item), keys));
+        }
+        case 'table':
+            // Served is the end of the ticket: it leaves the rail.
+            return false;
+    }
+}
+
+const sameStep = (a: IngredientStep, b: IngredientStep) => ingredientKey(a.item, a.via) === ingredientKey(b.item, b.via);
+
+/** A plate's or vessel's contents as the recipe graph names them. */
+function contentKeys(state: KitchenState, item: KitchenItem): string[] {
+    return (item.contents ?? []).map(id => {
+        const inner = state.items[id];
+        if (!inner) return '';
+        if ((inner.kind === 'mix' || inner.kind === 'bottle') && inner.vessel) return vesselKey(inner.vessel, contentKeys(state, inner));
+        return ingredientKey(inner.itemId ?? '', inner.via ?? []);
+    });
+}
+
+/**
+ * The ticket's chain (R23, the owner's playtest: "got the berry, but there
+ * was no pan that worked"): every station the dish passes through, and the
+ * first one past the furthest the kitchen has reached marked as NEXT. Past
+ * the furthest, not the first unreached: a pan of Sitrus already frying
+ * means the board is behind it, whatever happened to the board since.
+ */
+export function ticketChain(state: KitchenState, dish: DishDef): HudChainStep[] {
+    const stages = dishChain(dish);
+    let furthest = -1;
+    stages.forEach((stage, i) => {
+        if (stageReached(state, dish, stage)) furthest = i;
+    });
+    return stages.map((stage, i) => ({
+        stage,
+        label: { key: `story.restaurant.station.tag.${stage}` },
+        state: i <= furthest ? 'done' : i === furthest + 1 ? 'next' : 'todo',
+    }));
 }
 
 /** The order rail (§4.5): every open order, oldest first. */
@@ -191,15 +294,15 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
             if (!group || group.angry || group.phase === 'leaving' || group.phase === 'eating') return [];
             const dish = getDish(order.dish);
             const left = group.patienceMax > 0 ? group.patience / group.patienceMax : 1;
+            const chain = dish ? ticketChain(state, dish) : [];
             return [
                 {
                     id: order.id,
                     table: tables.indexOf(order.table) + 1,
                     dish: { key: dish?.nameKey ?? order.dish },
-                    steps: (dish?.components ?? []).map(step => ({
-                        label: stepLabel(step),
-                        done: stepDone(state, step),
-                    })),
+                    steps: dish ? ingredientSteps(state, dish) : [],
+                    chain,
+                    next: chain.find(step => step.state === 'next')?.label ?? { key: 'story.restaurant.station.tag.table' },
                     patience: Math.round(Math.max(0, Math.min(1, left)) * 100),
                     seconds: Math.ceil(Math.max(0, group.patience) / HZ),
                     stage: patienceStage(group),

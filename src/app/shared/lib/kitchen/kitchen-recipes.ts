@@ -82,6 +82,22 @@ export function vesselFits(
     );
 }
 
+/**
+ * The vessels some menu dish cooks the ingredient `key` in, as it is now —
+ * what a stove's prompt names when the one in front of the chef is the wrong
+ * one (R23: "needs a pan"). Menu order, no repeats.
+ */
+export function vesselsTaking(menu: readonly string[], key: string): VesselKind[] {
+    const out: VesselKind[] = [];
+    for (const dish of menuDishes(menu)) {
+        for (const component of dish.components) {
+            if (!isCookedStep(component) || out.includes(component.vessel)) continue;
+            if (component.of.some(step => stepKey(step) === key)) out.push(component.vessel);
+        }
+    }
+    return out;
+}
+
 /** Some menu dish wants `item` chopped further than `via` already is. */
 export function chopFits(
     menu: readonly string[],

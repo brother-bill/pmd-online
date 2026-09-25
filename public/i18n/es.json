@@ -3698,6 +3698,7 @@
             "station": {
                 "crate": "Caja",
                 "crateOf": "Caja: {{item}}",
+                "stoveOf": "Fogón: {{vessel}}",
                 "counter": "Encimera",
                 "board": "Tabla de cortar",
                 "stove": "Fogón",
@@ -3706,7 +3707,27 @@
                 "sink": "Fregadero",
                 "bin": "Cubo de basura",
                 "pass": "Pasaplatos",
-                "table": "Mesa"
+                "table": "Mesa",
+                "hatch": "Ventanilla",
+                "bell": "Timbre",
+                "radio": "Radio",
+                "mop": "Fregona",
+                "tag": {
+                    "crate": "Caja",
+                    "board": "Tabla",
+                    "pan": "Sartén",
+                    "pot": "Olla",
+                    "stove": "Fogón",
+                    "press": "Exprimidor",
+                    "sink": "Fregadero",
+                    "rack": "Platos",
+                    "bin": "Cubo",
+                    "pass": "Pase",
+                    "hatch": "Ventanilla",
+                    "bell": "Timbre",
+                    "plate": "Plato",
+                    "table": "Mesa"
+                }
             },
             "prompt": {
                 "hold": "mantén",
@@ -3721,7 +3742,14 @@
                 "chopFirst": "pícalo antes",
                 "cooking": "cocinando…",
                 "emptyPan": "sartén: trae comida",
-                "emptyPot": "olla: trae comida"
+                "emptyPot": "olla: trae comida",
+                "needsPan": "necesita sartén",
+                "needsPot": "necesita olla",
+                "needsPress": "va al exprimidor",
+                "noCook": "no se cocina",
+                "noChop": "no hace falta picar",
+                "chopHere": "pica aquí",
+                "chopDone": "picado"
             },
             "lobby": {
                 "title": "Mesa del chef",
@@ -3827,7 +3855,7 @@
             "hud": {
                 "label": "Servicio del café",
                 "orders": "Pedidos abiertos",
-                "ticketLabel": "Mesa {{table}}: {{dish}}, quedan {{seconds}} segundos de paciencia, {{mood}}.",
+                "ticketLabel": "Mesa {{table}}: {{dish}}, siguiente: {{next}}, quedan {{seconds}} segundos de paciencia, {{mood}}.",
                 "table": "Mesa {{table}}",
                 "critic": "Crítico",
                 "step": {

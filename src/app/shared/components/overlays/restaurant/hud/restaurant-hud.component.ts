@@ -8,7 +8,7 @@ import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cu
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
 import { hudChefs, hudClock, hudRun, hudScore, hudSync, hudTickets, hudWatching } from './restaurant-hud.model';
-import type { HudText } from './restaurant-hud.model';
+import type { HudStage, HudText } from './restaurant-hud.model';
 
 
 /**
@@ -18,8 +18,10 @@ import type { HudText } from './restaurant-hud.model';
  * panel language.
  *
  * - **Order rail** (top-left): a ticket per open order — dish, table, the
- *   recipe as steps that tick as each exists somewhere in the kitchen
- *   (§16.3), and patience as a bar AND seconds AND a face with its word.
+ *   ingredients, ticked as each exists somewhere in the kitchen (§16.3),
+ *   the stations the dish goes through with the next one boxed (R23:
+ *   crate → board → pan → plate → table), and patience as a bar AND seconds
+ *   AND a face with its word.
  * - **Clock** (top-centre, ONE row over the room's back wall — R20): the
  *   café's name and, in a run, the day number and the lost count against its
  *   limit; m:ss and the 3-2-1; then the day's badge, which carries its name.
@@ -33,6 +35,23 @@ import type { HudText } from './restaurant-hud.model';
  * the HUD is read, never pressed, so it can never eat a tap meant for the
  * touch deck. Everything shown is derived by `restaurant-hud.model.ts`.
  */
+const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
+    // A slatted box.
+    crate: 'M2 5h12v9H2z M2 8.5h12 M2 11.5h12',
+    // A board, and the knife over it.
+    board: 'M1.5 7.5h10v6h-10z M9.5 2.5l5 5l-2 1l-4-4z',
+    // A skillet from above, its long handle out to the right.
+    pan: 'M6 5a4.5 4.5 0 1 0 0.01 0z M10.5 9.5h5',
+    // A pot from the side: rim, body, two ears.
+    pot: 'M2.5 6h11 M3.5 6v6.5q0 1.5 1.5 1.5h6q1.5 0 1.5-1.5v-6 M1 8h2.5 M12.5 8h2.5',
+    // A reamer on its cup.
+    press: 'M3.5 9.5h9l-1.5 4.5h-6z M8 2l3.5 7.5h-7z',
+    // A plate, rim and well.
+    plate: 'M1 10a7 3.5 0 1 0 14 0a7 3.5 0 1 0-14 0z M4.5 10a3.5 1.5 0 1 0 7 0a3.5 1.5 0 1 0-7 0z',
+    // A table: top and two legs.
+    table: 'M1 6h14v2.5H1z M3.5 8.5v6 M12.5 8.5v6',
+};
+
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
@@ -53,6 +72,7 @@ import type { HudText } from './restaurant-hud.model';
                                     params: {
                                         table: ticket.table,
                                         dish: t(ticket.dish),
+                                        next: t(ticket.next),
                                         seconds: ticket.seconds,
                                         mood: t({ key: patience[ticket.stage].word }),
                                     },
@@ -73,6 +93,20 @@ import type { HudText } from './restaurant-hud.model';
                                     </li>
                                 }
                             </ul>
+                            <!-- Where it goes (R23): the station after the furthest one reached is boxed. -->
+                            <ol class="chain" aria-hidden="true">
+                                @for (step of ticket.chain; track step.stage) {
+                                    <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
+                                        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                                            <path [attr.d]="stageIcons[step.stage]" />
+                                        </svg>
+                                        <span class="stage">{{ t(step.label) }}</span>
+                                        @if (step.state === 'done') {
+                                            <span class="tick">✓</span>
+                                        }
+                                    </li>
+                                }
+                            </ol>
                             <div class="patience" aria-hidden="true">
                                 <span class="bar"><span class="fill" [style.width.%]="ticket.patience"></span></span>
                                 <span class="secs">{{ ticket.seconds }}s</span>
@@ -270,6 +304,54 @@ import type { HudText } from './restaurant-hud.model';
             .steps .done {
                 color: #9be89b;
             }
+            .chain {
+                list-style: none;
+                margin: 0 0 4px;
+                padding: 0;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 2px 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                color: #dfe4f2;
+            }
+            .chain li {
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                padding: 1px 4px;
+                border: 2px solid transparent;
+                border-radius: 4px;
+            }
+            /* A chevron between two stations, drawn with borders: the game font has no arrow glyph. */
+            .chain li + li::before {
+                content: '';
+                width: 5px;
+                height: 5px;
+                margin: 0 6px 0 -2px;
+                border: solid #8f96ab;
+                border-width: 0 2px 2px 0;
+                transform: rotate(-45deg);
+            }
+            .chain .done {
+                color: #9be89b;
+                opacity: 0.8;
+            }
+            .chain .next {
+                color: #1d1f3e;
+                background: var(--pmd-gold, #f8d030);
+                border-color: #fff6c8;
+                font-weight: bold;
+            }
+            .chain .icon {
+                width: calc(16px * var(--ui-font-scale, 1));
+                height: calc(16px * var(--ui-font-scale, 1));
+                fill: none;
+                stroke: currentColor;
+                stroke-width: 1.6;
+                stroke-linejoin: round;
+                stroke-linecap: round;
+            }
             .tick {
                 display: inline-block;
                 width: 1em;
@@ -465,6 +547,8 @@ export class RestaurantHudComponent {
 
     /** A face and a word per patience stage — colour is never the only signal (§6.3, the audit's table). */
     protected readonly patience = PATIENCE_SIGNALS;
+    /** One stroked 16 px glyph per station on a ticket's chain (R23) — the kitchen has no DOM art of its own. */
+    protected readonly stageIcons = STAGE_ICONS;
     protected readonly feed = this.store.feed;
 
     protected readonly clock = computed(() => {

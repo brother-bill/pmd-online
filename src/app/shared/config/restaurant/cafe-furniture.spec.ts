@@ -24,11 +24,21 @@ describe('café furniture art (R21)', () => {
         }
     });
 
-    it('lists the stations still standing on the nearest frame (#688)', () => {
+    it('lists the stations still standing in for their own art (#688)', () => {
         const owed = Object.entries(CAFE_FURNITURE)
             .filter(([, art]) => art?.standIn)
             .map(([kind]) => kind)
             .sort();
         expect(owed).toEqual(['bell', 'bin', 'board', 'hatch', 'pass', 'press', 'rack', 'sink', 'stove']);
+    });
+});
+
+describe('the kitchen reads as a kitchen (R23)', () => {
+    it('stands every stand-in station on the counter block — never a chair, a stump or a plant pot', () => {
+        for (const [kind, art] of Object.entries(CAFE_FURNITURE)) {
+            if (!art?.standIn) continue;
+            expect(art.furniture, kind).toBe(CAFE_FURNITURE.counter!.furniture);
+            expect(getFurnitureDef(art.furniture)!.category, kind).not.toMatch(/^(seating|plants)$/);
+        }
     });
 });
