@@ -48,5 +48,26 @@
         }
     }
     window.Date = FixedDate;
+
+    // An <audio> element's position runs on the media clock, which neither
+    // this file nor the virtual clock owns, and a track starts playing when
+    // its file has arrived — a network-timed moment. The Stadium's lights
+    // pulse to `MusicService.positionMs()`, i.e. to `audio.currentTime`, so
+    // an audio element reports no position (NaN): `positionMs()` reads that
+    // as "the browser will not say" and the club falls back to its scene
+    // clock, which the capture steps. Setting `currentTime` still works;
+    // video is left alone.
+    const media = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+        configurable: true,
+        enumerable: media.enumerable,
+        get() {
+            return this instanceof HTMLAudioElement ? NaN : media.get.call(this);
+        },
+        set(value) {
+            media.set.call(this, value);
+        },
+    });
+
     window.__parityDeterminism = { seed: cfg.seed, epoch: cfg.epoch };
 })();
