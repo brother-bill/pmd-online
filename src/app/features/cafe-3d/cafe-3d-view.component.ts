@@ -20,7 +20,7 @@ import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
-import { cellOfPos, initKitchen, stepKitchen, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
+import { cellOfPos, gridOf, initKitchen, stepKitchen, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid } from '../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenDir, TickInput } from '../../shared/lib/kitchen/kitchen-protocol';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
@@ -216,11 +216,7 @@ export class Cafe3dViewComponent {
         const state = this.state();
         const chef = state.chefs[0];
         if (!chef) return;
-        const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
-        const here = cellOfPos(grid, chef.x, chef.y);
-        const [dx, dy] = DIR_DELTA[chef.face] ?? [0, 1];
-        const target = here + dx + dy * grid.w;
-        this.pending.push({ c: 0, q: ++this.seq, i: { kind: 'ia', c: target } });
+        this.pending.push({ c: 0, q: ++this.seq, i: { kind: 'ia', c: facedKitchenCell(state) } });
     }
 
     protected t(key: string): string {
@@ -339,7 +335,16 @@ export class Cafe3dViewComponent {
                 const state = this.state();
                 const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
                 const chef = state.chefs[0];
-                return { frames: this.scene?.frameCount() ?? 0, cell: chef ? cellOfPos(grid, chef.x, chef.y) : -1, held: chef?.held ?? -1, night: this.night() };
+                return {
+                    frames: this.scene?.frameCount() ?? 0,
+                    tick: state.tick,
+                    x: chef?.x ?? -1,
+                    y: chef?.y ?? -1,
+                    face: chef?.face ?? 0,
+                    cell: chef ? cellOfPos(grid, chef.x, chef.y) : -1,
+                    held: chef?.held ?? -1,
+                    night: this.night(),
+                };
             },
             view: (azimuth: number, night: boolean) => {
                 this.camera.goal.az = Number.isFinite(azimuth) ? azimuth : this.camera.goal.az;
@@ -383,4 +388,14 @@ export function directionFor(x: number, y: number): KitchenDir {
     const sy = Math.abs(y) < 0.35 ? 0 : Math.sign(y);
     const key = `${sx},${sy}`;
     return ({ '0,-1': 1, '1,-1': 2, '1,0': 3, '1,1': 4, '0,1': 5, '-1,1': 6, '-1,0': 7, '-1,-1': 8 } as Record<string, KitchenDir>)[key] ?? 0;
+}
+
+/** The station cell the kitchen machine receives for the chef's interact intent. */
+export function facedKitchenCell(state: KitchenState, chefIndex = 0): number {
+    const chef = state.chefs[chefIndex];
+    if (!chef) return -1;
+    const grid = gridOf(state);
+    const here = cellOfPos(grid, chef.x, chef.y);
+    const [dx, dy] = DIR_DELTA[chef.face] ?? [0, 1];
+    return here + dx + dy * grid.w;
 }

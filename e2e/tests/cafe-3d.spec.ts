@@ -39,20 +39,30 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
 
     await canvas.focus();
     const start = await page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().cell);
-    await page.keyboard.down('ArrowUp');
+    // Step left onto the column of the third stocked crate. The crate directly
+    // above the spawn is deliberately empty for the default three-dish menu.
+    await page.keyboard.down('ArrowLeft');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().cell)).not.toBe(start);
-    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowLeft');
     const moved = await page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().cell);
     expect(moved).not.toBe(start);
 
     // Continue to the crate row, where the machine's own collision stops us,
     // then a real Space becomes the existing `ia` intent.
     await page.keyboard.down('ArrowUp');
+    let previous: { tick: number; x: number; y: number } | undefined;
     await expect.poll(async () => {
-        const before = await page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().cell);
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-        const after = await page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().cell);
-        return before === after;
+        const current = await page.evaluate(() => {
+            const state = (window as any).__pmdTestApi.cafe3d.state();
+            return { tick: state.tick as number, x: state.x as number, y: state.y as number };
+        });
+        if (!previous || current.tick === previous.tick) {
+            previous = current;
+            return false;
+        }
+        const stopped = current.x === previous.x && current.y === previous.y;
+        previous = current;
+        return stopped;
     }).toBe(true);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.press('Space');

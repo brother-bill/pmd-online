@@ -30,6 +30,7 @@ export class Cafe3dScene {
     private readonly ambient = new THREE.AmbientLight(0xfff1d2, 2.4);
     private readonly key = new THREE.DirectionalLight(0xffdf9b, 3.1);
     private chef: PmdBillboard | null = null;
+    private chefRole: 'Idle' | 'Walk' = 'Idle';
     private state: KitchenState;
     private centre = new THREE.Vector3();
     private raf = 0;
@@ -61,6 +62,7 @@ export class Cafe3dScene {
             if (this.disposed) return false;
             this.chef?.dispose();
             this.chef = new PmdBillboard(sheet, { facing: { x: 0, z: 1 }, animation: 'Idle' });
+            this.chefRole = 'Idle';
             this.scene.add(this.chef.mesh);
             this.placeChef(this.state, performance.now());
             return true;
@@ -215,7 +217,11 @@ export class Cafe3dScene {
         chef.setAnchor(new THREE.Vector3(x, 0.02, z));
         const [fx, fz] = faceVector(data.face);
         chef.facing = { x: fx, z: fz };
-        chef.play(data.move === 0 ? 'Idle' : 'Walk', nowMs);
+        const role = data.move === 0 ? 'Idle' : 'Walk';
+        if (role !== this.chefRole) {
+            chef.play(role, nowMs);
+            this.chefRole = role;
+        }
         chef.update(nowMs, {
             camera: this.camera,
             viewportPx: this.viewport,
