@@ -137,7 +137,10 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // held to NOT being swappable by the declaration test below — which
         // is the assertion that would fail if either stall were ever
         // re-painted as open ground.
-        const acrossACounter = new Set(['megashop', 'relearner']);
+        // The paired 3D door sits on the cafe's right jamb. The map's tree
+        // line closes its east side and the original door owns the shared
+        // middle; it must be reachable, not independently encircled.
+        const acrossACounter = new Set(['megashop', 'relearner', 'restaurant-3d']);
         for (const station of NORTH_STATIONS) {
             const point = marker(station.anchor);
             const { octants } = SOUTH_REACH.approach(point);
