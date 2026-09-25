@@ -36,6 +36,8 @@ export interface TileInteractionResult {
     itemKey?: string;
     /** How many the tile held — the full-bag swap must trade for the PILE. */
     itemCount?: number;
+    /** Find-item objective attached to the picked floor instance. */
+    missionId?: string;
     /** Which counter (`BazaarServiceKind`), on a `bazaar-stall` result. */
     stallKind?: string;
     /** Where the thing that produced this result is. */
@@ -190,6 +192,7 @@ export class TileInteractionHandler {
         if (tileState.hasItem && !tileState.hasItem.pickedUp) {
             const itemKey = tileState.hasItem.itemKey;
             const count = tileState.hasItem.count ?? 1;
+            const missionId = tileState.hasItem.missionId;
             // A ware on the carpet is held for purchase, not owned. Once the
             // brothers are hostile the shelf is just floor loot — there is
             // nobody left behind the counter to charge you.
@@ -202,17 +205,21 @@ export class TileInteractionHandler {
                 this.dungeonState.pickUpItem(pos.x, pos.y);
                 this.store.earnRunMoney(count);
                 context.addMessage('dungeon.log.tile.poke-picked-up', { amount: count });
-                EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+                EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+                    x: pos.x, y: pos.y, itemKey, count, missionId,
+                });
                 return { type: 'item', itemKey };
             }
             const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
             if (!this.store.addToInventory(itemKey, count)) {
                 // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
-                return { type: 'full-bag', itemKey, itemCount: count };
+                return { type: 'full-bag', itemKey, itemCount: count, missionId };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
             context.addMessage('dungeon.log.tile.item-picked-up', { item: itemName });
-            EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+            EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+                x: pos.x, y: pos.y, itemKey, count, missionId,
+            });
             return { type: 'item', itemKey };
         }
 

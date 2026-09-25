@@ -22,6 +22,7 @@ import {
     roundLaggards,
     roundShouldAdvance,
     seedEnemies,
+    seedMissionFloorItems,
     seedShopItems,
     shopTransactionWatermark,
     startSparringMatch,
@@ -34,6 +35,7 @@ import {
 } from '../../../shared/lib/multiplayer/floor-state';
 import type {
     FloorItemInstance,
+    MissionFloorItem,
     FloorSimState,
     ShopDebtEntry,
     FloorTrapState,
@@ -459,7 +461,7 @@ export class FloorSyncService {
      */
     private readonly pendingClaims = new Map<
         string,
-        { at: GridPos; itemKey: string; count: number }
+        { at: GridPos; itemKey: string; count: number; missionId?: string }
     >();
     /** Per-floor sender counter for ordered stairs on/off transitions. */
     private stairsTransitionSeq = 0;
@@ -585,6 +587,14 @@ export class FloorSyncService {
      * stops existing on the ones that did not win it.
      */
     onItemSnatched?: (at: GridPos, byPeerId: string) => void;
+    /** An ordered find-item claim: transfer its sole copy and record owner evidence. */
+    onMissionItemClaimed?: (
+        missionId: string,
+        claimantPeerId: string,
+        recipientPeerId: string,
+        itemKey: string,
+        count: number,
+    ) => void;
     /**
      * The shared item ledger changed wholesale — a joiner's first snapshot,
      * or a heal after a desync. The scene reconciles its own floor against
@@ -846,7 +856,11 @@ export class FloorSyncService {
     startFloor(
         floor: number,
         sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
-        options?: { joiningInProgress?: boolean; missionIds?: readonly string[] },
+        options?: {
+            joiningInProgress?: boolean;
+            missionIds?: readonly string[];
+            missionItems?: readonly MissionFloorItem[];
+        },
     ): void {
         this.stopFloor();
         this.coldJoin = options?.joiningInProgress === true;
@@ -854,6 +868,7 @@ export class FloorSyncService {
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId, options?.missionIds);
+        this.state = seedMissionFloorItems(this.state, options?.missionItems ?? []);
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
@@ -1307,7 +1322,7 @@ export class FloorSyncService {
      * roll back the whole stack/pile rather than one unit, and with the time
      * it went out so an unanswered claim can be re-sent.
      */
-    claimItem(at: GridPos, itemKey: string, count = 1): void {
+    claimItem(at: GridPos, itemKey: string, count = 1, missionId?: string): void {
         // A tile we ALREADY know is claimed never reaches the host: we have
         // the authoritative answer in hand, so refuse it here rather than
         // banking the item for a round trip. (The host still refuses it on
@@ -1321,8 +1336,9 @@ export class FloorSyncService {
             at: { ...at },
             itemKey,
             count,
+            missionId,
         });
-        this.submitIntent({ kind: 'claimItem', at, itemKey });
+        this.submitIntent({ kind: 'claimItem', at, itemKey, missionId });
     }
 
     /**
@@ -1342,6 +1358,21 @@ export class FloorSyncService {
             }
         }
         this.onFloorItemsSynced?.(floorItemLedger(this.state));
+        for (const item of Object.values(this.state.items)) {
+            if (
+                item.by !== undefined &&
+                item.missionId !== undefined &&
+                item.recipientPeerId !== undefined
+            ) {
+                this.onMissionItemClaimed?.(
+                    item.missionId,
+                    item.by,
+                    item.recipientPeerId,
+                    item.itemKey,
+                    item.count,
+                );
+            }
+        }
     }
 
     /**
@@ -1920,6 +1951,21 @@ export class FloorSyncService {
                 // THROWN item it was the duplication itself, because the
                 // thrower's floor copy is one the thrower created.
                 this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
+            }
+            const wasClaimed = before.items[key]?.by !== undefined;
+            const settled = this.state.items[key];
+            if (
+                !wasClaimed &&
+                settled?.missionId !== undefined &&
+                settled.recipientPeerId !== undefined
+            ) {
+                this.onMissionItemClaimed?.(
+                    settled.missionId,
+                    settled.by!,
+                    settled.recipientPeerId,
+                    settled.itemKey,
+                    settled.count,
+                );
             }
         }
 

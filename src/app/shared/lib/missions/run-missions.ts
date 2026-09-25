@@ -1,4 +1,4 @@
-import type { Mission } from '@singularity/pmd-contracts';
+import { MissionSchema, type Mission } from '@singularity/pmd-contracts';
 
 /**
  * Whose missions a party run is actually running (doc 05 §1 + doc 10 §2).
@@ -23,6 +23,8 @@ export interface RunMission<D = unknown> {
     /** OUR accepted-mission record, or null for a teammate's job. */
     doc: D | null;
     mission: Mission;
+    /** Plan owners; absent on the mixed-build starter-list bridge. */
+    ownerPeerIds?: string[];
 }
 
 /** One objective in the authoritative co-op run plan. */
@@ -51,7 +53,8 @@ export function isCoopCompatibleMission(mission: Mission): boolean {
     return (
         mission.type === 'rescue' ||
         mission.type === 'deliver-item' ||
-        mission.type === 'defeat-outlaw'
+        mission.type === 'defeat-outlaw' ||
+        mission.type === 'find-item'
     );
 }
 
@@ -99,7 +102,7 @@ export function buildDungeonMissionPlan(
             if (existing) {
                 // A mission id names one contract. A modified peer cannot use
                 // the same id to replace the objective another owner accepted.
-                if (JSON.stringify(existing.mission) !== JSON.stringify(mission)) continue;
+                if (!sameMissionContract(existing.mission, mission)) continue;
                 if (!existing.ownerPeerIds.includes(offer.peerId)) {
                     existing.ownerPeerIds.push(offer.peerId);
                     existing.ownerPeerIds.sort();
@@ -118,19 +121,36 @@ export function buildDungeonMissionPlan(
     };
 }
 
+/** Schema parsing canonicalizes property order, including nested rewards.
+ * Network parsing and RxDB serialization need not preserve insertion order. */
+function sameMissionContract(left: unknown, right: unknown): boolean {
+    const a = MissionSchema.safeParse(left);
+    const b = MissionSchema.safeParse(right);
+    return a.success && b.success && JSON.stringify(a.data) === JSON.stringify(b.data);
+}
+
 /** Pair a shared plan with only the accepted docs this peer truly owns. */
-export function runMissionsFromPlan<D extends { id: string; status: string }>(
+export function runMissionsFromPlan<
+    D extends { id: string; status: string; missionJson: Record<string, unknown> },
+>(
     plan: DungeonMissionPlan,
     accepted: readonly D[],
     dungeonId: string,
 ): RunMission<D>[] {
     if (plan.dungeonId !== dungeonId) return [];
-    return plan.entries.map(({ mission }) => ({
+    return plan.entries.map(({ mission, ownerPeerIds }) => ({
         // The local accepted ledger is stronger proof of ownership than a
         // transport id: Trystero assigns a new id after reconnect. This also
         // means a plan can never grant credit for a job absent from our save.
-        doc: accepted.find(doc => doc.id === mission.id && doc.status === 'accepted') ?? null,
+        doc:
+            accepted.find(
+                doc =>
+                    doc.id === mission.id &&
+                    doc.status === 'accepted' &&
+                    sameMissionContract(doc.missionJson, mission),
+            ) ?? null,
         mission,
+        ownerPeerIds: [...ownerPeerIds],
     }));
 }
 
@@ -159,19 +179,18 @@ export function ownsRunMission(entries: readonly RunMission[], missionId: string
 /**
  * May this client place `entry`'s find-item target on the floor?
  *
- * **Only if we accepted the mission ourselves.** `runStart.missions` is a
- * peer's word about their own job board, and a `find-item` mission names the
- * item to place — so an ungated spawn is a peer choosing an arbitrary item key
- * and watching it travel floor → bag → `returnLootToBag` → RxDB → the server.
- * The reward path has always been gated (`ownsRunMission` is the rule behind
- * the scene's `ownsMission`); the SPAWN ran before that gate and did not
- * consult it, which is the MP-1 breach this closes.
- *
- * The mission is still shown in the job tracker and still completable for the
- * teammate who owns it — what a non-owner loses is a free copy of the item.
+ * A negotiated plan may stage the item on every peer because its pickup is an
+ * owner-routed objective claim: the physical copy is removed from a helper
+ * and transferred to one plan owner, while ledger credit still requires this
+ * device's accepted doc. The mixed-build starter-list bridge has no owner
+ * routing, so it retains the original local-owner-only MP-1 gate.
  */
 export function mayStageMissionItem(entry: RunMission): boolean {
-    return entry.mission.type === 'find-item' && !!entry.mission.target && entry.doc != null;
+    return (
+        entry.mission.type === 'find-item' &&
+        !!entry.mission.target &&
+        (entry.doc != null || (entry.ownerPeerIds?.length ?? 0) > 0)
+    );
 }
 
 /**

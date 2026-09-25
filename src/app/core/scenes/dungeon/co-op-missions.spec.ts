@@ -69,3 +69,101 @@ describe('co-op mission completion on the physical floor', () => {
         expect(h.clearMissionClient).not.toHaveBeenCalled();
     });
 });
+
+describe('co-op find-item ownership and transfer', () => {
+    const findMission: Mission = {
+        ...mission,
+        id: 'daily-find-berry',
+        type: 'find-item',
+        target: 'oran_berry',
+    };
+
+    beforeEach(() => TestBed.configureTestingModule({}));
+
+    function findSetup(owned: boolean, selfId: string) {
+        const store = TestBed.inject(DungeonTurnStore);
+        store.startDungeon();
+        const doc = owned
+            ? {
+                  id: findMission.id,
+                  status: 'accepted',
+                  progress: {},
+                  acceptedAt: '2026-09-25T00:00:00.000Z',
+              }
+            : null;
+        const updateMissionProgress = vi.fn().mockResolvedValue(undefined);
+        const scene = Object.assign(Object.create(DungeonScene.prototype), {
+            activeMissions: [{ mission: findMission, doc, ownerPeerIds: ['owner'] }],
+            foundMissionItems: new Set<string>(),
+            sharedMissionsDone: new Set<string>(),
+            dungeonTurnStore: store,
+            session: { selfId },
+            saveService: { updateMissionProgress },
+        }) as DungeonScene;
+        return { scene, store, doc, updateMissionProgress };
+    }
+
+    it('removes a helper’s optimistic bag copy and transfers the one item to its owner', () => {
+        const helper = findSetup(false, 'helper');
+        helper.store.addToInventory('oran_berry', 1);
+        call(
+            helper.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'owner',
+            'oran_berry',
+            1,
+        );
+        expect(helper.store.looseCount('oran_berry')).toBe(0);
+        expect(helper.updateMissionProgress).not.toHaveBeenCalled();
+
+        const owner = findSetup(true, 'owner');
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'owner',
+            'oran_berry',
+            1,
+        );
+        expect(owner.store.looseCount('oran_berry')).toBe(1);
+        expect(owner.updateMissionProgress).toHaveBeenCalledWith(findMission.id, { found: true });
+    });
+
+    it('credits only the exact objective when compatible jobs want the same item', () => {
+        const h = findSetup(true, 'owner');
+        const otherDoc = {
+            id: 'daily-find-berry-2',
+            status: 'accepted',
+            progress: {},
+            acceptedAt: '2026-09-25T00:01:00.000Z',
+        };
+        Object.assign(h.scene, {
+            activeMissions: [
+                { mission: findMission, doc: h.doc, ownerPeerIds: ['owner'] },
+                {
+                    mission: { ...findMission, id: otherDoc.id },
+                    doc: otherDoc,
+                    ownerPeerIds: ['owner'],
+                },
+            ],
+        });
+        h.store.addToInventory('oran_berry', 1);
+
+        call(
+            h.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'owner',
+            'owner',
+            'oran_berry',
+            1,
+        );
+
+        expect(h.updateMissionProgress).toHaveBeenCalledWith(findMission.id, { found: true });
+        expect(otherDoc.progress).toEqual({});
+        expect(h.store.looseCount('oran_berry')).toBe(1);
+    });
+});
