@@ -7,6 +7,12 @@ import {
 } from './balance.config';
 
 describe('balance.config', () => {
+    it('bounds the previous expedition log kept on this device', () => {
+        expect(BALANCE.lastRunLogLines).toBe(120);
+        expect(BALANCE.lastRunLogMaxChars).toBe(48_000);
+        expect(BALANCE.lastRunLogPageSize).toBe(10);
+    });
+
     describe('applyEnemyDamageTuning', () => {
         it('scales melee enemy damage by the enemy scalar only', () => {
             expect(applyEnemyDamageTuning(100, { range: 'front-1' })).toBe(

@@ -3991,10 +3991,6 @@
                 "no-status": "No status conditions",
                 "floor": "Floor B{{floor}}F",
                 "log": "Recent turns",
-                "turn": "Turn {{turn}}:",
-                "older": "Older",
-                "newer": "Newer",
-                "page": "{{page}} / {{total}}",
                 "return": "Return"
             },
             "floorCard": {
@@ -4020,6 +4016,28 @@
                 "body": "{{name}} asked for a {{item}}, and you have one in your bag. Give it to them?",
                 "give": "Give {{item}}",
                 "keep": "Not now"
+            },
+            "logPages": {
+                "turn": "Turn {{turn}}:",
+                "older": "Older",
+                "newer": "Newer",
+                "page": "{{page}} / {{total}}"
+            },
+            "lastLog": {
+                "open": "Last Expedition",
+                "title": "Last Expedition",
+                "unnamed": "An expedition",
+                "outcome": {
+                    "defeat": "Defeated on B{{floor}}F.",
+                    "clear": "Cleared on B{{floor}}F.",
+                    "escape": "Escaped from B{{floor}}F.",
+                    "left": "Left on B{{floor}}F."
+                },
+                "log": "Expedition log",
+                "truncated": "Showing the last {{count}} lines.",
+                "empty": "No expedition log yet. After your next run, you can read what happened here.",
+                "noLines": "Nothing was logged on this expedition.",
+                "close": "Close"
             }
         },
         "district": {

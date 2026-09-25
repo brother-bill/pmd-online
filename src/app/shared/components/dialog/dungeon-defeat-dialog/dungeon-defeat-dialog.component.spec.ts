@@ -1,6 +1,8 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { readFileSync, existsSync } from 'node:fs';
+import { EMPTY } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
 import { join } from 'node:path';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -40,7 +42,11 @@ describe('defeat dialog', () => {
         .find(button => button.textContent?.trim() === name)!;
 
     beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [{ provide: TranslationService, useValue: translations }] });
+        TestBed.configureTestingModule({ providers: [
+            { provide: TranslationService, useValue: translations },
+            // The log reader follows language switches; this page has none.
+            { provide: TranslateService, useValue: { onLangChange: EMPTY } },
+        ] });
         dialogs = TestBed.inject(DialogService);
         const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
