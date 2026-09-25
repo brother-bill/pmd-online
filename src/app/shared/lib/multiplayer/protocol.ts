@@ -309,6 +309,8 @@ export type TrapOutcome = 'sprung' | 'revealed' | 'smashed';
 
 export interface IntentEnvelope {
     from: string;
+    /** Origin floor; absent only for mixed-build peers. */
+    floor?: number;
     intent: FloorIntent;
     /** Client's local time — the host's round timer references its own clock. */
     sentAt: number;

@@ -1016,14 +1016,19 @@ export class TurnEngine implements TurnEngineContext {
                     (tileResult.type === 'sealed-stairs' &&
                         (await this.offerSealedStairs(tileResult.at)))
                 ) {
-                    this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
+                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    this.running = false;
                     break;
                 }
 
                 if (tileResult.haltTurnLoop) {
-                    this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
+                    // The scene parked this player on stairs, but teammates
+                    // still need this engine to replay shared world rounds.
+                    // Only the eventual floor rebuild tears the engine down.
+                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    this.running = false;
                     break;
                 }
 
@@ -3191,6 +3196,13 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         entity.destroy();
         this.checkAnnihilationVictory();
+    }
+
+    /** Read live replicas for the two-browser probe, independent of UI snapshots. */
+    debugEnemyStates(): { id: string; x: number; y: number; hp: number }[] {
+        return this.enemies.map(enemy => ({
+            id: enemy.id, x: enemy.position.x, y: enemy.position.y, hp: enemy.stats.hp,
+        }));
     }
 
     /**
