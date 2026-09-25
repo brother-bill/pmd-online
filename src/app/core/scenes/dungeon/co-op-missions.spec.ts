@@ -92,15 +92,17 @@ describe('co-op find-item ownership and transfer', () => {
               }
             : null;
         const updateMissionProgress = vi.fn().mockResolvedValue(undefined);
+        const adoptMissionItem = vi.fn();
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             activeMissions: [{ mission: findMission, doc, ownerPeerIds: ['owner'] }],
             foundMissionItems: new Set<string>(),
             sharedMissionsDone: new Set<string>(),
             dungeonTurnStore: store,
             session: { selfId },
+            floorSync: { adoptMissionItem },
             saveService: { updateMissionProgress },
         }) as DungeonScene;
-        return { scene, store, doc, updateMissionProgress };
+        return { scene, store, doc, updateMissionProgress, adoptMissionItem };
     }
 
     it('removes a helper’s optimistic bag copy and transfers the one item to its owner', () => {
@@ -165,5 +167,102 @@ describe('co-op find-item ownership and transfer', () => {
         expect(h.updateMissionProgress).toHaveBeenCalledWith(findMission.id, { found: true });
         expect(otherDoc.progress).toEqual({});
         expect(h.store.looseCount('oran_berry')).toBe(1);
+    });
+
+    it('keeps the helper copy, then transfers it once when the owner rejoins', () => {
+        const helper = findSetup(false, 'helper');
+        helper.store.addToInventory('oran_berry', 1);
+        call(
+            helper.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'helper',
+            'oran_berry',
+            1,
+            true,
+        );
+        expect(helper.store.looseCount('oran_berry')).toBe(1);
+        expect(helper.adoptMissionItem).not.toHaveBeenCalled();
+        call(
+            helper.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'new-owner',
+            'oran_berry',
+            1,
+            false,
+        );
+        expect(helper.store.looseCount('oran_berry')).toBe(0);
+
+        const owner = findSetup(true, 'new-owner');
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'helper',
+            'oran_berry',
+            1,
+            true,
+        );
+        expect(owner.adoptMissionItem).toHaveBeenCalledExactlyOnceWith(findMission.id);
+        expect(owner.store.looseCount('oran_berry')).toBe(0);
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'new-owner',
+            'oran_berry',
+            1,
+            false,
+        );
+        expect(owner.store.looseCount('oran_berry')).toBe(1);
+        // Snapshot replay must neither mint a second copy nor write progress twice.
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'new-owner',
+            'oran_berry',
+            1,
+            false,
+        );
+        expect(owner.store.looseCount('oran_berry')).toBe(1);
+        expect(owner.updateMissionProgress).toHaveBeenCalledOnce();
+    });
+
+    it('replays a copy when the selected recipient missed the claim before disconnecting', () => {
+        const owner = findSetup(true, 'new-owner');
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'old-owner',
+            'oran_berry',
+            1,
+            false,
+            true,
+        );
+        expect(owner.adoptMissionItem).toHaveBeenCalledExactlyOnceWith(findMission.id);
+        expect(owner.store.looseCount('oran_berry')).toBe(0);
+
+        call(
+            owner.scene,
+            'settleMissionItemClaim',
+            findMission.id,
+            'helper',
+            'new-owner',
+            'oran_berry',
+            1,
+            false,
+            false,
+        );
+        expect(owner.store.looseCount('oran_berry')).toBe(1);
+        expect(owner.updateMissionProgress).toHaveBeenCalledOnce();
     });
 });
