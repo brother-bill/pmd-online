@@ -360,9 +360,9 @@ const APP_ID = 'pmd-online';
  * at one line per second anyway.
  */
 const CHAT_HOLD_MS = 15_000;
+const CHAT_HOLD_MAX = 10;
 /** App-level ping samples kept per peer for `connectionDiagnostics` (one minute at 5s). */
 const RTT_SAMPLES_KEPT = 12;
-const CHAT_HOLD_MAX = 10;
 // Up to 8 players per session including self. Trystero is a full WebRTC
 // mesh, so connection count grows quadratically — 8 is the practical top.
 const MAX_PEERS = 7;
