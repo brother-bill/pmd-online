@@ -1,7 +1,7 @@
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
-import { joinRoom, selfId } from 'trystero';
+import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { Room } from 'trystero';
 
 /**
@@ -28,6 +28,25 @@ export const JOIN_ROOM = new InjectionToken<typeof joinRoom>('trystero joinRoom'
     providedIn: 'root',
     factory: () => joinRoom,
 });
+
+/**
+ * Trystero's live relay sockets (url to WebSocket), read only by
+ * `connectionDiagnostics`. It is a token for the same reason `JOIN_ROOM` is:
+ * a spec supplies a fake instead of module-mocking `trystero`.
+ */
+export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyState: number }>>(
+    'trystero getRelaySockets',
+    { providedIn: 'root', factory: () => () => getRelaySockets() },
+);
+import { PARTY_SIGNALING_RELAYS } from '../../../shared/config/signaling.config';
+import {
+    UNKNOWN_LINK,
+    pingSpread,
+    relaySocketState,
+    summarizeLinkStats,
+    type PartyConnectionDiagnostics,
+    type PeerDiagnostics,
+} from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { SaveService } from '../save/save.service';
 import { RosterIdentityService } from '../save/roster-identity.service';
 import type { KitchenMessage } from '../restaurant/kitchen-transport';
@@ -342,6 +361,8 @@ const APP_ID = 'pmd-online';
  */
 const CHAT_HOLD_MS = 15_000;
 const CHAT_HOLD_MAX = 10;
+/** App-level ping samples kept per peer for `connectionDiagnostics` (one minute at 5s). */
+const RTT_SAMPLES_KEPT = 12;
 // Up to 8 players per session including self. Trystero is a full WebRTC
 // mesh, so connection count grows quadratically — 8 is the practical top.
 const MAX_PEERS = 7;
@@ -362,6 +383,7 @@ export class PartySessionService {
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
     private readonly joinRoom = inject(JOIN_ROOM);
+    private readonly relaySockets = inject(RELAY_SOCKETS);
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -376,6 +398,11 @@ export class PartySessionService {
     private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
     /** When we last echoed each peer — a peer cannot make us reply faster than this. */
     private readonly lastRttReply = new Map<string, number>();
+    /** Recent app-level round trips per peer, oldest first (`connectionDiagnostics`). */
+    private readonly rttSamples = new Map<string, number[]>();
+    /** When the current room was opened, and by which path (`connectionDiagnostics`). */
+    private joinedAt: number | null = null;
+    private joinedBy: 'create' | 'join' | null = null;
     /** Full-HP numbers for the leader off the roster — what town presence carries. */
     private townHp: { hp: number; maxHp: number } | null = null;
     private localStatus: PresencePayload = {
@@ -604,10 +631,10 @@ export class PartySessionService {
 
     async createParty(): Promise<string | null> {
         const code = generateShareCode();
-        return (await this.joinParty(code)) ? code : null;
+        return (await this.joinParty(code, 'create')) ? code : null;
     }
 
-    async joinParty(code: string): Promise<boolean> {
+    async joinParty(code: string, joinedBy: 'create' | 'join' = 'join'): Promise<boolean> {
         // Carried across our own leave→join: `leaveParty` forgets the party
         // (that is how a proven-dead code stops being retried), but a REJOIN
         // of the SAME party still wants the tile it left from.
@@ -623,12 +650,19 @@ export class PartySessionService {
         if (this.roomEpoch !== joiningEpoch) return false;
         let room: Room;
         try {
-            room = this.joinRoom({ appId: APP_ID }, `party-${code}`);
+            // The relay list is pinned, not Trystero's derived default. See
+            // `PARTY_SIGNALING_RELAYS` for why, and for the mixed-version rule.
+            room = this.joinRoom(
+                { appId: APP_ID, relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] } },
+                `party-${code}`,
+            );
         } catch {
             this._unavailable.set(true);
             return false;
         }
         this.room = room;
+        this.joinedAt = Date.now();
+        this.joinedBy = joinedBy;
         const isCurrentRoom = (): boolean => this.room === room;
 
         const presence = room.makeAction<PresencePayload>('presence');
@@ -674,12 +708,11 @@ export class PartySessionService {
             this.pendingRtt.delete(context.peerId);
             const metric = this._peerConnections().get(context.peerId);
             if (!metric?.connected) return;
+            const rttMs = Math.max(0, Math.round(Date.now() - pending.sentAt));
+            const samples = [...(this.rttSamples.get(context.peerId) ?? []), rttMs];
+            this.rttSamples.set(context.peerId, samples.slice(-RTT_SAMPLES_KEPT));
             const next = new Map(this._peerConnections());
-            next.set(context.peerId, {
-                ...metric,
-                rttMs: Math.max(0, Math.round(Date.now() - pending.sentAt)),
-                measuredAt: Date.now(),
-            });
+            next.set(context.peerId, { ...metric, rttMs, measuredAt: Date.now() });
             this._peerConnections.set(next);
         };
 
@@ -974,6 +1007,7 @@ export class PartySessionService {
             this._peers.set(next);
             this.pendingRtt.delete(peerId);
             this.lastRttReply.delete(peerId);
+            this.rttSamples.delete(peerId);
             const connections = new Map(this._peerConnections());
             const metric = connections.get(peerId);
             connections.set(peerId, {
@@ -1078,6 +1112,9 @@ export class PartySessionService {
         this.pendingChat = [];
         this.pendingRtt.clear();
         this.lastRttReply.clear();
+        this.rttSamples.clear();
+        this.joinedAt = null;
+        this.joinedBy = null;
         this._shareCode.set(null);
         this._peers.set(new Map());
         this._departedPeers.set(new Map());
@@ -1552,6 +1589,61 @@ export class PartySessionService {
         const next = new Map(this._peerConnections());
         next.set(peerId, { connected: true, connectedAt: Date.now(), measuredAt: null, rttMs: null });
         this._peerConnections.set(next);
+    }
+
+    /**
+     * What this party's links actually ride on (design doc 49 §3): the ICE
+     * route per peer, the round trip at both the ICE and the app layer, how
+     * long joining took and which signaling relays are open.
+     *
+     * Sanitized: no address, port or TURN URL leaves the stats reducer, so a
+     * player can paste the result into a report as it is. A peer whose stats
+     * cannot be read (a fake transport, a connection closing mid-read) reads
+     * as `unknown` rather than failing the whole snapshot.
+     */
+    async connectionDiagnostics(): Promise<PartyConnectionDiagnostics> {
+        const room = this.room;
+        const joinedAt = this.joinedAt;
+        const connections = this._peerConnections();
+        const peers: PeerDiagnostics[] = [];
+        for (const [peerId, connection] of Object.entries(room?.getPeers() ?? {})) {
+            let link = UNKNOWN_LINK;
+            try {
+                link = summarizeLinkStats(await connection.getStats());
+            } catch {
+                // Kept as unknown (see above).
+            }
+            const metric = connections.get(peerId);
+            peers.push({
+                peerId,
+                ...link,
+                pingRttMs: metric?.rttMs ?? null,
+                pingSpread: pingSpread(this.rttSamples.get(peerId) ?? []),
+                connectedAfterJoinMs:
+                    metric?.connected && joinedAt !== null
+                        ? Math.max(0, metric.connectedAt - joinedAt)
+                        : null,
+            });
+        }
+        const connectedAfterJoin = peers
+            .map(peer => peer.connectedAfterJoinMs)
+            .filter((ms): ms is number => ms !== null);
+        let sockets: Record<string, { readyState: number }> = {};
+        try {
+            sockets = this.relaySockets() ?? {};
+        } catch {
+            // Diagnostics must not throw because a relay map could not be read.
+        }
+        return {
+            measuredAt: new Date().toISOString(),
+            joinedBy: this.joinedBy,
+            firstPeerAfterJoinMs: connectedAfterJoin.length ? Math.min(...connectedAfterJoin) : null,
+            relays: Object.entries(sockets).map(([url, socket]) => ({
+                url,
+                state: relaySocketState(socket?.readyState),
+            })),
+            peers,
+        };
     }
 
     /** One targeted request; the echoed id is timed locally as a full RTT. */
