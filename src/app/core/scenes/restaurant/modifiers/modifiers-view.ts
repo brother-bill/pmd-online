@@ -14,6 +14,7 @@ import { ROOM_CELL_PX, unitsToWorld } from '../restaurant-map';
 import { TextPool } from '../stations/kitchen-pools';
 import { modifierCues } from './modifier-cues';
 import type { ModifierCues } from './modifier-cues';
+import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 const PX = ROOM_CELL_PX;
 /** Over the stations' rows, under their labels — the stations layer's own UI band. */
@@ -59,9 +60,9 @@ export class ModifiersView {
         const { scene } = ctx;
         this.floor = scene.add.graphics().setDepth(FLOOR_DEPTH);
         this.over = scene.add.graphics().setDepth(OVER_DEPTH);
-        this.labels = new TextPool(() => ctx.text(0, 0, '', 6, { stroke: '#000000', strokeThickness: 2 }));
+        this.labels = new TextPool(() => ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 }));
         this.counts = new TextPool(() =>
-            ctx.text(0, 0, '', 6, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
+            ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
         );
     }
 
