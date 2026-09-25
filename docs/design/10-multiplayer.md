@@ -331,22 +331,21 @@ This ticket provisions neither.
   sim tests). **Shipped** (verified 2026-09-21): the 5s `stateHash` event,
   a snapshot request on mismatch, and a history page on a seq gap
   (`floor-sync.service.ts`). This is the DOWNSTREAM half and it is real.
-- **Lost intent** (doc 39 — **design, not built**): peer→host is the one
-  unreliable hop, so every
+- **Lost intent** (doc 39 — **floor delivery shipped 2026-09-25**):
+  peer→host is the one unreliable hop, so every
   intent carries a per-sender seq and is resent every 2s until the host's
   ordered watermark acknowledges it, with a bounded give-up (10 tries)
-  that requests a snapshot, tells the player, and refunds any consumable
-  whose effect never landed. Note *why* this needs its own bullet: the
+  that requests a snapshot. The player-facing banner/refund policy remains
+  follow-up scope. Note *why* this needs its own bullet: the
   state hash is a **downstream** detector and structurally cannot see an
   upstream loss — a lost intent is an event that was never issued, so
   every client agrees on the hash while only the sender's local engine
   disagrees. The host also acknowledges intents it REFUSES, so a refusal
   stops being indistinguishable from a dropped packet.
-  What exists TODAY instead is five narrow hand-rolled back-stops covering
-  five intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
-  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`,
-  `reassertStairsWait`, the drift reconciler);
-  every other intent is still fire-and-forget. Audit F6 is the finding.
+  The floor now has one outbox and one watermark; the former per-kind
+  claim/defeat/faint/stairs/trap retry loops are gone. Table and dojo-lobby
+  delivery remain outside this floor implementation. Measurements are in
+  `docs/audit/2026-09-25-coop-intent-delivery.md`.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 

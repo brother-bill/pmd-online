@@ -325,12 +325,23 @@ describe('parse gate — floor intents', () => {
             parseIntentEnvelope({ from: 'peer-b', sentAt: 1000, intent: { kind: 'explode' } }),
         ).toBeNull();
         expect(parseIntentEnvelope({ from: 'peer-b', intent: { kind: 'wait' } })).toBeNull();
+        expect(
+            parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' },
+            }),
+        ).toEqual({ from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' } });
+        for (const seq of [0, -1, 1.5, Number.NaN]) {
+            expect(parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq, intent: { kind: 'wait' },
+            })).toBeNull();
+        }
     });
 });
 
 describe('parse gate — floor events', () => {
     it('passes every event the host actually emits, unchanged', () => {
         const bodies: FloorEventBody[] = [
+            { kind: 'intentsSeen', through: { p: 3 } },
             { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
@@ -592,6 +603,27 @@ describe('parse gate — runStart', () => {
             dungeonId: 'tiny-woods',
             runSeed: 1,
         });
+    });
+
+    it('passes an owner-aware union plan for host and guest missions', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 42,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [
+                    { mission, ownerPeerIds: ['guest-peer', 'host-peer'] },
+                ],
+            },
+        };
+        expect(parseRunStart(payload)).toEqual(payload);
+        expect(parseRunStart({
+            ...payload,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [{ mission, ownerPeerIds: [] }],
+            },
+        })).toBeNull();
     });
 
     it('refuses a mission list that is not a list of missions', () => {

@@ -91,7 +91,6 @@ import type {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
-import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -106,6 +105,7 @@ import {
     deliveryItemsLeftHome,
     mayStageMissionItem,
     ownsRunMission,
+    runMissionsFromPlan,
     runMissionsFromShared,
 } from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
@@ -429,12 +429,6 @@ export class DungeonScene extends BaseScene {
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
     /**
-     * Puppet: enemies our sim killed, awaiting the host's ordered
-     * `enemyDefeated` echo — id → last time we reported it (see
-     * reassertPendingDefeats).
-     */
-    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
-    /**
      * Enemies whose EXP this client has already banked — our own kills
      * (paid by the engine's local award) and teammates' kills we took a cut
      * of. A defeat reaches us twice on purpose: once as the ordered event,
@@ -583,6 +577,8 @@ export class DungeonScene extends BaseScene {
         string,
         { destroy(): void; warpAway?(): void }
     >();
+    /** Tile half of each client, so an ordered peer completion removes it too. */
+    private missionClientTiles = new Map<string, GridPosition>();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: {
         stats: EntityStats;
@@ -1256,51 +1252,7 @@ export class DungeonScene extends BaseScene {
         // last reported tile arrives a sample late.
         this.publishDownedTeammates();
         this.reconcileReplicatedEnemies();
-        this.reassertPendingDefeats();
-        // Our own KO rides the same back-stop as our enemy kills: the host
-        // cross-checks it against the HP published a few lines above, so the
-        // first report can legitimately beat its own evidence.
-        this.floorSync.reassertSelfFaint();
         this.reconcileSelfPosition();
-    }
-
-    /**
-     * Upstream (peer → host) reliability back-stop (doc 10 §4).
-     *
-     * Every other bucket of shared state has a reconciler, but the intent
-     * channel itself had none: `submitIntent` is fire-and-forget, and it is
-     * silently dropped when the receiving client isn't the host yet (join
-     * race), is mid host-migration, or the datagram never lands. A lost
-     * `defeatEnemy` was UNRECOVERABLE — the enemy stayed dead on the killer's
-     * screen and alive on everyone else's, forever:
-     *  - the periodic state hash can't see it (both sides agree the enemy is
-     *    NOT in `defeatedEnemies`; the divergence is only in the local sim),
-     *  - reconcileReplicatedEnemies skips locally-dead enemies by design.
-     *
-     * So the killer re-asserts its own KO until the host's ordered
-     * `enemyDefeated` comes back. `defeatEnemy` is idempotent host-side
-     * (`isEnemyDefeated` short-circuits duplicates), which is exactly why the
-     * DEFEAT is what we replay and not the damage — re-sending `damageEnemy`
-     * would double-apply.
-     */
-    private reassertPendingDefeats(): void {
-        if (this.pendingDefeatReports.size === 0) return;
-        if (!this.session.isActive() || this.floorSync.isHosting()) {
-            this.pendingDefeatReports.clear();
-            return;
-        }
-        const now = Date.now();
-        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
-            if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
-                this.pendingDefeatReports.delete(enemyId);
-                continue;
-            }
-            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            // Replayed verbatim, `byPlayer` included: a retry that forgot
-            // the team earned this kill would pay the party nothing.
-            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
-            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
-        }
     }
 
     /**
@@ -1368,11 +1320,6 @@ export class DungeonScene extends BaseScene {
             this.lastReportedPos = { ...pos };
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
-
-        // Our stairs flag is fire-and-forget like every other intent, so it
-        // is re-asserted until the host's ordered echo lands — nothing else
-        // would ever re-send it, because a waiter has stopped taking turns.
-        this.floorSync.reassertStairsWait();
 
         // Round lockstep (doc 10 §3): a player who can't act right now —
         // downed awaiting revive, waiting on the stairs, or watching a
@@ -1774,7 +1721,10 @@ export class DungeonScene extends BaseScene {
         this.floorSync.startFloor(
             this.dungeonTurnStore.floorNumber(),
             this.run.sparring() ?? undefined,
-            { joiningInProgress },
+            {
+                joiningInProgress,
+                missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
+            },
         );
         this.floorSync.seedFloorShop(
             this.dungeonState.getShopTiles().flatMap(at => {
@@ -1788,6 +1738,7 @@ export class DungeonScene extends BaseScene {
                 }];
             }),
         );
+        this.floorSync.onMissionCompleted = missionId => this.settleMissionCompletion(missionId);
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -3131,7 +3082,6 @@ export class DungeonScene extends BaseScene {
             };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
-            this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
             this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -4126,6 +4076,7 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
+            this.missionClientTiles?.clear();
             const stolenValue = this.dungeonTurnStore.shopTheftValue();
             // A collapse is its own punishment: the haul is gone with the
             // team, so there is nothing to have got away with.
@@ -4247,16 +4198,8 @@ export class DungeonScene extends BaseScene {
                 // pay a solo player either, and the party's EXP fan-out
                 // hangs off this flag, so it must not pay one here.
                 const byPlayer = this.wasPlayerKill(data.defeatedBy);
-                // Remember it until the host's ordered `enemyDefeated` event
-                // comes back — intents are fire-and-forget, and a lost one
-                // used to leave the enemy dead here and alive everywhere else
-                // forever (see reassertPendingDefeats).
-                if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, {
-                        lastSentAt: Date.now(),
-                        byPlayer,
-                    });
-                }
+                // The sequenced floor outbox retains this report until the
+                // host's ordered delivery watermark acknowledges it.
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
@@ -4266,6 +4209,10 @@ export class DungeonScene extends BaseScene {
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
             this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-defeated');
+            if (this.session.isActive()) {
+                this.floorSync.reportMissionCompleted(missionId);
+                return;
+            }
             // Not awaited (a bus handler), but not fire-and-forget either:
             // the write rides SaveService's mission queue, so a claim at the
             // board is ordered after it and a late one cannot undo a claim.
@@ -4277,30 +4224,11 @@ export class DungeonScene extends BaseScene {
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
             if (!data.satisfied) return;
-            const clientSprite = this.missionClientSprites.get(data.missionId);
-            if (clientSprite?.warpAway) clientSprite.warpAway();
-            else clientSprite?.destroy();
-            this.missionClientSprites.delete(data.missionId);
-            if (this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
-                void this.saveService.completeMission(data.missionId, { reached: true });
-            } else {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
+            if (this.session.isActive()) {
+                this.floorSync.reportMissionCompleted(data.missionId);
+                return;
             }
-            this.markMissionObjectiveDone(data.missionId);
-            // Player-rescue (doc 05 §4): tell the server the fallen team is saved
-            const rescueJobId = rescueJobIdFrom(data.missionId);
-            const rescueCode = rescueCodeFrom(data.missionId);
-            if ((rescueJobId !== null || rescueCode) && this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
-                // The rescue column (doc 30 §3.3): yellow, on the rescuer's
-                // own tile, because that is where the fallen team is picked
-                // up from — the client sprite has already warped away above.
-                const at = this.player?.currentGridPosition;
-                if (at) emitColumn('rescue-arrival', { at });
-                if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
-                if (rescueCode) this.mintAokCode(rescueCode);
-            }
+            this.settleMissionCompletion(data.missionId);
         });
 
         // Unpaid wares left the shop (doc 30 §1.3). Our own client turns the
@@ -6006,6 +5934,9 @@ export class DungeonScene extends BaseScene {
      */
     private adoptSharedFloor(state: FloorSimState): void {
         if (state.shopHostile) void this.turnShopHostile();
+        for (const missionId of state.completedMissions ?? []) {
+            this.settleMissionCompletion(missionId);
+        }
         for (const enemyId of state.defeatedEnemies) {
             const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
             if (!enemy) continue;
@@ -6966,6 +6897,17 @@ export class DungeonScene extends BaseScene {
             return;
         }
         const docs = await this.saveService.getMissions();
+        const plan = this.run.missionPlan();
+        if (plan) {
+            this.activeMissions = runMissionsFromPlan(
+                plan,
+                docs,
+                def.id,
+            );
+            this.publishMissionObjectives();
+            await this.warnDeliveriesLeftInStorage();
+            return;
+        }
         const shared = this.run.consumeSharedMissions();
         if (shared) {
             this.activeMissions = runMissionsFromShared(shared, docs, def.id);
@@ -7024,6 +6966,45 @@ export class DungeonScene extends BaseScene {
         this.publishMissionObjectives();
     }
 
+    /** Apply one ordered completion to the physical floor and owner ledger. */
+    private settleMissionCompletion(missionId: string): void {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (!entry) return;
+        if (entry.doc ? entry.doc.status !== 'accepted' : this.sharedMissionsDone.has(missionId)) {
+            return;
+        }
+
+        const tile = this.missionClientTiles.get(missionId);
+        if (tile) this.dungeonState.clearMissionClient(tile.x, tile.y);
+        this.missionClientTiles.delete(missionId);
+        const sprite = this.missionClientSprites.get(missionId);
+        if (sprite?.warpAway) sprite.warpAway();
+        else sprite?.destroy();
+        this.missionClientSprites.delete(missionId);
+
+        const owned = this.ownsMission(missionId);
+        if (owned) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
+            void this.saveService.completeMission(
+                missionId,
+                entry.mission.type === 'defeat-outlaw' ? { defeated: true } : { reached: true },
+            );
+        } else {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
+        }
+        this.markMissionObjectiveDone(missionId);
+
+        const rescueJobId = rescueJobIdFrom(missionId);
+        const rescueCode = rescueCodeFrom(missionId);
+        if ((rescueJobId !== null || rescueCode) && owned) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
+            const at = this.player?.currentGridPosition;
+            if (at) emitColumn('rescue-arrival', { at });
+            if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
+            if (rescueCode) this.mintAokCode(rescueCode);
+        }
+    }
+
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
     private ownsMission(missionId: string): boolean {
         return ownsRunMission(this.activeMissions, missionId);
@@ -7051,6 +7032,9 @@ export class DungeonScene extends BaseScene {
 
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
+        // Floor coordinates belong to this build only. A completion replay
+        // must never clear the old floor’s tile on the new floor.
+        this.missionClientTiles.clear();
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
@@ -7141,6 +7125,7 @@ export class DungeonScene extends BaseScene {
             wants,
             stored: !!wants && this.storedDeliveryItems.has(wants),
         });
+        this.missionClientTiles.set(mission.id, { ...pos });
         try {
             const sprite = getPMDSpriteInfo(species);
             const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);

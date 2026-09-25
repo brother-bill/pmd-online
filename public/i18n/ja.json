@@ -382,6 +382,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "パーティーはここで異なる物語の依頼を受けています。この遠征で誰の物語を進めますか？"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

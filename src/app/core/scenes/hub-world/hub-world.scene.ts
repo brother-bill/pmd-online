@@ -49,6 +49,12 @@ import type {
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
+import { getStoryQuest } from '../../../shared/config/story-quests';
+import {
+    buildDungeonMissionPlan,
+    conflictingStoryMissions,
+    type DungeonMissionPlan,
+} from '../../../shared/lib/missions/run-missions';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -414,6 +420,7 @@ export class HubWorldScene extends DistrictScene {
             if (this.run.isActive()) return;
             void this.followPartyRun(payload);
         };
+        this.session.onMissionPlanRequest = dungeonId => this.acceptedMissionsFor(dungeonId);
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
         // presence would otherwise claim we are standing in the square while
         // the title card is still up. One attempt per session — the service
@@ -2154,11 +2161,11 @@ export class HubWorldScene extends DistrictScene {
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
-            const missions = await this.acceptedMissionsFor(def.id);
-            this.run.setSharedMissions(missions);
+            const missionPlan = await this.missionPlanForParty(def.id);
+            this.run.setMissionPlan(missionPlan);
             this.session.broadcastRunStart(def.id, this.run.runSeed(), {
                 floor: resumeFloor,
-                missions,
+                missionPlan,
             });
         }
         void this.changeScene();
@@ -2226,6 +2233,7 @@ export class HubWorldScene extends DistrictScene {
             runSeed: number;
             floor?: number;
             missions?: Mission[];
+            missionPlan?: DungeonMissionPlan;
             raidWeekKey?: string;
         },
         /**
@@ -2310,8 +2318,10 @@ export class HubWorldScene extends DistrictScene {
         if (payload.floor && payload.floor > 1) {
             this.run.setJoinFloor(payload.floor);
         }
-        // The starter's missions are the run's missions for everyone
-        this.run.setSharedMissions(payload.missions ?? null);
+        // The starter-negotiated union is authoritative. The old missions
+        // field remains a mixed-build bridge for a starter predating plans.
+        this.run.setMissionPlan(payload.missionPlan ?? null);
+        this.run.setSharedMissions(payload.missionPlan ? null : (payload.missions ?? null));
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
     }
@@ -2408,9 +2418,9 @@ export class HubWorldScene extends DistrictScene {
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
         if (this.session.isActive()) {
-            const missions = await this.acceptedMissionsFor(def.id);
-            this.run.setSharedMissions(missions);
-            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missions });
+            const missionPlan = await this.missionPlanForParty(def.id);
+            this.run.setMissionPlan(missionPlan);
+            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missionPlan });
         }
         void this.changeScene();
     }
@@ -2422,6 +2432,40 @@ export class HubWorldScene extends DistrictScene {
             .filter(d => d.status === 'accepted')
             .map(d => d.missionJson as unknown as Mission)
             .filter(m => m.dungeonId === dungeonId);
+    }
+
+    /**
+     * Ask every connected member for their accepted jobs, then make the one
+     * owner-aware plan every floor will stage. Distinct story quests cannot
+     * both advance: the starter gets an inline, keyboard/gamepad/screen-reader
+     * operable choice and only that story enters the plan.
+     */
+    private async missionPlanForParty(dungeonId: string): Promise<DungeonMissionPlan> {
+        const mine = await this.acceptedMissionsFor(dungeonId);
+        const offers = await this.session.collectMissionOffers(dungeonId, mine);
+        const stories = conflictingStoryMissions(offers);
+        let selectedStoryMissionId: string | undefined;
+        if (stories.length > 1) {
+            const result = await this.sayStory([
+                {
+                    text: this.storyText('story.hub.party_missions.story_choice'),
+                    choice: {
+                        id: 'party-story-mission',
+                        options: stories.map(mission => ({
+                            key: mission.id,
+                            label:
+                                getStoryQuest(mission.id.replace(/^story-/, ''))?.title ??
+                                mission.client,
+                        })),
+                    },
+                },
+            ]);
+            // A scene teardown can close the box without a result. Advancing
+            // NO story is the safe answer; choosing the first would silently
+            // write somebody's unrelated save after the player chose nothing.
+            selectedStoryMissionId = result['party-story-mission'] ?? '';
+        }
+        return buildDungeonMissionPlan(dungeonId, offers, selectedStoryMissionId);
     }
 
     /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
@@ -2465,6 +2509,7 @@ export class HubWorldScene extends DistrictScene {
         this.river?.destroy();
         this.river = undefined;
         this.session.onRunStart = undefined;
+        this.session.onMissionPlanRequest = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.onUseMove = undefined;
         if (this.galleryStage) {
