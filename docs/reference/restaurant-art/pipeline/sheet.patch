@@ -1,0 +1,19 @@
+--- /tmp/sheet-before-688.py	2026-09-25 08:54:42.919962562 -0400
++++ /home/bilal/pokemon-assets/scripts/sheet/sheet.py	2026-09-25 08:54:42.947507676 -0400
+@@ -78,6 +78,16 @@
+         with Image.open(entry) as img:
+             W, H = img.size
+         rows, fpr, fw, fh, row_dirs, flip_hint, notes = derive_layout(base, suffix, W, H)
++        # Authored rectangular props need an explicit layout: the dump's
++        # square-strip inference otherwise cuts a sink/bench/bell in half.
++        layout_path = entry.with_suffix('.layout.json')
++        if layout_path.exists():
++            layout = json.loads(layout_path.read_text())
++            fw, fh = layout['frame_width'], layout['frame_height']
++            if type(fw) is not int or type(fh) is not int or fw <= 0 or fh <= 0 or W % fw or H % fh:
++                raise ValueError(f"{layout_path}: frame dimensions must evenly divide {W}x{H}")
++            rows, fpr = H // fh, W // fw
++            row_dirs, flip_hint, notes = [], False, ["explicit authored layout"]
+         out_png = out_dir / entry.name
+         copy_png(entry, out_png)
+         out_json = out_dir / f"{base}.{suffix}.json"

@@ -970,3 +970,37 @@ and the code is currently silent on both.
   at a time, and B6 here is D6's dependency on **D5**'s fill-strip exporter.
 - Doc 22 §8 is why a placeholder is a first-class state and not a bug; doc 33
   is the terrain B5 has to sit on.
+
+## 12. Café kitchen batch (ticket #688)
+
+The eight dining/storage pieces reuse their prompts above: table, wooden chair,
+tea set, stove, bench (lift first), crate, barrel, and bell. The following nine
+kitchen asset groups complete doc 45 §5.4 and §11. Write each render separately;
+left/middle/right and clean/dirty/stack are explicit variants of the same asset.
+
+Every prompt below uses the same production constraints: Pokémon Mystery Dungeon
+object sprite, fixed 3/4 top-down view on the 24 px grid, centered complete object
+on a genuinely transparent background, no text, character, frame, halo or glow.
+Warm wood, muted iron and cream #FFFFC7 highlights; 1 px #635A63 outline;
+≤32 colors, upper-left light, small grey contact shadow. Preserve empty margins
+and legible silhouettes at the stated final resolution. Run every generated
+render through `pixelize.py` with the Object-only palette before reviewing it.
+These authoring sizes do not change station footprints, reach, or kitchen rules.
+
+| Group | Final canvas | Subject prompt |
+|---|---|---|
+| Sink | 48×24 | A shallow cream wash basin recessed into a warm wooden counter, a short curved brass tap at the back, dark blue water inside, a clear front edge. No dishes. |
+| Drying rack | 24×24 | A compact wooden dish rack standing on a shallow cream drip tray, four clearly separated vertical slats and two upright plain cream plates. |
+| Chopping board | 24×24 | A thick rectangular wooden chopping board resting on a counter, with one short broad kitchen knife laid diagonally across it, blade grey and handle dark wood. No food or lettering. |
+| Pan | 24×24 | A round dark iron frying pan seen from above at the shared angle, shallow visible rim and one short wooden handle pointing toward the lower right. Empty pan. |
+| Juice press | 24×48 | A friendly Shuckle-shell-shaped red juice press with cream circular shell markings, a short wooden lever on top, one brass spout and a small empty cream cup underneath. An appliance, not a living Pokémon. |
+| Counter | 24×24 each | A warm wooden kitchen counter with a cream worktop and simple vertical plank front. Three matching variants: left end with finished left side, middle with seamless adjoining edges, right end with finished right side. Identical height, lighting and front edge. |
+| Plates | 24×24 each | Three matching variants of plain cream crockery: one clean round plate with visible rim; the same plate with a few brown food smears; a short stack of three clean plates. No utensils or food mound. |
+| Serving pass | 48×24 | A low warm wooden serving counter with a clean cream top and a small open shelf beneath, unobstructed center for a plated order. No bell, food, lettering or wall. |
+| Bin | 24×24 | A small square dark wooden kitchen scrap bin, visible open rim, dark empty interior, two narrow iron corner straps. Clearly distinct from a cooking pot or food crate. |
+
+The façade remains a separate painted district asset: cream-and-red Spinda café,
+striped awning, two warm windows, the current adjacent 2D and 3D doors (main
+door centered, second 24 world px to its right), empty sign panel for
+crisp runtime text. Keep the existing next-door Shuckle placement and all door
+and collision geometry. Smoke and lights remain runtime effects.
