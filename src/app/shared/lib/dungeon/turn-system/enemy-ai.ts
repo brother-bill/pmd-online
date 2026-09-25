@@ -416,14 +416,7 @@ export class EnemyAI {
         }
 
         // Try to detect the nearest hostile target
-        let player = this.findTarget(entity, context, isWalkable, sightRange);
-
-        // A target phased INTO a wall (Ghost traversal) is unattackable —
-        // EoS rule: nothing hits into walls. Treat it as not seen at all,
-        // or the AI parks beside the wall swinging at it forever.
-        if (player && !context.isWalkable(player.position)) {
-            player = undefined;
-        }
+        const player = this.findTarget(entity, context, isWalkable, sightRange);
 
         // Terrified (doc 30 §1.1, G4d): it cannot attack, so it does not try.
         //
@@ -780,7 +773,19 @@ export class EnemyAI {
     // ─── Detection ───
 
     /**
-     * Find the nearest hostile entity within sight range with LOS check.
+     * Find this turn's hostile target. There is no sticky aggro or damage/
+     * threat table: every decision recomputes from the live board. A decoy
+     * overrides real bodies; ally IQ may instead prefer low HP or high level;
+     * otherwise the nearest visible, living hostile wins by Chebyshev distance.
+     * Equal distances keep the first x-then-y scan result, making the choice
+     * deterministic without consuming RNG.
+     *
+     * Multiplayer does not fork this policy: the floor host runs it against
+     * its local player plus owner-fed peer mirrors. Downed, disconnected and
+     * stairs-waiting peers have no mirror, so they cannot remain selected.
+     * Taunt only restricts status moves and is deliberately not provocation.
+     * A visible target with no route may still be attacked at range; pursuit
+     * waits if no step exists rather than silently switching targets.
      */
     private static findTarget(
         entity: DungeonEntity,
@@ -820,6 +825,10 @@ export class EnemyAI {
                     !target ||
                     target.stats.hp <= 0 ||
                     !areHostile(entity, target) ||
+                    // A target phased INTO a wall is unattackable (EoS:
+                    // nothing hits into walls). Reject it here, rather than
+                    // after selection, so another valid body can be chosen.
+                    !context.isWalkable(target.position) ||
                     // Invisible (doc 30 §1.1, G4d): the search walks past it.
                     // Here and nowhere else — a move that already covers the
                     // tile it is standing on still hits it, because being
@@ -845,7 +854,7 @@ export class EnemyAI {
                         bestScore = score;
                         bestDist = dist;
                     }
-                } else {
+                } else if (dist < bestDist) {
                     best = target;
                     bestDist = dist;
                 }
