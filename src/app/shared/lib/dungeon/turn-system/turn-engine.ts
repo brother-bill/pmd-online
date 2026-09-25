@@ -494,6 +494,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     onShopSellPrompt?: (offer: { itemKey: string; name: string; price: number }) => Promise<boolean>;
 
+    /** Multiplayer scene mirrors successful debt settlement through the floor host. */
+    onShopDebtSettled?: (
+        action: 'paid' | 'returned',
+        items: { from: GridPosition }[],
+    ) => void;
+
     /**
      * Stepped off the carpet holding unpaid wares. The turn is already spent
      * (you walked), so this resolves the sheet and nothing else — the
@@ -511,6 +517,7 @@ export class TurnEngine implements TurnEngineContext {
 
         if (choice === 'pay' && payShopDebt(this.store)) {
             this.addMessage('dungeon.log.shop.paid', { amount: sheet.total });
+            this.onShopDebtSettled?.('paid', []);
             return;
         }
         if (choice === 'steal') {
@@ -529,10 +536,12 @@ export class TurnEngine implements TurnEngineContext {
                 y: entry.from.y,
                 itemKey: entry.itemKey,
                 count: entry.count,
+                shopReturn: true,
             });
         }
         if (returned.length > 0) {
             this.addMessage('dungeon.log.shop.put-back');
+            this.onShopDebtSettled?.('returned', returned);
         }
     }
 

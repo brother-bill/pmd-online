@@ -1095,14 +1095,35 @@ export class DungeonScene extends BaseScene {
      * authoritative tile — grid + sprite + camera together (the warpTo
      * pattern; mutating the position alone silently desyncs the sprite).
      */
-    private rollbackPlayerTo(at: GridPosition, message?: LogLine): void {
-        if (!this.playerAdapter || !this.entityGrid) return;
+    private rollbackPlayerTo(at: GridPosition, message?: LogLine): boolean {
+        if (!this.playerAdapter || !this.entityGrid) return false;
         const from = { ...this.playerAdapter.position };
-        if (from.x === at.x && from.y === at.y) return;
+        if (from.x === at.x && from.y === at.y) return true;
+        // Commit occupancy first. Warping first mutates the adapter's position,
+        // so a refused grid move leaves the sprite at `at` while the spatial
+        // index still owns `from` — exactly the split rollback is meant to fix.
+        // A stale teammate mirror yields the authoritative tile; a real body
+        // does not, and the caller retries without ever stacking entities.
+        if (!this.entityGrid.claimStep(this.playerAdapter, from, { ...at })) return false;
         this.playerAdapter.warpTo({ ...at });
-        this.entityGrid.moveEntity(this.playerAdapter, from, { ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
+        return true;
+    }
+
+    /**
+     * A host-ordered enemy step owns its destination over our unacknowledged
+     * local walk. The floor reducer has already applied the enemy event when
+     * this runs, so a different shared self tile proves the body on `to` is
+     * optimistic. Roll it back now instead of making enemy reconciliation
+     * wait for the later moveRejected event (or the multi-second drift path).
+     */
+    private yieldOptimisticPlayerTile(to: GridPosition): void {
+        if (!this.playerAdapter || !this.entityGrid) return;
+        if (this.entityGrid.getAt(to) !== this.playerAdapter) return;
+        const shared = this.floorSync.selfSharedPos();
+        if (!shared || (shared.x === to.x && shared.y === to.y)) return;
+        this.rollbackPlayerTo(shared, logLine('dungeon.log.party.lost-tile-race'));
     }
 
     /**
@@ -1673,7 +1694,15 @@ export class DungeonScene extends BaseScene {
         }
         for (const peer of onFloor) {
             if (outOfPlay(peer)) continue;
-            const to = { x: peer.x, y: peer.y };
+            // Presence owns appearance, HP and transient animation, but the
+            // ordered floor stream owns collision. A presence sample can be
+            // ahead of its move intent (or behind its echo); letting that
+            // sample move the marker lets host AI step onto a peer whose
+            // committed tile the reducer already knows.
+            const to = this.floorSync.peerSharedPos(peer.peerId) ?? {
+                x: peer.x,
+                y: peer.y,
+            };
             let mirror = this.peerMirrors.get(peer.peerId);
             // A mirror that is no longer indexed on its own tile yielded it
             // to a stronger claim (EntityGrid.claim/claimStep) and has to be
@@ -1703,10 +1732,7 @@ export class DungeonScene extends BaseScene {
                 this.entityGrid.add(mirror);
                 this.peerMirrors.set(peer.peerId, mirror);
             } else if (mirror.position.x !== to.x || mirror.position.y !== to.y) {
-                const occupant = this.entityGrid.getAt(to);
-                if (!occupant || occupant === mirror) {
-                    this.entityGrid.moveEntity(mirror, { ...mirror.position }, to);
-                }
+                this.reconcileCommittedPeerPosition(peer.peerId, to);
             }
             applyPeerPresenceToMirror(mirror, peer);
             // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
@@ -1720,6 +1746,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
             );
         }
+    }
+
+    /** Move a collision mirror from the ordered floor position stream. */
+    private reconcileCommittedPeerPosition(peerId: string, to: GridPosition): void {
+        const mirror = this.peerMirrors.get(peerId);
+        if (!mirror || !this.entityGrid?.isIndexed(mirror)) return;
+        if (mirror.position.x === to.x && mirror.position.y === to.y) return;
+        // Another stale peer mirror yields; a player/enemy body keeps the
+        // tile and the next ordered/presence reconciliation retries.
+        this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
     }
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
@@ -1738,6 +1774,18 @@ export class DungeonScene extends BaseScene {
                     ([missionId, item]) => ({ missionId, ...item }),
                 ),
             },
+        );
+        this.floorSync.seedFloorShop(
+            this.dungeonState.getShopTiles().flatMap(at => {
+                const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+                if (!item || item.pickedUp || item.shopPrice === undefined) return [];
+                return [{
+                    at,
+                    itemKey: item.itemKey,
+                    count: item.count,
+                    price: item.shopPrice,
+                }];
+            }),
         );
         this.floorSync.onMissionCompleted = missionId => this.settleMissionCompletion(missionId);
         // Round lockstep roster: every expected party member is seeded
@@ -2765,8 +2813,43 @@ export class DungeonScene extends BaseScene {
             this.startMultiplayerFloor();
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
-            this.floorSync.onShopTurnedHostile = () => {
+            this.floorSync.onShopTurnedHostile = byPeerId => {
+                if (byPeerId !== this.session.selfId) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.shop.thief');
+                }
+                // One robbery turns every outstanding hold into theft. Each
+                // owner banks only their own value; direct store mutation
+                // avoids echoing a second theft intent back to the host.
+                if (this.dungeonTurnStore.unpaidItems().length > 0) {
+                    this.dungeonTurnStore.commitShopTheft();
+                }
                 void this.turnShopHostile();
+            };
+            this.turnEngine.onShopDebtSettled = (action, items) => {
+                this.floorSync.reportKecleonCheckout(
+                    action,
+                    items.map(item => ({ ...item.from })),
+                );
+            };
+            this.floorSync.onShopDebtSettled = (peerId, action, items) => {
+                if (action !== 'returned' || peerId === this.session.selfId) return;
+                for (const item of items) {
+                    this.dungeonState.setShopItemAt(
+                        item.at.x,
+                        item.at.y,
+                        item.itemKey,
+                        item.count,
+                        item.price,
+                    );
+                    EventBus.emit(AppEvents.ITEM_DROPPED, {
+                        x: item.at.x,
+                        y: item.at.y,
+                        itemKey: item.itemKey,
+                        count: item.count,
+                        replicated: true,
+                        shopReturn: true,
+                    });
+                }
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
@@ -2887,8 +2970,13 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
-            this.floorSync.onPeerStepped = (_peerId, to) =>
+            this.floorSync.onPeerStepped = (peerId, to) => {
+                // Move the collision marker from the ordered event immediately.
+                // Waiting for presence here leaves the host's next enemy phase
+                // pathing against a stale peer tile.
+                this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
+            };
             // A teammate's item hit the floor — materialize it here too.
             //
             // The host ORDERED this drop, so it is the truth about that tile
@@ -3709,7 +3797,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ITEM_DROPPED, data => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
-            if (this.session.isActive() && !data.replicated) {
+            if (this.session.isActive() && !data.replicated && !data.shopReturn) {
                 this.floorSync.reportItemDropped(
                     { x: data.x, y: data.y },
                     data.itemKey,
@@ -4231,17 +4319,20 @@ export class DungeonScene extends BaseScene {
         // brothers hostile immediately — the thief should never get a quiet
         // floor while an intent round-trips — and in a party the intent goes
         // out so the HOST spawns one authoritative posse for everyone.
-        this.onBus(AppEvents.KECLEON_THEFT, () => {
+        this.onBus(AppEvents.KECLEON_THEFT, data => {
             // A theft committed as the run ENDS (Escape Orb, the run-end
             // catch-all) is bookkeeping, not a fight: the rank penalty still
             // lands, but there is nobody left on the floor to hunt and the
             // hub's own BGM is two frames away.
             if (this.dungeonTurnStore.endReason() !== null) {
+                if (this.session.isActive()) {
+                    this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
+                }
                 this.dungeonTurnStore.setShopHostile(true);
                 return;
             }
             if (this.session.isActive()) {
-                this.floorSync.reportKecleonTheft();
+                this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
                 // The host's own theft is ordered back to it through
                 // shopTurnedHostile, so only a puppet acts locally here.
                 if (this.floorSync.isHosting()) return;
@@ -5946,6 +6037,7 @@ export class DungeonScene extends BaseScene {
      * settles both halves of it — what the party took, and what it dropped.
      */
     private adoptSharedFloor(state: FloorSimState): void {
+        if (state.shopHostile) void this.turnShopHostile();
         for (const missionId of state.completedMissions ?? []) {
             this.settleMissionCompletion(missionId);
         }
@@ -6236,6 +6328,7 @@ export class DungeonScene extends BaseScene {
         if (!engine || this.floorSync.isHosting()) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
+            this.yieldOptimisticPlayerTile(act.to);
             engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
             return;
         }
@@ -6305,7 +6398,13 @@ export class DungeonScene extends BaseScene {
     private reconcileFloorItems(
         ledger: {
             at: GridPosition;
-            item: { itemKey: string; count: number; by?: string; missionId?: string };
+            item: {
+                itemKey: string;
+                count: number;
+                by?: string;
+                missionId?: string;
+                shopPrice?: number;
+            };
         }[],
     ): void {
         if (ledger.length === 0) return;
@@ -6316,14 +6415,32 @@ export class DungeonScene extends BaseScene {
             }
             // Still free: a drop we may never have heard about. Re-lay it.
             const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
-            if (existing && !existing.pickedUp && existing.itemKey === item.itemKey) continue;
-            this.dungeonState.setItemAt(
-                at.x,
-                at.y,
-                item.itemKey,
-                item.count,
-                item.missionId,
-            );
+            if (
+                existing &&
+                !existing.pickedUp &&
+                existing.itemKey === item.itemKey &&
+                existing.shopPrice === item.shopPrice &&
+                existing.missionId === item.missionId
+            ) {
+                continue;
+            }
+            if (item.shopPrice !== undefined) {
+                this.dungeonState.setShopItemAt(
+                    at.x,
+                    at.y,
+                    item.itemKey,
+                    item.count,
+                    item.shopPrice,
+                );
+            } else {
+                this.dungeonState.setItemAt(
+                    at.x,
+                    at.y,
+                    item.itemKey,
+                    item.count,
+                    item.missionId,
+                );
+            }
         }
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());

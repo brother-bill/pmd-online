@@ -15,6 +15,8 @@ import {
     peerAt,
     roundLaggards,
     roundShouldAdvance,
+    shopDebtFor,
+    shopTransactionWatermark,
     stairsTransitionWatermark,
     trapReportWatermark,
 } from './floor-state';
@@ -368,6 +370,8 @@ export class FloorHost {
                                 instanceId: existing.id,
                                 missionId: existing.missionId,
                                 recipientPeerId: existing.recipientPeerId,
+                                count: existing.count,
+                                shopPrice: existing.shopPrice,
                             }),
                         ];
                     }
@@ -416,6 +420,8 @@ export class FloorHost {
                         recipientPeerId: existing?.missionId
                             ? this.missionItemRecipient(existing.ownerPeerIds ?? [], from, state)
                             : undefined,
+                        count: existing?.count,
+                        shopPrice: existing?.shopPrice,
                     }),
                 ];
             }
@@ -574,15 +580,48 @@ export class FloorHost {
                 return events;
             }
 
-            case 'kecleonTheft':
-                // Theft (doc 30 §1.3): what was stolen is the thief's own
-                // bag, which is client-authoritative like every other bag —
-                // so there is nothing here to validate except that the
-                // sender is in this floor's roster. Costs no action (the
-                // step that carried them out already spent one), and the
-                // ordered event is what makes the hostility unanimous.
-                if (!state.peers[from]) return [];
-                return [this.emit({ kind: 'shopTurnedHostile', byPeerId: from })];
+            case 'kecleonCheckout': {
+                if (!state.peers[from] || state.shopHostile) return [];
+                const seen = shopTransactionWatermark(state, from);
+                if (
+                    (intent.transactionId !== undefined && intent.transactionId <= seen) ||
+                    (intent.transactionId === undefined && seen > 0)
+                ) {
+                    return [];
+                }
+                const debt = shopDebtFor(state, from);
+                if (debt.length === 0) return [];
+                const settled = intent.action === 'paid'
+                    ? debt
+                    : debt.filter(entry =>
+                        (intent.items ?? []).some(at =>
+                            at.x === entry.at.x && at.y === entry.at.y,
+                        ),
+                    );
+                if (settled.length === 0) return [];
+                return [this.emit({
+                    kind: 'shopDebtSettled',
+                    peerId: from,
+                    action: intent.action,
+                    transactionId: intent.transactionId,
+                    items: settled,
+                })];
+            }
+
+            case 'kecleonTheft': {
+                // An unpaid exit is host-validated against the shared claim
+                // ledger. Assault is the one debt-free cause: damage to the
+                // passive shopkeeper has already gone through enemy damage
+                // authority and still turns the whole floor hostile.
+                if (!state.peers[from] || state.shopHostile) return [];
+                const debt = shopDebtFor(state, from);
+                if ((intent.cause ?? 'unpaid') !== 'assault' && debt.length === 0) return [];
+                return [this.emit({
+                    kind: 'shopTurnedHostile',
+                    byPeerId: from,
+                    value: debt.reduce((sum, entry) => sum + entry.price, 0),
+                })];
+            }
 
             case 'trapSprung': {
                 // A trap report is a REPORT, like `defeatEnemy`: the sender
@@ -923,6 +962,21 @@ export class FloorHost {
 
     peerLeft(peerId: string): FloorEvent {
         return this.emit({ kind: 'peerLeftFloor', peerId });
+    }
+
+    /** A peer cannot erase unpaid wares by disconnecting from the floor. */
+    peerDeparture(state: FloorSimState, peerId: string): FloorEvent[] {
+        const events: FloorEvent[] = [];
+        const debt = shopDebtFor(state, peerId);
+        if (!state.shopHostile && debt.length > 0) {
+            events.push(this.emit({
+                kind: 'shopTurnedHostile',
+                byPeerId: peerId,
+                value: debt.reduce((sum, entry) => sum + entry.price, 0),
+            }));
+        }
+        events.push(this.peerLeft(peerId));
+        return events;
     }
 
     /** A departure completed the round for everyone who already acted. */

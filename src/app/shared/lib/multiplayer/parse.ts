@@ -426,10 +426,25 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 transitionId: transitionId ?? undefined,
             };
         }
-        // Theft (doc 30 §1.3) carries no payload at all — no item, no
-        // amount. There is nothing here a hostile peer could inflate.
-        case 'kecleonTheft':
-            return { kind: 'kecleonTheft' };
+        case 'kecleonTheft': {
+            const cause = optional(raw['cause'], v => oneOf(v, ['unpaid', 'assault'] as const));
+            if (bad(cause)) return null;
+            return { kind: 'kecleonTheft', cause: cause ?? undefined };
+        }
+        case 'kecleonCheckout': {
+            const action = oneOf(raw['action'], ['paid', 'returned'] as const);
+            const items = optional(raw['items'], v => list(v, 32, entry => tile(entry)));
+            const transactionId = optional(raw['transactionId'], v =>
+                int(v, 1, Number.MAX_SAFE_INTEGER),
+            );
+            if (!action || bad(items) || bad(transactionId)) return null;
+            return {
+                kind: 'kecleonCheckout',
+                action,
+                items: items ?? undefined,
+                transactionId: transactionId ?? undefined,
+            };
+        }
         case 'defeatEnemy': {
             const enemyId = id(raw['enemyId']);
             const byPlayer = optional(raw['byPlayer'], flag);
@@ -607,8 +622,10 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const instanceId = id(raw['instanceId']);
             const missionId = optional(raw['missionId'], value => id(value));
             const recipientPeerId = optional(raw['recipientPeerId'], value => id(value));
+            const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
+            const shopPrice = optional(raw['shopPrice'], amount);
             if (!peerId || !at || !key || !instanceId) return null;
-            if (bad(missionId) || bad(recipientPeerId)) return null;
+            if (bad(missionId) || bad(recipientPeerId) || bad(count) || bad(shopPrice)) return null;
             if ((missionId === undefined) !== (recipientPeerId === undefined)) return null;
             return {
                 kind: 'itemClaimed',
@@ -618,6 +635,8 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 instanceId,
                 missionId: missionId ?? undefined,
                 recipientPeerId: recipientPeerId ?? undefined,
+                count: count ?? undefined,
+                shopPrice: shopPrice ?? undefined,
             };
         }
         case 'itemDropped': {
@@ -822,8 +841,34 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
         }
         case 'shopTurnedHostile': {
             const byPeerId = id(raw['byPeerId']);
-            if (!byPeerId) return null;
-            return { kind: 'shopTurnedHostile', byPeerId };
+            const value = optional(raw['value'], amount);
+            if (!byPeerId || bad(value)) return null;
+            return { kind: 'shopTurnedHostile', byPeerId, value: value ?? undefined };
+        }
+        case 'shopDebtSettled': {
+            const peerId = id(raw['peerId']);
+            const action = oneOf(raw['action'], ['paid', 'returned'] as const);
+            const transactionId = optional(raw['transactionId'], v =>
+                int(v, 1, Number.MAX_SAFE_INTEGER),
+            );
+            const items = list(raw['items'], 32, entry => {
+                if (!isRecord(entry)) return null;
+                const at = tile(entry['at']);
+                const instanceId = id(entry['instanceId']);
+                const key = itemKey(entry['itemKey']);
+                const count = int(entry['count'], 1, BALANCE.itemStackCap);
+                const price = amount(entry['price']);
+                if (!at || !instanceId || !key || count === null || price === null) return null;
+                return { at, instanceId, itemKey: key, count, price };
+            });
+            if (!peerId || !action || !items || bad(transactionId)) return null;
+            return {
+                kind: 'shopDebtSettled',
+                peerId,
+                action,
+                transactionId: transactionId ?? undefined,
+                items,
+            };
         }
         case 'trapResolved': {
             const byPeerId = id(raw['byPeerId']);
@@ -967,6 +1012,8 @@ function floorItem(value: unknown): FloorItemInstance | null {
     if (missionId === undefined && (ownerPeerIds !== undefined || recipientPeerId !== undefined)) {
         return null;
     }
+    const shopPrice = optional(value['shopPrice'], amount);
+    if (bad(shopPrice)) return null;
     return {
         id: instanceId,
         itemKey: key,
@@ -975,6 +1022,7 @@ function floorItem(value: unknown): FloorItemInstance | null {
         missionId: missionId ?? undefined,
         ownerPeerIds: ownerPeerIds ? [...new Set(ownerPeerIds)].sort() : undefined,
         recipientPeerId: recipientPeerId ?? undefined,
+        shopPrice: shopPrice ?? undefined,
     };
 }
 
@@ -1041,6 +1089,21 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
     );
+    const shopDebts = optional(raw['shopDebts'], value => map(value, MAX_TILE_KEYS, (entry, key) => {
+        if (!isRecord(entry)) return null;
+        const instanceId = id(entry['instanceId']);
+        const peerId = id(entry['peerId']);
+        const at = tile(entry['at']);
+        const parsedItemKey = itemKey(entry['itemKey']);
+        const count = int(entry['count'], 1, BALANCE.itemStackCap);
+        const price = amount(entry['price']);
+        if (!instanceId || instanceId !== key || !peerId || !at || !parsedItemKey || count === null || price === null) return null;
+        return { instanceId, peerId, at, itemKey: parsedItemKey, count, price };
+    }));
+    const shopHostile = optional(raw['shopHostile'], flag);
+    const shopTransactions = optional(raw['shopTransactions'], v =>
+        map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
+    );
     const missionIds = optional(raw['missionIds'], value =>
         list(value, MAX_SHARED_MISSIONS, entry => id(entry)),
     );
@@ -1106,7 +1169,17 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
-    if (bad(enemyParticipants) || bad(traps) || bad(trapReports) || bad(intentSeen)) return null;
+    if (
+        bad(enemyParticipants) ||
+        bad(traps) ||
+        bad(trapReports) ||
+        bad(shopHostile) ||
+        bad(shopDebts) ||
+        bad(shopTransactions) ||
+        bad(intentSeen)
+    ) {
+        return null;
+    }
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -1134,6 +1207,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
+    if (shopHostile !== undefined) state.shopHostile = shopHostile;
+    if (shopDebts !== undefined) state.shopDebts = shopDebts;
+    if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
     return state;
 }
 
