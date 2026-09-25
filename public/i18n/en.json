@@ -4583,6 +4583,7 @@
             "station": {
                 "crate": "Crate",
                 "crateOf": "Crate: {{item}}",
+                "stoveOf": "Stove: {{vessel}}",
                 "counter": "Counter",
                 "board": "Chopping board",
                 "stove": "Stove",
@@ -4591,7 +4592,27 @@
                 "sink": "Sink",
                 "bin": "Bin",
                 "pass": "Pass",
-                "table": "Table"
+                "table": "Table",
+                "hatch": "Serving hatch",
+                "bell": "Call bell",
+                "radio": "Radio",
+                "mop": "Mop",
+                "tag": {
+                    "crate": "Crate",
+                    "board": "Board",
+                    "pan": "Pan",
+                    "pot": "Pot",
+                    "stove": "Stove",
+                    "press": "Press",
+                    "sink": "Sink",
+                    "rack": "Plates",
+                    "bin": "Bin",
+                    "pass": "Pass",
+                    "hatch": "Hatch",
+                    "bell": "Bell",
+                    "plate": "Plate",
+                    "table": "Table"
+                }
             },
             "prompt": {
                 "hold": "hold",
@@ -4606,7 +4627,14 @@
                 "chopFirst": "chop it first",
                 "cooking": "cooking…",
                 "emptyPan": "pan: bring food",
-                "emptyPot": "pot: bring food"
+                "emptyPot": "pot: bring food",
+                "needsPan": "needs a pan",
+                "needsPot": "needs a pot",
+                "needsPress": "needs the press",
+                "noCook": "no cooking needed",
+                "noChop": "no chop needed",
+                "chopHere": "chop here",
+                "chopDone": "chopped"
             },
             "lobby": {
                 "title": "Chef's table",
@@ -4712,7 +4740,7 @@
             "hud": {
                 "label": "Café service",
                 "orders": "Open orders",
-                "ticketLabel": "Table {{table}}: {{dish}}, {{seconds}} seconds of patience left, {{mood}}.",
+                "ticketLabel": "Table {{table}}: {{dish}}, next: {{next}}, {{seconds}} seconds of patience left, {{mood}}.",
                 "table": "Table {{table}}",
                 "critic": "Critic",
                 "step": {

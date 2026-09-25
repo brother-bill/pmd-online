@@ -90,6 +90,7 @@ import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import type { KitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
+import { drawStationArt } from './stations/station-art';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
 import { createPlanningLayer } from './planning';
@@ -604,7 +605,8 @@ export class RestaurantScene extends DistrictScene {
      *
      * Then the furniture: each station, table and seat is a real object
      * sheet from the home catalogue (`cafe-furniture.ts`), feet on its cell,
-     * with the flat block as its stand-in until the sheet is in.
+     * with the flat block as its stand-in until the sheet is in; and on each
+     * kitchen station's counter block, its appliance (`station-art.ts`, R23).
      */
     private drawRoom(): void {
         for (const object of this.roomObjects) object.destroy();
@@ -640,7 +642,9 @@ export class RestaurantScene extends DistrictScene {
         this.drawnCloth = cloth.id;
         const blocks = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer);
         const cloths = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer + 0.5);
-        this.roomObjects.push(blocks, cloths);
+        // Each kitchen station's appliance, on its counter block (R23) — over every sheet, under the cloths.
+        const appliances = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer + 0.25);
+        this.roomObjects.push(blocks, cloths, appliances);
         kinds.forEach((kind, c) => {
             const x = (c % w) * px;
             const y = Math.floor(c / w) * px;
@@ -664,6 +668,7 @@ export class RestaurantScene extends DistrictScene {
             } else {
                 this.drawFlatPiece(blocks, kind, x, y);
             }
+            drawStationArt(appliances, kind, x, y);
             // Over the table's top, which on the stump stands a quarter cell up.
             if (kind === 'table' && cloth.pattern) drawTablecloth(cloths, x, sprite ? y - 4 : y, cloth);
         });

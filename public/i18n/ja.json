@@ -3698,6 +3698,7 @@
             "station": {
                 "crate": "木箱",
                 "crateOf": "木箱：{{item}}",
+                "stoveOf": "コンロ：{{vessel}}",
                 "counter": "調理台",
                 "board": "まな板",
                 "stove": "コンロ",
@@ -3706,7 +3707,27 @@
                 "sink": "流し台",
                 "bin": "ゴミ箱",
                 "pass": "受け渡し口",
-                "table": "テーブル"
+                "table": "テーブル",
+                "hatch": "配膳窓口",
+                "bell": "呼び鈴",
+                "radio": "ラジオ",
+                "mop": "モップ",
+                "tag": {
+                    "crate": "木箱",
+                    "board": "まな板",
+                    "pan": "フライパン",
+                    "pot": "なべ",
+                    "stove": "コンロ",
+                    "press": "ジューサー",
+                    "sink": "流し台",
+                    "rack": "皿立て",
+                    "bin": "ゴミ箱",
+                    "pass": "受け渡し",
+                    "hatch": "窓口",
+                    "bell": "ベル",
+                    "plate": "お皿",
+                    "table": "テーブル"
+                }
             },
             "prompt": {
                 "hold": "長押し",
@@ -3721,7 +3742,14 @@
                 "chopFirst": "さきに切ろう",
                 "cooking": "ちょうりちゅう…",
                 "emptyPan": "フライパン：材料を入れよう",
-                "emptyPot": "なべ：材料を入れよう"
+                "emptyPot": "なべ：材料を入れよう",
+                "needsPan": "フライパンへ",
+                "needsPot": "なべへ",
+                "needsPress": "ジューサーへ",
+                "noCook": "火はいらないよ",
+                "noChop": "切らなくていい",
+                "chopHere": "ここで切る",
+                "chopDone": "切れた"
             },
             "lobby": {
                 "title": "シェフのテーブル",
@@ -3827,7 +3855,7 @@
             "hud": {
                 "label": "カフェの営業",
                 "orders": "注文一覧",
-                "ticketLabel": "{{table}}番テーブル：{{dish}}、残りの我慢 {{seconds}}秒、{{mood}}。",
+                "ticketLabel": "{{table}}番テーブル：{{dish}}、つぎは{{next}}、残りの我慢 {{seconds}}秒、{{mood}}。",
                 "table": "{{table}}番",
                 "critic": "評論家",
                 "step": {
