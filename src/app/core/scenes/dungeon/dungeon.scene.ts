@@ -1085,14 +1085,35 @@ export class DungeonScene extends BaseScene {
      * authoritative tile — grid + sprite + camera together (the warpTo
      * pattern; mutating the position alone silently desyncs the sprite).
      */
-    private rollbackPlayerTo(at: GridPosition, message?: LogLine): void {
-        if (!this.playerAdapter || !this.entityGrid) return;
+    private rollbackPlayerTo(at: GridPosition, message?: LogLine): boolean {
+        if (!this.playerAdapter || !this.entityGrid) return false;
         const from = { ...this.playerAdapter.position };
-        if (from.x === at.x && from.y === at.y) return;
+        if (from.x === at.x && from.y === at.y) return true;
+        // Commit occupancy first. Warping first mutates the adapter's position,
+        // so a refused grid move leaves the sprite at `at` while the spatial
+        // index still owns `from` — exactly the split rollback is meant to fix.
+        // A stale teammate mirror yields the authoritative tile; a real body
+        // does not, and the caller retries without ever stacking entities.
+        if (!this.entityGrid.claimStep(this.playerAdapter, from, { ...at })) return false;
         this.playerAdapter.warpTo({ ...at });
-        this.entityGrid.moveEntity(this.playerAdapter, from, { ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
+        return true;
+    }
+
+    /**
+     * A host-ordered enemy step owns its destination over our unacknowledged
+     * local walk. The floor reducer has already applied the enemy event when
+     * this runs, so a different shared self tile proves the body on `to` is
+     * optimistic. Roll it back now instead of making enemy reconciliation
+     * wait for the later moveRejected event (or the multi-second drift path).
+     */
+    private yieldOptimisticPlayerTile(to: GridPosition): void {
+        if (!this.playerAdapter || !this.entityGrid) return;
+        if (this.entityGrid.getAt(to) !== this.playerAdapter) return;
+        const shared = this.floorSync.selfSharedPos();
+        if (!shared || (shared.x === to.x && shared.y === to.y)) return;
+        this.rollbackPlayerTo(shared, logLine('dungeon.log.party.lost-tile-race'));
     }
 
     /**
@@ -1663,7 +1684,15 @@ export class DungeonScene extends BaseScene {
         }
         for (const peer of onFloor) {
             if (outOfPlay(peer)) continue;
-            const to = { x: peer.x, y: peer.y };
+            // Presence owns appearance, HP and transient animation, but the
+            // ordered floor stream owns collision. A presence sample can be
+            // ahead of its move intent (or behind its echo); letting that
+            // sample move the marker lets host AI step onto a peer whose
+            // committed tile the reducer already knows.
+            const to = this.floorSync.peerSharedPos(peer.peerId) ?? {
+                x: peer.x,
+                y: peer.y,
+            };
             let mirror = this.peerMirrors.get(peer.peerId);
             // A mirror that is no longer indexed on its own tile yielded it
             // to a stronger claim (EntityGrid.claim/claimStep) and has to be
@@ -1693,10 +1722,7 @@ export class DungeonScene extends BaseScene {
                 this.entityGrid.add(mirror);
                 this.peerMirrors.set(peer.peerId, mirror);
             } else if (mirror.position.x !== to.x || mirror.position.y !== to.y) {
-                const occupant = this.entityGrid.getAt(to);
-                if (!occupant || occupant === mirror) {
-                    this.entityGrid.moveEntity(mirror, { ...mirror.position }, to);
-                }
+                this.reconcileCommittedPeerPosition(peer.peerId, to);
             }
             applyPeerPresenceToMirror(mirror, peer);
             // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
@@ -1710,6 +1736,16 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
             );
         }
+    }
+
+    /** Move a collision mirror from the ordered floor position stream. */
+    private reconcileCommittedPeerPosition(peerId: string, to: GridPosition): void {
+        const mirror = this.peerMirrors.get(peerId);
+        if (!mirror || !this.entityGrid?.isIndexed(mirror)) return;
+        if (mirror.position.x === to.x && mirror.position.y === to.y) return;
+        // Another stale peer mirror yields; a player/enemy body keeps the
+        // tile and the next ordered/presence reconciliation retries.
+        this.entityGrid.claimStep(mirror, { ...mirror.position }, { ...to });
     }
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
@@ -2921,8 +2957,13 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onWindEjected = () => this.turnEngine?.applyWindEject();
             // Per-step tile triggers for teammates (doc 10 §2): ordered and
             // gap-free, so a Monster House can't be walked over unnoticed
-            this.floorSync.onPeerStepped = (_peerId, to) =>
+            this.floorSync.onPeerStepped = (peerId, to) => {
+                // Move the collision marker from the ordered event immediately.
+                // Waiting for presence here leaves the host's next enemy phase
+                // pathing against a stale peer tile.
+                this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
+            };
             // A teammate's item hit the floor — materialize it here too.
             //
             // The host ORDERED this drop, so it is the truth about that tile
@@ -6224,6 +6265,7 @@ export class DungeonScene extends BaseScene {
         if (!engine || this.floorSync.isHosting()) return;
         const dir = (act.direction || 'down') as Direction8;
         if (act.action === 'move' && act.to) {
+            this.yieldOptimisticPlayerTile(act.to);
             engine.applyReplicatedEnemyMove(act.enemyId, { ...act.to }, dir);
             return;
         }

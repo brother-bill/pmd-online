@@ -828,6 +828,12 @@ export class FloorSyncService {
         return pos ? { ...pos } : null;
     }
 
+    /** A teammate's host-ordered tile — collision mirrors read this, not presence. */
+    peerSharedPos(peerId: string): GridPos | null {
+        const pos = this.state?.peers[peerId]?.pos;
+        return pos ? { ...pos } : null;
+    }
+
     /**
      * Begin syncing a floor (call on every floor build in a party run).
      *
