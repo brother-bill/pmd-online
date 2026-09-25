@@ -10,6 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../enums/scenes';
+import { LastRunLogDialogComponent } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -27,6 +28,7 @@ function harness(options: {
     pad?: Subject<{ type: string; action: string }>;
     hubMenu?: Partial<HubMenuService>;
     hasOpenDialogs?: () => boolean;
+    openDialog?: (component: unknown) => void;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -44,6 +46,7 @@ function harness(options: {
         } },
         { provide: DialogService, useValue: {
             hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
+            open: options.openDialog ?? vi.fn(),
         } },
         { provide: LibGamepadService, useValue: {
             registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
@@ -282,6 +285,54 @@ describe('hub menu — START on a pad', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(root.querySelector('.ground-menu')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The previous run's combat log, read back in town. The row is ordinary
+ * menu furniture, so it answers the same three ways every row does.
+ */
+describe('hub menu — Last Expedition', () => {
+    it('opens the previous run\'s log by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const row = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.dungeon.lastLog.open');
+        try {
+            fixture.detectChanges();
+            // Keyboard: six rows down from Bag, then Enter.
+            key('Tab');
+            expect(row()?.disabled).toBe(false);
+            for (let i = 0; i < 6; i++) key('ArrowDown');
+            expect(row()?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pad: START, d-pad up twice from Bag (the main page wraps), A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
+            fixture.detectChanges();
+            expect(row()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            // Pointer / touch: the row is a button.
+            key('Tab');
+            row()!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
