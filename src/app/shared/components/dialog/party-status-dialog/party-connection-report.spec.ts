@@ -1,0 +1,128 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { PartyConnectionDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
+import { formatConnectionReport } from './party-connection-report';
+
+const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync)!;
+const EN = JSON.parse(readFileSync(join(PACK_DIR, 'en.json'), 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): unknown {
+    let node: unknown = EN;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    return node;
+}
+
+function t(key: string, params: Record<string, unknown> = {}): string {
+    const template = lookup(key);
+    if (typeof template !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(params[name] ?? ''));
+}
+
+function diagnostics(patch: Partial<PartyConnectionDiagnostics> = {}): PartyConnectionDiagnostics {
+    return {
+        measuredAt: '2026-09-25T12:34:56.000Z',
+        joinedBy: 'join',
+        firstPeerAfterJoinMs: 430,
+        relays: [
+            {
+                url: 'wss://relay.example.test/socket?turn=TURN_SECRET',
+                state: 'open',
+            },
+        ],
+        peers: [
+            {
+                peerId: 'TRANSPORT_PEER_ID_SECRET',
+                route: 'direct-nat',
+                localCandidate: 'host',
+                remoteCandidate: 'srflx',
+                protocol: 'udp',
+                relayProtocol: null,
+                iceRttMs: 27,
+                consentChecks: { sent: 14, answered: 13 },
+                pingRttMs: 64,
+                pingSpread: { samples: 4, medianMs: 60, jitterMs: 5 },
+                connectedAfterJoinMs: 430,
+            },
+        ],
+        ...patch,
+    };
+}
+
+describe('party connection report formatting', () => {
+    it('includes join, relay, route, RTT and clearly labelled proxy measurements for present peers', () => {
+        const report = formatConnectionReport(
+            diagnostics(),
+            [{ peerId: 'TRANSPORT_PEER_ID_SECRET', name: 'Ash', species: 'Eevee' }],
+            t,
+        );
+
+        expect(report).toContain('Joined an existing party.');
+        expect(report).toContain('First peer connected after joining: 430 ms');
+        expect(report).toContain('Signaling relay 1: open');
+        expect(report).toContain('Current teammate: Ash (Eevee)');
+        expect(report).toContain('ICE route: direct through NAT (host → server-reflexive)');
+        expect(report).toContain('ICE round trip: 27 ms');
+        expect(report).toContain('Game ping round trip: 64 ms');
+        expect(report).toContain('Jitter proxy (game-ping variation): 5 ms across 4 samples');
+        expect(report).toContain('Loss proxy (ICE consent checks): 13 of 14 replies received; this is not packet loss.');
+    });
+
+    it('omits relay URLs, transport IDs, absent or departed peers, and flattens control characters in names', () => {
+        const report = formatConnectionReport(
+            diagnostics({
+                peers: [
+                    ...diagnostics().peers,
+                    { ...diagnostics().peers[0], peerId: 'DEPARTED_PEER_ID_SECRET' },
+                ],
+            }),
+            [{ peerId: 'TRANSPORT_PEER_ID_SECRET', name: 'Ash\nInjected row', species: 'Eevee' }],
+            t,
+        );
+
+        expect(report).toContain('Current teammate: Ash Injected row (Eevee)');
+        expect(report).not.toContain('\nInjected row');
+        expect(report).not.toContain('DEPARTED_PEER_ID_SECRET');
+        expect(report).not.toContain('TRANSPORT_PEER_ID_SECRET');
+        expect(report).not.toContain('relay.example.test');
+        expect(report).not.toContain('TURN_SECRET');
+    });
+
+    it('explains missing timing, RTT, route, relay and proxy measurements', () => {
+        const report = formatConnectionReport(
+            diagnostics({
+                joinedBy: null,
+                firstPeerAfterJoinMs: null,
+                relays: [],
+                peers: [
+                    {
+                        peerId: 'current-peer',
+                        route: 'unknown',
+                        localCandidate: null,
+                        remoteCandidate: null,
+                        protocol: null,
+                        relayProtocol: null,
+                        iceRttMs: null,
+                        consentChecks: null,
+                        pingRttMs: null,
+                        pingSpread: { samples: 0, medianMs: null, jitterMs: null },
+                        connectedAfterJoinMs: null,
+                    },
+                ],
+            }),
+            [{ peerId: 'current-peer', name: 'Mina', species: 'Pikachu' }],
+            t,
+        );
+
+        expect(report).toContain('How this party was joined is unavailable.');
+        expect(report).toContain('First-peer timing unavailable');
+        expect(report).toContain('No signaling relay state is available.');
+        expect(report).toContain('ICE route unavailable');
+        expect(report).toContain('ICE RTT unavailable');
+        expect(report).toContain('Game ping RTT unavailable');
+        expect(report).toContain('Jitter proxy unavailable');
+        expect(report).toContain('Loss proxy unavailable');
+        expect(report).toContain('Data-channel stats do not expose direct jitter or packet loss.');
+    });
+});

@@ -8,6 +8,7 @@ import {
     PartySessionService,
     type PeerPresence,
 } from '../../../../core/services/party/party-session.service';
+import type { PartyConnectionDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
 import type { DepartedPeer, PeerConnectionView } from '../../../lib/multiplayer/party-status';
 import {
     CONNECTION_CHIP_KEY,
@@ -74,9 +75,32 @@ class FakeSession {
         peer('me', { name: 'Team Me', species: 'Pikachu', location: 'hub', hp: 35, maxHp: 35 }),
     );
     readonly links = new Map<string, PeerConnectionView>();
+    readonly connectionDiagnostics = vi.fn(async (): Promise<PartyConnectionDiagnostics> => ({
+        measuredAt: '2026-09-25T12:34:56.000Z',
+        joinedBy: 'join',
+        firstPeerAfterJoinMs: 430,
+        relays: [{ url: 'wss://relay.example.test/?token=SECRET', state: 'open' }],
+        peers: [],
+    }));
     connectionFor(peerId: string): PeerConnectionView {
         return this.links.get(peerId) ?? { state: 'disconnected', rttMs: null };
     }
+}
+
+function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    return () => {
+        if (previous) Object.defineProperty(navigator, 'clipboard', previous);
+        else Reflect.deleteProperty(navigator, 'clipboard');
+    };
+}
+
+async function flushCopyTasks(): Promise<void> {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
 }
 
 function render(session: FakeSession) {
@@ -110,6 +134,8 @@ describe('party status dialog', () => {
         const { root } = render(session);
         expect(root.textContent).toContain('You are not in a co-op party');
         expect(root.querySelector('.members')).toBeNull();
+        expect(root.querySelector('.copy-report')).toBeNull();
+        expect(session.connectionDiagnostics).not.toHaveBeenCalled();
     });
 
     it('shows every member with identity, HP, conditions and the link in words', () => {
@@ -184,15 +210,101 @@ describe('party status dialog', () => {
         expect(card('Old')!.querySelector('.hp-bar')).toBeNull();
     });
 
+    it('collects diagnostics and copies only after the player activates the report button', async () => {
+        const session = new FakeSession();
+        const writeText = vi.fn(async (_text: string) => undefined);
+        const restoreClipboard = stubClipboard(writeText);
+        try {
+            const { fixture, root } = render(session);
+            expect(session.connectionDiagnostics).not.toHaveBeenCalled();
+            expect(writeText).not.toHaveBeenCalled();
+            expect(root.querySelector('textarea')).toBeNull();
+
+            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
+            await flushCopyTasks();
+            fixture.detectChanges();
+
+            expect(session.connectionDiagnostics).toHaveBeenCalledTimes(1);
+            expect(writeText).toHaveBeenCalledTimes(1);
+            const copied = writeText.mock.calls[0][0];
+            expect(copied).toContain('Co-op connection report');
+            expect(copied).not.toContain('QK7PW3');
+            expect(copied).not.toContain('relay.example.test');
+            expect(copied).not.toContain('SECRET');
+            expect(root.querySelector('[role="status"].report-status')?.textContent).toContain(
+                'Connection report copied.',
+            );
+            expect(root.querySelector('textarea')).toBeNull();
+        } finally {
+            restoreClipboard();
+        }
+    });
+
+    it('exposes labelled selectable report text and an alert when clipboard writing fails', async () => {
+        const session = new FakeSession();
+        session.peers.set([peer('live-peer', { name: 'Ash', species: 'Eevee' })]);
+        session.connectionDiagnostics.mockResolvedValue({
+            measuredAt: '2026-09-25T12:34:56.000Z',
+            joinedBy: 'join',
+            firstPeerAfterJoinMs: 430,
+            relays: [],
+            peers: [
+                {
+                    peerId: 'live-peer',
+                    route: 'direct-lan',
+                    localCandidate: 'host',
+                    remoteCandidate: 'host',
+                    protocol: 'udp',
+                    relayProtocol: null,
+                    iceRttMs: 18,
+                    consentChecks: { sent: 3, answered: 3 },
+                    pingRttMs: 35,
+                    pingSpread: { samples: 3, medianMs: 34, jitterMs: 2 },
+                    connectedAfterJoinMs: 430,
+                },
+            ],
+        });
+        const writeText = vi.fn(async (_text: string) => {
+            throw new Error('permission denied');
+        });
+        const restoreClipboard = stubClipboard(writeText);
+        try {
+            const { fixture, root } = render(session);
+            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
+            await flushCopyTasks();
+            fixture.detectChanges();
+
+            const field = root.querySelector<HTMLTextAreaElement>('#party-connection-report')!;
+            expect(field.readOnly).toBe(true);
+            expect(root.querySelector('label[for="party-connection-report"]')?.textContent).toContain(
+                'Connection report text',
+            );
+            expect(root.querySelector('[role="alert"].report-status')?.textContent).toContain(
+                'Clipboard access failed',
+            );
+            expect(field.value).toContain('Current teammate: Ash (Eevee)');
+            expect(field.value).toContain('Loss proxy (ICE consent checks)');
+            expect(root.querySelector('.select-report')).not.toBeNull();
+        } finally {
+            restoreClipboard();
+        }
+    });
+
     it('has every key it (and the HUD chip) uses in en, es and ja', () => {
-        const source = readFileSync(
-            join(PACK_DIR, '../../src/app/shared/components/dialog/party-status-dialog/party-status-dialog.component.ts'),
-            'utf-8',
-        );
+        const sourcePaths = [
+            '../../src/app/shared/components/dialog/party-status-dialog/party-status-dialog.component.ts',
+            '../../src/app/shared/components/dialog/party-status-dialog/party-connection-report.ts',
+        ];
+        const sources = sourcePaths.map(path => readFileSync(join(PACK_DIR, path), 'utf-8'));
         const keys = new Set([
-            ...[...source.matchAll(/'(story\.[a-z0-9.-]+)'/g)].map(m => m[1]),
+            ...sources.flatMap(source => [...source.matchAll(/'(story\.[a-z0-9.-]+)'/g)].map(m => m[1])),
             ...Object.values(CONNECTION_TEXT).map(entry => entry.key),
             ...Object.values(CONNECTION_CHIP_KEY),
+            ...['connecting', 'open', 'closing', 'closed'].map(state => `story.party.status.report.relay-state.${state}`),
+            ...['direct-lan', 'direct-nat', 'relayed', 'unknown'].map(route => `story.party.status.report.route.${route}`),
+            ...['host', 'srflx', 'prflx', 'relay'].map(candidate => `story.party.status.report.candidate.${candidate}`),
+            ...['udp', 'tcp'].map(protocol => `story.party.status.report.protocol.${protocol}`),
+            ...['udp', 'tcp', 'tls'].map(protocol => `story.party.status.report.relay-protocol.${protocol}`),
         ]);
         expect(keys.size).toBeGreaterThan(20);
         for (const [lang, tree] of Object.entries(PACKS)) {
