@@ -74,6 +74,12 @@ const SETTLE_FRAMES = 30;
 const ARRIVAL_FRAMES = 60;
 /** Consecutive idle-loader checks that count as "everything has landed" (`settleLoads`). */
 const QUIET_FRAMES = 20;
+/**
+ * The page-clock instant (`performance.now()`, ms) every group freezes at.
+ * Each freezes within seconds of its page load; two minutes is headroom for a
+ * slow box, and `freeze` throws if a group ever gets there late.
+ */
+const FREEZE_AT_MS = 120_000;
 /** Longest a single frame is held for a loader before the clock moves anyway. */
 const LOAD_HOLD_MS = 15_000;
 /** `Math.random` seed and the instant the page's wall clock starts at. */
@@ -120,7 +126,13 @@ const log = (...args) => console.log(`[parity ${new Date().toISOString().slice(1
 
 // ─── the clock ───────────────────────────────────────────────────────────
 
-const freeze = page => page.evaluate(() => window.__tcClock.freeze());
+/**
+ * Freeze at a FIXED instant of the page's clock, not wherever real time had
+ * got to: Phaser hands every scene update the raw frame timestamp, and a
+ * picture drawn off it (the Stadium's spotlights sweep on `sin(time)`) is
+ * only the same picture twice if that absolute number is.
+ */
+const freeze = page => page.evaluate(at => window.__tcClock.freeze(at), FREEZE_AT_MS);
 
 /**
  * Advance the frozen clock one frame — but never while a Phaser loader has a
