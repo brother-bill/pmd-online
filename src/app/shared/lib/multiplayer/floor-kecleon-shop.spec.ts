@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FloorHost } from './floor-host';
+import { parseFloorSnapshot } from './parse';
 import {
     applyEvent,
     floorItemAt,
@@ -124,7 +125,7 @@ describe('co-op Kecleon shop authority', () => {
         expect(theft.state.shopHostile).toBe(true);
     });
 
-    it('keeps debt attached to the claimant after use or a normal floor drop', () => {
+    it.each([WARE, { x: 4, y: 6 }])('keeps debt after a floor drop at %j', dropAt => {
         const host = new FloorHost(3);
         let state = shopState();
         state = send(host, state, GUEST, {
@@ -135,10 +136,32 @@ describe('co-op Kecleon shop authority', () => {
         // creates a new instance, but neither operation owns the original
         // shop claim, so neither can erase its debt.
         state = send(host, state, GUEST, {
-            kind: 'dropItem', at: { x: 4, y: 6 }, itemKey: 'oran_berry',
+            kind: 'dropItem', at: dropAt, itemKey: 'oran_berry',
         }).state;
-        expect(floorItemAt(state, { x: 4, y: 6 })?.by).toBeUndefined();
+        expect(floorItemAt(state, dropAt)?.by).toBeUndefined();
         expect(shopDebtFor(state, GUEST)).toMatchObject([{ at: WARE, price: 120 }]);
+    });
+
+    it('retains overwritten-tile debt through a snapshot and pays without deleting the new item', () => {
+        const host = new FloorHost(3);
+        let state = shopState();
+        state = send(host, state, GUEST, {
+            kind: 'claimItem', at: WARE, itemKey: 'oran_berry',
+        }).state;
+        state = send(host, state, GUEST, {
+            kind: 'dropItem', at: WARE, itemKey: 'apple_red',
+        }).state;
+        const newItem = floorItemAt(state, WARE);
+        const restored = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(restored).not.toBeNull();
+        expect(shopDebtFor(restored!, GUEST)).toMatchObject([{ at: WARE, price: 120 }]);
+        expect(floorStateHash(restored!)).toBe(floorStateHash(state));
+        const paid = send(host, restored!, GUEST, {
+            kind: 'kecleonCheckout', action: 'paid', transactionId: 1,
+        }).state;
+        expect(shopDebtFor(paid, GUEST)).toEqual([]);
+        expect(floorItemAt(paid, WARE)).toEqual(newItem);
+        expect(parseFloorSnapshot({ ...state, shopDebts: { bad: { price: -1 } } })).toBeNull();
     });
 
     it('ignores delayed/duplicate settlement and theft intents', () => {
