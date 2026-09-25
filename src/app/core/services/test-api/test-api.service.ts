@@ -604,6 +604,7 @@ export class TestApiService {
                         tactic: this.store.allyTacticFor(e.id),
                     })),
                 enemyCount: this.store.enemyCount(),
+                bossCount: this.turnEngine?.getAllEnemies().filter(e => e.isBoss).length ?? 0,
                 enemies: this.store
                     .entities()
                     .filter(e => !e.isPlayer && !e.isAlly)
