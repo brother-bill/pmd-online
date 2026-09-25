@@ -230,6 +230,8 @@ export interface EventMap {
         count?: number;
         /** Applied FROM a peer's itemDropped event — don't echo it back. */
         replicated?: boolean;
+        /** Kecleon checkout restored this ware through the shop protocol. */
+        shopReturn?: boolean;
     };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */
