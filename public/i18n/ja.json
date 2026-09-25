@@ -2399,6 +2399,10 @@
                     "settingsHint": {
                         "text": "ヒント:「{{tab}}」タブの「{{patient}}」と「{{simple}}」なら、タイミングの勝負なしで同じ確率でつれます。",
                         "dismiss": "閉じる"
+                    },
+                    "fullscreen": {
+                        "enter": "全画面",
+                        "exit": "全画面を終了"
                     }
                 }
             }

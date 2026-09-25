@@ -2399,6 +2399,10 @@
                     "settingsHint": {
                         "text": "Consejo: «{{patient}}» y «{{simple}}», en la pestaña {{tab}}, dan las mismas probabilidades sin la lucha de precisión.",
                         "dismiss": "Descartar"
+                    },
+                    "fullscreen": {
+                        "enter": "Pantalla completa",
+                        "exit": "Salir de pantalla completa"
                     }
                 }
             }
