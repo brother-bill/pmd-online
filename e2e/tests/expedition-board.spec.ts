@@ -15,8 +15,12 @@ async function waitForDungeonLive(page: Page): Promise<void> {
     await page.waitForFunction(
         () => {
             const api = (window as any).__pmdTestApi;
-            return api.dungeonState().dungeonActive && api.dungeonState().player !== null;
+            // The store exposes a player before the engine finishes building.
+            // Advancing then can be lost during floor initialization.
+            return api.currentScene() === 'DungeonScene' &&
+                api.dungeonState().dungeonActive && api.playerPromptReady();
         },
+        undefined,
         { timeout: 60_000 },
     );
 }
@@ -26,6 +30,7 @@ async function restToHub(page: Page): Promise<void> {
     await page.getByRole('button', { name: /rest \(save & leave\)/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+        undefined,
         { timeout: 30_000 },
     );
 }
@@ -64,6 +69,7 @@ test.describe('expedition board (multi-run parking)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
         await page.waitForFunction(
             () => (window as any).__pmdTestApi.dungeonState().floorNumber === 2,
+            undefined,
             { timeout: 60_000 },
         );
         await restToHub(page);

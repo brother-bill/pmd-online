@@ -42,10 +42,10 @@ const CELL = { w: 16, h: 16 } as const;
 const COUNTER = { furniture: 'block_blank', ...CELL } as const;
 
 export const CAFE_FURNITURE: Readonly<Partial<Record<CellKind, CafeFurnitureArt>>> = {
-    // Half of the 48 px sheet — an exact 2:1, so the stump keeps its pixels.
-    table: { furniture: 'stump_table_indoors', w: 24, h: 24 },
-    seat: { furniture: 'stump_chair_indoors', ...CELL },
-    crate: { furniture: 'berry_basket_red', ...CELL },
+    // Reviewed doc-42 sheets; retain the café's existing cell geometry.
+    table: { furniture: 'table', w: 24, h: 24 },
+    seat: { furniture: 'chair_wood', w: 16, h: 24 },
+    crate: { furniture: 'crate', ...CELL },
     counter: COUNTER,
     // A counter until the upgrade is installed (the grid resolves it in a service).
     stoveSlot: COUNTER,
