@@ -1167,7 +1167,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc45f7a,
         itemTexture: 'Scarf_Pink.None',
     }),
-    placeholder('table', {
+    prop('table', 'Table_Wood.None', {
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -1179,7 +1179,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa9793f,
         itemTexture: 'Rock_Brown.None',
     }),
-    placeholder('chair_wood', {
+    prop('chair_wood', 'Chair_Wood.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 4,
@@ -1276,7 +1277,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3d7f3d,
         itemTexture: 'Seed_DarkBlue.None',
     }),
-    placeholder('crate', {
+    prop('crate', 'Crate_Wood.None', {
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1290,7 +1291,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xa07a4a,
         itemTexture: 'Rock_Brown.None',
     }),
-    placeholder('barrel', {
+    prop('barrel', 'Barrel_Wood.None', {
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1384,7 +1385,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x5a5a62,
         itemTexture: 'Stone_Black.None',
     }),
-    placeholder('bench', {
+    prop('bench', 'Bench_Wood.None', {
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1432,7 +1433,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x5fb0c0,
         itemTexture: 'Bottle_Gray.None',
     }),
-    placeholder('teaset', {
+    prop('teaset', 'Tea_Set.None', {
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
@@ -1566,7 +1567,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8a7a68,
         itemTexture: 'Rock_Brown.None',
     }),
-    placeholder('bell', {
+    prop('bell', 'Bell_Wood.None', {
+        art: { w: 16, h: 32 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,

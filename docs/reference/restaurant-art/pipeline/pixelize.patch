@@ -1,0 +1,14 @@
+--- /tmp/pixelize-before-688.py	2026-09-25 07:48:38.888285446 -0400
++++ ~/pokemon-assets/scripts/sheet/pixelize.py	2026-09-25 07:48:38.897341813 -0400
+@@ -111,7 +111,10 @@
+ 
+ 
+ def fit(im: Image.Image, size) -> Image.Image:
+-    bbox = im.getbbox()
++    # Quantization below discards alpha below 128. Use the same visible
++    # bounds here: invisible generator halos must not shrink a sprite or
++    # give animation frames different scales.
++    bbox = im.getchannel("A").point(lambda value: 255 if value >= 128 else 0).getbbox()
+     if bbox:
+         im = im.crop(bbox)
+     tw, th = size
