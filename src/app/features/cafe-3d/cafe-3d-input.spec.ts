@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { directionFor } from './cafe-3d-view.component';
+import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
+import { chefCell, gridOf, initKitchen, stepKitchen } from '../../shared/lib/kitchen/kitchen-machine';
+import { directionFor, facedKitchenCell } from './cafe-3d-view.component';
 
 describe('Café 3D input adapter (doc 48)', () => {
     it('maps the shared orbit controller pull onto the kitchen wire directions', () => {
@@ -14,5 +16,39 @@ describe('Café 3D input adapter (doc 48)', () => {
     it('keeps stick drift stopped and allows diagonals with one weak axis', () => {
         expect(directionFor(0.2, -0.2)).toBe(0);
         expect(directionFor(0.9, -0.5)).toBe(2);
+    });
+
+    it('walks with the kitchen machine and targets the crate in front for interact', () => {
+        const blueprint = getBlueprint(DEFAULT_BLUEPRINT_ID)!;
+        let state = initKitchen({
+            seed: 48,
+            blueprintId: blueprint.id,
+            menu: blueprint.defaultMenu,
+            chefs: [{ peer: 'local-cafe3d', species: '0252' }],
+            countdownSeconds: 0,
+        });
+        state = stepKitchen(state, [{ c: 0, q: 1, i: { kind: 'mv', d: 7, x: state.chefs[0].x, y: state.chefs[0].y } }]);
+        while (chefCell(gridOf(state), state.chefs[0]) % gridOf(state).w === 4) state = stepKitchen(state, []);
+        state = stepKitchen(state, [{ c: 0, q: 2, i: { kind: 'mv', d: 0, x: state.chefs[0].x, y: state.chefs[0].y } }]);
+        state = stepKitchen(state, [{ c: 0, q: 3, i: { kind: 'mv', d: 1, x: state.chefs[0].x, y: state.chefs[0].y } }]);
+
+        let stopped = false;
+        for (let tick = 0; tick < 20; tick += 1) {
+            const before = state.chefs[0].y;
+            state = stepKitchen(state, []);
+            if (state.chefs[0].y === before) {
+                stopped = true;
+                break;
+            }
+        }
+
+        const grid = gridOf(state);
+        expect(stopped).toBe(true);
+        expect(chefCell(grid, state.chefs[0])).toBe(2 * grid.w + 3);
+        const crate = facedKitchenCell(state);
+        expect(crate).toBe(grid.w + 3);
+
+        state = stepKitchen(state, [{ c: 0, q: 4, i: { kind: 'ia', c: crate } }]);
+        expect(state.chefs[0].held).toBeGreaterThanOrEqual(0);
     });
 });
