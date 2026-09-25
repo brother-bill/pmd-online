@@ -55,6 +55,7 @@ export class SharedCutsceneService {
     private readonly session = inject(PartySessionService);
     private active: SharedCutsceneBarrier | null = null;
     private activeInstanceId = '';
+    private floorPrefix: string | null = null;
     private readonly _blocking = signal(false);
     /** True as soon as a host state arrives, even before our local script catches up. */
     readonly blocking = this._blocking.asReadonly();
@@ -63,25 +64,64 @@ export class SharedCutsceneService {
 
     constructor() {
         this.session.onCutsceneState = (state, from) => {
+            if (!this.floorPrefix || !state.instanceId.startsWith(this.floorPrefix)) return;
+            const retained = this.pendingStates.get(state.instanceId)?.state;
+            if (retained?.phase === 'complete' || retained?.phase === 'cancelled') return;
             if (this.active && state.instanceId === this.activeInstanceId) {
-                this._blocking.set(state.phase === 'active' || state.phase === 'finishing');
                 this.active.receiveState(state, from);
+                const accepted = this.active.snapshot();
+                this._blocking.set(accepted?.phase === 'active' || accepted?.phase === 'finishing');
             } else {
+                if (from !== state.hostId) return;
                 this.pendingStates.set(state.instanceId, { state, from });
+                // Only intro/outro replay is useful; never retain a run's history.
+                if (this.pendingStates.size > 2) {
+                    this.pendingStates.delete(this.pendingStates.keys().next().value!);
+                }
                 // An unrelated stale packet must not unlock the active scene.
                 if (!this.active) {
                     this._blocking.set(state.phase === 'active' || state.phase === 'finishing');
                 }
             }
         };
-        this.session.onCutsceneRequest = (request, from) =>
-            this.active?.receiveRequest(request, from);
+        this.session.onCutsceneRequest = (request, from) => {
+            if (this.active && request.instanceId === this.activeInstanceId) {
+                this.active.receiveRequest(request, from);
+                return;
+            }
+            const retained = this.pendingStates.get(request.instanceId)?.state;
+            if (retained && retained.hostId === this.session.selfId &&
+                retained.scriptId === request.scriptId && retained.floor === request.floor &&
+                (retained.phase === 'complete' || retained.phase === 'cancelled')) {
+                this.session.sendCutsceneState(retained, from);
+            }
+        };
         this.session.onCutsceneSignal = (signal, from) =>
             this.active?.receiveSignal(signal, from);
         this.session.onCutscenePeerLeave = peerId => this.active?.peerLeft(peerId);
+        this.session.onCutsceneSessionLeave = () => this.reset();
+    }
+
+    /** Floor/run identity limits early announcements to this scene lifetime. */
+    prepareFloor(instancePrefix: string): void {
+        if (this.floorPrefix === instancePrefix) return;
+        this.reset();
+        this.floorPrefix = instancePrefix;
+    }
+
+    /** Scene or party teardown releases every waiter and forgets replay state. */
+    reset(): void {
+        this.active?.leave();
+        this.active = null;
+        this.activeInstanceId = '';
+        this.floorPrefix = null;
+        this.pendingStates.clear();
+        this._blocking.set(false);
     }
 
     begin(open: SharedCutsceneOpen): SharedCutsceneRun {
+        // Solo cutscenes also use the same state machine.
+        this.prepareFloor(`${open.instanceId.split(':')[0]}:${open.floor}:`);
         if (this.active) this.active.leave();
         const barrier = new SharedCutsceneBarrier(this.session.selfId, {
             sendState: (state, to) => {
@@ -102,6 +142,10 @@ export class SharedCutsceneService {
         }
         return new SharedCutsceneRun(barrier, () => {
             if (this.active === barrier) {
+                const state = barrier.snapshot();
+                if (state && (state.phase === 'complete' || state.phase === 'cancelled')) {
+                    this.pendingStates.set(state.instanceId, { state, from: state.hostId });
+                }
                 this.active = null;
                 this.activeInstanceId = '';
                 this._blocking.set(false);

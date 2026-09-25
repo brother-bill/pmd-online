@@ -49,3 +49,27 @@ Angular, Phaser, clocks and WebRTC, so the schedules are deterministic.
 
 Real two-client rendering and transport timing remain the operator's
 Playwright/live-device proof; the fleet job intentionally does not run it.
+
+## Operator recovery review
+
+Two added regressions reproduced host withdrawal failing to announce its
+successor and a stale same-step state reopening a completed barrier. The host
+now announces a local withdrawal even when its party connection remains open;
+terminal phases cannot regress. A dismissal still in flight when the host is
+lost is replayed to the successor. Completion remains replayable after the
+scene-facing handle releases, so a later request receives a terminal answer.
+
+Early announcements are scoped to the run/floor, retained state is bounded,
+and floor/scene or party teardown releases waits and clears pending state.
+The outro's portrait preload is inside the cleanup scope. The spar arena test
+now supplies the new scene service dependency through its real provider.
+
+Final operator verification: 7,553 unit tests, 63 Chromium browser tests,
+ESLint, 25 custom rules and application/spec/editor typechecks passed. The
+real two-browser boss probe passed every spawn/position/control check: A was
+at 9,8 and B at 10,8, each mirror agreed, and neither player was displaced.
+One client recovered host event history successfully during the transition.
+
+The boss probe now waits for live boss entities and player prompt readiness.
+Its previous condition accepted the requested-arena flag together with regular
+enemies left in the old store, so it checked positions before the intro ran.

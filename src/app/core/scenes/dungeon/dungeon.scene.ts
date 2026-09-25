@@ -1795,6 +1795,7 @@ export class DungeonScene extends BaseScene {
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
     private startMultiplayerFloor(): void {
+        this.sharedCutscenes.prepareFloor(`${this.run.runSeed()}:${this.dungeonTurnStore.floorNumber()}:`);
         // One-shot, consumed on the FIRST floor this run builds: it describes
         // the arrival (we followed a party that was already underground), not
         // the run. Every floor after this one is entered with the party.
@@ -3554,6 +3555,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private cleanupTurnSystem(): void {
+        this.sharedCutscenes?.reset();
         this.closeSparResult();
         this.clearStairsVote();
         this.floorSync.stopFloor();
@@ -8729,16 +8731,17 @@ export class DungeonScene extends BaseScene {
         if (!ctx) return;
         const shared = this.beginSharedBossCutscene(ctx, 'outro');
         const syncedCtx = shared.ctx;
-        await this.preloadCutscenePortraits([
-            ctx.playerDexNo,
-            ctx.boss.dexNo,
-            ctx.script.cast.partner.dexNo,
-        ]);
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         this.refreshLeaderSwitchLock();
         try {
+            await this.preloadCutscenePortraits([
+                ctx.playerDexNo,
+                ctx.boss.dexNo,
+                ctx.script.cast.partner.dexNo,
+            ]);
+
             // Raids skip the authored guardian outros for the same reason
             // they skip the story beats: the scripted scene is about meeting
             // that legendary for the first time in the story, which a weekly

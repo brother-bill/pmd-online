@@ -479,6 +479,7 @@ export class PartySessionService {
     onCutsceneSignal?: (signal: SharedCutsceneSignal, fromPeerId: string) => void;
     /** Disconnect removes a participant from the active dismissal barrier. */
     onCutscenePeerLeave?: (peerId: string) => void;
+    onCutsceneSessionLeave?: () => void;
 
     // ─── Play Yard tables (doc 26 §2) ───
     /** Table host: validate an incoming table intent. */
@@ -948,6 +949,7 @@ export class PartySessionService {
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
+        this.onCutsceneSessionLeave?.();
         this.sendCutsceneStateAction = undefined;
         this.sendCutsceneRequestAction = undefined;
         this.sendCutsceneSignalAction = undefined;

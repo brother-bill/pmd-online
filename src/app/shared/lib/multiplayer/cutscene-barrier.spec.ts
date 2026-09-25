@@ -23,6 +23,7 @@ const OPEN = {
 function network(ids: string[]) {
     const peers = new Map<string, SharedCutsceneBarrier>();
     const log: string[] = [];
+    const dropSignalsTo = new Set<string>();
     for (const peerId of ids) {
         const transport: SharedCutsceneTransport = {
             sendState: (state, target) => {
@@ -41,12 +42,12 @@ function network(ids: string[]) {
             },
             sendSignal: (signal, hostId) => {
                 log.push(`signal:${peerId}:${signal.step}:${signal.final ? 'final' : signal.leave ? 'leave' : 'ready'}`);
-                peers.get(hostId)?.receiveSignal(structuredClone(signal), peerId);
+                if (!dropSignalsTo.has(hostId)) peers.get(hostId)?.receiveSignal(structuredClone(signal), peerId);
             },
         };
         peers.set(peerId, new SharedCutsceneBarrier(peerId, transport));
     }
-    return { peers, log };
+    return { peers, log, dropSignalsTo };
 }
 
 describe('shared cutscene dismissal barrier', () => {
@@ -123,6 +124,41 @@ describe('shared cutscene dismissal barrier', () => {
         await Promise.all([cDismissed, peers.get('b-next')!.dismiss(0)]);
         expect(peers.get('b-next')!.snapshot()?.step).toBe(1);
         expect(peers.get('c-guest')!.snapshot()?.step).toBe(1);
+    });
+
+    it('replays a dismissal that was still in flight when its host disconnected', async () => {
+        const { peers, dropSignalsTo } = network(['a-host', 'b-next', 'c-guest']);
+        const open = { ...OPEN, participants: ['a-host', 'b-next', 'c-guest'] };
+        for (const peer of peers.values()) peer.open(open);
+        dropSignalsTo.add('a-host');
+        const guestDismissed = peers.get('c-guest')!.dismiss(0);
+        for (const peer of peers.values()) peer.peerLeft('a-host');
+        expect(peers.get('b-next')!.snapshot()?.ready).toContain('c-guest');
+        await Promise.all([guestDismissed, peers.get('b-next')!.dismiss(0)]);
+        expect(peers.get('c-guest')!.snapshot()?.step).toBe(1);
+    });
+
+    it('announces a successor when the host withdraws without disconnecting', async () => {
+        const { peers } = network(['a-host', 'b-guest']);
+        peers.get('a-host')!.open(OPEN);
+        peers.get('b-guest')!.open(OPEN);
+        peers.get('a-host')!.leave();
+        expect(peers.get('b-guest')!.snapshot()?.hostId).toBe('b-guest');
+        await peers.get('b-guest')!.dismiss(0);
+        await peers.get('b-guest')!.finish(1);
+        expect(peers.get('b-guest')!.snapshot()?.phase).toBe('complete');
+    });
+
+    it('does not reopen a completed barrier on an older same-step state', async () => {
+        const { peers } = network(['a-host', 'b-guest']);
+        const host = peers.get('a-host')!;
+        const guest = peers.get('b-guest')!;
+        host.open(OPEN);
+        guest.open(OPEN);
+        const old = host.snapshot()!;
+        await Promise.all([host.finish(0), guest.finish(0)]);
+        guest.receiveState(old, 'a-host');
+        expect(guest.snapshot()?.phase).toBe('complete');
     });
 
     it('removes a locally cancelled peer so controls recover for everyone left', async () => {

@@ -160,6 +160,7 @@ export class SharedCutsceneBarrier {
     private openRequest: SharedCutsceneOpen | null = null;
     private state: SharedCutsceneState | null = null;
     private departed = false;
+    private pendingSignal: SharedCutsceneSignal | null = null;
     private revision = 0;
     private listeners = new Set<() => void>();
 
@@ -220,8 +221,14 @@ export class SharedCutsceneBarrier {
         // previous host is also allowed to announce its successor.
         if (fromPeerId !== next.hostId && fromPeerId !== previousHost) return;
         if (this.state && next.step < this.state.step) return;
+        const rank = { active: 0, finishing: 1, complete: 2, cancelled: 2 };
+        if (this.state && next.step === this.state.step &&
+            rank[next.phase] < rank[this.state.phase]) return;
         this.state = copyState(next);
-        this.changed();
+        if (next.hostId === this.selfId && fromPeerId === previousHost && fromPeerId !== this.selfId) {
+            this.settleOrPublish();
+        } else this.changed();
+        if (next.hostId !== previousHost) this.replayPendingSignal();
     }
 
     /** Host receives a participant's dismissal/final/leave signal. */
@@ -229,7 +236,7 @@ export class SharedCutsceneBarrier {
         const state = this.state;
         if (
             !state || state.hostId !== this.selfId || !this.matches(signal) ||
-            signal.step !== state.step || !state.participants.includes(fromPeerId)
+            !state.participants.includes(fromPeerId)
         ) {
             return;
         }
@@ -237,6 +244,7 @@ export class SharedCutsceneBarrier {
             this.removeParticipant(fromPeerId, true);
             return;
         }
+        if (signal.step !== state.step) return;
         if (state.phase === 'complete' || state.phase === 'cancelled') return;
         if (signal.final) {
             if (state.phase === 'active') {
@@ -334,7 +342,9 @@ export class SharedCutsceneBarrier {
     peerLeft(peerId: string): void {
         const state = this.state;
         if (!state?.participants.includes(peerId)) return;
+        const wasHost = state.hostId === peerId;
         this.removeParticipant(peerId, false);
+        if (wasHost) this.replayPendingSignal();
     }
 
     private removeParticipant(peerId: string, authoredByHost: boolean): void {
@@ -354,12 +364,29 @@ export class SharedCutsceneBarrier {
         // observe a disconnect, but exactly one publishes the repaired state.
         const nowHost = state.hostId === this.selfId;
         if (nowHost || (authoredByHost && !wasHost)) this.settleOrPublish();
-        else this.changed();
+        else {
+            // A host can leave the scene while staying connected to the party.
+            // Announce the successor before giving up authority.
+            if (authoredByHost && wasHost) this.publish();
+            this.changed();
+        }
     }
 
     private signal(signal: SharedCutsceneSignal): void {
+        this.pendingSignal = signal;
         const state = this.state;
         if (!state) return;
+        if (state.hostId === this.selfId) this.receiveSignal(signal, this.selfId);
+        else this.transport.sendSignal(signal, state.hostId);
+    }
+
+    /** A dismissal in flight to a lost host must reach its successor. */
+    private replayPendingSignal(): void {
+        const state = this.state;
+        const signal = this.pendingSignal;
+        if (!state || !signal || this.departed || signal.step !== state.step ||
+            state.phase === 'complete' || state.phase === 'cancelled' ||
+            (!signal.final && state.phase !== 'active')) return;
         if (state.hostId === this.selfId) this.receiveSignal(signal, this.selfId);
         else this.transport.sendSignal(signal, state.hostId);
     }
