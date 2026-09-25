@@ -54,8 +54,8 @@ import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
 export const RESTAURANT_FACADE = {
     /** The front's ground line, px below the anchor (Spinda's post, in the doorway). */
     baseDy: 2,
-    /** Half the front's width — a ~96×72 building (doc 45 §5.2). */
-    halfWidth: 48,
+    /** Half-width after doc 48 added a second door on the right. */
+    halfWidth: 56,
     /** Ground floor: from the ground line up to the eaves (room for the menu board over the door). */
     wallHeight: 48,
     /** The roof, overhanging the wall a little either side. */
@@ -68,10 +68,12 @@ export const RESTAURANT_FACADE = {
     /** The awning over the whole frontage. */
     awningHeight: 7,
     awningStripes: 8,
-    /** The door, centred, and the two windows either side of it. */
+    /** The original door, the 3D door to its right, and two windows. */
     doorWidth: 20,
     doorHeight: 26,
-    windowDx: 30,
+    cafe3dDoorDx: 24,
+    windowLeftDx: -38,
+    windowRightDx: 46,
     windowWidth: 16,
     windowHeight: 12,
     /** Window sill above the ground line. */
@@ -154,6 +156,7 @@ export interface FacadeLayout {
     flue: MapPoint;
     awning: Rect;
     door: Rect;
+    cafe3dDoor: Rect;
     windows: [Rect, Rect];
     sign: Rect;
     signText: MapPoint;
@@ -193,6 +196,7 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         w: def.doorWidth,
         h: def.doorHeight,
     };
+    const cafe3dDoor = { ...door, x: door.x + def.cafe3dDoorDx };
     const windowAt = (dx: number): Rect => ({
         x: anchor.x + dx - def.windowWidth / 2,
         y: baseY - def.windowDy - def.windowHeight,
@@ -234,7 +238,8 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         flue,
         awning,
         door,
-        windows: [windowAt(-def.windowDx), windowAt(def.windowDx)],
+        cafe3dDoor,
+        windows: [windowAt(def.windowLeftDx), windowAt(def.windowRightDx)],
         sign,
         signText: { x: anchor.x + def.spiralRadius, y: sign.y + sign.h / 2 },
         spiral: { x: sign.x + def.spiralRadius + 3, y: sign.y + sign.h / 2 },
@@ -492,7 +497,7 @@ export class RestaurantFacade {
 
     /** The building, drawn ONCE. Everything per-frame is on `smoke`. */
     private drawFront(): void {
-        const { wall, roof, chimney, awning, door, windows, sign, spiral, board, pool } = this.layout;
+        const { wall, roof, chimney, awning, door, cafe3dDoor, windows, sign, spiral, board, pool } = this.layout;
         const def = this.def;
         const g = this.front;
         const open = this.opts.open;
@@ -549,13 +554,10 @@ export class RestaurantFacade {
             );
             g.fillStyle(def.frameColour, 1).fillRect(pane.x + pane.w / 2 - 0.5, pane.y, 1, pane.h);
         }
-        g.fillStyle(def.frameColour, 1).fillRect(door.x - 2, door.y - 2, door.w + 4, door.h + 2);
-        g.fillStyle(open ? def.doorwayLitColour : def.doorColour, 1).fillRect(
-            door.x,
-            door.y,
-            door.w,
-            door.h,
-        );
+        for (const entry of [door, cafe3dDoor]) {
+            g.fillStyle(def.frameColour, 1).fillRect(entry.x - 2, entry.y - 2, entry.w + 4, entry.h + 2);
+            g.fillStyle(open ? def.doorwayLitColour : def.doorColour, 1).fillRect(entry.x, entry.y, entry.w, entry.h);
+        }
 
         // The sign, hung on the roof's face, with the spiral at its end.
         g.fillStyle(this.style?.sign[0] ?? def.signColour, 1).fillRoundedRect(sign.x, sign.y, sign.w, sign.h, 2);

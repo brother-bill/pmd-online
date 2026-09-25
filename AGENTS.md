@@ -784,13 +784,17 @@ touching a file:
 
 ```yaml
 runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}          # CI jobs
+runs-on: ${{ vars.CI_CONTAINER_RUNNER || 'ubuntu-latest' }} # Docker-dependent CI
 runs-on: ${{ vars.CI_DEPLOY_RUNNER || 'ubuntu-latest' }}   # deploy-*.yml
 ```
 
-Both are unset today, and an unset variable is falsy, so `||` yields
-`ubuntu-latest` and nothing has changed. Deploys get their own variable on
-purpose: moving CI can never silently put a job holding production secrets on a
-self-hosted host.
+An unset variable yields `ubuntu-latest`. Ordinary CI uses `tahatime-ci`;
+container CI and deploys stay on GitHub with their variables unset. Never
+fall back from `CI_CONTAINER_RUNNER` to `CI_RUNNER`: ordinary CI must not need
+privileged Docker access on a shared control-plane host. New Docker/service
+container jobs use the container pool; deployment jobs keep their own pool.
+Runner labels route work, not enforce a security boundary against malicious
+workflow authors. See [the rollout and upgrade path](../../guidelines/workflow/ci-privilege-boundary.md).
 
 When adding a workflow, copy the expression rather than writing a literal —
 `grep -rn "runs-on: ubuntu-latest" .github/workflows/` returning nothing is what

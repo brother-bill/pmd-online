@@ -4415,6 +4415,29 @@
             }
         },
         "restaurant": {
+            "cafe3d": {
+                "door": "Spinda's Café — 3D door",
+                "title": "Spinda's Café in 3D",
+                "intro": "A playable preview of the same kitchen from a new angle.",
+                "leave": "Leave café",
+                "recentre": "Recentre camera",
+                "day": "Day lighting",
+                "night": "Night lighting",
+                "move": "Move chef",
+                "moveUp": "Move up",
+                "moveDown": "Move down",
+                "moveLeft": "Move left",
+                "moveRight": "Move right",
+                "interact": "Pick up or put down",
+                "controls": "WASD or left stick moves. Drag or right stick orbits. Q and E zoom; Space interacts.",
+                "interrupted": "The 3D café was interrupted. Return to the Guild Grounds and try again.",
+                "sceneDay": "A bright three-dimensional kitchen with the chef in the centre.",
+                "sceneNight": "A softly lit three-dimensional kitchen at night with the chef in the centre.",
+                "handsEmpty": "The chef's paws are empty.",
+                "holdingIngredient": "The chef is holding an ingredient.",
+                "pickedUp": "Ingredient picked up.",
+                "putDown": "Ingredient put down."
+            },
             "dish": {
                 "apple_slices": "Apple Slices",
                 "oran_stew": "Oran Stew",
@@ -4513,6 +4536,10 @@
                 }
             },
             "upgrade": {
+                "running_shoes": {
+                    "name": "Running Shoes",
+                    "desc": "Chefs move 25% faster for the rest of the run."
+                },
                 "second_stove": {
                     "name": "Second stove",
                     "desc": "The spare counter becomes a stove with its own pot or pan."
@@ -4764,6 +4791,7 @@
                 "takings": "Takings",
                 "tips": "Tips",
                 "combo": "Combo",
+                "upgrades": "Run upgrades",
                 "chefs": "Chefs",
                 "you": "You",
                 "host": "Host",

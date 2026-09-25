@@ -1712,6 +1712,11 @@ export const BALANCE = {
      * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
      */
     fish3dEnabled: true,
+    /**
+     * Second door on Spinda's Café for the 3D renderer experiment (doc 48).
+     * Off removes the walk-up entirely; the established 2D café is unchanged.
+     */
+    cafe3dEnabled: true,
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,
@@ -2434,12 +2439,12 @@ export const BALANCE = {
         cellUnits: 256,
         /**
          * Chef speed, units a tick: straight, and PER AXIS on a diagonal
-         * (≈ 5.5 cells/s — R19, up from 51/36 ≈ 4; the diagonal keeps the old
-         * 0.7 ratio). A tick's travel stays far short of a cell plus a body
+         * (≈ 7 cells/s — R24, up from R19's 70/49 ≈ 5.5; the diagonal keeps
+         * the 0.7 ratio). A tick's travel stays far short of a cell plus a body
          * (256 + 128), so no step can carry a box clean over a counter.
          */
-        chefSpeedStraight: 70,
-        chefSpeedDiagonal: 49,
+        chefSpeedStraight: 90,
+        chefSpeedDiagonal: 63,
         /**
          * Half the chef's collision box, units. 64 (an 8 px body in a 16 px
          * cell) lets a body up to 64 off-centre still fit a one-cell gap: a
@@ -2578,6 +2583,8 @@ export const BALANCE = {
          * `max` > 1 marks the two rows a run may buy more than once.
          */
         upgrades: {
+            /** Chef movement × this for the rest of the run; shown on the HUD because it has no room fixture. */
+            running_shoes: { price: 200, level: 0, speedMult: 1.25, hud: true },
             /** The layout's `stoveSlot` becomes a stove with its pot or pan. */
             second_stove: { price: 400, level: 0 },
             /** `boardSlot` becomes a board. */
