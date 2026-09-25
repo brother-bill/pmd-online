@@ -146,6 +146,16 @@ describe('WikiPatchNotesComponent', () => {
         expect(host.textContent).toContain(lookup('story.wiki.patchNotes.empty'));
     });
 
+    it('shows localised no-details copy for a published release with an empty body', async () => {
+        const { host } = await render(vi.fn(async () => page([note({ body: '   ' })])));
+        const article = host.querySelector('article')!;
+
+        expect(article.querySelector('.no-details')?.textContent).toContain(
+            lookup('story.wiki.patchNotes.noDetails'),
+        );
+        expect(article.querySelector('.note-body')).toBeNull();
+    });
+
     it('offers a retry when the notes could not be read', async () => {
         const listNotes = vi.fn(async (): Promise<PatchNotePage | null> => null);
         const { fixture, host } = await render(listNotes);
