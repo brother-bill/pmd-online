@@ -25,7 +25,7 @@ import { PartyRejoinService } from '../../../../core/services/party/party-rejoin
         @if (rejoin.notifying()) {
         <div class="banner" role="status">
             <span class="text">{{ message() }}</span>
-            @if (rejoin.status() === 'rejoining') {
+            @if (rejoin.status() === 'rejoining' || rejoin.status() === 'retrying') {
             <button type="button" class="pmd-button action" (click)="rejoin.cancel()">
                 Cancel
             </button>
@@ -82,13 +82,20 @@ export class PartyRejoinBannerComponent {
         const code = this.rejoin.code() ?? '';
         switch (this.rejoin.status()) {
             case 'rejoining':
-                return `Rejoining party ${code}…`;
+                return this.rejoin.attempt() === 1
+                    ? `Rejoining party ${code}…`
+                    : `Rejoining party ${code}… Attempt ${this.rejoin.attempt()} of ${this.rejoin.attemptLimit}.`;
+            case 'retrying':
+                return `Party ${code} did not answer yet. Retrying shortly…`;
             case 'rejoined':
                 return `Rejoined party ${code}.`;
             case 'empty':
-                // Said plainly: the alternative is a player alone in a room
-                // they believe is their party.
-                return `Party ${code} has nobody in it any more — you are playing solo.`;
+                // Discovery cannot prove the host vanished; it can only say
+                // that every bounded attempt failed to reach one.
+                return (
+                    `Could not find anyone in party ${code} after ` +
+                    `${this.rejoin.attemptLimit} attempts — you are playing solo.`
+                );
             case 'offline':
                 return 'Could not reach the signaling network — your party is still saved.';
             default:

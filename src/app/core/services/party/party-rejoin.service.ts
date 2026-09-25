@@ -4,17 +4,19 @@ import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { PartySessionService } from './party-session.service';
+import type { RememberedParty } from './remembered-party';
 import { forgetParty, recallParty, restoreParty } from './remembered-party';
 
 /**
  * What the rejoin is doing, for the banner (and for e2e).
  *
- * `rejoining` is the only state with a cancel on it: an automatic,
- * irreversible re-entry would trap a player who refreshed in order to LEAVE.
- * `empty` is the room that nobody was in; `offline` is signaling itself
- * being unreachable, which is not the code's fault and does not clear it.
+ * `rejoining` and `retrying` are the cancellable in-flight states: an
+ * automatic, irreversible re-entry would trap a player who refreshed to LEAVE.
+ * `empty` means no peer was reachable after every bounded attempt (not proof
+ * that nobody exists); `offline` is a synchronous signaling failure, which is
+ * not the code's fault and does not clear it.
  */
-export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offline';
+export type RejoinStatus = 'idle' | 'rejoining' | 'retrying' | 'rejoined' | 'empty' | 'offline';
 
 /**
  * Reload → back in the party (owner, 2026-09-21).
@@ -29,9 +31,9 @@ export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offlin
  * 1. **Try the remembered room.** `attemptRejoin` joins the code stored by
  *    `PartySessionService.joinParty`, and then has to PROVE the room is
  *    alive. Trystero rooms are ad-hoc: joining an empty room succeeds and
- *    leaves the player sitting alone believing they reconnected. So "nobody
- *    within `partyRejoinPeerWaitMs`" is a failure — the code is cleared and
- *    the banner says so rather than pretending.
+ *    leaves the player sitting alone believing they reconnected. A missed
+ *    discovery window is retried with bounded backoff; only exhausting every
+ *    attempt clears the code, and the banner reports exactly what was observed.
  * 2. **Answer other people's rejoins.** Every client answers `whereReq` with
  *    its own location and, if it is in a run, the payload needed to build
  *    that run. This is the half that makes somebody ELSE's refresh work, so
@@ -58,11 +60,14 @@ export class PartyRejoinService {
 
     private readonly _status = signal<RejoinStatus>('idle');
     private readonly _code = signal<string | null>(null);
+    private readonly _attempt = signal(0);
     /** Dismissed by the player — the banner stays gone until the next attempt. */
     private readonly _dismissed = signal(false);
 
     readonly status = this._status.asReadonly();
     readonly code = this._code.asReadonly();
+    readonly attempt = this._attempt.asReadonly();
+    readonly attemptLimit = BALANCE.partyRejoinBackoffMs.length + 1;
     /** Is the banner worth drawing at all? */
     readonly notifying = computed(() => this._status() !== 'idle' && !this._dismissed());
 
@@ -70,6 +75,11 @@ export class PartyRejoinService {
     private whereWaitTimer: ReturnType<typeof setTimeout> | null = null;
     private attempted = false;
     private followed = false;
+    /** Invalidates every timer and async continuation owned by an old cycle. */
+    private cycle = 0;
+    /** The room this attempt opened. Same-code replacement rooms differ here. */
+    private activeSessionEpoch: number | null = null;
+    private opening = false;
     /** One follow question in flight; its answers land here. */
     private following: ((run: RunStartPayload | null) => void) | null = null;
     /** Work parked until the rejoin stops being in-flight. */
@@ -79,12 +89,17 @@ export class PartyRejoinService {
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
 
-        // The room proving itself alive: presence from any peer is the
-        // strongest evidence there is — a peer both connected AND talking,
-        // which is exactly what the follow-up question needs anyway.
+        // An activated Trystero peer is the proof. Presence normally follows,
+        // but it is an application message and must not be the only thing
+        // standing between a live host and the "nobody is there" verdict.
         effect(() => {
-            if (this.session.peers().length === 0) return;
             if (this._status() !== 'rejoining') return;
+            if (this.opening) return;
+            if (!this.ownsActiveAttempt()) {
+                this.abandonSupersededAttempt();
+                return;
+            }
+            if (!this.session.hasLivePeers()) return;
             this.settle('rejoined');
         });
     }
@@ -102,18 +117,10 @@ export class PartyRejoinService {
 
         this._code.set(remembered.code);
         this._dismissed.set(false);
-        if (!this.session.joinParty(remembered.code)) {
-            // Signaling is unreachable. The code is not what is broken, so
-            // put it back for the next boot — `joinParty` cleared it on its
-            // way through `leaveParty`, at its original timestamp so a run
-            // of offline boots cannot keep a dead code alive forever.
-            restoreParty(remembered);
-            this._status.set('offline');
-            return;
-        }
         this._status.set('rejoining');
         mplog('host', `rejoining party ${remembered.code}…`);
-        this.peerWaitTimer = setTimeout(() => this.giveUp(), BALANCE.partyRejoinPeerWaitMs);
+        const cycle = ++this.cycle;
+        void this.openAttempt(remembered, cycle, 1);
     }
 
     /**
@@ -122,12 +129,15 @@ export class PartyRejoinService {
      * is worse than no auto-rejoin.
      */
     cancel(): void {
+        this.cycle += 1;
         this.clearPeerWait();
+        this.activeSessionEpoch = null;
         this.onSettled = null;
         this.finishFollow(null);
-        this.session.leaveParty();
+        void this.session.leaveParty();
         this._status.set('idle');
         this._code.set(null);
+        this._attempt.set(0);
     }
 
     /** Hide the banner without leaving the party. */
@@ -150,7 +160,11 @@ export class PartyRejoinService {
      */
     followRejoinedParty(follow: (run: RunStartPayload | null) => void): void {
         if (this.followed) return;
-        if (this._status() === 'idle' || this._status() === 'empty' || this._status() === 'offline') {
+        if (
+            this._status() === 'idle' ||
+            this._status() === 'empty' ||
+            this._status() === 'offline'
+        ) {
             return;
         }
         this.followed = true;
@@ -223,16 +237,101 @@ export class PartyRejoinService {
         settled?.();
     }
 
-    /**
-     * The room had nobody in it. Leave (which forgets the code) and SAY so —
-     * the alternative is a player alone in a room they believe is their
-     * party, which is the failure mode this whole service exists to avoid.
-     */
-    private giveUp(): void {
-        if (this._status() !== 'rejoining') return;
-        this.session.leaveParty();
-        forgetParty();
-        this.settle('empty');
+    /** Open one bounded discovery/ICE attempt for the remembered room. */
+    private async openAttempt(
+        remembered: RememberedParty,
+        cycle: number,
+        attempt: number,
+        expectedIdleEpoch?: number,
+    ): Promise<void> {
+        if (cycle !== this.cycle) return;
+        if (
+            expectedIdleEpoch !== undefined &&
+            (this.session.connectionEpoch() !== expectedIdleEpoch || this.session.isActive())
+        ) {
+            this.abandonSupersededAttempt();
+            return;
+        }
+        this.opening = true;
+        this._attempt.set(attempt);
+        this._status.set('rejoining');
+        const joined = await this.session.joinParty(remembered.code);
+        this.opening = false;
+        if (cycle !== this.cycle) return;
+        if (!joined) {
+            // Signaling is unreachable. The code is not what is broken, so
+            // put it back at its original timestamp: offline boots cannot
+            // keep a dead code alive forever.
+            restoreParty(remembered);
+            this.activeSessionEpoch = null;
+            this.settle('offline');
+            return;
+        }
+
+        this.activeSessionEpoch = this.session.connectionEpoch();
+        if (this.session.hasLivePeers()) {
+            this.settle('rejoined');
+            return;
+        }
+        this.peerWaitTimer = setTimeout(
+            () => void this.attemptTimedOut(remembered, cycle, attempt),
+            BALANCE.partyRejoinPeerWaitMs,
+        );
+    }
+
+    private async attemptTimedOut(
+        remembered: RememberedParty,
+        cycle: number,
+        attempt: number,
+    ): Promise<void> {
+        if (cycle !== this.cycle || !this.ownsActiveAttempt()) return;
+        if (this.session.hasLivePeers()) {
+            this.settle('rejoined');
+            return;
+        }
+
+        const closingEpoch = this.session.connectionEpoch() + 1;
+        this.activeSessionEpoch = null;
+        this.clearPeerWait();
+        await this.session.leaveParty();
+        if (cycle !== this.cycle) return;
+        // A dialog may have opened another room while Trystero's asynchronous
+        // goodbye was draining. That room belongs to the player, not this
+        // timer, even when it uses the same code.
+        if (this.session.connectionEpoch() !== closingEpoch || this.session.isActive()) {
+            this.abandonSupersededAttempt();
+            return;
+        }
+
+        const delay = BALANCE.partyRejoinBackoffMs[attempt - 1];
+        if (delay === undefined) {
+            forgetParty();
+            this.settle('empty');
+            return;
+        }
+
+        restoreParty(remembered);
+        this._status.set('retrying');
+        this.peerWaitTimer = setTimeout(
+            () => void this.openAttempt(remembered, cycle, attempt + 1, closingEpoch),
+            delay,
+        );
+    }
+
+    private ownsActiveAttempt(): boolean {
+        return (
+            this.activeSessionEpoch !== null &&
+            this.session.connectionEpoch() === this.activeSessionEpoch &&
+            this.session.shareCode() === this._code()
+        );
+    }
+
+    private abandonSupersededAttempt(): void {
+        this.cycle += 1;
+        this.activeSessionEpoch = null;
+        this.settle('idle');
+        this._code.set(null);
+        this._attempt.set(0);
     }
 
     private clearPeerWait(): void {

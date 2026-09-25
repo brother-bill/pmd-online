@@ -248,23 +248,23 @@ export class PartyDialogComponent {
         return event.target as HTMLInputElement;
     }
 
-    protected create(): void {
-        const code = this.session.createParty();
+    protected async create(): Promise<void> {
+        const code = await this.session.createParty();
         this.notice.set(code ? `Party created! Code: ${code}` : 'Could not reach the signaling network.');
     }
 
-    protected join(): void {
+    protected async join(): Promise<void> {
         const code = normalizeShareCode(this.joinCode());
         if (!code) {
             this.notice.set('Codes are 6 letters/numbers, e.g. QK7PW3.');
             return;
         }
-        const joined = this.session.joinParty(code);
+        const joined = await this.session.joinParty(code);
         this.notice.set(joined ? `Joined party ${code}!` : 'Could not reach the signaling network.');
     }
 
-    protected leave(): void {
-        this.session.leaveParty();
+    protected async leave(): Promise<void> {
+        await this.session.leaveParty();
         this.notice.set('Left the party.');
     }
 }
