@@ -288,7 +288,7 @@ export class DialogService {
                     // scroll region is not a control: a story box whose text
                     // overflows still has exactly one thing A can mean.
                     const items = this.focusablesIn(this.topPane()).filter(
-                        el => !this.isScrollRegion(el),
+                        el => !this.isScrollRegion(el) && !this.isScrollbar(el),
                     );
                     if (items.length === 1) {
                         items[0].focus();
@@ -582,29 +582,26 @@ export class DialogService {
     // ─── Scroll regions (`appPmdDialogScroll`, WCAG 2.1.1) ───
     //
     // A dialog whose every control is disabled — the pond's Rods & Prizes
-    // with no tickets — used to be unscrollable without a mouse: the walk
-    // had nothing to land on between the tab strip and Leave, and focus is
-    // the only thing that ever scrolled a dialog for the keyboard or the
-    // pad. The frame now makes an overflowing scroller a stop of its own,
-    // and these are what a press does there.
+    // with no tickets — used to be unscrollable without a mouse. An
+    // overflowing scroller now has its own custom scrollbar control, and the
+    // control is linked back to its native scroll region by aria-controls.
 
     /**
      * Up/Down, for the d-pad and the arrow keys alike.
      *
-     * On a focused scroll region: scroll it a line, until either it cannot
-     * go further that way or the next stop in the walk is a control INSIDE it
-     * that is already on screen — then walk as usual. The second clause is
-     * what keeps a long list of buttons exactly as fast to walk as it was: its
-     * first row is in view, so the region costs one press, not a scroll to
-     * the bottom before the rows can be reached. Up never lands inside (the
-     * region's contents come after it), so Up scrolls to the top and then
-     * leaves for the header.
+     * On the focused scrollbar, move its associated region one line and keep
+     * focus on the narrow control. The scroll container never takes a stop or
+     * a focus ring. Anywhere else this is the roving walk, and a walk with no
+     * stop at all scrolls whatever the pane can scroll.
      *
-     * Anywhere else it is the walk, and a walk with no stop at all scrolls
-     * whatever the pane can scroll.
      */
     private stepVertical(direction: 1 | -1): void {
         const active = this.documentRef.activeElement as HTMLElement | null;
+        const controlledRegion = active ? this.scrollbarTarget(active) : null;
+        if (controlledRegion) {
+            this.scrollBy(controlledRegion, direction, 'line');
+            return;
+        }
         if (active && this.isScrollRegion(active) && this.topPane()?.contains(active)) {
             const next = this.walkTarget(direction);
             const nextOnScreen =
@@ -638,6 +635,8 @@ export class DialogService {
         if (!pane) return null;
         const active = this.documentRef.activeElement as HTMLElement | null;
         if (active && pane.contains(active)) {
+            const controlledRegion = this.scrollbarTarget(active);
+            if (controlledRegion && this.scrolls(controlledRegion)) return controlledRegion;
             for (let el: HTMLElement | null = active; el && el !== pane; el = el.parentElement) {
                 if (this.scrolls(el)) return el;
             }
@@ -685,6 +684,21 @@ export class DialogService {
 
     private isScrollRegion(el: Element): boolean {
         return el.hasAttribute(PMD_SCROLL_REGION_ATTR);
+    }
+
+    /** The focused custom scrollbar controls its adjacent native scroll box. */
+    private scrollbarTarget(el: HTMLElement): HTMLElement | null {
+        if (!this.isScrollbar(el)) return null;
+        const targetId = el.getAttribute('aria-controls');
+        if (!targetId) return null;
+        const target = this.documentRef.getElementById(targetId);
+        return target && this.topPane()?.contains(target) && this.isScrollRegion(target)
+            ? target
+            : null;
+    }
+
+    private isScrollbar(el: Element): boolean {
+        return el.hasAttribute('data-pmd-scrollbar-control') && el.getAttribute('role') === 'scrollbar';
     }
 
     /**
@@ -801,6 +815,7 @@ export class DialogService {
         if (!this.driving()) return;
         if (this.refusesConfirmKey(event)) return;
         if (this.pageKey(event)) return;
+        if (this.scrollbarHomeEnd(event)) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {
             event.preventDefault();
             event.stopPropagation();
@@ -856,6 +871,18 @@ export class DialogService {
         const direction = action === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1;
         if (!this.scrollPage(direction)) return false;
         event.preventDefault();
+        return true;
+    }
+
+    /** Home/End move a focused ARIA scrollbar to its two endpoints. */
+    private scrollbarHomeEnd(event: KeyboardEvent): boolean {
+        if (event.key !== 'Home' && event.key !== 'End') return false;
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        const target = active ? this.scrollbarTarget(active) : null;
+        if (!target || !this.scrolls(target)) return false;
+        target.scrollTop = event.key === 'Home' ? 0 : target.scrollHeight - target.clientHeight;
+        event.preventDefault();
+        event.stopPropagation();
         return true;
     }
 }

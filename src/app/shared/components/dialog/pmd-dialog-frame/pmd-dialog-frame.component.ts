@@ -5,6 +5,7 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
 /**
  * The one retro dialog panel. Every game dialog projects into this frame
@@ -89,13 +90,13 @@ import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scrol
  * A `scroll="child"` consumer that wants the same behaviour puts the
  * directive on its own scroller; the frame cannot see inside projection.
  *
- * …and the one scroller is also a KEYBOARD stop (WCAG 2.1.1): while it
- * overflows it is a focusable, labelled region the d-pad and the arrow keys
- * scroll (`PmdDialogScrollDirective`, `DialogService`). The frame binds that
- * to the body the same way; a `scroll="child"` consumer marks its scroller
- * `appPmdDialogScroll`, and `dialog-scroll-ownership.spec.ts` holds it to it.
- * Before that, a panel whose every control was disabled — the pond's Rods &
- * Prizes with no tickets — could not be scrolled without a mouse.
+ * …and the one scroller is also keyboard-operable (WCAG 2.1.1): its custom
+ * scrollbar is the focus stop, and the d-pad and arrow keys move the native
+ * scroll position through `DialogService`. The content container itself never
+ * takes focus or receives a focus ring. The frame wraps its body in
+ * `PmdScrollShellComponent`; a `scroll="child"` consumer wraps its own
+ * `appPmdDialogScroll` region the same way. `dialog-scroll-ownership.spec.ts`
+ * holds each dialog to one owner.
  *
  * Sizing stays with each dialog: style the `app-pmd-dialog-frame`
  * element (width/height/max-*) from the consuming component's own css.
@@ -128,7 +129,12 @@ import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scrol
 @Component({
     selector: 'app-pmd-dialog-frame',
     standalone: true,
-    imports: [PmdCursorRailComponent, AutoScrollOverflowDirective, PmdDialogScrollDirective],
+    imports: [
+        PmdCursorRailComponent,
+        AutoScrollOverflowDirective,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
+    ],
     providers: [PmdDialogLists, PmdDialogFrameName],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -146,12 +152,14 @@ import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scrol
             }
             <ng-content select="[pmdDialogHeader]" />
         </div>
-        <div
-            class="frame-body"
-            [appAutoScrollOverflow]="scroll() === 'body'"
-            [appPmdDialogScroll]="scroll() === 'body'">
-            <ng-content />
-        </div>
+        <app-pmd-scroll-shell fill>
+            <div
+                class="frame-body"
+                [appAutoScrollOverflow]="scroll() === 'body'"
+                [appPmdDialogScroll]="scroll() === 'body'">
+                <ng-content />
+            </div>
+        </app-pmd-scroll-shell>
         <div class="frame-foot">
             @if (lists.multiple()) {
                 @if (lists.active(); as active) {
@@ -310,6 +318,10 @@ import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scrol
                    Such a consumer must declare scroll="child" (below). */
                 display: flex;
                 flex-direction: column;
+                grid-column: 1;
+                grid-row: 1;
+                width: 100%;
+                height: 100%;
             }
 
             /* scroll="child": a body child owns vertical scrolling, so the

@@ -11,13 +11,12 @@ import { DialogService } from './dialog.service';
  * Scrolling a dialog without a mouse (WCAG 2.1.1) — owner, 2026-09-23: the
  * pond's Rods & Prizes tab with no tickets holds nothing that can take focus,
  * so the d-pad and the arrows walked tab strip → Leave and the list below the
- * fold was out of reach. The frame now makes an overflowing scroller a stop
- * (`appPmdDialogScroll`); these pin what a press DOES there.
+ * fold was out of reach. The custom scrollbar is now the stop; these pin how
+ * keyboard and controller input changes its native scroll region.
  *
- * The markup below is what that directive renders once it has measured an
- * overflow (`data-pmd-scroll-region` + `tabindex="0"`), stated statically so
- * this spec is about the service and nothing else. jsdom has no layout, so
- * the region's geometry and the rows' rectangles are stated too.
+ * The markup below states the scrollbar/region relationship directly so this
+ * spec is about the service and nothing else. jsdom has no layout, so the
+ * region's geometry and the rows' rectangles are stated too.
  */
 
 const PAD = {
@@ -33,11 +32,12 @@ const PAD = {
     standalone: true,
     template: `
         <button type="button" class="tab">Rods &amp; Prizes</button>
-        <div class="region" data-pmd-scroll-region tabindex="0" role="region" aria-label="Pond">
+        <div class="region" data-pmd-scroll-region id="pond-scroll-region">
             <p>Old Rod</p>
             <p>Good Rod</p>
             <button type="button" class="prize" disabled>🎟 50</button>
         </div>
+        <div class="scrollbar" data-pmd-scrollbar-control role="scrollbar" tabindex="0" aria-controls="pond-scroll-region"></div>
         <button type="button" class="leave">Leave</button>
     `,
 })
@@ -48,10 +48,11 @@ class DeadListDialogComponent {}
     standalone: true,
     template: `
         <button type="button" class="tab">Items</button>
-        <div class="region" data-pmd-scroll-region tabindex="0">
+        <div class="region" data-pmd-scroll-region id="items-scroll-region">
             <button type="button" class="row-1">Oran Berry</button>
             <button type="button" class="row-2">Pecha Berry</button>
         </div>
+        <div class="scrollbar" data-pmd-scrollbar-control role="scrollbar" tabindex="0" aria-controls="items-scroll-region"></div>
         <button type="button" class="leave">Leave</button>
     `,
 })
@@ -61,7 +62,8 @@ class LiveListDialogComponent {}
 @Component({
     standalone: true,
     template: `
-        <div class="region" data-pmd-scroll-region><p>A long notice.</p></div>
+        <div class="region" data-pmd-scroll-region id="notice-region"><p>A long notice.</p></div>
+        <div class="scrollbar" data-pmd-scrollbar-control role="scrollbar" tabindex="0" aria-controls="notice-region"></div>
         <button type="button" disabled>Nothing</button>
     `,
 })
@@ -71,7 +73,8 @@ class NoStopsDialogComponent {}
 @Component({
     standalone: true,
     template: `
-        <div class="region" data-pmd-scroll-region tabindex="0"><p>Line</p></div>
+        <div class="region" data-pmd-scroll-region id="story-region"><p>Line</p></div>
+        <div class="scrollbar" data-pmd-scrollbar-control role="scrollbar" tabindex="0" aria-controls="story-region"></div>
         <button type="button" class="next">▼</button>
     `,
 })
@@ -108,11 +111,6 @@ function makeScroller(el: HTMLElement, scrollHeight = SCROLL_HEIGHT): void {
     // The region sits at 0..200 on screen; everything inside it is laid out
     // from its top edge, scrolled by scrollTop.
     el.getBoundingClientRect = () => new DOMRect(0, 0, 100, CLIENT_HEIGHT);
-}
-
-/** Place a row at `offset` px from the top of its region's content. */
-function placeRow(row: HTMLElement, region: HTMLElement, offset: number, height = 30): void {
-    row.getBoundingClientRect = () => new DOMRect(0, offset - region.scrollTop, 100, height);
 }
 
 describe('DialogService — scroll regions', () => {
@@ -172,7 +170,7 @@ describe('DialogService — scroll regions', () => {
         TestBed.resetTestingModule();
     });
 
-    describe('the pond with no tickets — a region with nothing live in it', () => {
+    describe('the pond with no tickets — the scrollbar is its only body stop', () => {
         function setUp() {
             const pane = open(DeadListDialogComponent);
             const region = pane.querySelector<HTMLElement>('.region')!;
@@ -180,59 +178,57 @@ describe('DialogService — scroll regions', () => {
             return {
                 pane,
                 region,
+                scrollbar: pane.querySelector<HTMLElement>('.scrollbar')!,
                 tab: pane.querySelector<HTMLElement>('.tab')!,
                 leave: pane.querySelector<HTMLElement>('.leave')!,
             };
         }
 
-        it('is a stop in the walk between the tab strip and the footer', () => {
-            const { region, tab, leave } = setUp();
+        it('puts focus on the scrollbar, never on the content container', () => {
+            const { region, scrollbar, tab } = setUp();
             tab.focus();
             press('ArrowDown');
-            expect(document.activeElement).toBe(region);
-            region.scrollTop = SCROLL_HEIGHT - CLIENT_HEIGHT;
-            press('ArrowDown');
-            expect(document.activeElement).toBe(leave);
+            expect(document.activeElement).toBe(scrollbar);
+            expect(region.hasAttribute('tabindex')).toBe(false);
         });
 
-        it('ArrowDown on the region scrolls it a line instead of leaving', () => {
-            const { region } = setUp();
-            region.focus();
+        it('ArrowDown on the scrollbar scrolls one line and retains focus', () => {
+            const { region, scrollbar } = setUp();
+            scrollbar.focus();
             const event = press('ArrowDown');
             expect(event.defaultPrevented).toBe(true);
             expect(region.scrollTop).toBeCloseTo(LINE);
-            expect(document.activeElement).toBe(region);
+            expect(document.activeElement).toBe(scrollbar);
         });
 
-        it('the d-pad does the same, and walks on once the bottom is reached', () => {
-            const { region, leave } = setUp();
-            region.focus();
+        it('the d-pad scrolls the same region and remains on the control at the end', () => {
+            const { region, scrollbar } = setUp();
+            scrollbar.focus();
             let presses = 0;
-            while (document.activeElement === region && presses < 100) {
+            while (region.scrollTop < SCROLL_HEIGHT - CLIENT_HEIGHT && presses < 100) {
                 padDown(PAD.DOWN);
                 presses++;
             }
-            // Every row was scrolled past before focus left for the footer.
             expect(region.scrollTop).toBe(SCROLL_HEIGHT - CLIENT_HEIGHT);
-            expect(document.activeElement).toBe(leave);
-            expect(presses).toBe(Math.ceil((SCROLL_HEIGHT - CLIENT_HEIGHT) / LINE) + 1);
+            expect(document.activeElement).toBe(scrollbar);
+            expect(presses).toBe(Math.ceil((SCROLL_HEIGHT - CLIENT_HEIGHT) / LINE));
         });
 
-        it('Up scrolls back to the top, then leaves for the header', () => {
-            const { region, tab } = setUp();
+        it('Up scrolls back to the top while focus stays on the scrollbar', () => {
+            const { region, scrollbar } = setUp();
             region.scrollTop = LINE * 2;
-            region.focus();
+            scrollbar.focus();
             padDown(PAD.UP);
             expect(region.scrollTop).toBeCloseTo(LINE);
             padDown(PAD.UP);
             expect(region.scrollTop).toBe(0);
             padDown(PAD.UP);
-            expect(document.activeElement).toBe(tab);
+            expect(document.activeElement).toBe(scrollbar);
         });
 
-        it('PageDown/PageUp and the triggers scroll it a page', () => {
-            const { region } = setUp();
-            region.focus();
+        it('PageDown/PageUp, Home/End and the triggers move the associated region', () => {
+            const { region, scrollbar } = setUp();
+            scrollbar.focus();
             const event = press('PageDown');
             expect(event.defaultPrevented).toBe(true);
             expect(region.scrollTop).toBeCloseTo(PAGE);
@@ -242,48 +238,51 @@ describe('DialogService — scroll regions', () => {
             expect(region.scrollTop).toBeCloseTo(PAGE);
             press('PageUp');
             expect(region.scrollTop).toBe(0);
+            press('End');
+            expect(region.scrollTop).toBe(SCROLL_HEIGHT - CLIENT_HEIGHT);
+            press('Home');
+            expect(region.scrollTop).toBe(0);
         });
 
-        it('a page press from the footer still pages the region', () => {
-            const { region, leave } = setUp();
-            leave.focus();
-            press('PageDown');
-            expect(region.scrollTop).toBeCloseTo(PAGE);
-            expect(document.activeElement).toBe(leave);
-        });
+    it('a page press from the footer still pages the region', () => {
+        const { region, leave } = setUp();
+        leave.focus();
+        press('PageDown');
+        expect(region.scrollTop).toBeCloseTo(PAGE);
+        expect(document.activeElement).toBe(leave);
+    });
     });
 
-    it('a region whose first row is on screen costs ONE press — the list walks as fast as it did', () => {
+    it('the scrollbar remains the focus target even when its region has active controls', () => {
         const pane = open(LiveListDialogComponent);
         const region = pane.querySelector<HTMLElement>('.region')!;
-        const first = pane.querySelector<HTMLElement>('.row-1')!;
+        const scrollbar = pane.querySelector<HTMLElement>('.scrollbar')!;
         makeScroller(region);
-        placeRow(first, region, 0);
-        region.focus();
+        scrollbar.focus();
         padDown(PAD.DOWN);
-        expect(document.activeElement).toBe(first);
-        expect(region.scrollTop).toBe(0);
+        expect(document.activeElement).toBe(scrollbar);
+        expect(region.scrollTop).toBeCloseTo(LINE);
     });
 
-    it('a row below the fold is scrolled toward before it is focused', () => {
+    it('the scrollbar moves the region when focusable rows are below the fold', () => {
         const pane = open(LiveListDialogComponent);
         const region = pane.querySelector<HTMLElement>('.region')!;
-        const first = pane.querySelector<HTMLElement>('.row-1')!;
+        const scrollbar = pane.querySelector<HTMLElement>('.scrollbar')!;
         makeScroller(region);
-        placeRow(first, region, 400);
-        region.focus();
+        scrollbar.focus();
         padDown(PAD.DOWN);
-        expect(document.activeElement).toBe(region);
+        expect(document.activeElement).toBe(scrollbar);
         expect(region.scrollTop).toBeCloseTo(LINE);
     });
 
     it('with nothing focusable at all, Up/Down scroll the region', () => {
         const pane = open(NoStopsDialogComponent);
         const region = pane.querySelector<HTMLElement>('.region')!;
+        pane.querySelector<HTMLElement>('.scrollbar')!.focus();
         makeScroller(region);
         padDown(PAD.DOWN);
         expect(region.scrollTop).toBeCloseTo(LINE);
-        press('ArrowDown', pane);
+        press('ArrowDown');
         expect(region.scrollTop).toBeCloseTo(LINE * 2);
         padDown(PAD.UP);
         expect(region.scrollTop).toBeCloseTo(LINE);
