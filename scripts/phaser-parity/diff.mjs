@@ -46,5 +46,31 @@ for (const r of report.rows) {
         `${r.file.padEnd(28)} ${String(r.diffPixels ?? '—').padStart(13)} ${r.percent.toFixed(3).padStart(8)} ${String(r.budget ?? '—').padStart(9)}  ${verdict}`,
     );
 }
+
+// R22's own numbers, beside the pixels: for every world text the scene drew,
+// device px per texel (crisp is 1) and the corner's sub-pixel offset (crisp
+// is 0), as `worldTextPixelGrid` measured them after the shot. A frame can
+// pass on pixels by a hair and still have moved its text off the grid; this
+// says which label did. Skipped when the candidate has no numbers (the probe
+// is v3-shaped until P4-2 ports it).
+const candManifestFile = join(cand, 'manifest.json');
+const candManifest = existsSync(candManifestFile) ? JSON.parse(readFileSync(candManifestFile, 'utf8')) : {};
+const gridKey = t => `${t.text}|${t.resting}|${t.texelToDevice.join(',')}|${t.offset.join(',')}`;
+let gridDrift = 0;
+for (const ref of manifest.frames ?? []) {
+    const other = (candManifest.frames ?? []).find(f => f.file === ref.file);
+    if (!ref.textGrid?.texts?.length || !other?.textGrid) continue;
+    const want = ref.textGrid.texts.map(gridKey).sort();
+    const got = other.textGrid.texts.map(gridKey).sort();
+    const lost = want.filter(k => !got.includes(k));
+    const found = got.filter(k => !want.includes(k));
+    if (lost.length === 0 && found.length === 0) continue;
+    gridDrift++;
+    console.log(`\ntext grid moved in ${ref.file} (text|resting|texel→device|offset):`);
+    for (const k of lost) console.log(`  - ${k}`);
+    for (const k of found) console.log(`  + ${k}`);
+}
+if (candManifest.frames) console.log(gridDrift ? '' : '\nworld text grid identical in every frame');
+
 console.log(report.pass ? '\nall frames within budget' : '\nOVER BUDGET — look at the diff PNGs');
 process.exit(report.pass ? 0 : 1);
