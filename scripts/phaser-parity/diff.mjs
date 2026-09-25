@@ -57,9 +57,11 @@ const candManifestFile = join(cand, 'manifest.json');
 const candManifest = existsSync(candManifestFile) ? JSON.parse(readFileSync(candManifestFile, 'utf8')) : {};
 const gridKey = t => `${t.text}|${t.resting}|${t.texelToDevice.join(',')}|${t.offset.join(',')}`;
 let gridDrift = 0;
+let gridChecked = 0;
 for (const ref of manifest.frames ?? []) {
     const other = (candManifest.frames ?? []).find(f => f.file === ref.file);
-    if (!ref.textGrid?.texts?.length || !other?.textGrid) continue;
+    if (!ref.textGrid?.texts?.length || !other?.textGrid?.texts?.length) continue;
+    gridChecked++;
     const want = ref.textGrid.texts.map(gridKey).sort();
     const got = other.textGrid.texts.map(gridKey).sort();
     const lost = want.filter(k => !got.includes(k));
@@ -70,7 +72,8 @@ for (const ref of manifest.frames ?? []) {
     for (const k of lost) console.log(`  - ${k}`);
     for (const k of found) console.log(`  + ${k}`);
 }
-if (candManifest.frames) console.log(gridDrift ? '' : '\nworld text grid identical in every frame');
+if (gridChecked === 0) console.log('\nno text grid to compare (the candidate probe answered nothing — not ported yet?)');
+else if (gridDrift === 0) console.log(`\nworld text grid identical in all ${gridChecked} frames that have one`);
 
 console.log(report.pass ? '\nall frames within budget' : '\nOVER BUDGET — look at the diff PNGs');
 process.exit(report.pass ? 0 : 1);
