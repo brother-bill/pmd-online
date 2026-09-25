@@ -332,6 +332,22 @@ export class FloorHost {
                 //
                 // Claims ride along a move; they don't spend an action.
                 const existing = floorItemAt(state, intent.at);
+                const missionClaim = intent.missionId !== undefined || existing?.missionId !== undefined;
+                const validMissionClaim =
+                    intent.missionId !== undefined &&
+                    existing?.missionId === intent.missionId &&
+                    existing.itemKey === intent.itemKey &&
+                    (existing.ownerPeerIds?.length ?? 0) > 0;
+                if (missionClaim && !validMissionClaim) {
+                    return [
+                        this.emit({
+                            kind: 'itemClaimRejected',
+                            peerId: from,
+                            at: intent.at,
+                            itemKey: intent.itemKey,
+                        }),
+                    ];
+                }
                 if (existing?.by !== undefined) {
                     // Settled already — and WHO is asking decides the answer.
                     if (existing.by === from) {
@@ -350,6 +366,8 @@ export class FloorHost {
                                 at: intent.at,
                                 itemKey: existing.itemKey,
                                 instanceId: existing.id,
+                                missionId: existing.missionId,
+                                recipientPeerId: existing.recipientPeerId,
                             }),
                         ];
                     }
@@ -394,6 +412,10 @@ export class FloorHost {
                         // needs none until the floor has to agree about it).
                         // Mint its instance here, from the ordered seq.
                         instanceId: existing?.id ?? this.mintInstanceId(),
+                        missionId: existing?.missionId,
+                        recipientPeerId: existing?.missionId
+                            ? this.missionItemRecipient(existing.ownerPeerIds ?? [], from, state)
+                            : undefined,
                     }),
                 ];
             }
@@ -676,6 +698,19 @@ export class FloorHost {
             default:
                 return [];
         }
+    }
+
+    /** Prefer an owner who picked it; otherwise transfer to a present owner. */
+    private missionItemRecipient(
+        ownerPeerIds: readonly string[],
+        claimantPeerId: string,
+        state: FloorSimState,
+    ): string | undefined {
+        if (ownerPeerIds.includes(claimantPeerId)) return claimantPeerId;
+        // A reconnect gets a new transport id. If every negotiated id is
+        // stale, name the claimant and let each device's accepted ledger be
+        // the final gate: a reconnected owner keeps it; a helper discards it.
+        return ownerPeerIds.find(peerId => state.peers[peerId] !== undefined) ?? claimantPeerId;
     }
 
     /**

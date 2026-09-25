@@ -164,7 +164,14 @@ export interface EventMap {
         replicated?: boolean;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
-    [AppEvents.ITEM_PICKED_UP]: { x: number; y: number; itemKey: string; count: number };
+    [AppEvents.ITEM_PICKED_UP]: {
+        x: number;
+        y: number;
+        itemKey: string;
+        count: number;
+        /** Exact find-item objective instance, when this was its staged item. */
+        missionId?: string;
+    };
     [AppEvents.MONSTER_HOUSE_TRIGGERED]: { x: number; y: number };
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
     [AppEvents.KECLEON_THEFT]: { value: number };

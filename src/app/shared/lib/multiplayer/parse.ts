@@ -344,8 +344,9 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         case 'claimItem': {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
-            if (!at || !key) return null;
-            return { kind: 'claimItem', at, itemKey: key };
+            const missionId = optional(raw['missionId'], value => id(value));
+            if (!at || !key || bad(missionId)) return null;
+            return { kind: 'claimItem', at, itemKey: key, missionId: missionId ?? undefined };
         }
         case 'dropItem': {
             const at = tile(raw['at']);
@@ -604,8 +605,20 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
             const instanceId = id(raw['instanceId']);
+            const missionId = optional(raw['missionId'], value => id(value));
+            const recipientPeerId = optional(raw['recipientPeerId'], value => id(value));
             if (!peerId || !at || !key || !instanceId) return null;
-            return { kind: 'itemClaimed', peerId, at, itemKey: key, instanceId };
+            if (bad(missionId) || bad(recipientPeerId)) return null;
+            if ((missionId === undefined) !== (recipientPeerId === undefined)) return null;
+            return {
+                kind: 'itemClaimed',
+                peerId,
+                at,
+                itemKey: key,
+                instanceId,
+                missionId: missionId ?? undefined,
+                recipientPeerId: recipientPeerId ?? undefined,
+            };
         }
         case 'itemDropped': {
             const byPeerId = id(raw['byPeerId']);
@@ -943,8 +956,26 @@ function floorItem(value: unknown): FloorItemInstance | null {
     const key = itemKey(value['itemKey']);
     const count = int(value['count'], 1, BALANCE.itemStackCap);
     const by = optional(value['by'], v => id(v));
+    const missionId = optional(value['missionId'], v => id(v));
+    const ownerPeerIds = optional(value['ownerPeerIds'], v =>
+        list(v, MAX_PEERS_IN_SNAPSHOT, entry => id(entry)),
+    );
+    const recipientPeerId = optional(value['recipientPeerId'], v => id(v));
     if (!instanceId || !key || count === null || bad(by)) return null;
-    return { id: instanceId, itemKey: key, count, by: by ?? undefined };
+    if (bad(missionId) || bad(ownerPeerIds) || bad(recipientPeerId)) return null;
+    if (missionId !== undefined && (!ownerPeerIds || ownerPeerIds.length === 0)) return null;
+    if (missionId === undefined && (ownerPeerIds !== undefined || recipientPeerId !== undefined)) {
+        return null;
+    }
+    return {
+        id: instanceId,
+        itemKey: key,
+        count,
+        by: by ?? undefined,
+        missionId: missionId ?? undefined,
+        ownerPeerIds: ownerPeerIds ? [...new Set(ownerPeerIds)].sort() : undefined,
+        recipientPeerId: recipientPeerId ?? undefined,
+    };
 }
 
 function matchState(value: unknown): DojoMatchState | null {
@@ -1153,9 +1184,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
 /**
  * A shared-seed run start. `missions` is the starter's word about their OWN
  * job board, and `spawnMissionObjectives` honours `find-item` by placing the
- * named item key on the floor — so the schema is only half the gate: the
- * other half is `mayStageMissionItem` (run-missions.ts), which refuses to
- * stage an item for a mission this client never accepted.
+ * named item key on the floor. The owner-aware plan path additionally seeds
+ * that exact tile/objective into the floor claim ledger; the mixed-build
+ * starter-list bridge retains `mayStageMissionItem`'s local-owner-only gate.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;

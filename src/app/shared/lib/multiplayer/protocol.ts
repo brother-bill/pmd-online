@@ -167,7 +167,7 @@ export type FloorIntent =
      * until the ordered `itemClaimed` comes back, and the host answers a
      * repeat with the SAME verdict (see `FloorHost.validate`).
      */
-    | { kind: 'claimItem'; at: GridPos; itemKey: string }
+    | { kind: 'claimItem'; at: GridPos; itemKey: string; missionId?: string }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
@@ -355,7 +355,17 @@ export type FloorEventBody =
      * `FloorItemInstance`): a claim that arrives after the tile has been
      * re-stocked by a drop must not retire the new stack.
      */
-    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string; instanceId: string }
+    | {
+          kind: 'itemClaimed';
+          peerId: string;
+          at: GridPos;
+          itemKey: string;
+          instanceId: string;
+          /** Exact staged find-item objective, absent for ordinary loot. */
+          missionId?: string;
+          /** One owner receives the sole physical item copy. */
+          recipientPeerId?: string;
+      }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     /**
      * A `reviveTeammate` intent was refused: nobody is down under that id
