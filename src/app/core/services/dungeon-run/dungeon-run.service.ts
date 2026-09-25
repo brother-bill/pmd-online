@@ -1,9 +1,12 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { LogLine, LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
+import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bossLevel,
     dungeonLevel,
@@ -73,8 +76,186 @@ export interface RunResume {
     }[];
 }
 
+/**
+ * ════ The previous expedition's combat log ════════════════════════════════
+ *
+ * Kept for the hub's "Last Expedition" page (`LastRunLogDialogComponent`).
+ *
+ * ── Lifecycle ────────────────────────────────────────────────────────────
+ *
+ * ONE slot. `DungeonTurnStore.endDungeon()` hands it here (`recordLastRun`)
+ * the moment a live run closes — a clear, an escape, a defeat, a Rest, a
+ * forfeited spar — and the next run's close overwrites it. Starting a run does NOT clear it: the old
+ * log stays readable until there is a newer one to replace it with, so a
+ * run abandoned by a reload leaves the previous log standing rather than
+ * an empty page. A co-op revive reopens the run and the eventual second
+ * close overwrites the first capture with the fuller log, which is the same
+ * rule rather than a special case.
+ *
+ * ── Bounds ───────────────────────────────────────────────────────────────
+ *
+ * The newest `LAST_RUN_LOG_LINES` lines, then trimmed from the oldest end
+ * until the serialised slot fits `LAST_RUN_LOG_MAX_CHARS`. So the stored
+ * size is capped no matter how long the run or how long the names in its
+ * params were, and there is never more than one run on disk.
+ *
+ * ── Storage ──────────────────────────────────────────────────────────────
+ *
+ * localStorage, not the save: this is a convenience for the device the run
+ * was played on, and a combat log riding every `pmd/save` snapshot to the
+ * backend is exactly the save growth this must not cause. It is stored as
+ * the `{ key, params }` pairs the store holds (doc 30 §1.7), never as prose,
+ * so a language switch re-translates it like live scrollback. A slot that
+ * fails the shape check on read is treated as no slot at all.
+ */
+export const LAST_RUN_LOG_KEY = 'pmd.dungeon.lastRunLog';
+
+/** Lines kept: what a reader can reasonably page through. */
+export const LAST_RUN_LOG_LINES = BALANCE.lastRunLogLines;
+
+/** Stored-slot bound in UTF-16 code units; params may contain long names. */
+export const LAST_RUN_LOG_MAX_CHARS = BALANCE.lastRunLogMaxChars;
+
+/** Lines per page on the hub's page — twice the defeat dialog's five. */
+export const LAST_RUN_LOG_PAGE_SIZE = BALANCE.lastRunLogPageSize;
+
+/** Bumped when the stored shape changes; an older slot then reads as empty. */
+const LAST_RUN_LOG_VERSION = 1;
+
+/**
+ * How the run ended, as the page words it. `left` is a close with no end
+ * reason: a Rest that parked the run, a forfeited spar, a scene torn down.
+ */
+export type LastRunOutcome = 'defeat' | 'clear' | 'escape' | 'left';
+
+export interface LastRunLog {
+    /** Registry display name, or null for a run with no dungeon def (dojo). */
+    dungeonName: string | null;
+    outcome: LastRunOutcome;
+    /** The floor the run closed on. */
+    floor: number;
+    /** Lines, oldest first — the newest ones kept when the run was longer. */
+    lines: TurnMessage[];
+    /** True when older lines were dropped to fit the bounds. */
+    truncated: boolean;
+}
+
+/** The subset of `Storage` this module touches. */
+export type LastRunLogStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * Snapshot a closing run into the bounded slot. Lines are copied, so the
+ * store's own array (and anything holding it) is never shared.
+ */
+export function captureLastRunLog(
+    run: { dungeonName: string | null; outcome: LastRunOutcome; floor: number },
+    messages: readonly TurnMessage[],
+    limits: { lines: number; chars: number } = {
+        lines: LAST_RUN_LOG_LINES,
+        chars: LAST_RUN_LOG_MAX_CHARS,
+    },
+): LastRunLog {
+    let lines = messages.slice(-limits.lines).map(message => ({ ...message }));
+    let truncated = lines.length < messages.length;
+    const size = (kept: TurnMessage[]) =>
+        serialise({ ...run, lines: kept, truncated: true }).length;
+    // Oldest lines go first, a quarter at a time: a handful of passes even
+    // for a slot that is wildly over, and the newest lines always survive.
+    while (lines.length > 0 && size(lines) > limits.chars) {
+        lines = lines.slice(Math.max(1, Math.floor(lines.length / 4)));
+        truncated = true;
+    }
+    return { ...run, lines, truncated };
+}
+
+function serialise(log: LastRunLog): string {
+    return JSON.stringify({ v: LAST_RUN_LOG_VERSION, ...log });
+}
+
+/** `window.localStorage`, or null where storage is absent or blocked. */
+export function defaultLastRunLogStorage(): LastRunLogStorage | null {
+    try {
+        return typeof localStorage === 'undefined' ? null : localStorage;
+    } catch {
+        // Safari in private mode throws on the property itself.
+        return null;
+    }
+}
+
+/** Write the slot, or clear it with null. A full or blocked quota costs the page, nothing more. */
+export function writeLastRunLog(storage: LastRunLogStorage | null, log: LastRunLog | null): void {
+    try {
+        if (log) storage?.setItem(LAST_RUN_LOG_KEY, serialise(log));
+        else storage?.removeItem(LAST_RUN_LOG_KEY);
+    } catch {
+        /* see above */
+    }
+}
+
+/** Read the slot, shape-checked; null when there is nothing usable. */
+export function readLastRunLog(storage: LastRunLogStorage | null): LastRunLog | null {
+    try {
+        const raw = storage?.getItem(LAST_RUN_LOG_KEY);
+        if (!raw || raw.length > LAST_RUN_LOG_MAX_CHARS) return null;
+        const parsed: unknown = JSON.parse(raw);
+        if (!isRecord(parsed) || parsed['v'] !== LAST_RUN_LOG_VERSION) return null;
+        const { dungeonName, outcome, floor, lines, truncated } = parsed;
+        if (dungeonName !== null && typeof dungeonName !== 'string') return null;
+        if (!isOutcome(outcome)) return null;
+        if (!isWholeNumber(floor) || typeof truncated !== 'boolean') return null;
+        if (!Array.isArray(lines) || lines.length > LAST_RUN_LOG_LINES) return null;
+        if (!lines.every(isTurnMessage)) return null;
+        return { dungeonName, outcome, floor, lines, truncated };
+    } catch {
+        return null;
+    }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isWholeNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isOutcome(value: unknown): value is LastRunOutcome {
+    return value === 'defeat' || value === 'clear' || value === 'escape' || value === 'left';
+}
+
+function isTurnMessage(value: unknown): value is TurnMessage {
+    return isRecord(value) && isWholeNumber(value['turn']) && isLogLine(value, 0);
+}
+
+/** A line nests a line only as a translated param, so a shallow cap is plenty. */
+const MAX_PARAM_DEPTH = 4;
+
+function isLogLine(value: unknown, depth: number): value is LogLine {
+    if (!isRecord(value) || typeof value['key'] !== 'string') return false;
+    const params = value['params'];
+    if (params === undefined) return true;
+    if (!isRecord(params)) return false;
+    return Object.values(params).every(param => isParam(param, depth));
+}
+
+function isParam(value: unknown, depth: number): value is LogParamValue {
+    if (typeof value === 'string') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    return depth < MAX_PARAM_DEPTH && isLogLine(value, depth + 1);
+}
+
 @Injectable({ providedIn: 'root' })
 export class DungeonRunService {
+    /**
+     * The previous run's log, bounded — see "The previous expedition's
+     * combat log" above. Read from storage at construction so a reload keeps
+     * it; survives `startRun`/`endRun` on purpose.
+     */
+    private readonly _lastRunLog = signal<LastRunLog | null>(
+        readLastRunLog(defaultLastRunLogStorage()),
+    );
+    readonly lastRunLog = this._lastRunLog.asReadonly();
+
     private readonly _dungeon = signal<DungeonDef | null>(null);
     private readonly _onBossFloor = signal(false);
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
@@ -508,5 +689,25 @@ export class DungeonRunService {
                 };
             })
             .filter(cfg => cfg.id !== '0000');
+    }
+
+    /**
+     * A live run just closed: replace the hub's copy with this one, bounded,
+     * and write it through to the device. Called once per close by
+     * `DungeonTurnStore.endDungeon()`, which knows which call is the close.
+     */
+    recordLastRun(
+        run: { dungeonName: string | null; outcome: LastRunOutcome; floor: number },
+        messages: readonly TurnMessage[],
+    ): void {
+        const log = captureLastRunLog(run, messages);
+        this._lastRunLog.set(log);
+        writeLastRunLog(defaultLastRunLogStorage(), log);
+    }
+
+    /** Forget the previous run's log — the e2e reset's save wipe. */
+    clearLastRunLog(): void {
+        this._lastRunLog.set(null);
+        writeLastRunLog(defaultLastRunLogStorage(), null);
     }
 }

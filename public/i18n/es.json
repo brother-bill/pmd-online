@@ -3106,10 +3106,6 @@
                 "no-status": "Sin problemas de estado",
                 "floor": "Piso S{{floor}}",
                 "log": "Últimos turnos",
-                "turn": "Turno {{turn}}:",
-                "older": "Anteriores",
-                "newer": "Siguientes",
-                "page": "{{page}} / {{total}}",
                 "return": "Volver"
             },
             "floorCard": {
@@ -3135,6 +3131,28 @@
                 "body": "{{name}} pidió un {{item}} y llevas uno en la bolsa. ¿Se lo das?",
                 "give": "Dar {{item}}",
                 "keep": "Ahora no"
+            },
+            "logPages": {
+                "turn": "Turno {{turn}}:",
+                "older": "Anteriores",
+                "newer": "Siguientes",
+                "page": "{{page}} / {{total}}"
+            },
+            "lastLog": {
+                "open": "Última expedición",
+                "title": "Última expedición",
+                "unnamed": "Una expedición",
+                "outcome": {
+                    "defeat": "Derrota en el piso S{{floor}}.",
+                    "clear": "Superada en el piso S{{floor}}.",
+                    "escape": "Huida desde el piso S{{floor}}.",
+                    "left": "Salida en el piso S{{floor}}."
+                },
+                "log": "Registro de la expedición",
+                "truncated": "Se muestran las últimas {{count}} líneas.",
+                "empty": "Aún no hay registro de expediciones. Después de tu próxima salida, podrás leer aquí lo que pasó.",
+                "noLines": "No se registró nada en esta expedición.",
+                "close": "Cerrar"
             }
         },
         "district": {

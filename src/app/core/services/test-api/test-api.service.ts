@@ -351,6 +351,9 @@ export class TestApiService {
     }): Promise<void> {
         await this.db.clearRunState();
         await this.save.resetSave();
+        // The hub's "Last Expedition" slot lives in localStorage, outside
+        // the save, so the wipe above does not reach it (DungeonRunService).
+        this.run.clearLastRunLog();
         // `ProgressService` publishes the cleared set as SIGNALS. They follow
         // the doc through a live query now, so the wipe above does reach
         // them — but on the stream's schedule, and this reset is awaited by
