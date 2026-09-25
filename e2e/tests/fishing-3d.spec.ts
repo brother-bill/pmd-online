@@ -76,4 +76,18 @@ test('the Lakeside 3D tab draws the lake and a cast is announced', async ({ game
     await pond.getByRole('button', { name: 'Cast', exact: true }).click();
     await expect(pond.getByRole('log', { name: 'Pond log' })).toContainText('You cast the line out over the pond');
     await expect(lake).toHaveAccessibleName(/bobber is floating/i);
+
+    // Full screen (owner, 2026-09-24): the stage fills the screen and the
+    // canvas redraws at the new size; the pond behind it is still open after.
+    const before = await lake.boundingBox();
+    await pond.getByRole('button', { name: 'Full screen', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className ?? '')).toContain('stage');
+    const viewport = page.viewportSize()!;
+    await expect
+        .poll(async () => (await lake.boundingBox())?.width ?? 0, { message: 'the canvas grows to the screen' })
+        .toBeGreaterThan(viewport.width * 0.95);
+    expect((await lake.boundingBox())!.width).toBeGreaterThan(before!.width);
+    await pond.getByRole('button', { name: 'Exit full screen', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(pond).toBeVisible();
 });
