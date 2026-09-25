@@ -17,6 +17,7 @@ import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { cellCentre, unitsToWorld } from '../restaurant-map';
 import { bubbleSignature, bubblesFor, customerEvents, patienceFor } from './customer-cues';
 import type { BubbleCue, PatienceCue } from './customer-cues';
+import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 /**
  * The two services this layer needs that `KitchenLayerContext` does not
@@ -33,8 +34,12 @@ interface SceneServices {
 
 /** World px from a sprite's position to the tail of a bubble over its head (the hub's 26, on 16 px cells). */
 const HEAD_DY = 22;
-/** Bubble text, world px — snapped by `worldTextRaster`; ×4 on a desktop room. */
-const BUBBLE_TEXT_PX = 6;
+/**
+ * Bubble text, world px — snapped by `worldTextRaster`; ×4 on a desktop room.
+ * The café's floor (`kitchen-text.ts`): the 6 this was rastered to 8 at zoom
+ * 4 but to 6 on a denser canvas.
+ */
+const BUBBLE_TEXT_PX = KITCHEN_TEXT_PX.label;
 const BUBBLE_MAX_W = 64;
 /** A dish icon beside its order bubble, world px. */
 const ICON_PX = 10;
@@ -421,7 +426,7 @@ export class CustomerLayer implements KitchenLayer {
     private coinPop(station: number, amount: number): void {
         const at = cellCentre(this.context.layout.w, this.context.grid.stations[station]?.c ?? 0);
         const label = this.context
-            .text(at.x, at.y - 8, this.context.storyText('story.restaurant.customer.bubble.paid', { amount: String(amount) }), 6, {
+            .text(at.x, at.y - 8, this.context.storyText('story.restaurant.customer.bubble.paid', { amount: String(amount) }), KITCHEN_TEXT_PX.label, {
                 color: '#ffd84a',
                 stroke: '#3a2a0a',
                 strokeThickness: 2,

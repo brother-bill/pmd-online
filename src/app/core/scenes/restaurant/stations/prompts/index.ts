@@ -9,6 +9,7 @@ import { ROOM_CELL_PX } from '../../restaurant-map';
 import { promptGlyph } from './prompt-glyphs';
 import type { PromptVerb, StationPrompt } from './prompt-model';
 import { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
+import { KITCHEN_TEXT_PX } from '../../kitchen-text';
 
 export { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
 export type { StationPrompt, StoveArcs } from './prompt-model';
@@ -63,7 +64,7 @@ export class StationPrompts {
     constructor(private readonly ctx: KitchenLayerContext) {
         this.g = ctx.scene.add.graphics().setDepth(UI_DEPTH + 0.5);
         this.label = ctx
-            .text(0, 0, '', 6, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' })
+            .text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' })
             .setOrigin(0.5, 1)
             .setDepth(UI_DEPTH + 2)
             .setVisible(false);
@@ -135,8 +136,8 @@ export class StationPrompts {
         if (prompt.word) parts.push(this.ctx.storyText(`story.restaurant.prompt.${prompt.word}`));
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
         const { x } = this.centre(input.target);
-        // Above the station's name label (the stations view's, on the cell's top edge).
-        const top = Math.floor(input.target / this.ctx.grid.w) * PX - 7;
+        // Above the station's name label (the stations view's, on the cell's top edge, one label tall).
+        const top = Math.floor(input.target / this.ctx.grid.w) * PX - 1 - KITCHEN_TEXT_PX.label;
         this.label
             .setText(parts.join(' '))
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')

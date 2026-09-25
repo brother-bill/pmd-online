@@ -19,6 +19,7 @@ import { itemTexture, tokenTexture } from './kitchen-item-art';
 import { ImagePool, TextPool } from './kitchen-pools';
 import { stationTag, stationTagKey } from './station-tags';
 import type { StationTag } from './station-tags';
+import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 /**
  * Every station, drawn from the machine's state (doc 45 §2.2, §4.5, §6.3).
@@ -64,9 +65,13 @@ const PX = ROOM_CELL_PX;
 const R = BALANCE.restaurant;
 const WASH_TICKS = Math.round(R.washSecondsPerPlate * R.tickHz);
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
-/** A station tag's type size, in world px, and the smallest a long word is set to fit its block. */
-const TAG_PX = 6;
-const TAG_MIN_PX = 3;
+/**
+ * A station tag's type size, and the smallest a long word is set to fit its
+ * block — 6 still rasters to 8 at the café's zoom 4 (`kitchen-text.ts`), so
+ * in practice only a denser canvas ever shrinks one.
+ */
+const TAG_PX = KITCHEN_TEXT_PX.label;
+const TAG_MIN_PX = 6;
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 
@@ -133,12 +138,12 @@ export class StationsView {
         const { scene } = ctx;
         this.ui = scene.add.graphics().setDepth(UI_DEPTH);
         this.images = new ImagePool(scene);
-        this.counts = new TextPool(() => ctx.text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 }));
+        this.counts = new TextPool(() => ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 }));
         this.glyphs = new TextPool(() =>
-            ctx.text(0, 0, '', 8, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
+            ctx.text(0, 0, '', KITCHEN_TEXT_PX.mark, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
         );
         this.nameLabel = ctx
-            .text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 })
+            .text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 })
             .setOrigin(0.5, 1)
             .setDepth(UI_DEPTH + 1)
             .setVisible(false);
