@@ -101,6 +101,8 @@ export const BALANCE = {
     floorEventReplayPageSize: 128,
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
+    /** Party stairs wait before the floor advances without full quorum. */
+    stairsVoteMs: 30_000,
 
     /**
      * Reload → rejoin (doc 10 §2 session lifecycle).
