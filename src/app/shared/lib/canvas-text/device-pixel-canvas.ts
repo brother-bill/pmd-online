@@ -189,7 +189,7 @@ const WEBGL = 2;
 
 /**
  * Put `game`'s canvas on device pixels. Installed once, next to
- * `patchPhaserGamepadPlugin()`; returns the uninstaller. Safe to call before
+ * `scopeGameKeyboardCapture()`; returns the uninstaller. Safe to call before
  * the renderer has booted (it waits for the game's READY).
  */
 export function installDevicePixelCanvas(game: Phaser.Game): () => void {

@@ -54,15 +54,17 @@ Delete this file before opening the PR.
    through that camera). v3 never drew the shine at all, so no regression; FOLLOW-UP.
    Unmasked, the shine draws at every DPR (checked).
 
+8. **P4-5 done:** `patchPhaserGamepadPlugin` retired (v4.2.1 ships the same null
+   guards); `phaser-gamepad-upstream.spec.ts` loads the REAL vendor prototype by
+   path (checked: the same calls throw on v3.90's source). Mock has `TintModes`,
+   fake sprite `setTintMode`. CLAUDE.md lines updated, AGENTS.md regenerated.
+
 ## Left
 
 - **P4-4:** weather TileSprite (`displayTexture` is null in WebGL on v4) +
   test-api reads (`test-api.service.ts` ~163-175, ~2757-2813); dungeon-rain@dpr2
   was 17 % over; `setTintFill` (none found in src). Look at café (1 %),
   north-walk (0.16 %, expected: no scroll floor), lakeside@dpr1 (0.28 %) diffs.
-- **P4-5:** `src/testing/phaser*.ts` to v4 shape (TintModes, filters,
-  vertexRoundMode); retire `patchPhaserGamepadPlugin` if upstream fixed it,
-  keeping its spec as a guard on the real prototype.
 - **P4-6:** full `pnpm run test` (4 goldens), `tsc` ×2 (both clean now), eslint,
   `validate:story-keys`; Playwright: ui-scale-probe, fishing-3d, restaurant,
   dungeon-run, landing-round-trip; re-capture P4-1 and diff; PR body table.
