@@ -3530,6 +3530,29 @@
             }
         },
         "restaurant": {
+            "cafe3d": {
+                "door": "Café de Spinda — puerta 3D",
+                "title": "Café de Spinda en 3D",
+                "intro": "Una muestra jugable de la misma cocina desde otro ángulo.",
+                "leave": "Salir del café",
+                "recentre": "Centrar la cámara",
+                "day": "Luz diurna",
+                "night": "Luz nocturna",
+                "move": "Mover al chef",
+                "moveUp": "Mover arriba",
+                "moveDown": "Mover abajo",
+                "moveLeft": "Mover a la izquierda",
+                "moveRight": "Mover a la derecha",
+                "interact": "Recoger o soltar",
+                "controls": "WASD o el stick izquierdo mueven. Arrastra o usa el stick derecho para girar. Q y E acercan; Espacio interactúa.",
+                "interrupted": "El café 3D se ha interrumpido. Vuelve a los terrenos del gremio e inténtalo de nuevo.",
+                "sceneDay": "Una cocina tridimensional luminosa con el chef en el centro.",
+                "sceneNight": "Una cocina tridimensional iluminada suavemente de noche con el chef en el centro.",
+                "handsEmpty": "El chef no lleva nada en las patas.",
+                "holdingIngredient": "El chef lleva un ingrediente.",
+                "pickedUp": "Ingrediente recogido.",
+                "putDown": "Ingrediente soltado."
+            },
             "dish": {
                 "apple_slices": "Rodajas de manzana",
                 "oran_stew": "Guiso de baya Aranja",
@@ -3628,6 +3651,10 @@
                 }
             },
             "upgrade": {
+                "running_shoes": {
+                    "name": "Zapatillas de correr",
+                    "desc": "Los cocineros se mueven un 25 % más rápido durante el resto de la partida."
+                },
                 "second_stove": {
                     "name": "Segundo fogón",
                     "desc": "La encimera libre se convierte en un fogón con su olla o sartén."
@@ -3879,6 +3906,7 @@
                 "takings": "Caja",
                 "tips": "Propinas",
                 "combo": "Combo",
+                "upgrades": "Mejoras de la partida",
                 "chefs": "Cocineros",
                 "you": "Tú",
                 "host": "Anfitrión",

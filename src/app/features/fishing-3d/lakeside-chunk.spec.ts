@@ -28,6 +28,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
+const CAFE_FEATURE_DIR = join(APP_ROOT, 'src/app/features/cafe-3d');
 /** The three.js half of the shared lib (F3D-2): lazy with the view, never main. */
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'lakeside-view.component.ts');
@@ -114,21 +115,21 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         expect(gzip).toBeLessThan(MAX_GZIP_BYTES);
     }, 60_000);
 
-    it('only features/fishing-3d and shared/lib/three import three', () => {
+    it('only the lazy 3D features and shared/lib/three import three', () => {
         const appDir = join(APP_ROOT, 'src');
         const importsThree = /from\s+['"]three(?:\/[^'"]*)?['"]|import\(\s*['"]three/;
         const offenders = sourceFiles(appDir)
-            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAFE_FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
     });
 
-    it('shared/lib/three is reached from features/fishing-3d alone, so it stays behind the @defer', () => {
+    it('shared/lib/three is reached only from lazy 3D features', () => {
         const appDir = join(APP_ROOT, 'src');
         const importsLib = /from\s+['"][^'"]*\/lib\/three\/[^'"]*['"]|import\(\s*['"][^'"]*\/lib\/three\//;
         const offenders = sourceFiles(appDir)
-            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAFE_FEATURE_DIR + sep) && !path.startsWith(THREE_LIB_DIR + sep))
             .filter(path => importsLib.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);

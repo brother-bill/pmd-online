@@ -75,15 +75,20 @@ const MOVED = [
  * → 6/12/18, doc 45 §13.1): solo, a 2★ day needs round(12 × 0.775 × the
  * day's arrival scale) = 9, 10 and 10 dishes on days 1–3, against 8, 9 and
  * 8 served — so every day is still 1★ and the ledger, till and hash stand.
+ *
+ * Re-pinned by R24: the base walk rises from 70/49 to 90/63 units a tick
+ * (≈ 7 cells/s). The solo bot serves 10/11/9 dishes instead of 8/9/8; days
+ * 1 and 2 consequently reach 2★ while day 3 stays 1★. The plate-rack buy is
+ * unchanged, so the till becomes 479 − 150 + 495 + 461 = 1,285.
  */
 const GOLDEN = {
-    // 387 − 150 (the plate rack) + 396 + 403.
-    till: 1036,
-    hash: 1103739479,
+    // 479 − 150 (the plate rack) + 495 + 461.
+    till: 1285,
+    hash: 1416610672,
     ledger: [
-        { day: 1, takings: 387, served: 8, lost: 0, limit: 4, stars: 1, mods: [] },
-        { day: 2, takings: 396, served: 9, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
-        { day: 3, takings: 403, served: 8, lost: 0, limit: 4, stars: 1, mods: ['outage'] },
+        { day: 1, takings: 479, served: 10, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 495, served: 11, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
+        { day: 3, takings: 461, served: 9, lost: 0, limit: 4, stars: 1, mods: ['outage'] },
     ],
 };
 

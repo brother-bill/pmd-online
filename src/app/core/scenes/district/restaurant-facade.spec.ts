@@ -45,15 +45,17 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         expect(signText.x + half).toBeLessThanOrEqual(sign.x + sign.w);
     });
 
-    it('is a ~96×72 front standing on Spinda’s post, door over the post', () => {
+    it('is a two-door front standing on Spinda’s post, with the 3D door to its right', () => {
         const width = LAYOUT.roof.eavesRight - LAYOUT.roof.eavesLeft;
         const height = LAYOUT.baseY - LAYOUT.roof.ridgeY;
         expect(width).toBeGreaterThanOrEqual(96);
-        expect(width).toBeLessThanOrEqual(112);
+        expect(width).toBeLessThanOrEqual(128);
         expect(height).toBeGreaterThanOrEqual(56);
         expect(height).toBeLessThanOrEqual(80);
         expect(LAYOUT.door.x + LAYOUT.door.w / 2).toBe(ANCHOR.x);
         expect(LAYOUT.door.y + LAYOUT.door.h).toBe(LAYOUT.baseY);
+        expect(LAYOUT.cafe3dDoor.x).toBeGreaterThan(LAYOUT.door.x + LAYOUT.door.w);
+        expect(LAYOUT.cafe3dDoor.y + LAYOUT.cafe3dDoor.h).toBe(LAYOUT.baseY);
     });
 
     it('stands on nobody: no townsfolk, decoration or other marker inside the building', () => {
@@ -65,7 +67,7 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         const others = [
             ...layer('NPCs'),
             ...layer('Decorations'),
-            ...layer('Stations').filter(p => p.name !== 'restaurant'),
+            ...layer('Stations').filter(p => p.name !== 'restaurant' && p.name !== 'restaurant-3d'),
         ];
         expect(others.filter(inside).map(p => `${p.name}@${p.x},${p.y}`)).toEqual([]);
     });

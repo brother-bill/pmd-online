@@ -232,6 +232,18 @@ describe('planning — the host\'s inputs, validated in the reducer (§13.3, §1
         expect(s.run!.till).toBe(0);
     });
 
+    it('buys Running Shoes after day 1 and keeps their one-stack speed boost for the run', () => {
+        let s = planningOn(2, 200);
+        const x = s.chefs[0].x;
+        s = stepKitchen(s, [host({ kind: 'buy', u: 'running_shoes' })]);
+        expect(s.appliances).toEqual(['running_shoes']);
+        expect(s.run!.till).toBe(0);
+        s = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'mv', d: 3, x: 0, y: 0 } }]);
+        expect(s.chefs[0].x).toBe(x + Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult));
+        const twice = stepKitchen(s, [host({ kind: 'buy', u: 'running_shoes' })]);
+        expect(twice.appliances).toEqual(['running_shoes']);
+    });
+
     it('sells the mop at half price on the eve of a rainy day', () => {
         expect(upgradePrice('mop', dayDefFor(7))).toBe(R.upgrades.mop.price / 2);
         expect(upgradePrice('mop', dayDefFor(6))).toBe(R.upgrades.mop.price);
