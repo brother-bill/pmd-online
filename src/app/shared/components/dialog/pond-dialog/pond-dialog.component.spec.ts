@@ -9,25 +9,17 @@ import { PondDialogComponent } from './pond-dialog.component';
 import {
     FishingService,
     type FishingHeldItem,
-    type FishingReel,
     type FishingUiPhase,
 } from '../../../../core/services/fishing/fishing.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
-import { BALANCE } from '../../../config/balance.config';
 import { FISHING_RODS } from '../../../config/fishing.config';
 import { emptyFishingRecord } from '../../../lib/fishing/fishing-records';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 
 /**
- * Playtest 2026-09-12, the owner's own session: "how does one fish?".
- *
- * The pond dialog used to open on a tab holding one line of flavour, a rod
- * name, two accessibility toggles and a Cast button — the cast→strike→reel
- * loop was only ever described inside the overlay you reach BY casting, and
- * the ticket counter at the top was a number with no story attached. So
- * these are legibility tests, not behaviour tests: they render the real
- * component against the REAL en.json and assert that a player standing at
- * the pond can read what this is, what to do now, and what opens later.
+ * The pond opens straight into the 3D lake. These tests pin the default
+ * view, its accessible fallback, and the separate Log and Rods tabs while
+ * checking copy against the real en.json.
  *
  * Rendering against en.json is the point — a spec with a stub dictionary
  * would pass with the copy deleted.
@@ -66,11 +58,7 @@ const transStub = {
 let held: FishingHeldItem[] = [];
 
 const fishingStub = {
-    patientFishing: signal(false),
-    simpleReel: signal(false),
     phase: signal<FishingUiPhase>('idle'),
-    reel: signal<FishingReel>('2d'),
-    loadSettings: async () => undefined,
     contestSpeciesToday: () => null,
     gateContext: async () => ({
         pondUnlocked: true,
@@ -81,8 +69,6 @@ const fishingStub = {
     start: async () => undefined,
     buyPrize: async () => 'refused' as const,
     heldForYou: async (): Promise<FishingHeldItem[]> => held,
-    setPatientFishing: async () => undefined,
-    setSimpleReel: async () => undefined,
 };
 
 const recordsStub = {
@@ -125,7 +111,6 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         held = [];
-        fishingStub.reel.set('2d');
         fishingStub.phase.set('idle');
     });
 
@@ -148,39 +133,26 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
         );
     });
 
-    it('spells the whole cast → strike → reel → land loop out on the Fish tab', async () => {
-        const { el } = await render();
-        expect(el.textContent).toContain(lookup('story.fishing.ui.how.title'));
-        const steps = [...el.querySelectorAll('.steps li')].map(li => li.textContent?.trim());
-        expect(steps).toEqual([
-            lookup('story.fishing.ui.how.1'),
-            lookup('story.fishing.ui.how.2'),
-            lookup('story.fishing.ui.how.3'),
-            lookup('story.fishing.ui.how.4'),
+    it('opens the 3D lake by default and keeps Log and Rods as separate tabs', async () => {
+        const { el } = await render({ lakeAvailable: true });
+        const tabs = [...el.querySelectorAll<HTMLButtonElement>('button.tab')];
+        expect(tabs.map(button => button.textContent?.trim())).toEqual([
+            expect.stringContaining(lookup('story.fishing.ui.tab.lake')),
+            expect.stringContaining(lookup('story.fishing.ui.tab.log')),
+            expect.stringContaining(lookup('story.fishing.ui.tab.rods')),
         ]);
+        expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+        expect(el.querySelector('.tab-panel')?.classList.contains('lake')).toBe(true);
+        expect(el.querySelector('button.cast')).toBeNull();
+        expect(el.querySelector('.steps')).toBeNull();
     });
 
-    it('the loop is readable BEFORE casting — it sits above the Cast button', async () => {
-        const { el } = await render();
-        const cast = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button =>
-            button.textContent?.trim().includes(lookup('story.fishing.ui.cast')),
-        );
-        expect(cast, 'no Cast button').toBeTruthy();
-        const steps = el.querySelector('.steps');
-        expect(steps).not.toBeNull();
-        // DOCUMENT_POSITION_FOLLOWING: the button comes after the steps.
-        expect(steps!.compareDocumentPosition(cast!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('says where tickets come from, using the live BALANCE numbers', async () => {
-        const { el } = await render();
-        const help = lookup('story.fishing.ui.ticketsHelp')
-            .replace('{{perCatch}}', String(BALANCE.fishTicketsPerCatch))
-            .replace('{{cap}}', String(BALANCE.fishTicketCapPerDay))
-            .replace('{{bonus}}', String(BALANCE.fishContestBonus));
-        expect(el.textContent).toContain(help);
-        // The copy must not hard-code the economy it is describing.
-        expect(lookup('story.fishing.ui.ticketsHelp')).toContain('{{cap}}');
+    it('explains an unavailable 3D view accessibly without offering a 2D fishing fallback', async () => {
+        const { el } = await render({ lakeAvailable: false });
+        expect(el.querySelector('.lake-unavailable')?.getAttribute('role')).toBe('status');
+        expect(el.textContent).toContain(lookup('story.fishing.ui.lake.unavailableTitle'));
+        expect(el.textContent).toContain(lookup('story.fishing.ui.lake.unavailable'));
+        expect(el.querySelector('button.cast')).toBeNull();
     });
 
     it('the Rods tab says what each rod DOES as well as what opens it', async () => {
@@ -245,37 +217,9 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
         });
     });
 
-    /**
-     * Doc 44 F3D-1 (D1): Lakeside 3D is a tab beside the 2D pond, offered
-     * only where the device can draw it, and its view is a deferred chunk.
-     */
-    describe('the Lakeside 3D tab', () => {
-        const lakeTab = (el: HTMLElement) =>
-            [...el.querySelectorAll<HTMLButtonElement>('button.tab')].find(button =>
-                button.textContent?.trim().includes(lookup('story.fishing.ui.tab.lake')),
-            );
-
-        it('is not offered on a device that fails the gate (jsdom has no WebGL2)', async () => {
-            const { el } = await render();
-            expect(lakeTab(el)).toBeUndefined();
-        });
-
-        it('is a named tab after the 2D ones, and the 2D pond stays the default', async () => {
-            const { el } = await render({ lakeAvailable: true });
-            const tab = lakeTab(el);
-            expect(tab, 'no Lakeside tab').toBeTruthy();
-            expect(tab!.getAttribute('role')).toBe('tab');
-            expect(tab!.disabled).toBe(false);
-            expect(tab!.textContent?.trim()).toContain(lookup('story.fishing.ui.tab.lake'));
-            const tabs = [...el.querySelectorAll<HTMLButtonElement>('button.tab')];
-            expect(tabs.at(-1)).toBe(tab);
-            expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-        });
-
-        it('opens a deferred view — nothing of the lake loads until the tab does', async () => {
-            const { fixture, el, openTab } = await render({ lakeAvailable: true });
-            expect(await fixture.getDeferBlocks()).toHaveLength(0);
-            openTab(lookup('story.fishing.ui.tab.lake'));
+    describe('the deferred lake view', () => {
+        it('is deferred so Three.js stays out of the initial pond chunk', async () => {
+            const { fixture, el } = await render({ lakeAvailable: true });
             expect(await fixture.getDeferBlocks()).toHaveLength(1);
             expect(el.querySelector('app-lakeside-view')).toBeNull();
             const panel = el.querySelector<HTMLElement>('.tab-panel')!;
@@ -283,21 +227,19 @@ describe('Whiscash Pond dialog — "how does one fish?"', () => {
             expect(panel.classList.contains('lake')).toBe(true);
         });
 
-        /** Doc 44 §1.1 (F3D-5): no switching views mid-cast — the reels test different skills. */
-        it('holds the lake tab while its line is out, says why, and lets go once the cast is over', async () => {
+        it('keeps the lake mounted while a bite is live and permits Log after the result', async () => {
             const { fixture, el, openTab } = await render({ lakeAvailable: true });
-            openTab(lookup('story.fishing.ui.tab.lake'));
-            fishingStub.reel.set('3d');
-            fishingStub.phase.set('wrangle');
-            openTab(lookup('story.fishing.ui.tab.fish'));
+            fishingStub.phase.set('bite');
+            openTab(lookup('story.fishing.ui.tab.log'));
             fixture.detectChanges();
-            expect(lakeTab(el)!.getAttribute('aria-selected')).toBe('true');
+            expect(el.querySelector('.tab-panel')?.classList.contains('lake')).toBe(true);
             expect(el.querySelector('.notice')?.textContent).toContain(lookup('story.fishing.ui.lake.lineOut'));
 
             fishingStub.phase.set('landed');
-            openTab(lookup('story.fishing.ui.tab.fish'));
+            openTab(lookup('story.fishing.ui.tab.log'));
             fixture.detectChanges();
-            expect(lakeTab(el)!.getAttribute('aria-selected')).toBe('false');
+            expect(el.querySelector('.tab-panel')?.classList.contains('lake')).toBe(false);
         });
     });
+
 });

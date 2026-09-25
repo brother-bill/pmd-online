@@ -92,7 +92,7 @@ describe('LakesideCamera — the same orbit from every input world (doc 44 §1.5
         expectPose(cam.goal, expected);
     });
 
-    it('gamepad: the left stick outside the wrangle (D4 a)', () => {
+    it('gamepad: the secondary stick can also orbit the presentation camera', () => {
         const cam = camera();
         cam.step(SWING_X / O.stickRadPerSec, pad([1, 0, 0, 0]));
         cam.step(SWING_Y / O.stickRadPerSec, pad([0, 1, 0, 0]));
@@ -216,58 +216,6 @@ describe('LakesideCamera — the same orbit from every input world (doc 44 §1.5
     it('a stick inside the deadzone is rest, not a slow drift', () => {
         const cam = camera();
         cam.step(10, pad([0.1, 0.05, -0.1, 0.1]));
-        expectPose(cam.goal, START);
-    });
-});
-
-describe('LakesideCamera — the wrangle (D4 a)', () => {
-    it('the left stick pulls the rod and leaves the camera where it is', () => {
-        const cam = camera();
-        cam.setWrangling(true);
-        cam.step(1, pad([-0.8, 0.3, 0, 0]));
-        expectPose(cam.goal, START);
-        expect(cam.pull()).toEqual({ x: -0.8, y: 0.3 });
-    });
-
-    it('the right stick and a drag still orbit during it', () => {
-        const cam = camera();
-        cam.setWrangling(true);
-        cam.step(SWING_X / O.stickRadPerSec, pad([-1, 0, 1, 0]));
-        expect(cam.goal.az).toBeCloseTo(START.az - SWING_X, 6);
-        cam.pointerDown(1, 0, 0);
-        cam.pointerMove(1, SWING_X / O.dragRadPerPx, 0);
-        expect(cam.goal.az).toBeCloseTo(START.az - 2 * SWING_X, 6);
-    });
-
-    it('the arrows are the keyboard’s left stick: they pull, and do not orbit', () => {
-        const cam = camera();
-        cam.setWrangling(true);
-        cam.keyDown('ArrowLeft');
-        cam.keyDown('s');
-        cam.step(1);
-        expectPose(cam.goal, START);
-        expect(cam.pull()).toEqual({ x: -1, y: 1 });
-    });
-
-    it('the reel pad pulls by where the finger sits, and wins while it is down', () => {
-        const cam = camera();
-        cam.setWrangling(true);
-        cam.step(0.016, pad([0.5, 0, 0, 0]));
-        cam.setReelPad(1.4);
-        expect(cam.pull()).toEqual({ x: 1, y: 0 });
-        cam.setReelPad(null);
-        expect(cam.pull()).toEqual({ x: 0.5, y: 0 });
-    });
-
-    it('outside the wrangle there is no pull, and leaving it drops a held one', () => {
-        const cam = camera();
-        cam.setReelPad(-1);
-        expect(cam.pull()).toEqual({ x: 0, y: 0 });
-        cam.setWrangling(true);
-        cam.keyDown('ArrowRight');
-        cam.setWrangling(false);
-        cam.step(1);
-        // The held arrow was the rod; it does not become an orbit on landing.
         expectPose(cam.goal, START);
     });
 });

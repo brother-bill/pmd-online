@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { FISHING_ANIMATIONS } from '../../config/sprite-animation-sets';
+import { FISHING_ANIMATIONS, LAKE_FLYER_ANIMATIONS } from '../../config/sprite-animation-sets';
 import { frameRect, PmdSpriteSheets, resolveAnimationSet, type SheetImage } from './pmd-sprite-sheets';
 
 /**
@@ -27,7 +27,7 @@ function anim(name: string, extra: Record<string, unknown> = {}) {
     };
 }
 
-/** Pikachu-ish: Idle, Walk, Attack, Hurt and a pile of things the lake never plays. No Throw, no Pull. */
+/** Pikachu-ish: Idle, Walk, Attack, Hover and a pile of things the lake never plays. No Throw. */
 const manifest = {
     id: '0025',
     name: 'Pikachu',
@@ -36,7 +36,7 @@ const manifest = {
         '0000': {
             metadata: { id: '0000', path: 'normal', isShiny: false },
             animations: Object.fromEntries(
-                ['Idle', 'Walk', 'Attack', 'Hurt', 'Sleep', 'Swing', 'Double'].map(n => [n, anim(n)]),
+                ['Idle', 'Walk', 'Attack', 'Hurt', 'Hover', 'Sleep', 'Swing', 'Double'].map(n => [n, anim(n)]),
             ),
         },
         '0001': {
@@ -88,12 +88,17 @@ function fakeCdn() {
 describe('resolveAnimationSet', () => {
     it('keeps what the species has and substitutes along the fishing fallbacks', () => {
         const roles = resolveAnimationSet(manifest.variants['0000'].animations, FISHING_ANIMATIONS);
-        expect(Object.fromEntries(roles)).toEqual({ Idle: 'Idle', Throw: 'Attack', Pull: 'Hurt' });
+        expect(Object.fromEntries(roles)).toEqual({ Idle: 'Idle', Throw: 'Attack' });
     });
 
     it('stands a species with no Idle on its Walk (the 2D rule), and drops a role nothing covers', () => {
         const roles = resolveAnimationSet({ Walk: {} }, ['Idle', 'Throw']);
         expect(Object.fromEntries(roles)).toEqual({ Idle: 'Walk' });
+    });
+
+    it('keeps distant lake wildlife to one hover animation atlas', () => {
+        const roles = resolveAnimationSet(manifest.variants['0000'].animations, LAKE_FLYER_ANIMATIONS);
+        expect(Object.fromEntries(roles)).toEqual({ Hover: 'Hover' });
     });
 });
 
@@ -106,9 +111,18 @@ describe('PmdSpriteSheets', () => {
         const fetchedAnims = new Set(
             requested.slice(1).map(u => /\/normal\/(\w+)-/.exec(u)?.[1]).filter((n): n is string => !!n),
         );
-        expect([...fetchedAnims].sort()).toEqual(['Attack', 'Hurt', 'Idle']);
+        expect([...fetchedAnims].sort()).toEqual(['Attack', 'Idle']);
         expect(sheet.animations.get('Throw')?.name).toBe('Attack');
-        expect(sheet.animations.get('Pull')?.name).toBe('Hurt');
+    });
+
+    it('loads only Hover for the shared background wildlife sheet', async () => {
+        const { sheets, requested } = fakeCdn();
+        const sheet = await sheets.load('0278', LAKE_FLYER_ANIMATIONS);
+        const fetchedAnims = new Set(
+            requested.slice(1).map(u => /\/normal\/(\w+)-/.exec(u)?.[1]).filter((n): n is string => !!n),
+        );
+        expect([...fetchedAnims]).toEqual(['Hover']);
+        expect(sheet.animations.get('Hover')?.name).toBe('Hover');
     });
 
     it('stands on the Shadow frame, keys frames by row and frame, and carries the hand data', async () => {

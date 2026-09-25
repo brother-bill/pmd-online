@@ -2,6 +2,12 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner. Fleet job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when a fleet proposal gets read as a work order._
 
+> **Implementation notice (#822):** this document is historical proposal
+> material, superseded by the shipped experience. The pond opens the 3D lake
+> automatically, and fishing uses one timed bite window with one configured
+> strike. The proposed 2D mode, wrangle/timing phases, and Patient/Simple
+> options below are not part of the implementation.
+
 **The owner's idea (2026-09-23), paraphrased from the ticket:** a **3D
 fishing mode** as an optional tab beside the current 2D fishing. The leader
 Pokémon, still a 2D sprite, stands at the water and casts. The scene is a

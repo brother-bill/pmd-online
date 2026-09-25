@@ -3287,9 +3287,10 @@
                 },
                 "lake": {
                     "loading": "Setting up the lake…",
-                    "loadFailed": "The lake view could not be loaded. The 2D pond still works.",
+                    "loadFailed": "The 3D lake could not be loaded. Close the pond and try again.",
                     "interrupted": "The lake view was interrupted.",
-                    "back2d": "Back to the 2D pond",
+                    "unavailableTitle": "The 3D lake is unavailable",
+                    "unavailable": "This browser may not support WebGL, or reduced-data mode is preventing the lake from loading. Turn off reduced-data mode or try a WebGL-compatible browser. You can close the pond below.",
                     "scene": {
                         "day": "A wooden jetty running out over a lake by day, reeds and rocks along the near shore, trees behind, and a wooded far bank in the haze beyond.",
                         "dawn": "A wooden jetty running out over a lake at dawn, the sun just up on the left and a pink mist over the far bank.",
@@ -3313,19 +3314,16 @@
                     },
                     "recentre": "Recentre",
                     "controls": {
-                        "keyboard": "Space or Enter casts, strikes and stops the marker. While a fish fights, the arrows or A and D pull the rod, and S pulls it back. Camera, with the lake selected: arrows or WASD turn it, Q and E zoom out and in, R puts it back. Or drag with the mouse and scroll to zoom.",
-                        "gamepad": "Ⓐ on the action button casts, strikes and stops the marker. While a fish fights, the left stick pulls the rod. Camera: either stick turns it otherwise, the right stick always does, LT and RT zoom, R3 puts it back.",
-                        "touch": "The action button casts, strikes and stops the marker. While a fish fights, pull with the pad at the bottom left. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
+                        "keyboard": "When the bobber dips, press {{strike}} once to catch. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
+                        "gamepad": "Press {{strike}} once when the bobber dips to catch. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
+                        "touch": "Tap the action button once when the bobber dips to catch. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
                     },
                     "action": {
-                        "cast": "Cast",
-                        "strike": "Strike!",
-                        "stop": "Stop",
-                        "reeling": "Pull the rod",
-                        "again": "Cast again"
+                        "waiting": "Waiting for a bite…",
+                        "strike": "Catch it!"
                     },
                     "pull": {
                         "left": "Pull left",

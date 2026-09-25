@@ -10,15 +10,11 @@ import {
     stepNightBlend,
 } from './lake-time';
 
-/** Local time today at `h:m` — the lake reads the device's own clock. */
-const at = (h: number, m = 0) => {
-    const d = new Date(2026, 8, 24);
-    d.setHours(h, m, 0, 0);
-    return d;
-};
+/** UTC time at `h:m`, matching the clock returned by `/pmd/daily`. */
+const at = (h: number, m = 0) => new Date(Date.UTC(2026, 8, 24, h, m));
 
 describe('lake time of day (doc 44 §1.3, D3)', () => {
-    it('follows the D3 clock: dawn 06-08, day 08-18, dusk 18-20, night 20-06', () => {
+    it('follows the resolved UTC clock: dawn 06-08, day 08-18, dusk 18-20, night 20-06', () => {
         expect(lakePhaseAt(at(5, 59))).toBe('night');
         expect(lakePhaseAt(at(6))).toBe('dawn');
         expect(lakePhaseAt(at(8))).toBe('day');
@@ -38,11 +34,10 @@ describe('lake time of day (doc 44 §1.3, D3)', () => {
         expect(clockNightWeight(at(8))).toBe(0);
     });
 
-    it('the override pins the sky whatever the clock says', () => {
-        expect(lakeNightTarget('day', at(23))).toBe(0);
-        expect(lakeNightTarget('night', at(12))).toBe(1);
-        expect(lakeNightTarget('clock', at(23))).toBe(1);
-        expect(lakeNightTarget('clock', at(12))).toBe(0);
+    it('uses the same resolved clock for the day/night blend', () => {
+        expect(lakeNightTarget(at(23))).toBe(1);
+        expect(lakeNightTarget(at(12))).toBe(0);
+        expect(lakeNightTarget(at(19))).toBeCloseTo(0.5);
     });
 
     it('cross-fades over the blend time, and cuts under reduced motion (§3.1)', () => {
