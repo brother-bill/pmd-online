@@ -148,8 +148,11 @@ export class GuildGroundsScene extends DistrictScene {
         // registry is what `district-station-reach.spec.ts` walks: a station
         // a flag happens to hide today still has to be one a player could
         // reach tomorrow.
-        if (BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled) return NORTH_STATIONS;
-        return NORTH_STATIONS.filter(station => station.key !== 'relearner');
+        return NORTH_STATIONS.filter(station => {
+            if (station.key === 'restaurant-3d') return BALANCE.cafe3dEnabled;
+            if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
+            return true;
+        });
     }
 
     /**
@@ -209,7 +212,7 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
-        if (station.key === 'restaurant') return !this.cafeOpen;
+        if (station.key === 'restaurant' || station.key === 'restaurant-3d') return !this.cafeOpen;
         return station.key === 'dojo' && !this.dojoUnlocked;
     }
 
@@ -301,6 +304,18 @@ export class GuildGroundsScene extends DistrictScene {
         }
         const { RestaurantScene } = await import('../restaurant/restaurant.scene');
         await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
+    }
+
+    /** The facade's second door: a lazy renderer over the existing kitchen machine. */
+    private async openCafe3d(): Promise<void> {
+        this.cafeOpen = await this.isCafeOpen();
+        if (!this.scene.isActive()) return;
+        if (!this.cafeOpen) {
+            await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
+            return;
+        }
+        const { Cafe3dViewComponent } = await import('../../../features/cafe-3d/cafe-3d-view.component');
+        this.openSimpleDialog(Cafe3dViewComponent);
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -510,6 +525,9 @@ export class GuildGroundsScene extends DistrictScene {
             }
             case 'restaurant':
                 await this.openCafe();
+                return;
+            case 'restaurant-3d':
+                await this.openCafe3d();
                 return;
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });

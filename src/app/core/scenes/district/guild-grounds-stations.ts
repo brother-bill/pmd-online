@@ -45,7 +45,8 @@ export type NorthStationKey =
     | 'casino'
     | 'rps'
     | 'stadium'
-    | 'restaurant';
+    | 'restaurant'
+    | 'restaurant-3d';
 
 /**
  * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
@@ -371,6 +372,15 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // is doc 19's "the town forgot" rather than a missing building.
         forgottenAs: 'gray',
         // Open lawn in front of the door, the Bellossom case.
+        swappable: true,
+    },
+    {
+        key: 'restaurant-3d',
+        anchor: 'restaurant-3d',
+        x: 824,
+        y: 122,
+        labelKey: 'story.restaurant.cafe3d.door',
+        feature: 'restaurant',
         swappable: true,
     },
 ];
