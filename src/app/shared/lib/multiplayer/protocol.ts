@@ -235,7 +235,7 @@ export type FloorIntent =
      * (`enterStairsWait` removes the adapter, teammates drop the mirror), but
      * until the host ordered it, shared state still counted them as a live
      * round participant. Re-sendable like every other unacked intent (see
-     * `FloorSyncService.reassertStairsWait`).
+     * the generic floor intent outbox).
      */
     | {
           kind: 'stairsWait';
@@ -312,11 +312,15 @@ export interface IntentEnvelope {
     intent: FloorIntent;
     /** Client's local time — the host's round timer references its own clock. */
     sentAt: number;
+    /** Per-sender, per-floor sequence. Absent only for mixed-build peers. */
+    seq?: number;
 }
 
 // ─── events (host → everyone, ordered) ───
 
 export type FloorEventBody =
+    /** Highest contiguous intent received from each sender. */
+    | { kind: 'intentsSeen'; through: Record<string, number> }
     | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
     | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
     /** A peer passed their action (explicit wait, or timer auto-wait). */
@@ -482,7 +486,7 @@ export type FloorEventBody =
      * reveals the tile, draws it, and — for `smashed` — takes it off the
      * floor. `byPeerId`/`reportId` are the dedupe pair: the reducer no-ops a
      * report at or below `trapReports[byPeerId]`, which is what makes the
-     * sender's re-assert (see `TRAP_REASSERT_INTERVAL_MS`) safe for an
+     * sender's generic outbox retry safe for an
      * outcome that is not idempotent.
      *
      * `status`/`boosts` are the RESOLVED effect, and they are applied by
@@ -598,49 +602,9 @@ export const SWEEP_STRIKES_GONE = 2;
  * tick rather than the full hub grace window.
  */
 export const SWEEP_STRIKES_OTHER_FLOOR = 2;
-/**
- * How long a peer waits for the host's ordered `enemyDefeated` echo before
- * re-sending its KO report (doc 10 §4 upstream back-stop). Long enough to be
- * well clear of a normal round-trip, short enough that a dropped intent
- * self-heals within a turn or two instead of never.
- */
-export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;
-
-/**
- * Same back-stop for an item CLAIM. A lost `claimItem` is the quiet version
- * of the lost-`defeatEnemy` split-brain: the claimer walks away with the
- * item while every other client still shows it on the tile, and no floor
- * hash can see the difference because the host never learned the claim
- * happened. So an unconfirmed claim is re-sent until the host's ordered
- * `itemClaimed` comes back — which is also why the host answers a repeat
- * with the standing verdict rather than silence (`FloorHost.validate`).
- */
-export const CLAIM_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
-
-/**
- * Same back-stop for a TRAP report (doc 39 §1.2's taxonomy — a report, not a
- * request, so the retry is the sender's and the dedupe is the host's).
- *
- * A lost `trapSprung` leaves the floor disagreeing about what is on it: the
- * tile is revealed here and invisible there, or — worse — smashed here and
- * still armed there, which a teammate walks into. No state hash can see it
- * either, for doc 39 §1.3's reason: the event was never issued, so both
- * clients agree on everything that was.
- *
- * Re-asserted until the ordered `trapResolved` advances our watermark. Safe
- * to repeat because the report carries a per-sender `reportId` the reducer
- * dedupes on, and bounded by `TRAP_REASSERT_MAX_TRIES` so a report the host
- * refuses outright (we are not in its roster) cannot be re-sent forever.
- */
-export const TRAP_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
-
-/**
- * Give-up bound for a trap report (doc 39 §2.5's ten tries). Nothing is
- * refunded when one expires — a trap report is a REPORT (doc 39 §3.1), the
- * effect already happened locally, and the tile heals off the next host
- * snapshot's trap ledger.
- */
-export const TRAP_REASSERT_MAX_TRIES = 10;
+/** One floor-intent retry cadence and bound (doc 39). */
+export const INTENT_RESEND_INTERVAL_MS = 2_000;
+export const INTENT_RESEND_MAX_TRIES = 10;
 
 /**
  * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same

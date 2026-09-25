@@ -1045,8 +1045,10 @@ export class PartySessionService {
     }
 
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
-    sendFloorIntent(envelope: IntentEnvelope): void {
-        this.sendIntentAction?.(envelope);
+    sendFloorIntent(envelope: IntentEnvelope): boolean {
+        if (!this.sendIntentAction) return false;
+        this.sendIntentAction(envelope);
+        return true;
     }
 
     /** Host → everyone: broadcast validated, ordered events. */

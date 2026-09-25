@@ -72,6 +72,9 @@ const PROTOCOL_KINDS = [
     // before the report can be re-asserted at all — doc 39 §2.2's rule, for
     // the one kind that needs it today.
     'trapSprung', 'trapResolved',
+    // Doc 39: one ordered delivery watermark closes the unreliable
+    // peer→host hop without adding per-action acknowledgement kinds.
+    'intentsSeen',
 ].sort();
 
 describe('multiplayer surface (T3: presence only, no protocol growth)', () => {

@@ -404,7 +404,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
 
     it('answers the WINNER re-sending its own claim with a confirmation, not a rejection', () => {
         // Peer→host intents have no ack, so an unconfirmed claim is re-sent
-        // (`CLAIM_REASSERT_INTERVAL_MS`). If the host answered that repeat
+        // (the generic intent outbox). If the host answered that repeat
         // the way it answers a loser, the winner would roll back an item it
         // rightfully won and had already banked — the re-assert back-stop
         // would itself become the duplication bug's mirror image.
