@@ -1,6 +1,6 @@
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../config/balance.config';
-import { computed } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import { isEnemy } from './entity-queries';
 import { randInt } from '../rng';
 import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
@@ -10,6 +10,7 @@ import type { DarknessLevel } from '../../../config/dungeon-registry';
 import type { TurnPhase, DungeonEntitySnapshot, TurnMessage, DamageTrace } from './entity-types';
 import { addStacked, slotsUsed, stackCapFor } from '../../items/item-stacking';
 import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -235,6 +236,13 @@ export interface DungeonTurnState {
     floorBanner: { key: string; params?: Record<string, string | number>; seq: number } | null;
     /** Teammates lying down on this floor (doc 10 §5) — MP only. */
     downedTeammates: DownedTeammate[];
+    /**
+     * The dungeon this run is in, as the registry names it — the heading of
+     * the hub's "Last Expedition" page. Null for a run with no dungeon def.
+     * Held here because `DungeonRunService.endRun()` has usually forgotten
+     * the def by the time the run's close reaches `endDungeon`.
+     */
+    runDungeonName: string | null;
 }
 
 const initialState: DungeonTurnState = {
@@ -275,6 +283,7 @@ const initialState: DungeonTurnState = {
     shopTheftValue: 0,
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
+    runDungeonName: null,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -329,9 +338,10 @@ export const DungeonTurnStore = signalStore(
         }),
     })),
 
-    withMethods(store => ({
-        startDungeon() {
+    withMethods((store, runs = inject(DungeonRunService)) => ({
+        startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
+                runDungeonName,
                 dungeonActive: true,
                 cutsceneActive: false,
                 turnNumber: 0,
@@ -958,6 +968,19 @@ export const DungeonTurnStore = signalStore(
             return true;
         },
         endDungeon() {
+            // Every exit calls this, and several call it twice (the engine's
+            // stop, then the scene's shutdown) — only the close of a LIVE
+            // run is a run's end, so only that one replaces the hub's copy.
+            if (store.dungeonActive()) {
+                runs.recordLastRun(
+                    {
+                        dungeonName: store.runDungeonName(),
+                        outcome: store.endReason() ?? 'left',
+                        floor: store.floorNumber(),
+                    },
+                    store.messages(),
+                );
+            }
             // Combat messages are synchronous; capture only after the final faint line.
             patchState(store, {
                 dungeonActive: false,
