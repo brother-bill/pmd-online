@@ -3,6 +3,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { DEPOSIT_BOX_IDS } from '../../../config/deposit-box.config';
 import { getItemDef } from '../../../config/item-registry';
@@ -80,25 +81,27 @@ interface BoxRow {
     selector: 'app-appraisal-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective],
+    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.appraisal.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.appraisal.title') }}</h2>
             <p class="body">{{ t('story.square.appraisal.lede') }}</p>
-            <div class="actions" appPmdDialogScroll>
-                @for (row of boxes(); track row.itemId) {
-                <button
-                    type="button"
-                    class="pmd-button action"
-                    [disabled]="busy()"
-                    (click)="open(row)">
-                    {{ t('story.square.appraisal.open', { item: row.name }) }}
-                    @if (row.qty > 1) { <small>×{{ row.qty }}</small> }
-                </button>
-                } @if (boxes().length === 0) {
-                <p class="body">{{ t('story.square.appraisal.none') }}</p>
-                }
-            </div>
+            <app-pmd-scroll-shell fill>
+                <div class="actions" appPmdDialogScroll>
+                    @for (row of boxes(); track row.itemId) {
+                    <button
+                        type="button"
+                        class="pmd-button action"
+                        [disabled]="busy()"
+                        (click)="open(row)">
+                        {{ t('story.square.appraisal.open', { item: row.name }) }}
+                        @if (row.qty > 1) { <small>×{{ row.qty }}</small> }
+                    </button>
+                    } @if (boxes().length === 0) {
+                    <p class="body">{{ t('story.square.appraisal.none') }}</p>
+                    }
+                </div>
+            </app-pmd-scroll-shell>
             @if (outcome()) {
             <p class="note" role="status">{{ outcome() }}</p>
             }

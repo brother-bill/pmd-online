@@ -1,0 +1,70 @@
+import { expect, test } from '../helpers/fixtures';
+
+/**
+ * Browser-level proof that the shared retro scrollbar follows real content
+ * mutations and viewport resizes, and that its keyboard endpoint reaches the
+ * native scroll position without moving focus onto the text container.
+ */
+test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async ({ game }) => {
+    const { page } = game;
+    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('pond'));
+
+    const dialog = page.getByRole('dialog', { name: 'Whiscash Pond' });
+    await expect(dialog).toBeVisible();
+    const region = dialog.locator('.tab-panel');
+    await expect(region).not.toHaveAttribute('tabindex');
+
+    const initiallyOverflows = await region.evaluate(
+        el => el.scrollHeight > el.clientHeight,
+    );
+    const baselineViewport = await page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+    }));
+
+    await region.evaluate(el => {
+        const filler = document.createElement('div');
+        filler.dataset.scrollbarE2eFiller = '';
+        filler.setAttribute('aria-hidden', 'true');
+        filler.style.height = '1600px';
+        el.append(filler);
+    });
+
+    const scrollbar = dialog.getByRole('scrollbar');
+    await expect(scrollbar).toBeVisible();
+    await expect(scrollbar).toHaveAttribute('aria-orientation', 'vertical');
+    await expect(scrollbar).toHaveAttribute('aria-controls', await region.getAttribute('id'));
+    const regionName = await region.evaluate(el =>
+        (el.getAttribute('aria-labelledby') ?? '')
+            .split(/\s+/)
+            .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
+            .filter(Boolean)
+            .join(' '),
+    );
+    await expect(scrollbar).toHaveAttribute('aria-label', regionName);
+
+    await scrollbar.focus();
+    await page.keyboard.press('End');
+    await expect(scrollbar).toHaveAttribute('aria-valuenow', '100');
+    await expect
+        .poll(() => region.evaluate(el => el.scrollTop >= el.scrollHeight - el.clientHeight - 1))
+        .toBe(true);
+    expect(
+        await page.evaluate(() =>
+            (document.activeElement as HTMLElement | null)?.hasAttribute('data-pmd-scrollbar-control'),
+        ),
+    ).toBe(true);
+    expect(await region.evaluate(el => document.activeElement === el)).toBe(false);
+
+    const beforeResize = await region.evaluate(el => el.clientHeight);
+    await page.setViewportSize({ width: baselineViewport.width, height: 480 });
+    await expect.poll(() => region.evaluate(el => el.clientHeight)).toBeLessThan(beforeResize);
+    await expect.poll(() => scrollbar.getAttribute('aria-valuenow')).not.toBe('100');
+
+    await region.evaluate(el => el.querySelector('[data-scrollbar-e2e-filler]')?.remove());
+    await expect
+        .poll(async () => (await scrollbar.count()) > 0)
+        .toBe(initiallyOverflows);
+
+    await page.setViewportSize(baselineViewport);
+});

@@ -23,6 +23,7 @@ import {
 } from '../../../lib/fishing/fishing-records';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../../../features/fishing-3d/lakeside-view.component';
@@ -57,6 +58,7 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
     imports: [
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
+        PmdScrollShellComponent,
         PmdTabStripComponent,
         LakesideViewComponent,
     ],
@@ -81,9 +83,10 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                 (selectedChange)="selectTab($event)"
                 [ariaLabel]="t('story.fishing.ui.title')" />
 
-            <!-- appPmdDialogScroll: the panel is a keyboard stop while it
-                 overflows, so Rods & Prizes with no tickets (nothing else
-                 here takes focus) can still be scrolled by d-pad/arrows. -->
+            <!-- appPmdDialogScroll: the custom bar is a keyboard stop while
+                 the panel overflows, so an empty Rods & Prizes tab remains
+                 scrollable with d-pad/arrows. -->
+            <app-pmd-scroll-shell>
             <div
                 class="tab-panel"
                 [class.lake]="tab() === 'lake'"
@@ -222,6 +225,7 @@ type PondTab = 'fish' | 'log' | 'rods' | 'lake';
                     </ul>
                 }
             </div>
+            </app-pmd-scroll-shell>
 
             <div class="footer" pmdDialogFooter>
                 @if (notice()) {
