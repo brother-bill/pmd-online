@@ -330,6 +330,26 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(dropped).toEqual([{ x: 5, y: 6 }]);
     });
 
+    it('applies one ordered mission completion on every follower', () => {
+        session.presence = [dungeonPresence('aaa-host', 1), dungeonPresence(PEER, 1)];
+        sync.startFloor(1, undefined, { missionIds: ['guest-delivery'] });
+        const completed = vi.fn();
+        sync.onMissionCompleted = completed;
+        const event: FloorEvent = {
+            seq: 1,
+            floor: 1,
+            body: {
+                kind: 'missionCompleted',
+                missionId: 'guest-delivery',
+                byPeerId: PEER,
+            },
+        };
+
+        session.onFloorEvent!(event, 'aaa-host');
+        session.onFloorEvent!(event, 'aaa-host');
+        expect(completed).toHaveBeenCalledExactlyOnceWith('guest-delivery', PEER);
+    });
+
     it('F3: a forged itemClaimed cannot subtract items from our run', () => {
         followFloor('aaa-host');
         const rollbacks: { itemKey: string; count: number }[] = [];

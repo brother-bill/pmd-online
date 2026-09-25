@@ -1267,6 +1267,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "Your party carries different story quests here. Whose story should this expedition advance?"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

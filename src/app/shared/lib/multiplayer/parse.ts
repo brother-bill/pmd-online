@@ -23,11 +23,14 @@ import type {
     FloorIntent,
     GridPos,
     IntentEnvelope,
+    MissionPlanRequest,
+    MissionPlanResponse,
     PartyWhereabouts,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
 } from './protocol';
+import type { DungeonMissionPlan } from '../missions/run-missions';
 import type {
     TableEvent,
     TableEventBody,
@@ -483,6 +486,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (bad(spd)) return null;
             return { kind: 'wait', spd: spd ?? undefined };
         }
+        case 'completeMission': {
+            const missionId = id(raw['missionId']);
+            return missionId ? { kind: 'completeMission', missionId } : null;
+        }
         default:
             return null;
     }
@@ -705,6 +712,12 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
             if (game === null || round === null) return null;
             return { kind: 'matchRestarted', game, round };
+        }
+        case 'missionCompleted': {
+            const missionId = id(raw['missionId']);
+            const byPeerId = id(raw['byPeerId']);
+            if (!missionId || !byPeerId) return null;
+            return { kind: 'missionCompleted', missionId, byPeerId };
         }
         case 'enemyDefeated': {
             const enemyId = id(raw['enemyId']);
@@ -997,6 +1010,12 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
     );
+    const missionIds = optional(raw['missionIds'], value =>
+        list(value, MAX_SHARED_MISSIONS, entry => id(entry)),
+    );
+    const completedMissions = optional(raw['completedMissions'], value =>
+        list(value, MAX_SHARED_MISSIONS, entry => id(entry)),
+    );
     // The trap ledger (doc 30 §1.2), the item ledger's twin: which traps the
     // party has revealed, and which are off the floor for good. A joiner
     // generated the traps itself from the seed — what it cannot know is what
@@ -1054,6 +1073,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(missionIds) || bad(completedMissions)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
     if (bad(enemyParticipants) || bad(traps) || bad(trapReports) || bad(intentSeen)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
@@ -1070,6 +1090,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         defeatedEnemies,
         reinforcements,
     };
+    if (missionIds !== undefined) state.missionIds = missionIds;
+    if (completedMissions !== undefined) state.completedMissions = completedMissions;
     if (intentSeen !== undefined) state.intentSeen = intentSeen;
     if (traps !== undefined) state.traps = traps;
     if (trapReports !== undefined) state.trapReports = trapReports;
@@ -1086,6 +1108,48 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
 
 // ─── runStart (starter → party) ───
 
+function missionList(value: unknown): Mission[] | null {
+    if (!Array.isArray(value) || value.length > MAX_SHARED_MISSIONS) return null;
+    const out: Mission[] = [];
+    for (const entry of value) {
+        const parsed = MissionSchema.safeParse(entry);
+        if (!parsed.success) return null;
+        out.push(parsed.data);
+    }
+    return out;
+}
+
+function missionPlan(value: unknown): DungeonMissionPlan | null {
+    if (!isRecord(value)) return null;
+    const dungeonId = id(value['dungeonId']);
+    if (!dungeonId || !Array.isArray(value['entries']) || value['entries'].length > MAX_SHARED_MISSIONS) {
+        return null;
+    }
+    const entries: DungeonMissionPlan['entries'] = [];
+    for (const rawEntry of value['entries']) {
+        if (!isRecord(rawEntry)) return null;
+        const missions = missionList([rawEntry['mission']]);
+        const ownerPeerIds = list(rawEntry['ownerPeerIds'], MAX_PEERS_IN_SNAPSHOT, entry => id(entry));
+        if (!missions || !ownerPeerIds || ownerPeerIds.length === 0) return null;
+        entries.push({ mission: missions[0], ownerPeerIds: [...new Set(ownerPeerIds)].sort() });
+    }
+    return { dungeonId, entries };
+}
+
+export function parseMissionPlanRequest(raw: unknown): MissionPlanRequest | null {
+    if (!isRecord(raw)) return null;
+    const requestId = int(raw['requestId'], 1, Number.MAX_SAFE_INTEGER);
+    const dungeonId = id(raw['dungeonId']);
+    return requestId !== null && dungeonId ? { requestId, dungeonId } : null;
+}
+
+export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | null {
+    const request = parseMissionPlanRequest(raw);
+    if (!request || !isRecord(raw)) return null;
+    const missions = missionList(raw['missions']);
+    return missions ? { ...request, missions } : null;
+}
+
 /**
  * A shared-seed run start. `missions` is the starter's word about their OWN
  * job board, and `spawnMissionObjectives` honours `find-item` by placing the
@@ -1099,24 +1163,15 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const runSeed = num(raw['runSeed']);
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
-    const missions = optional(raw['missions'], v => {
-        if (!Array.isArray(v) || v.length > MAX_SHARED_MISSIONS) return null;
-        const out: Mission[] = [];
-        for (const entry of v) {
-            // The contract's own schema, not a second opinion: it strips
-            // unknown keys and pins every range (targetFloor 1..5, the five
-            // mission types, non-negative rewards).
-            const parsed = MissionSchema.safeParse(entry);
-            if (!parsed.success) return null;
-            out.push(parsed.data);
-        }
-        return out;
-    });
+    const missions = optional(raw['missions'], missionList);
+    const plan = optional(raw['missionPlan'], missionPlan);
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(floor) || bad(raidWeekKey) || bad(missions)) return null;
+    if (bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan)) return null;
+    if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (floor !== undefined) payload.floor = floor;
     if (missions !== undefined) payload.missions = missions;
+    if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
     return payload;
 }

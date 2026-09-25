@@ -129,6 +129,21 @@ describe('party follow sync (doc 10 §2)', () => {
         expect(service.consumeSharedMissions()).toBeNull();
     });
 
+    it('retains the owner-aware mission plan in a late-join whereabouts answer', () => {
+        service.startRun(getDungeonByIndex(1)!, 123);
+        const plan = {
+            dungeonId: 'tiny-woods',
+            entries: [{ mission: { id: 'guest-job' } as never, ownerPeerIds: ['old-peer-id'] }],
+        };
+        service.setMissionPlan(plan);
+
+        expect(service.describeForParty(3)).toMatchObject({
+            floor: 3,
+            missionPlan: plan,
+        });
+        expect(service.missionPlan()).toBe(plan);
+    });
+
     it('joining in progress consumes once — it describes the arrival, not the run', () => {
         service.setJoiningInProgress();
         expect(service.consumeJoiningInProgress()).toBe(true);

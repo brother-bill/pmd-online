@@ -443,6 +443,21 @@ export class FloorHost {
                     }),
                 ]);
 
+            case 'completeMission':
+                // Only objectives in the starter-negotiated plan may enter
+                // shared state. Repeats are acknowledgements by silence: the
+                // completion is already in snapshots/history and save writes
+                // are owner-idempotent.
+                if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
+                if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
+                return [
+                    this.emit({
+                        kind: 'missionCompleted',
+                        missionId: intent.missionId,
+                        byPeerId: from,
+                    }),
+                ];
+
             case 'dropItem': {
                 // The dropper already put it on their own floor, so this is
                 // still an ordered pass-through, and it still costs no action

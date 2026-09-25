@@ -572,6 +572,27 @@ describe('parse gate — runStart', () => {
         });
     });
 
+    it('passes an owner-aware union plan for host and guest missions', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 42,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [
+                    { mission, ownerPeerIds: ['guest-peer', 'host-peer'] },
+                ],
+            },
+        };
+        expect(parseRunStart(payload)).toEqual(payload);
+        expect(parseRunStart({
+            ...payload,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [{ mission, ownerPeerIds: [] }],
+            },
+        })).toBeNull();
+    });
+
     it('refuses a mission list that is not a list of missions', () => {
         for (const missions of [
             'all of them',

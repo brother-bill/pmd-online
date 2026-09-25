@@ -25,6 +25,115 @@ export interface RunMission<D = unknown> {
     mission: Mission;
 }
 
+/** One objective in the authoritative co-op run plan. */
+export interface DungeonMissionPlanEntry {
+    mission: Mission;
+    /** Transport identities whose accepted ledgers own this objective. */
+    ownerPeerIds: string[];
+}
+
+/**
+ * The complete mission contract agreed before a party enters a dungeon.
+ * It travels with the run seed and is retained for late join/reconnect.
+ */
+export interface DungeonMissionPlan {
+    dungeonId: string;
+    entries: DungeonMissionPlanEntry[];
+}
+
+export interface DungeonMissionOffer {
+    peerId: string;
+    missions: readonly Mission[];
+}
+
+/** Objective entity models this first co-op slice can stage identically. */
+export function isCoopCompatibleMission(mission: Mission): boolean {
+    return (
+        mission.type === 'rescue' ||
+        mission.type === 'deliver-item' ||
+        mission.type === 'defeat-outlaw'
+    );
+}
+
+/** Distinct story objectives cannot both advance in one expedition. */
+export function conflictingStoryMissions(offers: readonly DungeonMissionOffer[]): Mission[] {
+    const byId = new Map<string, Mission>();
+    for (const offer of offers) {
+        for (const mission of offer.missions) {
+            if (mission.kind === 'story' && isCoopCompatibleMission(mission)) {
+                byId.set(mission.id, mission);
+            }
+        }
+    }
+    return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Union every member's accepted missions for this dungeon. Equal mission ids
+ * become one physical objective with several owners, so a daily accepted by
+ * two players does not spawn two clients and pays both ledgers exactly once.
+ *
+ * When story missions conflict the caller must pass the accessible choice's
+ * selected mission id. Other story saves are omitted rather than silently
+ * progressed; ordinary jobs remain compatible and stay in the plan.
+ */
+export function buildDungeonMissionPlan(
+    dungeonId: string,
+    offers: readonly DungeonMissionOffer[],
+    selectedStoryMissionId?: string,
+): DungeonMissionPlan {
+    const entries = new Map<string, DungeonMissionPlanEntry>();
+    const orderedOffers = [...offers].sort((a, b) => a.peerId.localeCompare(b.peerId));
+    for (const offer of orderedOffers) {
+        for (const mission of offer.missions) {
+            if (mission.dungeonId !== dungeonId) continue;
+            if (!isCoopCompatibleMission(mission)) continue;
+            if (
+                mission.kind === 'story' &&
+                selectedStoryMissionId !== undefined &&
+                mission.id !== selectedStoryMissionId
+            ) {
+                continue;
+            }
+            const existing = entries.get(mission.id);
+            if (existing) {
+                // A mission id names one contract. A modified peer cannot use
+                // the same id to replace the objective another owner accepted.
+                if (JSON.stringify(existing.mission) !== JSON.stringify(mission)) continue;
+                if (!existing.ownerPeerIds.includes(offer.peerId)) {
+                    existing.ownerPeerIds.push(offer.peerId);
+                    existing.ownerPeerIds.sort();
+                }
+            } else {
+                entries.set(mission.id, { mission, ownerPeerIds: [offer.peerId] });
+            }
+        }
+    }
+    return {
+        dungeonId,
+        entries: [...entries.values()].sort((a, b) => {
+            const floor = a.mission.targetFloor - b.mission.targetFloor;
+            return floor || a.mission.id.localeCompare(b.mission.id);
+        }),
+    };
+}
+
+/** Pair a shared plan with only the accepted docs this peer truly owns. */
+export function runMissionsFromPlan<D extends { id: string; status: string }>(
+    plan: DungeonMissionPlan,
+    accepted: readonly D[],
+    dungeonId: string,
+): RunMission<D>[] {
+    if (plan.dungeonId !== dungeonId) return [];
+    return plan.entries.map(({ mission }) => ({
+        // The local accepted ledger is stronger proof of ownership than a
+        // transport id: Trystero assigns a new id after reconnect. This also
+        // means a plan can never grant credit for a job absent from our save.
+        doc: accepted.find(doc => doc.id === mission.id && doc.status === 'accepted') ?? null,
+        mission,
+    }));
+}
+
 /**
  * Pair the starter's shared list with our own accepted docs, keeping only the
  * missions that target the dungeon we are entering.
