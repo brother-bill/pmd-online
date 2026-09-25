@@ -64,23 +64,23 @@ describe('party hub move broadcast', () => {
             ],
         });
     });
-    afterEach(() => {
-        for (const session of sessions.splice(0)) session.leaveParty();
+    afterEach(async () => {
+        await Promise.all(sessions.splice(0).map(session => session.leaveParty()));
         TestBed.resetTestingModule();
         vi.clearAllMocks();
     });
-    function connect(): PartySessionService {
+    async function connect(): Promise<PartySessionService> {
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         sessions.push(session);
-        session.joinParty('ABCDEF');
+        await session.joinParty('ABCDEF');
         return session;
     }
 
-    it('broadcasts once to every peer, identifies the sender by transport, and never submits a floor intent/event', () => {
+    it('broadcasts once to every peer, identifies the sender by transport, and never submits a floor intent/event', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        const receiver = connect();
-        const spectator = connect();
+        const sender = await connect();
+        const receiver = await connect();
+        const spectator = await connect();
         const ghost = {
             driver: {
                 resolveAttackAnim: vi.fn(() => 'Attack'),
@@ -110,16 +110,16 @@ describe('party hub move broadcast', () => {
             expect(room.actions.get('intent')!.send).not.toHaveBeenCalled();
             expect(room.actions.get('event')!.send).not.toHaveBeenCalled();
         }
-        sender.leaveParty();
+        await sender.leaveParty();
         sender.sendEmote('Ember');
         expect(spectator.onEmote).toHaveBeenCalledTimes(1);
     });
 
-    it('targets floor history to one peer, validates payloads, and preserves transport identity', () => {
+    it('targets floor history to one peer, validates payloads, and preserves transport identity', async () => {
         const rooms = partyBus();
-        const requester = connect();
-        const host = connect();
-        const bystander = connect();
+        const requester = await connect();
+        const host = await connect();
+        const bystander = await connect();
         host.onFloorHistoryRequest = vi.fn();
         requester.onFloorHistoryPage = vi.fn();
         bystander.onFloorHistoryRequest = vi.fn();
@@ -136,18 +136,18 @@ describe('party hub move broadcast', () => {
         rooms[0].actions.get('floorHist')!.onMessage!({ ...page, throughSeq: 1 }, { peerId: 'forged' });
         expect(host.onFloorHistoryRequest).toHaveBeenCalledTimes(1);
         expect(requester.onFloorHistoryPage).toHaveBeenCalledTimes(1);
-        requester.leaveParty();
-        host.leaveParty();
+        await requester.leaveParty();
+        await host.leaveParty();
         requester.requestFloorHistory(request, rooms[1].peerId);
         host.sendFloorHistoryPage(page, rooms[0].peerId);
         expect(host.onFloorHistoryRequest).toHaveBeenCalledTimes(1);
         expect(requester.onFloorHistoryPage).toHaveBeenCalledTimes(1);
     });
 
-    it('validates betting messages and preserves transport identity without floor traffic', () => {
+    it('validates betting messages and preserves transport identity without floor traffic', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        const receiver = connect();
+        const sender = await connect();
+        const receiver = await connect();
         receiver.onSparBetMessage = vi.fn();
         const message = {
             kind: 'bet' as const,
@@ -163,17 +163,17 @@ describe('party hub move broadcast', () => {
         expect(receiver.onSparBetMessage).toHaveBeenCalledTimes(1);
         expect(rooms[0].actions.get('intent')!.send).not.toHaveBeenCalled();
         receiver.onSparDisconnect = vi.fn();
-        receiver.leaveParty();
+        await receiver.leaveParty();
         expect(receiver.onSparDisconnect).toHaveBeenCalledExactlyOnceWith(receiver.selfId);
-        sender.leaveParty();
+        await sender.leaveParty();
         sender.sendSparBet(message);
         expect(receiver.onSparBetMessage).toHaveBeenCalledTimes(1);
     });
 
-    it('validates appearance updates at the presence boundary, including clear and old peers', () => {
+    it('validates appearance updates at the presence boundary, including clear and old peers', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        const receiver = connect();
+        const sender = await connect();
+        const receiver = await connect();
         sender.updateLocalStatus({ accessories: 'gold-pendant,straw-hat' });
         expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
         sender.updateLocalStatus({ accessories: '' });
@@ -193,9 +193,9 @@ describe('party hub move broadcast', () => {
         expect(rooms[0].actions.get('event')!.send).not.toHaveBeenCalled();
     });
 
-    it('drops malformed emotes and ignores claimed sender identities', () => {
+    it('drops malformed emotes and ignores claimed sender identities', async () => {
         const rooms = partyBus();
-        const receiver = connect();
+        const receiver = await connect();
         receiver.onEmote = vi.fn();
         const deliver = (payload: unknown) =>
             rooms[0].actions.get('emote')!.onMessage!(payload, { peerId: 'transport-peer' });

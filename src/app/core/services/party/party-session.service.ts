@@ -362,6 +362,14 @@ export class PartySessionService {
     private readonly _shareCode = signal<string | null>(null);
     private readonly _peers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
     private readonly _unavailable = signal(false);
+    /** Makes `hasLivePeers()` reactive without treating presence as connectivity. */
+    private readonly peerConnectionRevision = signal(0);
+    /**
+     * Changes whenever the owned room changes. A reconnect timer keeps the
+     * value it joined with so it cannot close a newer room, even one using the
+     * same share code.
+     */
+    private roomEpoch = 0;
 
     readonly shareCode = this._shareCode.asReadonly();
     readonly isActive = computed(() => this._shareCode() !== null);
@@ -478,30 +486,42 @@ export class PartySessionService {
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
-    createParty(): string | null {
+    async createParty(): Promise<string | null> {
         const code = generateShareCode();
-        return this.joinParty(code) ? code : null;
+        return (await this.joinParty(code)) ? code : null;
     }
 
-    joinParty(code: string): boolean {
+    async joinParty(code: string): Promise<boolean> {
         // Carried across our own leave→join: `leaveParty` forgets the party
         // (that is how a proven-dead code stops being retried), but a REJOIN
         // of the SAME party still wants the tile it left from.
         const carried = recallParty();
-        this.leaveParty();
+        // Trystero retains a room in its namespace cache until `leave()` has
+        // finished (currently at least 99 ms). Rejoining the same code before
+        // that resolves returns the room that is already shutting down.
+        const leaving = this.leaveParty();
+        const joiningEpoch = this.roomEpoch;
+        await leaving;
+        // Another join/leave won while the asynchronous Trystero goodbye was
+        // draining. It owns the next room; this superseded call opens nothing.
+        if (this.roomEpoch !== joiningEpoch) return false;
+        let room: Room;
         try {
-            this.room = this.joinRoom({ appId: APP_ID }, `party-${code}`);
+            room = this.joinRoom({ appId: APP_ID }, `party-${code}`);
         } catch {
             this._unavailable.set(true);
             return false;
         }
+        this.room = room;
+        const isCurrentRoom = (): boolean => this.room === room;
 
-        const presence = this.room.makeAction<PresencePayload>('presence');
-        const runStart = this.room.makeAction('runStart');
+        const presence = room.makeAction<PresencePayload>('presence');
+        const runStart = room.makeAction('runStart');
         this.sendPresenceAction = payload => void presence.send(payload);
         this.sendRunStartAction = payload => void runStart.send(payload as never);
 
         presence.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
             const next = new Map(this._peers());
             next.set(context.peerId, {
@@ -513,6 +533,7 @@ export class PartySessionService {
         };
 
         runStart.onMessage = payload => {
+            if (!isCurrentRoom()) return;
             const parsed = parseRunStart(payload);
             if (parsed) this.onRunStart?.(parsed);
         };
@@ -521,62 +542,72 @@ export class PartySessionService {
         // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
         // typed value through `parse.ts` or it becomes nothing (MP-1), and
         // every one of them is delivered with the TRANSPORT's sender id.
-        const intents = this.room.makeAction('intent');
-        const events = this.room.makeAction('event');
+        const intents = room.makeAction('intent');
+        const events = room.makeAction('event');
         this.sendIntentAction = payload => void intents.send(payload as never);
         this.sendEventAction = payload => void events.send(payload as never);
         intents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const envelope = parseIntentEnvelope(payload);
             if (envelope) this.onFloorIntent?.(envelope, context.peerId);
         };
         events.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const event = parseFloorEvent(payload);
             if (event) this.onFloorEvent?.(event, context.peerId);
         };
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
-        const stairsVote = this.room.makeAction<StairsVotePayload>('stairsVote');
-        const stairsReady = this.room.makeAction<StairsVotePayload>('stairsRdy');
+        const stairsVote = room.makeAction<StairsVotePayload>('stairsVote');
+        const stairsReady = room.makeAction<StairsVotePayload>('stairsRdy');
         this.sendStairsVoteAction = payload => void stairsVote.send(payload);
         this.sendStairsReadyAction = payload => void stairsReady.send(payload);
-        stairsVote.onMessage = (payload, context) =>
-            this.onStairsVote?.(payload, context.peerId);
-        stairsReady.onMessage = (payload, context) =>
-            this.onStairsReady?.(payload, context.peerId);
+        stairsVote.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onStairsVote?.(payload, context.peerId);
+        };
+        stairsReady.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onStairsReady?.(payload, context.peerId);
+        };
 
         // Hub move flourish (doc 08): cosmetic, fire-and-forget
-        const emote = this.room.makeAction<{ [key: string]: string; move: string }>('emote');
+        const emote = room.makeAction<{ [key: string]: string; move: string }>('emote');
         this.sendEmoteAction = payload => void emote.send(payload);
         emote.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const parsed = parseHubEmote(payload);
             if (parsed) this.onEmote?.(parsed.move, context.peerId);
         };
 
         // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
-        const sparBets = this.room.makeAction('sparBets');
+        const sparBets = room.makeAction('sparBets');
         this.sendSparBetAction = message => void sparBets.send(message as never);
         sparBets.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const message = parseSparBetMessage(payload);
             if (message) this.onSparBetMessage?.(message, context.peerId);
         };
-        const sparReady = this.room.makeAction<SparSeatPayload>('sparRdy');
-        const dojoStart = this.room.makeAction('dojoStart');
+        const sparReady = room.makeAction<SparSeatPayload>('sparRdy');
+        const dojoStart = room.makeAction('dojoStart');
         this.sendSparReadyAction = payload => void sparReady.send(payload);
         this.sendDojoStartAction = payload => void dojoStart.send(payload as never);
-        sparReady.onMessage = (payload, context) =>
-            this.onSparReady?.(payload.ready === 1, context.peerId);
-        dojoStart.onMessage = (payload, context) =>
-            this.onDojoStart?.(payload as unknown as DojoStartPayload, context.peerId);
+        sparReady.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onSparReady?.(payload.ready === 1, context.peerId);
+        };
+        dojoStart.onMessage = (payload, context) => {
+            if (isCurrentRoom()) {
+                this.onDojoStart?.(payload as unknown as DojoStartPayload, context.peerId);
+            }
+        };
         // Play Yard tables (doc 26 §2): the SAME intent-up / ordered-events-down
         // shape as the floor, on its own six channels so a table can never
         // stall behind a combat round — and named `tbl*` because Trystero
         // action ids are hard-capped at 12 bytes.
-        const tableIntents = this.room.makeAction('tblIntent');
-        const tableEvents = this.room.makeAction('tblEvent');
-        const tableHello = this.room.makeAction<TableHelloPayload>('tblHello');
-        const tableBye = this.room.makeAction<TableByePayload>('tblBye');
-        const tableSnapReq = this.room.makeAction<TableSnapshotRequestPayload>('tblSnapReq');
-        const tableSnap = this.room.makeAction('tblSnap');
+        const tableIntents = room.makeAction('tblIntent');
+        const tableEvents = room.makeAction('tblEvent');
+        const tableHello = room.makeAction<TableHelloPayload>('tblHello');
+        const tableBye = room.makeAction<TableByePayload>('tblBye');
+        const tableSnapReq = room.makeAction<TableSnapshotRequestPayload>('tblSnapReq');
+        const tableSnap = room.makeAction('tblSnap');
         this.sendTableIntentAction = payload => void tableIntents.send(payload as never);
         this.sendTableEventAction = payload => void tableEvents.send(payload as never);
         this.sendTableHelloAction = payload => void tableHello.send(payload);
@@ -585,18 +616,28 @@ export class PartySessionService {
         this.sendTableSnapAction = (payload, to) =>
             void tableSnap.send(payload as never, { target: to } as never);
         tableIntents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const envelope = parseTableIntentEnvelope(payload);
             if (envelope) this.onTableIntent?.(envelope, context.peerId);
         };
         tableEvents.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const event = parseTableEvent(payload);
             if (event) this.onTableEvent?.(event, context.peerId);
         };
-        tableHello.onMessage = (payload, context) => this.onTableHello?.(payload, context.peerId);
-        tableBye.onMessage = (payload, context) => this.onTableBye?.(payload, context.peerId);
-        tableSnapReq.onMessage = (payload, context) =>
-            this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
+        tableHello.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onTableHello?.(payload, context.peerId);
+        };
+        tableBye.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onTableBye?.(payload, context.peerId);
+        };
+        tableSnapReq.onMessage = (payload, context) => {
+            if (isCurrentRoom()) {
+                this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
+            }
+        };
         tableSnap.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const snapshot = parseTableSnapshot(payload);
             if (snapshot) this.onTableSnapshot?.(snapshot, context.peerId);
         };
@@ -607,13 +648,14 @@ export class PartySessionService {
         // floor's `protocol.ts` / `parse.ts` are not touched.
         const kitchenSenders = new Map<string, (payload: unknown, to?: string) => void>();
         for (const action of Object.values(KITCHEN_ACTIONS)) {
-            const channel = this.room.makeAction(action);
+            const channel = room.makeAction(action);
             kitchenSenders.set(action, (payload, to) =>
                 to
                     ? void channel.send(payload as never, { target: to } as never)
                     : void channel.send(payload as never),
             );
             channel.onMessage = (payload, context) => {
+                if (!isCurrentRoom()) return;
                 const message = parseKitchenMessage(action, payload);
                 if (message) this.onKitchenMessage?.(message, context.peerId);
             };
@@ -622,16 +664,19 @@ export class PartySessionService {
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
-        const homeSnap = this.room.makeAction('homeSnap');
+        const homeSnap = room.makeAction('homeSnap');
         this.sendHomeSnapAction = (payload, to) =>
             void homeSnap.send(payload as never, { target: to } as never);
-        homeSnap.onMessage = (payload, context) => this.onHomeSnap?.(payload, context.peerId);
+        homeSnap.onMessage = (payload, context) => {
+            if (isCurrentRoom()) this.onHomeSnap?.(payload, context.peerId);
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
-        const chat = this.room.makeAction<ChatPayload>('chat');
+        const chat = room.makeAction<ChatPayload>('chat');
         this.sendChatAction = payload => void chat.send(payload);
         chat.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             this.onChat?.(payload, context.peerId);
         };
 
@@ -639,45 +684,54 @@ export class PartySessionService {
         // a broadcast because a joiner does not know who to ask; the answer
         // is targeted because only the asker is lost. Both names are inside
         // Trystero's 12-byte action-id cap.
-        const whereRequests = this.room.makeAction('whereReq');
-        const whereabouts = this.room.makeAction('whereAt');
+        const whereRequests = room.makeAction('whereReq');
+        const whereabouts = room.makeAction('whereAt');
         this.sendWhereRequestAction = () => void whereRequests.send({} as never);
         this.sendWhereaboutsAction = (payload, to) =>
             void whereabouts.send(payload as never, { target: to } as never);
-        whereRequests.onMessage = (_payload, context) => this.onWhereRequest?.(context.peerId);
+        whereRequests.onMessage = (_payload, context) => {
+            if (isCurrentRoom()) this.onWhereRequest?.(context.peerId);
+        };
         whereabouts.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const parsed = parseWhereabouts(payload);
             if (parsed) this.onWhereabouts?.(parsed, context.peerId);
         };
 
-        const historyRequests = this.room.makeAction('floorHistReq');
-        const historyPages = this.room.makeAction('floorHist');
+        const historyRequests = room.makeAction('floorHistReq');
+        const historyPages = room.makeAction('floorHist');
         this.sendFloorHistoryRequestAction = (payload, to) =>
             void historyRequests.send(payload as never, { target: to } as never);
         this.sendFloorHistoryPageAction = (payload, to) =>
             void historyPages.send(payload as never, { target: to } as never);
         historyRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const request = parseFloorHistoryRequest(payload);
             if (request) this.onFloorHistoryRequest?.(request, context.peerId);
         };
         historyPages.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const page = parseFloorHistoryPage(payload);
             if (page) this.onFloorHistoryPage?.(page, context.peerId);
         };
 
-        const snapshotRequests = this.room.makeAction('snapReq');
-        const snapshots = this.room.makeAction('snap');
+        const snapshotRequests = room.makeAction('snapReq');
+        const snapshots = room.makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
         this.sendSnapshotAction = (payload, to) =>
             void snapshots.send(payload as never, { target: to } as never);
-        snapshotRequests.onMessage = (_payload, context) =>
-            this.onSnapshotRequest?.(context.peerId);
+        snapshotRequests.onMessage = (_payload, context) => {
+            if (isCurrentRoom()) this.onSnapshotRequest?.(context.peerId);
+        };
         snapshots.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
             const snapshot = parseFloorSnapshot(payload);
             if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
         };
 
-        this.room.onPeerJoin = peerId => {
+        room.onPeerJoin = peerId => {
+            if (!isCurrentRoom()) return;
+            this.peerConnectionRevision.update(value => value + 1);
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
@@ -688,7 +742,9 @@ export class PartySessionService {
             this.flushPendingChat();
         };
 
-        this.room.onPeerLeave = peerId => {
+        room.onPeerLeave = peerId => {
+            if (!isCurrentRoom()) return;
+            this.peerConnectionRevision.update(value => value + 1);
             this.onSparDisconnect?.(peerId);
             this.onKitchenPeerLeave?.(peerId);
             const next = new Map(this._peers());
@@ -732,16 +788,18 @@ export class PartySessionService {
      * boot: `PartyRejoinService` gives up by calling this. `joinParty` calls
      * it first and then re-remembers, so a join never loses its own code.
      */
-    leaveParty(): void {
+    async leaveParty(): Promise<void> {
         forgetParty();
+        const room = this.room;
+        this.room = null;
+        this.roomEpoch += 1;
+        this.peerConnectionRevision.update(value => value + 1);
         this.onSparDisconnect?.(this.selfId);
         this.sendSparBetAction = undefined;
         if (this.heartbeat) {
             clearInterval(this.heartbeat);
             this.heartbeat = undefined;
         }
-        void this.room?.leave();
-        this.room = null;
         this.sendPresenceAction = undefined;
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
@@ -771,6 +829,12 @@ export class PartySessionService {
         this.pendingChat = [];
         this._shareCode.set(null);
         this._peers.set(new Map());
+        try {
+            await room?.leave();
+        } catch {
+            // Local state is already closed. A failed best-effort goodbye must
+            // not prevent the replacement room from opening.
+        }
     }
 
     /** True when the session is full (self + MAX_PEERS). */
@@ -936,7 +1000,13 @@ export class PartySessionService {
      * dead code as a live party forever.
      */
     hasLivePeers(): boolean {
+        this.peerConnectionRevision();
         return this.connectedPeerCount() > 0;
+    }
+
+    /** Identity of the currently owned room, for cancellable reconnect work. */
+    connectionEpoch(): number {
+        return this.roomEpoch;
     }
 
     /** Peers with a live connection — NOT `peers()`, which needs presence too. */
