@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -126,6 +128,99 @@ describe('station prompts (§16.3)', () => {
         expect(stoveArcs(s, pot)).toEqual({ done: 1, warn: 1, at: 0 });
     });
 });
+
+/**
+ * R23, the owner's playtest: "I was trying to make a Sitrus Sizzle, got the
+ * berry, but there was no pan that worked." Food in hand at the wrong
+ * station says which station is right, or the step still missing first.
+ * Diner stoves: pot (7,1), pan (8,1); board (13,1).
+ */
+describe('the right station, told (R23)', () => {
+    const POT = at(7, 1);
+    const PAN = at(8, 1);
+    const BOARD = at(13, 1);
+
+    function holding(menu: string[], itemId: string, chopped = false): KitchenState {
+        const s = initKitchen({ seed: 7, blueprintId: 'diner', menu, chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 });
+        s.schedule = [];
+        const id = s.nextId++;
+        s.items[id] = { id, kind: 'ing', itemId, via: chopped ? ['chop'] : [], progress: 0 };
+        s.chefs[0].held = id;
+        return s;
+    }
+    const word = (s: KitchenState, cell: number) => stationPrompt(s, gridOf(s), cell, 0, 'alternate', false);
+    const TUTORIAL = ['apple_slices', 'sitrus_sizzle'];
+    const DINER = ['apple_slices', 'oran_stew', 'sitrus_sizzle', 'dream_juice'];
+
+    it.each([
+        // holding, chopped?, menu, station → prompt
+        ['sitrus_berry', false, TUTORIAL, POT, { verb: null, mark: '!', word: 'chopFirst' }],
+        ['sitrus_berry', false, TUTORIAL, PAN, { verb: null, mark: '!', word: 'chopFirst' }],
+        ['sitrus_berry', true, TUTORIAL, POT, { verb: null, mark: '!', word: 'needsPan' }],
+        ['sitrus_berry', true, TUTORIAL, PAN, { verb: 'interact', mark: null, word: 'fry' }],
+        ['oran_berry', false, DINER, PAN, { verb: null, mark: '!', word: 'needsPot' }],
+        ['oran_berry', false, DINER, POT, { verb: 'interact', mark: null, word: 'boil' }],
+        // Chopped apple: the stew boils it; Apple Slices only plates it.
+        ['apple_red', true, DINER, PAN, { verb: null, mark: '!', word: 'needsPot' }],
+        ['apple_red', true, TUTORIAL, PAN, { verb: null, mark: '!', word: 'noCook' }],
+        ['apple_red', false, TUTORIAL, POT, { verb: null, mark: '!', word: 'chopFirst' }],
+        ['pecha_berry', false, DINER, POT, { verb: null, mark: '!', word: 'needsPress' }],
+    ] as const)('%s (chopped: %s) at cell %#', (itemId, chopped, menu, cell, prompt) => {
+        expect(word(holding([...menu], itemId, chopped), cell)).toEqual(prompt);
+    });
+
+    it('the right vessel refusing — full, or holding something it will not mix with — is not a wrong stove', () => {
+        const s = holding(['oran_stew'], 'oran_berry');
+        const pot = s.items[s.cells[gridOf(s).stationAt[POT]].holds[0]];
+        pot.contents = [0, 1, 2].map(() => {
+            const id = s.nextId++;
+            s.items[id] = { id, kind: 'ing', itemId: 'oran_berry', via: [], progress: 0 };
+            return id;
+        });
+        expect(word(s, POT)).toBeNull();
+    });
+
+    it('a board: "chop here" with something to chop, "no chop needed" without', () => {
+        expect(word(holding(TUTORIAL, 'apple_red'), BOARD)).toEqual({ verb: 'interact', mark: null, word: 'chopHere' });
+        expect(word(holding(DINER, 'oran_berry'), BOARD)).toEqual({ verb: null, mark: '!', word: 'noChop' });
+        expect(word(holding(TUTORIAL, 'apple_red', true), BOARD)).toEqual({ verb: null, mark: '!', word: 'noChop' });
+    });
+
+    it('a board holding food it has nothing to do to: ✓ chopped, or ! no chop needed — take it back', () => {
+        const s = holding(DINER, 'apple_red', true);
+        const food = s.chefs[0].held;
+        s.chefs[0].held = -1;
+        s.cells[gridOf(s).stationAt[BOARD]].holds = [food];
+        expect(word(s, BOARD)).toEqual({ verb: 'interact', mark: '✓', word: 'chopDone' });
+        s.items[food] = { ...s.items[food], itemId: 'oran_berry', via: [] };
+        expect(word(s, BOARD)).toEqual({ verb: 'interact', mark: '!', word: 'noChop' });
+        // Hands full: the board is not where that goes.
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(word(s, BOARD)).toBeNull();
+    });
+
+    it('every word a prompt can say has a line in en / es / ja', () => {
+        const words = ['needsPan', 'needsPot', 'needsPress', 'noCook', 'noChop', 'chopHere', 'chopDone', 'chopFirst', 'fry', 'boil'];
+        for (const [lang, pack] of packs()) {
+            for (const w of words) expect(typeof lookup(pack, `story.restaurant.prompt.${w}`), `${lang} ${w}`).toBe('string');
+        }
+    });
+});
+
+function packs(): (readonly [string, Record<string, unknown>])[] {
+    return ['en', 'es', 'ja'].map(lang => {
+        const path = [`public/i18n/${lang}.json`, `apps/pmd-online/public/i18n/${lang}.json`]
+            .map(p => join(process.cwd(), p))
+            .find(existsSync);
+        return [lang, JSON.parse(readFileSync(path!, 'utf-8')) as Record<string, unknown>] as const;
+    });
+}
+
+function lookup(pack: Record<string, unknown>, key: string): unknown {
+    return key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+}
 
 describe('prompt glyphs — the player\'s own bindings', () => {
     it('keyboard E / Space, a pad Ⓐ / Ⓧ, the touch deck Ⓐ / Ⓑ', () => {
