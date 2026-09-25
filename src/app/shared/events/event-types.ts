@@ -239,6 +239,12 @@ export interface EventMap {
         replicated?: boolean;
         /** Kecleon checkout restored this ware through the shop protocol. */
         shopReturn?: boolean;
+        /**
+         * A thrown item a remote teammate caught (doc 06 §3.6): the entity
+         * id of their mirror. The drop replicates with them named, and their
+         * client picks it up — see `ItemUseHandler.catchThrow`.
+         */
+        catcherEntityId?: string;
     };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */

@@ -1883,6 +1883,80 @@ describe('a floor item is claimed exactly once (doc 10 §2, thrown-gift dupe)', 
 });
 
 /**
+ * A thrown item a teammate CATCHES (doc 06 §3.6, owner 2026-09-25). The
+ * thrower lays it at the catcher's feet with a `dropItem` naming them; the
+ * catcher's client then claims it like any pickup. So the rule under test is
+ * the one above — one ordered drop, one winning claim — with a name riding
+ * along, and a name the host cannot vouch for is dropped rather than the item.
+ */
+describe('a caught throw is one drop and one claim (host, guest, guest)', () => {
+    const THIRD = 'ccc-third';
+    const AT_PEER = { x: 6, y: 5 };
+
+    function arena() {
+        const host = new FloorHost(2);
+        let state = upsertPeer(seedState(), THIRD, { x: 8, y: 5 }, 0);
+        return {
+            get state() {
+                return state;
+            },
+            send(from: string, intent: Parameters<FloorHost['validate']>[2]): FloorEvent[] {
+                const events = host.validate(state, from, intent);
+                for (const event of events) state = applyEvent(state, event);
+                return events;
+            },
+        };
+    }
+
+    it.each([
+        ['host → guest', HOST, PEER],
+        ['guest → host', PEER, HOST],
+        ['guest → guest', PEER, THIRD],
+    ])('%s: the drop names the catcher, whose claim wins and whose rival is refused', (_label, thrower, catcher) => {
+        const world = arena();
+        const [drop, ...rest] = world.send(thrower, {
+            kind: 'dropItem', at: AT_PEER, itemKey: 'apple_red', catcher,
+        });
+        expect(rest).toEqual([]);
+        expect(world.state.items['6,5']).toMatchObject({ itemKey: 'apple_red' });
+        expect(drop.body).toMatchObject({
+            kind: 'itemDropped', byPeerId: thrower, catcherPeerId: catcher, itemKey: 'apple_red', count: 1,
+        });
+        // The catcher's pickup is an ordinary claim, and it wins…
+        expect(world.send(catcher, { kind: 'claimItem', at: AT_PEER, itemKey: 'apple_red' })
+            .map(e => e.body.kind)).toEqual(['itemClaimed']);
+        // …so the thrower's stale copy is refused by name…
+        expect(world.send(thrower, { kind: 'claimItem', at: AT_PEER, itemKey: 'apple_red' })
+            .map(e => e.body.kind)).toEqual(['itemClaimRejected']);
+        // …and a delayed duplicate of the catch only re-asserts the standing
+        // verdict: the ledger does not move, so it is not a second Apple
+        const settled = floorStateHash(world.state);
+        expect(world.send(catcher, { kind: 'claimItem', at: AT_PEER, itemKey: 'apple_red' })
+            .map(e => e.body.kind)).toEqual(['itemClaimed']);
+        expect(floorStateHash(world.state)).toBe(settled);
+    });
+
+    it('a catcher who is not on the floor, or IS the thrower, is dropped — the item still lands', () => {
+        const world = arena();
+        for (const catcher of ['zzz-gone', PEER]) {
+            const [drop] = world.send(PEER, {
+                kind: 'dropItem', at: AT_PEER, itemKey: 'apple_red', catcher,
+            });
+            expect(drop.body.kind).toBe('itemDropped');
+            expect(drop.body).not.toHaveProperty('catcherPeerId');
+        }
+    });
+
+    it('the catcher is presentation only: shared state hashes the same with or without it', () => {
+        const named = arena();
+        const plain = arena();
+        named.send(HOST, { kind: 'dropItem', at: AT_PEER, itemKey: 'apple_red', catcher: PEER });
+        plain.send(HOST, { kind: 'dropItem', at: AT_PEER, itemKey: 'apple_red' });
+        expect(floorStateHash(named.state)).toBe(floorStateHash(plain.state));
+    });
+});
+
+/**
  * Traps on a shared floor (doc 30 §1.2 + doc 10 §2).
  *
  * `TurnEngine.resolveTrap` used to be local-only — its own comment said so.

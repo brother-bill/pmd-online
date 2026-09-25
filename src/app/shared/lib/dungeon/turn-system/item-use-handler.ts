@@ -89,13 +89,26 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
     return getItemDef(entity.heldItem)?.held?.thrownPierce === true;
 }
 
+/**
+ * The effects a thrown item may apply to the TEAMMATE it hits, on that
+ * teammate's own client. Food is deliberately absent (`heal-belly`): an
+ * Apple thrown to a friend is CAUGHT and goes in their bag, and eating it
+ * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
+ */
 export function isSupportiveEffect(kind: string): boolean {
-    return (
-        kind === 'heal-hp' ||
-        kind === 'cure-status' ||
-        kind === 'restore-pp' ||
-        kind === 'heal-belly'
-    );
+    return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
+}
+
+/**
+ * Does a teammate this item hits CATCH it? True for everything a throw does
+ * nothing with — no damage, no effect on hit: Apples, Gummis, orbs, TMs,
+ * held items. Those are handed over rather than spent (PMD's own rule for
+ * an item thrown at an ally), where they used to bounce off a teammate and
+ * vanish. Ammunition, and the berries and seeds that go off on whoever they
+ * hit, keep their hit semantics.
+ */
+export function isCatchableThrow(def: ItemDef): boolean {
+    return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
 }
 
 /** "<who> used the <what>!" — the line every orb and room effect opens with. */
@@ -264,6 +277,13 @@ export class ItemUseHandler {
         // one: the flight has to be asked about the shared downed list
         // separately, and the seed stops at the first body it reaches.
         const body = this.downedTeammateOnPath(def, path, targets);
+        // A teammate CATCHES a throw that does nothing on hit (doc 06 §3.6,
+        // owner 2026-09-25): the first one it reaches takes it, and the
+        // flight ends there. Nothing earlier on a piercing line was touched
+        // by it either — that is what "does nothing on hit" means.
+        const catcher = !body && isCatchableThrow(def)
+            ? targets.find(t => t.isRemotePeer || t.isAlly || t.isPlayer)
+            : undefined;
 
         context.addMessage('dungeon.log.item.threw', {
             name: entity.speciesName,
@@ -274,7 +294,7 @@ export class ItemUseHandler {
         EventBus.emit(AppEvents.ITEM_THROWN, {
             itemKey,
             from: { ...entity.position },
-            to: body ? { x: body.x, y: body.y } : rest ?? landing,
+            to: body ? { x: body.x, y: body.y } : catcher ? { ...catcher.position } : rest ?? landing,
             pierce,
             animate: animation => { animations.push(animation); },
         });
@@ -311,6 +331,8 @@ export class ItemUseHandler {
             this.store.removeFromInventory(itemKey);
             return true;
         }
+
+        if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
 
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
@@ -367,6 +389,67 @@ export class ItemUseHandler {
         }
 
         this.store.removeFromInventory(itemKey);
+        return true;
+    }
+
+    /**
+     * A teammate caught the thrown item. Exactly ONE bag ends up with it.
+     *
+     * A local ally shares our bag, so a catch is the item staying where it
+     * was: nothing is spent, only the turn.
+     *
+     * A remote teammate's bag lives on THEIR client, so the item cannot be
+     * written into it from here. It leaves our bag and lands as a real floor
+     * item at their feet, addressed to them — the same `ITEM_DROPPED` a miss
+     * makes, with the catcher named. Their client picks it up through the
+     * ordinary pickup and claim (`TurnEngine.catchThrownItem`), which is
+     * what makes it transfer once: the host orders the drop exactly once and
+     * the tile is claimed exactly once, so no retry, echo or race can put it
+     * in two bags. If their bag is full, or they never get the event, it is
+     * still on the floor for anyone to pick up — never lost.
+     *
+     * Landing backtracks off a tile that already holds an item, exactly as a
+     * miss does, rather than overwriting what the teammate is standing on.
+     */
+    private catchThrow(
+        itemKey: string,
+        itemName: string,
+        catcher: DungeonEntity,
+        path: readonly GridPosition[],
+        context: TurnEngineContext,
+    ): boolean {
+        if (!catcher.isRemotePeer) {
+            context.addMessage('dungeon.log.item.throw-caught', {
+                name: catcher.speciesName,
+                item: itemName,
+            });
+            return true;
+        }
+        const reach = path.findIndex(
+            p => p.x === catcher.position.x && p.y === catcher.position.y,
+        );
+        const flight = reach < 0 ? path : path.slice(0, reach + 1);
+        const rest = this.dungeonState
+            ? thrownItemRest(flight, pos => {
+                const item = this.dungeonState!.getTileStateAt(pos.x, pos.y)?.hasItem;
+                return !!item && !item.pickedUp;
+            })
+            : undefined;
+        this.store.removeFromInventory(itemKey);
+        if (!rest) {
+            context.addMessage('dungeon.log.item.throw-vanished');
+            return true;
+        }
+        this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            ...rest,
+            itemKey,
+            catcherEntityId: catcher.id,
+        });
+        context.addMessage('dungeon.log.item.throw-passed', {
+            name: catcher.speciesName,
+            item: itemName,
+        });
         return true;
     }
 
@@ -452,7 +535,13 @@ export class ItemUseHandler {
         context: TurnEngineContext,
     ): Promise<boolean> {
         const def = getItemDef(itemKey);
-        if (!def || !isSupportiveEffect(def.effect.kind)) return false;
+        // The SENDER's rule, re-asked on arrival: only an item that goes off
+        // on whoever it hits may be applied here. A stale or forged
+        // `itemHitPeer` naming an Apple must not make us eat it — a thrown
+        // Apple is caught into the bag instead (`isCatchableThrow`).
+        if (!def?.throwable?.applyEffectOnHit || !isSupportiveEffect(def.effect.kind)) {
+            return false;
+        }
         return this.execute(def.effect, def, target, target, context);
     }
 

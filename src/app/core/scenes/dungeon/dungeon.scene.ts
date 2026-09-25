@@ -3032,7 +3032,7 @@ export class DungeonScene extends BaseScene {
             // occupied. That is the "dropping items not synced… player host
             // doesn't see it" half of the 2026-09-21 owner report, and it
             // was a symptom of the claim never arriving, not of the drop.
-            this.floorSync.onPeerItemDropped = (at, itemKey, count) => {
+            this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt) => {
                 this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
                 EventBus.emit(AppEvents.ITEM_DROPPED, {
                     x: at.x,
@@ -3041,6 +3041,13 @@ export class DungeonScene extends BaseScene {
                     count,
                     replicated: true,
                 });
+                // …thrown to US (doc 06 §3.6): catch it. A pickup, not a
+                // meal — the claim it makes is what keeps it in one bag. A
+                // downed player's intents are dropped unanswered, so a body
+                // catches nothing and the item waits on the floor.
+                if (catchIt && !this.floorSync.isSelfDowned()) {
+                    this.turnEngine?.catchThrownItem(at, itemKey, count);
+                }
             };
             // Somebody else got there first (SNATCH, owner ruling
             // 2026-09-21). Take the item off our floor whether or not we
@@ -3851,6 +3858,7 @@ export class DungeonScene extends BaseScene {
                     { x: data.x, y: data.y },
                     data.itemKey,
                     data.count ?? 1,
+                    data.catcherEntityId?.replace(/^peer-/, ''),
                 );
             }
         });
