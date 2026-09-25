@@ -1,6 +1,6 @@
 import type { KitchenGrid } from '../../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { burnOffsets, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
+import { burnOffsets, cookMenu, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { chopFits, cookTicks, ingredientKey, vesselFits, vesselsTaking } from '../../../../../shared/lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../../../shared/lib/kitchen/kitchen-work';
@@ -165,10 +165,11 @@ function stovePrompt(
         const via = held.via ?? [];
         const key = ingredientKey(itemId, via);
         const keys = [...(vessel.contents ?? []).map(id => contentKey(state, id)), key];
-        if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(state.menu, vessel.kind, keys)) {
+        const menu = cookMenu(state);
+        if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(menu, vessel.kind, keys)) {
             return { verb: 'interact', mark: null, word: vessel.kind === 'pan' ? 'fry' : 'boil' };
         }
-        return wrongStove(state.menu, vessel.kind, itemId, via, key);
+        return wrongStove(menu, vessel.kind, itemId, via, key);
     }
     if (held) return null;
     if (stage === 'cooking') return { verb: null, mark: null, word: 'cooking' };
@@ -216,7 +217,7 @@ function boardPrompt(
             : { verb: 'interact', mark: '!', word: 'noChop' };
     }
     if (held?.kind !== 'ing') return null;
-    return chopFits(state.menu, held.itemId ?? '', held.via ?? [])
+    return chopFits(cookMenu(state), held.itemId ?? '', held.via ?? [])
         ? { verb: 'interact', mark: null, word: 'chopHere' }
         : { verb: null, mark: '!', word: 'noChop' };
 }

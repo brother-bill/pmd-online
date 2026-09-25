@@ -1224,8 +1224,8 @@ function destroy(s: KitchenState, id: number): void {
     delete s.items[id];
 }
 
-/** The key a thing on a plate is judged by (§2.4). */
-function componentKey(s: KitchenState, id: number): string {
+/** The key a thing on a plate is judged by (§2.4). Exported for the views that ask the same question (R23). */
+export function componentKey(s: KitchenState, id: number): string {
     const item = s.items[id];
     if (item.kind === 'mix' || item.kind === 'bottle') {
         return vesselKey(item.vessel!, (item.contents ?? []).map(inner => componentKey(s, inner)));
