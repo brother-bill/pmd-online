@@ -191,6 +191,47 @@ orbs matter in MP).
   nightmare; revisit later).
 - Presence: name, rank badge (doc 04), species, floor, HP shown in a party
   sidebar; simple canned emotes + the message log as chat surface.
+- The party room is owned by the root-scoped `PartySessionService`, not by a
+  hub scene. A hub→district→hub transition changes presence only. The last
+  guest leaving removes that peer from the host's maps but does not call
+  `room.leave()`, so the host retains the code and Trystero keeps announcing
+  it until explicit Leave, replacement by another party, or page unload.
+
+#### Signaling, ICE and region latency (measured proposal, 2026-09-25)
+
+The shipped import is the bare `trystero` entry point at 0.25.2. That entry
+point exports Trystero's Nostr strategy, which deterministically selects five
+public Nostr relays from its built-in list for `appId: 'pmd-online'`. Those
+WebSockets carry discovery and encrypted SDP/ICE signaling. Once
+`onPeerJoin` fires, party actions use the browser's `RTCDataChannel` on the
+selected ICE candidate pair; they do **not** travel through a Nostr relay.
+The installed Trystero source is the evidence: `nostr/dist/index.mjs` sets
+`defaultRedundancy = 5`, core's `utils.mjs#getRelays` derives the selection
+from the app id, and `peer.mjs` constructs the `RTCPeerConnection` with three
+Google STUN endpoints plus Cloudflare STUN. This app supplies neither
+`relayConfig` nor `turnConfig`.
+
+Therefore an owned EU/NA **signaling** service can reduce discovery variance
+and reconnect failures, but cannot improve steady-state NA gameplay latency:
+after ICE, a direct NA↔NA connection remains direct regardless of where its
+offer was exchanged. An owned **TURN** service is different: it relays the
+data path only for pairs that cannot connect directly. It can turn a failure
+into a working party, and a nearby NA TURN can beat a distant TURN for those
+relayed pairs, but it adds a hop and should not be forced for peers that ICE
+can connect directly.
+
+No region or infrastructure change is justified without a baseline. The
+concrete trial is 50 cold joins for each of NA↔NA, EU↔EU and NA↔EU, split over
+at least two time windows, recording (a) click-to-`onPeerJoin` and attempt
+number, (b) failures after the bounded reconnect window, (c) the selected
+candidate pair/type from `RTCPeerConnection.getStats()`, and (d) 20
+post-connect `room.ping()` samples. Report p50/p95 setup time, failure rate
+and p50/p95 direct/relayed RTT. Repeat the same matrix against one owned NA
+and one owned EU WebSocket signaling endpoint; only add TURN as a second arm
+for pairings whose baseline has no viable direct pair. A signaling cutover
+earns its keep on setup p95/failure rate, not gameplay RTT. TURN earns its
+keep on recovered pairings, with RTT reported separately by relay region.
+This ticket provisions neither.
 
 ### Where RxDB fits
 - RxDB remains **local persistence** (each player's own roster/bag/progress —
@@ -216,13 +257,21 @@ orbs matter in MP).
 >    player free-run rounds solo. Peers reporting `inCutscene` are exempt.
 >    (Item 2 below also promises a ~2s resend of a lost action intent. That
 >    is **doc 39 design, not shipped** — today a lost action intent waits out
->    this 60s backstop unless it is one of the four kinds with a hand-rolled
+>    this 60s backstop unless it is one of the five kinds with a hand-rolled
 >    re-assert. §4's "Lost intent" bullet has the detail.)
 > 3. Combat "ends" by derivation the instant the last in-range enemy dies.
-> 4. **Stairs vote is real and is 30s** (`STAIRS_VOTE_MS = 30_000` in
->    `dungeon.scene.ts`), all-ready short-circuits, and a waiting player
+> 4. **Stairs vote is real and is 30s** (`BALANCE.stairsVoteMs`), all-ready
+>    short-circuits, and a waiting player
 >    drops off the combat grid (`atStairs: 1` in presence) so enemies cannot
->    target them. Host re-election on the next floor is as described.
+>    target them. Round participation is the host-ordered `peerAtStairs`
+>    event, not presence. Its peer→host `stairsWait` report carries a
+>    `floor` plus a per-sender/per-floor `transitionId`; the host rejects an
+>    old-floor report, echoes the id, and shared state retains the watermark,
+>    so a delayed enter cannot overwrite a newer cancellation after rejoin,
+>    floor change, or host migration. This is a narrow predecessor to doc
+>    39's generic intent sequence: that later work
+>    must absorb the guarantee rather than layering a second stairs retry on
+>    top. Host re-election on the next floor is as described.
 
 1. Host detects lock condition (player+enemy adjacency/aggro in room R) →
    broadcasts `combatStart(R, order)` — order: players by join time, then
@@ -236,7 +285,11 @@ orbs matter in MP).
    `combatEnd(R)` → free movement resumes.
 4. Floor advance in MP: stairs prompt "wait for party?" — any player stepping
    stairs starts a 30s vote/countdown (PMD Sky-style); floor N+1 host
-   re-elected among those present.
+   re-elected among those present. A parked player leaves combat quorum on
+   the ordered `peerAtStairs` transition; when an enemy defeat, stairs entry,
+   KO, or departure removes the final engaged participant, the host closes
+   that combat round once instead of switching the unfinished round to the
+   free-roam movement quota.
 
 ## §4 Failure handling
 
@@ -262,10 +315,11 @@ orbs matter in MP).
   - **Rejoin is a room rejoin, not an entity rejoin** (#224,
     `party-rejoin.service.ts`): `selfId` is regenerated per page load, so a
     returning client is a NEW peer id. It re-joins the remembered share
-    code, proves the room is alive (a peer must speak within
-    `BALANCE.partyRejoinPeerWaitMs` = 12s, or the code is cleared and the
-    banner says so), then asks the party where they are and follows them
-    into the run. Their own local save still has runState for a solo resume.
+    code and proves the room is alive from an activated peer connection. A
+    missed 12s discovery/ICE window gets two fresh attempts after bounded
+    backoff; only three empty attempts clear the code and say nobody was reached.
+    It then asks the party where they are and follows them into the run. Their
+    own local save still has runState for a solo resume.
 - Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
   in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
   floor resets to last snapshot — acceptable at launch, note in UI" — **no
@@ -288,9 +342,10 @@ orbs matter in MP).
   every client agrees on the hash while only the sender's local engine
   disagrees. The host also acknowledges intents it REFUSES, so a refusal
   stops being indistinguishable from a dropped packet.
-  What exists TODAY instead is four narrow hand-rolled back-stops covering
-  four intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
-  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`, the drift reconciler);
+  What exists TODAY instead is five narrow hand-rolled back-stops covering
+  five intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
+  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`,
+  `reassertStairsWait`, the drift reconciler);
   every other intent is still fire-and-forget. Audit F6 is the finding.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
@@ -340,7 +395,7 @@ a reviver who is down themselves) with `reviveRejected` — the twin of
 refunded here: that is the sequenced channel's job (§4, doc 39), whose retry
 carries `reviveTeammate` like any other intent and whose bounded give-up is
 the thing that refunds a consumable whose effect never landed. Rule 7 above,
-in other words — a local timer in this path would be the fourth hand-rolled
+in other words — a local timer in this path would be the fifth hand-rolled
 resend, and it would hand the seed back to a player whose late `peerRevived`
 then lands, which is a duplicated item and the worse of the two bugs.
 

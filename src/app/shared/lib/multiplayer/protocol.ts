@@ -237,7 +237,20 @@ export type FloorIntent =
      * round participant. Re-sendable like every other unacked intent (see
      * `FloorSyncService.reassertStairsWait`).
      */
-    | { kind: 'stairsWait'; waiting: boolean }
+    | {
+          kind: 'stairsWait';
+          waiting: boolean;
+          /** Floor that owns the transition; absent for mixed-build peers. */
+          floor?: number;
+          /**
+           * Monotonic per-sender, per-floor transition number. A retry keeps
+           * the same id; stepping off and back on allocates new ids. This is
+           * deliberately scoped to stairs until doc 39's generic intent
+           * envelope lands: a delayed "on" must not overwrite a newer "off".
+           * Absent only for mixed-build compatibility.
+           */
+          transitionId?: number;
+      }
     /**
      * A trap on this floor resolved under something of mine (doc 30 §1.2).
      *
@@ -510,7 +523,13 @@ export type FloorEventBody =
      * from their own 100ms presence samples is a round that turns over on one
      * screen and not the other.
      */
-    | { kind: 'peerAtStairs'; peerId: string; waiting: boolean }
+    | {
+          kind: 'peerAtStairs';
+          peerId: string;
+          waiting: boolean;
+          /** Host-ordered echo/watermark of `stairsWait.transitionId`. */
+          transitionId?: number;
+      }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
     | { kind: 'stateHash'; hash: number };

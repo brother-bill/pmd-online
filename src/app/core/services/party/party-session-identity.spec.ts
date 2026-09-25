@@ -16,9 +16,17 @@ interface Action {
  * ARGUMENT the transport supplies rather than a field in the payload.
  */
 function partyBus() {
-    const rooms: { peerId: string; actions: Map<string, Action> }[] = [];
+    interface FakeRoom {
+        peerId: string;
+        actions: Map<string, Action>;
+        onPeerJoin?: (peerId: string) => void;
+    }
+    const rooms: FakeRoom[] = [];
     const fake: typeof joinRoom = (() => {
-        const room = { peerId: `peer-${rooms.length}`, actions: new Map<string, Action>() };
+        const room: FakeRoom = {
+            peerId: `peer-${rooms.length}`,
+            actions: new Map<string, Action>(),
+        };
         rooms.push(room);
         return {
             makeAction: (name: string) => {
@@ -37,7 +45,17 @@ function partyBus() {
                 room.actions.set(name, action);
                 return action;
             },
+            getPeers: () =>
+                Object.fromEntries(rooms.filter(other => other !== room).map(other => [other.peerId, {}])),
             leave: vi.fn(),
+            set onPeerJoin(handler: (peerId: string) => void) {
+                room.onPeerJoin = handler;
+                for (const other of rooms) {
+                    if (other === room) continue;
+                    handler(other.peerId);
+                    other.onPeerJoin?.(room.peerId);
+                }
+            },
         } as unknown as ReturnType<typeof joinRoom>;
     }) as unknown as typeof joinRoom;
     TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
@@ -74,16 +92,16 @@ describe('party presence — a leader change re-announces the identity', () => {
         });
     });
 
-    afterEach(() => {
-        for (const session of sessions.splice(0)) session.leaveParty();
+    afterEach(async () => {
+        await Promise.all(sessions.splice(0).map(session => session.leaveParty()));
         TestBed.resetTestingModule();
         vi.clearAllMocks();
     });
 
-    function connect(): PartySessionService {
+    async function connect(): Promise<PartySessionService> {
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         sessions.push(session);
-        session.joinParty('ABCDEF');
+        await session.joinParty('ABCDEF');
         return session;
     }
 
@@ -92,8 +110,8 @@ describe('party presence — a leader change re-announces the identity', () => {
 
     it('moves the species a teammate sees, and carries the level and seal with it', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        const receiver = connect();
+        const sender = await connect();
+        const receiver = await connect();
         await settle();
 
         const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
@@ -120,8 +138,8 @@ describe('party presence — a leader change re-announces the identity', () => {
 
     it('re-announces immediately rather than waiting out the heartbeat', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        connect();
+        const sender = await connect();
+        await connect();
         await settle();
 
         const presence = rooms[0].actions.get('presence')!.send;
@@ -134,12 +152,12 @@ describe('party presence — a leader change re-announces the identity', () => {
 
     it('is a no-op outside a session, and after leaving one', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        connect();
+        const sender = await connect();
+        await connect();
         await settle();
 
         const presence = rooms[0].actions.get('presence')!.send;
-        sender.leaveParty();
+        await sender.leaveParty();
         const before = presence.mock.calls.length;
         await sender.reannounceIdentity();
         await settle();
@@ -153,8 +171,8 @@ describe('party presence — a leader change re-announces the identity', () => {
 
     it('survives a leader the save cannot name', async () => {
         const rooms = partyBus();
-        const sender = connect();
-        const receiver = connect();
+        const sender = await connect();
+        const receiver = await connect();
         await settle();
 
         leader = null;

@@ -8,6 +8,7 @@ import {
     CLAIM_REASSERT_INTERVAL_MS,
     DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
+    SWEEP_STRIKES_GONE,
     TRAP_REASSERT_INTERVAL_MS,
     TRAP_REASSERT_MAX_TRIES,
 } from '../../../shared/lib/multiplayer/protocol';
@@ -1270,7 +1271,9 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         followFloor('aaa-aaa-host');
         // Non-host: the intent goes on the wire and nothing is ordered yet
         sync.reportStairsWait(true);
-        expect(session.intentsSent.map(e => e.intent.kind)).toEqual(['stairsWait']);
+        expect(session.intentsSent.map(e => e.intent)).toEqual([
+            { kind: 'stairsWait', waiting: true, floor: 1, transitionId: 1 },
+        ]);
         expect(sync.isAtStairsShared(SELF)).toBe(false);
 
         // Too soon to replay — the back-stop is not a busy loop
@@ -1280,13 +1283,16 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
         sync.reassertStairsWait();
         expect(session.intentsSent).toHaveLength(2);
+        expect(session.intentsSent[1].intent).toEqual(session.intentsSent[0].intent);
 
         // Once the host's ordered echo lands the back-stop goes quiet
         session.onFloorEvent!(
             {
                 seq: 1,
                 floor: 1,
-                body: { kind: 'peerAtStairs', peerId: SELF, waiting: true },
+                body: {
+                    kind: 'peerAtStairs', peerId: SELF, waiting: true, transitionId: 1,
+                },
             },
             'aaa-aaa-host',
         );
@@ -1294,5 +1300,82 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
         sync.reassertStairsWait();
         expect(session.intentsSent).toHaveLength(2);
+
+        // A cancellation is a NEW transition, never a mutation/retry of #1.
+        sync.reportStairsWait(false);
+        expect(session.intentsSent[2].intent).toEqual({
+            kind: 'stairsWait', waiting: false, transitionId: 2,
+            floor: 1,
+        });
+    });
+
+    it('reanchors a rejoin transition after the host snapshot watermark', () => {
+        const host = 'aaa-aaa-host';
+        followFloor(host);
+        let snapshot = initialFloorState(1, host);
+        snapshot = upsertPeer(snapshot, SELF, { x: 5, y: 5 }, 0);
+        snapshot = upsertPeer(snapshot, host, { x: 6, y: 5 }, 0);
+        snapshot = { ...snapshot, stairsTransitions: { [SELF]: 7 } };
+        session.onSnapshot!(snapshot, host);
+
+        session.intentsSent = [];
+        sync.reportStairsWait(true);
+        expect(session.intentsSent[0].intent).toEqual({
+            kind: 'stairsWait', waiting: true, floor: 1, transitionId: 8,
+        });
+    });
+
+    it('opens a guest turn when authoritative combat empties before its action echo', () => {
+        const host = 'aaa-aaa-host';
+        followFloor(host);
+        seedCombat();
+
+        // Host parks while SELF sends an attack and closes its optimistic
+        // gate while the echo is pending.
+        session.onFloorEvent!({
+            seq: 1,
+            floor: 1,
+            body: { kind: 'peerAtStairs', peerId: host, waiting: true, transitionId: 1 },
+        }, host);
+        sync.submitIntent({ kind: 'attack', direction: 'down', moveName: 'Tackle' });
+        expect(sync.myTurn()).toBe(false);
+
+        // The defeat report overtakes that action at the host. Combat exit
+        // carries an explicit round boundary, which retires the pending gate
+        // without a timer or another enemy/player action.
+        session.onFloorEvent!({
+            seq: 2,
+            floor: 1,
+            body: { kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: SELF },
+        }, host);
+        session.onFloorEvent!({
+            seq: 3,
+            floor: 1,
+            body: { kind: 'roundAdvanced', round: 1 },
+        }, host);
+        expect(sync.round()).toBe(1);
+        expect(sync.myTurn()).toBe(true);
+        expect(sync.roundPeers().some(peer => peer.engaged)).toBe(false);
+    });
+
+    it('closes the combat round once when its final participant departs', async () => {
+        hostFloor();
+        // Only VICTIM is within five tiles; SELF and PEER are free-roaming.
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy-far', pos: { x: 12, y: 5 }, dir: 'left' },
+        ]);
+        expect(sync.roundPeers().filter(peer => peer.engaged).map(peer => peer.peerId))
+            .toEqual([VICTIM]);
+
+        session.sent = [];
+        session.presence = session.presence.filter(peer => peer.peerId !== VICTIM);
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_GONE);
+
+        expect(session.sent.map(event => event.body.kind)).toEqual([
+            // The normal hash heartbeat fires before the departure sweep.
+            'stateHash', 'peerLeftFloor', 'roundAdvanced',
+        ]);
+        expect(sync.round()).toBe(1);
+        expect(sync.roundPeers().map(peer => peer.peerId)).not.toContain(VICTIM);
     });
 });

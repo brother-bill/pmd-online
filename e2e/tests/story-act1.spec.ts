@@ -97,6 +97,9 @@ test.describe('f3 debug menu', () => {
             await api.markCleared('tiny-woods');
         });
 
+        // The test API installs before the scene overlay mounts its document
+        // key listener. Wait for that listener's component before sending F3.
+        await expect(page.locator('app-debug-menu')).toBeAttached();
         await page.keyboard.press('F3');
         const panel = page.locator('.debug-panel');
         await expect(panel).toBeVisible();
