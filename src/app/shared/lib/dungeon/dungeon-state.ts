@@ -62,6 +62,13 @@ export interface TileState {
         kind: 'rescue' | 'deliver';
         /** Item key the client wants (deliver missions). */
         wants?: string;
+        /**
+         * The wanted item was in Kangaskhan storage when the client was
+         * placed (deliver missions). Storage never travels — only the bag is
+         * carried into a run — so the client's ask says to withdraw it
+         * rather than leaving the player to wonder why it doesn't count.
+         */
+        stored?: boolean;
     };
     // Add other tile features as needed
 }
@@ -341,7 +348,7 @@ export class DungeonStateManager {
     setMissionClient(
         x: number,
         y: number,
-        client: { missionId: string; species: string; kind: 'rescue' | 'deliver'; wants?: string },
+        client: NonNullable<TileState['hasMissionClient']>,
     ): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
