@@ -3,12 +3,8 @@ import { getItemDef } from '../../config/item-registry';
 import type { MinimapReveal } from '../../config/item-registry';
 import { statLabel } from '../dungeon/turn-system/stat-label';
 import { STATUS_META } from '../dungeon/turn-system/status-engine';
+import { createRosterStats } from '../dungeon/turn-system/entity-stats-factory';
 import {
-    applyPermanentBoosts,
-    createEntityStats,
-} from '../dungeon/turn-system/entity-stats-factory';
-import {
-    applyIqStatSkills,
     BRICK_TOUGH_MAX_HP,
     STAT_TRADE_DOWN,
     STAT_TRADE_UP,
@@ -21,9 +17,7 @@ import type { LogLine } from '../dungeon/turn-system/log-line';
 import {
     DEFAULT_PMD_STAT_STAGES,
     getPMDAbilityDesc,
-    getPMDSpecies,
     hasIqSkill,
-    iqGroupFor,
     stageToMultiplier,
 } from '../pokemon-data';
 
@@ -604,11 +598,7 @@ export interface RosterStatusEntry {
  * speed rule, which is the whole of "no dungeon-only rows".
  */
 export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
-    const stats = createEntityStats(entry.species, entry.level);
-    stats.iq = entry.iq ?? 0;
-    stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
-    applyPermanentBoosts(stats, entry.statBoosts);
-    applyIqStatSkills(stats);
+    const stats = createRosterStats({ ...entry, xp: 0 });
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {
         speciesName: entry.species,

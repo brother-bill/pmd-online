@@ -24,7 +24,11 @@ import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import {
+    HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
+    animationsForMoves,
+} from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -76,6 +80,8 @@ import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
 import type { CameraFadeEvents } from './district-plumbing';
+import type { Subscription } from 'rxjs';
+import { RosterIdentityService } from '../../services/save/roster-identity.service';
 
 /**
  * The camera-fade event names, read off the real bundle here so
@@ -140,6 +146,7 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
     protected readonly save = inject(SaveService);
+    private readonly rosterIdentity = inject(RosterIdentityService);
     protected readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
 
@@ -252,6 +259,11 @@ export abstract class DistrictScene extends BaseScene {
      */
     private ghostLayer?: PeerGhostLayer;
     private lastPresenceSync = 0;
+    /** The save-level evolution prompt for the currently mounted walker. */
+    private rosterIdentitySubscription?: Subscription;
+    /** Coalesces close/event bursts while a replacement atlas is loading. */
+    private leaderRefresh?: Promise<void>;
+    private leaderRefreshQueued = false;
 
     /**
      * What this map IS, this visit.
@@ -433,6 +445,10 @@ export abstract class DistrictScene extends BaseScene {
         // Outdoor walkers have no dungeon grid to warp after construction.
         await this.applyLeaderAppearance(leader);
         if (!this.scene.isActive()) return;
+        this.rosterIdentitySubscription?.unsubscribe();
+        this.rosterIdentitySubscription = this.rosterIdentity.changes.subscribe(({ after }) => {
+            if (after.partySlot === 0) void this.refreshLeaderSprite();
+        });
         this.player.face(mounted.facing);
         this.attachPlayerCollider();
         followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
@@ -528,8 +544,8 @@ export abstract class DistrictScene extends BaseScene {
      * the leader's own moves, because the square is where the Tab menu's move
      * flourish is used and a FULL variant load is ~35 atlases per species.
      */
-    protected playerAnimations(_leader?: PmdRosterEntry): readonly string[] | undefined {
-        return undefined;
+    protected playerAnimations(leader?: PmdRosterEntry): readonly string[] {
+        return animationsForMoves(leader?.moves, HUB_PLAYER_ANIMATIONS);
     }
 
     /** Props, stations and stores — the player and camera already exist. */
@@ -1061,6 +1077,43 @@ export abstract class DistrictScene extends BaseScene {
     /** Any dialog just closed — re-read whatever it might have changed. */
     protected onUiClosed(): void {
         this.refreshStationTints();
+        void this.refreshLeaderSprite();
+    }
+
+    /**
+     * Re-read the canonical slot-0 row and atomically replace the walker when
+     * its species changed. Evolution calls this from `RosterIdentityService`
+     * while the Spring dialog is still open; the close path remains the
+     * fallback for leader changes made by other town UI.
+     */
+    protected refreshLeaderSprite(): Promise<void> {
+        this.leaderRefreshQueued = true;
+        if (this.leaderRefresh) return this.leaderRefresh;
+        const refresh = this.drainLeaderRefreshes()
+            .catch(error => console.error('[District] leader sprite refresh failed', error))
+            .finally(() => {
+                if (this.leaderRefresh === refresh) this.leaderRefresh = undefined;
+                if (this.leaderRefreshQueued && this.scene.isActive()) {
+                    void this.refreshLeaderSprite();
+                }
+            });
+        this.leaderRefresh = refresh;
+        return refresh;
+    }
+
+    private async drainLeaderRefreshes(): Promise<void> {
+        while (this.leaderRefreshQueued) {
+            this.leaderRefreshQueued = false;
+            const leader = await this.save.getLeader();
+            if (!leader || !this.scene.isActive() || !this.player) return;
+            const dexId = String(leader.dexNo).padStart(4, '0');
+            if (dexId !== this.player.currentPokemonId) {
+                await this.player.switchPokemon(dexId, this.playerAnimations(leader));
+                if (!this.scene.isActive() || !this.player?.sprite) return;
+                this.reattachToPlayerSprite();
+            }
+            await this.applyLeaderAppearance(leader);
+        }
     }
 
     /**
@@ -1530,6 +1583,9 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.rosterIdentitySubscription?.unsubscribe();
+        this.rosterIdentitySubscription = undefined;
+        this.leaderRefreshQueued = false;
         this.releaseHubMenuGate?.();
         this.releaseHubMenuGate = undefined;
         this.chatterLayer?.destroy();

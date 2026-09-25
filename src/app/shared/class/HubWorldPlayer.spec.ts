@@ -163,4 +163,27 @@ describe('HubWorldPlayer teardown', () => {
         expect(f.events.eventNames()).toEqual([]);
         expect(f.key.listenerCount('down')).toBe(0);
     });
+
+    it('keeps the newest species when an older replacement atlas arrives late', async () => {
+        const f = mount();
+        await initialized(f);
+        f.fake.deferLoads(true);
+
+        const oldEvolution = f.player.switchPokemon('0008', ['Idle', 'Walk']);
+        const newestEvolution = f.player.switchPokemon('0009', ['Idle', 'Walk', 'Attack']);
+
+        // Manifests, then both scoped atlas batches. Phaser's scene loader is
+        // shared, so both requests hear the same completion edges.
+        f.fake.flush();
+        await Promise.resolve();
+        f.fake.flush();
+        await Promise.all([oldEvolution, newestEvolution]);
+
+        expect(f.player.currentPokemonId).toBe('0009');
+        expect(f.fake.sprites.filter(sprite => sprite.scene)).toHaveLength(2);
+        expect(f.fake.liveTextureKeys().length).toBeGreaterThan(0);
+        expect(f.fake.liveTextureKeys().every(key => key.includes('0009'))).toBe(true);
+        expect(f.fake.liveAnimKeys().length).toBeGreaterThan(0);
+        expect(f.fake.liveAnimKeys().every(key => key.startsWith('0009_'))).toBe(true);
+    });
 });
