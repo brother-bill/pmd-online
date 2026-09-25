@@ -73,6 +73,10 @@ const PROTOCOL_KINDS = [
     // Co-op mission objectives use the same intent-up / ordered-event-down
     // spine, so completion survives history replay and late-join snapshots.
     'completeMission', 'missionCompleted',
+    // A claimed find-item is durable independently of its tile. If its owner
+    // reconnects under a new Trystero id, this intent/event pair reassigns
+    // the stranded copy through the same ordered floor stream.
+    'adoptMissionItem', 'missionItemAdopted',
     // Doc 39: one ordered delivery watermark closes the unreliable
     // peer→host hop without adding per-action acknowledgement kinds.
     'intentsSeen',
