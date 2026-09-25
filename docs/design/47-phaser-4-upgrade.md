@@ -534,6 +534,13 @@ and `loadersBusy`/`loadersIdle`. `worldTextPixelGrid`'s numbers are
 recorded per frame, and `diff.mjs` compares them. That probe is v3-shaped
 (§2.1), so it is part of what P4-2 ports.
 
+**A finding from it:** on v3 the title logo's shine (a BitmapMask on a
+Container child) and its gold face gradient never draw. That holds on a
+plain real-clock run too, not only under the capture. The reference
+therefore has neither. When P4-4's `filters.internal.addMask` port turns
+the shine on, the `title` frames will go red, and that is expected. Why v3
+drops them is unexplained and not investigated here.
+
 ---
 
 ## §7 Migration plan

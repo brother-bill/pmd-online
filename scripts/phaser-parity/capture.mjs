@@ -49,6 +49,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import {
     APP_DIR,
@@ -667,8 +668,17 @@ function describeBuild() {
     } catch {
         /* not a checkout */
     }
+    let phaser = null;
+    try {
+        phaser = createRequire(join(APP_DIR, 'package.json'))('phaser/package.json').version;
+    } catch {
+        /* not installed where this app can see it */
+    }
     return {
-        phaser: pkg.dependencies?.phaser ?? null,
+        // The INSTALLED version — the range in package.json does not say
+        // which Phaser drew these frames.
+        phaser,
+        phaserRange: pkg.dependencies?.phaser ?? null,
         commit,
     };
 }

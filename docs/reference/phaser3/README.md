@@ -20,7 +20,7 @@ device box.
 
 | frame | scene | the Phaser surface it holds still |
 |---|---|---|
-| `title` | TitleScene, 77 frames after create | the logo's BitmapMask shine (mid-sweep), gradient/extruded world text, the drifting painting, camera fade |
+| `title` | TitleScene, 77 frames after create (the middle of the shine's first sweep) | the logo's BitmapMask shine, gradient/extruded world text, the drifting painting (see the note below: on v3 the shine and the gradient do not draw) |
 | `main-menu` | MainMenuScene | the menu painting under the Angular menu |
 | `square-z4` | HubWorldScene, camera zoom 4 (the map's own) | R22 world text: sign, a teammate's name label, a chat bubble (NineSlice); the walker in a straw hat (accessory rig); a ghost |
 | `square-z2` | same, zoom 2 | the same text drawn at half its raster zoom |
@@ -32,6 +32,16 @@ device box.
 | `dungeon-rain` | same floor | the rain TileSprite overlay |
 | `lakeside-3d` | the pond dialog, Lakeside 3D tab | three.js on its own canvas beside the parked Phaser game |
 | `dialog-200` | the Kecleon Shop over the square, UI size 200 % | a CDK pane at SC 1.4.4's 200 % over the canvas |
+
+**The title's shine is not in the reference, because v3 does not draw
+it.** Neither does the face's gold gradient. A frame sweep across 5.5 s of
+the title shows neither, and so do screenshots of a plain real-clock run
+with none of this tooling. So the reference is v3 as it ships: a cream face
+on the extruded body. P4-4 moves the shine to `filters.internal.addMask`,
+and if the shine then appears, this frame goes red. That red is the port
+working, not a regression. Why v3 drops them (the mask on a Container
+child, or the R22 device-pixel canvas under a mask) was not investigated
+here.
 
 "The teammate" is `__pmdTestApi.stagePeer`: a presence with no connection
 behind it, drawn by the square's own ghost layer. A second real client would
@@ -102,7 +112,22 @@ every budget to the bare slack.
 
 ## Measured noise (v3 against v3, the same build twice)
 
-NOISE_TABLE
+Taken with the reference (`--repeat`, 2026-09-25, Chromium 148.0.7778.96). **20 of 24 frames are identical to the pixel.**
+
+| frame | DPR 1 (of 921,600 px) | DPR 2 (of 3,686,400 px) | budget DPR 1 / DPR 2 |
+|---|---|---|---|
+| `title` | 0 | 0 | 461 / 1,844 |
+| `main-menu` | 0 | 0 | 461 / 1,844 |
+| `square-z4` | 0 | 0 | 461 / 1,844 |
+| `square-z2` | 0 | 0 | 461 / 1,844 |
+| `square-z1` | 23 (0.002 %) | 0 | 484 / 1,844 |
+| `north-walk` | 169 (0.018 %) | 126 (0.003 %) | 630 / 1,970 |
+| `cafe` | 0 | 0 | 461 / 1,844 |
+| `club` | 13,130 (1.425 %) | 255,352 (6.927 %) | 13,591 / 257,196 |
+| `dungeon-fog-dark` | 0 | 0 | 461 / 1,844 |
+| `dungeon-rain` | 0 | 0 | 461 / 1,844 |
+| `lakeside-3d` | 0 | 0 | 461 / 1,844 |
+| `dialog-200` | 0 | 0 | 461 / 1,844 |
 
 Everything except the club is at or near zero because of four things,
 each of which was measured to matter:
@@ -147,7 +172,6 @@ chat pill is hidden in every frame.
 
 ## Size
 
-24 PNGs, SIZE_TOTAL. The DPR 2 files are barely bigger than the DPR 1
-ones: pixel art scaled by nearest-neighbour compresses almost as well as
-the original. The two paintings (`title`, `main-menu`) make up about half
-the total.
+24 PNGs, 10.7 MB. A DPR 2 file is only 1.2 to 2 times its DPR 1 twin:
+pixel art scaled by nearest-neighbour compresses nearly as well as the
+original. The two paintings (`title`, `main-menu`) are 6.1 MB of the total.
