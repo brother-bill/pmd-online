@@ -370,6 +370,8 @@ export class PartySessionService {
      * same share code.
      */
     private roomEpoch = 0;
+    /** All replacement joins wait for earlier rooms to leave Trystero’s cache. */
+    private roomLeave: Promise<void> = Promise.resolve();
 
     readonly shareCode = this._shareCode.asReadonly();
     readonly isActive = computed(() => this._shareCode() !== null);
@@ -829,12 +831,17 @@ export class PartySessionService {
         this.pendingChat = [];
         this._shareCode.set(null);
         this._peers.set(new Map());
-        try {
-            await room?.leave();
-        } catch {
-            // Local state is already closed. A failed best-effort goodbye must
-            // not prevent the replacement room from opening.
-        }
+        const previousLeave = this.roomLeave;
+        this.roomLeave = (async () => {
+            await previousLeave;
+            try {
+                await room?.leave();
+            } catch {
+                // Local state is already closed. A failed best-effort goodbye must
+                // not prevent the replacement room from opening.
+            }
+        })();
+        await this.roomLeave;
     }
 
     /** True when the session is full (self + MAX_PEERS). */

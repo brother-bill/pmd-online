@@ -165,7 +165,7 @@ describe('party session — what survives a reload', () => {
         expect(session.localWhereabouts()).toEqual({ location: 'dungeon', floor: 4 });
     });
 
-    it('waits for same-code teardown and lets a newer join supersede the old continuation', async () => {
+    it.each(['AB2CD3', 'QK7PW3'])('waits for teardown when a newer join to %s supersedes an older join', async code => {
         let finishFirstLeave!: () => void;
         const firstLeave = new Promise<void>(resolve => void (finishFirstLeave = resolve));
         const joinedRooms: string[] = [];
@@ -182,13 +182,15 @@ describe('party session — what survives a reload', () => {
 
         const staleJoin = session.joinParty('QK7PW3');
         expect(joinedRooms).toEqual(['party-QK7PW3']);
-        const newerJoin = session.joinParty('AB2CD3');
-        await newerJoin;
-        expect(session.shareCode()).toBe('AB2CD3');
+        const newerJoin = session.joinParty(code);
+        await Promise.resolve();
+        expect(joinedRooms).toEqual(['party-QK7PW3']);
+        expect(session.shareCode()).toBeNull();
 
         finishFirstLeave();
+        await expect(newerJoin).resolves.toBe(true);
         await expect(staleJoin).resolves.toBe(false);
-        expect(joinedRooms).toEqual(['party-QK7PW3', 'party-AB2CD3']);
-        expect(session.shareCode()).toBe('AB2CD3');
+        expect(joinedRooms).toEqual(['party-QK7PW3', `party-${code}`]);
+        expect(session.shareCode()).toBe(code);
     });
 });
