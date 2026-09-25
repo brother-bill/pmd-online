@@ -512,6 +512,21 @@ export const DungeonTurnStore = signalStore(
             return true;
         },
         /**
+         * Receive the one physical copy of a teammate-found mission item.
+         * The picker already made room for it; transfer must not destroy it
+         * merely because the owner's bag filled meanwhile. Any excess slot
+         * is resolved by the ordinary run-end bag/storage/grant split.
+         */
+        receiveMissionItem(itemKey: string, count = 1): void {
+            const result = addStacked(
+                store.inventory(),
+                itemKey,
+                count,
+                Number.MAX_SAFE_INTEGER,
+            );
+            patchState(store, { inventory: result.stacks });
+        },
+        /**
          * Put a PREPARED stack in the bag — the home bag being carried into
          * a run, where the sticky flag is already decided (doc 30 §1.4). A
          * clean stack merges like a pickup; a sticky one always takes its

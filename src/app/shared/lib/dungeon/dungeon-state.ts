@@ -9,6 +9,8 @@ export interface TileState {
         itemKey: string;
         count: number;
         pickedUp: boolean;
+        /** Find-item objective this physical instance satisfies. */
+        missionId?: string;
         /**
          * Kecleon's price for this tile's stack (doc 30 §1.3). Present ONLY
          * on a shop carpet: picking such a tile up holds the item for
@@ -273,10 +275,10 @@ export class DungeonStateManager {
     }
 
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
-    setItemAt(x: number, y: number, itemKey: string, count = 1): void {
+    setItemAt(x: number, y: number, itemKey: string, count = 1, missionId?: string): void {
         const key = `${x},${y}`;
         const state = this.tileStates.get(key) ?? {};
-        state.hasItem = { itemKey, count, pickedUp: false };
+        state.hasItem = { itemKey, count, pickedUp: false, missionId };
         this.tileStates.set(key, state);
         this.changes.add(key);
     }

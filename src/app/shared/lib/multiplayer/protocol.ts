@@ -167,7 +167,7 @@ export type FloorIntent =
      * until the ordered `itemClaimed` comes back, and the host answers a
      * repeat with the SAME verdict (see `FloorHost.validate`).
      */
-    | { kind: 'claimItem'; at: GridPos; itemKey: string }
+    | { kind: 'claimItem'; at: GridPos; itemKey: string; missionId?: string }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
@@ -371,6 +371,10 @@ export type FloorEventBody =
           at: GridPos;
           itemKey: string;
           instanceId: string;
+          /** Exact staged find-item objective, absent for ordinary loot. */
+          missionId?: string;
+          /** One owner receives the sole physical item copy. */
+          recipientPeerId?: string;
           count?: number;
           shopPrice?: number;
       }

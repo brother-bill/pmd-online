@@ -442,6 +442,7 @@ export class TurnEngine implements TurnEngineContext {
         itemKey: string,
         pos: GridPosition,
         count = 1,
+        missionId?: string,
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
         const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
@@ -465,6 +466,13 @@ export class TurnEngine implements TurnEngineContext {
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            count,
+            missionId,
+        });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             x: pos.x,
             y: pos.y,
@@ -1005,6 +1013,7 @@ export class TurnEngine implements TurnEngineContext {
                         tileResult.itemKey,
                         playerAction.targetPosition,
                         tileResult.itemCount ?? 1,
+                        tileResult.missionId,
                     );
                 }
 
@@ -1931,6 +1940,7 @@ export class TurnEngine implements TurnEngineContext {
                             tileResult.itemKey,
                             action.targetPosition,
                             tileResult.itemCount ?? 1,
+                            tileResult.missionId,
                         );
                     }
                     if (tileResult.type === 'shop-checkout') {
