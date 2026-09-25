@@ -169,6 +169,8 @@ export class FloorSyncService {
      * defeated enemies — and re-announces our position.
      */
     onFloorAdopted?: (state: FloorSimState) => void;
+    /** An objective reached the authoritative completion ledger. */
+    onMissionCompleted?: (missionId: string, byPeerId: string) => void;
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
@@ -818,14 +820,14 @@ export class FloorSyncService {
     startFloor(
         floor: number,
         sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
-        options?: { joiningInProgress?: boolean },
+        options?: { joiningInProgress?: boolean; missionIds?: readonly string[] },
     ): void {
         this.stopFloor();
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
-        this.state = initialFloorState(floor, hostId);
+        this.state = initialFloorState(floor, hostId, options?.missionIds);
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
@@ -998,6 +1000,7 @@ export class FloorSyncService {
         this.onDesync = undefined;
         this.onReplayPending = undefined;
         this.onFloorAdopted = undefined;
+        this.onMissionCompleted = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
@@ -1449,6 +1452,11 @@ export class FloorSyncService {
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
     reportEnemyDefeated(enemyId: string, byPlayer = true): void {
         this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
+    }
+
+    /** Any party member may satisfy an agreed objective; the host orders it once. */
+    reportMissionCompleted(missionId: string): void {
+        this.submitIntent({ kind: 'completeMission', missionId });
     }
 
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
@@ -1934,6 +1942,13 @@ export class FloorSyncService {
                 event.body.byPeerId,
                 this.defeatParticipants(event.body.enemyId),
             );
+        }
+        if (event.body.kind === 'missionCompleted') {
+            const wasDone = (before.completedMissions ?? []).includes(event.body.missionId);
+            const isDone = (this.state.completedMissions ?? []).includes(event.body.missionId);
+            if (!wasDone && isDone) {
+                this.onMissionCompleted?.(event.body.missionId, event.body.byPeerId);
+            }
         }
         // The floor's clock ran out (doc 30 §1.3). The host already settled
         // its own collapse before broadcasting; the rest follow here.

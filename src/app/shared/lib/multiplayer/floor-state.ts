@@ -121,6 +121,10 @@ export interface FloorSimState {
      * it generates for itself from the shared run seed.
      */
     items: Record<string, FloorItemInstance>;
+    /** Mission ids the agreed run plan permits this floor to complete. */
+    missionIds?: string[];
+    /** Ordered completion ledger, retained by snapshots for late joiners. */
+    completedMissions?: string[];
     /**
      * THE trap ledger (doc 30 §1.2), tile key "x,y" → what the floor agreed
      * about that trap. Missing on an older snapshot reads as "nobody has
@@ -221,7 +225,11 @@ export interface FloorSimState {
     match?: DojoMatchState;
 }
 
-export function initialFloorState(floor: number, hostId: string): FloorSimState {
+export function initialFloorState(
+    floor: number,
+    hostId: string,
+    missionIds: readonly string[] = [],
+): FloorSimState {
     return {
         floor,
         seq: 0,
@@ -230,6 +238,8 @@ export function initialFloorState(floor: number, hostId: string): FloorSimState 
         round: 0,
         freeMoves: 0,
         items: {},
+        missionIds: [...new Set(missionIds)].sort(),
+        completedMissions: [],
         traps: {},
         trapReports: {},
         defeatedEnemies: [],
@@ -941,6 +951,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 },
             };
         }
+        case 'missionCompleted': {
+            if (!(state.missionIds ?? []).includes(body.missionId)) return next;
+            if ((state.completedMissions ?? []).includes(body.missionId)) return next;
+            return {
+                ...next,
+                completedMissions: [...(state.completedMissions ?? []), body.missionId],
+            };
+        }
 
         case 'enemyActed': {
             const prev = (next.enemies ?? {})[body.enemyId];
@@ -1195,6 +1213,9 @@ export function floorStateHash(state: FloorSimState): number {
         }
     }
     for (const id of [...state.defeatedEnemies].sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    for (const id of [...(state.completedMissions ?? [])].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
     }
     // Who is down has to agree — it decides both occupancy and the round

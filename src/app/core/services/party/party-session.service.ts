@@ -34,6 +34,7 @@ import type { KitchenMessage } from '../restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../restaurant/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from './share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
@@ -43,6 +44,8 @@ import type {
     FloorHistoryRequest,
     FloorHistoryPage,
     IntentEnvelope,
+    MissionPlanRequest,
+    MissionPlanResponse,
     PartyWhereabouts,
     RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
@@ -53,6 +56,8 @@ import {
     parseHubEmote,
     parseFloorSnapshot,
     parseIntentEnvelope,
+    parseMissionPlanRequest,
+    parseMissionPlanResponse,
     parseRunStart,
     parseTableEvent,
     parseTableIntentEnvelope,
@@ -68,6 +73,7 @@ import type {
 import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
+import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
 
 
 /**
@@ -394,6 +400,8 @@ export class PartySessionService {
 
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
+    /** Hub supplies this device's accepted jobs when a starter negotiates a run. */
+    onMissionPlanRequest?: (dungeonId: string) => Promise<Mission[]>;
     /**
      * Floor host handler: validate incoming intents (doc 10 §2).
      *
@@ -477,6 +485,18 @@ export class PartySessionService {
 
     private sendIntentAction?: (payload: IntentEnvelope) => void;
     private sendEventAction?: (payload: FloorEvent) => void;
+    private sendMissionPlanRequestAction?: (payload: MissionPlanRequest) => void;
+    private sendMissionPlanResponseAction?: (payload: MissionPlanResponse, to: string) => void;
+    private missionPlanRequestSeq = 0;
+    private readonly missionPlanCollectors = new Map<
+        number,
+        {
+            dungeonId: string;
+            expected: Set<string>;
+            offers: Map<string, Mission[]>;
+            finish: () => void;
+        }
+    >();
     private sendFloorHistoryRequestAction?: (payload: FloorHistoryRequest, to: string) => void;
     private sendFloorHistoryPageAction?: (payload: FloorHistoryPage, to: string) => void;
     private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
@@ -550,6 +570,40 @@ export class PartySessionService {
             if (!isCurrentRoom()) return;
             const parsed = parseRunStart(payload);
             if (parsed) this.onRunStart?.(parsed);
+        };
+
+        // Co-op missions are negotiated before runStart: the starter asks
+        // every connected member, then broadcasts one owner-aware union.
+        const missionRequests = room.makeAction('missionReq');
+        const missionResponses = room.makeAction('missionRsp');
+        this.sendMissionPlanRequestAction = payload => void missionRequests.send(payload as never);
+        this.sendMissionPlanResponseAction = (payload, to) =>
+            void missionResponses.send(payload as never, { target: to } as never);
+        missionRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseMissionPlanRequest(payload);
+            if (!request) return;
+            const answer = this.onMissionPlanRequest;
+            if (!answer) return;
+            void answer(request.dungeonId).then(missions => {
+                if (!isCurrentRoom()) return;
+                this.sendMissionPlanResponseAction?.({ ...request, missions }, context.peerId);
+            });
+        };
+        missionResponses.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const response = parseMissionPlanResponse(payload);
+            if (!response) return;
+            const collector = this.missionPlanCollectors.get(response.requestId);
+            if (
+                !collector ||
+                collector.dungeonId !== response.dungeonId ||
+                !collector.expected.has(context.peerId)
+            ) {
+                return;
+            }
+            collector.offers.set(context.peerId, response.missions);
+            if (collector.offers.size === collector.expected.size) collector.finish();
         };
 
         // Floor-host arbitration channels (doc 10 §2): intents up, events down.
@@ -818,6 +872,10 @@ export class PartySessionService {
         this.sendRunStartAction = undefined;
         this.sendIntentAction = undefined;
         this.sendEventAction = undefined;
+        this.sendMissionPlanRequestAction = undefined;
+        this.sendMissionPlanResponseAction = undefined;
+        for (const collector of this.missionPlanCollectors.values()) collector.finish();
+        this.missionPlanCollectors.clear();
         this.sendStairsVoteAction = undefined;
         this.sendStairsReadyAction = undefined;
         this.sendFloorHistoryRequestAction = undefined;
@@ -1129,9 +1187,45 @@ export class PartySessionService {
     broadcastRunStart(
         dungeonId: string,
         runSeed: number,
-        extras?: { floor?: number; missions?: Mission[]; raidWeekKey?: string },
+        extras?: {
+            floor?: number;
+            missions?: Mission[];
+            missionPlan?: RunStartPayload['missionPlan'];
+            raidWeekKey?: string;
+        },
     ): void {
         this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
+    }
+
+    /**
+     * Gather each currently connected member's accepted missions. A peer
+     * that does not answer within the bounded negotiation window contributes
+     * nothing; it still follows the resulting authoritative plan.
+     */
+    collectMissionOffers(
+        dungeonId: string,
+        ownMissions: Mission[],
+        timeoutMs = BALANCE.partyMissionPlanWaitMs,
+    ): Promise<DungeonMissionOffer[]> {
+        const expected = new Set(Object.keys(this.room?.getPeers() ?? {}));
+        if (!this.sendMissionPlanRequestAction || expected.size === 0) {
+            return Promise.resolve([{ peerId: this.selfId, missions: ownMissions }]);
+        }
+        const requestId = ++this.missionPlanRequestSeq;
+        return new Promise(resolve => {
+            const offers = new Map<string, Mission[]>();
+            const finish = () => {
+                if (!this.missionPlanCollectors.delete(requestId)) return;
+                clearTimeout(timer);
+                resolve([
+                    { peerId: this.selfId, missions: ownMissions },
+                    ...[...offers.entries()].map(([peerId, missions]) => ({ peerId, missions })),
+                ]);
+            };
+            this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });
+            const timer = setTimeout(finish, timeoutMs);
+            this.sendMissionPlanRequestAction?.({ requestId, dungeonId });
+        });
     }
 
     /** Peers currently on the given dungeon floor (ghost rendering). */
