@@ -382,6 +382,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "Tu grupo lleva distintas misiones de historia aquí. ¿Qué historia debe avanzar esta expedición?"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

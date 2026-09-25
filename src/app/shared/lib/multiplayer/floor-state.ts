@@ -102,6 +102,8 @@ export interface FloorSimState {
     /** Last applied event seq — gap detection triggers a resync request. */
     seq: number;
     hostId: string;
+    /** Host-ordered, contiguous peer-to-host delivery watermarks. */
+    intentSeen?: Record<string, number>;
     peers: Record<string, FloorPeerState>;
     /** Round lockstep (doc 10 §3): the current world round. */
     round: number;
@@ -133,6 +135,10 @@ export interface FloorSimState {
     shopHostile?: boolean;
     /** Highest host-ordered checkout per peer; rejects delayed settlement. */
     shopTransactions?: Record<string, number>;
+    /** Mission ids the agreed run plan permits this floor to complete. */
+    missionIds?: string[];
+    /** Ordered completion ledger, retained by snapshots for late joiners. */
+    completedMissions?: string[];
     /**
      * THE trap ledger (doc 30 §1.2), tile key "x,y" → what the floor agreed
      * about that trap. Missing on an older snapshot reads as "nobody has
@@ -233,15 +239,22 @@ export interface FloorSimState {
     match?: DojoMatchState;
 }
 
-export function initialFloorState(floor: number, hostId: string): FloorSimState {
+export function initialFloorState(
+    floor: number,
+    hostId: string,
+    missionIds: readonly string[] = [],
+): FloorSimState {
     return {
         floor,
         seq: 0,
         hostId,
+        intentSeen: {},
         peers: {},
         round: 0,
         freeMoves: 0,
         items: {},
+        missionIds: [...new Set(missionIds)].sort(),
+        completedMissions: [],
         traps: {},
         trapReports: {},
         defeatedEnemies: [],
@@ -799,6 +812,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
     const body = event.body;
 
     switch (body.kind) {
+        case 'intentsSeen':
+            return { ...next, intentSeen: { ...(next.intentSeen ?? {}), ...body.through } };
+
         case 'peerMoved': {
             // In-place reports (spawn announcement, room-index refresh, a
             // rejoining peer) are free — only an actual tile change spends
@@ -1007,9 +1023,12 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             delete stairsTransitions[body.peerId];
             const shopTransactions = { ...(next.shopTransactions ?? {}) };
             delete shopTransactions[body.peerId];
+            const intentSeen = { ...(next.intentSeen ?? {}) };
+            delete intentSeen[body.peerId];
             return {
                 ...next,
                 peers,
+                intentSeen,
                 trapReports,
                 downed: withoutDowned(next, body.peerId),
                 atStairs: withoutStairsWaiter(next, body.peerId),
@@ -1038,6 +1057,14 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     ...(next.enemyParticipants ?? {}),
                     [body.enemyId]: participants,
                 },
+            };
+        }
+        case 'missionCompleted': {
+            if (!(state.missionIds ?? []).includes(body.missionId)) return next;
+            if ((state.completedMissions ?? []).includes(body.missionId)) return next;
+            return {
+                ...next,
+                completedMissions: [...(state.completedMissions ?? []), body.missionId],
             };
         }
 
@@ -1244,6 +1271,10 @@ export function floorStateHash(state: FloorSimState): number {
     mix(state.floor);
     mix(state.round);
     mix(state.freeMoves ?? 0);
+    for (const peerId of Object.keys(state.intentSeen ?? {}).sort()) {
+        for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
+        mix(state.intentSeen![peerId]);
+    }
     for (const peerId of Object.keys(state.peers).sort()) {
         const peer = state.peers[peerId];
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
@@ -1300,6 +1331,9 @@ export function floorStateHash(state: FloorSimState): number {
         mix(state.shopTransactions![peerId]);
     }
     for (const id of [...state.defeatedEnemies].sort()) {
+        for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
+    }
+    for (const id of [...(state.completedMissions ?? [])].sort()) {
         for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
     }
     // Who is down has to agree — it decides both occupancy and the round

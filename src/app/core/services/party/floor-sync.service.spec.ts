@@ -5,14 +5,12 @@ import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-rules
 import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import {
-    CLAIM_REASSERT_INTERVAL_MS,
-    DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
+    INTENT_RESEND_INTERVAL_MS,
+    INTENT_RESEND_MAX_TRIES,
     SWEEP_STRIKES_GONE,
-    TRAP_REASSERT_INTERVAL_MS,
-    TRAP_REASSERT_MAX_TRIES,
 } from '../../../shared/lib/multiplayer/protocol';
-import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos } from '../../../shared/lib/multiplayer/protocol';
+import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
 
@@ -66,15 +64,17 @@ class FakeSession {
         this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
     broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
     /** Intents this client put on the wire (non-host path). */
-    intentsSent: { intent: { kind: string } }[] = [];
-    sendFloorIntent = (envelope: { intent: { kind: string } }) =>
-        void this.intentsSent.push(envelope);
+    intentsSent: IntentEnvelope[] = [];
+    sendFloorIntent = (envelope: IntentEnvelope) => {
+        this.intentsSent.push(envelope);
+        return true;
+    };
     requestSnapshot = () => void (this.snapshotRequests += 1);
     sendSnapshot = (state: FloorSimState, to: string) =>
         void this.snapshotsSent.push({ state, to });
 
     onFloorIntent?: (
-        envelope: { from: string; intent: unknown; sentAt: number },
+        envelope: { from: string; intent: unknown; sentAt: number; seq?: number; floor?: number },
         from: string,
     ) => void;
     onFloorEvent?: (event: FloorEvent, from: string) => void;
@@ -133,6 +133,35 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isHosting()).toBe(false);
         session.sent = [];
     }
+
+    it('elects an expected co-op arrival before acknowledging any local sequence', () => {
+        const arriving = '000-loading-host';
+        session.presence = [{ ...dungeonPresence(arriving, 0), location: 'hub' }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: arriving, pos: { x: 6, y: 5 }, roomIndex: 0 },
+        ]);
+        expect(sync.isHosting()).toBe(false);
+        sync.submitIntent({ kind: 'move', to: { x: 5, y: 6 } });
+        expect(session.intentsSent.at(-1)?.seq).toBe(1);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+        session.presence = [dungeonPresence(arriving, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+    });
+
+    it('expires an expected co-op arrival that stays in the hub', () => {
+        const arriving = '000-loading-host';
+        session.presence = [{ ...dungeonPresence(arriving, 0), location: 'hub' }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([{ peerId: arriving, pos: { x: 6, y: 5 } }]);
+        expect(sync.isHosting()).toBe(false);
+        vi.setSystemTime(Date.now() + FLOOR_SWEEP_INTERVAL_MS * 10);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+    });
 
     it('keeps the lobby host through arena loading, then handles its departure normally', () => {
         const opener = '000-opener';
@@ -301,6 +330,26 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(dropped).toEqual([{ x: 5, y: 6 }]);
     });
 
+    it('applies one ordered mission completion on every follower', () => {
+        session.presence = [dungeonPresence('aaa-host', 1), dungeonPresence(PEER, 1)];
+        sync.startFloor(1, undefined, { missionIds: ['guest-delivery'] });
+        const completed = vi.fn();
+        sync.onMissionCompleted = completed;
+        const event: FloorEvent = {
+            seq: 1,
+            floor: 1,
+            body: {
+                kind: 'missionCompleted',
+                missionId: 'guest-delivery',
+                byPeerId: PEER,
+            },
+        };
+
+        session.onFloorEvent!(event, 'aaa-host');
+        session.onFloorEvent!(event, 'aaa-host');
+        expect(completed).toHaveBeenCalledExactlyOnceWith('guest-delivery', PEER);
+    });
+
     it('F3: a forged itemClaimed cannot subtract items from our run', () => {
         followFloor('aaa-host');
         const rollbacks: { itemKey: string; count: number }[] = [];
@@ -444,7 +493,9 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.enemyStates()['enemy'].hp).toBe(7);
         finish();
         await vi.advanceTimersByTimeAsync(0);
-        expect(session.sent.map(event => event.body.kind)).toEqual(['enemyHpSet', 'enemyEffectSet', 'peerWaited', 'roundAdvanced']);
+        expect(session.sent.map(event => event.body.kind)).toEqual([
+            'enemyHpSet', 'enemyEffectSet', 'intentsSeen', 'peerWaited', 'roundAdvanced',
+        ]);
         finish();
         await vi.advanceTimersByTimeAsync(0);
         expect(sync.desync()).toBeNull();
@@ -457,10 +508,163 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         sync.onPeerStepped = () => sync.submitIntent({ kind: 'wait' });
         session.onFloorIntent!({ from: PEER, intent: { kind: 'move', to: { x: 30, y: 30 } }, sentAt: 0 }, PEER);
         expect(sync.desync()).toBeNull();
-        expect(session.sent.map(event => event.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(session.sent.map(event => event.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
         expect(session.sent.map(event => event.body.kind)).toEqual([
-            'peerMoved', 'peerMoved', 'peerMoved', 'roundAdvanced', 'peerWaited', 'roundAdvanced',
+            'peerMoved', 'intentsSeen', 'peerMoved', 'intentsSeen',
+            'peerMoved', 'roundAdvanced', 'peerWaited', 'roundAdvanced', 'intentsSeen',
         ]);
+    });
+
+    it('orders jittered attack then damage by intent seq and presents each once', () => {
+        hostFloor();
+        session.sent = [];
+        const order: string[] = [];
+        sync.onPeerActed = () => void order.push('vfx');
+        sync.onEnemyDamageIntent = () => void order.push('damage');
+
+        // Controlled jitter: #2 arrives before #1. It must wait, not replace
+        // #1 or land its authoritative outcome ahead of presentation.
+        session.onFloorIntent!(
+            { from: PEER, seq: 2, intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: 7 }, sentAt: 20 },
+            PEER,
+        );
+        expect(order).toEqual([]);
+        expect(session.sent).toEqual([]);
+
+        session.onFloorIntent!(
+            { from: PEER, seq: 1, intent: { kind: 'attack', direction: 'right', moveName: 'Tackle' }, sentAt: 10 },
+            PEER,
+        );
+        expect(order).toEqual(['vfx', 'damage']);
+        expect(session.sent.map(event => event.body.kind)).toEqual([
+            'peerActed', 'roundAdvanced', 'intentsSeen',
+        ]);
+        expect(session.sent.at(-1)?.body).toEqual({ kind: 'intentsSeen', through: { [PEER]: 2 } });
+
+        // A retry after the ack is a transport duplicate, not a second move,
+        // particle or damage application.
+        session.onFloorIntent!(
+            { from: PEER, seq: 1, intent: { kind: 'attack', direction: 'right', moveName: 'Tackle' }, sentAt: 10 },
+            PEER,
+        );
+        expect(order).toEqual(['vfx', 'damage']);
+        expect(session.sent).toHaveLength(3);
+        expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 2 } } });
+    });
+
+    it('measures one retained intent through loss, retry and ordered acknowledgement', async () => {
+        followFloor('aaa-host');
+        session.intentsSent = [];
+        sync.submitIntent({ kind: 'attack', direction: 'up', moveName: 'Ember' });
+        const first = session.intentsSent[0];
+        expect(first.seq).toBe(1);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, oldestAgeMs: 0, maxTries: 1 });
+
+        // Drop the first send. The same payload and seq leave after the
+        // bounded cadence; nothing is resubmitted through presentation.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent).toHaveLength(2);
+        expect(session.intentsSent[1]).toEqual(first);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, resends: 1, maxTries: 2 });
+
+        session.onFloorEvent!(
+            { seq: 1, floor: 1, body: { kind: 'intentsSeen', through: { [SELF]: 1 } } },
+            'aaa-host',
+        );
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 0, oldestAgeMs: 0 });
+        expect(sync.myTurn()).toBe(true);
+    });
+
+    it('does not burn the retry budget while the room transport is absent', async () => {
+        followFloor('aaa-host');
+        const sent: IntentEnvelope[] = [];
+        session.sendFloorIntent = () => false;
+        sync.submitIntent({ kind: 'wait' });
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, maxTries: 0, resends: 0 });
+
+        session.sendFloorIntent = envelope => {
+            sent.push(envelope);
+            return true;
+        };
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(sent.map(envelope => envelope.seq)).toEqual([1]);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, maxTries: 1, resends: 1 });
+    });
+
+    it('ignores a delayed intent from the previous floor before reserving its sequence', () => {
+        hostFloor();
+        const damage = vi.fn();
+        sync.onEnemyDamageIntent = damage;
+        const envelope = { from: PEER, seq: 1, floor: 0,
+            intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: 7 }, sentAt: 0 };
+        session.onFloorIntent!(envelope, PEER);
+        expect(damage).not.toHaveBeenCalled();
+        expect(session.sent).toEqual([]);
+        session.onFloorIntent!({ ...envelope, floor: 1 }, PEER);
+        expect(damage).toHaveBeenCalledOnce();
+    });
+
+    it('retains an exhausted sequence through snapshot recovery so later inputs are not stranded', async () => {
+        followFloor('aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        const first = session.intentsSent[0];
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, giveUps: 1 });
+        expect(sync.desync()).toBeNull();
+        session.onSnapshot!(initialFloorState(1, 'aaa-host'), 'aaa-host');
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent.at(-1)).toEqual(first);
+        expect(sync.intentDeliveryStats()).toMatchObject({ pending: 1, maxTries: 1 });
+        session.onFloorEvent!({ seq: 1, floor: 1,
+            body: { kind: 'intentsSeen', through: { [SELF]: 1 } } }, 'aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        expect(session.intentsSent.at(-1)?.seq).toBe(2);
+        expect(sync.intentDeliveryStats().pending).toBe(1);
+    });
+
+    it('retires an exhausted action when the recovery snapshot proves it was delivered', async () => {
+        followFloor('aaa-host');
+        sync.submitIntent({ kind: 'wait' });
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+        const count = session.intentsSent.length;
+        session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), intentSeen: { [SELF]: 1 } }, 'aaa-host');
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.intentsSent).toHaveLength(count);
+        expect(sync.intentDeliveryStats().pending).toBe(0);
+        expect(sync.desync()).toBeNull();
+    });
+
+    it('reports a failed connection if intent reconciliation never arrives', async () => {
+        followFloor('aaa-host');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            sync.submitIntent({ kind: 'wait' });
+            await vi.advanceTimersByTimeAsync(
+                (FLOOR_SWEEP_INTERVAL_MS + INTENT_RESEND_INTERVAL_MS) * INTENT_RESEND_MAX_TRIES,
+            );
+            expect(sync.desync()).toContain('unacknowledged actions');
+            expect(sync.myTurn()).toBe(false);
+            const count = session.intentsSent.length;
+            sync.submitIntent({ kind: 'wait' });
+            expect(session.intentsSent).toHaveLength(count);
+        } finally { error.mockRestore(); }
+    });
+
+    it('bounds jittered payloads together with their seq window and recovers evicted arrivals', () => {
+        hostFloor();
+        const damage = vi.fn();
+        sync.onEnemyDamageIntent = damage;
+        const deliver = (seq: number) => session.onFloorIntent!({ from: PEER, seq,
+            intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: seq }, sentAt: 0 }, PEER);
+        for (let seq = 100; seq >= 2; seq--) deliver(seq);
+        expect(sync.intentDeliveryStats().buffered).toBe(32);
+        expect(damage).not.toHaveBeenCalled();
+        deliver(1);
+        expect(damage).toHaveBeenCalledTimes(33);
+        expect(sync.intentDeliveryStats().buffered).toBe(0);
+        for (let seq = 34; seq <= 100; seq++) deliver(seq);
+        expect(damage).toHaveBeenCalledTimes(100);
+        expect(damage.mock.calls.map(call => call[1])).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
     });
 
     it.each(['round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {
@@ -814,7 +1018,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             );
             session.sent = [];
             sync.claimItem(TILE, 'oran_berry', 1);
-            expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed']);
+            expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed', 'intentsSeen']);
             expect(rolledBack).toEqual([]);
         });
     });
@@ -878,21 +1082,16 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(session.sent).toEqual([]);
         expect(sync.isSelfDowned()).toBe(false);
 
-        // Too soon to replay — the back-stop is not a busy loop
-        sync.reassertSelfFaint();
-        expect(session.sent).toEqual([]);
-
         sync.selfVitals = () => ({ hp: 0, maxHp: 20 });
-        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
-        sync.reassertSelfFaint();
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
         expect(session.sent.map(e => e.body.kind)).toContain('peerFainted');
         expect(sync.isSelfDowned()).toBe(true);
 
         // Once the ordered echo has landed the back-stop goes quiet
         session.sent = [];
-        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
-        sync.reassertSelfFaint();
-        expect(session.sent).toEqual([]);
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(session.sent.map(event => event.body.kind)).not.toContain('peerFainted');
+        expect(session.sent.map(event => event.body.kind)).not.toContain('intentsSeen');
     });
 
     it('F2: a forged faint concedes the forger’s own body, never a teammate’s', () => {
@@ -981,6 +1180,10 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             },
             'aaa-host',
         );
+        session.onFloorEvent!(
+            { seq: 2, floor: 1, body: { kind: 'intentsSeen', through: { [SELF]: 1 } } },
+            'aaa-host',
+        );
         expect(rollbacks).toEqual([{ itemKey: 'oran_berry', count: 3 }]);
         expect(snatched).toEqual([PEER]);
 
@@ -1024,11 +1227,15 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             },
             'aaa-host',
         );
+        session.onFloorEvent!(
+            { seq: 2, floor: 1, body: { kind: 'intentsSeen', through: { [SELF]: 1 } } },
+            'aaa-host',
+        );
         expect(rollbacks).toEqual([]);
 
         // Confirmed → the lost-intent back-stop goes quiet.
         session.intentsSent = [];
-        await vi.advanceTimersByTimeAsync(CLAIM_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+        await vi.advanceTimersByTimeAsync(INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
         expect(session.intentsSent).toEqual([]);
     });
 
@@ -1042,7 +1249,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         sync.claimItem({ x: 4, y: 4 }, 'oran_berry');
         expect(session.intentsSent.map(e => e.intent.kind)).toEqual(['claimItem']);
 
-        await vi.advanceTimersByTimeAsync(CLAIM_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+        await vi.advanceTimersByTimeAsync(INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
         expect(session.intentsSent.length).toBeGreaterThan(1);
         expect(session.intentsSent.every(e => e.intent.kind === 'claimItem')).toBe(true);
     });
@@ -1098,7 +1305,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             session.intentsSent = [];
             sync.reportTrap({ at: TILE, trapType: 'Slow', outcome: 'sprung' });
 
-            await vi.advanceTimersByTimeAsync(TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
             expect(session.intentsSent.length).toBeGreaterThan(1);
             // Same reportId every time: a retry that renumbered itself would
             // be a NEW report to the host and spring the trap twice.
@@ -1110,9 +1317,9 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             // refuses for a reason that will never change must stop rather
             // than hammer forever. The next host snapshot heals the tile.
             await vi.advanceTimersByTimeAsync(
-                (TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS) * TRAP_REASSERT_MAX_TRIES,
+                (INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS) * INTENT_RESEND_MAX_TRIES,
             );
-            expect(session.intentsSent).toHaveLength(TRAP_REASSERT_MAX_TRIES);
+            expect(session.intentsSent).toHaveLength(INTENT_RESEND_MAX_TRIES);
         });
 
         it('the ordered echo retires the report, and the re-assert goes quiet', async () => {
@@ -1135,8 +1342,12 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
                 },
                 'aaa-host',
             );
+            session.onFloorEvent!(
+                { seq: 2, floor: 1, body: { kind: 'intentsSeen', through: { [SELF]: 1 } } },
+                'aaa-host',
+            );
             session.intentsSent = [];
-            await vi.advanceTimersByTimeAsync(TRAP_REASSERT_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(INTENT_RESEND_INTERVAL_MS + FLOOR_SWEEP_INTERVAL_MS);
             expect(session.intentsSent).toEqual([]);
         });
 
@@ -1276,12 +1487,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
         expect(sync.isAtStairsShared(SELF)).toBe(false);
 
-        // Too soon to replay — the back-stop is not a busy loop
-        sync.reassertStairsWait();
-        expect(session.intentsSent).toHaveLength(1);
-
-        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
-        sync.reassertStairsWait();
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
         expect(session.intentsSent).toHaveLength(2);
         expect(session.intentsSent[1].intent).toEqual(session.intentsSent[0].intent);
 
@@ -1296,9 +1502,12 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             },
             'aaa-aaa-host',
         );
+        session.onFloorEvent!(
+            { seq: 2, floor: 1, body: { kind: 'intentsSeen', through: { [SELF]: 1 } } },
+            'aaa-aaa-host',
+        );
         expect(sync.isAtStairsShared(SELF)).toBe(true);
-        await vi.advanceTimersByTimeAsync(DEFEAT_REASSERT_INTERVAL_MS);
-        sync.reassertStairsWait();
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
         expect(session.intentsSent).toHaveLength(2);
 
         // A cancellation is a NEW transition, never a mutation/retry of #1.

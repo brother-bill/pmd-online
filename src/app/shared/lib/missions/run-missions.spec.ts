@@ -1,5 +1,12 @@
 import type { Mission } from '@singularity/pmd-contracts';
-import { mayStageMissionItem, ownsRunMission, runMissionsFromShared } from './run-missions';
+import {
+    buildDungeonMissionPlan,
+    conflictingStoryMissions,
+    mayStageMissionItem,
+    ownsRunMission,
+    runMissionsFromPlan,
+    runMissionsFromShared,
+} from './run-missions';
 
 /** A doc shaped like the accepted-mission record the scene passes in. */
 interface AcceptedDoc {
@@ -22,6 +29,59 @@ function mission(over: Partial<Mission> & Pick<Mission, 'id'>): Mission {
 }
 
 describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
+    it('unions host and guest jobs, merging duplicate objectives while preserving owners', () => {
+        const duplicate = mission({ id: 'daily-shared', type: 'rescue', target: 'Caterpie' });
+        const guest = mission({ id: 'guest-delivery', type: 'deliver-item' });
+        const plan = buildDungeonMissionPlan('tiny-woods', [
+            { peerId: 'host', missions: [duplicate] },
+            { peerId: 'guest', missions: [duplicate, guest] },
+        ]);
+
+        expect(plan.entries).toEqual([
+            { mission: duplicate, ownerPeerIds: ['guest', 'host'] },
+            { mission: guest, ownerPeerIds: ['guest'] },
+        ]);
+        expect(
+            runMissionsFromPlan(
+                plan,
+                [{ id: 'guest-delivery', status: 'accepted' }],
+                'tiny-woods',
+            ).map(entry => [entry.mission.id, entry.doc?.id ?? null]),
+        ).toEqual([
+            ['daily-shared', null],
+            ['guest-delivery', 'guest-delivery'],
+        ]);
+    });
+
+    it('requires an explicit story selection and never advances the unrelated story', () => {
+        const hostStory = mission({ id: 'story-host', kind: 'story', type: 'rescue' });
+        const guestStory = mission({ id: 'story-guest', kind: 'story', type: 'rescue' });
+        const daily = mission({ id: 'daily', type: 'defeat-outlaw' });
+        const offers = [
+            { peerId: 'host', missions: [hostStory, daily] },
+            { peerId: 'guest', missions: [guestStory] },
+        ];
+
+        expect(conflictingStoryMissions(offers).map(m => m.id)).toEqual([
+            'story-guest',
+            'story-host',
+        ]);
+        expect(buildDungeonMissionPlan('tiny-woods', offers, 'story-guest').entries.map(
+            entry => entry.mission.id,
+        )).toEqual(['daily', 'story-guest']);
+    });
+
+    it('does not advertise find-item or escort objectives before their entity models are shared', () => {
+        const plan = buildDungeonMissionPlan('tiny-woods', [{
+            peerId: 'guest',
+            missions: [
+                mission({ id: 'find', type: 'find-item' }),
+                mission({ id: 'escort', type: 'escort' }),
+                mission({ id: 'rescue', type: 'rescue' }),
+            ],
+        }]);
+        expect(plan.entries.map(entry => entry.mission.id)).toEqual(['rescue']);
+    });
     it('pairs the starter’s list with our own accepted docs, in the list’s order', () => {
         const shared = [
             mission({ id: 'm-1' }),

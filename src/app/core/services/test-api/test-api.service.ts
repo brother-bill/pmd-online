@@ -2473,6 +2473,9 @@ export class TestApiService {
                 peers: this.floorSync.roundPeers(),
                 /** Ordered-stream position — two clients only compare here. */
                 seq: this.floorSync.appliedSeq(),
+                delivery: this.floorSync.intentDeliveryStats(),
+                liveEnemies: this.turnEngine?.debugEnemyStates() ?? [],
+                sharedEnemies: this.floorSync.enemyStates(),
                 /** An ordered event is still mid-replay in the scene. */
                 replaying: this.floorSync.isReplayPending(),
             }),

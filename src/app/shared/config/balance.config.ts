@@ -126,6 +126,8 @@ export const BALANCE = {
     partyRejoinPeerWaitMs: 12_000,
     partyRejoinBackoffMs: [1_000, 2_500] as const,
     partyWhereaboutsWaitMs: 6_000,
+    /** Entry negotiation window for every connected member's mission manifest. */
+    partyMissionPlanWaitMs: 6_000,
 
     /**
      * How a defeat's EXP is shared across the humans who fought it (owner
