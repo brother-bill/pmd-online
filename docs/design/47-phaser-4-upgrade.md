@@ -506,6 +506,34 @@ SwiftShader); this is a scene list and a diff, not a new harness, and it is
 a script, not an e2e spec (a browser test has to need a browser — this one
 needs a human's eyes on the diff).
 
+**P4-1 landed (2026-09-25, fleet job #1311).** The frames are in
+[`docs/reference/phaser3/`](../reference/phaser3/README.md) (24 PNGs:
+12 frames at DPR 1 and 2, 1280×720 CSS). That README has the exact
+re-run and diff commands, the pixelmatch settings, the budgets and the
+measured v3-against-v3 noise. The tool is `scripts/phaser-parity/`, on the
+title-capture harness. The frame list is the ticket's plus most of the
+list above: title (mask shine mid-sweep), main menu, the square at camera
+zoom 4/2/1 with a teammate's name label, a chat bubble and a hat, a
+district mid-walk under the lerp camera, the café, the Stadium, a dungeon
+floor with darkness + fog and with rain, the Lakeside 3D tab, and the shop
+at UI size 200 %. DPR 1.5 is a flag (`--dpr 1.5`), not committed.
+
+What it took to make a frame the SAME frame twice, which P4-2 should keep
+in mind when it reads a red diff:
+- Freeze the page clock at a fixed instant. Scenes get the raw frame
+  timestamp, and the Stadium's cones sweep on it.
+- Hold game time while a Phaser load is in flight. Don't hold it while a
+  file is only queued: a file added to a running loader waits for
+  `LoaderPlugin#update`, which is a game step.
+- Count frames from the arrival fade's end.
+- Make `<audio>` report no position.
+
+That took 20 of 24 frames to zero pixels of difference between two runs of
+one build. It added three gated test hooks: `stagePeer`, `cameraEffects`
+and `loadersBusy`/`loadersIdle`. `worldTextPixelGrid`'s numbers are
+recorded per frame, and `diff.mjs` compares them. That probe is v3-shaped
+(§2.1), so it is part of what P4-2 ports.
+
 ---
 
 ## §7 Migration plan
@@ -523,7 +551,7 @@ the first thing built on v4.
 | Id | Title | Pri | Size | Depends on | Touches |
 |---|---|---|---|---|---|
 | **P4-0** | **Explicit `Phaser` imports and a lint ban on the global (on v3, now)** — the 36 runtime sites in 11 files of §2.7 get a value import; a lint rule (e.g. `no-restricted-globals` for `Phaser`, or a `no-restricted-syntax` selector on value-position identifiers) fails the next one while leaving the 69 type-only files alone — the ticket proves the rule catches all 36 and none of the type uses. Independent of D1 (D2) | P1 | S | — | the 11 files listed in §2.7; `eslint.config.*` (the one rule) |
-| **P4-1** | Visual-parity reference frames on v3 (§6) | P1 | M | — | `scripts/title-capture/**` (a scene-list mode) or `scripts/phaser-parity/**`; `docs/design/47-phaser-4-upgrade.md` (results) |
+| **P4-1** | Visual-parity reference frames on v3 (§6) — **landed 2026-09-25** (`docs/reference/phaser3/`) | P1 | M | — | `scripts/title-capture/**` (a scene-list mode) or `scripts/phaser-parity/**`; `docs/design/47-phaser-4-upgrade.md` (results) |
 | **P4-2** | Renderer seam on v4: rebuild `device-pixel-canvas` as a parent transform / custom `Camera` render node (§2.1); port `world-text-probe`. **Go/no-go gate:** the P4-1 text frames match | P1 | L | P4-0, P4-1 | `src/app/shared/lib/canvas-text/device-pixel-canvas*.ts`, `world-text-probe.ts`, `phaser-game.component.ts` (the install line only), `package.json` (on the branch) |
 | **P4-3** | Pixel snapping on v4: `canvas-text` snapping via `vertexRoundMode`, `camera-pixel-grid`, `camera-jitter-model` re-derived from v4 `Camera#preRender`; re-measure the 2026-09-17 hub numbers | P1 | M | P4-2 | `src/app/shared/lib/canvas-text/canvas-text*.ts`, `speech-bubble*.ts`, `src/app/shared/lib/rendering/**`, `core/scenes/district/district-plumbing.ts` (`followWithFixedZoom` only) |
 | **P4-4** | Removed and changed APIs: title shine → `filters.internal.addMask`; accessory atlas → `textures.createCanvas`; darkness layer `render()`; weather TileSprite + the test-API reads; the 8 types-only errors | P2 | M | P4-2 | `core/scenes/title/title.scene.ts`, `…/pokemon-accessory-rig.ts`, `…/visibility/darkness-layer.ts`, `…/weather/weather-overlay.ts`, `test-api.service.ts` (TileSprite reads only), `restaurant-facade.ts`, `dungeon-player.ts` (`:1060-1070` only), `animation-on-demand.spec.ts` |
