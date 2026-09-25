@@ -6,6 +6,7 @@ import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.co
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bossLevel,
     dungeonLevel,
@@ -109,25 +110,14 @@ export interface RunResume {
  */
 export const LAST_RUN_LOG_KEY = 'pmd.dungeon.lastRunLog';
 
-/*
- * The bounds live with the run service rather than in `balance.config.ts`
- * for now: that file was leased by a concurrent change when this landed
- * (operator, 2026-09-25). They are UI retention numbers, not combat tuning,
- * and nothing else reads them — moving them over later is a rename.
- */
-
 /** Lines kept: what a reader can reasonably page through. */
-export const LAST_RUN_LOG_LINES = 120;
+export const LAST_RUN_LOG_LINES = BALANCE.lastRunLogLines;
 
-/**
- * The real bound on the stored slot, in UTF-16 code units of its JSON (what
- * localStorage's quota counts). A line's params carry names, and a name is
- * not ours to size, so the line cap alone would not bound the bytes.
- */
-export const LAST_RUN_LOG_MAX_CHARS = 48_000;
+/** Stored-slot bound in UTF-16 code units; params may contain long names. */
+export const LAST_RUN_LOG_MAX_CHARS = BALANCE.lastRunLogMaxChars;
 
 /** Lines per page on the hub's page — twice the defeat dialog's five. */
-export const LAST_RUN_LOG_PAGE_SIZE = 10;
+export const LAST_RUN_LOG_PAGE_SIZE = BALANCE.lastRunLogPageSize;
 
 /** Bumped when the stored shape changes; an older slot then reads as empty. */
 const LAST_RUN_LOG_VERSION = 1;
@@ -206,7 +196,7 @@ export function writeLastRunLog(storage: LastRunLogStorage | null, log: LastRunL
 export function readLastRunLog(storage: LastRunLogStorage | null): LastRunLog | null {
     try {
         const raw = storage?.getItem(LAST_RUN_LOG_KEY);
-        if (!raw) return null;
+        if (!raw || raw.length > LAST_RUN_LOG_MAX_CHARS) return null;
         const parsed: unknown = JSON.parse(raw);
         if (!isRecord(parsed) || parsed['v'] !== LAST_RUN_LOG_VERSION) return null;
         const { dungeonName, outcome, floor, lines, truncated } = parsed;
