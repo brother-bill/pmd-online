@@ -2682,6 +2682,37 @@
                 "title": "だれを ふっかつさせる？",
                 "hint": "{{item}}を たおれた なかまに つかう。そばまで いかなくても いい。",
                 "where": "ちか{{floor}}かい ({{x}},{{y}}) · {{tiles}}マス"
+            },
+            "status": {
+                "open": "きょうりょくプレイ",
+                "aria": "きょうりょくパーティの じょうたい",
+                "title": "きょうりょくパーティ",
+                "code": "パーティコード {{code}}",
+                "solo": "いまは きょうりょくパーティに はいっていません。「いっしょに あそぶ」で つくるか さんかすると、ここに なかまが ひょうじされます。",
+                "count": "せつぞくちゅう：{{count}}にん",
+                "list": "パーティメンバー",
+                "you": "（あなた）",
+                "level": "Lv.{{level}}",
+                "hp-stale": "HP {{hp}}／{{max}}（さいごの じょうほう）",
+                "hp-unknown": "HPは きょうゆうされていません",
+                "conditions": "じょうたい：{{list}}",
+                "conditions-none": "じょうたいいじょう なし",
+                "note": "Pingは この たんまつが なかまとの おうふくを はかった じかんです。すうびょうごとに はかりなおします。",
+                "conn": {
+                    "self": "この たんまつ",
+                    "connected": "せつぞくちゅう・Ping {{ms}}ms（おうふく）",
+                    "measuring": "せつぞくちゅう・Pingを そくていちゅう…",
+                    "unavailable": "Pingを はかれません",
+                    "stale": "さいきん おうとうなし・さいごの Ping {{ms}}ms",
+                    "disconnected": "せつだん"
+                },
+                "chip": {
+                    "connected": "{{ms}}ms",
+                    "measuring": "そくてい…",
+                    "unavailable": "Pingなし",
+                    "stale": "{{ms}}ms?",
+                    "disconnected": "せつだん"
+                }
             }
         },
         "settings": {
