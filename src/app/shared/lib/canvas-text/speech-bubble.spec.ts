@@ -91,12 +91,12 @@ function stubScene(
             },
             once: vi.fn(),
             /**
-             * Phaser 4.2's Text draw, reduced to the corners that decide the
-             * offset: `TransformerImage` multiplies the camera's combined
-             * matrix into the quad's world corners, then rounds every vertex
-             * with `Math.round` when `willRoundVertices` says so — per object,
-             * by `vertexRoundMode` (`safeAuto` is Phaser's default and rounds
-             * only a quad the camera neither scales nor rotates). `world` is
+             * A world label's draw on Phaser 4.2, reduced to the corner that
+             * decides the offset: the camera's combined matrix times the
+             * quad's world corners (`TransformerImage`), then — when
+             * `willRoundVertices` says so, per object by `vertexRoundMode` —
+             * the top-left corner is rounded and the quad moved with it, size
+             * kept (`addCrispText`'s corner-snapping Transformer). `world` is
              * set by the test.
              */
             world: { left: 0, top: 0 },
@@ -111,15 +111,11 @@ function stubScene(
                     (text.vertexRoundMode === 'safe' && onlyTranslate) ||
                     (text.vertexRoundMode === 'safeAuto' && onlyTranslate && camera.roundPixels);
                 const round = (v: number) => (rounds ? Math.round(v) : v);
-                const left = a * text.world.left + e;
-                const top = d * text.world.top + f;
-                const right = left + a * text.width * text.scaleX;
-                const bottom = top + d * text.height * text.scaleY;
                 text.drawn = {
-                    left: round(left),
-                    top: round(top),
-                    width: round(right) - round(left),
-                    height: round(bottom) - round(top),
+                    left: round(a * text.world.left + e),
+                    top: round(d * text.world.top + f),
+                    width: a * text.width * text.scaleX,
+                    height: d * text.height * text.scaleY,
                 };
             },
             setResolution: vi.fn((value: number) => {
