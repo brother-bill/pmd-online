@@ -1,0 +1,339 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
+import { rankBadgeView } from '../../../config/rank.config';
+import { locationKeyFor } from '../../../config/scene-registry';
+import { STATUS_META } from '../../../lib/dungeon/turn-system/status-engine';
+import {
+    buildPartyStatusRows,
+    type PartyStatusRow,
+    type PeerConnectionView,
+} from '../../../lib/multiplayer/party-status';
+
+/**
+ * Each connection state's full sentence and its glyph. Static keys so
+ * `validate:story-keys` can see them; the glyph is decoration — the words
+ * carry the state, so nothing here is told by colour alone (WCAG 1.4.1).
+ */
+export const CONNECTION_TEXT: Record<PeerConnectionView['state'], { key: string; glyph: string }> = {
+    connected: { key: 'story.party.status.conn.connected', glyph: '●' },
+    measuring: { key: 'story.party.status.conn.measuring', glyph: '◌' },
+    unavailable: { key: 'story.party.status.conn.unavailable', glyph: '?' },
+    stale: { key: 'story.party.status.conn.stale', glyph: '⌛' },
+    disconnected: { key: 'story.party.status.conn.disconnected', glyph: '✕' },
+};
+
+/** The compact form the HUD rail shows beside a teammate's name. */
+export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = {
+    connected: 'story.party.status.chip.connected',
+    measuring: 'story.party.status.chip.measuring',
+    unavailable: 'story.party.status.chip.unavailable',
+    stale: 'story.party.status.chip.stale',
+    disconnected: 'story.party.status.chip.disconnected',
+};
+
+/**
+ * The co-op party status screen: every member's identity, HP and status
+ * conditions, and the MEASURED round trip to each of them.
+ *
+ * Reachable from the town Tab menu, the dungeon ground menu, the dungeon
+ * party rail and the Play Together dialog — one opener (`openPartyStatus`)
+ * for all four, like the Status panel's.
+ *
+ * Every number is labelled for what it is. A ping is a round trip this
+ * device timed (`rttProbe` → `rttReply`), never a guessed one-way latency;
+ * "measuring", "ping unavailable", "stale" and "disconnected" are words, so
+ * none of them can be mistaken for 0 ms. HP from a teammate we have not heard
+ * from lately says "last known" rather than passing an old number off as
+ * live. The rows are a list of headed cards: a screen reader can jump member
+ * to member by heading, and the only live region is the head count — per-ping
+ * updates are left out of it on purpose, or it would talk every five seconds.
+ * The frame supplies the dialog role, focus trap and scroll owner;
+ * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
+ * the Close button, the one control.
+ */
+@Component({
+    selector: 'app-party-status-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent],
+    template: `
+        <app-pmd-dialog-frame
+            [label]="t('story.party.status.aria')"
+            [title]="t('story.party.status.title')"
+            [subtitle]="subtitle()">
+            <div class="content">
+                @if (!session.isActive()) {
+                <p class="notice">{{ t('story.party.status.solo') }}</p>
+                } @else {
+                <p class="count" role="status">
+                    {{ t('story.party.status.count', { count: presentCount() }) }}
+                </p>
+                <ul class="members" [attr.aria-label]="t('story.party.status.list')">
+                    @for (row of rows(); track row.peerId) {
+                    <li
+                        class="member"
+                        [class.self]="row.isSelf"
+                        [class.gone]="row.connection?.state === 'disconnected'">
+                        <h3 class="name-line">
+                            <app-rank-badge [rank]="rankBadge(row)" />
+                            <span class="name">{{ row.name }}</span>
+                            @if (row.isSelf) {
+                            <span class="you">{{ t('story.party.status.you') }}</span>
+                            }
+                        </h3>
+                        <p class="detail">
+                            <span class="where">{{ identityLine(row) }}</span>
+                            <app-registered-seal class="seal" [registered]="row.registered" />
+                        </p>
+                        <div class="hp-row">
+                            <span class="hp-text">{{ hpText(row) }}</span>
+                            @if (row.maxHp > 0) {
+                            <!-- The words beside it carry the numbers; the
+                                 bar is a picture of them -->
+                            <span class="hp-bar" aria-hidden="true">
+                                <span
+                                    class="hp-fill"
+                                    [class.low]="row.hp / row.maxHp <= 0.25"
+                                    [class.stale]="row.hpFreshness === 'stale'"
+                                    [style.width.%]="(row.hp / row.maxHp) * 100"></span>
+                            </span>
+                            }
+                        </div>
+                        <p class="conditions">{{ conditionsText(row) }}</p>
+                        <p class="link" [attr.data-state]="row.connection?.state ?? 'self'">
+                            <span class="glyph" aria-hidden="true">{{ connectionGlyph(row) }}</span>
+                            {{ connectionText(row) }}
+                        </p>
+                    </li>
+                    }
+                </ul>
+                <p class="note">{{ t('story.party.status.note') }}</p>
+                }
+            </div>
+
+            <button type="button" class="pmd-button close" pmdDialogFooter (click)="close()">
+                {{ t('story.status.close') }}
+            </button>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            /* Screen space (a CDK pane): real px, --ui-font-scale is 1, and
+               the pane zoom does the magnifying. The explicit line-height is
+               the pane rule (CLAUDE.md, "Line boxes in screen space"). */
+            app-pmd-dialog-frame {
+                width: 440px;
+                line-height: 1.35;
+            }
+
+            .content {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .notice,
+            .count,
+            .note {
+                margin: 0;
+                font-size: 12px;
+            }
+
+            .note {
+                font-size: 11px;
+                opacity: 0.75;
+            }
+
+            .members {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .member {
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                padding: 6px 8px;
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .member.self {
+                border-color: #80d8ff;
+            }
+
+            /* A second, non-colour cue for a gone member: the dashed edge.
+               The words "Disconnected" and "last known" are the first. */
+            .member.gone {
+                border-style: dashed;
+            }
+
+            .name-line {
+                margin: 0;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                font-size: 13px;
+                font-weight: normal;
+                color: var(--pmd-gold-bright);
+            }
+
+            .you {
+                font-size: 11px;
+                color: white;
+                opacity: 0.8;
+            }
+
+            .detail,
+            .conditions,
+            .link {
+                margin: 0;
+                font-size: 11px;
+            }
+
+            .detail .seal {
+                margin-left: 4px;
+            }
+
+            .hp-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 12px;
+            }
+
+            .hp-text {
+                flex: none;
+            }
+
+            .hp-bar {
+                flex: 1;
+                height: 6px;
+                background: rgba(255, 255, 255, 0.15);
+                border-radius: 2px;
+                overflow: hidden;
+            }
+
+            .hp-fill {
+                display: block;
+                height: 100%;
+                background: #4caf50;
+            }
+
+            .hp-fill.low {
+                background: #f44336;
+            }
+
+            .hp-fill.stale {
+                opacity: 0.45;
+            }
+
+            .glyph {
+                display: inline-block;
+                width: 1.2em;
+                text-align: center;
+            }
+
+            .close {
+                margin-top: 8px;
+                align-self: flex-end;
+            }
+        `,
+    ],
+})
+export class PartyStatusDialogComponent {
+    private readonly trans = inject(TranslationService);
+    protected readonly session = inject(PartySessionService);
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+
+    /**
+     * Rebuilt on any presence, membership or link change, and on the
+     * session's ping tick — which is what moves a row to "stale" when
+     * nothing arrives at all.
+     */
+    protected readonly rows = computed(() => {
+        this.session.statusClock();
+        return buildPartyStatusRows({
+            self: this.session.localPresence(),
+            peers: this.session.peers(),
+            departed: this.session.departedPeers(),
+            connectionFor: peerId => this.session.connectionFor(peerId),
+            now: Date.now(),
+        });
+    });
+
+    /** Us plus everyone still connected — the departed are not counted. */
+    protected readonly presentCount = computed(() => this.session.peers().length + 1);
+
+    protected readonly subtitle = computed(() => {
+        const code = this.session.shareCode();
+        return code ? this.t('story.party.status.code', { code }) : '';
+    });
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    protected rankBadge(row: PartyStatusRow) {
+        return rankBadgeView(row.rankTier, row.badge);
+    }
+
+    /** "Pikachu · Lv 12 · B3F" (plus "in a scene" while one is playing). */
+    protected identityLine(row: PartyStatusRow): string {
+        const parts = [row.species];
+        if (row.level !== null) parts.push(this.t('story.party.status.level', { level: row.level }));
+        const key = locationKeyFor(row.location);
+        parts.push(key ? this.t(key) : this.t('story.party.location.floor', { floor: row.floor }));
+        if (row.inCutscene) parts.push(this.t('story.party.in-scene'));
+        return parts.join(' · ');
+    }
+
+    protected hpText(row: PartyStatusRow): string {
+        if (row.hpFreshness === 'unknown') return this.t('story.party.status.hp-unknown');
+        return this.t(row.hpFreshness === 'stale' ? 'story.party.status.hp-stale' : 'story.party.hp', {
+            hp: row.hp,
+            max: row.maxHp,
+        });
+    }
+
+    /** Names come from the status registry, like every other status label. */
+    protected conditionsText(row: PartyStatusRow): string {
+        if (row.statuses.length === 0) return this.t('story.party.status.conditions-none');
+        const list = row.statuses
+            .map(type => `${STATUS_META[type].glyph} ${STATUS_META[type].label}`)
+            .join(', ');
+        return this.t('story.party.status.conditions', { list });
+    }
+
+    protected connectionGlyph(row: PartyStatusRow): string {
+        return row.connection ? CONNECTION_TEXT[row.connection.state].glyph : '★';
+    }
+
+    protected connectionText(row: PartyStatusRow): string {
+        if (!row.connection) return this.t('story.party.status.conn.self');
+        return this.t(CONNECTION_TEXT[row.connection.state].key, { ms: row.connection.rttMs ?? 0 });
+    }
+
+    protected close(): void {
+        this.dialogRef.close();
+    }
+}
+
+/**
+ * The one way in. Four entry points open this screen — the town Tab menu,
+ * the dungeon ground menu, the dungeon party rail and Play Together.
+ */
+export function openPartyStatus(dialogService: DialogService): void {
+    dialogService.open(PartyStatusDialogComponent);
+}

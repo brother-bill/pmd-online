@@ -22,6 +22,7 @@ import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
@@ -56,7 +57,7 @@ const PAD_ACTIONS = {
     BACK: 'hubMenuBack',
 } as const;
 
-const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] as const;
+const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Co-op', 'Team', 'Team Log', 'Options'] as const;
 
 /**
  * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
@@ -90,7 +91,7 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] a
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
- * `app-pmd-cursor-rail`. The main page is five fixed entries and is left
+ * `app-pmd-cursor-rail`. The main page is seven fixed entries and is left
  * alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -107,7 +108,7 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] a
  * - **The browse pages CLAMP where the main page wraps.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
  *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
- *   five rows, no window, and no chevrons to contradict, so it still wraps.
+ *   seven rows, no window, and no chevrons to contradict, so it still wraps.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
  *
@@ -168,24 +169,34 @@ const MAIN_ENTRIES = ['Bag', 'Moves', 'Status', 'Team', 'Team Log', 'Options'] a
                 [disabled]="!leader()">
                 {{ t('story.status.open') }}
             </button>
+            <!-- Co-op party status: teammates' HP, conditions and measured
+                 ping. Always offered — outside a party it says how to form
+                 one, rather than being a row that silently does nothing. -->
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 3"
                 (mouseenter)="selectIndex(3)"
-                (click)="openTeam()">
-                Team
+                (click)="openPartyStatus()">
+                {{ t('story.party.status.open') }}
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 4"
                 (mouseenter)="selectIndex(4)"
-                (click)="openTeamLog()">
-                Team Log
+                (click)="openTeam()">
+                Team
             </button>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 5"
                 (mouseenter)="selectIndex(5)"
+                (click)="openTeamLog()">
+                Team Log
+            </button>
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 6"
+                (mouseenter)="selectIndex(6)"
                 (click)="openAudioSettings()">
                 Options
             </button>
@@ -323,8 +334,8 @@ export class HubMenuComponent {
     private readonly gamepad = inject(LibGamepadService);
     /**
      * The main page's five original entries are still inline English (a
-     * documented gap, not a new one). The Status entry is keyed because it is
-     * new copy, and the panel it opens is keyed throughout.
+     * documented gap, not a new one). The Status and Co-op entries are keyed
+     * because they are new copy, and the panels they open are keyed throughout.
      */
     private readonly trans = inject(TranslationService);
 
@@ -606,6 +617,11 @@ export class HubMenuComponent {
         openStatusPanel(this.dialogService, rosterStatusSubject(leader));
     }
 
+    protected openPartyStatus(): void {
+        this.closeMenu();
+        openPartyStatus(this.dialogService);
+    }
+
     protected openTeam(): void {
         this.closeMenu();
         this.dialogService.open(TeamManagementDialogComponent);
@@ -644,7 +660,7 @@ export class HubMenuComponent {
      * The browse pages hand the move to the cursor list, which CLAMPS where
      * the main page wraps — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main page is five rows with no window
+     * the same time (doc 29 §3.2). The main page is seven rows with no window
      * and no chevrons to contradict, so it keeps the wrap it always had.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
@@ -686,9 +702,10 @@ export class HubMenuComponent {
             if (idx === 0) this.openItems();
             else if (idx === 1) this.openMoves();
             else if (idx === 2) this.openStatus();
-            else if (idx === 3) this.openTeam();
-            else if (idx === 4) this.openTeamLog();
-            else if (idx === 5) this.openAudioSettings();
+            else if (idx === 3) this.openPartyStatus();
+            else if (idx === 4) this.openTeam();
+            else if (idx === 5) this.openTeamLog();
+            else if (idx === 6) this.openAudioSettings();
             return;
         }
         // Items are view-only — the info panel already describes the row the
