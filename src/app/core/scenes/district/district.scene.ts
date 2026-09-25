@@ -1208,9 +1208,10 @@ export abstract class DistrictScene extends BaseScene {
             emitColumn(exit.portal);
             fadeSpriteForColumn(this, this.player.sprite, exit.portal);
         }
-        this.cameras.main.fadeOut(300, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            void this.departTo(exit);
+        // The late arrival fade-in can replace this fade-out. Use the same
+        // takeover-safe helper as interiors or the exit stays locked forever.
+        void this.fadeOut(300).then(() => {
+            if (this.scene.isActive()) void this.departTo(exit);
         });
     }
 
