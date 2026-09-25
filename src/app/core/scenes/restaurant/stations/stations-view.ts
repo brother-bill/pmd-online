@@ -64,6 +64,9 @@ const PX = ROOM_CELL_PX;
 const R = BALANCE.restaurant;
 const WASH_TICKS = Math.round(R.washSecondsPerPlate * R.tickHz);
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
+/** A station tag's type size, in world px, and the smallest a long word is set to fit its block. */
+const TAG_PX = 6;
+const TAG_MIN_PX = 3;
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 
@@ -155,23 +158,36 @@ export class StationsView {
             shown?.text.setVisible(false);
             return;
         }
-        if (shown?.tag === tag) return;
-        const word = this.ctx.storyText(stationTagKey(tag));
-        if (shown) {
-            shown.text.setText(word).setVisible(true);
-            shown.tag = tag;
+        if (shown?.tag === tag) {
+            shown.text.setVisible(true);
             return;
         }
+        shown?.text.destroy();
         const { x } = this.centre(station.c);
         const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
-        const text = this.ctx
-            .text(x, bottom + 0.5, word, 4, { stroke: '#000000', strokeThickness: 2, color: '#f4f1e4' })
-            .setOrigin(0.5, 1)
-            .setDepth(this.rowDepth(station.c) + ON_ROW * 3);
+        const text = this.tagText(x, bottom + 0.5, this.ctx.storyText(stationTagKey(tag))).setDepth(
+            this.rowDepth(station.c) + ON_ROW * 3,
+        );
         this.tags.set(at, { text, tag });
     }
 
-    // ─── once: what each block IS ───
+    /**
+     * A tag no wider than its block: three stoves stand side by side, so
+     * "Pot Pan Pot" must not run together — and フライパン is five glyphs.
+     * A long word is set smaller rather than spilling onto its neighbour.
+     */
+    private tagText(x: number, y: number, word: string): Phaser.GameObjects.Text {
+        const style = { stroke: '#000000', strokeThickness: 2, color: '#f4f1e4' };
+        let text = this.ctx.text(x, y, word, TAG_PX, style).setOrigin(0.5, 1);
+        if (text.displayWidth > PX - 1) {
+            const size = Math.max(TAG_MIN_PX, (TAG_PX * (PX - 1)) / text.displayWidth);
+            text.destroy();
+            text = this.ctx.text(x, y, word, size, style).setOrigin(0.5, 1);
+        }
+        return text;
+    }
+
+    // ─── once: each crate's ingredient ───
 
     /** A crate's ingredient, placed the first frame its texture exists. */
     private ensureCrateIcon(station: StationDef): void {
@@ -249,13 +265,14 @@ export class StationsView {
             case 'sink':
                 if (cell.count > 0) {
                     this.drawDirty(g, x, y + 1, cell.count);
-                    if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y + 8);
+                    if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y - 4);
                     if (cell.progress > 0) this.ring(x, y, cell.progress / WASH_TICKS, COLOURS.wash);
                 }
                 return;
             case 'rack':
                 for (let i = 0; i < Math.min(cell.count, 4); i++) this.drawPlate(g, x, y + 4 - i * 2, 10);
-                if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y + 8);
+                // Top right: the block's front is the tag's.
+                if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y - 4);
                 return;
             case 'bin':
             case 'table':

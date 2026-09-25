@@ -93,17 +93,23 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                                     </li>
                                 }
                             </ul>
-                            <!-- Where it goes (R23): the station after the furthest one reached is boxed. -->
+                            <!-- Where it goes (R23): a glyph per station; the next one is boxed and named, the ones behind it ticked. -->
                             <ol class="chain" aria-hidden="true">
-                                @for (step of ticket.chain; track step.stage) {
-                                    <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
-                                        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
-                                            <path [attr.d]="stageIcons[step.stage]" />
-                                        </svg>
-                                        <span class="stage">{{ t(step.label) }}</span>
-                                        @if (step.state === 'done') {
-                                            <span class="tick">✓</span>
+                                @for (step of ticket.chain; track step.stage; let first = $first) {
+                                    <li>
+                                        @if (!first) {
+                                            <span class="sep"></span>
                                         }
+                                        <span class="step" [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
+                                            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+                                                <path [attr.d]="stageIcons[step.stage]" />
+                                            </svg>
+                                            @if (step.state === 'next') {
+                                                <span class="stage">{{ t(step.label) }}</span>
+                                            } @else if (step.state === 'done') {
+                                                <span class="done-tick">✓</span>
+                                            }
+                                        </span>
                                     </li>
                                 }
                             </ol>
@@ -312,43 +318,54 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 2px 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 color: #dfe4f2;
             }
             .chain li {
                 display: inline-flex;
                 align-items: center;
-                gap: 3px;
-                padding: 1px 4px;
+            }
+            .step {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
                 border: 2px solid transparent;
-                border-radius: 4px;
             }
             /* A chevron between two stations, drawn with borders: the game font has no arrow glyph. */
-            .chain li + li::before {
-                content: '';
-                width: 5px;
-                height: 5px;
-                margin: 0 6px 0 -2px;
+            .sep {
+                width: 4px;
+                height: 4px;
+                margin: 0 4px 0 1px;
                 border: solid #8f96ab;
                 border-width: 0 2px 2px 0;
                 transform: rotate(-45deg);
             }
-            .chain .done {
+            .step.done {
                 color: #9be89b;
-                opacity: 0.8;
             }
-            .chain .next {
+            /* The tick rides the glyph's corner, so a done station costs no width. */
+            .done-tick {
+                position: absolute;
+                right: -3px;
+                bottom: -2px;
+                font-size: calc(7px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+            .step.next {
+                padding: 0 3px;
                 color: #1d1f3e;
                 background: var(--pmd-gold, #f8d030);
                 border-color: #fff6c8;
+                border-radius: 4px;
                 font-weight: bold;
             }
             .chain .icon {
-                width: calc(16px * var(--ui-font-scale, 1));
-                height: calc(16px * var(--ui-font-scale, 1));
+                width: calc(10px * var(--ui-font-scale, 1));
+                height: calc(10px * var(--ui-font-scale, 1));
                 fill: none;
                 stroke: currentColor;
-                stroke-width: 1.6;
+                stroke-width: 1.8;
                 stroke-linejoin: round;
                 stroke-linecap: round;
             }

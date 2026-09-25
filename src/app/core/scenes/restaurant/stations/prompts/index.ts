@@ -108,7 +108,7 @@ export class StationPrompts {
             .strokePath();
     }
 
-    /** One pip per stroke along the board's bottom edge, lit as they land. */
+    /** One pip per stroke along the board's TOP edge, lit as they land — its front carries the "Board" tag (R23). */
     private drawNotches(state: KitchenState, id: number | undefined, c: number): void {
         const notches = boardNotches(state, id === undefined ? undefined : state.items[id]);
         if (!notches) return;
@@ -119,7 +119,7 @@ export class StationPrompts {
         const left = x - span / 2;
         for (let i = 0; i < notches.need; i++) {
             const lit = i < notches.done;
-            this.g.fillStyle(lit ? COLOURS.notch : COLOURS.notchOff, 1).fillRect(left + i * step, y + 6, w, 1.5);
+            this.g.fillStyle(lit ? COLOURS.notch : COLOURS.notchOff, 1).fillRect(left + i * step, y - PX / 2 + 0.5, w, 1.5);
         }
     }
 
