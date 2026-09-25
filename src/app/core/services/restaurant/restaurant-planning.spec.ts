@@ -133,6 +133,7 @@ describe('planning — the panel reads the machine (doc 45 §13.3)', () => {
     it('Upgrades: gated by café level, priced from the till, one of each', () => {
         const rows = shopRows(state, 0);
         const byId = new Map(rows.map(row => [row.id, row]));
+        expect(byId.get('running_shoes')).toMatchObject({ status: 'buy', price: 200, level: 0, owned: 0, max: 1 });
         expect(byId.get('second_board')).toMatchObject({ status: 'buy', price: 300, owned: 0, max: 1 });
         expect(byId.get('chansey_dishwasher')!.status).toBe('locked');
         // Locked rows sort last.

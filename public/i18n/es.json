@@ -3628,6 +3628,10 @@
                 }
             },
             "upgrade": {
+                "running_shoes": {
+                    "name": "Zapatillas de correr",
+                    "desc": "Los cocineros se mueven un 25 % más rápido durante el resto de la partida."
+                },
                 "second_stove": {
                     "name": "Segundo fogón",
                     "desc": "La encimera libre se convierte en un fogón con su olla o sartén."
@@ -3879,6 +3883,7 @@
                 "takings": "Caja",
                 "tips": "Propinas",
                 "combo": "Combo",
+                "upgrades": "Mejoras de la partida",
                 "chefs": "Cocineros",
                 "you": "Tú",
                 "host": "Anfitrión",

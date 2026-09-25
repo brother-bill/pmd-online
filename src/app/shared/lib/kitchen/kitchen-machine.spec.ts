@@ -266,7 +266,7 @@ describe('kitchen machine — the clock and the schedule', () => {
 });
 
 describe('kitchen machine — movement', () => {
-    it('moves 70 units a tick straight and 49 per axis diagonally (≈ 5.5 cells/s, R19)', () => {
+    it('moves 90 units a tick straight and 63 per axis diagonally (≈ 7 cells/s, R24)', () => {
         const s = quiet();
         stand(s, 0, 4, 3);
         const x0 = s.chefs[0].x;
@@ -274,9 +274,24 @@ describe('kitchen machine — movement', () => {
         const right = stepKitchen(s, [mv(0, 3)]);
         expect(right.chefs[0].x - x0).toBe(R.chefSpeedStraight);
         const diag = stepKitchen(s, [mv(0, 4)]);
-        expect(R.chefSpeedStraight).toBe(70);
-        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([49, 49]);
+        expect(R.chefSpeedStraight).toBe(90);
+        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([63, 63]);
         expect(diag.chefs[0].face).toBe(4);
+    });
+
+    it('Running Shoes apply the run upgrade once: 25% faster, in integer units', () => {
+        const s = quiet({ appliances: ['running_shoes'] });
+        stand(s, 0, 4, 3);
+        const x0 = s.chefs[0].x;
+        const y0 = s.chefs[0].y;
+        const right = stepKitchen(s, [mv(0, 3)]);
+        const diag = stepKitchen(s, [mv(0, 4)]);
+        expect(R.upgrades.running_shoes.speedMult).toBe(1.25);
+        expect(right.chefs[0].x - x0).toBe(Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult));
+        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([
+            Math.floor(R.chefSpeedDiagonal * R.upgrades.running_shoes.speedMult),
+            Math.floor(R.chefSpeedDiagonal * R.upgrades.running_shoes.speedMult),
+        ]);
     });
 
     it('stops flush against a wall, and slides along it on a diagonal', () => {
@@ -289,11 +304,12 @@ describe('kitchen machine — movement', () => {
         expect(slide.chefs[0].y).toBeGreaterThan(s.chefs[0].y);
     });
 
-    it('never steps through a counter at full speed, from any offset: it stops flush', () => {
+    it('never steps through a counter at the Running Shoes top speed, from any offset: it stops flush', () => {
         // The counter (11,1) sits over chef floor at (11,2); walk up into it
         // from every sub-cell offset a tick of travel can leave a chef on.
-        for (let off = 0; off < R.chefSpeedStraight; off++) {
-            const s = quiet();
+        const topSpeed = Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult);
+        for (let off = 0; off < topSpeed; off++) {
+            const s = quiet({ appliances: ['running_shoes'] });
             stand(s, 0, 11, 3);
             s.chefs[0].y += off;
             const up = run(s, 12, [mv(0, 1)]);
@@ -305,7 +321,7 @@ describe('kitchen machine — movement', () => {
         const s = quiet();
         stand(s, 0, 4, 3);
         const moving = run(s, 3, [mv(0, 3)]);
-        expect(moving.chefs[0].x).toBe(s.chefs[0].x + 3 * 70);
+        expect(moving.chefs[0].x).toBe(s.chefs[0].x + 3 * R.chefSpeedStraight);
         const stopped = run(moving, 3, [mv(0, 0)]);
         expect(stopped.chefs[0].x).toBe(moving.chefs[0].x);
     });

@@ -4513,6 +4513,10 @@
                 }
             },
             "upgrade": {
+                "running_shoes": {
+                    "name": "Running Shoes",
+                    "desc": "Chefs move 25% faster for the rest of the run."
+                },
                 "second_stove": {
                     "name": "Second stove",
                     "desc": "The spare counter becomes a stove with its own pot or pan."
@@ -4764,6 +4768,7 @@
                 "takings": "Takings",
                 "tips": "Tips",
                 "combo": "Combo",
+                "upgrades": "Run upgrades",
                 "chefs": "Chefs",
                 "you": "You",
                 "host": "Host",

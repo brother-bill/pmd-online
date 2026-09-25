@@ -5,7 +5,7 @@ import type { DishDef, IngredientStep } from '../../../../config/recipes.config'
 import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../../../lib/kitchen/kitchen-recipes';
-import { lostLimit } from '../../../../lib/kitchen/kitchen-run';
+import { lostLimit, upgradeRow } from '../../../../lib/kitchen/kitchen-run';
 
 /**
  * What the café's HUD reads (doc 45 §4.5), derived from the machine's state
@@ -112,6 +112,13 @@ export interface HudChefChip {
     host: boolean;
     parked: boolean;
     held: HudText | null;
+}
+
+/** Run upgrades whose effect has no room fixture, kept visible in the service chip row. */
+export function hudUpgrades(state: KitchenState): HudText[] {
+    return [...new Set(state.appliances)]
+        .filter(id => upgradeRow(id)?.hud === true)
+        .map(id => ({ key: `story.restaurant.upgrade.${id}.name` }));
 }
 
 export interface HudScore {
