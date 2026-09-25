@@ -1068,6 +1068,17 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
     );
+    const shopDebts = optional(raw['shopDebts'], value => map(value, MAX_TILE_KEYS, (entry, key) => {
+        if (!isRecord(entry)) return null;
+        const instanceId = id(entry['instanceId']);
+        const peerId = id(entry['peerId']);
+        const at = tile(entry['at']);
+        const parsedItemKey = itemKey(entry['itemKey']);
+        const count = int(entry['count'], 1, BALANCE.itemStackCap);
+        const price = amount(entry['price']);
+        if (!instanceId || instanceId !== key || !peerId || !at || !parsedItemKey || count === null || price === null) return null;
+        return { instanceId, peerId, at, itemKey: parsedItemKey, count, price };
+    }));
     const shopHostile = optional(raw['shopHostile'], flag);
     const shopTransactions = optional(raw['shopTransactions'], v =>
         map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
@@ -1142,6 +1153,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         bad(traps) ||
         bad(trapReports) ||
         bad(shopHostile) ||
+        bad(shopDebts) ||
         bad(shopTransactions) ||
         bad(intentSeen)
     ) {
@@ -1175,6 +1187,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
     if (shopHostile !== undefined) state.shopHostile = shopHostile;
+    if (shopDebts !== undefined) state.shopDebts = shopDebts;
     if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
     return state;
 }

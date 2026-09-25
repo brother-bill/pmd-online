@@ -135,6 +135,8 @@ export interface FloorSimState {
     shopHostile?: boolean;
     /** Highest host-ordered checkout per peer; rejects delayed settlement. */
     shopTransactions?: Record<string, number>;
+    /** Unpaid claims survive replacement of the item on their original tile. */
+    shopDebts?: Record<string, ShopDebtEntry & { peerId: string }>;
     /** Mission ids the agreed run plan permits this floor to complete. */
     missionIds?: string[];
     /** Ordered completion ledger, retained by snapshots for late joiners. */
@@ -735,18 +737,23 @@ export function seedShopItems(
     return { ...state, items };
 }
 
-/** The exact host-authoritative wares one peer still owes Kecleon for. */
+/** Upgrade older snapshots from their claimed shop-item entries. */
+function shopDebtsOf(state: FloorSimState): NonNullable<FloorSimState['shopDebts']> {
+    if (state.shopDebts !== undefined) return state.shopDebts;
+    return Object.fromEntries(floorItemLedger(state)
+        .filter(({ item }) => item.by !== undefined && item.shopPrice !== undefined)
+        .map(({ at, item }) => [item.id, {
+            at, instanceId: item.id, itemKey: item.itemKey, count: item.count,
+            price: item.shopPrice!, peerId: item.by!,
+        }]));
+}
+
+/** Debt follows the claimant and instance, independently of floor occupancy. */
 export function shopDebtFor(state: FloorSimState, peerId: string): ShopDebtEntry[] {
     if (state.shopHostile) return [];
-    return floorItemLedger(state)
-        .filter(({ item }) => item.by === peerId && item.shopPrice !== undefined)
-        .map(({ at, item }) => ({
-            at,
-            instanceId: item.id,
-            itemKey: item.itemKey,
-            count: item.count,
-            price: item.shopPrice!,
-        }));
+    return Object.values(shopDebtsOf(state))
+        .filter(entry => entry.peerId === peerId)
+        .map(({ peerId: _peerId, ...entry }) => entry);
 }
 
 export function shopTransactionWatermark(state: FloorSimState, peerId: string): number {
@@ -872,8 +879,19 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // overwriting it — the host re-broadcasts the standing verdict
             // to reach the loser, and that replay must be a no-op here.
             if (prev?.by !== undefined) return next;
+            const price = prev?.shopPrice ?? body.shopPrice;
+            const shopDebts = { ...shopDebtsOf(next) };
+            if (price !== undefined && !next.shopHostile) {
+                shopDebts[body.instanceId] = {
+                    at: { ...body.at }, instanceId: body.instanceId,
+                    itemKey: prev?.itemKey ?? body.itemKey,
+                    count: prev?.count ?? body.count ?? 1,
+                    price, peerId: body.peerId,
+                };
+            }
             return {
                 ...next,
+                shopDebts,
                 items: {
                     ...next.items,
                     [key]: {
@@ -896,20 +914,20 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 return next;
             }
             const items = { ...next.items };
+            const shopDebts = { ...shopDebtsOf(next) };
             for (const settled of body.items) {
-                const key = tileKey(settled.at);
+                const debt = shopDebts[settled.instanceId];
+                if (!debt || debt.peerId !== body.peerId) continue;
+                delete shopDebts[settled.instanceId];
+                const key = tileKey(debt.at);
                 const item = items[key];
-                if (
-                    !item ||
-                    item.id !== settled.instanceId ||
-                    item.by !== body.peerId ||
-                    item.shopPrice === undefined
-                ) {
-                    continue;
-                }
+                // Payment must not erase a newer, unrelated floor drop.
                 if (body.action === 'returned') {
-                    items[key] = { ...item, by: undefined };
-                } else {
+                    items[key] = {
+                        id: debt.instanceId, itemKey: debt.itemKey,
+                        count: debt.count, shopPrice: debt.price, by: undefined,
+                    };
+                } else if (item?.id === debt.instanceId && item.by === body.peerId) {
                     const { shopPrice: _shopPrice, ...owned } = item;
                     items[key] = owned;
                 }
@@ -920,7 +938,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     ...(next.shopTransactions ?? {}),
                     [body.peerId]: body.transactionId,
                 };
-            return { ...next, items, shopTransactions };
+            return { ...next, items, shopTransactions, shopDebts };
         }
 
         case 'shopTurnedHostile': {
@@ -929,7 +947,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                 const { shopPrice: _shopPrice, ...loot } = item;
                 items[key] = loot;
             }
-            return { ...next, items, shopHostile: true };
+            return { ...next, items, shopHostile: true, shopDebts: {} };
         }
 
         case 'itemDropped': {
@@ -939,6 +957,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             const key = tileKey(body.at);
             return {
                 ...next,
+                shopDebts: shopDebtsOf(next),
                 items: {
                     ...next.items,
                     [key]: {
@@ -1325,6 +1344,13 @@ export function floorStateHash(state: FloorSimState): number {
             for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
             mix(state.trapReports![peerId]);
         }
+    }
+    for (const key of Object.keys(shopDebtsOf(state)).sort()) {
+        const debt = shopDebtsOf(state)[key];
+        for (const text of [key, debt.peerId, debt.itemKey]) {
+            for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+        }
+        mix(debt.at.x); mix(debt.at.y); mix(debt.count); mix(debt.price);
     }
     for (const peerId of Object.keys(state.shopTransactions ?? {}).sort()) {
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
