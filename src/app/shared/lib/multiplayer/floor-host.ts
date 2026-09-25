@@ -13,8 +13,9 @@ import {
     isEnemyDefeated,
     isSparring,
     peerAt,
-    roundComplete,
     roundLaggards,
+    roundShouldAdvance,
+    stairsTransitionWatermark,
     trapReportWatermark,
 } from './floor-state';
 import {
@@ -103,7 +104,7 @@ export class FloorHost {
         // Replay the batch over a scratch state to see where the round lands
         let scratch = state;
         for (const event of actionEvents) scratch = applyEvent(scratch, event);
-        if (roundComplete(scratch)) {
+        if (roundShouldAdvance(state, scratch)) {
             this.closeRound(scratch, actionEvents);
         }
         return actionEvents;
@@ -491,11 +492,34 @@ export class FloorHost {
                 // action — the step onto the stairs already spent one — and
                 // the sender is telling the floor something only they can
                 // know. The host validates what it can: they hold a place in
-                // this roster, and the flag is actually changing.
+                // this roster, the report belongs to this floor, and its
+                // transition is newer than the shared watermark.
                 if (!state.peers[from]) return [];
-                if (isAtStairs(state, from) === intent.waiting) return [];
+                if (intent.floor !== undefined && intent.floor !== state.floor) return [];
+                const seen = stairsTransitionWatermark(state, from);
+                if (
+                    (intent.transitionId !== undefined && intent.transitionId <= seen) ||
+                    (intent.transitionId === undefined && seen > 0)
+                ) {
+                    return [];
+                }
+                // A numbered transition is also its own acknowledgement. It
+                // must be ordered even when the boolean already matches, or
+                // `off #2` arriving before delayed `on #1` would record no
+                // watermark and the stale `on` could put the player back.
+                if (
+                    intent.transitionId === undefined &&
+                    isAtStairs(state, from) === intent.waiting
+                ) {
+                    return [];
+                }
                 const events = [
-                    this.emit({ kind: 'peerAtStairs', peerId: from, waiting: intent.waiting }),
+                    this.emit({
+                        kind: 'peerAtStairs',
+                        peerId: from,
+                        waiting: intent.waiting,
+                        transitionId: intent.transitionId,
+                    }),
                 ];
                 // Stepping out of the round can COMPLETE it for everyone who
                 // has already acted — and that is the whole point of this
@@ -504,7 +528,7 @@ export class FloorHost {
                 // 60s AFK backstop fired).
                 let scratch = state;
                 for (const event of events) scratch = applyEvent(scratch, event);
-                if (roundComplete(scratch)) this.closeRound(scratch, events);
+                if (roundShouldAdvance(state, scratch)) this.closeRound(scratch, events);
                 return events;
             }
 
@@ -653,7 +677,7 @@ export class FloorHost {
         // Whatever remains after the waits completes the round
         let scratch = state;
         for (const event of events) scratch = applyEvent(scratch, event);
-        if (roundComplete(scratch)) {
+        if (roundShouldAdvance(state, scratch)) {
             this.closeRound(scratch, events);
         }
         return events;
@@ -787,7 +811,7 @@ export class FloorHost {
             // Still a live floor — but losing a fighter can complete the
             // round for everyone left standing (they are no longer waited
             // on), so the round has to be re-checked right here
-            if (roundComplete(scratch)) this.closeRound(scratch, events);
+            if (roundShouldAdvance(state, scratch)) this.closeRound(scratch, events);
             return events;
         }
         events.push(

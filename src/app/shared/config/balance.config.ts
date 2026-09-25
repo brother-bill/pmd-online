@@ -101,6 +101,8 @@ export const BALANCE = {
     floorEventReplayPageSize: 128,
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
+    /** Party stairs wait before the floor advances without full quorum. */
+    stairsVoteMs: 30_000,
 
     /**
      * Reload → rejoin (doc 10 §2 session lifecycle).
@@ -111,10 +113,10 @@ export const BALANCE = {
      * TTL keeps yesterday's code from being retried at all; the wait below is
      * what catches a code that died an hour ago but inside the window.
      *
-     * `partyRejoinPeerWaitMs` is how long "the room has somebody in it" gets
-     * to prove itself. A joiner's mesh is a relay round trip plus an ICE
-     * handshake — seconds, not milliseconds (the same window `CHAT_HOLD_MS`
-     * exists for) — so a short wait would report a live party as dead.
+     * `partyRejoinPeerWaitMs` is how long one discovery/ICE attempt gets to
+     * prove the room has somebody in it. `partyRejoinBackoffMs` gives the
+     * public signaling mesh two fresh, bounded attempts: relay selection and
+     * announcements can miss one another without the room itself being dead.
      *
      * `partyWhereaboutsWaitMs` bounds the follow-up question ("what are you
      * doing?"): peers answer immediately, so anything past this is nobody
@@ -122,6 +124,7 @@ export const BALANCE = {
      */
     partyRejoinTtlMs: 30 * 60 * 1000,
     partyRejoinPeerWaitMs: 12_000,
+    partyRejoinBackoffMs: [1_000, 2_500] as const,
     partyWhereaboutsWaitMs: 6_000,
 
     /**
