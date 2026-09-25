@@ -70,6 +70,24 @@ export interface MissionFloorItem {
     ownerPeerIds: readonly string[];
 }
 
+/**
+ * Durable evidence for one claimed find-item objective.
+ *
+ * This is deliberately keyed by mission rather than tile: the claimed tile
+ * may immediately receive an ordinary drop, and the party may advance before
+ * a disconnected owner rejoins with a new transport id.
+ */
+export interface MissionItemClaim {
+    missionId: string;
+    itemKey: string;
+    count: number;
+    claimantPeerId: string;
+    ownerPeerIds: string[];
+    recipientPeerId: string;
+    /** The claimant is holding the copy until an accepted owner reconnects. */
+    ownerPending?: boolean;
+}
+
 export interface ShopDebtEntry {
     at: GridPos;
     instanceId: string;
@@ -144,6 +162,8 @@ export interface FloorSimState {
      * exact answer a late joiner needs on top of its seeded floor.
      */
     items: Record<string, FloorItemInstance>;
+    /** Find-item claims survive tile replacement and carry into later floors. */
+    missionItemClaims?: Record<string, MissionItemClaim>;
     /** Once true, every outstanding ware is theft and the shelf is free loot. */
     shopHostile?: boolean;
     /** Highest host-ordered checkout per peer; rejects delayed settlement. */
@@ -268,6 +288,7 @@ export function initialFloorState(
         round: 0,
         freeMoves: 0,
         items: {},
+        missionItemClaims: {},
         missionIds: [...new Set(missionIds)].sort(),
         completedMissions: [],
         traps: {},
@@ -934,9 +955,26 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                     price, peerId: body.peerId,
                 };
             }
+            const missionItemClaims = { ...(next.missionItemClaims ?? {}) };
+            if (
+                body.missionId !== undefined &&
+                prev?.missionId === body.missionId &&
+                missionItemClaims[body.missionId] === undefined
+            ) {
+                missionItemClaims[body.missionId] = {
+                    missionId: body.missionId,
+                    itemKey: prev.itemKey,
+                    count: prev.count,
+                    claimantPeerId: body.peerId,
+                    ownerPeerIds: [...(prev.ownerPeerIds ?? [])],
+                    recipientPeerId: body.recipientPeerId!,
+                    ownerPending: body.ownerPending === true ? true : undefined,
+                };
+            }
             return {
                 ...next,
                 shopDebts,
+                missionItemClaims,
                 items: {
                     ...next.items,
                     [key]: {
@@ -948,6 +986,25 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         ownerPeerIds: prev?.ownerPeerIds,
                         recipientPeerId: body.recipientPeerId,
                         shopPrice: prev?.shopPrice ?? body.shopPrice,
+                    },
+                },
+            };
+        }
+
+        case 'missionItemAdopted': {
+            const claim = (next.missionItemClaims ?? {})[body.missionId];
+            if (
+                !claim ||
+                (!claim.ownerPending && next.peers[claim.recipientPeerId] !== undefined)
+            ) return next;
+            return {
+                ...next,
+                missionItemClaims: {
+                    ...(next.missionItemClaims ?? {}),
+                    [body.missionId]: {
+                        ...claim,
+                        recipientPeerId: body.recipientPeerId,
+                        ownerPending: undefined,
                     },
                 },
             };
@@ -1372,6 +1429,22 @@ export function floorStateHash(state: FloorSimState): number {
             const recipient = item.recipientPeerId ?? '';
             for (let i = 0; i < recipient.length; i++) mix(recipient.charCodeAt(i));
         }
+    }
+    // Quest evidence is independent of the tile ledger: a full-bag swap can
+    // replace the claimed tile before its disconnected owner rejoins.
+    for (const missionId of Object.keys(state.missionItemClaims ?? {}).sort()) {
+        const claim = state.missionItemClaims![missionId];
+        for (const text of [
+            missionId,
+            claim.itemKey,
+            claim.claimantPeerId,
+            claim.recipientPeerId,
+            ...claim.ownerPeerIds,
+        ]) {
+            for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+        }
+        mix(claim.count);
+        mix(claim.ownerPending === true ? 1 : 0);
     }
     mix(state.shopHostile === true ? 1 : 0);
     // The trap ledger, mixed only when SOMETHING has touched a trap — the

@@ -35,6 +35,7 @@ import {
 } from '../../../shared/lib/multiplayer/floor-state';
 import type {
     FloorItemInstance,
+    MissionItemClaim,
     MissionFloorItem,
     FloorSimState,
     ShopDebtEntry,
@@ -463,6 +464,8 @@ export class FloorSyncService {
         string,
         { at: GridPos; itemKey: string; count: number; missionId?: string }
     >();
+    /** Quest claims retained while the scene tears one floor down for the next. */
+    private carriedMissionItemClaims: Record<string, MissionItemClaim> = {};
     /** Per-floor sender counter for ordered stairs on/off transitions. */
     private stairsTransitionSeq = 0;
     /** Per-floor checkout order; a delayed return cannot settle a later hold. */
@@ -594,6 +597,8 @@ export class FloorSyncService {
         recipientPeerId: string,
         itemKey: string,
         count: number,
+        ownerPending: boolean,
+        recipientUnavailable: boolean,
     ) => void;
     /**
      * The shared item ledger changed wholesale — a joiner's first snapshot,
@@ -862,12 +867,17 @@ export class FloorSyncService {
             missionItems?: readonly MissionFloorItem[];
         },
     ): void {
-        this.stopFloor();
+        const carriedClaims = Object.keys(this.state?.missionItemClaims ?? {}).length > 0
+            ? this.cloneMissionItemClaims(this.state!.missionItemClaims!)
+            : this.cloneMissionItemClaims(this.carriedMissionItemClaims);
+        this.stopFloor(true);
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
         this.state = initialFloorState(floor, hostId, options?.missionIds);
+        this.state = { ...this.state, missionItemClaims: carriedClaims };
+        this.carriedMissionItemClaims = {};
         this.state = seedMissionFloorItems(this.state, options?.missionItems ?? []);
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
@@ -1039,7 +1049,14 @@ export class FloorSyncService {
         this.refreshRoundSignals();
     }
 
-    stopFloor(): void {
+    stopFloor(preserveMissionItemClaims = false): void {
+        if (preserveMissionItemClaims && this.state) {
+            this.carriedMissionItemClaims = this.cloneMissionItemClaims(
+                this.state.missionItemClaims ?? {},
+            );
+        } else if (!preserveMissionItemClaims) {
+            this.carriedMissionItemClaims = {};
+        }
         this.floorArrivals.clear();
         this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
@@ -1341,6 +1358,17 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'claimItem', at, itemKey, missionId });
     }
 
+    /** Ask the host to route a helper-held quest item to our new transport id. */
+    adoptMissionItem(missionId: string): void {
+        const claim = this.state?.missionItemClaims?.[missionId];
+        if (
+            !claim ||
+            claim.recipientPeerId === this.session.selfId ||
+            (!claim.ownerPending && this.state?.peers[claim.recipientPeerId] !== undefined)
+        ) return;
+        this.submitIntent({ kind: 'adoptMissionItem', missionId });
+    }
+
     /**
      * Hand the whole item ledger to the scene so it can make its own floor
      * match the shared one. Called after any wholesale state replacement —
@@ -1358,21 +1386,52 @@ export class FloorSyncService {
             }
         }
         this.onFloorItemsSynced?.(floorItemLedger(this.state));
-        for (const item of Object.values(this.state.items)) {
-            if (
-                item.by !== undefined &&
-                item.missionId !== undefined &&
-                item.recipientPeerId !== undefined
-            ) {
-                this.onMissionItemClaimed?.(
-                    item.missionId,
-                    item.by,
-                    item.recipientPeerId,
-                    item.itemKey,
-                    item.count,
-                );
+        if (this.state.missionItemClaims !== undefined) {
+            for (const claim of Object.values(this.state.missionItemClaims)) {
+                this.notifyMissionItemClaim(claim);
+            }
+        } else {
+            // Mixed-build snapshot bridge: before the durable ledger, the
+            // claimed tile itself carried the PR391 owner-routing verdict.
+            for (const item of Object.values(this.state.items)) {
+                if (
+                    item.by === undefined ||
+                    item.missionId === undefined ||
+                    item.recipientPeerId === undefined
+                ) continue;
+                this.notifyMissionItemClaim({
+                    missionId: item.missionId,
+                    itemKey: item.itemKey,
+                    count: item.count,
+                    claimantPeerId: item.by,
+                    ownerPeerIds: [...(item.ownerPeerIds ?? [])],
+                    recipientPeerId: item.recipientPeerId,
+                });
             }
         }
+    }
+
+    private notifyMissionItemClaim(claim: MissionItemClaim): void {
+        this.onMissionItemClaimed?.(
+            claim.missionId,
+            claim.claimantPeerId,
+            claim.recipientPeerId,
+            claim.itemKey,
+            claim.count,
+            claim.ownerPending === true,
+            this.state?.peers[claim.recipientPeerId] === undefined,
+        );
+    }
+
+    private cloneMissionItemClaims(
+        claims: Readonly<Record<string, MissionItemClaim>>,
+    ): Record<string, MissionItemClaim> {
+        return Object.fromEntries(
+            Object.entries(claims).map(([missionId, claim]) => [
+                missionId,
+                { ...claim, ownerPeerIds: [...claim.ownerPeerIds] },
+            ]),
+        );
     }
 
     /**
@@ -1952,20 +2011,21 @@ export class FloorSyncService {
                 // thrower's floor copy is one the thrower created.
                 this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
             }
-            const wasClaimed = before.items[key]?.by !== undefined;
-            const settled = this.state.items[key];
+            if (event.body.missionId !== undefined) {
+                const wasClaimed = before.missionItemClaims?.[event.body.missionId];
+                const settled = this.state.missionItemClaims?.[event.body.missionId];
+                if (!wasClaimed && settled) this.notifyMissionItemClaim(settled);
+            }
+        }
+
+        if (event.body.kind === 'missionItemAdopted') {
+            const beforeClaim = before.missionItemClaims?.[event.body.missionId];
+            const settled = this.state.missionItemClaims?.[event.body.missionId];
             if (
-                !wasClaimed &&
-                settled?.missionId !== undefined &&
-                settled.recipientPeerId !== undefined
+                beforeClaim?.recipientPeerId !== settled?.recipientPeerId &&
+                settled !== undefined
             ) {
-                this.onMissionItemClaimed?.(
-                    settled.missionId,
-                    settled.by!,
-                    settled.recipientPeerId,
-                    settled.itemKey,
-                    settled.count,
-                );
+                this.notifyMissionItemClaim(settled);
             }
         }
 

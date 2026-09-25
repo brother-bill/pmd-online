@@ -570,8 +570,16 @@ export class DungeonScene extends BaseScene {
     private sharedMissionsDone = new Set<string>();
     /** Find-item evidence carried by this run; a final collapse clears it. */
     private foundMissionItems = new Set<string>();
-    /** Ordered quest claims already applied on this floor (snapshot/replay dedupe). */
-    private settledMissionItemClaims = new Set<string>();
+    /** Last quest recipient applied per mission (snapshot/replay dedupe). */
+    private settledMissionItemClaims = new Map<
+        string,
+        {
+            recipientPeerId: string;
+            ownerPending: boolean;
+            recipientUnavailable: boolean;
+            needsCopy: boolean;
+        }
+    >();
     /** Mission-client sprites to destroy on floor teardown, by mission id. */
     /**
      * Items a deliver job on this run wants that were in storage, not the
@@ -3014,12 +3022,16 @@ export class DungeonScene extends BaseScene {
                 recipientPeerId,
                 itemKey,
                 count,
+                ownerPending,
+                recipientUnavailable,
             ) => this.settleMissionItemClaim(
                 missionId,
                 claimantPeerId,
                 recipientPeerId,
                 itemKey,
                 count,
+                ownerPending,
+                recipientUnavailable,
             );
             // Traps (doc 30 §1.2). Our own sim resolves one → report it; a
             // teammate's → make our floor agree. Without this half the floor
@@ -3518,10 +3530,10 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    private cleanupTurnSystem(): void {
+    private cleanupTurnSystem(preserveMissionItemClaims = false): void {
         this.closeSparResult();
         this.clearStairsVote();
-        this.floorSync.stopFloor();
+        this.floorSync.stopFloor(preserveMissionItemClaims);
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
@@ -4569,7 +4581,7 @@ export class DungeonScene extends BaseScene {
         }
 
         // Clean up turn system before switching pokemon
-        this.cleanupTurnSystem();
+        this.cleanupTurnSystem(true);
 
         const startX = opts.at?.x ?? this.player?.currentGridPosition.x ?? 0;
         const startY = opts.at?.y ?? this.player?.currentGridPosition.y ?? 0;
@@ -7011,6 +7023,7 @@ export class DungeonScene extends BaseScene {
         this.activeMissions = [];
         this.sharedMissionsDone.clear();
         this.foundMissionItems?.clear();
+        this.settledMissionItemClaims?.clear();
         if (!def) {
             this.publishMissionObjectives();
             return;
@@ -7122,7 +7135,8 @@ export class DungeonScene extends BaseScene {
     /**
      * Apply the host's quest-item verdict. A helper's optimistic bag copy is
      * removed and the selected real owner receives that same single copy.
-     * Both transfer and ledger credit require this device's accepted doc.
+     * Receiving the transfer and recording mission credit both require this
+     * device's accepted doc; a helper may only retain a pending physical copy.
      */
     private settleMissionItemClaim(
         missionId: string,
@@ -7130,8 +7144,9 @@ export class DungeonScene extends BaseScene {
         recipientPeerId: string,
         itemKey: string,
         count: number,
+        ownerPending = false,
+        recipientUnavailable = false,
     ): void {
-        if (this.settledMissionItemClaims?.has(missionId)) return;
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
         if (
             !entry ||
@@ -7140,23 +7155,48 @@ export class DungeonScene extends BaseScene {
         ) {
             return;
         }
-        (this.settledMissionItemClaims ??= new Set<string>()).add(missionId);
+        const previous = this.settledMissionItemClaims?.get(missionId);
+        if (
+            previous?.recipientPeerId === recipientPeerId &&
+            previous.ownerPending === ownerPending &&
+            previous.recipientUnavailable === recipientUnavailable
+        ) {
+            return;
+        }
         const selfId = this.session.selfId;
         const owned = entry.doc?.status === 'accepted';
         const alreadyFound = this.foundMissionItems?.has(missionId) === true;
+        (this.settledMissionItemClaims ??= new Map()).set(missionId, {
+            recipientPeerId,
+            ownerPending,
+            recipientUnavailable,
+            needsCopy: ownerPending || (recipientUnavailable && owned && !alreadyFound),
+        });
+        const previouslyHeld = previous?.recipientPeerId === selfId;
         if (
-            claimantPeerId === selfId &&
-            (alreadyFound || recipientPeerId !== selfId || !owned)
+            recipientPeerId !== selfId &&
+            (previouslyHeld || (previous === undefined && claimantPeerId === selfId))
         ) {
             this.dungeonTurnStore.removeFromInventory(itemKey, count);
         }
         if (
-            !alreadyFound &&
             recipientPeerId === selfId &&
             claimantPeerId !== selfId &&
-            owned
+            owned &&
+            !previouslyHeld &&
+            (!alreadyFound || previous?.needsCopy === true)
         ) {
             this.dungeonTurnStore.receiveMissionItem(itemKey, count);
+        }
+        // This device's accepted ledger is the final ownership proof after
+        // Trystero assigns it a new peer id. Until that request is ordered,
+        // the helper continues holding the sole physical copy.
+        if (
+            (ownerPending || recipientUnavailable) &&
+            owned &&
+            recipientPeerId !== selfId
+        ) {
+            this.floorSync.adoptMissionItem(missionId);
         }
         if (!alreadyFound) this.recordFoundMissionItem(missionId, itemKey);
     }
@@ -7239,7 +7279,6 @@ export class DungeonScene extends BaseScene {
         // must never clear the old floor’s tile on the new floor.
         this.missionClientTiles.clear();
         this.missionItemTiles?.clear();
-        this.settledMissionItemClaims?.clear();
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
@@ -7691,7 +7730,7 @@ export class DungeonScene extends BaseScene {
         void this.persistLeader();
         this.captureCarryOver();
         // Clean up turn system
-        this.cleanupTurnSystem();
+        this.cleanupTurnSystem(true);
 
         // Keep current pokemon manager
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
@@ -7868,7 +7907,7 @@ export class DungeonScene extends BaseScene {
         this.bossIntroDone = false;
         this.bossCarry = null;
         this.enemyCarry = null; // a new floor never restores the old one's mobs
-        this.cleanupTurnSystem();
+        this.cleanupTurnSystem(true);
 
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
         this.player?.destroy();
@@ -8934,7 +8973,7 @@ export class DungeonScene extends BaseScene {
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */
     private async switchDungeon(mapName: string) {
         // Clean up turn system before destroying player
-        this.cleanupTurnSystem();
+        this.cleanupTurnSystem(true);
 
         // Keep current pokemon manager
         const activeMgr = this.pokemonManagers.get(this.currentPokemonId);

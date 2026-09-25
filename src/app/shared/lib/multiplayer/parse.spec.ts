@@ -142,6 +142,7 @@ describe('parse gate — floor intents', () => {
                 { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
             ] },
             { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry' },
+            { kind: 'adoptMissionItem', missionId: 'daily-find-berry' },
             { kind: 'reviveTeammate', targetPeerId: 'peer-b' },
             { kind: 'itemHitPeer', targetPeerId: 'peer-b', itemKey: 'reviver_seed' },
             {
@@ -354,6 +355,11 @@ describe('parse gate — floor events', () => {
                 instanceId: 'shop:1,2',
                 count: 1,
                 shopPrice: 120,
+            },
+            {
+                kind: 'missionItemAdopted',
+                missionId: 'daily-find-berry',
+                recipientPeerId: 'new-owner',
             },
             { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
             { kind: 'reviveRejected', peerId: 'p', byPeerId: 'q' },

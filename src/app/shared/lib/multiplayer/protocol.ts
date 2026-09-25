@@ -168,6 +168,13 @@ export type FloorIntent =
      * repeat with the SAME verdict (see `FloorHost.validate`).
      */
     | { kind: 'claimItem'; at: GridPos; itemKey: string; missionId?: string }
+    /**
+     * I own the accepted find-item mission whose sole copy is temporarily
+     * held by its helper claimant. Used only after every owner transport id
+     * negotiated at run start has disappeared; the accepted ledger remains
+     * the client-side proof after a reconnect receives a new Trystero id.
+     */
+    | { kind: 'adoptMissionItem'; missionId: string }
     | { kind: 'reviveTeammate'; targetPeerId: string }
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
@@ -375,9 +382,13 @@ export type FloorEventBody =
           missionId?: string;
           /** One owner receives the sole physical item copy. */
           recipientPeerId?: string;
+          /** No negotiated owner was online, so the claimant holds the copy in escrow. */
+          ownerPending?: boolean;
           count?: number;
           shopPrice?: number;
       }
+    /** A reconnected accepted owner takes over a copy whose prior recipient is absent. */
+    | { kind: 'missionItemAdopted'; missionId: string; recipientPeerId: string }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     /**
      * A `reviveTeammate` intent was refused: nobody is down under that id
