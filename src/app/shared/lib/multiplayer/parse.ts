@@ -505,9 +505,11 @@ export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
     if (!isRecord(raw)) return null;
     const from = text(raw['from']);
     const sentAt = num(raw['sentAt']);
+    const seq = optional(raw['seq'], value => int(value, 1, Number.MAX_SAFE_INTEGER));
+    const floor = optional(raw['floor'], value => int(value, 0, Number.MAX_SAFE_INTEGER));
     const intent = parseFloorIntent(raw['intent']);
-    if (from === null || sentAt === null || !intent) return null;
-    return { from, intent, sentAt };
+    if (from === null || sentAt === null || bad(seq) || bad(floor) || !intent) return null;
+    return { from, intent, sentAt, seq: seq ?? undefined, floor: floor ?? undefined };
 }
 
 // ─── floor: events (host → everyone) ───
@@ -544,6 +546,16 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
 function parseFloorEventBody(raw: unknown): FloorEventBody | null {
     if (!isRecord(raw)) return null;
     switch (raw['kind']) {
+        case 'intentsSeen': {
+            if (!isRecord(raw['through'])) return null;
+            const through: Record<string, number> = {};
+            for (const [peerId, value] of Object.entries(raw['through'])) {
+                const seq = int(value, 1, Number.MAX_SAFE_INTEGER);
+                if (!id(peerId) || seq === null) return null;
+                through[peerId] = seq;
+            }
+            return { kind: 'intentsSeen', through };
+        }
         case 'peerMoved': {
             const peerId = id(raw['peerId']);
             const to = tile(raw['to']);
@@ -986,6 +998,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
     const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
     const hostId = text(raw['hostId']);
+    const intentSeen = optional(raw['intentSeen'], v =>
+        map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
+    );
     const peers = map(raw['peers'], MAX_PEERS_IN_SNAPSHOT, peerState);
     const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
     // The item ledger (2026-09-21). This is how a client that joined
@@ -1060,7 +1075,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
-    if (bad(enemyParticipants) || bad(traps) || bad(trapReports)) return null;
+    if (bad(enemyParticipants) || bad(traps) || bad(trapReports) || bad(intentSeen)) return null;
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -1077,6 +1092,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     };
     if (missionIds !== undefined) state.missionIds = missionIds;
     if (completedMissions !== undefined) state.completedMissions = completedMissions;
+    if (intentSeen !== undefined) state.intentSeen = intentSeen;
     if (traps !== undefined) state.traps = traps;
     if (trapReports !== undefined) state.trapReports = trapReports;
     if (downed !== undefined) state.downed = downed;

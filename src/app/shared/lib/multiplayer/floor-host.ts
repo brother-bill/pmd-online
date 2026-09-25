@@ -85,6 +85,11 @@ export class FloorHost {
         return { seq: this.nextSeq++, floor: this.floor, body };
     }
 
+    /** Publish peer-to-host delivery watermarks on the ordered event stream. */
+    intentsSeen(through: Record<string, number>): FloorEvent {
+        return this.emit({ kind: 'intentsSeen', through });
+    }
+
     /**
      * A fresh floor-item instance id (see `FloorItemInstance`). Derived from
      * the seq the next event will carry, which is the floor's one ordered
@@ -331,8 +336,8 @@ export class FloorHost {
                     // Settled already — and WHO is asking decides the answer.
                     if (existing.by === from) {
                         // The winner replaying a claim it never saw confirmed.
-                        // There is no ack channel, so an unanswered claim is
-                        // re-sent (`CLAIM_REASSERT_INTERVAL_MS`); answering
+                        // A sender that missed the ordered watermark retries
+                        // through the generic intent outbox; answering
                         // that repeat with a REJECTION would roll back an item
                         // this peer rightfully won and has already banked.
                         // Re-assert the standing verdict instead: the reducer
