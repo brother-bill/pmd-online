@@ -59,6 +59,11 @@ Delete this file before opening the PR.
    path (checked: the same calls throw on v3.90's source). Mock has `TintModes`,
    fake sprite `setTintMode`. CLAUDE.md lines updated, AGENTS.md regenerated.
 
+9. **P4-6 checks, all green on the final tree:** `pnpm run test` 527 files /
+   7,449 tests (goldens 4 files / 17 tests); tsc app + spec 0; `eslint .` 0;
+   `validate:story-keys` 0; Playwright ui-scale-probe (6), fishing-3d,
+   restaurant, dungeon-run, landing-round-trip — 10/10.
+
 ## Left
 
 - **P4-4:** weather TileSprite (`displayTexture` is null in WebGL on v4) +
