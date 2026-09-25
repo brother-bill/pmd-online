@@ -1278,6 +1278,42 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(byTile.get('8,2')?.itemKey).toBe('apple_red');
     });
 
+    it('carries a pending quest-item transfer across a floor transition', () => {
+        const missionId = 'daily-find-berry';
+        const tile = { x: 5, y: 6 };
+        session.presence = [dungeonPresence(PEER, 1)];
+        sync.startFloor(1, undefined, {
+            missionIds: [missionId],
+            missionItems: [{
+                at: tile,
+                itemKey: 'oran_berry',
+                missionId,
+                ownerPeerIds: ['zzz-disconnected-owner'],
+            }],
+        });
+        sync.seedExpectedPeers([{ peerId: SELF, pos: { x: 5, y: 5 } }]);
+        sync.claimItem(tile, 'oran_berry', 1, missionId);
+        expect(session.sent[0]?.body).toMatchObject({
+            kind: 'itemClaimed', ownerPending: true,
+        });
+
+        // The real scene tears the old floor down before building the next.
+        sync.stopFloor(true);
+        session.presence = [dungeonPresence(PEER, 2)];
+        sync.startFloor(2, undefined, { missionIds: [missionId] });
+        session.onSnapshotRequest!(PEER);
+
+        expect(session.snapshotsSent.at(-1)?.state.missionItemClaims?.[missionId])
+            .toMatchObject({
+                claimantPeerId: SELF,
+                recipientPeerId: SELF,
+                ownerPending: true,
+                itemKey: 'oran_berry',
+                count: 1,
+            });
+        expect(session.snapshotsSent.at(-1)?.state.items).toEqual({});
+    });
+
     /**
      * Traps (doc 30 §1.2). The pure arbitration lives in floor-sim.spec.ts;
      * this is the CLIENT half — the report going out, the re-assert that
