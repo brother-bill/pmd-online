@@ -66,7 +66,8 @@ export function isCoopCompatibleMission(mission: Mission): boolean {
         mission.type === 'rescue' ||
         mission.type === 'deliver-item' ||
         mission.type === 'defeat-outlaw' ||
-        mission.type === 'find-item'
+        mission.type === 'find-item' ||
+        mission.type === 'escort'
     );
 }
 

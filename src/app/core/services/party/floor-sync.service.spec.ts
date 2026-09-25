@@ -134,6 +134,138 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         session.sent = [];
     }
 
+    it('routes peer escort damage to the host and carries living escorts across a floor stop', () => {
+        session.presence = [dungeonPresence(PEER, 2)];
+        const escort = {
+            escortId: 'escort-daily-escort',
+            missionId: 'daily-escort',
+            species: 'Bidoof',
+            level: 8,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        };
+        sync.startFloor(2, undefined, { missionIds: ['daily-escort'], escorts: [escort] });
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: PEER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+        ]);
+        const applyDamage = vi.fn();
+        sync.onEscortDamageIntent = applyDamage;
+        session.onFloorIntent!(
+            {
+                from: PEER,
+                seq: 1,
+                intent: { kind: 'damageEscort', escortId: escort.escortId, damage: 5 },
+                sentAt: 0,
+            },
+            PEER,
+        );
+        expect(applyDamage).toHaveBeenCalledWith(escort.escortId, 5, PEER);
+
+        sync.hostCarryEscorts();
+        sync.stopFloor(true);
+        const carried = sync.carriedEscort(escort.escortId)!;
+        expect(carried).toMatchObject({
+            missionId: 'daily-escort',
+            hp: 16,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+        });
+
+        sync.startFloor(3, undefined, {
+            missionIds: ['daily-escort'],
+            escorts: [carried],
+        });
+        expect(sync.escortStates()[escort.escortId]).toMatchObject({
+            missionId: 'daily-escort',
+            level: 8,
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        });
+        expect(session.sent.some(event => event.body.kind === 'escortsCarried')).toBe(true);
+    });
+
+    it('does not advance the floor event sequence when there are no living escorts to carry', () => {
+        hostFloor();
+
+        sync.hostCarryEscorts();
+
+        expect(session.sent.some(event => event.body.kind === 'escortsCarried')).toBe(false);
+    });
+
+    it('replays host escort movement, HP and defeat on a non-host client', () => {
+        const escort = {
+            escortId: 'escort-daily-escort',
+            missionId: 'daily-escort',
+            species: 'Bidoof',
+            level: 8,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        };
+        (session as unknown as { selfId: string }).selfId = PEER;
+        session.presence = [dungeonPresence(SELF, 2)];
+        sync.startFloor(2, undefined, { missionIds: ['daily-escort'], escorts: [escort] });
+        expect(sync.isHosting()).toBe(false);
+        const moved = vi.fn();
+        const hpSet = vi.fn();
+        const defeated = vi.fn();
+        sync.onEscortMoved = moved;
+        sync.onEscortHpSet = hpSet;
+        sync.onEscortDefeated = defeated;
+
+        session.onFloorEvent!({
+            seq: 1,
+            floor: 2,
+            body: { kind: 'escortMoved', escortId: escort.escortId, to: { x: 4, y: 4 }, direction: 'right' },
+        }, SELF);
+        session.onFloorEvent!({
+            seq: 2,
+            floor: 2,
+            body: { kind: 'escortHpSet', escortId: escort.escortId, hp: 9 },
+        }, SELF);
+        session.onFloorEvent!({
+            seq: 3,
+            floor: 2,
+            body: { kind: 'escortDefeated', escortId: escort.escortId },
+        }, SELF);
+
+        expect(moved).toHaveBeenCalledExactlyOnceWith(escort.escortId, { x: 4, y: 4 }, 'right');
+        expect(hpSet).toHaveBeenCalledExactlyOnceWith(escort.escortId, 9);
+        expect(defeated).toHaveBeenCalledExactlyOnceWith(escort.escortId);
+    });
+
+    it('orders an enemy escort hit before its HP clamp and defeat event', () => {
+        const escort = {
+            escortId: 'escort-daily-escort',
+            missionId: 'daily-escort',
+            species: 'Bidoof',
+            level: 8,
+            pos: { x: 3, y: 4 },
+            dir: 'down',
+            hp: 16,
+            maxHp: 20,
+        };
+        session.presence = [dungeonPresence(PEER, 2)];
+        sync.startFloor(2, undefined, { missionIds: ['daily-escort'], escorts: [escort] });
+
+        sync.hostAnnounceEnemyAction(
+            'enemy-one', 'attack', 'left', undefined, 'Tackle', { x: 4, y: 4 },
+            [{ targetEscortId: escort.escortId, damage: 16 }],
+        );
+        sync.hostSetEscortHp(escort.escortId, 0);
+        sync.hostDefeatEscort(escort.escortId);
+
+        expect(session.sent.map(event => event.body.kind).filter(kind =>
+            kind === 'enemyActed' || kind === 'escortHpSet' || kind === 'escortDefeated',
+        )).toEqual(['enemyActed', 'escortHpSet', 'escortDefeated']);
+        expect(sync.escortStates()[escort.escortId]).toMatchObject({ hp: 0, defeated: true });
+    });
+
     it('elects an expected co-op arrival before acknowledging any local sequence', () => {
         const arriving = '000-loading-host';
         session.presence = [{ ...dungeonPresence(arriving, 0), location: 'hub' }];
