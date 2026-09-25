@@ -319,6 +319,84 @@ describe('LakesideViewComponent — input (doc 44 F3D-3)', () => {
         expect(document.activeElement).toBe(button);
     });
 
+    it('Full screen puts the stage itself full screen; Esc/B or the button leave; closing the pond leaves too', async () => {
+        // The Fullscreen API as the browser has it: the document says which
+        // element is full screen and fires fullscreenchange when that moves.
+        let fullscreenElement: Element | null = null;
+        const fire = (): void => void document.dispatchEvent(new Event('fullscreenchange'));
+        // The test DOM has no Fullscreen API at all; give the document one.
+        Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+        const exit = vi.fn(async () => {
+            fullscreenElement = null;
+            fire();
+        });
+        Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+        const enter = (element: Element): void => {
+            fullscreenElement = element;
+            fire();
+        };
+        const request = vi.fn(async function (this: Element) {
+            enter(this);
+        });
+        Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: request });
+        try {
+            const { fixture, el, canvas } = await mounted();
+            const dialogs = TestBed.inject(DialogService);
+            const claim = vi.spyOn(dialogs, 'claimInput');
+            const stage = el.querySelector<HTMLElement>('.stage')!;
+            const button = [...el.querySelectorAll<HTMLButtonElement>('.stage-tools button')].find(b =>
+                b.textContent?.includes('story.fishing.ui.lake.fullscreen'),
+            )!;
+            expect(button.textContent).toContain('story.fishing.ui.lake.fullscreen.enter');
+            expect(button.getAttribute('aria-pressed')).toBe('false');
+
+            button.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(request).toHaveBeenCalledTimes(1);
+            expect(request.mock.contexts[0]).toBe(stage);
+            expect(stage.classList.contains('fullscreen')).toBe(true);
+            expect(button.getAttribute('aria-pressed')).toBe('true');
+            expect(button.textContent).toContain('story.fishing.ui.lake.fullscreen.exit');
+            // The pad is scoped to the stage, and keys go to the scene.
+            expect(claim).toHaveBeenCalledWith(expect.objectContaining({ element: stage }));
+            expect(document.activeElement).toBe(canvas);
+
+            // The pad's B leaves full screen (not the pond).
+            claim.mock.calls.at(-1)![0].cancel();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(exit).toHaveBeenCalledTimes(1);
+            expect(stage.classList.contains('fullscreen')).toBe(false);
+            expect(button.getAttribute('aria-pressed')).toBe('false');
+
+            // Esc / F11 / the browser's own UI: the document moves, the view follows.
+            fullscreenElement = stage;
+            fire();
+            fixture.detectChanges();
+            expect(button.getAttribute('aria-pressed')).toBe('true');
+
+            // Closing the pond while full screen does not leave a black screen.
+            fixture.destroy();
+            expect(exit).toHaveBeenCalledTimes(2);
+        } finally {
+            for (const key of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
+                delete (document as unknown as Record<string, unknown>)[key];
+            }
+            delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
+        }
+    });
+
+    it('no Full screen button where the browser cannot do it (iPhone Safari)', async () => {
+        Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => false });
+        const { el } = await mounted().finally(() => {
+            delete (document as unknown as Record<string, unknown>)['fullscreenEnabled'];
+        });
+        const labels = [...el.querySelectorAll('.stage-tools button')].map(b => b.textContent ?? '');
+        expect(labels.some(l => l.includes('fullscreen'))).toBe(false);
+    });
+
     it('the reel pad appears for the wrangle only, and a press on its end is a full pull', async () => {
         const { fixture, el, camera } = await mounted();
         expect(el.querySelector('.reel-pad')).toBeNull();

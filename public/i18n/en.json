@@ -3284,6 +3284,10 @@
                     "settingsHint": {
                         "text": "Tip: “{{patient}}” and “{{simple}}”, on the {{tab}} tab, give the same odds without the timing fight.",
                         "dismiss": "Dismiss"
+                    },
+                    "fullscreen": {
+                        "enter": "Full screen",
+                        "exit": "Exit full screen"
                     }
                 }
             }

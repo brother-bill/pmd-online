@@ -198,7 +198,7 @@ interface ParkableLoop {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="stage">
+        <div class="stage" #stage [class.fullscreen]="fullscreen()">
             <!-- tabindex 0: the canvas takes focus so F3D-3's keys reach it,
                  and a screen reader can land on the scene to hear its name. -->
             <canvas
@@ -209,6 +209,20 @@ interface ParkableLoop {
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
             <div class="stage-tools">
+                <!-- Full screen (owner, 2026-09-24: "it looks really nice and
+                     I'd like to see more of it"). The stage itself goes full
+                     screen, so every control on the scene comes with it; the
+                     rows under it (time of day, detail) stay behind. Hidden
+                     where the browser cannot do it (iPhone Safari). -->
+                @if (fullscreenAvailable) {
+                    <button
+                        type="button"
+                        class="pmd-button stage-button"
+                        [attr.aria-pressed]="fullscreen()"
+                        (click)="toggleFullscreen()">
+                        {{ t(fullscreen() ? 'story.fishing.ui.lake.fullscreen.exit' : 'story.fishing.ui.lake.fullscreen.enter') }}
+                    </button>
+                }
                 <!-- The controls help, one press away rather than under the
                      fold (owner, 2026-09-24): a disclosure over the scene. -->
                 <button
@@ -460,6 +474,14 @@ interface ParkableLoop {
             .lake-canvas:focus-visible {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
+            }
+            /* In full screen the UA sizes the stage to the screen (width and
+               height 100%, which the pane's zoom does not scale) and the
+               canvas's ResizeObserver redraws at the new device size. The
+               zoom itself stays, so the buttons keep the size they had. */
+            .stage.fullscreen {
+                border: 0;
+                min-height: 0;
             }
             .stage-tools {
                 position: absolute;
@@ -810,6 +832,7 @@ export class LakesideViewComponent {
     private readonly controlsButton = viewChild.required<ElementRef<HTMLButtonElement>>('controlsButton');
     private readonly controlsPanel = viewChild.required<ElementRef<HTMLElement>>('controlsPanel');
     private readonly controlsClose = viewChild.required<ElementRef<HTMLButtonElement>>('controlsClose');
+    private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
     private readonly injector = inject(Injector);
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
@@ -883,6 +906,13 @@ export class LakesideViewComponent {
     protected readonly controlsOpen = signal(false);
     /** While the panel is open the pad's B shuts it, not the pond. */
     private releaseControlsClaim: (() => void) | null = null;
+    private releaseFullscreenClaim: (() => void) | null = null;
+
+    /** The Fullscreen API on an element; iPhone Safari has none. */
+    protected readonly fullscreenAvailable =
+        typeof document !== 'undefined' && document.fullscreenEnabled === true;
+    /** The stage is the full-screen element right now (Esc, F11 and the button all land here). */
+    protected readonly fullscreen = signal(false);
 
     /** Re-read every `clockCheckMs`, so dusk arrives while the tab is open. */
     private readonly now = signal(new Date());
@@ -974,7 +1004,19 @@ export class LakesideViewComponent {
 
         this.bindReel();
 
+        const doc = this.host.nativeElement.ownerDocument;
+        const onFullscreenChange = (): void => this.syncFullscreen();
+        doc.addEventListener('fullscreenchange', onFullscreenChange);
+
         destroyRef.onDestroy(() => {
+            doc.removeEventListener('fullscreenchange', onFullscreenChange);
+            this.releaseFullscreenClaim?.();
+            this.releaseFullscreenClaim = null;
+            // The pond closing (B, Leave) must not leave an empty black
+            // screen behind: the stage was the full-screen element.
+            if (doc.fullscreenElement && doc.fullscreenElement === this.stage().nativeElement) {
+                void doc.exitFullscreen().catch(() => undefined);
+            }
             // Walking away from the lake reels the line in, as leaving the
             // 2D pond does — a cast never outlives the view drawing it.
             if (this.fishing.reel() === '3d' && this.fishing.active()) void this.fishing.leave();
@@ -1062,6 +1104,43 @@ export class LakesideViewComponent {
         this.releaseControlsClaim?.();
         this.releaseControlsClaim = null;
         this.controlsButton().nativeElement.focus();
+    }
+
+    // ─── full screen ───
+
+    /** The button: enter, or leave. Esc and the pad's B leave too (the claim below). */
+    protected toggleFullscreen(): void {
+        const doc = this.host.nativeElement.ownerDocument;
+        if (doc.fullscreenElement) {
+            void doc.exitFullscreen().catch(() => undefined);
+            return;
+        }
+        this.stage()
+            .nativeElement.requestFullscreen()
+            .catch((error: unknown) => console.warn('[Lakeside] full screen was refused', error));
+    }
+
+    /**
+     * Follow the document, not the button: Esc, F11 and the browser's own UI
+     * change it too. While full screen, the pad is claimed for the stage, so
+     * the d-pad walks only the controls on the scene and B leaves full screen
+     * instead of closing the pond behind it.
+     */
+    private syncFullscreen(): void {
+        const doc = this.host.nativeElement.ownerDocument;
+        const on = doc.fullscreenElement === this.stage().nativeElement;
+        if (on === this.fullscreen()) return;
+        this.fullscreen.set(on);
+        this.releaseFullscreenClaim?.();
+        this.releaseFullscreenClaim = null;
+        if (on) {
+            this.releaseFullscreenClaim = this.dialogs.claimInput({
+                element: this.stage().nativeElement,
+                cancel: () => void doc.exitFullscreen().catch(() => undefined),
+            });
+            // Keys go to the scene straight away (F3D-3 reads them off the canvas).
+            this.canvas().nativeElement.focus();
+        }
     }
 
     /** The hint names the settings by the labels the Fish tab shows them with. */
