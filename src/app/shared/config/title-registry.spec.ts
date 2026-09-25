@@ -3,6 +3,7 @@ import {
     MENU_BACKGROUND_COUNT,
     TITLE_INTRO_VIDEO,
     TITLE_INTRO_VIDEO_VERSION,
+    capturePaintingPath,
     menuBackgroundPath,
     pickMenuBackground,
     pickTitleBackground,
@@ -45,6 +46,34 @@ describe('pickTitleBackground', () => {
 
     it('is the same shape of path as the menu pick', () => {
         expect(pickTitleBackground(pickMenuBackground(() => 0), () => 0)).toMatch(/^feature\/main-menu\/\d\.png$/);
+    });
+});
+
+describe('capturePaintingPath', () => {
+    it('reads an explicit menu/title pair without consuming randomness', () => {
+        const original = window.__parityConfig;
+        const config = { paintings: { menu: 2, title: 3 } };
+        try {
+            window.__parityConfig = undefined;
+            expect(capturePaintingPath('menu')).toBeUndefined();
+
+            window.__parityConfig = config;
+            expect(capturePaintingPath('menu')).toBe(menuBackgroundPath(2));
+            expect(capturePaintingPath('title')).toBe(menuBackgroundPath(3));
+        } finally {
+            window.__parityConfig = original;
+        }
+    });
+
+    it('ignores an invalid capture pick and leaves production fallback available', () => {
+        const original = window.__parityConfig;
+        window.__parityConfig = { paintings: { menu: 0, title: 7 } };
+        try {
+            expect(capturePaintingPath('menu')).toBeUndefined();
+            expect(capturePaintingPath('title')).toBeUndefined();
+        } finally {
+            window.__parityConfig = original;
+        }
     });
 });
 

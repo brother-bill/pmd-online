@@ -78,6 +78,38 @@ export const MENU_BACKGROUND_KEY = 'menuBackground';
 /** `feature/main-menu/1.png` … `6.png` on the CDN. */
 export const MENU_BACKGROUND_COUNT = 6;
 
+export type TitlePaintingSlot = 'menu' | 'title';
+
+/**
+ * Capture-only override installed by `scripts/phaser-parity/capture.mjs`.
+ * Production never sets this object, so the live title still uses the
+ * independent `Math.random` picks below.
+ */
+export interface TitleCapturePaintings {
+    menu?: number;
+    title?: number;
+}
+
+declare global {
+    interface Window {
+        __parityConfig?: { paintings?: TitleCapturePaintings };
+    }
+}
+
+function capturePaintings(): TitleCapturePaintings | undefined {
+    if (typeof window === 'undefined') return undefined;
+    return window.__parityConfig?.paintings;
+}
+
+/** Read one explicitly pinned painting, if a parity capture supplied it. */
+export function capturePaintingPath(slot: TitlePaintingSlot): string | undefined {
+    const pick = capturePaintings()?.[slot];
+    if (typeof pick !== 'number' || !Number.isInteger(pick) || pick < 1 || pick > MENU_BACKGROUND_COUNT) {
+        return undefined;
+    }
+    return menuBackgroundPath(pick);
+}
+
 export function menuBackgroundPath(pick: number): string {
     return `feature/main-menu/${pick}.png`;
 }

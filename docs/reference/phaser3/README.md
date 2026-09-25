@@ -169,6 +169,12 @@ Screen-space DOM (the HUD, dialogs) is in some frames because it sits over
 the canvas in the game. The DOM is not what the upgrade changes, and the
 chat pill is hidden in every frame.
 
+The title frames use the explicit reference paintings `feature/main-menu/4.png`
+for the main menu and `feature/main-menu/1.png` for the title. The parity
+capture injects those identities through its capture-only hook so Phaser's
+renderer-specific UUID/random draw count cannot swap the art under comparison;
+production still picks paintings randomly.
+
 ## Size
 
 24 PNGs, 10.7 MB. A DPR 2 file is only 1.2 to 2 times its DPR 1 twin:
