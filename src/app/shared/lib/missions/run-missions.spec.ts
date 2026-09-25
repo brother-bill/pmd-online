@@ -104,6 +104,22 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         ]);
     });
 
+    it('preserves owners when equivalent mission properties arrive in a different order', () => {
+        const accepted = mission({ id: 'reordered' });
+        const reordered = Object.fromEntries(Object.entries(accepted).reverse()) as Mission;
+        reordered.reward = { rp: accepted.reward.rp, money: accepted.reward.money };
+        const plan = buildDungeonMissionPlan('tiny-woods', [
+            { peerId: 'host', missions: [accepted] },
+            { peerId: 'guest', missions: [reordered] },
+        ]);
+        expect(plan.entries[0].ownerPeerIds).toEqual(['guest', 'host']);
+        const doc = {
+            id: accepted.id, status: 'accepted',
+            missionJson: accepted as unknown as Record<string, unknown>,
+        };
+        expect(runMissionsFromPlan(plan, [doc], 'tiny-woods')[0].doc).toBe(doc);
+    });
+
     it('does not treat a modified plan payload as our accepted contract', () => {
         const accepted = mission({ id: 'same-id', target: 'apple_red' });
         const modified = mission({ id: 'same-id', target: 'reviver_seed' });

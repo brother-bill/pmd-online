@@ -1,4 +1,4 @@
-import type { Mission } from '@singularity/pmd-contracts';
+import { MissionSchema, type Mission } from '@singularity/pmd-contracts';
 
 /**
  * Whose missions a party run is actually running (doc 05 §1 + doc 10 §2).
@@ -102,7 +102,7 @@ export function buildDungeonMissionPlan(
             if (existing) {
                 // A mission id names one contract. A modified peer cannot use
                 // the same id to replace the objective another owner accepted.
-                if (JSON.stringify(existing.mission) !== JSON.stringify(mission)) continue;
+                if (!sameMissionContract(existing.mission, mission)) continue;
                 if (!existing.ownerPeerIds.includes(offer.peerId)) {
                     existing.ownerPeerIds.push(offer.peerId);
                     existing.ownerPeerIds.sort();
@@ -119,6 +119,14 @@ export function buildDungeonMissionPlan(
             return floor || a.mission.id.localeCompare(b.mission.id);
         }),
     };
+}
+
+/** Schema parsing canonicalizes property order, including nested rewards.
+ * Network parsing and RxDB serialization need not preserve insertion order. */
+function sameMissionContract(left: unknown, right: unknown): boolean {
+    const a = MissionSchema.safeParse(left);
+    const b = MissionSchema.safeParse(right);
+    return a.success && b.success && JSON.stringify(a.data) === JSON.stringify(b.data);
 }
 
 /** Pair a shared plan with only the accepted docs this peer truly owns. */
@@ -139,7 +147,7 @@ export function runMissionsFromPlan<
                 doc =>
                     doc.id === mission.id &&
                     doc.status === 'accepted' &&
-                    JSON.stringify(doc.missionJson) === JSON.stringify(mission),
+                    sameMissionContract(doc.missionJson, mission),
             ) ?? null,
         mission,
         ownerPeerIds: [...ownerPeerIds],
