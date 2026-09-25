@@ -8,6 +8,7 @@ import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX, cellCentre } from '../restaurant-map';
 import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from './fx-cues';
 import type { FxCue } from './fx-cues';
+import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 /** Plays one UI blip — `LibSoundFxService.play`, handed in by the scene. */
 export type FxSound = (key: UiSfxKey, volume: number) => void;
@@ -161,7 +162,7 @@ export class FxLayer implements KitchenLayer {
                 this.context.storyText('story.restaurant.a11y.comboFlourish', {
                     combo: `${Math.floor(combo / 10)}.${combo % 10}`,
                 }),
-                7,
+                KITCHEN_TEXT_PX.label,
                 { color: '#ffe27a', stroke: '#3a2a0a', strokeThickness: 2 },
             )
             .setOrigin(0.5, 1)

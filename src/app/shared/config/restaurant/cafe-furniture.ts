@@ -5,12 +5,19 @@ import type { CellKind } from './blueprints';
  * from the home catalogue (`furniture-registry.ts` — `objects/<Name>.png`,
  * the same art the home editor places), never a primitive.
  *
- * The object dump has no kitchen in it, so most stations stand on the
- * nearest frame there is and are marked `standIn`: those rows are the
- * "art still needed" list for the owner's painted-art ticket (#688), and a
- * painted sheet replaces a row here without touching the scene. What a
- * station HOLDS, and the glyph that says which station it is (burners, a
- * basin, a knife), is still `stations/`'s, drawn over this.
+ * The object dump has no kitchen in it — no range, board, basin, rack,
+ * press, bin, pass, pot or pan (R23 looked through all 93 sheets). So every
+ * kitchen station stands on the COUNTER block it is built into and is marked
+ * `standIn`, and `stations/` draws the appliance on its top — a hob, a board
+ * and its knife, a basin — plus its always-on tag ("Board", "Pan") on its
+ * front. Until R23 the stand-ins were the "nearest" frames — the board a
+ * tree stump, the bin a clay pot beside the cooking pots, the stove a vault
+ * door — and the owner's playtest could not find the board. A stand-in may
+ * be plain; it may not be a piece of the dining room's furniture.
+ *
+ * The `standIn` rows are the "art still needed" list for the owner's
+ * painted-art ticket (#688); a painted sheet replaces a row here (and its
+ * `stations/` drawing) without touching the scene.
  *
  * Kinds with no row (the radio, the mop) are drawn by their own layers;
  * walls, floor and the aisle are the room's autotiled tiles.
@@ -25,32 +32,35 @@ export interface CafeFurnitureArt {
      */
     w: number;
     h: number;
-    /** The nearest existing frame, not the piece's own art (#688). */
+    /** Not the piece's own art: a counter block with the appliance drawn on it by `stations/` (#688). */
     standIn?: true;
 }
 
 /** A one-cell piece drawn in its own cell. */
 const CELL = { w: 16, h: 16 } as const;
+/** The counter block: counters, and every kitchen station built into the counter run. */
+const COUNTER = { furniture: 'block_blank', ...CELL } as const;
 
 export const CAFE_FURNITURE: Readonly<Partial<Record<CellKind, CafeFurnitureArt>>> = {
     // Half of the 48 px sheet — an exact 2:1, so the stump keeps its pixels.
     table: { furniture: 'stump_table_indoors', w: 24, h: 24 },
     seat: { furniture: 'stump_chair_indoors', ...CELL },
     crate: { furniture: 'berry_basket_red', ...CELL },
-    counter: { furniture: 'block_blank', ...CELL },
+    counter: COUNTER,
     // A counter until the upgrade is installed (the grid resolves it in a service).
-    stoveSlot: { furniture: 'block_blank', ...CELL },
-    boardSlot: { furniture: 'block_blank', ...CELL },
+    stoveSlot: COUNTER,
+    boardSlot: COUNTER,
     door: { furniture: 'tile_shop', ...CELL },
-    stove: { furniture: 'block_vault', ...CELL, standIn: true },
-    board: { furniture: 'stump_chair', ...CELL, standIn: true },
-    sink: { furniture: 'block_blank', ...CELL, standIn: true },
-    rack: { furniture: 'block_blank', ...CELL, standIn: true },
-    press: { furniture: 'block_blank', ...CELL, standIn: true },
-    bin: { furniture: 'pot', ...CELL, standIn: true },
-    pass: { furniture: 'block_guild', ...CELL, standIn: true },
-    hatch: { furniture: 'block_guild', ...CELL, standIn: true },
-    bell: { furniture: 'block_blank', ...CELL, standIn: true },
+    // The kitchen: a counter block each, the appliance drawn on it (#688).
+    stove: { ...COUNTER, standIn: true },
+    board: { ...COUNTER, standIn: true },
+    sink: { ...COUNTER, standIn: true },
+    rack: { ...COUNTER, standIn: true },
+    press: { ...COUNTER, standIn: true },
+    bin: { ...COUNTER, standIn: true },
+    pass: { ...COUNTER, standIn: true },
+    hatch: { ...COUNTER, standIn: true },
+    bell: { ...COUNTER, standIn: true },
 };
 
 /** Every furniture id the café draws — what the scene loads. */

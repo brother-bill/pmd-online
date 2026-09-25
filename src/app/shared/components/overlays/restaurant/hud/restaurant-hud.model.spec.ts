@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getDish } from '../../../../config/recipes.config';
+import { BALANCE } from '../../../../config/balance.config';
 import { initKitchen } from '../../../../lib/kitchen/kitchen-machine';
-import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
-import { hudChefs, hudWatching } from './restaurant-hud.model';
+import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+import { dishChain, hudChefs, hudTickets, hudWatching, ticketChain } from './restaurant-hud.model';
 import type { RestaurantHudFeed } from './restaurant-hud.model';
 
 /** The watching banner (doc 45 §3.6): who is only watching, and until when. */
@@ -40,5 +42,86 @@ describe('hudWatching', () => {
 
     it('a spectator has no chip marked "you" — nobody in the roster is them', () => {
         expect(hudChefs(feed(run(), -1, 'spectator')).some(chip => chip.self)).toBe(false);
+    });
+});
+
+/**
+ * The order card's step chain (R23): "not sure how to chop something … there
+ * was no pan that worked". Every ticket shows where its dish goes, and boxes
+ * the next station — the one after the furthest the kitchen has reached.
+ */
+describe('ticket chains', () => {
+    const R = BALANCE.restaurant;
+    const kitchen = () => {
+        const s = initKitchen({ seed: 1, blueprintId: 'diner', menu: ['apple_slices', 'sitrus_sizzle', 'oran_stew', 'dream_juice'], chefs });
+        s.phase = 'service';
+        return s;
+    };
+    const add = (s: KitchenState, item: Omit<KitchenItem, 'id' | 'progress'> & { progress?: number }): number => {
+        const id = s.nextId++;
+        s.items[id] = { progress: 0, ...item, id } as KitchenItem;
+        return id;
+    };
+    const marks = (s: KitchenState, dish: string) =>
+        ticketChain(s, getDish(dish)!).map(step => `${step.stage}:${step.state}`).join(' ');
+
+    it('is derived from the recipe: crate → board → vessel → plate → table', () => {
+        expect(dishChain(getDish('sitrus_sizzle')!)).toEqual(['crate', 'board', 'pan', 'plate', 'table']);
+        expect(dishChain(getDish('apple_slices')!)).toEqual(['crate', 'board', 'plate', 'table']);
+        expect(dishChain(getDish('oran_stew')!)).toEqual(['crate', 'board', 'pot', 'plate', 'table']);
+        // A bottle never touches a plate.
+        expect(dishChain(getDish('dream_juice')!)).toEqual(['crate', 'press', 'table']);
+    });
+
+    it('walks a Sitrus Sizzle: the berry, the board, the pan (still next while it fries), the plate, the table', () => {
+        const s = kitchen();
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:next board:todo pan:todo plate:todo table:todo');
+        const berry = add(s, { kind: 'ing', itemId: 'sitrus_berry', via: [] });
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:next pan:todo plate:todo table:todo');
+        s.items[berry].via = ['chop'];
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:done pan:next plate:todo table:todo');
+        // In the POT it is going nowhere: the pan is still next.
+        const pan = Object.values(s.items).find(item => item.kind === 'pan')!;
+        const pot = Object.values(s.items).find(item => item.kind === 'pot')!;
+        pot.contents = [berry];
+        pot.progress = R.boilSeconds * R.tickHz;
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:done pan:next plate:todo table:todo');
+        pot.contents = [];
+        pot.progress = 0;
+        pan.contents = [berry];
+        pan.progress = 1;
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:done pan:next plate:todo table:todo');
+        pan.progress = R.frySeconds * R.tickHz;
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:done pan:done plate:next table:todo');
+        pan.contents = [];
+        const mix = add(s, { kind: 'mix', vessel: 'pan', contents: [berry] });
+        add(s, { kind: 'plate', contents: [mix] });
+        expect(marks(s, 'sitrus_sizzle')).toBe('crate:done board:done pan:done plate:done table:next');
+    });
+
+    it('counts: a stew needs both Oran Berries out of the crates before the crate step is done', () => {
+        const s = kitchen();
+        add(s, { kind: 'ing', itemId: 'oran_berry', via: [] });
+        add(s, { kind: 'ing', itemId: 'apple_red', via: ['chop'] });
+        expect(marks(s, 'oran_stew')).toBe('crate:next board:todo pot:todo plate:todo table:todo');
+        add(s, { kind: 'ing', itemId: 'oran_berry', via: [] });
+        expect(marks(s, 'oran_stew')).toBe('crate:done board:done pot:next plate:todo table:todo');
+    });
+
+    it('puts the chain, the grouped ingredients and the next station on each ticket', () => {
+        const s = kitchen();
+        s.customers = [{ id: 1, table: 5, phase: 'waiting', patience: 100, patienceMax: 100 } as KitchenState['customers'][number]];
+        s.orders = [{ id: 1, group: 1, table: 5, dish: 'oran_stew', placed: 0, served: false, pay: 0, tip: 0 }];
+        const [ticket] = hudTickets(s, [5]);
+        // Two Oran Berries are one "2×" step; the apple is chopped.
+        expect(ticket.steps.map(step => [step.label.key, step.done])).toEqual([
+            ['story.restaurant.hud.step.raw', false],
+            ['story.restaurant.hud.step.chopped', false],
+        ]);
+        expect(String(ticket.steps[0].label.params?.['item'])).toMatch(/^2× /);
+        expect(ticket.chain.map(step => step.label.key)).toEqual(
+            ['crate', 'board', 'pot', 'plate', 'table'].map(tag => `story.restaurant.station.tag.${tag}`),
+        );
+        expect(ticket.next).toEqual({ key: 'story.restaurant.station.tag.crate' });
     });
 });

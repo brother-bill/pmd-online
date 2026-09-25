@@ -17,18 +17,25 @@ import { ROOM_CELL_PX, unitsToWorld } from '../restaurant-map';
 import { isStationCell } from '../input/kitchen-target';
 import { itemTexture, tokenTexture } from './kitchen-item-art';
 import { ImagePool, TextPool } from './kitchen-pools';
+import { stationTag, stationTagKey } from './station-tags';
+import { whereItGoes } from './where-it-goes';
+import type { StationTag } from './station-tags';
+import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
 /**
  * Every station, drawn from the machine's state (doc 45 §2.2, §4.5, §6.3).
  *
- * The scene paints each station cell as a flat block of its colour; this
- * layer adds what makes a block read as a stove or a sink (burners, a basin,
- * a knife — primitives, the Stadium's idiom), and then, once a frame, what
- * every station HOLDS and how far along it is:
+ * The room stands each station on a counter block (`cafe-furniture.ts`)
+ * with its appliance drawn on top (`station-art.ts`); this layer prints the
+ * station's always-on tag on the block's front ("Pan", "Board", "Plates" —
+ * `station-tags.ts`, R23), and then, once a frame, what every station HOLDS
+ * and how far along it is:
  *
  * - counters, passes, boards and stoves: the one token on them;
- * - a stove's vessel: a flame while it cooks, then **✓** in green (done),
- *   **!** in amber (the burn warning, flashing unless reduced motion) and
+ * - a stove's vessel — a copper pot seen from the side, a black skillet in
+ *   a steel rim with a long handle seen from above: two shapes and two
+ *   colours, never one grey lump twice (R23) — then a flame while it cooks,
+ *   **✓** in green (done), **!** in amber (the burn warning, flashing unless reduced motion) and
  *   smoke once burnt — an icon for every stage as well as a colour (§6.3:
  *   colour is never the only signal). Its three-arc ring is `prompts/`'s;
  * - a board: what is on it (its stroke notches are `prompts/`'s); the press: its fruit and ring, ✓ when a bottle
@@ -37,7 +44,9 @@ import { ImagePool, TextPool } from './kitchen-pools';
  * - over every chef, what they carry, and the dirty-plate count;
  * - for the local chef, an outline on the station a press would hit
  *   (`facingTarget` — the same function the press uses) with its name, the
- *   reach on a press and a red cross when the machine refused it.
+ *   reach on a press and a red cross when the machine refused it; and while
+ *   they carry something, gold corners and an arrow on every station it goes
+ *   to next, with that station's tag in gold (`where-it-goes.ts`, R23).
  *
  * Tables are NOT drawn here: what sits on them — served food, coins, the
  * dirty plates left behind — is R5's `customers/` layer, with the customers.
@@ -59,27 +68,34 @@ const PX = ROOM_CELL_PX;
 const R = BALANCE.restaurant;
 const WASH_TICKS = Math.round(R.washSecondsPerPlate * R.tickHz);
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
+/**
+ * A station tag's type size, and the smallest a long word is set to fit its
+ * block — 6 still rasters to 8 at the café's zoom 4 (`kitchen-text.ts`), so
+ * in practice only a denser canvas ever shrinks one.
+ */
+const TAG_PX = KITCHEN_TEXT_PX.label;
+const TAG_MIN_PX = 6;
+const TAG_COLOUR = '#f4f1e4';
+/** A tag on a station the held item goes to next (`where-it-goes.ts`). */
+const TAG_LIT = '#ffd54f';
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 
 const COLOURS = {
-    burner: 0x1b1c20,
-    burnerRing: 0x5a5d66,
     flame: 0xff8a2a,
     flameCore: 0xffd35a,
     board: 0xf2dfb4,
     knife: 0xcfd6dc,
-    basin: 0x4d7896,
-    water: 0x8ec3e6,
-    binHole: 0x1e2320,
-    pressShell: 0xf0cd6a,
     plate: 0xf7f7f2,
     plateEdge: 0x9aa0a6,
     dirty: 0xc9c2b0,
     grime: 0x7a5a36,
-    pot: 0x5c6068,
-    potRim: 0x8c9199,
+    pot: 0xc0703a,
+    potRim: 0xf0a868,
+    potEar: 0x6e3a1c,
     pan: 0x2b2b2e,
+    panRim: 0xc3cad2,
+    panHandle: 0x8b5a2b,
     stew: 0x9a5b2e,
     fried: 0xd98a2b,
     juice: 0xa05ac8,
@@ -91,6 +107,8 @@ const COLOURS = {
     done: 0x5ad16a,
     warn: 0xffb020,
     target: 0xffffff,
+    goes: 0xffd54f,
+    goesEdge: 0x3a2a0a,
     bonk: 0xff4a4a,
 } as const;
 
@@ -107,7 +125,6 @@ function fallbackColour(itemId: string | undefined): number {
 }
 
 export class StationsView {
-    private readonly staticArt: Phaser.GameObjects.Graphics;
     private readonly crateIcons = new Map<number, Phaser.GameObjects.Image>();
     /** One graphics per grid row, at that row's depth. */
     private readonly rows = new Map<number, Phaser.GameObjects.Graphics>();
@@ -118,6 +135,8 @@ export class StationsView {
     private readonly counts: TextPool;
     private readonly glyphs: TextPool;
     private readonly nameLabel: Phaser.GameObjects.Text;
+    /** Station index → its always-on tag on the block's front (R23). */
+    private readonly tags = new Map<number, { text: Phaser.GameObjects.Text; tag: StationTag; colour: string }>();
     private lastBonk = -1;
     private bonkCell = -1;
     private bonkUntil = 0;
@@ -125,65 +144,68 @@ export class StationsView {
 
     constructor(private readonly ctx: KitchenLayerContext) {
         const { scene } = ctx;
-        // Above the scene's flat blocks, below anything standing on a row.
-        this.staticArt = scene.add.graphics().setDepth(districtPropDepth(0) - 0.25);
         this.ui = scene.add.graphics().setDepth(UI_DEPTH);
         this.images = new ImagePool(scene);
-        this.counts = new TextPool(() => ctx.text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 }));
+        this.counts = new TextPool(() => ctx.text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 }));
         this.glyphs = new TextPool(() =>
-            ctx.text(0, 0, '', 8, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
+            ctx.text(0, 0, '', KITCHEN_TEXT_PX.mark, { stroke: '#000000', strokeThickness: 2, fontStyle: 'bold' }),
         );
         this.nameLabel = ctx
-            .text(0, 0, '', 5, { stroke: '#000000', strokeThickness: 2 })
+            .text(0, 0, '', KITCHEN_TEXT_PX.label, { stroke: '#000000', strokeThickness: 2 })
             .setOrigin(0.5, 1)
             .setDepth(UI_DEPTH + 1)
             .setVisible(false);
-        this.drawStatic();
     }
 
-    // ─── once: what each block IS ───
-
-    private drawStatic(): void {
-        const g = this.staticArt;
-        for (const station of this.ctx.grid.stations) {
-            const x = (station.c % this.ctx.grid.w) * PX;
-            const y = Math.floor(station.c / this.ctx.grid.w) * PX;
-            switch (station.kind) {
-                case 'stove':
-                    g.fillStyle(COLOURS.burner, 1).fillCircle(x + 8, y + 9, 5.5);
-                    g.lineStyle(1, COLOURS.burnerRing, 1).strokeCircle(x + 8, y + 9, 4);
-                    g.fillStyle(COLOURS.burnerRing, 1).fillRect(x + 2, y + 14, 3, 1).fillRect(x + 11, y + 14, 3, 1);
-                    break;
-                case 'board':
-                    g.fillStyle(COLOURS.board, 1).fillRoundedRect(x + 2, y + 4, 12, 9, 1.5);
-                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 12, y + 2, 2, 7);
-                    break;
-                case 'sink':
-                    g.fillStyle(COLOURS.basin, 1).fillRoundedRect(x + 2, y + 4, 12, 10, 2);
-                    g.fillStyle(COLOURS.water, 0.6).fillRect(x + 3, y + 8, 10, 5);
-                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 7, y + 1, 2, 4);
-                    break;
-                case 'bin':
-                    g.fillStyle(COLOURS.binHole, 1).fillEllipse(x + 8, y + 7, 11, 6);
-                    g.lineStyle(1, 0x8a948e, 1).strokeEllipse(x + 8, y + 7, 12, 7);
-                    break;
-                case 'press':
-                    g.fillStyle(COLOURS.pressShell, 1).fillCircle(x + 8, y + 8, 5.5);
-                    g.fillStyle(0x7a5a1a, 1).fillRect(x + 7, y + 12, 2, 3);
-                    break;
-                case 'rack':
-                    g.lineStyle(1, 0x6c747a, 1);
-                    for (let i = 0; i < 4; i++) g.lineBetween(x + 3 + i * 3.3, y + 3, x + 3 + i * 3.3, y + 13);
-                    break;
-                case 'crate':
-                    g.lineStyle(1, 0x4f3219, 1);
-                    g.lineBetween(x + 1, y + 6, x + 15, y + 6).lineBetween(x + 1, y + 11, x + 15, y + 11);
-                    break;
-                default:
-                    break;
-            }
+    /**
+     * The tag on a station's front, made the first frame it has one and
+     * re-worded when it changes (a pan carried off leaves "Stove"). It sorts
+     * with the station's row, like the block it is printed on: a chef
+     * standing in front covers it, and the outline's name label over the
+     * block says the same thing then.
+     */
+    private drawTag(state: KitchenState, station: StationDef, at: number, lit: boolean): void {
+        const tag = stationTag(state, station, at);
+        const shown = this.tags.get(at);
+        if (!tag) {
+            shown?.text.setVisible(false);
+            return;
         }
+        const colour = lit ? TAG_LIT : TAG_COLOUR;
+        if (shown?.tag === tag) {
+            shown.text.setVisible(true);
+            if (shown.colour !== colour) {
+                shown.text.setColor(colour);
+                shown.colour = colour;
+            }
+            return;
+        }
+        shown?.text.destroy();
+        const { x } = this.centre(station.c);
+        const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
+        const text = this.tagText(x, bottom + 0.5, this.ctx.storyText(stationTagKey(tag)))
+            .setColor(colour)
+            .setDepth(this.rowDepth(station.c) + ON_ROW * 3);
+        this.tags.set(at, { text, tag, colour });
     }
+
+    /**
+     * A tag no wider than its block: three stoves stand side by side, so
+     * "Pot Pan Pot" must not run together — and フライパン is five glyphs.
+     * A long word is set smaller rather than spilling onto its neighbour.
+     */
+    private tagText(x: number, y: number, word: string): Phaser.GameObjects.Text {
+        const style = { stroke: '#000000', strokeThickness: 2, color: TAG_COLOUR };
+        let text = this.ctx.text(x, y, word, TAG_PX, style).setOrigin(0.5, 1);
+        if (text.displayWidth > PX - 1) {
+            const size = Math.max(TAG_MIN_PX, (TAG_PX * (PX - 1)) / text.displayWidth);
+            text.destroy();
+            text = this.ctx.text(x, y, word, size, style).setOrigin(0.5, 1);
+        }
+        return text;
+    }
+
+    // ─── once: each crate's ingredient ───
 
     /** A crate's ingredient, placed the first frame its texture exists. */
     private ensureCrateIcon(station: StationDef): void {
@@ -215,7 +237,12 @@ export class StationsView {
         this.glyphs.begin();
 
         const grid = this.ctx.grid;
-        grid.stations.forEach((station, at) => this.drawStation(state, station, at));
+        const lit = new Set(whereItGoes(state, grid, this.ctx.self));
+        grid.stations.forEach((station, at) => {
+            this.drawStation(state, station, at);
+            this.drawTag(state, station, at, lit.has(station.c));
+        });
+        this.drawWhereItGoes(lit, target);
         state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
         this.drawTarget(state, target, reach);
 
@@ -258,13 +285,14 @@ export class StationsView {
             case 'sink':
                 if (cell.count > 0) {
                     this.drawDirty(g, x, y + 1, cell.count);
-                    if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y + 8);
+                    if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y - 4);
                     if (cell.progress > 0) this.ring(x, y, cell.progress / WASH_TICKS, COLOURS.wash);
                 }
                 return;
             case 'rack':
                 for (let i = 0; i < Math.min(cell.count, 4); i++) this.drawPlate(g, x, y + 4 - i * 2, 10);
-                if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y + 8);
+                // Top right: the block's front is the tag's.
+                if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y - 4);
                 return;
             case 'bin':
             case 'table':
@@ -353,9 +381,9 @@ export class StationsView {
             const y = Math.floor(target / grid.w) * PX;
             this.ui.lineStyle(1, COLOURS.target, 0.95);
             this.corners(x, y);
-            const station = grid.stations[grid.stationAt[target]];
+            const at = grid.stationAt[target];
             this.nameLabel
-                .setText(this.stationName(station))
+                .setText(this.stationName(state, grid.stations[at], at))
                 .setPosition(x + PX / 2, y - 1)
                 .setVisible(true);
         } else {
@@ -366,6 +394,32 @@ export class StationsView {
             const { x, y } = this.centre(this.bonkCell);
             this.ui.lineStyle(2, COLOURS.bonk, 1);
             this.ui.lineBetween(x - 4, y - 4, x + 4, y + 4).lineBetween(x + 4, y - 4, x - 4, y + 4);
+        }
+    }
+
+    /**
+     * Where the held item goes next (R23): gold corners and a gold arrow
+     * bobbing over each such station — the arrow only where the chef is not
+     * already facing it, since that one has the outline and its prompt. The
+     * arrow is a shape AND a colour (§6.3); under reduced motion it holds still.
+     */
+    private drawWhereItGoes(lit: ReadonlySet<number>, target: number): void {
+        if (lit.size === 0) return;
+        const w = this.ctx.grid.w;
+        const t = this.ctx.scene.time.now;
+        const still = this.ctx.reducedMotion;
+        const alpha = still ? 1 : 0.65 + 0.35 * Math.sin(t / 220);
+        const bob = still ? 0 : Math.round(Math.sin(t / 180) * 1.5);
+        for (const c of lit) {
+            const x = (c % w) * PX;
+            const y = Math.floor(c / w) * PX;
+            this.ui.lineStyle(1, COLOURS.goes, alpha);
+            this.corners(x, y);
+            if (c === target) continue;
+            const cx = x + PX / 2;
+            const tip = y - 2 + bob;
+            this.ui.fillStyle(COLOURS.goesEdge, 1).fillTriangle(cx - 4, tip - 5, cx + 4, tip - 5, cx, tip + 0.5);
+            this.ui.fillStyle(COLOURS.goes, 1).fillTriangle(cx - 3, tip - 4.5, cx + 3, tip - 4.5, cx, tip - 0.5);
         }
     }
 
@@ -387,10 +441,15 @@ export class StationsView {
         });
     }
 
-    private stationName(station: StationDef): string {
+    private stationName(state: KitchenState, station: StationDef, at: number): string {
         if (station.kind === 'crate' && station.crate !== '') {
             const item = getItemDef(station.crate)?.name ?? station.crate;
             return this.ctx.storyText('story.restaurant.station.crateOf', { item });
+        }
+        // The front's "Pan" is behind the chef standing at it; the name over the block says it too.
+        const tag = stationTag(state, station, at);
+        if (station.kind === 'stove' && tag !== 'stove' && tag) {
+            return this.ctx.storyText('story.restaurant.station.stoveOf', { vessel: this.ctx.storyText(stationTagKey(tag)) });
         }
         return this.ctx.storyText(stationNameKey(station.kind));
     }
@@ -463,12 +522,16 @@ export class StationsView {
                 const burnt = item.burnt === true;
                 const filled = (item.contents ?? []).length > 0;
                 if (item.kind === 'pot') {
-                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pot, 1).fillRoundedRect(x - 5, y - 3, 10, 7, 1.5);
-                    g.fillStyle(COLOURS.potRim, 1).fillRect(x - 6, y - 3, 12, 1.5).fillRect(x - 7, y - 1, 2, 2).fillRect(x + 5, y - 1, 2, 2);
-                    if (filled && !burnt) g.fillStyle(COLOURS.stew, 1).fillRect(x - 4, y - 1.5, 8, 1.5);
+                    // Side on and copper: ears, a rim, a deep body.
+                    g.fillStyle(COLOURS.potEar, 1).fillRect(x - 7.5, y - 2, 2.5, 2).fillRect(x + 5, y - 2, 2.5, 2);
+                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pot, 1).fillRoundedRect(x - 5, y - 3, 10, 8, 2);
+                    g.fillStyle(burnt ? COLOURS.char : COLOURS.potRim, 1).fillRect(x - 6, y - 4, 12, 1.5);
+                    if (filled && !burnt) g.fillStyle(COLOURS.stew, 1).fillRect(x - 4, y - 2.5, 8, 1.5);
                 } else {
-                    g.fillStyle(COLOURS.knife, 1).fillRect(x + 4, y - 0.5, 5, 1.5);
-                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pan, 1).fillCircle(x, y, 4.5);
+                    // From above and black, in a steel rim, its long wooden handle out to the right.
+                    g.fillStyle(COLOURS.panHandle, 1).fillRect(x + 4, y - 0.75, 5.5, 1.75);
+                    g.fillStyle(COLOURS.panRim, 1).fillCircle(x, y, 5.5);
+                    g.fillStyle(burnt ? COLOURS.char : COLOURS.pan, 1).fillCircle(x, y, 4.25);
                     if (filled && !burnt) g.fillStyle(COLOURS.fried, 1).fillCircle(x, y, 2.5);
                 }
                 // What is in it, as tiny pips above the rim — so a pot with two
@@ -585,9 +648,10 @@ export class StationsView {
     }
 
     destroy(): void {
-        this.staticArt.destroy();
         this.ui.destroy();
         this.nameLabel.destroy();
+        for (const { text } of this.tags.values()) text.destroy();
+        this.tags.clear();
         for (const icon of this.crateIcons.values()) icon.destroy();
         for (const g of this.rows.values()) g.destroy();
         for (const g of this.carried.values()) g.destroy();

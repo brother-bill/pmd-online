@@ -1,9 +1,10 @@
 import type { KitchenGrid } from '../../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { burnOffsets, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
+import { burnOffsets, cookMenu, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { chopFits, cookTicks, ingredientKey, vesselFits } from '../../../../../shared/lib/kitchen/kitchen-recipes';
+import { chopFits, cookTicks, ingredientKey, vesselFits, vesselsTaking } from '../../../../../shared/lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../../../shared/lib/kitchen/kitchen-work';
+import type { IngredientProcess } from '../../../../../shared/config/recipes.config';
 import type { WorkMode } from '../../input/work/work-mode';
 
 /**
@@ -18,9 +19,14 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | Station | State | Prompt |
  * |---|---|---|
  * | board | a raw ingredient to chop | **↑↓**, the notch count, and the *work* glyph until the knife is gripped |
+ * | board | empty, something to chop in hand | the *interact* glyph and "chop here" |
+ * | board | food that needs no chop, in hand or on it | **!** and "no chop needed" (and *interact* to take it back off) |
+ * | board | its food chopped | **✓**, *interact* and "chopped" |
  * | stove | empty | "empty pan" / "empty pot" — what it is, so a player knows where frying happens |
  * | stove | a fitting ingredient in hand | the *interact* glyph and "fry" / "boil" |
+ * | stove | an ingredient only another vessel takes | **!** and "needs a pan" / "needs a pot" / "needs the press" (R23) |
  * | stove | an ingredient that is not chopped yet | **!** and "chop it first" |
+ * | stove | an ingredient no vessel takes | **!** and "no cooking needed" |
  * | stove | cooking | "cooking…" — wait for the ring's green done window |
  * | stove | done / warning | **✓** / **!**, the *interact* glyph and "take off" (hands free) or "plate up" (a plate in hand) |
  * | press | a bottle ready | **✓** and *interact* |
@@ -103,8 +109,10 @@ export function stationPrompt(
     const handsFree = chef.held < 0;
     switch (station.kind) {
         case 'board': {
-            const notches = boardNotches(state, state.items[here.holds[0]]);
-            if (!notches || (here.worker >= 0 && here.worker !== self)) return null;
+            const top = state.items[here.holds[0]];
+            const notches = boardNotches(state, top);
+            if (!notches) return boardPrompt(state, top, handsFree ? undefined : state.items[chef.held]);
+            if (here.worker >= 0 && here.worker !== self) return null;
             const engaged = gripping || chef.work === cell;
             if (mode === 'alternate') {
                 return { verb: engaged ? null : 'work', mark: '↑↓', word: null, notches };
@@ -155,16 +163,63 @@ function stovePrompt(
     if (held?.kind === 'ing') {
         const itemId = held.itemId ?? '';
         const via = held.via ?? [];
-        const keys = [...(vessel.contents ?? []).map(id => contentKey(state, id)), ingredientKey(itemId, via)];
-        if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(state.menu, vessel.kind, keys)) {
+        const key = ingredientKey(itemId, via);
+        const keys = [...(vessel.contents ?? []).map(id => contentKey(state, id)), key];
+        const menu = cookMenu(state);
+        if ((vessel.contents ?? []).length < BALANCE.restaurant.vesselCapacity && vesselFits(menu, vessel.kind, keys)) {
             return { verb: 'interact', mark: null, word: vessel.kind === 'pan' ? 'fry' : 'boil' };
         }
-        if (chopFits(state.menu, itemId, via)) return { verb: null, mark: '!', word: 'chopFirst' };
-        return null;
+        return wrongStove(menu, vessel.kind, itemId, via, key);
     }
     if (held) return null;
     if (stage === 'cooking') return { verb: null, mark: null, word: 'cooking' };
     return { verb: null, mark: null, word: vessel.kind === 'pan' ? 'emptyPan' : 'emptyPot' };
+}
+
+/**
+ * Food in hand at a stove that will not take it (R23, the owner's playtest:
+ * "got the berry, but there was no pan that worked"). Say the FIRST missing
+ * step: the vessel it goes in as it is now (a raw berry a pot stews AND a
+ * salad chops is at a stove to cook), else the chop it still needs, else
+ * that it is not cooked at all. The right vessel refusing — full, or
+ * holding something it will not mix with — is not a wrong stove: nothing.
+ */
+function wrongStove(
+    menu: readonly string[],
+    vessel: 'pot' | 'pan',
+    itemId: string,
+    via: readonly IngredientProcess[],
+    key: string,
+): StationPrompt | null {
+    const wants = vesselsTaking(menu, key);
+    if (wants.includes(vessel)) return null;
+    if (wants.includes('pan')) return { verb: null, mark: '!', word: 'needsPan' };
+    if (wants.includes('pot')) return { verb: null, mark: '!', word: 'needsPot' };
+    if (wants.includes('press')) return { verb: null, mark: '!', word: 'needsPress' };
+    if (chopFits(menu, itemId, via)) return { verb: null, mark: '!', word: 'chopFirst' };
+    return { verb: null, mark: '!', word: 'noCook' };
+}
+
+/**
+ * A board with nothing left to chop on it, or an empty one (R23: "not sure
+ * how to chop something"). Chopping itself — the notches — is the caller's.
+ */
+function boardPrompt(
+    state: KitchenState,
+    top: KitchenItem | undefined,
+    held: KitchenItem | undefined,
+): StationPrompt | null {
+    if (top) {
+        // Take it back with free hands: done, or never needed the knife.
+        if (top.kind !== 'ing' || held) return null;
+        return (top.via ?? []).includes('chop')
+            ? { verb: 'interact', mark: '✓', word: 'chopDone' }
+            : { verb: 'interact', mark: '!', word: 'noChop' };
+    }
+    if (held?.kind !== 'ing') return null;
+    return chopFits(cookMenu(state), held.itemId ?? '', held.via ?? [])
+        ? { verb: 'interact', mark: null, word: 'chopHere' }
+        : { verb: null, mark: '!', word: 'noChop' };
 }
 
 /** An ingredient already in a vessel, as the recipe graph names it. */
