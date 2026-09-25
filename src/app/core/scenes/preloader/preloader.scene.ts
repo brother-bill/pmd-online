@@ -17,6 +17,7 @@ import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-reg
 import {
     MENU_BACKGROUND_KEY,
     TITLE_BACKGROUND_KEY,
+    capturePaintingPath,
     pickMenuBackground,
     pickTitleBackground,
 } from '../../../shared/config/title-registry';
@@ -120,12 +121,13 @@ export class PreloaderScene extends Scene {
         queueUiSfx(this.load, path => this.assetService.getAssetUrl(path));
         // The main-menu painting, picked here rather than in MainMenuScene:
         // the menu's first paint used to be a cold CDN fetch, and the title
-        // screen stands on the same image.
-        const menuPainting = pickMenuBackground();
+        // screen's own image was loaded too late as well.
+        const menuPainting = capturePaintingPath('menu') ?? pickMenuBackground();
         this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(menuPainting));
         // And a different one for the title screen, so the two screens are
         // two pictures rather than one picture shown twice.
-        this.load.image(TITLE_BACKGROUND_KEY, this.assetService.getAssetUrl(pickTitleBackground(menuPainting)));
+        const titlePainting = capturePaintingPath('title') ?? pickTitleBackground(menuPainting);
+        this.load.image(TITLE_BACKGROUND_KEY, this.assetService.getAssetUrl(titlePainting));
     }
 
     create() {

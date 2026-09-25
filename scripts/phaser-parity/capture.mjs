@@ -86,6 +86,13 @@ const LOAD_HOLD_MS = 15_000;
 /** `Math.random` seed and the instant the page's wall clock starts at. */
 export const SEED = 4701;
 export const EPOCH = Date.UTC(2026, 8, 25, 12, 0, 0);
+/**
+ * The title paintings are explicit capture inputs, not values in the seeded
+ * random stream. Phaser 4 creates more UUIDs before the preloader than v3,
+ * so consuming Math.random here would compare different art rather than
+ * renderers. These are the pair used by the committed v3 reference.
+ */
+export const PAINTINGS = Object.freeze({ menu: 4, title: 1 });
 /** The dungeon floor every dungeon frame is taken on (`pinNextRunSeed`). */
 const RUN_SEED = 20260925;
 /** The starter and team name every group boots with. */
@@ -226,8 +233,8 @@ async function newClient(browser, url, { storage = {}, query = 'title=0' } = {})
         colorScheme: 'dark',
     });
     await context.addInitScript(
-        ([seed, epoch, entries]) => {
-            window.__parityConfig = { seed, epoch };
+        ([seed, epoch, entries, paintings]) => {
+            window.__parityConfig = { seed, epoch, paintings };
             // Only on the first document: a reload must not stamp over what
             // the game saved since.
             if (!sessionStorage.getItem('parity-seeded')) {
@@ -235,7 +242,7 @@ async function newClient(browser, url, { storage = {}, query = 'title=0' } = {})
                 sessionStorage.setItem('parity-seeded', '1');
             }
         },
-        [SEED, EPOCH, storage],
+        [SEED, EPOCH, storage, PAINTINGS],
     );
     await context.addInitScript({ content: DETERMINISM });
     // CSS animations and transitions run on the compositor's clock, which the
@@ -732,6 +739,7 @@ async function main() {
             frameMs: FRAME_MS,
             seed: SEED,
             epoch: new Date(EPOCH).toISOString(),
+            paintings: PAINTINGS,
             runSeed: RUN_SEED,
             frames: frames.map(f => ({ ...f })),
         };
