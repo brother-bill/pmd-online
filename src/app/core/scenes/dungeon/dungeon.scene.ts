@@ -2192,7 +2192,10 @@ export class DungeonScene extends BaseScene {
             // un-evolved (the leader re-megas in battle). Floor advances
             // (freshEntry=false) keep it, so the mega rides across floors.
             this.leaderMegaActive = false;
-            this.dungeonTurnStore.startDungeon();
+            // The name heads the hub's "Last Expedition" page once this run
+            // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
+            // def and no name.
+            this.dungeonTurnStore.startDungeon(this.run.dungeon()?.displayName ?? null);
             const resume = this.run.consumeResume();
             if (resume) {
                 // Quicksave resume (doc 05 §4): saved floor/belly/loot, not the bag

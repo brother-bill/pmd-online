@@ -1,5 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { DungeonRunService } from './dungeon-run.service';
+import {
+    captureLastRunLog,
+    DungeonRunService,
+    LAST_RUN_LOG_KEY,
+    LAST_RUN_LOG_LINES,
+    LAST_RUN_LOG_MAX_CHARS,
+    writeLastRunLog,
+} from './dungeon-run.service';
+import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 
 describe('DungeonRunService', () => {
@@ -212,5 +220,125 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
         // for someone who just walked in.
         service.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: ['aaa'] });
         expect(service.describeForParty(1)).toBeNull();
+    });
+});
+
+describe('the previous expedition\'s log (hub "Last Expedition")', () => {
+    const run = { dungeonName: 'Tiny Woods', outcome: 'escape' as const, floor: 3 };
+    const lines = (count: number): TurnMessage[] =>
+        Array.from({ length: count }, (_, i) => ({
+            key: 'dungeon.log.combat.fainted',
+            params: { name: `Mon ${i}` },
+            turn: i,
+        }));
+
+    let service: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    /** A fresh root injector — what a page reload gives the game. */
+    function reload(): DungeonRunService {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({});
+        return TestBed.inject(DungeonRunService);
+    }
+
+    it('keeps the newest lines within the line cap, and says it dropped some', () => {
+        const log = captureLastRunLog(run, lines(LAST_RUN_LOG_LINES + 30));
+        expect(log.lines).toHaveLength(LAST_RUN_LOG_LINES);
+        expect(log.lines[0].turn).toBe(30);
+        expect(log.lines.at(-1)!.turn).toBe(LAST_RUN_LOG_LINES + 29);
+        expect(log.truncated).toBe(true);
+        expect(captureLastRunLog(run, lines(4)).truncated).toBe(false);
+    });
+
+    it('bounds the stored size, however long the names in the params are', () => {
+        // A line cap alone would not bound the bytes: params carry names.
+        const long = lines(LAST_RUN_LOG_LINES).map(line => ({
+            ...line,
+            params: { name: 'x'.repeat(2_000) },
+        }));
+        const log = captureLastRunLog(run, long);
+        const storage = new Map<string, string>();
+        writeLastRunLog(
+            {
+                getItem: key => storage.get(key) ?? null,
+                setItem: (key, value) => void storage.set(key, value),
+                removeItem: key => void storage.delete(key),
+            },
+            log,
+        );
+        expect(storage.get(LAST_RUN_LOG_KEY)!.length).toBeLessThanOrEqual(LAST_RUN_LOG_MAX_CHARS);
+        expect(log.truncated).toBe(true);
+        // Trimmed from the OLD end: the run's last line always survives.
+        expect(log.lines.at(-1)!.turn).toBe(LAST_RUN_LOG_LINES - 1);
+    });
+
+    it('copies the lines, so the live store array is never shared', () => {
+        const source = lines(2);
+        const log = captureLastRunLog(run, source);
+        expect(log.lines).toEqual(source);
+        expect(log.lines[0]).not.toBe(source[0]);
+    });
+
+    it('survives a reload as keys and params — nested translated params included', () => {
+        const nested: TurnMessage = {
+            key: 'dungeon.log.stat.rose',
+            params: { name: 'Bulbasaur', stat: { key: 'dungeon.log.stat.name.atk' } },
+            turn: 7,
+        };
+        service.recordLastRun(run, [nested]);
+        expect(localStorage.getItem(LAST_RUN_LOG_KEY)).toContain('dungeon.log.stat.name.atk');
+        const reloaded = reload();
+        expect(reloaded.lastRunLog()).toEqual({ ...run, lines: [nested], truncated: false });
+    });
+
+    it('holds ONE run: the next record overwrites the slot', () => {
+        service.recordLastRun(run, lines(3));
+        service.recordLastRun({ dungeonName: 'Mt. Steel', outcome: 'defeat', floor: 5 }, lines(1));
+        expect(service.lastRunLog()).toMatchObject({ dungeonName: 'Mt. Steel', outcome: 'defeat' });
+        expect(reload().lastRunLog()!.lines).toHaveLength(1);
+    });
+
+    it('is not cleared by starting or ending a run — only replaced', () => {
+        service.recordLastRun(run, lines(3));
+        service.startRun(getDungeonByIndex(1)!);
+        service.endRun();
+        expect(service.lastRunLog()!.lines).toHaveLength(3);
+    });
+
+    it('reads a damaged or foreign slot as no slot', () => {
+        const valid = JSON.parse(
+            JSON.stringify({ v: 1, ...run, lines: lines(1), truncated: false }),
+        ) as Record<string, unknown>;
+        const cases: unknown[] = [
+            '{not json',
+            { ...valid, v: 2 },
+            { ...valid, outcome: 'won' },
+            { ...valid, floor: -1 },
+            { ...valid, lines: [{ key: 7, turn: 1 }] },
+            { ...valid, lines: [{ key: 'k', turn: 1, params: { name: null } }] },
+            { ...valid, lines: lines(LAST_RUN_LOG_LINES + 1) },
+        ];
+        for (const stored of cases) {
+            localStorage.setItem(
+                LAST_RUN_LOG_KEY,
+                typeof stored === 'string' ? stored : JSON.stringify(stored),
+            );
+            expect(reload().lastRunLog()).toBeNull();
+        }
+        localStorage.setItem(LAST_RUN_LOG_KEY, JSON.stringify(valid));
+        expect(reload().lastRunLog()).not.toBeNull();
+    });
+
+    it('clears both the page and the device copy', () => {
+        service.recordLastRun(run, lines(1));
+        service.clearLastRunLog();
+        expect(service.lastRunLog()).toBeNull();
+        expect(localStorage.getItem(LAST_RUN_LOG_KEY)).toBeNull();
+        expect(reload().lastRunLog()).toBeNull();
     });
 });
