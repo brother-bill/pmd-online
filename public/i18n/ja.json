@@ -1377,7 +1377,7 @@
                 "give_hint": "バッグからえらぶ",
                 "take": "{{item}} をあずかる",
                 "take_hint": "バッグにもどす",
-                "take_refused": "くっついている。クリーンだまでしか はがせない",
+                "take_refused": "くっついている。キレイだまでしか はがせない",
                 "feed": "グミをあげる",
                 "feed_hint": "IQがあがる"
             },
@@ -2970,8 +2970,8 @@
             "sticky": {
                 "marker": "くっついた",
                 "blocked": "{{item}}がバッグにくっついている！ はがれない。",
-                "heldBlocked": "{{item}}が{{pokemon}}にくっついている！ はがれない。クリーンだまを さがそう。",
-                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ クリーンだまを さがしておいで。」"
+                "heldBlocked": "{{item}}が{{pokemon}}にくっついている！ はがれない。キレイだまを さがそう。",
+                "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ キレイだまを さがしておいで。」"
             },
             "target": {
                 "title": "{{item}}をだれに つかう？",
@@ -3085,6 +3085,12 @@
             },
             "monsterHouse": {
                 "banner": "モンスターハウスだ！"
+            },
+            "deliver": {
+                "title": "{{name}}が まっている",
+                "body": "{{name}}に たのまれた {{item}}が バッグに ある。わたす?",
+                "give": "{{item}}を わたす",
+                "keep": "いまは やめておく"
             }
         },
         "district": {
@@ -4450,8 +4456,13 @@
             "mission": {
                 "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
                 "rescue-away": "{{name}} was whisked to safety!",
-                "deliver-thanks": "{{name}}: \"Thanks, homie! Just what I needed!\"",
-                "deliver-ask": "{{name}}: \"Do you have my {{item}}? I'll wait right here.\"",
+                "deliver-thanks": "{{name}}「ありがとう! ちょうど ほしかったんだ!」",
+                "deliver-ask": "{{name}}「{{item}}を もってきてくれた? ここで まってるね」",
+                "deliver-ask-stored": "{{name}}「{{item}}? きみのは ガルーラの そうこに あるみたい。ダンジョンに もっていけるのは バッグの なかみだけ。バッグに ひきだして つぎに もってきてね。ここで まってるよ」",
+                "deliver-ask-stuck": "{{name}}「その{{item}}、バッグに くっついてるよ! キレイだまなら はがせるかも。ここで まってるね」",
+                "deliver-declined": "{{name}}「まだ だめ? いいよ。じゅんびが できたら いちど はなれて また きてね」",
+                "deliver-given": "{{name}}に {{item}}を わたした。",
+                "deliver-in-storage": "{{name}}は {{item}}を まっているが、きみの {{item}}は ガルーラの そうこに ある。ダンジョンに もっていけるのは バッグの なかみだけ — つぎの たんけんの まえに バッグに ひきだそう。",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",

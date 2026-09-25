@@ -1092,6 +1092,11 @@ export class BulletinBoardDialogComponent {
         return getDungeonById(id)?.displayName ?? id;
     }
 
+    /** The item's registry name — a notice that says "heal_seed" names nothing you own. */
+    private itemName(itemId?: string): string {
+        return (itemId && getItemDef(itemId)?.name) || itemId || '';
+    }
+
     protected missionTitle(mission: Mission): string {
         switch (mission.type) {
             case 'rescue':
@@ -1099,9 +1104,9 @@ export class BulletinBoardDialogComponent {
             case 'defeat-outlaw':
                 return `WANTED: ${mission.target}`;
             case 'find-item':
-                return `${mission.client}: "Find my ${mission.target}!"`;
+                return `${mission.client}: "Find my ${this.itemName(mission.target)}!"`;
             case 'deliver-item':
-                return `${mission.client}: "Deliver a ${mission.target}!"`;
+                return `${mission.client}: "Deliver a ${this.itemName(mission.target)}!"`;
             case 'escort':
                 return `${mission.client}: "Escort me, please!"`;
         }

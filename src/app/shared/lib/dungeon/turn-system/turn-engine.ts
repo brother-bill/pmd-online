@@ -119,6 +119,7 @@ import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { TileInteractionHandler } from './tile-interaction-handler';
+import type { DeliveryOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { ItemUseHandler } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
@@ -262,6 +263,14 @@ export class TurnEngine implements TurnEngineContext {
      * Unset = declined, same inert-extra-staircase fallback as above.
      */
     onSealedStairs?: () => Promise<boolean>;
+    /**
+     * The leader stepped up to a deliver client while carrying what they
+     * want (doc 05): resolve true to hand ONE over. Unlike the staircases,
+     * unset GIVES — this is a job the player accepted and walked to, and a
+     * harness that never wires the prompt must still be able to finish it
+     * (an inert client is the "no way to deliver" bug, 2026-09-24).
+     */
+    onDeliveryOffer?: (offer: DeliveryOffer) => Promise<boolean>;
     /**
      * The leader stepped up to a Secret Bazaar counter (doc 30 §1.3.2). The
      * scene opens the keeper's sheet and applies whatever was bought; the
@@ -980,6 +989,7 @@ export class TurnEngine implements TurnEngineContext {
                     playerAction.targetPosition,
                     this,
                 );
+                if (tileResult.delivery) await this.offerDelivery(tileResult.delivery);
 
                 if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                     await this.handleFullBag(
@@ -1901,6 +1911,7 @@ export class TurnEngine implements TurnEngineContext {
                         action.targetPosition,
                         this,
                     );
+                    if (tileResult.delivery) await this.offerDelivery(tileResult.delivery);
                     if (tileResult.type === 'full-bag' && tileResult.itemKey) {
                         await this.handleFullBag(
                             tileResult.itemKey,
@@ -4785,6 +4796,17 @@ export class TurnEngine implements TurnEngineContext {
                 EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
             }
         }
+    }
+
+    /**
+     * "Give <item> to <client>?" (doc 05 deliver jobs). The tile handler
+     * found the client and proved the item is loose in the bag; the answer
+     * and the one-copy spend are `resolveDelivery`'s, so the handler that
+     * owns the client's tile is the one that clears it.
+     */
+    private async offerDelivery(offer: DeliveryOffer): Promise<void> {
+        const give = this.onDeliveryOffer ? await this.onDeliveryOffer(offer) : true;
+        this.tileHandler.resolveDelivery(offer, give, this);
     }
 
     private async offerHiddenStairs(): Promise<boolean> {
