@@ -4,7 +4,7 @@ import { getDish, isCookedStep } from '../../config/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
 import { cellChebyshev, isChefFloor } from './kitchen-grid';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';
-import { chefCell, gridOf, initKitchen, isCooked, stepKitchen } from './kitchen-machine';
+import { chefCell, chefMoveSpeed, gridOf, initKitchen, isCooked, stepKitchen } from './kitchen-machine';
 import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
 import { cookTicks } from './kitchen-recipes';
 import type { CheckpointMeta, RestaurantCheckpoint } from './kitchen-run';
@@ -100,24 +100,15 @@ const COMMAND_TIMEOUT = 1200;
  */
 const LAGGED_COMMAND_TIMEOUT = 400;
 const U = BALANCE.restaurant.cellUnits;
-const STRAIGHT = BALANCE.restaurant.chefSpeedStraight;
-/**
- * Arrival tolerance around a cell centre, units — half a tick of travel, so
- * the window (2 × slack + 1) is wider than one step and a walker always lands
- * in it rather than stepping back and forth over it.
- */
-const CENTRE_SLACK = Math.floor(STRAIGHT / 2);
-/**
- * A lagged leg is a whole number of ticks, so it ends within half a tick's
- * travel of where it aimed: that is the arrival tolerance there (just over
- * `CENTRE_SLACK`, which a leg could miss by half a unit and walk back and
- * forth over forever).
- */
-const LEG_SLACK = CENTRE_SLACK + 1;
 /** A lagged press waits this long for its effect before it is pressed again (2 s: any sane round trip). */
 const ACK_TICKS = 40;
 /** A lagged walk never seen to land within this many ticks of its stop was lost on the wire. */
 const WALK_GIVE_UP = 40;
+
+/** The machine's current straight-line step, including run movement upgrades. */
+function straightSpeed(state: Pick<KitchenState, 'appliances'>): number {
+    return chefMoveSpeed(state.appliances, false);
+}
 
 export class KitchenBot {
     private readonly mem: ChefMemory[] = [];
@@ -359,11 +350,14 @@ export class KitchenBot {
      */
     private steer(s: KitchenState, grid: KitchenGrid, c: number, target: number): KitchenDir | null {
         const chef = s.chefs[c];
+        // Half a tick of travel: the window is wider than one step, so a
+        // walker lands in it instead of stepping back and forth over it.
+        const centreSlack = Math.floor(straightSpeed(s) / 2);
         const here = chefCell(grid, chef);
         const path = walkPath(grid, here, target);
         const cx = (here % grid.w) * U + U / 2;
         const cy = Math.floor(here / grid.w) * U + U / 2;
-        const centred = Math.abs(chef.x - cx) <= CENTRE_SLACK && Math.abs(chef.y - cy) <= CENTRE_SLACK;
+        const centred = Math.abs(chef.x - cx) <= centreSlack && Math.abs(chef.y - cy) <= centreSlack;
         if (path === null || path.length === 0) {
             if (centred || path === null) return null;
             return toward(chef.x, chef.y, cx, cy);
@@ -374,8 +368,8 @@ export class KitchenBot {
         const ny = Math.floor(next / grid.w) * U + U / 2;
         if (!centred) {
             const sameRow = Math.floor(next / grid.w) === Math.floor(here / grid.w);
-            if (sameRow && Math.abs(chef.y - cy) > CENTRE_SLACK) return toward(chef.x, chef.y, chef.x, cy);
-            if (!sameRow && Math.abs(chef.x - cx) > CENTRE_SLACK) return toward(chef.x, chef.y, cx, chef.y);
+            if (sameRow && Math.abs(chef.y - cy) > centreSlack) return toward(chef.x, chef.y, chef.x, cy);
+            if (!sameRow && Math.abs(chef.x - cx) > centreSlack) return toward(chef.x, chef.y, cx, chef.y);
         }
         return toward(chef.x, chef.y, nx, ny);
     }
@@ -415,6 +409,10 @@ export class KitchenBot {
     private startWalk(s: KitchenState, grid: KitchenGrid, c: number, target: number): KitchenIntent[] | null {
         const chef = s.chefs[c];
         const mem = this.memory(c);
+        const speed = straightSpeed(s);
+        // A whole-tick leg ends within half a step of its target. One extra
+        // unit covers an odd step split that the unlagged tolerance straddles.
+        const legSlack = Math.floor(speed / 2) + 1;
         if (chef.move !== 0) {
             // Still walking from before (a job given up mid-walk): stop first.
             mem.walk = { presses: [{ at: s.tick, d: 0 }], made: 0, go: null, seen: true, giveUpAt: s.tick + WALK_GIVE_UP };
@@ -430,11 +428,11 @@ export class KitchenBot {
         let y = chef.y;
         const run = (axis: 'x' | 'y', to: number) => {
             const from = axis === 'x' ? x : y;
-            if (Math.abs(to - from) <= LEG_SLACK) return;
-            const ticks = Math.max(1, Math.round(Math.abs(to - from) / STRAIGHT));
+            if (Math.abs(to - from) <= legSlack) return;
+            const ticks = Math.max(1, Math.round(Math.abs(to - from) / speed));
             const d: KitchenDir = axis === 'x' ? (to > from ? 3 : 7) : to > from ? 5 : 1;
             legs.push({ d, ticks });
-            const at = from + Math.sign(to - from) * ticks * STRAIGHT;
+            const at = from + Math.sign(to - from) * ticks * speed;
             if (axis === 'x') x = at;
             else y = at;
         };
