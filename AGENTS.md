@@ -1132,6 +1132,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Grid math: `shared/lib/dungeon/grid-util.ts` (direction tables,
   chebyshev/manhattan, deltaToDir). The pathfinder heuristic is octile —
   not chebyshev — leave it.
+- Phaser is a module, never a global: `import Phaser from 'phaser'` for any
+  runtime use (`Phaser.Math.Clamp`, `Phaser.Scenes.Events.*`), `import type`
+  when every use is a type. The global only exists because the v3 UMD build
+  sets it; Phaser 4's ESM build does not (doc 47, P4-0). `pmd/no-global-phaser`
+  (`eslint-rules/`) fails a bare value use, `window.Phaser` and
+  `vi.stubGlobal('Phaser', …)` — a spec's Phaser comes from
+  `phaserModuleMock()`, so add what a subject reads THERE.
 - RNG: `chance()/randInt()/pick()` in `shared/lib/dungeon/rng.ts`; each
   consumes exactly one seeded draw (determinism).
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts`.

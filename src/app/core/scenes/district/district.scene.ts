@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../services/input/input-device.service';

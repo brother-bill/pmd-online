@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import type { Scene } from 'phaser';
 import { inject } from '@angular/core';
 import { AssetService } from '../../core/services/asset.service';
