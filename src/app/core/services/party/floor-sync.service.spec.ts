@@ -1372,7 +1372,8 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_GONE);
 
         expect(session.sent.map(event => event.body.kind)).toEqual([
-            'peerLeftFloor', 'roundAdvanced',
+            // The normal hash heartbeat fires before the departure sweep.
+            'stateHash', 'peerLeftFloor', 'roundAdvanced',
         ]);
         expect(sync.round()).toBe(1);
         expect(sync.roundPeers().map(peer => peer.peerId)).not.toContain(VICTIM);
