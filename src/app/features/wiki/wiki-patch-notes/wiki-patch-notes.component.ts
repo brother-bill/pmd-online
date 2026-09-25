@@ -16,6 +16,7 @@ import { renderPatchNoteMarkdown } from './patch-note-markdown';
 interface RenderedNote {
     readonly note: PatchNote;
     readonly html: string;
+    readonly hasDetails: boolean;
 }
 
 /**
@@ -53,7 +54,11 @@ export class WikiPatchNotesComponent {
 
     protected readonly rendered = computed<readonly RenderedNote[]>(() => {
         const newTabLabel = this.t('story.wiki.patchNotes.opensInNewTab');
-        return this.notes().map(note => ({ note, html: this.renderBody(note.body, newTabLabel) }));
+        return this.notes().map(note => ({
+            note,
+            html: this.renderBody(note.body, newTabLabel),
+            hasDetails: note.body.trim().length > 0,
+        }));
     });
 
     constructor() {

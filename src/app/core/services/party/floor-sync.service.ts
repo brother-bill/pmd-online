@@ -11,6 +11,7 @@ import {
     floorStateHash,
     floorTrapLedger,
     trapReportWatermark,
+    stairsTransitionWatermark,
     initialFloorState,
     isAtStairs,
     isDowned,
@@ -18,8 +19,8 @@ import {
     isSparring,
     participantsFor,
     peersInDanger,
-    roundComplete,
     roundLaggards,
+    roundShouldAdvance,
     seedEnemies,
     startSparringMatch,
     stepSpendsAction,
@@ -377,6 +378,10 @@ export class FloorSyncService {
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
         this.state = snapshot;
+        this.stairsTransitionSeq = Math.max(
+            this.stairsTransitionSeq,
+            stairsTransitionWatermark(snapshot, this.session.selfId),
+        );
         this.pendingSpends = [];
         this.lastActions.clear();
         this.armRoundTimer();
@@ -426,7 +431,14 @@ export class FloorSyncService {
     /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
     private faintReport: { by?: string; sentAt: number } | null = null;
     /** Our stairs flag awaiting its ordered echo — see reassertStairsWait. */
-    private stairsReport: { waiting: boolean; sentAt: number } | null = null;
+    private stairsReport: {
+        waiting: boolean;
+        floor: number;
+        transitionId: number;
+        sentAt: number;
+    } | null = null;
+    /** Per-floor sender counter for ordered stairs on/off transitions. */
+    private stairsTransitionSeq = 0;
     /**
      * Our own trap reports, by `reportId`, awaiting the host's ordered
      * `trapResolved` (doc 30 §1.2, reliability per doc 39 §1.2's taxonomy).
@@ -897,6 +909,10 @@ export class FloorSyncService {
                 }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
+                this.stairsTransitionSeq = Math.max(
+                    this.stairsTransitionSeq,
+                    stairsTransitionWatermark(snapshot, this.session.selfId),
+                );
                 // The snapshot carries the item ledger, so this is both the
                 // late joiner's first sight of which items are already gone
                 // and the heal for a client whose `claimItem` was lost —
@@ -995,6 +1011,7 @@ export class FloorSyncService {
         this.onFloorTrapsSynced = undefined;
         this.faintReport = null;
         this.stairsReport = null;
+        this.stairsTransitionSeq = 0;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
@@ -1158,8 +1175,14 @@ export class FloorSyncService {
      */
     reportStairsWait(waiting: boolean): void {
         if (!this.state) return;
-        this.stairsReport = { waiting, sentAt: Date.now() };
-        this.submitIntent({ kind: 'stairsWait', waiting });
+        this.stairsTransitionSeq = Math.max(
+            this.stairsTransitionSeq,
+            stairsTransitionWatermark(this.state, this.session.selfId),
+        ) + 1;
+        const floor = this.state.floor;
+        const transitionId = this.stairsTransitionSeq;
+        this.stairsReport = { waiting, floor, transitionId, sentAt: Date.now() };
+        this.submitIntent({ kind: 'stairsWait', waiting, floor, transitionId });
     }
 
     /**
@@ -1175,14 +1198,22 @@ export class FloorSyncService {
     reassertStairsWait(): void {
         const report = this.stairsReport;
         if (!report || !this.state) return;
-        if (this.isAtStairsShared(this.session.selfId) === report.waiting) {
+        if (
+            stairsTransitionWatermark(this.state, this.session.selfId) >=
+            report.transitionId
+        ) {
             this.stairsReport = null;
             return;
         }
         const now = Date.now();
         if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
         report.sentAt = now;
-        this.submitIntent({ kind: 'stairsWait', waiting: report.waiting });
+        this.submitIntent({
+            kind: 'stairsWait',
+            waiting: report.waiting,
+            floor: report.floor,
+            transitionId: report.transitionId,
+        });
     }
 
     /** Give up the current game. Never refused. */
@@ -1860,7 +1891,11 @@ export class FloorSyncService {
         if (
             event.body.kind === 'peerAtStairs' &&
             event.body.peerId === this.session.selfId &&
-            this.stairsReport?.waiting === event.body.waiting
+            this.stairsReport?.waiting === event.body.waiting &&
+            (
+                event.body.transitionId === undefined ||
+                this.stairsReport.transitionId === event.body.transitionId
+            )
         ) {
             this.stairsReport = null;
         }
@@ -2136,7 +2171,7 @@ export class FloorSyncService {
         // Departures can complete the round for everyone who already acted
         let scratch = this.state;
         for (const event of events) scratch = applyEvent(scratch, event);
-        if (roundComplete(scratch)) {
+        if (roundShouldAdvance(this.state, scratch)) {
             // Sparring: the round's buffered peer hits resolve before it
             // turns over, exactly as they do on every other advance path
             for (const hit of this.host.flushPeerHits()) {

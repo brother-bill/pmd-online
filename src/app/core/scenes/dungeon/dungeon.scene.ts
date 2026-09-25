@@ -287,9 +287,6 @@ import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match
 import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 
-/** Wait-for-party window after stepping stairs in a party run (doc 10 §3). */
-const STAIRS_VOTE_MS = 30_000;
-
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
  * The default dark backdrop fades out+in on every batch swap, briefly
@@ -3086,7 +3083,7 @@ export class DungeonScene extends BaseScene {
                 );
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
-                    STAIRS_VOTE_MS,
+                    BALANCE.stairsVoteMs,
                 );
                 // A downed spectator can't walk to the stairs — count them
                 // ready at once so they never anchor the 30s wait
@@ -3363,7 +3360,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs');
         this.stairsVote.timer = setTimeout(
             () => void this.resolveStairsVote(),
-            STAIRS_VOTE_MS,
+            BALANCE.stairsVoteMs,
         );
         return true;
     }

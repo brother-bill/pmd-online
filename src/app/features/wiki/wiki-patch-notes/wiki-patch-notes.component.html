@@ -20,7 +20,11 @@
                         published(entry.note.publishedAt)
                     }}</time>
                 </p>
+                @if (entry.hasDetails) {
                 <div class="note-body" [innerHTML]="entry.html"></div>
+                } @else {
+                <p class="no-details">{{ t('story.wiki.patchNotes.noDetails') }}</p>
+                }
             </article>
         </li>
         }

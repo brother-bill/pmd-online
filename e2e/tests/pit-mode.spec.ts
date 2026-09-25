@@ -16,8 +16,9 @@ test.describe('the pit (endless mode)', () => {
         const { page } = game;
         await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
-        // …and Act 1's Team Alakazam beat already seen. `markCleared` above is
+        // Mark the beat seen BEFORE publishing the clear: the clear can
+        // start the cutscene between these two awaited persistence writes.
+        // Act 1's Team Alakazam beat must already be seen. `markCleared` is
         // exactly what fires it (`A1-3: after Tiny Woods falls`), and
         // `openDungeonSelect` refuses while `cutsceneActive` — so without this
         // the gate stays shut for the whole walk-and-talk, measured at 39s of
@@ -33,6 +34,7 @@ test.describe('the pit (endless mode)', () => {
         // staging — which is the honest place for it, and leaves the beat
         // first in the queue. Nothing about the pit was under test there.
         await page.evaluate(() => (window as any).__pmdTestApi.setStoryFlag('team-alakazam-intro'));
+        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
         const before = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             const leader = (await api.getRoster()).find(
