@@ -91,6 +91,7 @@ describe('dialog chrome budget', () => {
         return {
             frame,
             head: frame.querySelector<HTMLElement>('.frame-head')!,
+            shell: frame.querySelector<HTMLElement>('app-pmd-scroll-shell')!,
             body: frame.querySelector<HTMLElement>('.frame-body')!,
             foot: frame.querySelector<HTMLElement>('.frame-foot')!,
         };
@@ -103,8 +104,9 @@ describe('dialog chrome budget', () => {
     });
 
     it('projects chrome into frame-owned regions, head then body then foot', () => {
-        const { frame, head, body, foot } = render();
-        expect(Array.from(frame.children)).toEqual([head, body, foot]);
+        const { frame, head, shell, body, foot } = render();
+        expect(Array.from(frame.children)).toEqual([head, shell, foot]);
+        expect(shell.contains(body)).toBe(true);
         // The title the frame renders itself and the projected header share
         // one region…
         expect(head.querySelector('.frame-title')!.textContent).toContain('Kangaskhan');

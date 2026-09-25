@@ -35,16 +35,18 @@ export class PmdDialogFrameName {
 }
 
 /**
- * A dialog's scroll region is a focusable, labelled region while — and only
- * while — its content is taller than it is (WCAG 2.1.1).
+ * A dialog's scroll region carries a marker while — and only while — it owns
+ * vertical scrolling. Its sibling `PmdScrollShellComponent` makes the custom
+ * scrollbar the focusable, labelled control (WCAG 2.1.1); the content box
+ * keeps native scrolling without becoming a tab stop.
  *
  * The bug it closes (owner, 2026-09-23): the pond's Rods & Prizes tab with no
  * tickets holds nothing that takes focus — the rods are plain rows and every
  * prize button was `disabled` — so the d-pad and the arrow keys walked
  * between the tab strip and Leave and the list below the fold could not be
- * reached at all. A scroller that can take focus is the standard remedy, and
- * `DialogService` scrolls a focused one on Up/Down (a line) and
- * PageUp/PageDown or the triggers (a page).
+ * reached at all. The custom scrollbar is the focus stop; `DialogService`
+ * scrolls its associated region on Up/Down (a line), PageUp/PageDown or the
+ * triggers (a page), and Home/End jump to either end.
  *
  * `PmdDialogFrameComponent` binds it to `.frame-body` whenever the body owns
  * the scroll (`scroll="body"`), so every such dialog is covered with nothing
@@ -56,27 +58,21 @@ export class PmdDialogFrameName {
  *
  * ## Only while it overflows
  *
- * A tab stop on a region that does not scroll is a stop with nothing to do,
- * and it would land in EVERY dialog's walk: a confirm prompt would grow a
- * stop between its text and its buttons, and the story text box — whose pad
- * A activates its one control outright — would stop having one control. So
- * `tabindex`, `role` and the name come and go with the overflow, measured
- * the way `AutoScrollOverflowDirective` measures it (a resize OR a content
- * change can start or end it).
+ * A scrollbar on a region that does not overflow is a stop with nothing to
+ * do, and it would land in EVERY dialog's walk. The shell creates its control
+ * only when this directive measures overflow (a resize OR content change can
+ * start or end it).
  *
  * ## A region that already has a role keeps it
  *
  * The pond's scroller is its `role="tabpanel"`, named by its tab through
- * `aria-labelledby`. Overwriting that with `region` + the dialog title would
- * trade the better name for a worse one, so a host with its own static
- * `role` keeps its role and its name, and only gains the tab stop — which is
- * what the ARIA tabs pattern asks of a panel with no focusable content.
+ * `aria-labelledby`. This directive preserves that role and name; plain
+ * scroll hosts become labelled regions while they overflow, but never gain a
+ * tab stop. The separate scrollbar points back with `aria-controls`.
  *
- * The focus ring is the canonical one (`styles.scss`, inset gold, `:focus`),
- * and the one thing styles.scss does differently for a region is NOT give it
- * the ring-clearance padding every other `[tabindex]` gets: that padding
- * appearing the moment content overflows would shift the layout it was
- * measured against.
+ * The focus ring is the canonical one (`styles.scss`, inset gold, `:focus`)
+ * and stays on the narrow scrollbar control instead of outlining the text
+ * container.
  */
 @Directive({
     selector: '[appPmdDialogScroll]',
@@ -86,38 +82,93 @@ export class PmdDialogFrameName {
         // Literal, not built from PMD_SCROLL_REGION_ATTR: host metadata has
         // to be statically analysable. The two are pinned equal by the spec.
         '[attr.data-pmd-scroll-region]': "enabled() ? '' : null",
-        '[attr.tabindex]': 'focusable() ? 0 : null',
-        '[attr.role]': "ownRole ?? (focusable() ? 'region' : null)",
-        '[attr.aria-label]': 'ownRole ? ownLabel : focusable() ? name() || null : null',
+        '[attr.role]': "ownRole ?? (accessibleRegion() ? 'region' : null)",
+        '[attr.aria-label]': "ownRole ? ownLabel : accessibleRegion() ? accessibleName() : null",
     },
 })
 export class PmdDialogScrollDirective {
     /** Off makes the host a plain element again (the frame's non-body modes). */
     readonly enabled = input(true, { alias: 'appPmdDialogScroll', transform: booleanAttribute });
 
-    private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly frameName = inject(PmdDialogFrameName, { optional: true });
 
-    /** Static attributes, read before any binding runs — see the class doc. */
-    protected readonly ownRole = this.el.getAttribute('role');
-    protected readonly ownLabel = this.el.getAttribute('aria-label');
+    /** Preserve a consumer's static role and name (the pond tabpanel). */
+    protected readonly ownRole = this.element.getAttribute('role');
+    protected readonly ownLabel = this.element.getAttribute('aria-label');
 
-    /** True while the content is genuinely taller than the box. */
+    /** True while the content is taller than the viewport. */
     readonly overflowing = signal(false);
+    protected readonly accessibleRegion = computed(() => this.enabled() && this.overflowing());
 
-    protected readonly focusable = computed(() => this.enabled() && this.overflowing());
-    protected readonly name = computed(() => this.frameName?.value() ?? '');
+    readonly scrollTop = signal(0);
+    readonly maxScrollTop = signal(0);
+    private readonly nameRevision = signal(0);
+
+    /** The ID used by the ARIA scrollbar control's required aria-controls. */
+    readonly targetId = signal('');
+
+    readonly valueNow = computed(() => {
+        const max = this.maxScrollTop();
+        return max > 0 ? Math.round((this.scrollTop() / max) * 100) : 0;
+    });
+    readonly valueText = computed(() => `${this.valueNow()}%`);
+    readonly accessibleName = computed(() => {
+        this.nameRevision();
+        const labelledBy = this.element
+            .getAttribute('aria-labelledby')
+            ?.split(/\s+/)
+            .map(id => this.element.ownerDocument.getElementById(id)?.textContent?.trim() ?? '')
+            .filter(Boolean)
+            .join(' ');
+        return (
+            this.element.getAttribute('aria-label')?.trim() ||
+            labelledBy ||
+            this.frameName?.value().trim() ||
+            'Dialog content'
+        );
+    });
+
+    thumbHeightPx = computed(() => {
+        const viewport = this.element.clientHeight;
+        if (viewport <= 0) return 0;
+        return Math.min(viewport, Math.max(18, (viewport * viewport) / Math.max(viewport, this.element.scrollHeight)));
+    });
+
+    thumbTopPx = computed(() => {
+        const travel = Math.max(0, this.element.clientHeight - this.thumbHeightPx());
+        const max = this.maxScrollTop();
+        return max > 0 ? (this.scrollTop() / max) * travel : 0;
+    });
 
     constructor() {
+        if (!this.element.id) this.element.id = `pmd-scroll-region-${++scrollRegionId}`;
+        this.targetId.set(this.element.id);
+
         const resize =
             typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.remeasure());
         const mutate =
             typeof MutationObserver === 'undefined'
                 ? null
-                : new MutationObserver(() => this.remeasure());
+                : new MutationObserver(records => {
+                      if (records.some(record => record.type === 'attributes')) {
+                          this.nameRevision.update(value => value + 1);
+                          this.targetId.set(this.element.id);
+                      }
+                      this.remeasure();
+                  });
+        const onScroll = () => this.remeasure();
         afterNextRender(() => {
-            resize?.observe(this.el);
-            mutate?.observe(this.el, { characterData: true, childList: true, subtree: true });
+            this.targetId.set(this.element.id);
+            resize?.observe(this.element);
+            mutate?.observe(this.element, {
+                attributes: true,
+                attributeFilter: ['aria-label', 'aria-labelledby', 'id'],
+                characterData: true,
+                childList: true,
+                subtree: true,
+            });
+            this.element.addEventListener('scroll', onScroll, { passive: true });
             this.remeasure();
         });
         effect(() => {
@@ -127,6 +178,7 @@ export class PmdDialogScrollDirective {
         inject(DestroyRef).onDestroy(() => {
             resize?.disconnect();
             mutate?.disconnect();
+            this.element.removeEventListener('scroll', onScroll);
         });
     }
 
@@ -135,7 +187,18 @@ export class PmdDialogScrollDirective {
      * layout engine, so a spec stubs the geometry and rings this itself.
      */
     remeasure(): void {
-        const overflow = this.el.scrollHeight - this.el.clientHeight;
-        this.overflowing.set(this.enabled() && overflow > AUTO_SCROLL.overflowEpsilonPx);
+        const max = Math.max(0, this.element.scrollHeight - this.element.clientHeight);
+        this.maxScrollTop.set(max);
+        this.scrollTop.set(Math.max(0, Math.min(max, this.element.scrollTop)));
+        this.overflowing.set(this.enabled() && max > AUTO_SCROLL.overflowEpsilonPx);
+    }
+
+    setScrollTop(value: number): void {
+        const max = Math.max(0, this.element.scrollHeight - this.element.clientHeight);
+        this.element.scrollTop = Math.max(0, Math.min(max, value));
+        this.remeasure();
     }
 }
+
+/** IDs only; not gameplay state. The browser requires a unique aria-controls target. */
+let scrollRegionId = 0;

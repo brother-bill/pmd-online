@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import type { LevelSyncRow } from '../../../lib/dungeon/dojo/level-sync';
 
 /** One party member, plus the display name the caller resolved for it. */
@@ -48,7 +49,7 @@ export interface LevelSyncData {
     selector: 'app-level-sync-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective],
+    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -56,6 +57,7 @@ export interface LevelSyncData {
                 {{ t('story.dojo.sync.bout', { name: data.boutName }) }}
             </p>
 
+            <app-pmd-scroll-shell>
             <div class="brief" appPmdDialogScroll>
                 @if (cap(); as levelCap) {
                 <p class="lede">{{ t('story.dojo.sync.lede', { cap: levelCap }) }}</p>
@@ -95,6 +97,7 @@ export interface LevelSyncData {
                 }
                 <p class="lede">{{ t('story.dojo.sync.no-writes') }}</p>
             </div>
+            </app-pmd-scroll-shell>
 
             <div class="actions" pmdDialogFooter>
                 <button type="button" class="pmd-button" (click)="dialogRef.close(true)">

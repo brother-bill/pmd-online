@@ -4,11 +4,12 @@ import { By } from '@angular/platform-browser';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
 /**
- * The dialog's scroll region is a keyboard stop while it overflows (WCAG
- * 2.1.1) — owner, 2026-09-23: the pond's Rods & Prizes with no tickets could
- * not be scrolled by keyboard or pad, because nothing in it took focus.
+ * The custom scrollbar is the keyboard stop while its region overflows
+ * (WCAG 2.1.1) — owner, 2026-09-23: the pond's Rods & Prizes with no tickets
+ * could not be scrolled by keyboard or pad, because nothing in it took focus.
  *
  * jsdom has no layout, so each test states the geometry it means (the
  * region's scrollHeight/clientHeight) and asks the directive to re-read it,
@@ -30,11 +31,16 @@ class BodyHostComponent {
 
 @Component({
     standalone: true,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective],
+    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame label="Whiscash Pond" scroll="child">
-            <div class="plain" appPmdDialogScroll>rows</div>
-            <div class="panel" appPmdDialogScroll role="tabpanel" aria-labelledby="tab-rods">rows</div>
+            <app-pmd-scroll-shell>
+                <div class="plain" appPmdDialogScroll>rows</div>
+            </app-pmd-scroll-shell>
+            <button type="button" id="tab-rods">Rods &amp; Prizes</button>
+            <app-pmd-scroll-shell>
+                <div class="panel" appPmdDialogScroll role="tabpanel" aria-labelledby="tab-rods">rows</div>
+            </app-pmd-scroll-shell>
         </app-pmd-dialog-frame>
     `,
 })
@@ -46,6 +52,17 @@ function setGeometry(el: HTMLElement, scrollHeight: number, clientHeight: number
     Object.defineProperty(el, 'clientHeight', { configurable: true, value: clientHeight });
 }
 
+function pointerEvent(type: string, clientY: number, pointerId = 1): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(event, {
+        button: { value: 0 },
+        clientY: { value: clientY },
+        isPrimary: { value: true },
+        pointerId: { value: pointerId },
+    });
+    return event;
+}
+
 function regionOf(fixture: ComponentFixture<unknown>, css: string) {
     const debug = fixture.debugElement.query(By.css(css));
     return {
@@ -54,7 +71,7 @@ function regionOf(fixture: ComponentFixture<unknown>, css: string) {
     };
 }
 
-describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
+describe('appPmdDialogScroll — the scrollbar is the keyboard stop', () => {
     it('pins the attribute literal to the exported name DialogService reads', () => {
         expect(PMD_SCROLL_REGION_ATTR).toBe('data-pmd-scroll-region');
     });
@@ -67,16 +84,38 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             return { fixture, ...regionOf(fixture, '.frame-body') };
         }
 
-        it('is a focusable region named for the dialog while it overflows', async () => {
+        it('keeps focus on the custom scrollbar while the content overflows', async () => {
             const { fixture, el, directive } = await render();
             setGeometry(el, 900, 300);
             directive.remeasure();
             fixture.detectChanges();
 
-            expect(el.getAttribute('tabindex')).toBe('0');
+            const bar = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+                '.pmd-scrollbar',
+            )!;
+            expect(el.hasAttribute('tabindex')).toBe(false);
             expect(el.getAttribute('role')).toBe('region');
             expect(el.getAttribute('aria-label')).toBe('Kangaskhan Storage');
             expect(el.hasAttribute(PMD_SCROLL_REGION_ATTR)).toBe(true);
+            expect(bar.getAttribute('role')).toBe('scrollbar');
+            expect(bar.getAttribute('tabindex')).toBe('0');
+            expect(bar.getAttribute('aria-orientation')).toBe('vertical');
+            expect(bar.getAttribute('aria-label')).toBe('Kangaskhan Storage');
+            expect(bar.getAttribute('aria-controls')).toBe(el.id);
+            expect(bar.getAttribute('aria-valuemin')).toBe('0');
+            expect(bar.getAttribute('aria-valuemax')).toBe('100');
+            expect(bar.getAttribute('aria-valuenow')).toBe('0');
+
+            el.scrollTop = 300;
+            directive.remeasure();
+            fixture.detectChanges();
+            expect(bar.getAttribute('aria-valuenow')).toBe('50');
+            expect(bar.getAttribute('aria-valuetext')).toBe('50%');
+
+            el.id = 'updated-scroll-region';
+            await Promise.resolve();
+            fixture.detectChanges();
+            expect(bar.getAttribute('aria-controls')).toBe('updated-scroll-region');
         });
 
         it('is NOT a stop when everything fits — no empty stop in every dialog', async () => {
@@ -88,6 +127,7 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             expect(el.hasAttribute('tabindex')).toBe(false);
             expect(el.hasAttribute('role')).toBe(false);
             expect(el.hasAttribute('aria-label')).toBe(false);
+            expect(fixture.nativeElement.querySelector('.pmd-scrollbar')).toBeNull();
             // …but it is still the region DialogService falls back to.
             expect(el.hasAttribute(PMD_SCROLL_REGION_ATTR)).toBe(true);
         });
@@ -97,12 +137,34 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             setGeometry(el, 900, 300);
             directive.remeasure();
             fixture.detectChanges();
-            expect(el.getAttribute('tabindex')).toBe('0');
+            expect(fixture.nativeElement.querySelector('.pmd-scrollbar')).not.toBeNull();
 
             setGeometry(el, 300, 300);
             directive.remeasure();
             fixture.detectChanges();
-            expect(el.hasAttribute('tabindex')).toBe(false);
+            expect(fixture.nativeElement.querySelector('.pmd-scrollbar')).toBeNull();
+        });
+
+        it('tracks the native scroll position when the player drags the custom thumb', async () => {
+            const { fixture, el, directive } = await render();
+            setGeometry(el, 900, 300);
+            directive.remeasure();
+            fixture.detectChanges();
+
+            const bar = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+                '.pmd-scrollbar',
+            )!;
+            const track = bar.querySelector<HTMLElement>('.pmd-scrollbar-track')!;
+            const thumb = bar.querySelector<HTMLElement>('.pmd-scrollbar-thumb')!;
+            track.getBoundingClientRect = () => new DOMRect(0, 0, 18, 300);
+            thumb.getBoundingClientRect = () => new DOMRect(4, 0, 10, 100);
+
+            track.dispatchEvent(pointerEvent('pointerdown', 250));
+            expect(el.scrollTop).toBe(600);
+            bar.dispatchEvent(pointerEvent('pointermove', 150));
+            expect(el.scrollTop).toBeCloseTo(300);
+            bar.dispatchEvent(pointerEvent('pointerup', 150));
+            expect(document.activeElement).toBe(bar);
         });
 
         it('is nothing at all in the modes where the body does not scroll', async () => {
@@ -113,8 +175,8 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             directive.remeasure();
             fixture.detectChanges();
 
-            expect(el.hasAttribute('tabindex')).toBe(false);
             expect(el.hasAttribute(PMD_SCROLL_REGION_ATTR)).toBe(false);
+            expect(fixture.nativeElement.querySelector('.pmd-scrollbar')).toBeNull();
         });
     });
 
@@ -133,9 +195,14 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             directive.remeasure();
             fixture.detectChanges();
 
-            expect(el.getAttribute('tabindex')).toBe('0');
+            const bar = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+                'app-pmd-scroll-shell .pmd-scrollbar',
+            )!;
+            expect(el.hasAttribute('tabindex')).toBe(false);
             expect(el.getAttribute('role')).toBe('region');
             expect(el.getAttribute('aria-label')).toBe('Whiscash Pond');
+            expect(bar.getAttribute('aria-label')).toBe('Whiscash Pond');
+            expect(bar.getAttribute('aria-controls')).toBe(el.id);
         });
 
         it('keeps a tabpanel a tabpanel, named by its tab — it only gains the stop', async () => {
@@ -145,10 +212,15 @@ describe('appPmdDialogScroll — the scroll region is a keyboard stop', () => {
             directive.remeasure();
             fixture.detectChanges();
 
-            expect(el.getAttribute('tabindex')).toBe('0');
+            const bar = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+                'app-pmd-scroll-shell:nth-of-type(2) .pmd-scrollbar',
+            )!;
+            expect(el.hasAttribute('tabindex')).toBe(false);
             expect(el.getAttribute('role')).toBe('tabpanel');
             expect(el.getAttribute('aria-labelledby')).toBe('tab-rods');
             expect(el.hasAttribute('aria-label')).toBe(false);
+            expect(bar.getAttribute('aria-controls')).toBe(el.id);
+            expect(bar.getAttribute('aria-label')).toBe('Rods & Prizes');
         });
     });
 });

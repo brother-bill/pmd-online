@@ -1570,10 +1570,11 @@ export const BALANCE = {
      */
     confirmGraceMs: 250,
     /**
-     * How far one d-pad/arrow press scrolls a dialog's scroll region
-     * (`appPmdDialogScroll`, `DialogService`), and how far one PageUp/PageDown
-     * or trigger press does — both as a FRACTION of the region's visible
-     * height, not in px. A dialog pane is zoomed (`--ui-magnification`), so
+     * How far one d-pad/arrow press scrolls the region controlled by a
+     * dialog's custom scrollbar (`appPmdDialogScroll`, `DialogService`), and
+     * how far one PageUp/PageDown or trigger press does — both as a FRACTION
+     * of the region's visible height, not in px. A dialog pane is zoomed
+     * (`--ui-magnification`), so
      * a px step would scroll a different share of the text at every
      * viewport; a fraction is the same reading distance everywhere.
      *

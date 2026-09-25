@@ -208,6 +208,19 @@
 // Excluded: `cdk-dialog-container` (CDK parks focus on the pane itself
 // before autofocus lands — ringing the whole dialog is not a cursor) and
 // the focus-trap anchors, which are 1px and off-screen by design.
+app-pmd-scroll-shell > [data-pmd-scroll-region] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    scrollbar-width: none;
+}
+
+app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
 .pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden),
 app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
 .pmd-button:focus {
@@ -247,13 +260,10 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
     --pmd-ring-clearance: 6px;
 }
 
-// A dialog SCROLL REGION (`appPmdDialogScroll`) is the one `[tabindex]` left
-// out: it gains its tab stop only while it overflows, so clearance padding
-// here would appear the moment the content outgrew the box and shift the
-// very layout that was measured. It is a box, not a control — the inset ring
-// paints over its own edge, never through a label.
+// The scroll region stays content, never a tab stop. Its separate retro
+// scrollbar is the control and gets the standard focus ring and clearance.
 :where(.pmd-dialog-pane, app-pmd-dialog-frame)
-    :where(button, input, select, textarea, [tabindex]:not([data-pmd-scroll-region])),
+    :where(button, input, select, textarea, [tabindex]),
 :where(.pmd-button) {
     padding: var(--pmd-ring-clearance);
 }

@@ -14,6 +14,7 @@ import {
 } from '../../../../core/services/grant/grant-space';
 import { describeItem, getItemDef } from '../../../config/item-registry';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
 /** One item waiting to be taken. `key` is how the caller identifies it back. */
 export interface MakeRoomIncoming {
@@ -113,6 +114,7 @@ const SOURCE_KEYS: Record<string, string> = {
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
+        PmdScrollShellComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t('story.grant.title')" scroll="child">
@@ -121,6 +123,7 @@ const SOURCE_KEYS: Record<string, string> = {
             <p class="body">{{ headline() }}</p>
             <p class="state" role="status">{{ stateLine() }}</p>
 
+            <app-pmd-scroll-shell fill>
             <div class="lists" appPmdDialogScroll>
                 <h3 class="section">{{ t('story.grant.incomingSection') }}</h3>
                 <ul class="rows">
@@ -227,6 +230,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     }
                 </ul>
             </div>
+            </app-pmd-scroll-shell>
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
