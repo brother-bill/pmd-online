@@ -191,6 +191,47 @@ orbs matter in MP).
   nightmare; revisit later).
 - Presence: name, rank badge (doc 04), species, floor, HP shown in a party
   sidebar; simple canned emotes + the message log as chat surface.
+- The party room is owned by the root-scoped `PartySessionService`, not by a
+  hub scene. A hub→district→hub transition changes presence only. The last
+  guest leaving removes that peer from the host's maps but does not call
+  `room.leave()`, so the host retains the code and Trystero keeps announcing
+  it until explicit Leave, replacement by another party, or page unload.
+
+#### Signaling, ICE and region latency (measured proposal, 2026-09-25)
+
+The shipped import is the bare `trystero` entry point at 0.25.2. That entry
+point exports Trystero's Nostr strategy, which deterministically selects five
+public Nostr relays from its built-in list for `appId: 'pmd-online'`. Those
+WebSockets carry discovery and encrypted SDP/ICE signaling. Once
+`onPeerJoin` fires, party actions use the browser's `RTCDataChannel` on the
+selected ICE candidate pair; they do **not** travel through a Nostr relay.
+The installed Trystero source is the evidence: `nostr/dist/index.mjs` sets
+`defaultRedundancy = 5`, core's `utils.mjs#getRelays` derives the selection
+from the app id, and `peer.mjs` constructs the `RTCPeerConnection` with three
+Google STUN endpoints plus Cloudflare STUN. This app supplies neither
+`relayConfig` nor `turnConfig`.
+
+Therefore an owned EU/NA **signaling** service can reduce discovery variance
+and reconnect failures, but cannot improve steady-state NA gameplay latency:
+after ICE, a direct NA↔NA connection remains direct regardless of where its
+offer was exchanged. An owned **TURN** service is different: it relays the
+data path only for pairs that cannot connect directly. It can turn a failure
+into a working party, and a nearby NA TURN can beat a distant TURN for those
+relayed pairs, but it adds a hop and should not be forced for peers that ICE
+can connect directly.
+
+No region or infrastructure change is justified without a baseline. The
+concrete trial is 50 cold joins for each of NA↔NA, EU↔EU and NA↔EU, split over
+at least two time windows, recording (a) click-to-`onPeerJoin` and attempt
+number, (b) failures after the bounded reconnect window, (c) the selected
+candidate pair/type from `RTCPeerConnection.getStats()`, and (d) 20
+post-connect `room.ping()` samples. Report p50/p95 setup time, failure rate
+and p50/p95 direct/relayed RTT. Repeat the same matrix against one owned NA
+and one owned EU WebSocket signaling endpoint; only add TURN as a second arm
+for pairings whose baseline has no viable direct pair. A signaling cutover
+earns its keep on setup p95/failure rate, not gameplay RTT. TURN earns its
+keep on recovered pairings, with RTT reported separately by relay region.
+This ticket provisions neither.
 
 ### Where RxDB fits
 - RxDB remains **local persistence** (each player's own roster/bag/progress —
@@ -274,10 +315,11 @@ orbs matter in MP).
   - **Rejoin is a room rejoin, not an entity rejoin** (#224,
     `party-rejoin.service.ts`): `selfId` is regenerated per page load, so a
     returning client is a NEW peer id. It re-joins the remembered share
-    code, proves the room is alive (a peer must speak within
-    `BALANCE.partyRejoinPeerWaitMs` = 12s, or the code is cleared and the
-    banner says so), then asks the party where they are and follows them
-    into the run. Their own local save still has runState for a solo resume.
+    code and proves the room is alive from an activated peer connection. A
+    missed 12s discovery/ICE window gets two fresh attempts after bounded
+    backoff; only three empty attempts clear the code and say nobody was reached.
+    It then asks the party where they are and follows them into the run. Their
+    own local save still has runState for a solo resume.
 - Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
   in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
   floor resets to last snapshot — acceptable at launch, note in UI" — **no
@@ -289,22 +331,21 @@ orbs matter in MP).
   sim tests). **Shipped** (verified 2026-09-21): the 5s `stateHash` event,
   a snapshot request on mismatch, and a history page on a seq gap
   (`floor-sync.service.ts`). This is the DOWNSTREAM half and it is real.
-- **Lost intent** (doc 39 — **design, not built**): peer→host is the one
-  unreliable hop, so every
+- **Lost intent** (doc 39 — **floor delivery shipped 2026-09-25**):
+  peer→host is the one unreliable hop, so every
   intent carries a per-sender seq and is resent every 2s until the host's
   ordered watermark acknowledges it, with a bounded give-up (10 tries)
-  that requests a snapshot, tells the player, and refunds any consumable
-  whose effect never landed. Note *why* this needs its own bullet: the
+  that requests a snapshot. The player-facing banner/refund policy remains
+  follow-up scope. Note *why* this needs its own bullet: the
   state hash is a **downstream** detector and structurally cannot see an
   upstream loss — a lost intent is an event that was never issued, so
   every client agrees on the hash while only the sender's local engine
   disagrees. The host also acknowledges intents it REFUSES, so a refusal
   stops being indistinguishable from a dropped packet.
-  What exists TODAY instead is five narrow hand-rolled back-stops covering
-  five intent kinds (`DEFEAT_REASSERT_INTERVAL_MS`,
-  `CLAIM_REASSERT_INTERVAL_MS`, `reassertSelfFaint`,
-  `reassertStairsWait`, the drift reconciler);
-  every other intent is still fire-and-forget. Audit F6 is the finding.
+  The floor now has one outbox and one watermark; the former per-kind
+  claim/defeat/faint/stairs/trap retry loops are gone. Table and dojo-lobby
+  delivery remain outside this floor implementation. Measurements are in
+  `docs/audit/2026-09-25-coop-intent-delivery.md`.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 

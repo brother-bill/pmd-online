@@ -15,6 +15,8 @@ import {
     peerAt,
     roundLaggards,
     roundShouldAdvance,
+    shopDebtFor,
+    shopTransactionWatermark,
     stairsTransitionWatermark,
     trapReportWatermark,
 } from './floor-state';
@@ -83,6 +85,11 @@ export class FloorHost {
 
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
+    }
+
+    /** Publish peer-to-host delivery watermarks on the ordered event stream. */
+    intentsSeen(through: Record<string, number>): FloorEvent {
+        return this.emit({ kind: 'intentsSeen', through });
     }
 
     /**
@@ -331,8 +338,8 @@ export class FloorHost {
                     // Settled already — and WHO is asking decides the answer.
                     if (existing.by === from) {
                         // The winner replaying a claim it never saw confirmed.
-                        // There is no ack channel, so an unanswered claim is
-                        // re-sent (`CLAIM_REASSERT_INTERVAL_MS`); answering
+                        // A sender that missed the ordered watermark retries
+                        // through the generic intent outbox; answering
                         // that repeat with a REJECTION would roll back an item
                         // this peer rightfully won and has already banked.
                         // Re-assert the standing verdict instead: the reducer
@@ -345,6 +352,8 @@ export class FloorHost {
                                 at: intent.at,
                                 itemKey: existing.itemKey,
                                 instanceId: existing.id,
+                                count: existing.count,
+                                shopPrice: existing.shopPrice,
                             }),
                         ];
                     }
@@ -389,6 +398,8 @@ export class FloorHost {
                         // needs none until the floor has to agree about it).
                         // Mint its instance here, from the ordered seq.
                         instanceId: existing?.id ?? this.mintInstanceId(),
+                        count: existing?.count,
+                        shopPrice: existing?.shopPrice,
                     }),
                 ];
             }
@@ -437,6 +448,21 @@ export class FloorHost {
                                 : defeatRoster(state, intent.enemyId, from),
                     }),
                 ]);
+
+            case 'completeMission':
+                // Only objectives in the starter-negotiated plan may enter
+                // shared state. Repeats are acknowledgements by silence: the
+                // completion is already in snapshots/history and save writes
+                // are owner-idempotent.
+                if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
+                if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
+                return [
+                    this.emit({
+                        kind: 'missionCompleted',
+                        missionId: intent.missionId,
+                        byPeerId: from,
+                    }),
+                ];
 
             case 'dropItem': {
                 // The dropper already put it on their own floor, so this is
@@ -532,15 +558,48 @@ export class FloorHost {
                 return events;
             }
 
-            case 'kecleonTheft':
-                // Theft (doc 30 §1.3): what was stolen is the thief's own
-                // bag, which is client-authoritative like every other bag —
-                // so there is nothing here to validate except that the
-                // sender is in this floor's roster. Costs no action (the
-                // step that carried them out already spent one), and the
-                // ordered event is what makes the hostility unanimous.
-                if (!state.peers[from]) return [];
-                return [this.emit({ kind: 'shopTurnedHostile', byPeerId: from })];
+            case 'kecleonCheckout': {
+                if (!state.peers[from] || state.shopHostile) return [];
+                const seen = shopTransactionWatermark(state, from);
+                if (
+                    (intent.transactionId !== undefined && intent.transactionId <= seen) ||
+                    (intent.transactionId === undefined && seen > 0)
+                ) {
+                    return [];
+                }
+                const debt = shopDebtFor(state, from);
+                if (debt.length === 0) return [];
+                const settled = intent.action === 'paid'
+                    ? debt
+                    : debt.filter(entry =>
+                        (intent.items ?? []).some(at =>
+                            at.x === entry.at.x && at.y === entry.at.y,
+                        ),
+                    );
+                if (settled.length === 0) return [];
+                return [this.emit({
+                    kind: 'shopDebtSettled',
+                    peerId: from,
+                    action: intent.action,
+                    transactionId: intent.transactionId,
+                    items: settled,
+                })];
+            }
+
+            case 'kecleonTheft': {
+                // An unpaid exit is host-validated against the shared claim
+                // ledger. Assault is the one debt-free cause: damage to the
+                // passive shopkeeper has already gone through enemy damage
+                // authority and still turns the whole floor hostile.
+                if (!state.peers[from] || state.shopHostile) return [];
+                const debt = shopDebtFor(state, from);
+                if ((intent.cause ?? 'unpaid') !== 'assault' && debt.length === 0) return [];
+                return [this.emit({
+                    kind: 'shopTurnedHostile',
+                    byPeerId: from,
+                    value: debt.reduce((sum, entry) => sum + entry.price, 0),
+                })];
+            }
 
             case 'trapSprung': {
                 // A trap report is a REPORT, like `defeatEnemy`: the sender
@@ -868,6 +927,21 @@ export class FloorHost {
 
     peerLeft(peerId: string): FloorEvent {
         return this.emit({ kind: 'peerLeftFloor', peerId });
+    }
+
+    /** A peer cannot erase unpaid wares by disconnecting from the floor. */
+    peerDeparture(state: FloorSimState, peerId: string): FloorEvent[] {
+        const events: FloorEvent[] = [];
+        const debt = shopDebtFor(state, peerId);
+        if (!state.shopHostile && debt.length > 0) {
+            events.push(this.emit({
+                kind: 'shopTurnedHostile',
+                byPeerId: peerId,
+                value: debt.reduce((sum, entry) => sum + entry.price, 0),
+            }));
+        }
+        events.push(this.peerLeft(peerId));
+        return events;
     }
 
     /** A departure completed the round for everyone who already acted. */

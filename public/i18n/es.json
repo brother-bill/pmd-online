@@ -1,4 +1,10 @@
 {
+    "service_availability": {
+        "offline_title": "No tienes conexión",
+        "offline_description": "Puedes seguir jugando tu aventura local. Las funciones en línea volverán cuando te conectes de nuevo.",
+        "outage_title": "Servicio en línea en mantenimiento",
+        "outage_description": "Puedes seguir jugando tu aventura local. Las funciones en línea se recuperarán automáticamente cuando vuelva el servicio."
+    },
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",
@@ -376,6 +382,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "Tu grupo lleva distintas misiones de historia aquí. ¿Qué historia debe avanzar esta expedición?"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

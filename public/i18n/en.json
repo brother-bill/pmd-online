@@ -1,4 +1,10 @@
 {
+    "service_availability": {
+        "offline_title": "You are offline",
+        "offline_description": "Your local adventure remains playable. Online features will return when you reconnect.",
+        "outage_title": "Online service under maintenance",
+        "outage_description": "Your local adventure remains playable. Online features will recover automatically when service returns."
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {
@@ -1261,6 +1267,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "Your party carries different story quests here. Whose story should this expedition advance?"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

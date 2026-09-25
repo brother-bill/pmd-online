@@ -16,7 +16,7 @@ function deferred<T>() {
 }
 
 /** Real run loop + real world upkeep; only input/animation and rendering are fake. */
-function fixture(rounds: number) {
+function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
     const animation = deferred<void>();
     const busy = deferred<void>();
     let prompt: ReturnType<typeof deferred<EntityAction>> | undefined;
@@ -48,7 +48,7 @@ function fixture(rounds: number) {
         waitForAction: () => {
             if (firstAction) {
                 firstAction = false;
-                return Promise.resolve<EntityAction>({ type: 'wait' });
+                return Promise.resolve<EntityAction>(first);
             }
             prompt = deferred<EntityAction>();
             return prompt.promise;
@@ -89,6 +89,30 @@ function fixture(rounds: number) {
 }
 
 describe('completed multiplayer rounds', () => {
+    it('keeps replaying party rounds after stepping onto stairs instead of halting the engine', async () => {
+        const { engine, store } = fixture(2, {
+            type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 },
+        });
+        const reached = deferred<void>();
+        let waiting = false;
+        engine.mpFloorDone = () => waiting;
+        const internals = engine as unknown as {
+            tileHandler: { checkTile(): { type: string; haltTurnLoop: boolean } };
+        };
+        vi.spyOn(internals.tileHandler, 'checkTile').mockImplementation(() => {
+            waiting = true; // the synchronous FLOOR_ADVANCED listener parks us
+            reached.resolve();
+            return { type: 'stairs', haltTurnLoop: true };
+        });
+        const run = engine.run();
+        await reached.promise;
+        await Promise.all([engine.requestExternalTick(1, false), engine.requestExternalTick(2, false)]);
+        await run;
+        expect(store.turnNumber()).toBe(2);
+        expect(store.tickWeather).toHaveBeenCalledTimes(2);
+        expect(store.belly()).toBe(100); // stairs spectators spend no personal upkeep
+    });
+
     it('processes all five notifications received while an action animation is busy', async () => {
         const { engine, store, busy, release } = fixture(5);
         const run = engine.run();

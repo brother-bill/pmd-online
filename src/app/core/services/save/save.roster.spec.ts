@@ -5,6 +5,8 @@ import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
+import { RosterIdentityService } from './roster-identity.service';
+import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',
@@ -87,6 +89,97 @@ describe('SaveService — roster cap (doc 28 §4)', () => {
         const legacy = await save.addToRoster('Bulbasaur', 5);
         expect(legacy.origin).toBeUndefined();
     });
+});
+
+describe('SaveService — evolution identity and fresh-run stats', () => {
+    it('replaces Squirtle with canonical Wartortle everywhere and survives a reload', async () => {
+        const original = entry({
+            id: 'starter',
+            species: 'Squirtle',
+            dexNo: 7,
+            level: 16,
+            xp: 4096,
+            moves: ['Tackle', 'Tail Whip', 'Water Gun'],
+            heldItem: 'power_band',
+            partySlot: 0,
+            iq: 0,
+            statBoosts: { atk: 3, def: 2, maxHp: 5 },
+        });
+        const { save } = setup([original]);
+        const originalBefore = {
+            ...original,
+            moves: [...original.moves],
+            statBoosts: { ...original.statBoosts },
+        };
+        const identity = TestBed.inject(RosterIdentityService);
+        const changes: Parameters<RosterIdentityService['publish']>[0][] = [];
+        identity.changes.subscribe(change => changes.push(change));
+
+        // The caller's number is deliberately wrong: species data owns this
+        // pair, so no evolution path can persist "Wartortle, dex 999".
+        const evolved = await save.applyEvolution('starter', 'Wartortle', 999);
+
+        expect(evolved).toEqual({ ...originalBefore, species: 'Wartortle', dexNo: 8 });
+        expect(changes).toEqual([{ before: originalBefore, after: evolved }]);
+
+        // A new service instance models reload: no in-memory evolution state
+        // is needed to recover either the identity or its earned bonuses.
+        const reloaded = TestBed.runInInjectionContext(() => new SaveService());
+        expect(await reloaded.getLeader()).toEqual(evolved);
+
+        const before = createRosterStats(originalBefore);
+        const after = createRosterStats(evolved!);
+        // Gen-9's current stat calculator at level 16 (IV 15, EV 0), then the
+        // persisted +3 Atk/+2 Def/+5 HP. Evolution is not a level-up and does
+        // not invent a second growth rule.
+        expect(before).toMatchObject({
+            hp: 47,
+            maxHp: 47,
+            atk: 25,
+            def: 30,
+            spAtk: 23,
+            spDef: 27,
+            speed: 21,
+            level: 16,
+            xp: 4096,
+        });
+        expect(after).toMatchObject({
+            hp: 52,
+            maxHp: 52,
+            atk: 30,
+            def: 35,
+            spAtk: 28,
+            spDef: 33,
+            speed: 25,
+            level: 16,
+            xp: 4096,
+        });
+        // HP policy: town saves no current combat HP, so a subsequent dungeon
+        // starts the evolved maximum full. Damage is only a floor carry value.
+        expect(after.hp).toBe(after.maxHp);
+    });
+
+    it.each([
+        ['Bulbasaur', 1, 'Ivysaur', 2],
+        ['Charmander', 4, 'Charmeleon', 5],
+    ] as const)(
+        'uses the same identity path for %s (dex %i) -> %s (dex %i)',
+        async (from, dexNo, to, toDexNo) => {
+            const member = entry({ id: from, species: from, dexNo, partySlot: 1 });
+            const { save } = setup([member]);
+
+            await save.applyEvolution(member.id, to, -1);
+
+            expect((await save.getRoster())[0]).toEqual({
+                ...member,
+                species: to,
+                dexNo: toDexNo,
+            });
+            // A nonleader stays in its active slot; it will be built from this
+            // row as an ally on the next dungeon entry, without changing presence.
+            expect((await save.getParty())[0]?.partySlot).toBe(1);
+        },
+    );
 });
 
 describe('SaveService — Set free (doc 28 §4)', () => {

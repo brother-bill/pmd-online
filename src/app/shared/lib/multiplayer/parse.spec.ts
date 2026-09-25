@@ -162,6 +162,13 @@ describe('parse gate — floor intents', () => {
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
             { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
+            { kind: 'kecleonTheft', cause: 'unpaid' },
+            {
+                kind: 'kecleonCheckout',
+                action: 'returned',
+                items: [{ x: 4, y: 4 }],
+                transactionId: 2,
+            },
             {
                 kind: 'trapSprung',
                 reportId: 3,
@@ -318,17 +325,36 @@ describe('parse gate — floor intents', () => {
             parseIntentEnvelope({ from: 'peer-b', sentAt: 1000, intent: { kind: 'explode' } }),
         ).toBeNull();
         expect(parseIntentEnvelope({ from: 'peer-b', intent: { kind: 'wait' } })).toBeNull();
+        expect(
+            parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' },
+            }),
+        ).toEqual({ from: 'peer-b', sentAt: 1000, seq: 7, intent: { kind: 'wait' } });
+        for (const seq of [0, -1, 1.5, Number.NaN]) {
+            expect(parseIntentEnvelope({
+                from: 'peer-b', sentAt: 1000, seq, intent: { kind: 'wait' },
+            })).toBeNull();
+        }
     });
 });
 
 describe('parse gate — floor events', () => {
     it('passes every event the host actually emits, unchanged', () => {
         const bodies: FloorEventBody[] = [
+            { kind: 'intentsSeen', through: { p: 3 } },
             { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
             { kind: 'roundAdvanced', round: 4 },
-            { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 2 }, itemKey: 'oran_berry', instanceId: 'i2:7' },
+            {
+                kind: 'itemClaimed',
+                peerId: 'p',
+                at: { x: 1, y: 2 },
+                itemKey: 'oran_berry',
+                instanceId: 'shop:1,2',
+                count: 1,
+                shopPrice: 120,
+            },
             { kind: 'peerRevived', peerId: 'p', byPeerId: 'q' },
             { kind: 'reviveRejected', peerId: 'p', byPeerId: 'q' },
             { kind: 'peerItemApplied', targetPeerId: 'p', byPeerId: 'q', itemKey: 'reviver_seed' },
@@ -384,6 +410,20 @@ describe('parse gate — floor events', () => {
                 trapType: 'Self-Destruct',
                 outcome: 'smashed',
                 targetPeerId: 'p',
+            },
+            { kind: 'shopTurnedHostile', byPeerId: 'p', value: 120 },
+            {
+                kind: 'shopDebtSettled',
+                peerId: 'p',
+                action: 'returned',
+                transactionId: 2,
+                items: [{
+                    at: { x: 1, y: 2 },
+                    instanceId: 'shop:1,2',
+                    itemKey: 'oran_berry',
+                    count: 1,
+                    price: 120,
+                }],
             },
             { kind: 'peerLeftFloor', peerId: 'p' },
             { kind: 'hostChanged', hostId: 'q' },
@@ -447,9 +487,13 @@ describe('parse gate — floor snapshots', () => {
             round: 4,
             freeMoves: 2,
             items: {
-                '5,6': { id: 'i3:4', itemKey: 'oran_berry', count: 1, by: 'bbb' },
+                '5,6': {
+                    id: 'i3:4', itemKey: 'oran_berry', count: 1, by: 'bbb', shopPrice: 120,
+                },
                 '7,8': { id: 'i3:9', itemKey: 'apple_red', count: 2 },
             },
+            shopHostile: false,
+            shopTransactions: { bbb: 2 },
             traps: {
                 '11,7': { trapType: 'Slow' },
                 '12,7': { trapType: 'Mud', gone: true },
@@ -559,6 +603,27 @@ describe('parse gate — runStart', () => {
             dungeonId: 'tiny-woods',
             runSeed: 1,
         });
+    });
+
+    it('passes an owner-aware union plan for host and guest missions', () => {
+        const payload = {
+            dungeonId: 'tiny-woods',
+            runSeed: 42,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [
+                    { mission, ownerPeerIds: ['guest-peer', 'host-peer'] },
+                ],
+            },
+        };
+        expect(parseRunStart(payload)).toEqual(payload);
+        expect(parseRunStart({
+            ...payload,
+            missionPlan: {
+                dungeonId: 'tiny-woods',
+                entries: [{ mission, ownerPeerIds: [] }],
+            },
+        })).toBeNull();
     });
 
     it('refuses a mission list that is not a list of missions', () => {

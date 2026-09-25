@@ -27,6 +27,7 @@ import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
+import type { PeerPresence } from '../../services/party/party-session.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
@@ -48,6 +49,12 @@ import type {
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
+import { getStoryQuest } from '../../../shared/config/story-quests';
+import {
+    buildDungeonMissionPlan,
+    conflictingStoryMissions,
+    type DungeonMissionPlan,
+} from '../../../shared/lib/missions/run-missions';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -239,15 +246,14 @@ export class HubWorldScene extends DistrictScene {
             fs: number;
         }
     >();
-    private hubGhostsLoading = new Set<string>();
+    private hubGhostsLoading = new Map<string, string>();
+    /** Latest row per peer, so a late pre-evolution atlas cannot mount. */
+    private hubGhostsWanted = new Map<string, PeerPresence>();
     private lastHubPresenceSync = 0;
     /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
     private emoteStage?: EmoteStage;
-
-    /** Guards refreshLeaderSprite against overlapping dialog-close bursts. */
-    private leaderRefreshInFlight = false;
 
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
@@ -295,7 +301,6 @@ export class HubWorldScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.hubVisitId++;
-        this.leaderRefreshInFlight = false;
         this.river = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
@@ -415,6 +420,7 @@ export class HubWorldScene extends DistrictScene {
             if (this.run.isActive()) return;
             void this.followPartyRun(payload);
         };
+        this.session.onMissionPlanRequest = dungeonId => this.acceptedMissionsFor(dungeonId);
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
         // presence would otherwise claim we are standing in the square while
         // the title card is still up. One attempt per session — the service
@@ -539,47 +545,6 @@ export class HubWorldScene extends DistrictScene {
             .setOrigin(0.5, MISSION_BOARD_FEET)
             .setDisplaySize(MISSION_BOARD_PX, MISSION_BOARD_PX)
             .setDepth(ambientPropDepth(point.y));
-    }
-
-    /**
-     * Team management / Luminous Spring can change WHO the leader is or what
-     * species they are — when any UI closes, re-check and swap the walking
-     * sprite in place (the evolution + leader-change sprite bug).
-     */
-    protected override onUiClosed(): void {
-        super.onUiClosed();
-        void this.refreshLeaderSprite();
-    }
-
-    /**
-     * Re-check the leader after any UI closes and swap the walking sprite in
-     * place when the species changed. The collider, the exit overlaps and the
-     * camera follow all reference the OLD sprite object, so all three
-     * re-attach to the rebuilt one (`reattachToPlayerSprite`).
-     */
-    private async refreshLeaderSprite(): Promise<void> {
-        if (this.leaderRefreshInFlight || !this.player) return;
-        this.leaderRefreshInFlight = true;
-        try {
-            const leader = await this.save.getLeader();
-            if (!leader || !this.scene.isActive()) return;
-            const dexId = String(leader.dexNo).padStart(4, '0');
-            if (dexId === this.player.currentPokemonId) {
-                await this.applyLeaderAppearance(leader);
-                return;
-            }
-            await this.player.switchPokemon(
-                dexId,
-                animationsForMoves(leader.moves, HUB_PLAYER_ANIMATIONS),
-            );
-            if (!this.scene.isActive() || !this.player?.sprite) return;
-            await this.applyLeaderAppearance(leader);
-            this.reattachToPlayerSprite();
-        } catch (error) {
-            console.error('[Hub] leader sprite refresh failed', error);
-        } finally {
-            this.leaderRefreshInFlight = false;
-        }
     }
 
     // ─── what walking up and pressing E does ───
@@ -1362,6 +1327,10 @@ export class HubWorldScene extends DistrictScene {
     private reconcileHubGhosts(): void {
         const inHub = this.peersHere();
         const present = new Set(inHub.map(p => p.peerId));
+        for (const peer of inHub) this.hubGhostsWanted.set(peer.peerId, peer);
+        for (const peerId of this.hubGhostsWanted.keys()) {
+            if (!present.has(peerId)) this.hubGhostsWanted.delete(peerId);
+        }
 
         for (const [peerId, ghost] of this.hubGhosts) {
             if (!present.has(peerId)) {
@@ -1414,16 +1383,9 @@ export class HubWorldScene extends DistrictScene {
                 }
                 continue;
             }
-            if (this.hubGhostsLoading.has(peer.peerId)) continue;
-            this.hubGhostsLoading.add(peer.peerId);
-            void this.spawnHubGhost(
-                peer.peerId,
-                peer.species,
-                this.hubGhostLabel(peer),
-                peer.x,
-                peer.y,
-                (peer.dir as Direction8) || 'down',
-            );
+            if (this.hubGhostsLoading.get(peer.peerId) === peer.species) continue;
+            this.hubGhostsLoading.set(peer.peerId, peer.species);
+            void this.spawnHubGhost(peer);
         }
     }
 
@@ -1453,14 +1415,8 @@ export class HubWorldScene extends DistrictScene {
         return `${peer.name}${seal}`;
     }
 
-    private async spawnHubGhost(
-        peerId: string,
-        species: string,
-        name: string,
-        x: number,
-        y: number,
-        dir: Direction8,
-    ): Promise<void> {
+    private async spawnHubGhost(peer: PeerPresence): Promise<void> {
+        const { peerId, species } = peer;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost walks and flourishes like the local player, but its
@@ -1470,16 +1426,33 @@ export class HubWorldScene extends DistrictScene {
             const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
                 animations: HUB_PLAYER_ANIMATIONS,
             });
-            if (!manager || this.hubGhosts.has(peerId) || !this.scene.isActive()) return;
+            const latest = this.hubGhostsWanted.get(peerId);
+            if (!manager) return;
+            if (
+                !latest ||
+                latest.species !== species ||
+                this.hubGhosts.has(peerId) ||
+                !this.scene.isActive()
+            ) {
+                manager.destroy();
+                return;
+            }
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(x, y);
+            const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
+            const dir = (latest.dir as Direction8) || 'down';
             driver.setIdle(dir);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
-            const label = this.addDistrictText(x, y - 26, name, 8, { color: '#80d8ff' })
+            const label = this.addDistrictText(
+                latest.x,
+                latest.y - 26,
+                this.hubGhostLabel(latest),
+                8,
+                { color: '#80d8ff' },
+            )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
             this.hubGhosts.set(peerId, {
@@ -1488,7 +1461,7 @@ export class HubWorldScene extends DistrictScene {
                 shadow: sprites.shadow,
                 label,
                 driver,
-                snaps: [{ t: Date.now(), x, y, dir }],
+                snaps: [{ t: Date.now(), x: latest.x, y: latest.y, dir }],
                 lastSeen: 0,
                 walking: false,
                 flourishUntil: 0,
@@ -1498,7 +1471,9 @@ export class HubWorldScene extends DistrictScene {
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
         } finally {
-            this.hubGhostsLoading.delete(peerId);
+            if (this.hubGhostsLoading.get(peerId) === species) {
+                this.hubGhostsLoading.delete(peerId);
+            }
         }
     }
 
@@ -1529,6 +1504,7 @@ export class HubWorldScene extends DistrictScene {
         }
         this.hubGhosts.clear();
         this.hubGhostsLoading.clear();
+        this.hubGhostsWanted.clear();
     }
 
     // ─── VFX channels and the gallery stage (doc 30 §3/§4) ───
@@ -2185,11 +2161,11 @@ export class HubWorldScene extends DistrictScene {
             lootedTiles: state.lootedTiles,
         });
         if (this.session.isActive()) {
-            const missions = await this.acceptedMissionsFor(def.id);
-            this.run.setSharedMissions(missions);
+            const missionPlan = await this.missionPlanForParty(def.id);
+            this.run.setMissionPlan(missionPlan);
             this.session.broadcastRunStart(def.id, this.run.runSeed(), {
                 floor: resumeFloor,
-                missions,
+                missionPlan,
             });
         }
         void this.changeScene();
@@ -2257,6 +2233,7 @@ export class HubWorldScene extends DistrictScene {
             runSeed: number;
             floor?: number;
             missions?: Mission[];
+            missionPlan?: DungeonMissionPlan;
             raidWeekKey?: string;
         },
         /**
@@ -2341,8 +2318,10 @@ export class HubWorldScene extends DistrictScene {
         if (payload.floor && payload.floor > 1) {
             this.run.setJoinFloor(payload.floor);
         }
-        // The starter's missions are the run's missions for everyone
-        this.run.setSharedMissions(payload.missions ?? null);
+        // The starter-negotiated union is authoritative. The old missions
+        // field remains a mixed-build bridge for a starter predating plans.
+        this.run.setMissionPlan(payload.missionPlan ?? null);
+        this.run.setSharedMissions(payload.missionPlan ? null : (payload.missions ?? null));
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
     }
@@ -2439,9 +2418,9 @@ export class HubWorldScene extends DistrictScene {
         // exact same floors (doc 10 §2) — and the starter's missions, so
         // every client stages identical objectives in identical order
         if (this.session.isActive()) {
-            const missions = await this.acceptedMissionsFor(def.id);
-            this.run.setSharedMissions(missions);
-            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missions });
+            const missionPlan = await this.missionPlanForParty(def.id);
+            this.run.setMissionPlan(missionPlan);
+            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missionPlan });
         }
         void this.changeScene();
     }
@@ -2453,6 +2432,40 @@ export class HubWorldScene extends DistrictScene {
             .filter(d => d.status === 'accepted')
             .map(d => d.missionJson as unknown as Mission)
             .filter(m => m.dungeonId === dungeonId);
+    }
+
+    /**
+     * Ask every connected member for their accepted jobs, then make the one
+     * owner-aware plan every floor will stage. Distinct story quests cannot
+     * both advance: the starter gets an inline, keyboard/gamepad/screen-reader
+     * operable choice and only that story enters the plan.
+     */
+    private async missionPlanForParty(dungeonId: string): Promise<DungeonMissionPlan> {
+        const mine = await this.acceptedMissionsFor(dungeonId);
+        const offers = await this.session.collectMissionOffers(dungeonId, mine);
+        const stories = conflictingStoryMissions(offers);
+        let selectedStoryMissionId: string | undefined;
+        if (stories.length > 1) {
+            const result = await this.sayStory([
+                {
+                    text: this.storyText('story.hub.party_missions.story_choice'),
+                    choice: {
+                        id: 'party-story-mission',
+                        options: stories.map(mission => ({
+                            key: mission.id,
+                            label:
+                                getStoryQuest(mission.id.replace(/^story-/, ''))?.title ??
+                                mission.client,
+                        })),
+                    },
+                },
+            ]);
+            // A scene teardown can close the box without a result. Advancing
+            // NO story is the safe answer; choosing the first would silently
+            // write somebody's unrelated save after the player chose nothing.
+            selectedStoryMissionId = result['party-story-mission'] ?? '';
+        }
+        return buildDungeonMissionPlan(dungeonId, offers, selectedStoryMissionId);
     }
 
     /** Seed of my claimed rescue job in this dungeon, if I carry its mission. */
@@ -2496,6 +2509,7 @@ export class HubWorldScene extends DistrictScene {
         this.river?.destroy();
         this.river = undefined;
         this.session.onRunStart = undefined;
+        this.session.onMissionPlanRequest = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.onUseMove = undefined;
         if (this.galleryStage) {

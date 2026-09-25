@@ -23,11 +23,14 @@ import type {
     FloorIntent,
     GridPos,
     IntentEnvelope,
+    MissionPlanRequest,
+    MissionPlanResponse,
     PartyWhereabouts,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
 } from './protocol';
+import type { DungeonMissionPlan } from '../missions/run-missions';
 import type {
     TableEvent,
     TableEventBody,
@@ -422,10 +425,25 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 transitionId: transitionId ?? undefined,
             };
         }
-        // Theft (doc 30 §1.3) carries no payload at all — no item, no
-        // amount. There is nothing here a hostile peer could inflate.
-        case 'kecleonTheft':
-            return { kind: 'kecleonTheft' };
+        case 'kecleonTheft': {
+            const cause = optional(raw['cause'], v => oneOf(v, ['unpaid', 'assault'] as const));
+            if (bad(cause)) return null;
+            return { kind: 'kecleonTheft', cause: cause ?? undefined };
+        }
+        case 'kecleonCheckout': {
+            const action = oneOf(raw['action'], ['paid', 'returned'] as const);
+            const items = optional(raw['items'], v => list(v, 32, entry => tile(entry)));
+            const transactionId = optional(raw['transactionId'], v =>
+                int(v, 1, Number.MAX_SAFE_INTEGER),
+            );
+            if (!action || bad(items) || bad(transactionId)) return null;
+            return {
+                kind: 'kecleonCheckout',
+                action,
+                items: items ?? undefined,
+                transactionId: transactionId ?? undefined,
+            };
+        }
         case 'defeatEnemy': {
             const enemyId = id(raw['enemyId']);
             const byPlayer = optional(raw['byPlayer'], flag);
@@ -483,6 +501,10 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             if (bad(spd)) return null;
             return { kind: 'wait', spd: spd ?? undefined };
         }
+        case 'completeMission': {
+            const missionId = id(raw['missionId']);
+            return missionId ? { kind: 'completeMission', missionId } : null;
+        }
         default:
             return null;
     }
@@ -498,9 +520,11 @@ export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
     if (!isRecord(raw)) return null;
     const from = text(raw['from']);
     const sentAt = num(raw['sentAt']);
+    const seq = optional(raw['seq'], value => int(value, 1, Number.MAX_SAFE_INTEGER));
+    const floor = optional(raw['floor'], value => int(value, 0, Number.MAX_SAFE_INTEGER));
     const intent = parseFloorIntent(raw['intent']);
-    if (from === null || sentAt === null || !intent) return null;
-    return { from, intent, sentAt };
+    if (from === null || sentAt === null || bad(seq) || bad(floor) || !intent) return null;
+    return { from, intent, sentAt, seq: seq ?? undefined, floor: floor ?? undefined };
 }
 
 // ─── floor: events (host → everyone) ───
@@ -537,6 +561,16 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
 function parseFloorEventBody(raw: unknown): FloorEventBody | null {
     if (!isRecord(raw)) return null;
     switch (raw['kind']) {
+        case 'intentsSeen': {
+            if (!isRecord(raw['through'])) return null;
+            const through: Record<string, number> = {};
+            for (const [peerId, value] of Object.entries(raw['through'])) {
+                const seq = int(value, 1, Number.MAX_SAFE_INTEGER);
+                if (!id(peerId) || seq === null) return null;
+                through[peerId] = seq;
+            }
+            return { kind: 'intentsSeen', through };
+        }
         case 'peerMoved': {
             const peerId = id(raw['peerId']);
             const to = tile(raw['to']);
@@ -585,8 +619,18 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
             const instanceId = id(raw['instanceId']);
-            if (!peerId || !at || !key || !instanceId) return null;
-            return { kind: 'itemClaimed', peerId, at, itemKey: key, instanceId };
+            const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
+            const shopPrice = optional(raw['shopPrice'], amount);
+            if (!peerId || !at || !key || !instanceId || bad(count) || bad(shopPrice)) return null;
+            return {
+                kind: 'itemClaimed',
+                peerId,
+                at,
+                itemKey: key,
+                instanceId,
+                count: count ?? undefined,
+                shopPrice: shopPrice ?? undefined,
+            };
         }
         case 'itemDropped': {
             const byPeerId = id(raw['byPeerId']);
@@ -694,6 +738,12 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             if (game === null || round === null) return null;
             return { kind: 'matchRestarted', game, round };
         }
+        case 'missionCompleted': {
+            const missionId = id(raw['missionId']);
+            const byPeerId = id(raw['byPeerId']);
+            if (!missionId || !byPeerId) return null;
+            return { kind: 'missionCompleted', missionId, byPeerId };
+        }
         case 'enemyDefeated': {
             const enemyId = id(raw['enemyId']);
             const byPeerId = id(raw['byPeerId']);
@@ -784,8 +834,34 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
         }
         case 'shopTurnedHostile': {
             const byPeerId = id(raw['byPeerId']);
-            if (!byPeerId) return null;
-            return { kind: 'shopTurnedHostile', byPeerId };
+            const value = optional(raw['value'], amount);
+            if (!byPeerId || bad(value)) return null;
+            return { kind: 'shopTurnedHostile', byPeerId, value: value ?? undefined };
+        }
+        case 'shopDebtSettled': {
+            const peerId = id(raw['peerId']);
+            const action = oneOf(raw['action'], ['paid', 'returned'] as const);
+            const transactionId = optional(raw['transactionId'], v =>
+                int(v, 1, Number.MAX_SAFE_INTEGER),
+            );
+            const items = list(raw['items'], 32, entry => {
+                if (!isRecord(entry)) return null;
+                const at = tile(entry['at']);
+                const instanceId = id(entry['instanceId']);
+                const key = itemKey(entry['itemKey']);
+                const count = int(entry['count'], 1, BALANCE.itemStackCap);
+                const price = amount(entry['price']);
+                if (!at || !instanceId || !key || count === null || price === null) return null;
+                return { at, instanceId, itemKey: key, count, price };
+            });
+            if (!peerId || !action || !items || bad(transactionId)) return null;
+            return {
+                kind: 'shopDebtSettled',
+                peerId,
+                action,
+                transactionId: transactionId ?? undefined,
+                items,
+            };
         }
         case 'trapResolved': {
             const byPeerId = id(raw['byPeerId']);
@@ -918,8 +994,15 @@ function floorItem(value: unknown): FloorItemInstance | null {
     const key = itemKey(value['itemKey']);
     const count = int(value['count'], 1, BALANCE.itemStackCap);
     const by = optional(value['by'], v => id(v));
-    if (!instanceId || !key || count === null || bad(by)) return null;
-    return { id: instanceId, itemKey: key, count, by: by ?? undefined };
+    const shopPrice = optional(value['shopPrice'], amount);
+    if (!instanceId || !key || count === null || bad(by) || bad(shopPrice)) return null;
+    return {
+        id: instanceId,
+        itemKey: key,
+        count,
+        by: by ?? undefined,
+        shopPrice: shopPrice ?? undefined,
+    };
 }
 
 function matchState(value: unknown): DojoMatchState | null {
@@ -973,6 +1056,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
     const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
     const hostId = text(raw['hostId']);
+    const intentSeen = optional(raw['intentSeen'], v =>
+        map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
+    );
     const peers = map(raw['peers'], MAX_PEERS_IN_SNAPSHOT, peerState);
     const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
     // The item ledger (2026-09-21). This is how a client that joined
@@ -981,6 +1067,27 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     // lost an intent heals. Keys carry the tile, so both are checked here.
     const items = map(raw['items'], MAX_TILE_KEYS, (entry, key) =>
         ledgerTileKey(key) === null ? null : floorItem(entry),
+    );
+    const shopDebts = optional(raw['shopDebts'], value => map(value, MAX_TILE_KEYS, (entry, key) => {
+        if (!isRecord(entry)) return null;
+        const instanceId = id(entry['instanceId']);
+        const peerId = id(entry['peerId']);
+        const at = tile(entry['at']);
+        const parsedItemKey = itemKey(entry['itemKey']);
+        const count = int(entry['count'], 1, BALANCE.itemStackCap);
+        const price = amount(entry['price']);
+        if (!instanceId || instanceId !== key || !peerId || !at || !parsedItemKey || count === null || price === null) return null;
+        return { instanceId, peerId, at, itemKey: parsedItemKey, count, price };
+    }));
+    const shopHostile = optional(raw['shopHostile'], flag);
+    const shopTransactions = optional(raw['shopTransactions'], v =>
+        map(v, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, 1, Number.MAX_SAFE_INTEGER)),
+    );
+    const missionIds = optional(raw['missionIds'], value =>
+        list(value, MAX_SHARED_MISSIONS, entry => id(entry)),
+    );
+    const completedMissions = optional(raw['completedMissions'], value =>
+        list(value, MAX_SHARED_MISSIONS, entry => id(entry)),
     );
     // The trap ledger (doc 30 §1.2), the item ledger's twin: which traps the
     // party has revealed, and which are off the floor for good. A joiner
@@ -1039,8 +1146,19 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(teams) || bad(match)) return null;
+    if (bad(missionIds) || bad(completedMissions)) return null;
     if (bad(atStairs) || bad(stairsTransitions)) return null;
-    if (bad(enemyParticipants) || bad(traps) || bad(trapReports)) return null;
+    if (
+        bad(enemyParticipants) ||
+        bad(traps) ||
+        bad(trapReports) ||
+        bad(shopHostile) ||
+        bad(shopDebts) ||
+        bad(shopTransactions) ||
+        bad(intentSeen)
+    ) {
+        return null;
+    }
     // `match` is only ever set alongside `teams` (FloorSimState) — a snapshot
     // claiming a match on a co-op floor is not a floor this build can reduce.
     if (match !== undefined && teams === undefined) return null;
@@ -1055,6 +1173,9 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
         defeatedEnemies,
         reinforcements,
     };
+    if (missionIds !== undefined) state.missionIds = missionIds;
+    if (completedMissions !== undefined) state.completedMissions = completedMissions;
+    if (intentSeen !== undefined) state.intentSeen = intentSeen;
     if (traps !== undefined) state.traps = traps;
     if (trapReports !== undefined) state.trapReports = trapReports;
     if (downed !== undefined) state.downed = downed;
@@ -1065,10 +1186,55 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (enemyParticipants !== undefined) state.enemyParticipants = enemyParticipants;
     if (teams !== undefined) state.teams = teams;
     if (match !== undefined) state.match = match;
+    if (shopHostile !== undefined) state.shopHostile = shopHostile;
+    if (shopDebts !== undefined) state.shopDebts = shopDebts;
+    if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
     return state;
 }
 
 // ─── runStart (starter → party) ───
+
+function missionList(value: unknown): Mission[] | null {
+    if (!Array.isArray(value) || value.length > MAX_SHARED_MISSIONS) return null;
+    const out: Mission[] = [];
+    for (const entry of value) {
+        const parsed = MissionSchema.safeParse(entry);
+        if (!parsed.success) return null;
+        out.push(parsed.data);
+    }
+    return out;
+}
+
+function missionPlan(value: unknown): DungeonMissionPlan | null {
+    if (!isRecord(value)) return null;
+    const dungeonId = id(value['dungeonId']);
+    if (!dungeonId || !Array.isArray(value['entries']) || value['entries'].length > MAX_SHARED_MISSIONS) {
+        return null;
+    }
+    const entries: DungeonMissionPlan['entries'] = [];
+    for (const rawEntry of value['entries']) {
+        if (!isRecord(rawEntry)) return null;
+        const missions = missionList([rawEntry['mission']]);
+        const ownerPeerIds = list(rawEntry['ownerPeerIds'], MAX_PEERS_IN_SNAPSHOT, entry => id(entry));
+        if (!missions || !ownerPeerIds || ownerPeerIds.length === 0) return null;
+        entries.push({ mission: missions[0], ownerPeerIds: [...new Set(ownerPeerIds)].sort() });
+    }
+    return { dungeonId, entries };
+}
+
+export function parseMissionPlanRequest(raw: unknown): MissionPlanRequest | null {
+    if (!isRecord(raw)) return null;
+    const requestId = int(raw['requestId'], 1, Number.MAX_SAFE_INTEGER);
+    const dungeonId = id(raw['dungeonId']);
+    return requestId !== null && dungeonId ? { requestId, dungeonId } : null;
+}
+
+export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | null {
+    const request = parseMissionPlanRequest(raw);
+    if (!request || !isRecord(raw)) return null;
+    const missions = missionList(raw['missions']);
+    return missions ? { ...request, missions } : null;
+}
 
 /**
  * A shared-seed run start. `missions` is the starter's word about their OWN
@@ -1083,24 +1249,15 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const runSeed = num(raw['runSeed']);
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
-    const missions = optional(raw['missions'], v => {
-        if (!Array.isArray(v) || v.length > MAX_SHARED_MISSIONS) return null;
-        const out: Mission[] = [];
-        for (const entry of v) {
-            // The contract's own schema, not a second opinion: it strips
-            // unknown keys and pins every range (targetFloor 1..5, the five
-            // mission types, non-negative rewards).
-            const parsed = MissionSchema.safeParse(entry);
-            if (!parsed.success) return null;
-            out.push(parsed.data);
-        }
-        return out;
-    });
+    const missions = optional(raw['missions'], missionList);
+    const plan = optional(raw['missionPlan'], missionPlan);
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(floor) || bad(raidWeekKey) || bad(missions)) return null;
+    if (bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan)) return null;
+    if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (floor !== undefined) payload.floor = floor;
     if (missions !== undefined) payload.missions = missions;
+    if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
     return payload;
 }

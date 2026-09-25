@@ -486,6 +486,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     onShopSellPrompt?: (offer: { itemKey: string; name: string; price: number }) => Promise<boolean>;
 
+    /** Multiplayer scene mirrors successful debt settlement through the floor host. */
+    onShopDebtSettled?: (
+        action: 'paid' | 'returned',
+        items: { from: GridPosition }[],
+    ) => void;
+
     /**
      * Stepped off the carpet holding unpaid wares. The turn is already spent
      * (you walked), so this resolves the sheet and nothing else — the
@@ -503,6 +509,7 @@ export class TurnEngine implements TurnEngineContext {
 
         if (choice === 'pay' && payShopDebt(this.store)) {
             this.addMessage('dungeon.log.shop.paid', { amount: sheet.total });
+            this.onShopDebtSettled?.('paid', []);
             return;
         }
         if (choice === 'steal') {
@@ -521,10 +528,12 @@ export class TurnEngine implements TurnEngineContext {
                 y: entry.from.y,
                 itemKey: entry.itemKey,
                 count: entry.count,
+                shopReturn: true,
             });
         }
         if (returned.length > 0) {
             this.addMessage('dungeon.log.shop.put-back');
+            this.onShopDebtSettled?.('returned', returned);
         }
     }
 
@@ -1016,14 +1025,19 @@ export class TurnEngine implements TurnEngineContext {
                     (tileResult.type === 'sealed-stairs' &&
                         (await this.offerSealedStairs(tileResult.at)))
                 ) {
-                    this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
+                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    this.running = false;
                     break;
                 }
 
                 if (tileResult.haltTurnLoop) {
-                    this.running = false;
                     this.store.syncEntities(this.snapshotEntities());
+                    // The scene parked this player on stairs, but teammates
+                    // still need this engine to replay shared world rounds.
+                    // Only the eventual floor rebuild tears the engine down.
+                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    this.running = false;
                     break;
                 }
 
@@ -3191,6 +3205,13 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         entity.destroy();
         this.checkAnnihilationVictory();
+    }
+
+    /** Read live replicas for the two-browser probe, independent of UI snapshots. */
+    debugEnemyStates(): { id: string; x: number; y: number; hp: number }[] {
+        return this.enemies.map(enemy => ({
+            id: enemy.id, x: enemy.position.x, y: enemy.position.y, hp: enemy.stats.hp,
+        }));
     }
 
     /**

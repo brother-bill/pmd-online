@@ -1,4 +1,10 @@
 {
+    "service_availability": {
+        "offline_title": "オフラインです",
+        "offline_description": "ローカルの冒険は引き続きプレイできます。再接続するとオンライン機能が戻ります。",
+        "outage_title": "オンラインサービスはメンテナンス中です",
+        "outage_description": "ローカルの冒険は引き続きプレイできます。サービスが復旧するとオンライン機能も自動的に戻ります。"
+    },
     "dungeon_select": {
         "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
         "list": "ダンジョンゲート、全{{total}}件",
@@ -376,6 +382,9 @@
             }
         },
         "hub": {
+            "party_missions": {
+                "story_choice": "パーティーはここで異なる物語の依頼を受けています。この遠征で誰の物語を進めますか？"
+            },
             "raid": {
                 "stale": {
                     "1": "That raid belonged to last week — the legendary has moved on.",

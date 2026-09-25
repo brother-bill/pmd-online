@@ -22,6 +22,8 @@ import {
     roundLaggards,
     roundShouldAdvance,
     seedEnemies,
+    seedShopItems,
+    shopTransactionWatermark,
     startSparringMatch,
     stepSpendsAction,
     tileKey,
@@ -33,6 +35,7 @@ import {
 import type {
     FloorItemInstance,
     FloorSimState,
+    ShopDebtEntry,
     FloorTrapState,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
@@ -42,6 +45,7 @@ import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import type {
     FloorEvent,
     FloorHistoryPage,
+    IntentEnvelope,
     FloorIntent,
     GridPos,
     ReplicatedHit,
@@ -49,18 +53,27 @@ import type {
     TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
 import {
-    CLAIM_REASSERT_INTERVAL_MS,
-    DEFEAT_REASSERT_INTERVAL_MS,
     FLOOR_SWEEP_INTERVAL_MS,
+    INTENT_RESEND_INTERVAL_MS,
+    INTENT_RESEND_MAX_TRIES,
     ROUND_TIMER_MS,
     SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
     SWEEP_STRIKES_OTHER_FLOOR,
-    TRAP_REASSERT_INTERVAL_MS,
-    TRAP_REASSERT_MAX_TRIES,
 } from '../../../shared/lib/multiplayer/protocol';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
+import type { Outbox } from '../../../shared/lib/multiplayer/intent-outbox';
+import {
+    allocate,
+    createOutbox,
+    dueAt,
+    giveUpAt,
+    reanchorOutbox,
+    retireThrough,
+} from '../../../shared/lib/multiplayer/intent-outbox';
+import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
+import { prune, record, seenOf } from '../../../shared/lib/multiplayer/intent-seen';
 
 /** Per-peer round status for the HUD (doc 10 §3). */
 export interface RoundPeerStatus {
@@ -146,6 +159,17 @@ export class FloorSyncService {
     private pendingEffects = 0;
     private draining = false;
     private floorGeneration = 0;
+    /** One reliable peer→host queue for every floor intent (doc 39). */
+    private intentOutbox: Outbox<FloorIntent> = createOutbox();
+    /** Host-side contiguous receive books and payloads waiting behind a gap. */
+    private intentSeen: SeenBook = {};
+    private intentAhead: AheadBook = {};
+    private readonly bufferedIntents = new Map<string, Map<number, IntentEnvelope>>();
+    private intentResends = 0;
+    private intentGiveUps = 0;
+    /** Expected co-op arrivals participate in election while their scene loads. */
+    private readonly floorArrivals = new Map<string, number>();
+    private intentRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly journal = new FloorEventJournal();
     private historyRequestId = 0;
     private latestSeenSeq = 0;
@@ -169,6 +193,8 @@ export class FloorSyncService {
      * defeated enemies — and re-announces our position.
      */
     onFloorAdopted?: (state: FloorSimState) => void;
+    /** An objective reached the authoritative completion ledger. */
+    onMissionCompleted?: (missionId: string, byPeerId: string) => void;
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
@@ -217,6 +243,7 @@ export class FloorSyncService {
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
         this.clearRecovery();
+        this.clearIntentRecovery();
         this.pendingWork = [];
         this.pendingWorldReports = [];
         this._myTurn.set(false);
@@ -277,6 +304,7 @@ export class FloorSyncService {
             if (this.canAdoptSnapshot()) {
                 this.clearRecovery();
                 this.onRecoveryChanged?.(false);
+            if (this.intentRecoveryTimer) this.session.requestSnapshot(this.state.floor);
                 this.session.requestSnapshot(this.state.floor);
                 return;
             }
@@ -378,9 +406,18 @@ export class FloorSyncService {
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
         this.state = snapshot;
+        this.intentOutbox = reanchorOutbox(
+            this.intentOutbox,
+            snapshot.intentSeen?.[this.session.selfId] ?? 0,
+        );
+        this.finishIntentRecovery();
         this.stairsTransitionSeq = Math.max(
             this.stairsTransitionSeq,
             stairsTransitionWatermark(snapshot, this.session.selfId),
+        );
+        this.shopTransactionSeq = Math.max(
+            this.shopTransactionSeq,
+            shopTransactionWatermark(snapshot, this.session.selfId),
         );
         this.pendingSpends = [];
         this.lastActions.clear();
@@ -406,55 +443,36 @@ export class FloorSyncService {
     /** Presence-sweep strikes per peer (host only) — see sweepDepartedPeers. */
     private readonly sweepStrikes = new Map<string, number>();
     /**
-     * Optimistic in-flight action intents, as sent-at timestamps (non-host
+     * Optimistic in-flight action intent sequence numbers (non-host
      * only — the host validates its own intents synchronously). The turn
      * gate counts these so two fast steps can't both launch inside one
      * echo round-trip and land as a double turn. Entries clear on the echo
-     * (own spend applied), on rejection, on roundAdvanced, and by age
-     * (lost packet safety).
+     * (own spend applied), on rejection, on roundAdvanced, or on the
+     * ordered delivery watermark. They never expire merely because lagged.
      */
     private pendingSpends: number[] = [];
     /**
      * Optimistic pickups awaiting an `itemClaimed` confirmation, by "x,y".
      *
-     * `sentAt` is what makes a claim RE-SENDABLE: peer→host intents have no
-     * ack, so a dropped `claimItem` would leave us holding an item every
-     * other client still sees on the floor, with no divergence any hash
-     * could name. An unconfirmed claim is therefore re-asserted (see
-     * `reassertPendingClaims`) until the host's ordered verdict comes back —
-     * which is also why the host answers a repeat instead of going quiet.
+     * This is rollback state only. Delivery belongs to the single floor
+     * outbox; a claim never owns a second resend timer.
      */
     private readonly pendingClaims = new Map<
         string,
-        { at: GridPos; itemKey: string; count: number; sentAt: number }
+        { at: GridPos; itemKey: string; count: number }
     >();
-    /** Our own KO awaiting the host's ordered echo — see reassertSelfFaint. */
-    private faintReport: { by?: string; sentAt: number } | null = null;
-    /** Our stairs flag awaiting its ordered echo — see reassertStairsWait. */
-    private stairsReport: {
-        waiting: boolean;
-        floor: number;
-        transitionId: number;
-        sentAt: number;
-    } | null = null;
     /** Per-floor sender counter for ordered stairs on/off transitions. */
     private stairsTransitionSeq = 0;
+    /** Per-floor checkout order; a delayed return cannot settle a later hold. */
+    private shopTransactionSeq = 0;
     /**
      * Our own trap reports, by `reportId`, awaiting the host's ordered
      * `trapResolved` (doc 30 §1.2, reliability per doc 39 §1.2's taxonomy).
      *
-     * A lost one is unrecoverable on its own and invisible to the state hash
-     * — the event was never issued, so every client agrees on everything
-     * that WAS — and it leaves the party disagreeing about which traps are
-     * visible and which are still on the floor at all. So an unconfirmed
-     * report is re-asserted until the watermark passes it, bounded by
-     * `TRAP_REASSERT_MAX_TRIES` so a report the host refuses outright (we
-     * are not in its roster) stops rather than hammering forever.
+     * This ledger closes local trap bookkeeping when the ordered result
+     * lands. Delivery and its bound belong to the generic floor outbox.
      */
-    private readonly pendingTrapReports = new Map<
-        number,
-        { intent: FloorIntent & { kind: 'trapSprung' }; sentAt: number; tries: number }
-    >();
+    private readonly pendingTrapReports = new Set<number>();
     /**
      * Per-FLOOR trap-report counter (1-based), the sender's half of the
      * dedupe pair. Reset with the floor and re-anchored past whatever the
@@ -595,6 +613,12 @@ export class FloorSyncService {
      * the host is the one that pours the wave in.
      */
     onShopTurnedHostile?: (byPeerId: string) => void;
+    /** Payment/return ordered by the host; returns must reappear everywhere. */
+    onShopDebtSettled?: (
+        peerId: string,
+        action: 'paid' | 'returned',
+        items: ShopDebtEntry[],
+    ) => void;
     /**
      * The host's floor clock ran out (doc 30 §1.3): the wind takes the whole
      * party, so every non-host settles the same collapse off this event
@@ -749,9 +773,7 @@ export class FloorSyncService {
      * at the same ordered event, not whenever each client's own 100ms
      * presence sample happens to carry `atStairs`.
      *
-     * Also the ack our own wait is waiting for — until this reads true for
-     * us, the scene keeps auto-passing and re-asserting (see
-     * `reassertStairsWait`).
+     * Also the authoritative echo our own wait is waiting for.
      */
     isAtStairsShared(peerId: string): boolean {
         return this.state !== null && isAtStairs(this.state, peerId);
@@ -818,14 +840,14 @@ export class FloorSyncService {
     startFloor(
         floor: number,
         sparring?: { ruleset: DojoRuleset; seats: string[]; bettingPoolId?: string },
-        options?: { joiningInProgress?: boolean },
+        options?: { joiningInProgress?: boolean; missionIds?: readonly string[] },
     ): void {
         this.stopFloor();
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
-        this.state = initialFloorState(floor, hostId);
+        this.state = initialFloorState(floor, hostId, options?.missionIds);
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
@@ -838,7 +860,7 @@ export class FloorSyncService {
         // peer's seat or walk their sprite (F2; the table channel has carried
         // this exact rule since doc 26 §2).
         this.session.onFloorIntent = (envelope, fromPeerId) =>
-            this.enqueue(() => this.handleIntent(fromPeerId, envelope.intent));
+            this.enqueue(() => this.handleIntentEnvelope(fromPeerId, envelope));
         this.session.onFloorEvent = (event, fromPeerId) => {
             if (!this.isHostSender(fromPeerId)) {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
@@ -909,9 +931,18 @@ export class FloorSyncService {
                 }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
+                this.intentOutbox = reanchorOutbox(
+                    this.intentOutbox,
+                    snapshot.intentSeen?.[this.session.selfId] ?? 0,
+                );
+                this.finishIntentRecovery();
                 this.stairsTransitionSeq = Math.max(
                     this.stairsTransitionSeq,
                     stairsTransitionWatermark(snapshot, this.session.selfId),
+                );
+                this.shopTransactionSeq = Math.max(
+                    this.shopTransactionSeq,
+                    shopTransactionWatermark(snapshot, this.session.selfId),
                 );
                 // The snapshot carries the item ledger, so this is both the
                 // late joiner's first sight of which items are already gone
@@ -936,10 +967,7 @@ export class FloorSyncService {
         // Presence-driven floor membership (2026-07-14): peers leave the
         // round roster ONLY when presence proves they're gone
         this.sweepTimer = setInterval(() => {
-            // Runs on EVERY client, host or not — unlike the presence sweep
-            // below it, an unanswered claim is a non-host's problem.
-            this.reassertPendingClaims();
-            this.reassertPendingTrapReports();
+            this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
         this.armRoundTimer();
@@ -958,10 +986,17 @@ export class FloorSyncService {
      */
     seedExpectedPeers(peers: { peerId: string; pos: GridPos; roomIndex?: number }[]): void {
         if (!this.state) return;
+        const arrived = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
         for (const peer of peers) {
+            if (peer.peerId !== this.session.selfId && !arrived.has(peer.peerId)) {
+                this.floorArrivals.set(peer.peerId, Date.now() + FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_HUB);
+            }
             if (this.state.peers[peer.peerId]) continue;
             this.state = upsertPeer(this.state, peer.peerId, peer.pos, peer.roomIndex);
         }
+        // Election must use the same expected roster as turn quorum before
+        // our first local intent can be acknowledged by a temporary host.
+        this.reevaluateHost();
         this.refreshRoundSignals();
     }
 
@@ -976,7 +1011,16 @@ export class FloorSyncService {
         this.refreshRoundSignals();
     }
 
+    /** Seed deterministic Kecleon stock into the same ledger claims use. */
+    seedFloorShop(entries: { at: GridPos; itemKey: string; count: number; price: number }[]): void {
+        if (!this.state) return;
+        this.state = seedShopItems(this.state, entries);
+        this.refreshRoundSignals();
+    }
+
     stopFloor(): void {
+        this.floorArrivals.clear();
+        this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
         this.sparArrivals.clear();
@@ -998,6 +1042,7 @@ export class FloorSyncService {
         this.onDesync = undefined;
         this.onReplayPending = undefined;
         this.onFloorAdopted = undefined;
+        this.onMissionCompleted = undefined;
         this.state = null;
         this.host = null;
         this.pendingClaims.clear();
@@ -1009,12 +1054,19 @@ export class FloorSyncService {
         this.trapReportSeq = 0;
         this.onTrapResolved = undefined;
         this.onFloorTrapsSynced = undefined;
-        this.faintReport = null;
-        this.stairsReport = null;
+        this.onShopTurnedHostile = undefined;
+        this.onShopDebtSettled = undefined;
         this.stairsTransitionSeq = 0;
+        this.shopTransactionSeq = 0;
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
+        this.intentOutbox = createOutbox();
+        this.intentSeen = {};
+        this.intentAhead = {};
+        this.bufferedIntents.clear();
+        this.intentResends = 0;
+        this.intentGiveUps = 0;
         this._round.set(0);
         this._roundDeadline.set(0);
         this._myTurn.set(true);
@@ -1037,25 +1089,47 @@ export class FloorSyncService {
 
     // ─── intents from the local player ───
 
-    /** Route an intent: hosts validate locally, others send to the host. */
+    /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
         if (!this.state || this._desync()) return;
         if (this.recovery && this.isSpendingIntent(intent)) return;
-        mplog('intent-out', intent.kind, intent, this.host ? '(self-host)' : '→host');
+        const now = Date.now();
+        const allocated = allocate(this.intentOutbox, intent, now);
+        this.intentOutbox = allocated.box;
+        const seq = allocated.entry.seq;
+        mplog('intent-out', `#${seq}`, intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
-            const report = () => this.handleIntent(this.session.selfId, intent);
+            const report = () => this.handleIntentEnvelope(this.session.selfId, {
+                from: this.session.selfId,
+                floor: this.state!.floor,
+                intent,
+                sentAt: now,
+                seq,
+            });
             if (this.worldTickPending) this.pendingWorldReports.push(report);
             else this.enqueue(report);
         } else {
             if (this.isSpendingIntent(intent)) {
-                this.pendingSpends.push(Date.now());
+                this.pendingSpends.push(seq);
                 this.refreshRoundSignals();
             }
-            this.session.sendFloorIntent({
+            const sent = this.session.sendFloorIntent({
                 from: this.session.selfId,
+                floor: this.state!.floor,
                 intent,
-                sentAt: Date.now(),
+                sentAt: now,
+                seq,
             });
+            if (!sent) {
+                this.intentOutbox = {
+                    ...this.intentOutbox,
+                    entries: this.intentOutbox.entries.map(entry =>
+                        entry.seq === seq
+                            ? { ...entry, tries: 0, lastSentAt: now - INTENT_RESEND_INTERVAL_MS }
+                            : entry,
+                    ),
+                };
+            }
         }
     }
 
@@ -1126,39 +1200,12 @@ export class FloorSyncService {
      * The host confirms it against its own presence view before ordering
      * `peerFainted` (see FloorHost.faintPeer) — and our HP reaches presence
      * on a ~100ms sample that is NOT ordered against this intent, so the
-     * first report can legitimately arrive before the evidence for it.
-     * That's what `reassertSelfFaint` is for.
+     * first report can legitimately arrive before the evidence for it; the
+     * generic outbox retains that sequence until the evidence catches up.
      */
     reportSelfFainted(byPeerId?: string): void {
         if (!this.state) return;
-        this.faintReport = { by: byPeerId, sentAt: Date.now() };
         this.submitIntent({ kind: 'faint', by: byPeerId });
-    }
-
-    /**
-     * Upstream back-stop for our own KO, the twin of the scene's
-     * `reassertPendingDefeats` (doc 10 §4) and for the same reason: the
-     * intent channel is fire-and-forget, so a `faint` is lost outright when
-     * the receiver isn't host yet (join race), during a host migration, or
-     * when the host's presence view of our HP hasn't caught up. A lost one
-     * is unrecoverable on its own — we would sit dead in the round roster
-     * and hold the floor open. `faintPeer` is idempotent host-side, so the
-     * replay costs nothing once the ordered event lands.
-     *
-     * Driven by the scene's presence tick, which is also what publishes the
-     * HP the host is waiting to see.
-     */
-    reassertSelfFaint(): void {
-        const report = this.faintReport;
-        if (!report || !this.state) return;
-        if (this.isSelfDowned()) {
-            this.faintReport = null;
-            return;
-        }
-        const now = Date.now();
-        if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
-        report.sentAt = now;
-        this.submitIntent({ kind: 'faint', by: report.by });
     }
 
     // ─── stairs wait (doc 10 §3) ───
@@ -1170,8 +1217,8 @@ export class FloorSyncService {
      * it we still count as a live round participant and the teammate who is
      * mid-fight gets a turn only when the 60s AFK backstop fires.
      *
-     * Fire-and-forget like every other intent, so it is re-asserted until
-     * the ordered echo lands (`reassertStairsWait`).
+     * It remains in the generic outbox until the ordered delivery watermark
+     * lands; the transition id continues to protect newest-state semantics.
      */
     reportStairsWait(waiting: boolean): void {
         if (!this.state) return;
@@ -1181,39 +1228,7 @@ export class FloorSyncService {
         ) + 1;
         const floor = this.state.floor;
         const transitionId = this.stairsTransitionSeq;
-        this.stairsReport = { waiting, floor, transitionId, sentAt: Date.now() };
         this.submitIntent({ kind: 'stairsWait', waiting, floor, transitionId });
-    }
-
-    /**
-     * Upstream back-stop for the stairs flag, the twin of
-     * `reassertSelfFaint` and for the same reason: the intent channel is
-     * fire-and-forget, so a `stairsWait` is lost outright when the receiver
-     * isn't host yet (join race) or mid-migration. A lost one puts the party
-     * straight back into the bug this flag exists to fix, and nothing else
-     * would ever re-send it — the waiter has stopped taking turns.
-     *
-     * Driven by the scene's presence tick.
-     */
-    reassertStairsWait(): void {
-        const report = this.stairsReport;
-        if (!report || !this.state) return;
-        if (
-            stairsTransitionWatermark(this.state, this.session.selfId) >=
-            report.transitionId
-        ) {
-            this.stairsReport = null;
-            return;
-        }
-        const now = Date.now();
-        if (now - report.sentAt < DEFEAT_REASSERT_INTERVAL_MS) return;
-        report.sentAt = now;
-        this.submitIntent({
-            kind: 'stairsWait',
-            waiting: report.waiting,
-            floor: report.floor,
-            transitionId: report.transitionId,
-        });
     }
 
     /** Give up the current game. Never refused. */
@@ -1300,7 +1315,6 @@ export class FloorSyncService {
             at: { ...at },
             itemKey,
             count,
-            sentAt: Date.now(),
         });
         this.submitIntent({ kind: 'claimItem', at, itemKey });
     }
@@ -1370,70 +1384,8 @@ export class FloorSyncService {
                     ? { ...trap.boosts }
                     : undefined,
         };
-        this.pendingTrapReports.set(intent.reportId, {
-            intent,
-            sentAt: Date.now(),
-            tries: 1,
-        });
+        this.pendingTrapReports.add(intent.reportId);
         this.submitIntent(intent);
-    }
-
-    /**
-     * Re-send trap reports the host has not ordered yet. Same back-stop and
-     * the same cadence as the claim re-assert above, and safe for the same
-     * reason the claim one is: the host dedupes on our per-sender
-     * `reportId`, so a repeat of a report it already applied produces
-     * nothing at all rather than a second trap going off.
-     *
-     * Bounded, unlike the claim loop, because a trap report can be refused
-     * for a reason that will never change (we are not in the host's roster).
-     * At the bound we stop and let the trap ledger in the next host snapshot
-     * heal the tile — there is nothing to refund, the effect already
-     * happened here, and doc 39 §3.1 puts every REPORT in the "lost" column.
-     */
-    private reassertPendingTrapReports(): void {
-        if (!this.state || this._desync() || this.recovery) return;
-        if (this.pendingTrapReports.size === 0) return;
-        const watermark = trapReportWatermark(this.state, this.session.selfId);
-        const now = Date.now();
-        for (const [reportId, pending] of [...this.pendingTrapReports]) {
-            if (reportId <= watermark) {
-                this.pendingTrapReports.delete(reportId);
-                continue;
-            }
-            if (now - pending.sentAt < TRAP_REASSERT_INTERVAL_MS) continue;
-            if (pending.tries >= TRAP_REASSERT_MAX_TRIES) {
-                mplog('resync', `trap report #${reportId} gave up — waiting for a snapshot`);
-                this.pendingTrapReports.delete(reportId);
-                continue;
-            }
-            pending.sentAt = now;
-            pending.tries++;
-            // Verbatim, `reportId` included — a retry that renumbered itself
-            // would be a NEW report to the host and spring the trap twice.
-            this.submitIntent({ ...pending.intent });
-        }
-    }
-
-    /**
-     * Re-send claims the host has not ruled on yet (the lost-intent
-     * back-stop — see `CLAIM_REASSERT_INTERVAL_MS`). Runs on the same sweep
-     * tick as the other periodic duties. Safe to repeat: the host answers a
-     * claim it has already settled with the standing verdict, so a repeat
-     * either confirms us or finally tells us we lost.
-     */
-    private reassertPendingClaims(): void {
-        if (!this.state || this._desync() || this.recovery) return;
-        const now = Date.now();
-        for (const pending of this.pendingClaims.values()) {
-            if (now - pending.sentAt < CLAIM_REASSERT_INTERVAL_MS) continue;
-            pending.sentAt = now;
-            this.submitIntent({
-                kind: 'claimItem',
-                at: { ...pending.at },
-                itemKey: pending.itemKey,
-            });
-        }
     }
 
     /** One committed step: position + room + live allowance (doc 10 §3). */
@@ -1449,6 +1401,11 @@ export class FloorSyncService {
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
     reportEnemyDefeated(enemyId: string, byPlayer = true): void {
         this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
+    }
+
+    /** Any party member may satisfy an agreed objective; the host orders it once. */
+    reportMissionCompleted(missionId: string): void {
+        this.submitIntent({ kind: 'completeMission', missionId });
     }
 
     /** Our hit dealt damage — the host applies it and broadcasts the new HP. */
@@ -1477,13 +1434,19 @@ export class FloorSyncService {
         this.submitIntent({ kind: 'dropItem', at: { ...at }, itemKey, count });
     }
 
-    /**
-     * We walked off with Kecleon's wares (doc 30 §1.3). Carries nothing but
-     * the fact — what was taken stays in our own client-authoritative bag —
-     * and the host's ordered `shopTurnedHostile` is what the floor agrees on.
-     */
-    reportKecleonTheft(): void {
-        this.submitIntent({ kind: 'kecleonTheft' });
+    /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
+    reportKecleonTheft(cause: 'unpaid' | 'assault' = 'unpaid'): void {
+        this.submitIntent({ kind: 'kecleonTheft', cause });
+    }
+
+    /** Report a local payment or the exact wares successfully put back. */
+    reportKecleonCheckout(action: 'paid' | 'returned', items: GridPos[] = []): void {
+        this.submitIntent({
+            kind: 'kecleonCheckout',
+            action,
+            items,
+            transactionId: ++this.shopTransactionSeq,
+        });
     }
 
     // ─── host duties ───
@@ -1567,8 +1530,12 @@ export class FloorSyncService {
         // immediately on a foreign host. The agreed lobby roster gives all
         // clients the same initial election before presence catches up.
         for (const peerId of onFloor) this.sparArrivals.delete(peerId);
+        for (const peerId of onFloor) this.floorArrivals.delete(peerId);
+        for (const [peerId, deadline] of this.floorArrivals) {
+            if (Date.now() >= deadline) this.floorArrivals.delete(peerId);
+        }
         const arriving = this.session.peers()
-            .filter(peer => this.sparArrivals.has(peer.peerId))
+            .filter(peer => this.sparArrivals.has(peer.peerId) || this.floorArrivals.has(peer.peerId))
             .map(peer => peer.peerId);
         return electHost([...onFloor, ...arriving]);
     }
@@ -1591,6 +1558,161 @@ export class FloorSyncService {
         if (!this.state) return false;
         if (fromPeerId === this.state.hostId) return true;
         return fromPeerId === this.electFloorHost(this.state.floor);
+    }
+
+    /**
+     * Receive, order and deduplicate one peer intent before gameplay sees it.
+     * A gap holds later payloads; filling it releases them in sequence order.
+     */
+    private handleIntentEnvelope(from: string, envelope: IntentEnvelope): void {
+        if (!this.host || !this.state) return;
+        if (envelope.floor !== undefined && envelope.floor !== this.state.floor) return;
+        if (envelope.seq === undefined) {
+            this.handleIntent(from, envelope.intent);
+            return;
+        }
+        // A faint can legitimately beat the presence sample that proves it.
+        // Leave it unreceived so the ONE outbox retries the same seq; do not
+        // acknowledge a deferred refusal and invent a second KO mechanism.
+        if (envelope.seq > seenOf(this.intentSeen, from) &&
+            envelope.intent.kind === 'faint' && (this.hpFor(from) ?? 1) > 0) return;
+        const bySeq = this.bufferedIntents.get(from) ?? new Map<number, IntentEnvelope>();
+        if (envelope.seq > seenOf(this.intentSeen, from) && !bySeq.has(envelope.seq)) {
+            bySeq.set(envelope.seq, envelope);
+        }
+        this.bufferedIntents.set(from, bySeq);
+        const received = record(this.intentSeen, this.intentAhead, from, envelope.seq);
+        this.intentSeen = received.seen;
+        this.intentAhead = received.ahead;
+        // Bound payload storage to the same accepted window as the seq book.
+        // record() can evict a high seq when a lower missing one arrives.
+        const retained = new Set([...(received.ahead[from] ?? []), ...received.ready]);
+        for (const seq of bySeq.keys()) if (!retained.has(seq)) bySeq.delete(seq);
+        const released: (() => void)[] = [];
+        for (const seq of received.ready) {
+            const ready = bySeq.get(seq);
+            if (!ready) {
+                this.failDesync(`Intent buffer lost ${sid(from)} #${seq}`);
+                return;
+            }
+            bySeq.delete(seq);
+            // One queue turn per intent: the ordered events (and their scene
+            // presentation) produced by #N are unshifted ahead of #N+1.
+            // Processing the whole released run inline made damage #N+1
+            // land before attack/VFX #N had even reached its callback.
+            released.push(() => this.handleIntent(from, ready.intent));
+        }
+        // Receipt — including a gameplay refusal — is ordered after every
+        // effect produced above. Retries therefore cannot replay a swing,
+        // damage report or particle, and a successor host inherits dedupe.
+        const through = seenOf(this.intentSeen, from);
+        if (received.verdict === 'duplicate' && through <= (this.state.intentSeen?.[from] ?? 0)) {
+            // Lost downstream ack: answer without replaying an effect or
+            // manufacturing another ordered event for all party members.
+            this.session.sendSnapshot(this.state, from);
+        }
+        if (through > (this.state.intentSeen?.[from] ?? 0)) {
+            // `handleIntent` may just have queued a whole gameplay batch.
+            // Queue the watermark behind it so seq order and presentation
+            // order stay identical; broadcasting it immediately would put
+            // the ack in front of its own move/attack during a nested drain.
+            released.push(() => {
+                if (!this.host || !this.state) return;
+                if (through <= (this.state.intentSeen?.[from] ?? 0)) return;
+                this.broadcastAndApply([this.host.intentsSeen({ [from]: through })]);
+            });
+        }
+        // Released work belongs ahead of unrelated later arrivals already
+        // waiting in the queue. Array `unshift` preserves this array order.
+        this.pendingWork.unshift(...released);
+    }
+
+    /** Resend only at the transport edge; presentation is never replayed. */
+    private sweepIntentOutbox(): void {
+        if (!this.state || this._desync() || this.intentRecoveryTimer || this.intentOutbox.entries.length === 0) return;
+        const now = Date.now();
+        const timing = {
+            intervalMs: INTENT_RESEND_INTERVAL_MS,
+            maxTries: INTENT_RESEND_MAX_TRIES,
+        };
+        const beforeRetry = this.intentOutbox;
+        const retry = dueAt(beforeRetry, now, timing);
+        this.intentOutbox = retry.box;
+        for (const entry of retry.due) {
+            const envelope: IntentEnvelope = {
+                from: this.session.selfId,
+                floor: this.state.floor,
+                intent: entry.payload,
+                sentAt: entry.firstSentAt,
+                seq: entry.seq,
+            };
+            if (this.host) {
+                this.intentResends++;
+                this.enqueue(() => this.handleIntentEnvelope(this.session.selfId, envelope));
+            } else if (this.session.sendFloorIntent(envelope)) {
+                this.intentResends++;
+            } else {
+                const prior = beforeRetry.entries.find(candidate => candidate.seq === entry.seq);
+                if (prior) {
+                    this.intentOutbox = {
+                        ...this.intentOutbox,
+                        entries: this.intentOutbox.entries.map(candidate =>
+                            candidate.seq === entry.seq ? prior : candidate,
+                        ),
+                    };
+                }
+            }
+        }
+        const expired = giveUpAt(this.intentOutbox, now, timing);
+        if (expired.given.length > 0) {
+            this.intentGiveUps += expired.given.length;
+            // Never drop a seq here: a snapshot cannot fill a host's missing
+            // upstream sequence. Keep exact payloads until its watermark
+            // retires them, then resume only the still-unacknowledged ones.
+            mplog('resync', `reconciling ${expired.given.length} exhausted floor intent(s)`);
+            this.intentRecoveryTimer = setTimeout(() => {
+                this.intentRecoveryTimer = null;
+                this.failDesync('Host did not reconcile unacknowledged actions');
+            }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+            this.session.requestSnapshot(this.state.floor);
+        }
+    }
+
+    private clearIntentRecovery(): void {
+        if (this.intentRecoveryTimer) clearTimeout(this.intentRecoveryTimer);
+        this.intentRecoveryTimer = null;
+    }
+
+    /** Only an accepted host snapshot starts another bounded delivery cycle. */
+    private finishIntentRecovery(): void {
+        if (!this.intentRecoveryTimer) return;
+        this.clearIntentRecovery();
+        this.intentOutbox = {
+            ...this.intentOutbox,
+            entries: this.intentOutbox.entries.map(entry => ({
+                ...entry, tries: 0, lastSentAt: Date.now() - INTENT_RESEND_INTERVAL_MS,
+            })),
+        };
+    }
+
+    /** Read-only measurements for probes and deterministic network tests. */
+    intentDeliveryStats(now = Date.now()): {
+        pending: number;
+        oldestAgeMs: number;
+        maxTries: number;
+        resends: number;
+        giveUps: number;
+        buffered: number;
+    } {
+        const entries = this.intentOutbox.entries;
+        return {
+            pending: entries.length,
+            oldestAgeMs: entries.length === 0 ? 0 : Math.max(0, now - entries[0].firstSentAt),
+            maxTries: entries.reduce((max, entry) => Math.max(max, entry.tries), 0),
+            resends: this.intentResends,
+            giveUps: this.intentGiveUps,
+            buffered: [...this.bufferedIntents.values()].reduce((sum, entries) => sum + entries.size, 0),
+        };
     }
 
     private handleIntent(from: string, intent: FloorIntent): void {
@@ -1720,6 +1842,21 @@ export class FloorSyncService {
         const before = this.state;
         this.state = applyEvent(this.state, event);
 
+        if (event.body.kind === 'intentsSeen') {
+            const through = event.body.through[this.session.selfId];
+            if (through !== undefined) {
+                this.intentOutbox = retireThrough(this.intentOutbox, through);
+                this.pendingSpends = this.pendingSpends.filter(seq => seq > through);
+            }
+        }
+        if (event.body.kind === 'peerLeftFloor') this.floorArrivals.delete(event.body.peerId);
+        if (event.body.kind === 'peerLeftFloor' && this.host) {
+            const pruned = prune(this.intentSeen, this.intentAhead, event.body.peerId);
+            this.intentSeen = pruned.seen;
+            this.intentAhead = pruned.ahead;
+            this.bufferedIntents.delete(event.body.peerId);
+        }
+
         // Optimistic-gate bookkeeping: our echo landed → one intent is no
         // longer in flight (moveRejected clears its slot further down)
         const selfBefore = before.peers[this.session.selfId]?.spent ?? 0;
@@ -1819,6 +1956,21 @@ export class FloorSyncService {
             this.onShopTurnedHostile?.(event.body.byPeerId);
         }
 
+        if (
+            event.body.kind === 'shopDebtSettled' &&
+            (
+                event.body.transactionId === undefined ||
+                shopTransactionWatermark(this.state, event.body.peerId) >
+                    shopTransactionWatermark(before, event.body.peerId)
+            )
+        ) {
+            this.onShopDebtSettled?.(
+                event.body.peerId,
+                event.body.action,
+                event.body.items.map(item => ({ ...item, at: { ...item.at } })),
+            );
+        }
+
         // A trap resolved somewhere on the floor (doc 30 §1.2).
         //
         // Gated on the reducer having actually TAKEN it — `trapResolved`
@@ -1880,24 +2032,10 @@ export class FloorSyncService {
 
         // ─── a player went down (doc 10 §5, doc 25 §5) ───
         if (event.body.kind === 'peerFainted') {
-            // Our own KO is ordered — stop re-asserting it
-            if (event.body.peerId === this.session.selfId) this.faintReport = null;
             this.onPeerFainted?.(event.body.peerId, event.body.by);
         }
         if (event.body.kind === 'peerForfeited') {
             this.onPeerForfeited?.(event.body.peerId, event.body.reason);
-        }
-        // Our own stairs flag is ordered — stop re-asserting it
-        if (
-            event.body.kind === 'peerAtStairs' &&
-            event.body.peerId === this.session.selfId &&
-            this.stairsReport?.waiting === event.body.waiting &&
-            (
-                event.body.transitionId === undefined ||
-                this.stairsReport.transitionId === event.body.transitionId
-            )
-        ) {
-            this.stairsReport = null;
         }
         if (event.body.kind === 'matchEnded' && this.state.match !== before.match) {
             this.refreshRoundSignals();
@@ -1934,6 +2072,13 @@ export class FloorSyncService {
                 event.body.byPeerId,
                 this.defeatParticipants(event.body.enemyId),
             );
+        }
+        if (event.body.kind === 'missionCompleted') {
+            const wasDone = (before.completedMissions ?? []).includes(event.body.missionId);
+            const isDone = (this.state.completedMissions ?? []).includes(event.body.missionId);
+            if (!wasDone && isDone) {
+                this.onMissionCompleted?.(event.body.missionId, event.body.byPeerId);
+            }
         }
         // The floor's clock ran out (doc 30 §1.3). The host already settled
         // its own collapse before broadcasting; the rest follow here.
@@ -2070,6 +2215,14 @@ export class FloorSyncService {
         const newHostId = this.electFloorHost(this.state.floor);
         if (newHostId === this.session.selfId && !this.host) {
             this.host = new FloorHost(this.state.floor, this.state.seq);
+            this.intentSeen = { ...(this.state.intentSeen ?? {}) };
+            this.intentAhead = {};
+            this.bufferedIntents.clear();
+            this.intentOutbox = reanchorOutbox(
+                this.intentOutbox,
+                this.state.intentSeen?.[this.session.selfId] ?? 0,
+            );
+            this.finishIntentRecovery();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
             this.armRoundTimer();
         }
@@ -2164,7 +2317,8 @@ export class FloorSyncService {
             if (strikes >= needed) {
                 this.sweepStrikes.delete(peerId);
                 mplog('turn', `presence sweep: ${sid(peerId)} ${verdict} — leaving floor`);
-                events.push(this.host.peerLeft(peerId));
+                const scratch = events.reduce(applyEvent, this.state);
+                events.push(...this.host.peerDeparture(scratch, peerId));
             }
         }
         if (events.length === 0) return;
@@ -2207,10 +2361,9 @@ export class FloorSyncService {
     private refreshRoundSignals(): void {
         if (!this.state) return;
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, this.state);
-        // Drop in-flight intents old enough to be lost packets (safety —
-        // roundAdvanced also clears them) so the gate can't wedge shut
-        const now = Date.now();
-        this.pendingSpends = this.pendingSpends.filter(sentAt => now - sentAt < 5000);
+        // In-flight spends retire only through the ordered intent watermark.
+        // An arbitrary age used to reopen input after five seconds and let a
+        // guest act again while the host was merely lagged.
         const me = this.state.peers[this.session.selfId];
         // Danger-scoped gate (2026-07-15): only ENGAGED players wait for
         // the round — in combat range, or having already acted this round.

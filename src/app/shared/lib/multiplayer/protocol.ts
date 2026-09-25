@@ -54,6 +54,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { PMDBeamShape } from '../pokemon-data';
 import type { PresenceLocation } from '../../config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
+import type { DungeonMissionPlan } from '../missions/run-missions';
 
 export interface GridPos {
     x: number;
@@ -74,12 +75,25 @@ export interface RunStartPayload {
     floor?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
+    /** Union of every party member's compatible accepted missions. */
+    missionPlan?: DungeonMissionPlan;
     /**
      * Raid runs only: the ISO week the STARTER resolved. A follower whose own
      * resolution disagrees (offline fallback, skewed clock) must sit out —
      * same seed + different boss is a split-brain fight.
      */
     raidWeekKey?: string;
+}
+
+/** Starter asks every connected member for accepted jobs in one dungeon. */
+export interface MissionPlanRequest {
+    requestId: number;
+    dungeonId: string;
+}
+
+/** A member's owner-authored contribution to the plan. */
+export interface MissionPlanResponse extends MissionPlanRequest {
+    missions: Mission[];
 }
 
 /**
@@ -221,12 +235,22 @@ export type FloorIntent =
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
-     * and carries NO item or money: what was taken is the thief's own
-     * owner-authoritative business (doc 19 §1: a peer never names an item
-     * into anyone else's bag). All the floor needs to agree on is that the
-     * brothers are hostile now, and the host orders that for everyone.
+     * and carries NO item or money: the host derives the value from the
+     * shared shop claims, while the thief's bag remains owner-authoritative.
+     * `cause` distinguishes the one debt-free trigger, striking the keeper.
      */
-    | { kind: 'kecleonTheft' }
+    | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
+    /**
+     * The owner has resolved some or all of their host-visible Kecleon debt.
+     * Payment settles every held ware. A return names the original shelf
+     * tiles that were physically restored; sticky/consumed wares stay owed.
+     */
+    | {
+          kind: 'kecleonCheckout';
+          action: 'paid' | 'returned';
+          items?: GridPos[];
+          transactionId?: number;
+      }
     /**
      * I am standing on the stairs waiting for the party (or I am back in the
      * fight). Costs no action — it is a consequence of the step that already
@@ -235,7 +259,7 @@ export type FloorIntent =
      * (`enterStairsWait` removes the adapter, teammates drop the mirror), but
      * until the host ordered it, shared state still counted them as a live
      * round participant. Re-sendable like every other unacked intent (see
-     * `FloorSyncService.reassertStairsWait`).
+     * the generic floor intent outbox).
      */
     | {
           kind: 'stairsWait';
@@ -292,7 +316,9 @@ export type FloorIntent =
           /** Resolved stat-stage / travel-speed deltas, for a shared target. */
           boosts?: Record<string, number>;
       }
-    | { kind: 'wait'; spd?: number };
+    | { kind: 'wait'; spd?: number }
+    /** A locally satisfied mission objective, ordered once by the host. */
+    | { kind: 'completeMission'; missionId: string };
 
 /**
  * What a trap did when something finished a step on it (doc 30 §1.2).
@@ -309,14 +335,20 @@ export type TrapOutcome = 'sprung' | 'revealed' | 'smashed';
 
 export interface IntentEnvelope {
     from: string;
+    /** Origin floor; absent only for mixed-build peers. */
+    floor?: number;
     intent: FloorIntent;
     /** Client's local time — the host's round timer references its own clock. */
     sentAt: number;
+    /** Per-sender, per-floor sequence. Absent only for mixed-build peers. */
+    seq?: number;
 }
 
 // ─── events (host → everyone, ordered) ───
 
 export type FloorEventBody =
+    /** Highest contiguous intent received from each sender. */
+    | { kind: 'intentsSeen'; through: Record<string, number> }
     | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
     | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
     /** A peer passed their action (explicit wait, or timer auto-wait). */
@@ -333,7 +365,15 @@ export type FloorEventBody =
      * `FloorItemInstance`): a claim that arrives after the tile has been
      * re-stocked by a drop must not retire the new stack.
      */
-    | { kind: 'itemClaimed'; peerId: string; at: GridPos; itemKey: string; instanceId: string }
+    | {
+          kind: 'itemClaimed';
+          peerId: string;
+          at: GridPos;
+          itemKey: string;
+          instanceId: string;
+          count?: number;
+          shopPrice?: number;
+      }
     | { kind: 'peerRevived'; peerId: string; byPeerId: string }
     /**
      * A `reviveTeammate` intent was refused: nobody is down under that id
@@ -474,7 +514,21 @@ export type FloorEventBody =
     | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
-    | { kind: 'shopTurnedHostile'; byPeerId: string }
+    | { kind: 'shopTurnedHostile'; byPeerId: string; value?: number }
+    /** Host-validated payment/return of the exact shop instances still owed. */
+    | {
+          kind: 'shopDebtSettled';
+          peerId: string;
+          action: 'paid' | 'returned';
+          transactionId?: number;
+          items: {
+              at: GridPos;
+              instanceId: string;
+              itemKey: string;
+              count: number;
+              price: number;
+          }[];
+      }
     /**
      * A trap resolved, ordered for the whole floor (doc 30 §1.2 + doc 10 §2).
      *
@@ -482,7 +536,7 @@ export type FloorEventBody =
      * reveals the tile, draws it, and — for `smashed` — takes it off the
      * floor. `byPeerId`/`reportId` are the dedupe pair: the reducer no-ops a
      * report at or below `trapReports[byPeerId]`, which is what makes the
-     * sender's re-assert (see `TRAP_REASSERT_INTERVAL_MS`) safe for an
+     * sender's generic outbox retry safe for an
      * outcome that is not idempotent.
      *
      * `status`/`boosts` are the RESOLVED effect, and they are applied by
@@ -532,6 +586,8 @@ export type FloorEventBody =
       }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
+    /** Objective completion is floor state, so snapshots/replay retain it. */
+    | { kind: 'missionCompleted'; missionId: string; byPeerId: string }
     | { kind: 'stateHash'; hash: number };
 
 export interface FloorEvent {
@@ -598,49 +654,9 @@ export const SWEEP_STRIKES_GONE = 2;
  * tick rather than the full hub grace window.
  */
 export const SWEEP_STRIKES_OTHER_FLOOR = 2;
-/**
- * How long a peer waits for the host's ordered `enemyDefeated` echo before
- * re-sending its KO report (doc 10 §4 upstream back-stop). Long enough to be
- * well clear of a normal round-trip, short enough that a dropped intent
- * self-heals within a turn or two instead of never.
- */
-export const DEFEAT_REASSERT_INTERVAL_MS = 2_000;
-
-/**
- * Same back-stop for an item CLAIM. A lost `claimItem` is the quiet version
- * of the lost-`defeatEnemy` split-brain: the claimer walks away with the
- * item while every other client still shows it on the tile, and no floor
- * hash can see the difference because the host never learned the claim
- * happened. So an unconfirmed claim is re-sent until the host's ordered
- * `itemClaimed` comes back — which is also why the host answers a repeat
- * with the standing verdict rather than silence (`FloorHost.validate`).
- */
-export const CLAIM_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
-
-/**
- * Same back-stop for a TRAP report (doc 39 §1.2's taxonomy — a report, not a
- * request, so the retry is the sender's and the dedupe is the host's).
- *
- * A lost `trapSprung` leaves the floor disagreeing about what is on it: the
- * tile is revealed here and invisible there, or — worse — smashed here and
- * still armed there, which a teammate walks into. No state hash can see it
- * either, for doc 39 §1.3's reason: the event was never issued, so both
- * clients agree on everything that was.
- *
- * Re-asserted until the ordered `trapResolved` advances our watermark. Safe
- * to repeat because the report carries a per-sender `reportId` the reducer
- * dedupes on, and bounded by `TRAP_REASSERT_MAX_TRIES` so a report the host
- * refuses outright (we are not in its roster) cannot be re-sent forever.
- */
-export const TRAP_REASSERT_INTERVAL_MS = DEFEAT_REASSERT_INTERVAL_MS;
-
-/**
- * Give-up bound for a trap report (doc 39 §2.5's ten tries). Nothing is
- * refunded when one expires — a trap report is a REPORT (doc 39 §3.1), the
- * effect already happened locally, and the tile heals off the next host
- * snapshot's trap ledger.
- */
-export const TRAP_REASSERT_MAX_TRIES = 10;
+/** One floor-intent retry cadence and bound (doc 39). */
+export const INTENT_RESEND_INTERVAL_MS = 2_000;
+export const INTENT_RESEND_MAX_TRIES = 10;
 
 /**
  * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same

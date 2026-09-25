@@ -34,6 +34,7 @@ class FakeSession {
     answers: { payload: PartyWhereabouts; to: string }[] = [];
     location: PresenceLocation = 'hub';
     floor = 0;
+    private epoch = 0;
 
     onWhereRequest?: (from: string) => void;
     onWhereabouts?: (payload: PartyWhereabouts, from: string) => void;
@@ -41,6 +42,8 @@ class FakeSession {
     peers = () => this._peers();
     shareCode = this._shareCode.asReadonly();
     isActive = () => this._shareCode() !== null;
+    hasLivePeers = () => this._peers().length > 0;
+    connectionEpoch = () => this.epoch;
 
     joinParty = (code: string): boolean => {
         this.leaveParty();
@@ -52,6 +55,7 @@ class FakeSession {
     };
 
     leaveParty = (): void => {
+        this.epoch += 1;
         this.leaves += 1;
         forgetParty();
         this._shareCode.set(null);
@@ -85,6 +89,12 @@ describe('PartyRejoinService', () => {
         rejoin = TestBed.inject(PartyRejoinService);
     });
 
+    async function startRejoin(): Promise<void> {
+        rejoin.attemptRejoin();
+        await Promise.resolve();
+        TestBed.tick();
+    }
+
     afterEach(() => {
         vi.useRealTimers();
     });
@@ -97,18 +107,18 @@ describe('PartyRejoinService', () => {
             expect(rejoin.notifying()).toBe(false);
         });
 
-        it('joins the remembered code and says so while it waits', () => {
+        it('joins the remembered code and says so while it waits', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             expect(session.joined).toEqual(['QK7PW3']);
             expect(rejoin.status()).toBe('rejoining');
             expect(rejoin.code()).toBe('QK7PW3');
             expect(rejoin.notifying()).toBe(true);
         });
 
-        it('settles as rejoined the moment any peer speaks', () => {
+        it('settles as rejoined the moment any peer connects', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             session.peerAppears();
             expect(rejoin.status()).toBe('rejoined');
             // …and the wait timer can no longer pull the rug out.
@@ -117,44 +127,79 @@ describe('PartyRejoinService', () => {
             expect(session.isActive()).toBe(true);
         });
 
-        it('treats a room nobody is in as a failure, and clears the code', () => {
+        it('retries a room before deciding nobody is in it, then clears the code', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             // The room "joined" fine — that is exactly the trap.
             expect(session.isActive()).toBe(true);
-            vi.advanceTimersByTime(BALANCE.partyRejoinPeerWaitMs);
+            for (const delay of BALANCE.partyRejoinBackoffMs) {
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
+                expect(rejoin.status()).toBe('retrying');
+                await vi.advanceTimersByTimeAsync(delay);
+                expect(rejoin.status()).toBe('rejoining');
+            }
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
             expect(rejoin.status()).toBe('empty');
             expect(session.isActive()).toBe(false);
             expect(recallParty()).toBeNull();
         });
 
-        it('keeps the code when it is the network that is down, not the party', () => {
+        it('rejoins when the host appears on a bounded retry', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
+            expect(rejoin.status()).toBe('retrying');
+            expect(recallParty()?.code).toBe('QK7PW3');
+
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinBackoffMs[0]);
+            session.peerAppears();
+
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+            expect(rejoin.status()).toBe('rejoined');
+            expect(session.isActive()).toBe(true);
+        });
+
+        it('does not let a delayed retry replace a room the player opened', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
+            expect(rejoin.status()).toBe('retrying');
+
+            session.joinParty('AB2CD3');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinBackoffMs[0]);
+
+            expect(session.joined).toEqual(['QK7PW3', 'AB2CD3']);
+            expect(session.shareCode()).toBe('AB2CD3');
+            expect(rejoin.status()).toBe('idle');
+        });
+
+        it('keeps the code when it is the network that is down, not the party', async () => {
             rememberParty('QK7PW3');
             session.canJoin = false;
-            rejoin.attemptRejoin();
+            await startRejoin();
             expect(rejoin.status()).toBe('offline');
             expect(recallParty()?.code).toBe('QK7PW3');
         });
 
-        it('tries once per session, even though the hub calls it on every entry', () => {
+        it('tries once per session, even though the hub calls it on every entry', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             session.peerAppears();
             rejoin.attemptRejoin();
             expect(session.joined).toEqual(['QK7PW3']);
         });
 
-        it('leaves an already-active party alone', () => {
+        it('leaves an already-active party alone', async () => {
             session.joinParty('AB2CD3');
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             expect(session.shareCode()).toBe('AB2CD3');
             expect(rejoin.status()).toBe('idle');
         });
 
-        it('can be cancelled by a player who refreshed in order to leave', () => {
+        it('can be cancelled by a player who refreshed in order to leave', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             rejoin.cancel();
             expect(session.isActive()).toBe(false);
             expect(recallParty()).toBeNull();
@@ -164,9 +209,9 @@ describe('PartyRejoinService', () => {
             expect(rejoin.status()).toBe('idle');
         });
 
-        it('can be dismissed without leaving the party', () => {
+        it('can be dismissed without leaving the party', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             session.peerAppears();
             rejoin.dismiss();
             expect(rejoin.notifying()).toBe(false);
@@ -202,9 +247,9 @@ describe('PartyRejoinService', () => {
     });
 
     describe('following the party to where it actually is', () => {
-        function rejoinSuccessfully(): void {
+        async function rejoinSuccessfully(): Promise<void> {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             session.peerAppears();
         }
 
@@ -214,8 +259,8 @@ describe('PartyRejoinService', () => {
             floor: 3,
         };
 
-        it('asks the party rather than restoring our own last scene', () => {
-            rejoinSuccessfully();
+        it('asks the party rather than restoring our own last scene', async () => {
+            await rejoinSuccessfully();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
             expect(session.whereRequests).toBe(1);
@@ -224,8 +269,8 @@ describe('PartyRejoinService', () => {
             expect(follow).toHaveBeenCalledWith(dungeonAnswer);
         });
 
-        it('waits out the window for a dungeon answer before settling on the hub', () => {
-            rejoinSuccessfully();
+        it('waits out the window for a dungeon answer before settling on the hub', async () => {
+            await rejoinSuccessfully();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
             // A teammate idling in the square answers first. The party can be
@@ -237,8 +282,8 @@ describe('PartyRejoinService', () => {
             expect(follow).toHaveBeenCalledWith(dungeonAnswer);
         });
 
-        it('lands on the hub when nobody claims a run', () => {
-            rejoinSuccessfully();
+        it('lands on the hub when nobody claims a run', async () => {
+            await rejoinSuccessfully();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
             session.onWhereabouts?.({ location: 'hub' }, FRIEND);
@@ -246,9 +291,9 @@ describe('PartyRejoinService', () => {
             expect(follow).toHaveBeenCalledWith(null);
         });
 
-        it('waits for the rejoin to settle before asking', () => {
+        it('waits for the rejoin to settle before asking', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
             // Nothing on the wire yet: the mesh is still coming up, and a
@@ -258,12 +303,15 @@ describe('PartyRejoinService', () => {
             expect(session.whereRequests).toBe(1);
         });
 
-        it('asks nothing when the rejoin failed', () => {
+        it('asks nothing when the rejoin failed', async () => {
             rememberParty('QK7PW3');
-            rejoin.attemptRejoin();
+            await startRejoin();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
-            vi.advanceTimersByTime(BALANCE.partyRejoinPeerWaitMs);
+            for (const delay of BALANCE.partyRejoinBackoffMs) {
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs + delay);
+            }
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
             expect(session.whereRequests).toBe(0);
             expect(follow).toHaveBeenCalledWith(null);
         });
@@ -279,8 +327,8 @@ describe('PartyRejoinService', () => {
             expect(follow).not.toHaveBeenCalled();
         });
 
-        it('is a one-shot — a second hub entry does not re-ask', () => {
-            rejoinSuccessfully();
+        it('is a one-shot — a second hub entry does not re-ask', async () => {
+            await rejoinSuccessfully();
             rejoin.followRejoinedParty(vi.fn());
             rejoin.followRejoinedParty(vi.fn());
             expect(session.whereRequests).toBe(1);

@@ -60,8 +60,8 @@ import {
     applyPeerPresenceToMirror,
     captureEnemyCarry,
     createEntityStats,
+    createRosterStats,
     createKecleonStats,
-    applyPermanentBoosts,
     addCombatBonus,
     getBossMoveset,
     getDefaultMoveset,
@@ -91,7 +91,6 @@ import type {
 } from '../../../shared/lib/dungeon/turn-system';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
-import { DEFEAT_REASSERT_INTERVAL_MS } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
@@ -106,6 +105,7 @@ import {
     deliveryItemsLeftHome,
     mayStageMissionItem,
     ownsRunMission,
+    runMissionsFromPlan,
     runMissionsFromShared,
 } from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
@@ -258,7 +258,7 @@ import {
     resolveMega,
     megaEligibility,
 } from '../../../shared/lib/pokemon-data';
-import { applyIqStatSkills, iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
+import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { RescueRewardDialogComponent } from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
@@ -429,12 +429,6 @@ export class DungeonScene extends BaseScene {
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
     /**
-     * Puppet: enemies our sim killed, awaiting the host's ordered
-     * `enemyDefeated` echo — id → last time we reported it (see
-     * reassertPendingDefeats).
-     */
-    private pendingDefeatReports = new Map<string, { lastSentAt: number; byPlayer: boolean }>();
-    /**
      * Enemies whose EXP this client has already banked — our own kills
      * (paid by the engine's local award) and teammates' kills we took a cut
      * of. A defeat reaches us twice on purpose: once as the ordered event,
@@ -459,7 +453,12 @@ export class DungeonScene extends BaseScene {
             lastMv?: number;
         }
     >();
-    private ghostsLoading = new Set<string>();
+    private ghostsLoading = new Map<string, string>();
+    /** Latest render identity, so a late old-species/forme load is discarded. */
+    private ghostWanted = new Map<
+        string,
+        { species: string; x: number; y: number; mega: string }
+    >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
@@ -578,6 +577,8 @@ export class DungeonScene extends BaseScene {
         string,
         { destroy(): void; warpAway?(): void }
     >();
+    /** Tile half of each client, so an ordered peer completion removes it too. */
+    private missionClientTiles = new Map<string, GridPosition>();
     /** Player stats/moves carried across floor rebuilds (stages reset per floor). */
     private carryOver?: {
         stats: EntityStats;
@@ -1251,51 +1252,7 @@ export class DungeonScene extends BaseScene {
         // last reported tile arrives a sample late.
         this.publishDownedTeammates();
         this.reconcileReplicatedEnemies();
-        this.reassertPendingDefeats();
-        // Our own KO rides the same back-stop as our enemy kills: the host
-        // cross-checks it against the HP published a few lines above, so the
-        // first report can legitimately beat its own evidence.
-        this.floorSync.reassertSelfFaint();
         this.reconcileSelfPosition();
-    }
-
-    /**
-     * Upstream (peer → host) reliability back-stop (doc 10 §4).
-     *
-     * Every other bucket of shared state has a reconciler, but the intent
-     * channel itself had none: `submitIntent` is fire-and-forget, and it is
-     * silently dropped when the receiving client isn't the host yet (join
-     * race), is mid host-migration, or the datagram never lands. A lost
-     * `defeatEnemy` was UNRECOVERABLE — the enemy stayed dead on the killer's
-     * screen and alive on everyone else's, forever:
-     *  - the periodic state hash can't see it (both sides agree the enemy is
-     *    NOT in `defeatedEnemies`; the divergence is only in the local sim),
-     *  - reconcileReplicatedEnemies skips locally-dead enemies by design.
-     *
-     * So the killer re-asserts its own KO until the host's ordered
-     * `enemyDefeated` comes back. `defeatEnemy` is idempotent host-side
-     * (`isEnemyDefeated` short-circuits duplicates), which is exactly why the
-     * DEFEAT is what we replay and not the damage — re-sending `damageEnemy`
-     * would double-apply.
-     */
-    private reassertPendingDefeats(): void {
-        if (this.pendingDefeatReports.size === 0) return;
-        if (!this.session.isActive() || this.floorSync.isHosting()) {
-            this.pendingDefeatReports.clear();
-            return;
-        }
-        const now = Date.now();
-        for (const [enemyId, report] of [...this.pendingDefeatReports]) {
-            if (this.floorSync.isEnemyDefeatedShared(enemyId)) {
-                this.pendingDefeatReports.delete(enemyId);
-                continue;
-            }
-            if (now - report.lastSentAt < DEFEAT_REASSERT_INTERVAL_MS) continue;
-            // Replayed verbatim, `byPlayer` included: a retry that forgot
-            // the team earned this kill would pay the party nothing.
-            this.pendingDefeatReports.set(enemyId, { ...report, lastSentAt: now });
-            this.floorSync.reportEnemyDefeated(enemyId, report.byPlayer);
-        }
     }
 
     /**
@@ -1363,11 +1320,6 @@ export class DungeonScene extends BaseScene {
             this.lastReportedPos = { ...pos };
             this.floorSync.reportMove({ x: pos.x, y: pos.y }, roomIndex);
         }
-
-        // Our stairs flag is fire-and-forget like every other intent, so it
-        // is re-asserted until the host's ordered echo lands — nothing else
-        // would ever re-send it, because a waiter has stopped taking turns.
-        this.floorSync.reassertStairsWait();
 
         // Round lockstep (doc 10 §3): a player who can't act right now —
         // downed awaiting revive, waiting on the stairs, or watching a
@@ -1596,6 +1548,17 @@ export class DungeonScene extends BaseScene {
         const floor = this.dungeonTurnStore.floorNumber();
         const onFloor = this.session.peersOnFloor(floor);
         const present = new Set(onFloor.map(p => p.peerId));
+        for (const peer of onFloor) {
+            this.ghostWanted.set(peer.peerId, {
+                species: peer.species,
+                x: peer.x,
+                y: peer.y,
+                mega: peer.mega ?? '',
+            });
+        }
+        for (const peerId of this.ghostWanted.keys()) {
+            if (!present.has(peerId)) this.ghostWanted.delete(peerId);
+        }
 
         // Remove ghosts that left the floor/party
         for (const [peerId, ghost] of this.ghostSprites) {
@@ -1634,12 +1597,13 @@ export class DungeonScene extends BaseScene {
                 this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
                 continue;
             }
-            if (this.ghostsLoading.has(peer.peerId)) continue;
             // Never spawn off a placeholder identity — wait for the peer's
             // presence to carry their real species instead of substituting
             if (!this.knownSpecies(peer.species)) continue;
-            this.ghostsLoading.add(peer.peerId);
-            void this.spawnGhost(peer.peerId, peer.species, peer.x, peer.y, peerMega);
+            const signature = `${peer.species}:${peerMega}`;
+            if (this.ghostsLoading.get(peer.peerId) === signature) continue;
+            this.ghostsLoading.set(peer.peerId, signature);
+            void this.spawnGhost(peer.peerId, peer.species, peerMega);
         }
 
         this.reconcilePeerMirrors(onFloor, present);
@@ -1757,8 +1721,24 @@ export class DungeonScene extends BaseScene {
         this.floorSync.startFloor(
             this.dungeonTurnStore.floorNumber(),
             this.run.sparring() ?? undefined,
-            { joiningInProgress },
+            {
+                joiningInProgress,
+                missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
+            },
         );
+        this.floorSync.seedFloorShop(
+            this.dungeonState.getShopTiles().flatMap(at => {
+                const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+                if (!item || item.pickedUp || item.shopPrice === undefined) return [];
+                return [{
+                    at,
+                    itemKey: item.itemKey,
+                    count: item.count,
+                    price: item.shopPrice,
+                }];
+            }),
+        );
+        this.floorSync.onMissionCompleted = missionId => this.settleMissionCompletion(missionId);
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -1923,10 +1903,9 @@ export class DungeonScene extends BaseScene {
     private async spawnGhost(
         peerId: string,
         species: string,
-        x: number,
-        y: number,
         mega = '',
     ): Promise<void> {
+        const signature = `${species}:${mega}`;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A mega-evolved teammate renders in their mega art; the loader
@@ -1940,9 +1919,18 @@ export class DungeonScene extends BaseScene {
                 species,
                 { ...(mega ? { mega } : {}), animations: DUNGEON_ACTOR_ANIMATIONS },
             );
-            if (!manager || this.ghostSprites.has(peerId)) return;
+            const latest = this.ghostWanted.get(peerId);
+            if (!manager) return;
+            if (
+                !latest ||
+                `${latest.species}:${latest.mega}` !== signature ||
+                this.ghostSprites.has(peerId)
+            ) {
+                manager.destroy();
+                return;
+            }
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(tileToWorld(x), tileToWorld(y));
+            const sprites = driver.initSprites(tileToWorld(latest.x), tileToWorld(latest.y));
             driver.ensureAnimations();
             driver.setIdle('down');
             // Translucent so teammates never read as targetable entities
@@ -1958,7 +1946,9 @@ export class DungeonScene extends BaseScene {
                 walking: false,
             });
         } finally {
-            this.ghostsLoading.delete(peerId);
+            if (this.ghostsLoading.get(peerId) === signature) {
+                this.ghostsLoading.delete(peerId);
+            }
         }
     }
 
@@ -1969,6 +1959,7 @@ export class DungeonScene extends BaseScene {
         }
         this.ghostSprites.clear();
         this.ghostsLoading.clear();
+        this.ghostWanted?.clear();
         for (const mirror of this.peerMirrors.values()) {
             this.entityGrid?.remove(mirror);
         }
@@ -2237,7 +2228,12 @@ export class DungeonScene extends BaseScene {
             leaderMegaForme?.megaSpecies,
         );
         this.playerAdapter.megaForme = leaderMegaForme?.forme;
-        if (this.leaderEntry && this.leaderEntry.xp > 0) {
+        if (this.leaderEntry && freshEntry) {
+            this.playerAdapter.stats = createRosterStats(
+                this.leaderEntry,
+                leaderMegaForme?.megaSpecies,
+            );
+        } else if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
@@ -2284,13 +2280,6 @@ export class DungeonScene extends BaseScene {
             this.leaderEntry?.dexNo ?? 0,
             getPMDSpecies(this.playerAdapter.speciesName)?.eggGroups ?? [],
         );
-        if (freshEntry) {
-            // Vitamin boosts persist on the roster (doc 06 §4) — applied on
-            // top of the computed stats, BEFORE the multiplicative IQ skills.
-            applyPermanentBoosts(this.playerAdapter.stats, this.leaderEntry?.statBoosts);
-            applyIqStatSkills(this.playerAdapter.stats);
-        }
-
         this.playerAdapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
@@ -2775,8 +2764,43 @@ export class DungeonScene extends BaseScene {
             this.startMultiplayerFloor();
             // A teammate robbed the stall (or we did, and the host ordered
             // it): every client agrees the brothers are hostile from here
-            this.floorSync.onShopTurnedHostile = () => {
+            this.floorSync.onShopTurnedHostile = byPeerId => {
+                if (byPeerId !== this.session.selfId) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.shop.thief');
+                }
+                // One robbery turns every outstanding hold into theft. Each
+                // owner banks only their own value; direct store mutation
+                // avoids echoing a second theft intent back to the host.
+                if (this.dungeonTurnStore.unpaidItems().length > 0) {
+                    this.dungeonTurnStore.commitShopTheft();
+                }
                 void this.turnShopHostile();
+            };
+            this.turnEngine.onShopDebtSettled = (action, items) => {
+                this.floorSync.reportKecleonCheckout(
+                    action,
+                    items.map(item => ({ ...item.from })),
+                );
+            };
+            this.floorSync.onShopDebtSettled = (peerId, action, items) => {
+                if (action !== 'returned' || peerId === this.session.selfId) return;
+                for (const item of items) {
+                    this.dungeonState.setShopItemAt(
+                        item.at.x,
+                        item.at.y,
+                        item.itemKey,
+                        item.count,
+                        item.price,
+                    );
+                    EventBus.emit(AppEvents.ITEM_DROPPED, {
+                        x: item.at.x,
+                        y: item.at.y,
+                        itemKey: item.itemKey,
+                        count: item.count,
+                        replicated: true,
+                        shopReturn: true,
+                    });
+                }
             };
             this.floorSync.onClaimRejected = (at, itemKey, count) => {
                 // Poké piles were banked into run money on pickup — refund
@@ -3058,7 +3082,6 @@ export class DungeonScene extends BaseScene {
             };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
-            this.pendingDefeatReports.clear(); // enemy ids don't outlive a floor
             this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -3707,7 +3730,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ITEM_DROPPED, data => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
-            if (this.session.isActive() && !data.replicated) {
+            if (this.session.isActive() && !data.replicated && !data.shopReturn) {
                 this.floorSync.reportItemDropped(
                     { x: data.x, y: data.y },
                     data.itemKey,
@@ -4053,6 +4076,7 @@ export class DungeonScene extends BaseScene {
             this.activeMissions = [];
             for (const sprite of this.missionClientSprites.values()) sprite.destroy();
             this.missionClientSprites.clear();
+            this.missionClientTiles?.clear();
             const stolenValue = this.dungeonTurnStore.shopTheftValue();
             // A collapse is its own punishment: the haul is gone with the
             // team, so there is nothing to have got away with.
@@ -4174,16 +4198,8 @@ export class DungeonScene extends BaseScene {
                 // pay a solo player either, and the party's EXP fan-out
                 // hangs off this flag, so it must not pay one here.
                 const byPlayer = this.wasPlayerKill(data.defeatedBy);
-                // Remember it until the host's ordered `enemyDefeated` event
-                // comes back — intents are fire-and-forget, and a lost one
-                // used to leave the enemy dead here and alive everywhere else
-                // forever (see reassertPendingDefeats).
-                if (!this.floorSync.isHosting()) {
-                    this.pendingDefeatReports.set(data.entityId, {
-                        lastSentAt: Date.now(),
-                        byPlayer,
-                    });
-                }
+                // The sequenced floor outbox retains this report until the
+                // host's ordered delivery watermark acknowledges it.
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
             if (data.entityId.startsWith('escort-')) {
@@ -4193,6 +4209,10 @@ export class DungeonScene extends BaseScene {
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
             this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-defeated');
+            if (this.session.isActive()) {
+                this.floorSync.reportMissionCompleted(missionId);
+                return;
+            }
             // Not awaited (a bus handler), but not fire-and-forget either:
             // the write rides SaveService's mission queue, so a claim at the
             // board is ordered after it and a late one cannot undo a claim.
@@ -4204,47 +4224,31 @@ export class DungeonScene extends BaseScene {
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
             if (!data.satisfied) return;
-            const clientSprite = this.missionClientSprites.get(data.missionId);
-            if (clientSprite?.warpAway) clientSprite.warpAway();
-            else clientSprite?.destroy();
-            this.missionClientSprites.delete(data.missionId);
-            if (this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
-                void this.saveService.completeMission(data.missionId, { reached: true });
-            } else {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
+            if (this.session.isActive()) {
+                this.floorSync.reportMissionCompleted(data.missionId);
+                return;
             }
-            this.markMissionObjectiveDone(data.missionId);
-            // Player-rescue (doc 05 §4): tell the server the fallen team is saved
-            const rescueJobId = rescueJobIdFrom(data.missionId);
-            const rescueCode = rescueCodeFrom(data.missionId);
-            if ((rescueJobId !== null || rescueCode) && this.ownsMission(data.missionId)) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
-                // The rescue column (doc 30 §3.3): yellow, on the rescuer's
-                // own tile, because that is where the fallen team is picked
-                // up from — the client sprite has already warped away above.
-                const at = this.player?.currentGridPosition;
-                if (at) emitColumn('rescue-arrival', { at });
-                if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
-                if (rescueCode) this.mintAokCode(rescueCode);
-            }
+            this.settleMissionCompletion(data.missionId);
         });
 
         // Unpaid wares left the shop (doc 30 §1.3). Our own client turns the
         // brothers hostile immediately — the thief should never get a quiet
         // floor while an intent round-trips — and in a party the intent goes
         // out so the HOST spawns one authoritative posse for everyone.
-        this.onBus(AppEvents.KECLEON_THEFT, () => {
+        this.onBus(AppEvents.KECLEON_THEFT, data => {
             // A theft committed as the run ENDS (Escape Orb, the run-end
             // catch-all) is bookkeeping, not a fight: the rank penalty still
             // lands, but there is nobody left on the floor to hunt and the
             // hub's own BGM is two frames away.
             if (this.dungeonTurnStore.endReason() !== null) {
+                if (this.session.isActive()) {
+                    this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
+                }
                 this.dungeonTurnStore.setShopHostile(true);
                 return;
             }
             if (this.session.isActive()) {
-                this.floorSync.reportKecleonTheft();
+                this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
                 // The host's own theft is ordered back to it through
                 // shopTurnedHostile, so only a puppet acts locally here.
                 if (this.floorSync.isHosting()) return;
@@ -5549,20 +5553,12 @@ export class DungeonScene extends BaseScene {
 
         const stats = carry
             ? { ...carry.stats, statStages: { ...DEFAULT_PMD_STAT_STAGES }, travelSpeed: 1, charging: undefined, lastDamageTaken: undefined }
-            : createEntityStats(mega?.megaSpecies ?? entry.species, entry.level);
-        if (!carry && entry.xp > 0) {
-            stats.xp = entry.xp;
-        }
+            : createRosterStats(entry, mega?.megaSpecies);
         // IQ (doc 16) — allies get their own IQ skills too; Brick Tough once.
         stats.iq = entry.iq ?? 0;
         stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
-        if (!carry) {
-            // Vitamin boosts before multiplicative IQ skills (mirrors leader)
-            applyPermanentBoosts(stats, entry.statBoosts);
-            applyIqStatSkills(stats);
-        }
         const accessoryIds = await this.appearance.get(entry.id);
         // The tile was picked BEFORE the sprite load above — anything else
         // spawning in that window could have taken it. Re-check now, right
@@ -5937,6 +5933,10 @@ export class DungeonScene extends BaseScene {
      * settles both halves of it — what the party took, and what it dropped.
      */
     private adoptSharedFloor(state: FloorSimState): void {
+        if (state.shopHostile) void this.turnShopHostile();
+        for (const missionId of state.completedMissions ?? []) {
+            this.settleMissionCompletion(missionId);
+        }
         for (const enemyId of state.defeatedEnemies) {
             const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === enemyId);
             if (!enemy) continue;
@@ -6291,7 +6291,10 @@ export class DungeonScene extends BaseScene {
      * divergence the ordered event stream can never repair by itself.
      */
     private reconcileFloorItems(
-        ledger: { at: GridPosition; item: { itemKey: string; count: number; by?: string } }[],
+        ledger: {
+            at: GridPosition;
+            item: { itemKey: string; count: number; by?: string; shopPrice?: number };
+        }[],
     ): void {
         if (ledger.length === 0) return;
         for (const { at, item } of ledger) {
@@ -6301,8 +6304,25 @@ export class DungeonScene extends BaseScene {
             }
             // Still free: a drop we may never have heard about. Re-lay it.
             const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
-            if (existing && !existing.pickedUp && existing.itemKey === item.itemKey) continue;
-            this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+            if (
+                existing &&
+                !existing.pickedUp &&
+                existing.itemKey === item.itemKey &&
+                existing.shopPrice === item.shopPrice
+            ) {
+                continue;
+            }
+            if (item.shopPrice !== undefined) {
+                this.dungeonState.setShopItemAt(
+                    at.x,
+                    at.y,
+                    item.itemKey,
+                    item.count,
+                    item.shopPrice,
+                );
+            } else {
+                this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count);
+            }
         }
         this.itemManager?.clear();
         this.itemManager?.renderItems(this.dungeonState.getItemLocations());
@@ -6877,6 +6897,17 @@ export class DungeonScene extends BaseScene {
             return;
         }
         const docs = await this.saveService.getMissions();
+        const plan = this.run.missionPlan();
+        if (plan) {
+            this.activeMissions = runMissionsFromPlan(
+                plan,
+                docs,
+                def.id,
+            );
+            this.publishMissionObjectives();
+            await this.warnDeliveriesLeftInStorage();
+            return;
+        }
         const shared = this.run.consumeSharedMissions();
         if (shared) {
             this.activeMissions = runMissionsFromShared(shared, docs, def.id);
@@ -6935,6 +6966,45 @@ export class DungeonScene extends BaseScene {
         this.publishMissionObjectives();
     }
 
+    /** Apply one ordered completion to the physical floor and owner ledger. */
+    private settleMissionCompletion(missionId: string): void {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (!entry) return;
+        if (entry.doc ? entry.doc.status !== 'accepted' : this.sharedMissionsDone.has(missionId)) {
+            return;
+        }
+
+        const tile = this.missionClientTiles.get(missionId);
+        if (tile) this.dungeonState.clearMissionClient(tile.x, tile.y);
+        this.missionClientTiles.delete(missionId);
+        const sprite = this.missionClientSprites.get(missionId);
+        if (sprite?.warpAway) sprite.warpAway();
+        else sprite?.destroy();
+        this.missionClientSprites.delete(missionId);
+
+        const owned = this.ownsMission(missionId);
+        if (owned) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
+            void this.saveService.completeMission(
+                missionId,
+                entry.mission.type === 'defeat-outlaw' ? { defeated: true } : { reached: true },
+            );
+        } else {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.peer-complete');
+        }
+        this.markMissionObjectiveDone(missionId);
+
+        const rescueJobId = rescueJobIdFrom(missionId);
+        const rescueCode = rescueCodeFrom(missionId);
+        if ((rescueJobId !== null || rescueCode) && owned) {
+            this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
+            const at = this.player?.currentGridPosition;
+            if (at) emitColumn('rescue-arrival', { at });
+            if (rescueJobId !== null) void this.rescue.complete(rescueJobId);
+            if (rescueCode) this.mintAokCode(rescueCode);
+        }
+    }
+
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
     private ownsMission(missionId: string): boolean {
         return ownsRunMission(this.activeMissions, missionId);
@@ -6962,6 +7032,9 @@ export class DungeonScene extends BaseScene {
 
     /** Spawn outlaws / clients / mission items on the target floor (doc 05 §1). */
     private async spawnMissionObjectives(): Promise<void> {
+        // Floor coordinates belong to this build only. A completion replay
+        // must never clear the old floor’s tile on the new floor.
+        this.missionClientTiles.clear();
         const floor = this.dungeonTurnStore.floorNumber();
 
         // Escorts join as fragile allies on floor 1 and must survive to the
@@ -7052,6 +7125,7 @@ export class DungeonScene extends BaseScene {
             wants,
             stored: !!wants && this.storedDeliveryItems.has(wants),
         });
+        this.missionClientTiles.set(mission.id, { ...pos });
         try {
             const sprite = getPMDSpriteInfo(species);
             const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);

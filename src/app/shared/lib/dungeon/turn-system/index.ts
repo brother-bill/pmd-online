@@ -75,6 +75,7 @@ export { DungeonPathfinder } from './dungeon-pathfinder';
 export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
+    createRosterStats,
     createKecleonStats,
     applyPermanentBoosts,
     getDefaultMoveset,
