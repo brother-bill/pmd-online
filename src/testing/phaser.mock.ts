@@ -107,6 +107,7 @@ export class TestScene {
  * quietly asserting the wrong name.
  */
 export const PHASER_EVENTS = {
+    Scenes: { Events: { CREATE: 'create', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
     Loader: { Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' } },
     Animations: {
         Events: {
@@ -141,10 +142,14 @@ export const PHASER_EVENTS = {
  */
 class GamepadPlugin {}
 
-/** The `Phaser.Input` surface the gamepad patch reaches for. */
+/**
+ * The `Phaser.Input` surface the gamepad patch and the walkers reach for.
+ * Key codes are Phaser's own (`Input.Keyboard.KeyCodes`), verbatim.
+ */
 export const PHASER_INPUT = {
     Events: { UPDATE: 'update' },
     Gamepad: { GamepadPlugin },
+    Keyboard: { KeyCodes: { SHIFT: 16, ESC: 27, SPACE: 32, OPEN_BRACKET: 219, CLOSED_BRACKET: 221 } },
 } as const;
 
 /**

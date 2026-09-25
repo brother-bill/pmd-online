@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
 import { tileToWorld } from '../../../config/dungeon.config';

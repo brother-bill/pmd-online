@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "ng serve --port 4201 --host 0.0.0.0",
         "build": "ng build",
-        "lint": "eslint .",
+        "lint": "eslint . && node --test eslint-rules/*.test.mjs",
         "test": "ng test --watch=false",
         "test:goldens:update": "UPDATE_GOLDENS=1 ng test --watch=false",
         "test:watch": "ng test --watch",
@@ -27,6 +27,7 @@
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
         "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
+        "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:sprite-load": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",
         "measure:camera-jitter": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-camera-jitter.ts",
         "measure:kitchen": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-kitchen.ts",

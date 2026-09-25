@@ -15,7 +15,6 @@ function mount(deferManifest = false) {
     const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk', 'Attack']));
     const events = new EventEmitter();
     const key = Object.assign(new EventEmitter(), { isDown: false });
-    vi.stubGlobal('Phaser', { Input: { Keyboard: { KeyCodes: { SHIFT: 16, SPACE: 32 } } } });
     const addSprite = fake.scene.add.sprite;
     fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) => {
         const sprite = addSprite(...args);
@@ -55,7 +54,6 @@ async function initialized(f: ReturnType<typeof mount>) {
 
 afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     TestBed.resetTestingModule();
 });
 

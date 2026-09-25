@@ -1,4 +1,6 @@
 // dungeon-data-manager.ts
+import Phaser from 'phaser';
+
 export interface DungeonTileData {
     type: number; // 0,1,2 for wall/secondary/floor
     variant: string;
