@@ -360,8 +360,15 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             // can honestly be. Absent reads as 1 (the shape older clients
             // send); present-but-absurd is a refusal, per rule 1.
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
-            if (!at || !key || bad(count)) return null;
-            return { kind: 'dropItem', at, itemKey: key, count: count ?? undefined };
+            const catcher = optional(raw['catcher'], v => id(v));
+            if (!at || !key || bad(count) || bad(catcher)) return null;
+            return {
+                kind: 'dropItem',
+                at,
+                itemKey: key,
+                count: count ?? undefined,
+                catcher: catcher ?? undefined,
+            };
         }
         case 'throwItem': {
             const direction = id(raw['direction']);
@@ -664,7 +671,10 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const key = itemKey(raw['itemKey']);
             const instanceId = id(raw['instanceId']);
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
-            if (!byPeerId || !at || !key || !instanceId || bad(count)) return null;
+            const catcherPeerId = optional(raw['catcherPeerId'], v => id(v));
+            if (!byPeerId || !at || !key || !instanceId || bad(count) || bad(catcherPeerId)) {
+                return null;
+            }
             return {
                 kind: 'itemDropped',
                 byPeerId,
@@ -672,6 +682,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 itemKey: key,
                 count: count ?? undefined,
                 instanceId,
+                catcherPeerId: catcherPeerId ?? undefined,
             };
         }
         case 'peerThrew': {

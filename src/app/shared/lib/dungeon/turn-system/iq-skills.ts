@@ -48,8 +48,9 @@ import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from
  *
  * NOT WIRED (4) — no subsystem in this game to act on: Escapist (the FAQ's own
  * text is "no real effect"); Collector (no deposit-box drops); Item Master (no
- * ally-item-use AI); Item Catcher (nothing throws items AT the party in this
- * game). (iqNatureGifter has a predicate but awaits party-wide seed effects.)
+ * ally-item-use AI); Item Catcher (no enemy throws items AT the party, and a
+ * teammate catches a plain throw without it — `isCatchableThrow`).
+ * (iqNatureGifter has a predicate but awaits party-wide seed effects.)
  *
  * House Avoider IS wired (2026-07-19): armed-house tiles join the ally hazard
  * avoider via context.isArmedMonsterHouseAt.

@@ -237,8 +237,12 @@ export type FloorIntent =
      * action — it's a consequence of one already spent. Without this the
      * stack existed on the dropper's client only: teammates saw an empty
      * tile and could never pick it up.
+     *
+     * `catcher`: the peer a thrown item was handed to (doc 06 §3.6) — their
+     * client picks it up on arrival. The item is on the floor either way,
+     * so a catcher who is gone, full or never hears of it loses nothing.
      */
-    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number }
+    | { kind: 'dropItem'; at: GridPos; itemKey: string; count?: number; catcher?: string }
     /**
      * I walked out of the floor's Kecleon shop with unpaid wares (doc 30
      * §1.3). Costs no action — it is a consequence of a step already spent —
@@ -503,6 +507,9 @@ export type FloorEventBody =
           itemKey: string;
           count?: number;
           instanceId: string;
+          /** The peer who catches it (see the `dropItem` intent). The host
+           *  only names one who is on this floor and is not the thrower. */
+          catcherPeerId?: string;
       }
     /**
      * A move intent lost host arbitration (tile already taken, or the

@@ -4349,6 +4349,42 @@ export class TurnEngine implements TurnEngineContext {
         return this.playerAdapter.stats.hp <= 0;
     }
 
+    /**
+     * MP: a teammate threw us an item that does nothing on hit (an Apple, a
+     * Gummi) — we CATCH it (doc 06 §3.6, owner 2026-09-25). It is already on
+     * our floor at `at` (the replicated drop); this is the pickup, through
+     * the same `ITEM_PICKED_UP` and so the same host claim as walking onto
+     * it, which is what keeps it in exactly one bag. Nothing is eaten.
+     *
+     * A full bag, a KO or a tile that no longer holds that item (somebody
+     * got there first) leaves it where it is: on the floor, pickable by
+     * anyone, never lost. Returns whether we caught it.
+     */
+    catchThrownItem(at: GridPosition, itemKey: string, count = 1): boolean {
+        const item = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
+        if (
+            !item ||
+            item.pickedUp ||
+            item.itemKey !== itemKey ||
+            item.shopPrice !== undefined ||
+            this.playerAdapter.stats.hp <= 0
+        ) {
+            return false;
+        }
+        const name = getItemDef(itemKey)?.name ?? itemKey;
+        if (!this.store.addToInventory(itemKey, count)) {
+            this.addMessage('dungeon.log.item.catch-bag-full', { item: name });
+            return false;
+        }
+        this.dungeonState.pickUpItem(at.x, at.y);
+        this.addMessage('dungeon.log.item.throw-caught', {
+            name: this.playerAdapter.speciesName,
+            item: name,
+        });
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
+        return true;
+    }
+
     /** MP: a teammate's thrown supportive item lands on OUR player (doc 06 §3.6). */
     async applyPeerThrownItem(itemKey: string): Promise<boolean> {
         const applied = await this.itemHandler.applyPeerThrownItem(

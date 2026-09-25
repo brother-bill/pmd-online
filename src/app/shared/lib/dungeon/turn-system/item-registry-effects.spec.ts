@@ -623,7 +623,9 @@ describe('item registry — MP semantics', () => {
     it('supportive gate covers exactly the heal/cure family (no friendly-fire status/warp/damage)', () => {
         for (const item of ALL_ITEMS) {
             const supportive = isSupportiveEffect(item.effect.kind);
-            const friendly = ['heal-hp', 'cure-status', 'restore-pp', 'heal-belly'];
+            // Food is not here: a teammate CATCHES a thrown Apple into the
+            // bag instead of eating it on hit (owner, 2026-09-25)
+            const friendly = ['heal-hp', 'cure-status', 'restore-pp'];
             expect(supportive, item.id).toBe(friendly.includes(item.effect.kind));
         }
     });
