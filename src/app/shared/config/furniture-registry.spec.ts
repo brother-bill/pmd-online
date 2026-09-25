@@ -109,7 +109,7 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // count: it is the one new row with no art drawn for it yet, and a
         // labelled placeholder is what doc 22 §8 says to ship until there is.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(58);
+        expect(real.length).toBe(65);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',

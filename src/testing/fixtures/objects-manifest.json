@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 93,
+    "count": 113,
     "frame_ms": null,
     "sheets": [
         {
@@ -1607,6 +1607,330 @@
             "notes": []
         },
         {
+            "key": "Barrel_Wood.None",
+            "name": "Barrel_Wood",
+            "suffix": "None",
+            "image": "Barrel_Wood.None.png",
+            "json": "Barrel_Wood.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Bell_Wood.None",
+            "name": "Bell_Wood",
+            "suffix": "None",
+            "image": "Bell_Wood.None.png",
+            "json": "Bell_Wood.None.json",
+            "width": 24,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 48,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Bench_Wood.None",
+            "name": "Bench_Wood",
+            "suffix": "None",
+            "image": "Bench_Wood.None.png",
+            "json": "Bench_Wood.None.json",
+            "width": 48,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 24,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Cafe_Bin.None",
+            "name": "Cafe_Bin",
+            "suffix": "None",
+            "image": "Cafe_Bin.None.png",
+            "json": "Cafe_Bin.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Chopping_Board.None",
+            "name": "Cafe_Chopping_Board",
+            "suffix": "None",
+            "image": "Cafe_Chopping_Board.None.png",
+            "json": "Cafe_Chopping_Board.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Counter_Left.None",
+            "name": "Cafe_Counter_Left",
+            "suffix": "None",
+            "image": "Cafe_Counter_Left.None.png",
+            "json": "Cafe_Counter_Left.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Counter_Middle.None",
+            "name": "Cafe_Counter_Middle",
+            "suffix": "None",
+            "image": "Cafe_Counter_Middle.None.png",
+            "json": "Cafe_Counter_Middle.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Counter_Right.None",
+            "name": "Cafe_Counter_Right",
+            "suffix": "None",
+            "image": "Cafe_Counter_Right.None.png",
+            "json": "Cafe_Counter_Right.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Drying_Rack.None",
+            "name": "Cafe_Drying_Rack",
+            "suffix": "None",
+            "image": "Cafe_Drying_Rack.None.png",
+            "json": "Cafe_Drying_Rack.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Juice_Press.None",
+            "name": "Cafe_Juice_Press",
+            "suffix": "None",
+            "image": "Cafe_Juice_Press.None.png",
+            "json": "Cafe_Juice_Press.None.json",
+            "width": 24,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 48,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Cafe_Pan.None",
+            "name": "Cafe_Pan",
+            "suffix": "None",
+            "image": "Cafe_Pan.None.png",
+            "json": "Cafe_Pan.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Plate_Clean.None",
+            "name": "Cafe_Plate_Clean",
+            "suffix": "None",
+            "image": "Cafe_Plate_Clean.None.png",
+            "json": "Cafe_Plate_Clean.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Plate_Dirty.None",
+            "name": "Cafe_Plate_Dirty",
+            "suffix": "None",
+            "image": "Cafe_Plate_Dirty.None.png",
+            "json": "Cafe_Plate_Dirty.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Plate_Stack.None",
+            "name": "Cafe_Plate_Stack",
+            "suffix": "None",
+            "image": "Cafe_Plate_Stack.None.png",
+            "json": "Cafe_Plate_Stack.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Cafe_Serving_Pass.None",
+            "name": "Cafe_Serving_Pass",
+            "suffix": "None",
+            "image": "Cafe_Serving_Pass.None.png",
+            "json": "Cafe_Serving_Pass.None.json",
+            "width": 48,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 24,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Cafe_Sink.None",
+            "name": "Cafe_Sink",
+            "suffix": "None",
+            "image": "Cafe_Sink.None.png",
+            "json": "Cafe_Sink.None.json",
+            "width": 48,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 24,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chair_Wood.None",
+            "name": "Chair_Wood",
+            "suffix": "None",
+            "image": "Chair_Wood.None.png",
+            "json": "Chair_Wood.None.json",
+            "width": 24,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 36,
+            "row_directions": [],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Crate_Wood.None",
+            "name": "Crate_Wood",
+            "suffix": "None",
+            "image": "Crate_Wood.None.png",
+            "json": "Crate_Wood.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
             "key": "Shadow_Blob.None",
             "name": "Shadow_Blob",
             "suffix": "None",
@@ -1672,6 +1996,42 @@
             "frames_per_row": 1,
             "frame_width": 32,
             "frame_height": 32,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Table_Wood.None",
+            "name": "Table_Wood",
+            "suffix": "None",
+            "image": "Table_Wood.None.png",
+            "json": "Table_Wood.None.json",
+            "width": 48,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Tea_Set.None",
+            "name": "Tea_Set",
+            "suffix": "None",
+            "image": "Tea_Set.None.png",
+            "json": "Tea_Set.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
             "row_directions": [
                 "down"
             ],

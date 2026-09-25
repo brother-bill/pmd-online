@@ -1004,3 +1004,14 @@ striped awning, two warm windows, the current adjacent 2D and 3D doors (main
 door centered, second 24 world px to its right), empty sign panel for
 crisp runtime text. Keep the existing next-door Shuckle placement and all door
 and collision geometry. Smoke and lights remain runtime effects.
+
+
+### September 25 static publication
+
+The seven dining/storage rows `table`, `chair_wood`, `teaset`, `bench`, `crate`,
+`barrel`, and `bell` now use their reviewed Object sheets. Their prices,
+footprints, verbs and sources are unchanged; the chair and bell use the
+authored heights above. Café tables, seats and ingredient crates share those
+rows. Thirteen kitchen sheets are published for the station/vessel renderer
+follow-up. The stove, facade and SFX remain pending. Reproduction sources and
+host-pipeline patches are in `docs/reference/restaurant-art/`.
