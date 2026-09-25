@@ -123,6 +123,59 @@
                 "name": "Los Tres Leales",
                 "blurb": "Respondieron por ella una vez. Ahora responden por sí mismos."
             }
+        },
+        "dialog_label": "Elige una mazmorra",
+        "info": {
+            "band": "Rango {{band}}",
+            "rules_heading": "Reglas",
+            "party_heading": "Tu equipo",
+            "party_online": "Entráis juntos",
+            "party_online_note": "Los compañeros se quedan en casa en las expediciones en línea.",
+            "party_none": "Sin equipo: ¡completa primero el test!",
+            "your_leader": "Tu líder",
+            "slot_leader": "Líder",
+            "slot_ally": "Aliado",
+            "slot_you": "Tú",
+            "slot_online": "En línea",
+            "member_level": "Nv {{level}}",
+            "bag_heading": "Bolsa",
+            "bag_summary": "{{used}}/{{cap}} huecos usados · {{items}} objetos",
+            "cancel": "Cancelar",
+            "enter": "¡Entrar!",
+            "under_level": "Tu equipo es Nv {{team}}; esta mazmorra se recomienda para Nv {{recommended}}+.",
+            "under_level_raid": "Tu equipo es Nv {{team}}; esta incursión se recomienda para Nv {{recommended}}+.",
+            "label": {
+                "recommended": "Recomendado",
+                "enemies": "Enemigos",
+                "floors": "Pisos",
+                "boss": "Jefe",
+                "boss_type": "Tipo del jefe",
+                "weak_to": "Débil a",
+                "entry_level": "Tu nivel"
+            },
+            "value": {
+                "recommended": "Nv {{level}}+",
+                "enemies": "Nv {{min}}–{{max}}",
+                "floors": "{{floors}} + piso del jefe",
+                "floors_endless": "Sin fin",
+                "boss": "{{species}} · Nv {{level}}",
+                "boss_swarm": "{{species}} ×{{count}} · Nv {{level}}",
+                "boss_hidden": "??? · Nv {{level}} (se revela al superarla)",
+                "boss_shiny": "{{species}} variocolor · Nv {{level}}",
+                "pit_level": "Todos entran con Nv {{level}}",
+                "pit_boss": "Un legendario variocolor cada {{interval}} pisos"
+            },
+            "pit_rule": {
+                "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
+                "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
+                "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
+            },
+            "raid_rule": {
+                "claim": "Si ganáis, un compañero que no lo haya reclamado esta semana se lleva a {{boss}}.",
+                "claimed": "Ya reclamaste a {{boss}} esta semana: aún puedes entrar para ayudar a tu equipo.",
+                "hp": "Los PS del jefe crecen con cada compañero en el piso.",
+                "enrage": "Por debajo del {{percent}}% de PS el jefe se enfurece y pega más fuerte."
+            }
         }
     },
     "world_map": {

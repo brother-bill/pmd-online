@@ -116,7 +116,8 @@ test.describe('dungeon run through the real scenes', () => {
         await expect(tinyWoods).toBeVisible();
         await tinyWoods.click();
 
-        // Party-confirmation panel (doc 08 §1): party + bag summary → Enter!
+        // The info pane (doc 08 §1 + player feedback 2026-09-24): level, floors,
+        // boss, party and bag — then Enter!, the second and explicit press.
         await page.getByRole('button', { name: /enter!/i }).click();
 
         // The dungeon scene builds floor 1 off the CDN tileset and the turn
