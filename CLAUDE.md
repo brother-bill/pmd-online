@@ -158,6 +158,27 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     leak first with a two-file probe (write in one file, read in the next) —
     `worker-state-is-per-test.spec.ts` is the guard that fails if the setup
     file stops being loaded.
+- **The unit suite's worker count is sized to the cgroup, not the host.**
+  Vitest's default pool is `availableParallelism() - 1`, and inside a
+  container that is the HOST's cores: the fleet box shows 24 while its cgroup
+  grants 4 CPUs, so the suite forked 23 workers onto 4 CPUs and a 65ms spec
+  took 1–5s under the full run. `vitest.config.ts` (the app root's, wired in
+  as `angular.json`'s `runnerConfig`) now takes `maxWorkers` from
+  `src/testing/test-workers.ts`, which reads the tightest cgroup v1/v2 CPU
+  quota and keeps vitest's own `- 1` over the CPUs actually granted — with no
+  quota it is exactly vitest's default. Every run prints one line:
+  `[vitest.config] 3 worker(s): 24 cores visible, cgroup CPU quota 4`
+  - **Specs "fast alone, slow in the full run" → read that line first.**
+    Workers above the quota is the regression (look for test durations in
+    whole multiples of the 100ms CFS period); NO line at all means the config
+    never loaded, because a wrong `runnerConfig` path is accepted in silence.
+    Raising a spec's timeout hides this; it does not fix it.
+  - `--runner-config vitest-order-probe.config.ts` REPLACES this config
+    rather than adding to it, so a probe run prints `[order-probe]` instead
+    and runs one worker by design.
+  - Both configs sit at the app root and both are in `tsconfig.spec.json`'s
+    `include` — a root file outside every tsconfig is one the typed lint
+    refuses to parse and `tsc` never checks. A third config goes there too.
 - **A backtick inside a `template:` or `styles:` template literal ends it.**
   The rest of the file then parses as code and you get `TS1005: ',' expected`
   / `TS1135` pointing at a line that looks innocent. The usual culprit is a

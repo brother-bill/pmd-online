@@ -10,6 +10,7 @@
         "src/**/*.spec.ts",
         "src/**/*.test.ts",
         "src/testing/*.setup.ts",
+        "vitest.config.ts",
         "vitest-order-probe.config.ts"
     ]
 }
