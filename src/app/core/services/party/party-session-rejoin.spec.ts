@@ -66,55 +66,55 @@ describe('party session — what survives a reload', () => {
         });
     });
 
-    afterEach(() => {
-        for (const session of sessions.splice(0)) session.leaveParty();
+    afterEach(async () => {
+        await Promise.all(sessions.splice(0).map(session => session.leaveParty()));
         TestBed.resetTestingModule();
         vi.clearAllMocks();
     });
 
-    function connect(code = 'ABCDEF'): PartySessionService {
+    async function connect(code = 'ABCDEF'): Promise<PartySessionService> {
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         sessions.push(session);
-        session.joinParty(code);
+        await session.joinParty(code);
         return session;
     }
 
-    it('remembers the code on every join, however the player got into the party', () => {
+    it('remembers the code on every join, however the player got into the party', async () => {
         partyBus();
-        connect('QK7PW3');
+        await connect('QK7PW3');
         expect(recallParty()?.code).toBe('QK7PW3');
     });
 
-    it('forgets it on leaving, so a party you walked out of is not re-entered', () => {
+    it('forgets it on leaving, so a party you walked out of is not re-entered', async () => {
         partyBus();
-        const session = connect('QK7PW3');
-        session.leaveParty();
+        const session = await connect('QK7PW3');
+        await session.leaveParty();
         expect(recallParty()).toBeNull();
     });
 
-    it('keeps the tile a dungeon rejoin aims for when the SAME party is re-joined', () => {
+    it('keeps the tile a dungeon rejoin aims for when the SAME party is re-joined', async () => {
         partyBus();
         rememberParty('QK7PW3');
         touchParty({ floor: 3, x: 12, y: 7 });
-        connect('QK7PW3');
+        await connect('QK7PW3');
         // `joinParty` leaves first, and leaving forgets — the aim has to
         // survive that or it is gone exactly when it is wanted.
         expect(recallParty()?.spot).toEqual({ floor: 3, x: 12, y: 7 });
     });
 
-    it('drops the aim when the player joins a DIFFERENT party', () => {
+    it('drops the aim when the player joins a DIFFERENT party', async () => {
         partyBus();
         rememberParty('QK7PW3');
         touchParty({ floor: 3, x: 12, y: 7 });
-        connect('AB2CD3');
+        await connect('AB2CD3');
         expect(recallParty()).toMatchObject({ code: 'AB2CD3' });
         expect(recallParty()?.spot).toBeUndefined();
     });
 
-    it('carries "where is the party?" both ways, with the transport’s sender id', () => {
+    it('carries "where is the party?" both ways, with the transport’s sender id', async () => {
         partyBus();
-        const asker = connect();
-        const answerer = connect();
+        const asker = await connect();
+        const answerer = await connect();
         const asked: string[] = [];
         const heard: { payload: PartyWhereabouts; from: string }[] = [];
         answerer.onWhereRequest = from => void asked.push(from);
@@ -131,10 +131,10 @@ describe('party session — what survives a reload', () => {
         expect(heard).toEqual([{ payload: answer, from: 'peer-1' }]);
     });
 
-    it('refuses a whereabouts answer that is not one (MP-1)', () => {
+    it('refuses a whereabouts answer that is not one (MP-1)', async () => {
         partyBus();
-        const asker = connect();
-        const answerer = connect();
+        const asker = await connect();
+        const answerer = await connect();
         const heard: PartyWhereabouts[] = [];
         asker.onWhereabouts = payload => void heard.push(payload);
         // A place no peer could be standing in, and a run with no seed.
@@ -146,22 +146,49 @@ describe('party session — what survives a reload', () => {
         expect(heard).toEqual([]);
     });
 
-    it('reports whether anybody is actually reachable, which `isActive` cannot', () => {
+    it('reports whether anybody is actually reachable, which `isActive` cannot', async () => {
         partyBus();
-        const alone = connect();
+        const alone = await connect();
         // Joining an empty room SUCCEEDS on this transport. That is the whole
         // reason a rejoin cannot believe `isActive()`.
         expect(alone.isActive()).toBe(true);
         expect(alone.hasLivePeers()).toBe(false);
-        connect();
+        await connect();
         expect(alone.hasLivePeers()).toBe(true);
     });
 
-    it('reports where WE are, as presence already says it', () => {
+    it('reports where WE are, as presence already says it', async () => {
         partyBus();
-        const session = connect();
+        const session = await connect();
         expect(session.localWhereabouts()).toEqual({ location: 'hub', floor: 0 });
         session.updateLocalStatus({ location: 'dungeon', floor: 4 });
         expect(session.localWhereabouts()).toEqual({ location: 'dungeon', floor: 4 });
+    });
+
+    it('waits for same-code teardown and lets a newer join supersede the old continuation', async () => {
+        let finishFirstLeave!: () => void;
+        const firstLeave = new Promise<void>(resolve => void (finishFirstLeave = resolve));
+        const joinedRooms: string[] = [];
+        const fake: typeof joinRoom = ((_config: unknown, roomName: string) => {
+            const index = joinedRooms.push(roomName) - 1;
+            return {
+                makeAction: () => ({ send: vi.fn(() => Promise.resolve()) }),
+                getPeers: () => ({}),
+                leave: () => (index === 0 ? firstLeave : Promise.resolve()),
+            } as unknown as ReturnType<typeof joinRoom>;
+        }) as unknown as typeof joinRoom;
+        TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
+        const session = await connect('QK7PW3');
+
+        const staleJoin = session.joinParty('QK7PW3');
+        expect(joinedRooms).toEqual(['party-QK7PW3']);
+        const newerJoin = session.joinParty('AB2CD3');
+        await newerJoin;
+        expect(session.shareCode()).toBe('AB2CD3');
+
+        finishFirstLeave();
+        await expect(staleJoin).resolves.toBe(false);
+        expect(joinedRooms).toEqual(['party-QK7PW3', 'party-AB2CD3']);
+        expect(session.shareCode()).toBe('AB2CD3');
     });
 });
