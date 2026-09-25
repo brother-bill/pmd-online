@@ -248,7 +248,10 @@ export class DarknessLayer {
  */
 function makeEraser(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image | undefined {
     try {
-        return scene.make?.image?.({ key, add: false }, false)?.setOrigin(0, 0);
+        // Phaser 4 types this config as `GameObjectConfig`, which lacks the
+        // `key` its `ImageCreator` still reads; `SpriteConfig` carries it.
+        const config: Phaser.Types.GameObjects.Sprite.SpriteConfig = { key, add: false };
+        return scene.make?.image?.(config, false)?.setOrigin(0, 0);
     } catch {
         return undefined;
     }

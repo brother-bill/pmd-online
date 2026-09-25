@@ -512,13 +512,14 @@ export class RestaurantFacade {
         g.fillStyle(def.roofEdgeColour, 1).fillRect(chimney.x - 1, chimney.y - 2, chimney.w + 2, 3);
         g.fillStyle(def.wallColour, 1).fillRect(wall.x, wall.y, wall.w, wall.h);
         g.fillStyle(def.wallShadeColour, 1).fillRect(wall.x, wall.y + wall.h - 3, wall.w, 3);
+        // Phaser 4 types `fillPoints` as `Vector2[]`; it reads only x/y.
         g.fillStyle(def.roofColour, 1).fillPoints(
             [
                 { x: roof.eavesLeft, y: roof.eavesY },
                 { x: roof.ridgeLeft, y: roof.ridgeY },
                 { x: roof.ridgeRight, y: roof.ridgeY },
                 { x: roof.eavesRight, y: roof.eavesY },
-            ],
+            ] as Phaser.Math.Vector2[],
             true,
         );
         g.lineStyle(1, def.roofEdgeColour, 1).lineBetween(

@@ -446,8 +446,8 @@ export class TestApiService {
             .map(s => ({
                 scene: s.scene.key,
                 state: s.load.state,
-                queued: s.load.list.getArray().map(f => f.key),
-                inflight: s.load.inflight.getArray().map(f => f.key),
+                queued: Array.from(s.load.list, f => f.key),
+                inflight: Array.from(s.load.inflight, f => f.key),
                 processing: s.load.queue.size,
             }));
     }
