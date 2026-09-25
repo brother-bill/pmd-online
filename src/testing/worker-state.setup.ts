@@ -28,7 +28,7 @@ import { resetGateWarnings } from '../app/shared/lib/progression/gate';
  *
  * Deliberately NOT here: state that is per-registry already
  * (`PokemonSpriteManager.refCounts` is scoped to a game's texture registry,
- * `patchPhaserGamepadPlugin` to the prototype it patched). The fix for a
+ * the world-text Transformer to the game's render-node manager). The fix for a
  * singleton that can be scoped is to scope it; this file is for the ones
  * that are genuinely global — one page has one localStorage, one event bus,
  * one gameplay RNG stream — where per-test is the only "per" available.
