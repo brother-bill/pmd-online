@@ -54,6 +54,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { PMDBeamShape } from '../pokemon-data';
 import type { PresenceLocation } from '../../config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
+import type { DungeonMissionPlan } from '../missions/run-missions';
 
 export interface GridPos {
     x: number;
@@ -74,12 +75,25 @@ export interface RunStartPayload {
     floor?: number;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
+    /** Union of every party member's compatible accepted missions. */
+    missionPlan?: DungeonMissionPlan;
     /**
      * Raid runs only: the ISO week the STARTER resolved. A follower whose own
      * resolution disagrees (offline fallback, skewed clock) must sit out —
      * same seed + different boss is a split-brain fight.
      */
     raidWeekKey?: string;
+}
+
+/** Starter asks every connected member for accepted jobs in one dungeon. */
+export interface MissionPlanRequest {
+    requestId: number;
+    dungeonId: string;
+}
+
+/** A member's owner-authored contribution to the plan. */
+export interface MissionPlanResponse extends MissionPlanRequest {
+    missions: Mission[];
 }
 
 /**
@@ -292,7 +306,9 @@ export type FloorIntent =
           /** Resolved stat-stage / travel-speed deltas, for a shared target. */
           boosts?: Record<string, number>;
       }
-    | { kind: 'wait'; spd?: number };
+    | { kind: 'wait'; spd?: number }
+    /** A locally satisfied mission objective, ordered once by the host. */
+    | { kind: 'completeMission'; missionId: string };
 
 /**
  * What a trap did when something finished a step on it (doc 30 §1.2).
@@ -538,6 +554,8 @@ export type FloorEventBody =
       }
     | { kind: 'peerLeftFloor'; peerId: string }
     | { kind: 'hostChanged'; hostId: string }
+    /** Objective completion is floor state, so snapshots/replay retain it. */
+    | { kind: 'missionCompleted'; missionId: string; byPeerId: string }
     | { kind: 'stateHash'; hash: number };
 
 export interface FloorEvent {

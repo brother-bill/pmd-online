@@ -2,6 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
 import type { Mission } from '@singularity/pmd-contracts';
+import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import {
     bossLevel,
@@ -135,6 +136,8 @@ export class DungeonRunService {
     }
 
     startRun(def: DungeonDef, runSeed?: number): void {
+        this._missionPlan = null;
+        this._sharedMissions = null;
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
@@ -173,6 +176,7 @@ export class DungeonRunService {
     startSparring(payload: DojoStartPayload): void {
         this.endRun();
         this._joinFloor = null;
+        this._missionPlan = null;
         this._sharedMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
@@ -264,9 +268,8 @@ export class DungeonRunService {
      *   a solo ladder fight and a spar's seats were agreed in the lobby, so
      *   neither has a seat for someone who just walked in.
      *
-     * Missions are deliberately omitted: the starter's mission list was
-     * already shared at `runStart` and re-sending ours would hand a late
-     * joiner objectives the floor has, in some cases, already resolved.
+     * The mission plan is retained: a late joiner needs the same physical
+     * objectives before the floor snapshot tells it which are already done.
      */
     describeForParty(floor: number): RunStartPayload | null {
         if (this.isDojo()) return null;
@@ -274,6 +277,7 @@ export class DungeonRunService {
         if (!def) return null;
         const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed() };
+        if (this._missionPlan) payload.missionPlan = this._missionPlan;
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
         if (weekKey !== null) payload.raidWeekKey = weekKey;
@@ -326,6 +330,8 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._resume = null;
         this._joiningInProgress = false;
+        this._missionPlan = null;
+        this._sharedMissions = null;
     }
 
     /** Arm a quicksave resume before changing to the dungeon scene. */
@@ -382,8 +388,18 @@ export class DungeonRunService {
      * client spawns the same objectives in the same order (which also
      * keeps the seeded rng stream aligned).
      */
+    private _missionPlan: DungeonMissionPlan | null = null;
     private _sharedMissions: Mission[] | null = null;
 
+    setMissionPlan(plan: DungeonMissionPlan | null): void {
+        this._missionPlan = plan;
+    }
+
+    missionPlan(): DungeonMissionPlan | null {
+        return this._missionPlan;
+    }
+
+    /** Mixed-build bridge; new party runs carry owner-aware missionPlan. */
     setSharedMissions(missions: Mission[] | null): void {
         this._sharedMissions = missions;
     }

@@ -49,6 +49,42 @@ function replay(log: FloorEvent[], base: FloorSimState): FloorSimState {
 }
 
 describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
+    it('orders a guest-owned mission once and retains it for reconnect snapshots', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, HOST, ['guest-delivery']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+
+        const events = host.validate(state, PEER, {
+            kind: 'completeMission',
+            missionId: 'guest-delivery',
+        });
+        expect(events).toEqual([
+            {
+                floor: 2,
+                seq: 1,
+                body: {
+                    kind: 'missionCompleted',
+                    missionId: 'guest-delivery',
+                    byPeerId: PEER,
+                },
+            },
+        ]);
+        state = replay(events, state);
+        expect(state.completedMissions).toEqual(['guest-delivery']);
+        expect(host.validate(state, HOST, {
+            kind: 'completeMission',
+            missionId: 'guest-delivery',
+        })).toEqual([]);
+        expect(host.validate(state, PEER, {
+            kind: 'completeMission',
+            missionId: 'not-accepted-by-party',
+        })).toEqual([]);
+
+        // The completion ledger is state, not an ephemeral scene callback:
+        // a late joiner adopts this snapshot and removes the recipient too.
+        expect(JSON.parse(JSON.stringify(state)).completedMissions).toEqual(['guest-delivery']);
+    });
     it('two headless sims replaying the same event log reach identical hashes', () => {
         const host = new FloorHost(2);
         let authoritative = seedState();
