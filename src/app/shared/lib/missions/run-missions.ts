@@ -46,6 +46,18 @@ export interface DungeonMissionOffer {
     missions: readonly Mission[];
 }
 
+/**
+ * The one story contract selected for a shared expedition, if any.
+ *
+ * The selected id is part of a blocking cutscene's script identity: two
+ * owners may carry different story saves, but the physical mission scene is
+ * the one the starter put in this authoritative plan. Credit still follows
+ * each device's own accepted document (`runMissionsFromPlan`).
+ */
+export function selectedStoryMissionId(plan: DungeonMissionPlan | null): string | null {
+    return plan?.entries.find(entry => entry.mission.kind === 'story')?.mission.id ?? null;
+}
+
 /** Objective entity models this first co-op slice can stage identically. */
 export function isCoopCompatibleMission(mission: Mission): boolean {
     return (

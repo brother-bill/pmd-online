@@ -6,6 +6,7 @@ import {
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
+    selectedStoryMissionId,
 } from './run-missions';
 
 /** A doc shaped like the accepted-mission record the scene passes in. */
@@ -69,6 +70,9 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         expect(buildDungeonMissionPlan('tiny-woods', offers, 'story-guest').entries.map(
             entry => entry.mission.id,
         )).toEqual(['daily', 'story-guest']);
+        expect(selectedStoryMissionId(
+            buildDungeonMissionPlan('tiny-woods', offers, 'story-guest'),
+        )).toBe('story-guest');
     });
 
     it('does not advertise find-item or escort objectives before their entity models are shared', () => {

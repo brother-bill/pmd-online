@@ -74,6 +74,16 @@ import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-bettin
 import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
+import type {
+    SharedCutsceneRequest,
+    SharedCutsceneSignal,
+    SharedCutsceneState,
+} from '../../../shared/lib/multiplayer/cutscene-barrier';
+import {
+    parseSharedCutsceneRequest,
+    parseSharedCutsceneSignal,
+    parseSharedCutsceneState,
+} from '../../../shared/lib/multiplayer/cutscene-barrier';
 
 
 /**
@@ -460,6 +470,16 @@ export class PartySessionService {
     /** A peer told us where they are; the rejoiner follows it (doc 10 §2). */
     onWhereabouts?: (payload: PartyWhereabouts, fromPeerId: string) => void;
 
+    // ─── blocking shared cutscenes ───
+    /** Host-authored script/step/roster state. */
+    onCutsceneState?: (state: SharedCutsceneState, fromPeerId: string) => void;
+    /** Late joiner asks the active host to replay current state. */
+    onCutsceneRequest?: (request: SharedCutsceneRequest, fromPeerId: string) => void;
+    /** Participant dismissed, finished, or cancelled locally. */
+    onCutsceneSignal?: (signal: SharedCutsceneSignal, fromPeerId: string) => void;
+    /** Disconnect removes a participant from the active dismissal barrier. */
+    onCutscenePeerLeave?: (peerId: string) => void;
+
     // ─── Play Yard tables (doc 26 §2) ───
     /** Table host: validate an incoming table intent. */
     onTableIntent?: (envelope: TableIntentEnvelope, fromPeerId: string) => void;
@@ -517,6 +537,9 @@ export class PartySessionService {
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
+    private sendCutsceneStateAction?: (payload: SharedCutsceneState, to?: string) => void;
+    private sendCutsceneRequestAction?: (payload: SharedCutsceneRequest) => void;
+    private sendCutsceneSignalAction?: (payload: SharedCutsceneSignal, to: string) => void;
     /** Chat said before anyone was reachable — see `sendChat`. */
     private pendingChat: { payload: ChatPayload; at: number }[] = [];
 
@@ -623,6 +646,34 @@ export class PartySessionService {
             if (!isCurrentRoom()) return;
             const event = parseFloorEvent(payload);
             if (event) this.onFloorEvent?.(event, context.peerId);
+        };
+
+        // Blocking cutscenes use their own tiny state channel rather than
+        // floor events: dialogue dismissal is presentation ordering, not a
+        // combat mutation. State is replayable and signals are targeted to
+        // the current authority; all payloads are parsed at this boundary.
+        const cutsceneStates = room.makeAction('cutState');
+        const cutsceneRequests = room.makeAction('cutReq');
+        const cutsceneSignals = room.makeAction('cutSignal');
+        this.sendCutsceneStateAction = (payload, to) =>
+            void cutsceneStates.send(payload as never, to ? { target: to } as never : undefined);
+        this.sendCutsceneRequestAction = payload => void cutsceneRequests.send(payload as never);
+        this.sendCutsceneSignalAction = (payload, to) =>
+            void cutsceneSignals.send(payload as never, { target: to } as never);
+        cutsceneStates.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const state = parseSharedCutsceneState(payload);
+            if (state) this.onCutsceneState?.(state, context.peerId);
+        };
+        cutsceneRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const request = parseSharedCutsceneRequest(payload);
+            if (request) this.onCutsceneRequest?.(request, context.peerId);
+        };
+        cutsceneSignals.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const signal = parseSharedCutsceneSignal(payload);
+            if (signal) this.onCutsceneSignal?.(signal, context.peerId);
         };
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
@@ -815,6 +866,7 @@ export class PartySessionService {
             this.peerConnectionRevision.update(value => value + 1);
             this.onSparDisconnect?.(peerId);
             this.onKitchenPeerLeave?.(peerId);
+            this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
             next.delete(peerId);
             this._peers.set(next);
@@ -896,6 +948,9 @@ export class PartySessionService {
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
+        this.sendCutsceneStateAction = undefined;
+        this.sendCutsceneRequestAction = undefined;
+        this.sendCutsceneSignalAction = undefined;
         // Nothing held for one party may reach the next one (doc 23's session
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
@@ -1058,6 +1113,21 @@ export class PartySessionService {
     /** Us → one asker: where we are, and the run to follow if we are in one. */
     sendWhereabouts(payload: PartyWhereabouts, toPeerId: string): void {
         this.sendWhereaboutsAction?.(payload, toPeerId);
+    }
+
+    /** Shared cutscene host → party (or one late joiner): current barrier state. */
+    sendCutsceneState(state: SharedCutsceneState, toPeerId?: string): void {
+        this.sendCutsceneStateAction?.(state, toPeerId);
+    }
+
+    /** Late joiner → party: ask whichever peer owns this script instance. */
+    requestCutsceneState(request: SharedCutsceneRequest): void {
+        this.sendCutsceneRequestAction?.(request);
+    }
+
+    /** Participant → current cutscene host: dismissal/final/withdrawal. */
+    sendCutsceneSignal(signal: SharedCutsceneSignal, hostId: string): void {
+        this.sendCutsceneSignalAction?.(signal, hostId);
     }
 
     /**
