@@ -59,7 +59,7 @@ a signed ephemeral event (kind 20000-29999). Raw output is in
 | relay.libernet.app | **Rejects:** `blocked: ephemeral events not accepted` |
 | nostr.data.haus | Works: 3/3 delivered, echo about 220 ms from the US |
 
-Across all 47 bundled defaults, 22 delivered 3/3. The rest were down,
+Across all 47 bundled defaults, 21 delivered 3/3. The rest were down,
 refused the upgrade, required proof of work, rejected ephemeral kinds, or
 said nothing. (A few of those, such as nos.lol, may refuse Node's WebSocket
 client and still accept browsers, so treat "refused" in this probe as "not
@@ -73,8 +73,9 @@ no working relay in common.
 
 **The fix** (`shared/config/signaling.config.ts`): pass
 `relayConfig.urls` explicitly with six relays that each delivered 5/5 in
-the probe. They run four different relay implementations under different
-operators, and all six are in upstream's pruned 0.25.4 list:
+the probe. They run four different relay implementations (strfry, bucket,
+nostr-rs-relay, nogringo) on six separate domains, and all six are in
+upstream's pruned 0.25.4 list:
 
 | Relay (pinned) | open (ms) | echo (ms) | Notes |
 |---|---|---|---|
