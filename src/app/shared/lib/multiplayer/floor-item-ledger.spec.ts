@@ -117,6 +117,111 @@ describe('floor item ledger — claiming', () => {
         expect(event.body).toMatchObject({ peerId: PEER, recipientPeerId: PEER });
     });
 
+    it('keeps one helper-held copy until a disconnected owner rejoins under a new id', () => {
+        const host = new FloorHost(2);
+        const oldOwner = 'zzz-disconnected-owner';
+        let state = initialFloorState(2, HOST, ['shared']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        state = seedMissionFloorItems(state, [{
+            at: AT,
+            itemKey: 'oran_berry',
+            missionId: 'shared',
+            ownerPeerIds: [oldOwner],
+        }]);
+
+        const pickup = host.validate(state, PEER, {
+            kind: 'claimItem', at: AT, itemKey: 'oran_berry', missionId: 'shared',
+        });
+        expect(pickup[0].body).toMatchObject({
+            kind: 'itemClaimed',
+            peerId: PEER,
+            recipientPeerId: PEER,
+            ownerPending: true,
+        });
+        state = apply(state, pickup);
+        expect(state.missionItemClaims?.['shared']).toMatchObject({
+            claimantPeerId: PEER,
+            recipientPeerId: PEER,
+            ownerPeerIds: [oldOwner],
+            ownerPending: true,
+        });
+
+        state = upsertPeer(state, OTHER, { x: 7, y: 5 }, 0);
+        const adopted = host.validate(state, OTHER, {
+            kind: 'adoptMissionItem', missionId: 'shared',
+        });
+        expect(adopted).toHaveLength(1);
+        expect(adopted[0].body).toEqual({
+            kind: 'missionItemAdopted',
+            missionId: 'shared',
+            recipientPeerId: OTHER,
+        });
+        state = apply(state, adopted);
+        expect(state.missionItemClaims?.['shared']).toMatchObject({
+            claimantPeerId: PEER,
+            recipientPeerId: OTHER,
+        });
+        expect(state.missionItemClaims?.['shared'].ownerPending).toBeUndefined();
+        expect(host.validate(state, HOST, {
+            kind: 'adoptMissionItem', missionId: 'shared',
+        })).toEqual([]);
+    });
+
+    it('retains quest evidence when an ordinary drop overwrites the claimed tile', () => {
+        const host = new FloorHost(2);
+        const oldOwner = 'zzz-disconnected-owner';
+        let state = initialFloorState(2, HOST, ['shared']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        state = seedMissionFloorItems(state, [{
+            at: AT, itemKey: 'oran_berry', missionId: 'shared', ownerPeerIds: [oldOwner],
+        }]);
+        state = apply(state, host.validate(state, PEER, {
+            kind: 'claimItem', at: AT, itemKey: 'oran_berry', missionId: 'shared',
+        }));
+        const claim = state.missionItemClaims?.['shared'];
+
+        state = apply(state, host.validate(state, PEER, {
+            kind: 'dropItem', at: AT, itemKey: 'apple_red', count: 2,
+        }));
+
+        expect(floorItemAt(state, AT)).toMatchObject({ itemKey: 'apple_red', count: 2 });
+        expect(state.missionItemClaims?.['shared']).toEqual(claim);
+        const parsed = parseFloorSnapshot(JSON.parse(JSON.stringify(state)));
+        expect(parsed?.missionItemClaims?.['shared']).toEqual(claim);
+        expect(floorStateHash(parsed!)).toBe(floorStateHash(state));
+    });
+
+    it('remaps a selected recipient that disconnected before observing the claim', () => {
+        const host = new FloorHost(2);
+        let state = initialFloorState(2, HOST, ['shared']);
+        state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
+        state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
+        state = seedMissionFloorItems(state, [{
+            at: AT, itemKey: 'oran_berry', missionId: 'shared', ownerPeerIds: [HOST],
+        }]);
+        state = apply(state, host.validate(state, PEER, {
+            kind: 'claimItem', at: AT, itemKey: 'oran_berry', missionId: 'shared',
+        }));
+        expect(state.missionItemClaims?.['shared']).toMatchObject({
+            recipientPeerId: HOST,
+        });
+        expect(state.missionItemClaims?.['shared'].ownerPending).toBeUndefined();
+
+        state = applyEvent(state, host.peerLeft(HOST));
+        state = upsertPeer(state, OTHER, { x: 7, y: 5 }, 0);
+        const adopted = host.validate(state, OTHER, {
+            kind: 'adoptMissionItem', missionId: 'shared',
+        });
+        state = apply(state, adopted);
+
+        expect(adopted[0]?.body).toEqual({
+            kind: 'missionItemAdopted', missionId: 'shared', recipientPeerId: OTHER,
+        });
+        expect(state.missionItemClaims?.['shared'].recipientPeerId).toBe(OTHER);
+    });
+
     it('a claim is recorded against the tile, whoever sent it', () => {
         // Host-first and peer-first must be the SAME rule. Before the fix
         // only one of these produced a broadcast the other clients saw.

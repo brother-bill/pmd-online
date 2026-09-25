@@ -405,6 +405,9 @@ export class FloorHost {
                     // somehow misses that heals off the snapshot ledger.
                     return [];
                 }
+                const missionRecipient = existing?.missionId
+                    ? this.missionItemRecipient(existing.ownerPeerIds ?? [], from, state)
+                    : undefined;
                 return [
                     this.emit({
                         kind: 'itemClaimed',
@@ -417,11 +420,35 @@ export class FloorHost {
                         // Mint its instance here, from the ordered seq.
                         instanceId: existing?.id ?? this.mintInstanceId(),
                         missionId: existing?.missionId,
-                        recipientPeerId: existing?.missionId
-                            ? this.missionItemRecipient(existing.ownerPeerIds ?? [], from, state)
-                            : undefined,
+                        recipientPeerId: missionRecipient?.peerId,
+                        ownerPending: missionRecipient?.pending ? true : undefined,
                         count: existing?.count,
                         shopPrice: existing?.shopPrice,
+                    }),
+                ];
+            }
+
+            case 'adoptMissionItem': {
+                const claim = state.missionItemClaims?.[intent.missionId];
+                if (
+                    !claim ||
+                    !state.peers[from] ||
+                    (!claim.ownerPending && state.peers[claim.recipientPeerId] !== undefined)
+                ) return [];
+                // A negotiated owner returning under the same transport id
+                // wins directly. Otherwise every old owner id must still be
+                // absent: only then is this the reconnect/new-id path. The
+                // caller's accepted ledger is the final ownership gate, just
+                // as it is when rebuilding the retained run mission plan.
+                const presentOwner = claim.ownerPeerIds.find(
+                    peerId => state.peers[peerId] !== undefined,
+                );
+                if (presentOwner !== undefined && presentOwner !== from) return [];
+                return [
+                    this.emit({
+                        kind: 'missionItemAdopted',
+                        missionId: intent.missionId,
+                        recipientPeerId: from,
                     }),
                 ];
             }
@@ -744,12 +771,16 @@ export class FloorHost {
         ownerPeerIds: readonly string[],
         claimantPeerId: string,
         state: FloorSimState,
-    ): string | undefined {
-        if (ownerPeerIds.includes(claimantPeerId)) return claimantPeerId;
-        // A reconnect gets a new transport id. If every negotiated id is
-        // stale, name the claimant and let each device's accepted ledger be
-        // the final gate: a reconnected owner keeps it; a helper discards it.
-        return ownerPeerIds.find(peerId => state.peers[peerId] !== undefined) ?? claimantPeerId;
+    ): { peerId: string; pending: boolean } {
+        if (ownerPeerIds.includes(claimantPeerId)) {
+            return { peerId: claimantPeerId, pending: false };
+        }
+        const presentOwner = ownerPeerIds.find(peerId => state.peers[peerId] !== undefined);
+        if (presentOwner !== undefined) return { peerId: presentOwner, pending: false };
+        // A reconnect gets a new transport id. Keep the one physical copy on
+        // the helper until an accepted owner adopts the durable claim; do not
+        // discard it merely because every run-start transport id is stale.
+        return { peerId: claimantPeerId, pending: true };
     }
 
     /**
