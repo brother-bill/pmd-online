@@ -135,8 +135,10 @@ const GHOST_LERP = 0.25;
 
 export class PeerGhostLayer {
     private readonly ghosts = new Map<string, PeerGhost>();
-    /** Peers whose sheet is in flight — never two fetches for one peer. */
-    private readonly loading = new Set<string>();
+    /** Species currently loading per peer; a changed identity may supersede it. */
+    private readonly loading = new Map<string, string>();
+    /** Newest presence row per peer, used to reject a late old-species atlas. */
+    private readonly wanted = new Map<string, PeerPresence>();
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -196,6 +198,10 @@ export class PeerGhostLayer {
      */
     render(peers: readonly PeerPresence[]): void {
         const present = new Set(peers.map(peer => peer.peerId));
+        for (const peer of peers) this.wanted.set(peer.peerId, peer);
+        for (const peerId of this.wanted.keys()) {
+            if (!present.has(peerId)) this.wanted.delete(peerId);
+        }
         for (const [peerId, ghost] of this.ghosts) {
             if (present.has(peerId)) continue;
             this.destroyGhost(peerId, ghost);
@@ -211,8 +217,11 @@ export class PeerGhostLayer {
                 ghost = undefined;
             }
             if (!ghost) {
-                if (this.loading.has(peer.peerId)) continue;
-                this.loading.add(peer.peerId);
+                // A Wartortle request must not wait behind (or be vetoed by)
+                // the Squirtle request it superseded. Both CDN loads may
+                // finish, but only the identity still wanted may mount.
+                if (this.loading.get(peer.peerId) === peer.species) continue;
+                this.loading.set(peer.peerId, peer.species);
                 void this.spawn(peer);
                 continue;
             }
@@ -260,7 +269,7 @@ export class PeerGhostLayer {
      * could hide a wardrobe that had in fact arrived.
      */
     private async spawn(peer: PeerPresence): Promise<void> {
-        const { peerId, species, name, x, y } = peer;
+        const { peerId, species } = peer;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
@@ -268,12 +277,24 @@ export class PeerGhostLayer {
             const manager = await this.loader.loadPokemon(this.scene, spriteInfo.spriteId, species, {
                 animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,
             });
-            // The player may have walked out while the sprite loaded.
-            if (!manager || this.ghosts.has(peerId) || !this.opts.isActive()) return;
+            // The player may have walked out or evolved while the sprite
+            // loaded. In the latter case a newer spawn owns the slot; release
+            // this manager's scoped atlas claim before it can mount the old body.
+            const latest = this.wanted.get(peerId);
+            if (!manager) return;
+            if (
+                !latest ||
+                latest.species !== species ||
+                this.ghosts.has(peerId) ||
+                !this.opts.isActive()
+            ) {
+                manager.destroy();
+                return;
+            }
             const driver = new PMDAnimationDriver(this.scene, manager);
-            const sprites = driver.initSprites(x, y);
+            const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
-            const direction = (peer.dir as Direction8) || 'down';
+            const direction = (latest.dir as Direction8) || 'down';
             driver.setIdle(direction);
             // Dressed before it is ever drawn. The offset first, so the rig is
             // mounted once at the room's own depth bracket rather than built,
@@ -281,7 +302,7 @@ export class PeerGhostLayer {
             if (this.opts.accessoryDepthOffset !== undefined) {
                 driver.setAccessoryDepthOffset(this.opts.accessoryDepthOffset);
             }
-            const accessories = driver.setAccessories(parseAccessoryIds(peer.accessories));
+            const accessories = driver.setAccessories(parseAccessoryIds(latest.accessories));
             const scale = this.opts.scale ?? 1;
             if (scale !== 1) {
                 sprites.sprite.setScale(scale);
@@ -290,7 +311,7 @@ export class PeerGhostLayer {
             sprites.sprite.setAlpha(GHOST_ALPHA);
             sprites.shadow.setAlpha(GHOST_SHADOW_ALPHA);
             this.opts.sort(sprites.sprite, sprites.shadow);
-            const label = this.opts.addLabel(x, y - this.opts.labelDy, name);
+            const label = this.opts.addLabel(latest.x, latest.y - this.opts.labelDy, latest.name);
             this.opts.onSpawn?.(peerId, sprites.sprite, driver);
             this.ghosts.set(peerId, {
                 species,
@@ -305,7 +326,7 @@ export class PeerGhostLayer {
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
         } finally {
-            this.loading.delete(peerId);
+            if (this.loading.get(peerId) === species) this.loading.delete(peerId);
         }
     }
 
@@ -330,5 +351,6 @@ export class PeerGhostLayer {
     reset(): void {
         this.destroyAll();
         this.loading.clear();
+        this.wanted.clear();
     }
 }

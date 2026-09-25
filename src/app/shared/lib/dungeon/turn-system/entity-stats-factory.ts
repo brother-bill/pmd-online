@@ -5,12 +5,25 @@ import {
     pmdDefaultMoveset,
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
+    iqGroupFor,
 } from '../../pokemon-data';
 import { KECLEON_SPECIES } from '../../../config/kecleon-shop.config';
 import { BALANCE } from '../../../config/balance.config';
 import { traversalFor } from './terrain-traversal';
 import { filterImplementedMoves } from './move-support';
 import type { EntityStats } from './entity-types';
+import { applyIqStatSkills } from './iq-skills';
+
+/** Persisted fields that contribute to a roster member's fresh-run stats. */
+export interface RosterStatSource {
+    species: string;
+    dexNo: number;
+    level: number;
+    xp: number;
+    iq?: number;
+    gender?: 'M' | 'F';
+    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+}
 
 /**
  * Apply a roster member's persisted permanent stat boosts (vitamins, doc 06
@@ -99,6 +112,25 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
         // the species can be, not the rolled ability slot.
         traversal: traversalFor(species.types, Object.values(species.abilities)),
     };
+}
+
+/**
+ * A roster member at the start of a dungeon visit (leader, ally and town
+ * status preview all use this answer). Evolution deliberately stores no
+ * derived numbers: changing `species` makes this rebuild at the unchanged
+ * level, then legitimate earned vitamin/IQ bonuses are layered back on.
+ * Current HP starts at the resulting max HP because no between-run HP is
+ * persisted; floor carry-over takes a different path and keeps live damage.
+ */
+export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.species): EntityStats {
+    const stats = createEntityStats(statsSpecies, entry.level);
+    if (entry.xp > 0) stats.xp = entry.xp;
+    stats.iq = entry.iq ?? 0;
+    stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+    stats.gender = entry.gender;
+    applyPermanentBoosts(stats, entry.statBoosts);
+    applyIqStatSkills(stats);
+    return stats;
 }
 
 /** The counter and the pursuit share one floor-independent combat profile. */
