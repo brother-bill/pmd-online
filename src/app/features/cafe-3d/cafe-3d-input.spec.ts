@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
 import { chefCell, gridOf, initKitchen, stepKitchen } from '../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenDir, KitchenIntent } from '../../shared/lib/kitchen/kitchen-protocol';
 import { directionFor, facedKitchenCell } from './cafe-3d-view.component';
+import { Cafe3dSessionAdapter } from './cafe-3d-session';
 
 describe('Café 3D input adapter (doc 48)', () => {
     it('maps the shared orbit controller pull onto the kitchen wire directions', () => {
@@ -50,5 +52,39 @@ describe('Café 3D input adapter (doc 48)', () => {
 
         state = stepKitchen(state, [{ c: 0, q: 4, i: { kind: 'ia', c: crate } }]);
         expect(state.chefs[0].held).toBeGreaterThanOrEqual(0);
+    });
+
+    it('reads the session state and forwards intents without creating a second reducer', () => {
+        const blueprint = getBlueprint(DEFAULT_BLUEPRINT_ID)!;
+        const state = initKitchen({
+            seed: 48,
+            blueprintId: blueprint.id,
+            menu: blueprint.defaultMenu,
+            chefs: [{ peer: 'local-cafe3d', species: '0252' }],
+            countdownSeconds: 0,
+        });
+        const moves: KitchenDir[] = [];
+        const interactions: number[] = [];
+        const work: { on: 0 | 1; cell: number }[] = [];
+        const submitted: KitchenIntent[] = [];
+        const port = {
+            current: () => state,
+            move: (direction: KitchenDir) => moves.push(direction),
+            interact: (cell: number) => interactions.push(cell),
+            work: (on: 0 | 1, cell: number) => work.push({ on, cell }),
+            submit: (intent: KitchenIntent) => submitted.push(intent),
+        };
+        const adapter = new Cafe3dSessionAdapter(port);
+
+        expect(adapter.state()).toBe(state);
+        adapter.move(7);
+        adapter.interact(12);
+        adapter.work(1, 12);
+        adapter.submit({ kind: 'mv', d: 7, x: 0, y: 0 });
+
+        expect(moves).toEqual([7]);
+        expect(interactions).toEqual([12]);
+        expect(work).toEqual([{ on: 1, cell: 12 }]);
+        expect(submitted).toEqual([{ kind: 'mv', d: 7, x: 0, y: 0 }]);
     });
 });
