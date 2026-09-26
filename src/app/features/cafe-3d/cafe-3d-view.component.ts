@@ -286,7 +286,8 @@ export class Cafe3dViewComponent {
         let uninstallProbe = (): void => undefined;
 
         effect(() => {
-            this.scene?.setQuality(this.quality());
+            const quality = this.quality();
+            this.scene?.setQuality(quality);
         });
         effect(() => {
             if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
@@ -837,7 +838,7 @@ export class Cafe3dViewComponent {
         this.autoQualityTimer = setTimeout(() => {
             this.autoQualityTimer = null;
             const scene = this.scene;
-            if (!scene || this.destroyed) {
+            if (!scene || this.destroyed || this.qualityService.mode() !== 'auto' || this.qualityService.autoPicked() !== null) {
                 this.autoMeasuring = false;
                 return;
             }
