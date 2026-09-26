@@ -68,7 +68,7 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     expect(moved).not.toBe(start);
 
     // Continue to the crate row, where the machine's own collision stops us,
-    // then a real Space becomes the existing `ia` intent.
+    // then Enter sends the existing `ia` intent (Space is the Work action).
     await page.keyboard.down('ArrowUp');
     let previous: { tick: number; x: number; y: number } | undefined;
     await expect.poll(async () => {
@@ -85,7 +85,21 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
         return stopped;
     }).toBe(true);
     await page.keyboard.up('ArrowUp');
-    await page.keyboard.press('Space');
+    let released: { tick: number; x: number; y: number; face: number } | undefined;
+    await expect.poll(async () => {
+        const current = await page.evaluate(() => {
+            const state = (window as any).__pmdTestApi.cafe3d.state();
+            return { tick: state.tick as number, x: state.x as number, y: state.y as number, face: state.face as number };
+        });
+        if (!released || current.tick === released.tick) {
+            released = current;
+            return false;
+        }
+        const settled = current.x === released.x && current.y === released.y && current.face === released.face;
+        released = current;
+        return settled;
+    }).toBe(true);
+    await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().held)).toBeGreaterThanOrEqual(0);
     await expect(canvas).toHaveAccessibleName(/holding an ingredient/i);
 

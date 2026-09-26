@@ -3,8 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
 import { chefCell, gridOf, initKitchen, stepKitchen } from '../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../../shared/lib/kitchen/kitchen-protocol';
-import { directionFor, facedKitchenCell, isCafe3dInteractKey } from './cafe-3d-view.component';
+import { directionFor, facedKitchenCell, isCafe3dInteractKey, isCafe3dWorkKey } from './cafe-3d-view.component';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
+import { Cafe3dWorkInput } from './cafe3d-work-input';
+
+function workKitchen() {
+    const state = initKitchen({
+        seed: 7,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+        chefs: [{ peer: 'local-cafe3d', species: '0025' }],
+        countdownSeconds: 0,
+    });
+    state.schedule = [];
+    state.phase = 'service';
+    const grid = gridOf(state);
+    const board = 13 + grid.w;
+    const station = grid.stationAt[board];
+    const item = state.nextId++;
+    state.items[item] = { id: item, kind: 'ing', itemId: 'apple_red', via: [], progress: 0 };
+    state.cells[station].holds = [item];
+    return { state, grid, board };
+}
 
 describe('Café 3D input adapter (doc 48)', () => {
     it('maps the shared orbit controller pull onto the kitchen wire directions', () => {
@@ -21,10 +41,56 @@ describe('Café 3D input adapter (doc 48)', () => {
     });
 
     it('keeps the keyboard interaction keys separate from the camera zoom keys', () => {
-        expect(isCafe3dInteractKey(' ')).toBe(true);
+        expect(isCafe3dWorkKey(' ')).toBe(true);
+        expect(isCafe3dWorkKey('Enter')).toBe(false);
         expect(isCafe3dInteractKey('Enter')).toBe(true);
+        expect(isCafe3dInteractKey(' ')).toBe(false);
         expect(isCafe3dInteractKey('e')).toBe(false);
         expect(isCafe3dInteractKey('q')).toBe(false);
+    });
+
+    it('maps keyboard Work presses to the shared alternate grip and counted strokes', () => {
+        const { state, grid, board } = workKitchen();
+        const input = new Cafe3dWorkInput('alternate');
+
+        input.tap('keyboard');
+        expect(input.step(state, grid, board, 0)).toEqual([{ kind: 'wk', on: 2, c: board }]);
+        input.tap('keyboard');
+        expect(input.step(state, grid, board, 100)).toEqual([{ kind: 'st', c: board, d: 1, g: 0 }]);
+        input.tap('keyboard');
+        expect(input.step(state, grid, board, 600)).toEqual([{ kind: 'st', c: board, d: 5, g: 10 }]);
+    });
+
+    it('maps the gamepad Work edge to a grip, then a stroke only on a fresh press', () => {
+        const { state, grid, board } = workKitchen();
+        const input = new Cafe3dWorkInput('alternate');
+
+        input.setHeld('gamepad', true);
+        expect(input.step(state, grid, board, 0)).toEqual([{ kind: 'wk', on: 2, c: board }]);
+        expect(input.step(state, grid, board, 16)).toEqual([]);
+        input.setHeld('gamepad', false);
+        input.setHeld('gamepad', true);
+        expect(input.step(state, grid, board, 32)).toEqual([{ kind: 'st', c: board, d: 1, g: 0 }]);
+    });
+
+    it('maps a held touch Work button to hold-to-work and reliably releases it', () => {
+        const { state, grid, board } = workKitchen();
+        const input = new Cafe3dWorkInput('hold');
+        input.step(state, grid, board, 0); // arm after the control starts released
+
+        input.press('touch');
+        expect(input.step(state, grid, board, 16)).toEqual([{ kind: 'wk', on: 1, c: board }]);
+        input.release('touch');
+        expect(input.step(state, grid, board, 32)).toEqual([{ kind: 'wk', on: 0, c: board }]);
+    });
+
+    it('drops a pending Work edge when another action releases all controls', () => {
+        const { state, grid, board } = workKitchen();
+        const input = new Cafe3dWorkInput('alternate');
+
+        input.tap('keyboard');
+        input.releaseAll();
+        expect(input.step(state, grid, board, 0)).toEqual([]);
     });
 
     it('walks with the kitchen machine and targets the crate in front for interact', () => {

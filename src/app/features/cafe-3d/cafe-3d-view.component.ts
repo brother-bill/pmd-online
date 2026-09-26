@@ -84,6 +84,7 @@ import {
 import { Cafe3dScene } from './cafe-3d-scene';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
 import { cafe3dFacingCell, cafe3dTargetCue } from './cafe-3d-cues';
+import { Cafe3dWorkInput } from './cafe3d-work-input';
 
 interface ParkableLoop {
     sleep(): void;
@@ -108,7 +109,7 @@ interface ParkableLoop {
                     #canvas
                     tabindex="0"
                     role="img"
-                    aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Q E R C Escape"
+                    aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Enter Q E R C Escape"
                     [attr.aria-label]="description()"
                     aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"></canvas>
                 <!-- These are the same DOM surfaces used by the Phaser café.
@@ -155,6 +156,12 @@ interface ParkableLoop {
                         (pointerdown)="touchMove(3, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
                         (lostpointercapture)="touchStop($event)" (click)="tapMove(3)">▶</button>
                 </div>
+                <button type="button" class="pmd-button work" aria-describedby="cafe3d-controls"
+                    (pointerdown)="touchWorkDown($event)" (pointerup)="touchWorkStop($event)"
+                    (pointercancel)="touchWorkStop($event)" (lostpointercapture)="touchWorkStop($event)"
+                    (click)="tapWork($event)">
+                    {{ t('story.restaurant.cafe3d.work') }}
+                </button>
                 <button type="button" class="pmd-button interact" aria-describedby="cafe3d-controls" (click)="interact()">
                     {{ t('story.restaurant.cafe3d.interact') }}
                 </button>
@@ -212,7 +219,7 @@ interface ParkableLoop {
         .dpad { display: grid; grid-template: repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))) / repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))); gap: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .dpad button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: 0; }
         .up { grid-area: 1 / 2; } .left { grid-area: 2 / 1; } .down { grid-area: 3 / 2; } .right { grid-area: 2 / 3; }
-        .interact { min-height: calc(48px * var(--ui-dialog-zoom-inv, 0.3333)); min-width: calc(120px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .work, .interact { min-height: calc(48px * var(--ui-dialog-zoom-inv, 0.3333)); min-width: calc(90px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .hint, .status { text-align: center; }
         .status { min-height: 1.35em; color: var(--pmd-gold, #ffd54a); }
     `],
@@ -331,6 +338,7 @@ export class Cafe3dViewComponent {
     private scene: Cafe3dScene | null = null;
     private publishedUiState: KitchenState | null = null;
     private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
+    private readonly workInput = new Cafe3dWorkInput(this.workMode);
     private parkedLoop: ParkableLoop | null = null;
     private lobbyRef: DialogRef<RestaurantLobbyDialogComponent> | null = null;
     private dayCardRef: DialogRef<RestaurantDayCardComponent> | null = null;
@@ -433,6 +441,22 @@ export class Cafe3dViewComponent {
         this.touchDirection = 0;
     }
 
+    protected touchWorkDown(event: PointerEvent): void {
+        event.preventDefault();
+        this.workInput.press('touch');
+        (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    }
+
+    protected touchWorkStop(event: PointerEvent): void {
+        event.preventDefault();
+        this.workInput.release('touch');
+    }
+
+    /** Keyboard and screen-reader activation of the native Work button. */
+    protected tapWork(event: MouseEvent): void {
+        if (event.detail === 0) this.workInput.tap('touch');
+    }
+
     /** A native button click is the keyboard and screen-reader movement path. */
     protected tapMove(direction: KitchenDir): void {
         this.move = direction;
@@ -443,6 +467,8 @@ export class Cafe3dViewComponent {
         const state = this.state();
         const chef = state?.chefs[0];
         if (!chef) return;
+        this.workInput.releaseAll();
+        this.submitWorkInput(state, performance.now(), true);
         this.kitchen.interact(facedKitchenCell(state));
     }
 
@@ -767,6 +793,10 @@ export class Cafe3dViewComponent {
             this.move = direction;
             this.kitchen.move(direction);
         }
+        const state = this.state();
+        const x = padButtonPressed(pad, LibGamepadButton.X);
+        this.workInput.setHeld('gamepad', x);
+        if (state) this.submitWorkInput(state, performance.now());
         const a = padButtonPressed(pad, LibGamepadButton.A);
         if (a && !this.padAWas) this.interact();
         const start = padButtonPressed(pad, LibGamepadButton.START);
@@ -774,6 +804,14 @@ export class Cafe3dViewComponent {
         this.padStartWas = start;
         this.padAWas = a;
         return pose;
+    }
+
+    private submitWorkInput(state: KitchenState, nowMs: number, interacted = false): void {
+        const grid = gridOf(state);
+        const target = cafe3dFacingCell(state, grid);
+        for (const intent of this.workInput.step(state, grid, target, nowMs, interacted)) {
+            this.kitchen.submit(intent);
+        }
     }
 
     private bindInput(canvas: HTMLCanvasElement): () => void {
@@ -797,6 +835,12 @@ export class Cafe3dViewComponent {
                 void this.openPause();
                 return;
             }
+            if (isCafe3dWorkKey(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.workInput.press('keyboard');
+                return;
+            }
             if (isCafe3dInteractKey(event.key)) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -807,8 +851,14 @@ export class Cafe3dViewComponent {
             event.preventDefault();
             event.stopPropagation();
         };
-        const keyup = (event: KeyboardEvent) => this.camera.keyUp(event.key);
-        const release = () => this.camera.releaseKeys();
+        const keyup = (event: KeyboardEvent) => {
+            this.camera.keyUp(event.key);
+            if (isCafe3dWorkKey(event.key)) this.workInput.release('keyboard');
+        };
+        const release = () => {
+            this.camera.releaseKeys();
+            this.workInput.releaseAll();
+        };
         canvas.addEventListener('pointerdown', down);
         canvas.addEventListener('pointermove', move);
         canvas.addEventListener('pointerup', up);
@@ -1070,7 +1120,12 @@ export function directionFor(x: number, y: number): KitchenDir {
 
 /** The scene's keyboard action stays separate from the camera's E zoom key. */
 export function isCafe3dInteractKey(key: string): boolean {
-    return key === ' ' || key.toLowerCase() === 'enter';
+    return key.toLowerCase() === 'enter';
+}
+
+/** Space is the kitchen's Work press on keyboard. */
+export function isCafe3dWorkKey(key: string): boolean {
+    return key === ' ';
 }
 
 /** The station cell the kitchen machine receives for the chef's interact intent. */
