@@ -151,4 +151,25 @@ describe('leader down → collapse state machine (doc 03 §4)', () => {
         expect(store.setEndReason).not.toHaveBeenCalled();
         expect(store.messages.join('\n')).toContain('Reviver Seed activated');
     });
+
+    it('finds a Reviver Seed after a long bag and consumes exactly one before collapse', async () => {
+        const inventory = [
+            ...Array.from({ length: 7 }, (_, i) => ({ itemKey: `filler-${i}`, count: 1 })),
+            { itemKey: 'reviver_seed', count: 2 },
+        ];
+        const { engine, store, playerAdapter } = makeEngine({ inventory });
+
+        const survived = await (
+            engine as never as { handlePlayerDown(): Promise<boolean> }
+        ).handlePlayerDown();
+
+        expect(survived).toBe(true);
+        expect(store.removeFromInventory).toHaveBeenCalledExactlyOnceWith('reviver_seed');
+        expect(store.inventoryItems).toEqual([
+            ...Array.from({ length: 7 }, (_, i) => ({ itemKey: `filler-${i}`, count: 1 })),
+            { itemKey: 'reviver_seed', count: 1 },
+        ]);
+        expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp);
+        expect(store.setEndReason).not.toHaveBeenCalled();
+    });
 });

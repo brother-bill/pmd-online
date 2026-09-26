@@ -62,6 +62,9 @@ import { describeMove } from '../../../lib/pokemon-data';
 import { AppEvents, EventBus } from '../../../events';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { confirmFriendlyFire } from './friendly-fire-confirm';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 
 type MenuState =
     | 'closed'
@@ -126,7 +129,7 @@ const PAD_ACTIONS = {
     selector: 'app-dungeon-ground-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Listbox, Option],
+    imports: [Listbox, Option, PmdCursorListDirective, PmdCursorRailComponent, PmdCursorRowDirective],
     template: `
         @if (menuState() !== 'closed') {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
@@ -337,44 +340,9 @@ const PAD_ACTIONS = {
             </button>
             } } @case ('items') {
             <div class="menu-title">Items</div>
-            @for (item of inventoryItems(); track i; let i = $index) {
-            <button
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [class.stuck]="item.sticky"
-                [attr.aria-disabled]="item.sticky ? 'true' : null"
-                [attr.aria-label]="itemAriaLabel(item)"
-                (mouseenter)="selectIndex(i)"
-                (click)="selectItem(i)">
-                <span class="item-name">
-                    {{ getItemName(item.itemKey) }}
-                    <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
-                    @if (item.sticky) {
-                    <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
-                    }
-                </span>
-                <span class="item-count">x{{ item.count }}</span>
-            </button>
-            } } @case ('throw') {
+            } @case ('throw') {
             <div class="menu-title">Throw</div>
-            @for (item of inventoryItems(); track i; let i = $index) {
-            <button
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [class.stuck]="item.sticky"
-                [attr.aria-disabled]="item.sticky ? 'true' : null"
-                [attr.aria-label]="itemAriaLabel(item)"
-                (mouseenter)="selectIndex(i)"
-                (click)="throwSlot(i)">
-                <span class="item-name">
-                    {{ getItemName(item.itemKey) }}
-                    @if (item.sticky) {
-                    <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
-                    }
-                </span>
-                <span class="item-count">x{{ item.count }}</span>
-            </button>
-            } } @case ('item-action') {
+            } @case ('item-action') {
             <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
             @for (action of itemActions(); track action; let i = $index) {
             <button
@@ -436,6 +404,44 @@ const PAD_ACTIONS = {
                 <span class="item-count">{{ member.holding }}</span>
             </button>
             } } }
+            @if (menuState() === 'items' || menuState() === 'throw') {
+            <div class="pane">
+                <ul
+                    class="menu-scroll"
+                    [appPmdCursorList]="inventoryItems()"
+                    pageSize="auto"
+                    arrowsOut="pass"
+                    #itemList="appPmdCursorList"
+                    [ariaLabel]="menuState() === 'items' ? 'Items' : 'Throw'">
+                    @for (slot of itemList.window(); track slot.index) {
+                    @let item = slot.item;
+                    <li [appPmdCursorRow]="slot">
+                        <button
+                            type="button"
+                            class="menu-item item-entry"
+                            [class.selected]="slot.active"
+                            [class.stuck]="item.sticky"
+                            [attr.aria-disabled]="item.sticky ? 'true' : null"
+                            [attr.aria-current]="slot.active ? 'true' : null"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-label]="itemAriaLabel(item)"
+                            (pointerenter)="hoverItem($event, itemList, slot.index)"
+                            (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
+                            <span class="item-name">
+                                {{ getItemName(item.itemKey) }}
+                                <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
+                                @if (item.sticky) {
+                                <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
+                                }
+                            </span>
+                            <span class="item-count">x{{ item.count }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="itemList" />
+            </div>
+            }
             @if (menuState() !== 'main') {
             <!-- Fixed-height slot: hover swaps the text without resizing the
                  menu (a growing info line shifted rows under the cursor and
@@ -449,6 +455,27 @@ const PAD_ACTIONS = {
     styles: [
         `
             /* Ground-menu-only additions over the shared pmd-menu-panel rules */
+            /* The bag window owns a definite design-space box so its
+               pageSize="auto" list can measure available rows rather than
+               measuring its own content. */
+            .pane {
+                display: flex;
+                flex-direction: column;
+                height: calc(var(--ui-box-h, 1080px) * 0.4);
+            }
+
+            .menu-scroll {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .menu-scroll .menu-item {
+                box-sizing: border-box;
+                min-height: calc(26px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
             .move-item {
                 gap: 16px;
             }
@@ -603,7 +630,9 @@ export class DungeonGroundMenuComponent {
      */
     protected readonly infoText = computed(() => {
         const state = this.menuState();
-        const idx = this.selectedIndex();
+        const idx = state === 'items' || state === 'throw'
+            ? this.itemList()?.cursor() ?? this.selectedIndex()
+            : this.selectedIndex();
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
@@ -826,6 +855,8 @@ export class DungeonGroundMenuComponent {
     }
 
     private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
+    private readonly itemList = viewChild<PmdCursorListDirective<InventoryItem>>('itemList');
+    private readonly browseRestore = signal<number | null>(null);
 
     constructor() {
         // Mirror the menu state into the turn store so the Phaser player
@@ -840,6 +871,21 @@ export class DungeonGroundMenuComponent {
         afterRenderEffect(() => {
             if (this.menuState() !== 'tactics') return;
             untracked(() => this.focusTacticCursor());
+        });
+
+        // The list directive is destroyed while the item-action submenu is
+        // open. Restore the slot we entered from when the bag window comes
+        // back, without fighting the directive when a page button moves it.
+        afterRenderEffect(() => {
+            const restore = this.browseRestore();
+            if (restore === null) return;
+            if (this.menuState() !== 'items' && this.menuState() !== 'throw') return;
+            const list = this.itemList();
+            if (!list) return;
+            untracked(() => {
+                list.moveTo(restore);
+                this.browseRestore.set(null);
+            });
         });
 
         this.registerPadActions();
@@ -939,7 +985,7 @@ export class DungeonGroundMenuComponent {
 
     /** Enter a submenu, remembering where the cursor was for the way back. */
     private pushMenu(state: MenuState): void {
-        this.returnStack.push({ state: this.menuState(), index: this.selectedIndex() });
+        this.returnStack.push({ state: this.menuState(), index: this.currentIndex() });
         this.menuState.set(state);
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -1037,6 +1083,20 @@ export class DungeonGroundMenuComponent {
 
     protected selectIndex(index: number): void {
         this.selectedIndex.set(index);
+        this.playSound('menuSelect');
+    }
+
+    /** Keep the bag cursor and the menu's submenu return point in one place. */
+    protected hoverItem(
+        event: PointerEvent,
+        list: PmdCursorListDirective<InventoryItem>,
+        index: number,
+    ): void {
+        // A touch press must activate the row it landed on, not preview a
+        // different row on pointerenter before the tap (the cursor-list
+        // contract used by the town menu makes the same distinction).
+        if (event.pointerType !== 'mouse') return;
+        list.pointTo(index);
         this.playSound('menuSelect');
     }
 
@@ -1610,6 +1670,13 @@ export class DungeonGroundMenuComponent {
     }
 
     private navigateUp(): void {
+        if (this.menuState() === 'items' || this.menuState() === 'throw') {
+            const list = this.itemList();
+            if (list) {
+                list.moveCursor(-1);
+                return;
+            }
+        }
         const max = this.getItemCount();
         if (max === 0) return;
         this.selectedIndex.set((this.selectedIndex() - 1 + max) % max);
@@ -1617,15 +1684,28 @@ export class DungeonGroundMenuComponent {
     }
 
     private navigateDown(): void {
+        if (this.menuState() === 'items' || this.menuState() === 'throw') {
+            const list = this.itemList();
+            if (list) {
+                list.moveCursor(1);
+                return;
+            }
+        }
         const max = this.getItemCount();
         if (max === 0) return;
         this.selectedIndex.set((this.selectedIndex() + 1) % max);
         this.playSound('menuSelect');
     }
 
+    private currentIndex(): number {
+        return this.menuState() === 'items' || this.menuState() === 'throw'
+            ? this.itemList()?.cursor() ?? this.selectedIndex()
+            : this.selectedIndex();
+    }
+
     private confirmSelection(): void {
         const state = this.menuState();
-        const idx = this.selectedIndex();
+        const idx = this.currentIndex();
 
         switch (state) {
             case 'main':
@@ -1706,6 +1786,9 @@ export class DungeonGroundMenuComponent {
         // case the list shrank (an item was consumed) in the meantime
         const max = this.getItemCount();
         this.selectedIndex.set(Math.max(0, Math.min(previous.index, max - 1)));
+        if (previous.state === 'items' || previous.state === 'throw') {
+            this.browseRestore.set(previous.index);
+        }
         this.playSound('menuCancel');
     }
 
