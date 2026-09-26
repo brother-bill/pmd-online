@@ -388,8 +388,8 @@ export class Cafe3dScene {
         this.addTopDecal(base, x, WORLD_Y.stationTop + 0.006, z);
 
         const appliance = CAFE_STATION_ART[station.kind];
-        if (appliance) this.addTopDecal(appliance, x, WORLD_Y.stationTop + 0.012, z);
-        this.buildPrimitiveStation(station.kind, x, z);
+        const primitive = this.buildPrimitiveStation(station.kind, x, z);
+        if (appliance) this.addTopDecal(appliance, x, WORLD_Y.stationTop + 0.012, z, primitive);
     }
 
     private buildFurniture(kind: string, x: number, z: number, cell: number): void {
@@ -411,10 +411,16 @@ export class Cafe3dScene {
 
     /**
      * Station sheets are top-down object art. They are decals on a small
-     * textured box so a station still has volume when its sheet is transparent
-     * or delayed by the CDN. Missing sheets keep the primitive appliance.
+     * textured box while the reviewed primitive is still loading. Missing
+     * sheets keep that primitive appliance as the safe fallback.
      */
-    private addTopDecal(art: CafeObjectArt, x: number, y: number, z: number): void {
+    private addTopDecal(
+        art: CafeObjectArt,
+        x: number,
+        y: number,
+        z: number,
+        fallback?: THREE.Object3D,
+    ): void {
         const scale = CAFE_3D.cellWorld / 16;
         const material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide });
         const decal = new THREE.Mesh(new THREE.PlaneGeometry(art.w * scale, art.h * scale), material);
@@ -425,11 +431,12 @@ export class Cafe3dScene {
             if (this.disposed) return;
             material.map = texture;
             material.needsUpdate = true;
+            if (fallback) disposeObject(fallback);
         }).catch(() => undefined);
     }
 
-    /** The primitive remains a useful silhouette behind an art decal. */
-    private buildPrimitiveStation(kind: string, x: number, z: number): void {
+    /** Keep a reviewed fallback visible only until the matching sheet loads. */
+    private buildPrimitiveStation(kind: string, x: number, z: number): THREE.Group | undefined {
         const root = new THREE.Group();
         root.position.set(x, WORLD_Y.stationTop, z);
         const metal = new THREE.MeshLambertMaterial({ color: 0x464a52 });
@@ -494,7 +501,9 @@ export class Cafe3dScene {
             default:
                 break;
         }
-        if (root.children.length > 0) this.room.add(root);
+        if (root.children.length === 0) return undefined;
+        this.room.add(root);
+        return root;
     }
 
     private readonly frame = (nowMs: number): void => {
