@@ -1,12 +1,25 @@
 import * as THREE from 'three';
 
-import type { KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
-import { compileKitchenGrid } from '../../shared/lib/kitchen/kitchen-grid';
-import { CAFE_3D } from '../../shared/config/cafe-3d.config';
-import { CAFE_FURNITURE } from '../../shared/config/restaurant/cafe-furniture';
-import { getFurnitureDef } from '../../shared/config/furniture-registry';
-import { HUB_NPC_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import { roomTiles } from '../../core/scenes/restaurant/restaurant-map';
+import { BALANCE } from '../../shared/config/balance.config';
+import { CAFE_3D } from '../../shared/config/cafe-3d.config';
+import {
+    CAFE_COUNTER_ART,
+    CAFE_FURNITURE,
+    CAFE_STATION_ART,
+    CAFE_VESSEL_ART,
+    cafeCounterArt,
+    type CafeObjectArt,
+} from '../../shared/config/restaurant/cafe-furniture';
+import { dishIcon, getDish } from '../../shared/config/recipes.config';
+import { getFurnitureDef } from '../../shared/config/furniture-registry';
+import { compileKitchenGrid, type KitchenGrid, type StationDef } from '../../shared/lib/kitchen/kitchen-grid';
+import { componentKey, vesselDoneAt, vesselStage } from '../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenItem, KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
+import { cookTicks, dishFor } from '../../shared/lib/kitchen/kitchen-recipes';
+import { chopWork } from '../../shared/lib/kitchen/kitchen-work';
+import { itemTexture } from '../../core/scenes/restaurant/stations/kitchen-item-art';
+import { HUB_NPC_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
@@ -19,20 +32,76 @@ export interface Cafe3dSceneOptions {
     readonly onContextLost: () => void;
 }
 
+interface TokenAsset {
+    readonly relative: string;
+    readonly w: number;
+    readonly h: number;
+}
+
+interface TokenDescriptor {
+    readonly kind: string;
+    readonly asset?: TokenAsset;
+    readonly colour: number;
+}
+
+interface TokenVisual {
+    readonly root: THREE.Group;
+    readonly signature: string;
+}
+
+interface ProgressVisual {
+    readonly ring: THREE.Mesh;
+    marker: THREE.Object3D;
+    ratio: number;
+    status: ProgressStatus;
+}
+
+interface OrderVisual {
+    readonly root: THREE.Group;
+    readonly icon: THREE.Sprite;
+    readonly material: THREE.SpriteMaterial;
+    signature: string;
+}
+
+type ProgressStatus = 'none' | 'working' | 'done' | 'warning' | 'burnt';
+
+const WORLD_Y = {
+    stationTop: 0.17,
+    token: 0.34,
+    order: 0.5,
+    progress: 0.56,
+    held: 0.62,
+} as const;
+
+const PROGRESS_COLOURS = {
+    work: 0xffb347,
+    wash: 0x7fd3ff,
+    done: 0x5ad16a,
+    warning: 0xffb020,
+    burnt: 0x5d5d5d,
+} as const;
+
 /** Three.js renderer over the existing blueprint and pure kitchen state. */
 export class Cafe3dScene {
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
+    private readonly room = new THREE.Group();
+    private readonly dynamic = new THREE.Group();
     private readonly camera = new THREE.PerspectiveCamera(CAFE_3D.cameraFovDeg, 1, CAFE_3D.cameraNear, CAFE_3D.cameraFar);
     private readonly viewport = new THREE.Vector2(1, 1);
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
     private readonly ambient = new THREE.AmbientLight(0xfff1d2, 2.4);
     private readonly key = new THREE.DirectionalLight(0xffdf9b, 3.1);
+    private readonly tint = new THREE.Color(0xffffff);
+    private readonly centre = new THREE.Vector3();
+    private readonly stationTokens = new Map<string, TokenVisual>();
+    private readonly heldTokens = new Map<string, TokenVisual>();
+    private readonly progress = new Map<number, ProgressVisual>();
+    private readonly orders = new Map<number, OrderVisual>();
     private chef: PmdBillboard | null = null;
     private chefRole: 'Idle' | 'Walk' = 'Idle';
     private state: KitchenState;
-    private centre = new THREE.Vector3();
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
@@ -51,7 +120,7 @@ export class Cafe3dScene {
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.scene.background = new THREE.Color(0xbad7d1);
         this.key.position.set(-4, 8, 5);
-        this.scene.add(this.ambient, this.key);
+        this.scene.add(this.ambient, this.key, this.room, this.dynamic);
         this.buildRoom(initial);
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
@@ -108,13 +177,24 @@ export class Cafe3dScene {
         if (this.disposed) return;
         this.disposed = true;
         cancelAnimationFrame(this.raf);
+        this.raf = 0;
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.chef?.dispose();
         this.chef = null;
+        for (const token of this.stationTokens.values()) disposeObject(token.root);
+        for (const token of this.heldTokens.values()) disposeObject(token.root);
+        for (const order of this.orders.values()) disposeObject(order.root);
+        for (const visual of this.progress.values()) {
+            disposeObject(visual.ring);
+            disposeObject(visual.marker);
+        }
+        this.stationTokens.clear();
+        this.heldTokens.clear();
+        this.orders.clear();
+        this.progress.clear();
         this.sprites.dispose();
         this.textures.dispose();
         this.scene.traverse(object => {
-            if (object === this.chef?.mesh) return;
             const mesh = object as THREE.Mesh;
             mesh.geometry?.dispose();
             const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
@@ -141,7 +221,7 @@ export class Cafe3dScene {
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(cell, cell), floorMaterial);
             floor.rotation.x = -Math.PI / 2;
             floor.position.set(x, 0, z);
-            this.scene.add(floor);
+            this.room.add(floor);
             void this.textures
                 .atlasFrame(atlas, `tileset_${CAFE_3D.paletteVariant}_${tile.section}_${tile.index}`)
                 .then(texture => {
@@ -158,29 +238,150 @@ export class Cafe3dScene {
                     new THREE.MeshLambertMaterial({ color: 0x866348 }),
                 );
                 wall.position.set(x, CAFE_3D.wallHeight / 2, z);
-                this.scene.add(wall);
+                this.room.add(wall);
                 return;
             }
 
-            const art = CAFE_FURNITURE[kind];
-            const def = art && getFurnitureDef(art.furniture);
-            if (!art || !def?.baseTexture) return;
-            const material = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, alphaTest: 0.15 });
-            const sprite = new THREE.Sprite(material);
-            const scale = cell * Math.max(0.72, art.h / 16);
-            sprite.scale.set(cell * Math.max(0.72, art.w / 16), scale, 1);
-            sprite.position.set(x, scale / 2 + 0.02, z);
-            this.scene.add(sprite);
-            void this.textures.image(`objects/${def.baseTexture}.png`).then(texture => {
-                if (this.disposed) return;
-                material.map = texture;
-                material.needsUpdate = true;
-            }).catch(() => undefined);
+            const stationIndex = grid.stationAt[c];
+            const station = stationIndex >= 0 ? grid.stations[stationIndex] : undefined;
+            if (station && station.kind !== 'table' && station.kind !== 'crate') {
+                this.buildStation(grid, station, c, x, z);
+                return;
+            }
+            this.buildFurniture(kind, x, z, cell);
         });
 
         const gridHelper = new THREE.GridHelper(Math.max(grid.w, grid.h) * cell, Math.max(grid.w, grid.h), 0x5b4635, 0x8e765d);
         gridHelper.position.y = 0.004;
-        this.scene.add(gridHelper);
+        this.room.add(gridHelper);
+    }
+
+    private buildStation(grid: KitchenGrid, station: StationDef, cellIndex: number, x: number, z: number): void {
+        const cell = CAFE_3D.cellWorld;
+        const base = cafeCounterArt(grid.kinds, cellIndex, grid.w) ?? CAFE_COUNTER_ART.middle;
+        const blockMaterial = new THREE.MeshLambertMaterial({ color: 0x8a6a4d });
+        const block = new THREE.Mesh(
+            new THREE.BoxGeometry(cell * 0.94, WORLD_Y.stationTop, cell * 0.94),
+            blockMaterial,
+        );
+        block.position.set(x, WORLD_Y.stationTop / 2, z);
+        this.room.add(block);
+        void this.textures.image(`objects/${base.texture}.png`).then(texture => {
+            if (this.disposed) return;
+            blockMaterial.map = texture;
+            blockMaterial.color.set(0xffffff);
+            blockMaterial.needsUpdate = true;
+        }).catch(() => undefined);
+        this.addTopDecal(base, x, WORLD_Y.stationTop + 0.006, z);
+
+        const appliance = CAFE_STATION_ART[station.kind];
+        if (appliance) this.addTopDecal(appliance, x, WORLD_Y.stationTop + 0.012, z);
+        this.buildPrimitiveStation(station.kind, x, z);
+    }
+
+    private buildFurniture(kind: string, x: number, z: number, cell: number): void {
+        const art = CAFE_FURNITURE[kind as keyof typeof CAFE_FURNITURE];
+        const def = art && getFurnitureDef(art.furniture);
+        if (!art || !def?.baseTexture) return;
+        const material = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, alphaTest: 0.15 });
+        const sprite = new THREE.Sprite(material);
+        const scale = cell * Math.max(0.72, art.h / 16);
+        sprite.scale.set(cell * Math.max(0.72, art.w / 16), scale, 1);
+        sprite.position.set(x, scale / 2 + 0.02, z);
+        this.room.add(sprite);
+        void this.textures.image(`objects/${def.baseTexture}.png`).then(texture => {
+            if (this.disposed) return;
+            material.map = texture;
+            material.needsUpdate = true;
+        }).catch(() => undefined);
+    }
+
+    /**
+     * Station sheets are top-down object art. They are decals on a small
+     * textured box so a station still has volume when its sheet is transparent
+     * or delayed by the CDN. Missing sheets keep the primitive appliance.
+     */
+    private addTopDecal(art: CafeObjectArt, x: number, y: number, z: number): void {
+        const scale = CAFE_3D.cellWorld / 16;
+        const material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide });
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(art.w * scale, art.h * scale), material);
+        decal.rotation.x = -Math.PI / 2;
+        decal.position.set(x, y, z);
+        this.room.add(decal);
+        void this.textures.image(`objects/${art.texture}.png`).then(texture => {
+            if (this.disposed) return;
+            material.map = texture;
+            material.needsUpdate = true;
+        }).catch(() => undefined);
+    }
+
+    /** The primitive remains a useful silhouette behind an art decal. */
+    private buildPrimitiveStation(kind: string, x: number, z: number): void {
+        const root = new THREE.Group();
+        root.position.set(x, WORLD_Y.stationTop, z);
+        const metal = new THREE.MeshLambertMaterial({ color: 0x464a52 });
+        const wood = new THREE.MeshLambertMaterial({ color: 0xd2ad78 });
+        const blue = new THREE.MeshLambertMaterial({ color: 0x6398b6 });
+        const addBox = (w: number, h: number, d: number, y: number, material: THREE.Material): THREE.Mesh => {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.position.y = y;
+            root.add(mesh);
+            return mesh;
+        };
+        switch (kind) {
+            case 'stove': {
+                addBox(0.29, 0.025, 0.25, 0.025, metal);
+                const burner = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16), new THREE.MeshLambertMaterial({ color: 0xb4bac1 }));
+                burner.rotation.x = -Math.PI / 2;
+                burner.position.y = 0.044;
+                root.add(burner);
+                break;
+            }
+            case 'board':
+                addBox(0.28, 0.025, 0.18, 0.03, wood);
+                addBox(0.18, 0.012, 0.025, 0.05, new THREE.MeshLambertMaterial({ color: 0xd9e1e8 }));
+                break;
+            case 'sink':
+                addBox(0.29, 0.04, 0.2, 0.04, blue);
+                addBox(0.025, 0.15, 0.025, 0.12, metal).position.x = 0.09;
+                break;
+            case 'rack':
+                for (let i = -1; i <= 1; i += 1) addBox(0.018, 0.14, 0.18, 0.1, metal).position.x = i * 0.07;
+                break;
+            case 'press':
+                addBox(0.18, 0.2, 0.18, 0.1, new THREE.MeshLambertMaterial({ color: 0xd1a74c }));
+                addBox(0.12, 0.025, 0.12, 0.22, metal);
+                break;
+            case 'bin':
+                addBox(0.2, 0.16, 0.18, 0.09, new THREE.MeshLambertMaterial({ color: 0x63717a }));
+                addBox(0.22, 0.025, 0.2, 0.18, metal);
+                break;
+            case 'pass':
+            case 'hatch':
+                addBox(0.3, 0.08, 0.2, 0.1, wood);
+                addBox(0.26, 0.025, 0.02, 0.2, new THREE.MeshLambertMaterial({ color: 0xf0c95e }));
+                break;
+            case 'bell': {
+                const bell = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.08, 10), new THREE.MeshLambertMaterial({ color: 0xe4b34c }));
+                bell.position.y = 0.09;
+                root.add(bell);
+                break;
+            }
+            case 'radio': {
+                addBox(0.2, 0.12, 0.14, 0.08, new THREE.MeshLambertMaterial({ color: 0x6b4b78 }));
+                const aerial = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 6), metal);
+                aerial.position.set(0.06, 0.2, 0);
+                root.add(aerial);
+                break;
+            }
+            case 'mop':
+                addBox(0.16, 0.06, 0.14, 0.05, blue);
+                addBox(0.025, 0.25, 0.025, 0.17, wood).rotation.z = -0.25;
+                break;
+            default:
+                break;
+        }
+        if (root.children.length > 0) this.room.add(root);
     }
 
     private readonly frame = (nowMs: number): void => {
@@ -191,6 +392,7 @@ export class Cafe3dScene {
         const pose = this.options.camera.step(dt);
         this.placeCamera(pose);
         this.placeChef(this.state, nowMs);
+        this.renderKitchen(this.state);
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
         this.raf = requestAnimationFrame(this.frame);
@@ -212,8 +414,7 @@ export class Cafe3dScene {
         const data = state.chefs[0];
         if (!chef || !data) return;
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
-        const x = (data.x / 256 - grid.w / 2) * CAFE_3D.cellWorld;
-        const z = (data.y / 256 - grid.h / 2) * CAFE_3D.cellWorld;
+        const { x, z } = worldPosition(grid, data.x, data.y);
         chef.setAnchor(new THREE.Vector3(x, 0.02, z));
         const [fx, fz] = faceVector(data.face);
         chef.facing = { x: fx, z: fz };
@@ -222,18 +423,364 @@ export class Cafe3dScene {
             chef.play(role, nowMs);
             this.chefRole = role;
         }
+        this.tint.set(this.night ? 0x9db2df : 0xffffff);
         chef.update(nowMs, {
             camera: this.camera,
             viewportPx: this.viewport,
-            tint: new THREE.Color(this.night ? 0x9db2df : 0xffffff),
+            tint: this.tint,
             worldPerTexel: CAFE_3D.worldPerTexel,
         });
+    }
+
+    /** Draws presentation from state; no cooking, order or carrying rule lives here. */
+    private renderKitchen(state: KitchenState): void {
+        const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
+        const activeTokens = new Set<string>();
+        const activeProgress = new Set<number>();
+
+        grid.stations.forEach((station, at) => {
+            const cell = state.cells[at];
+            if (!cell) return;
+            const stationPosition = cellPosition(grid, station.c);
+            const contents = cell.holds
+                .map(id => state.items[id])
+                .filter((item): item is KitchenItem => item !== undefined);
+            if (station.kind === 'crate' && station.crate) {
+                const key = `station:${at}:crate`;
+                this.placeToken(key, descriptorForIngredient(station.crate), stationPosition.x, WORLD_Y.token, stationPosition.z);
+                activeTokens.add(key);
+            }
+            if (station.kind === 'rack' || station.kind === 'sink') {
+                const descriptor: TokenDescriptor = station.kind === 'rack'
+                    ? { kind: 'clean-plate', asset: cafeAsset(CAFE_VESSEL_ART.plateClean), colour: 0xf7f7f2 }
+                    : { kind: 'dirty-plate', asset: cafeAsset(CAFE_VESSEL_ART.plateDirty), colour: 0x857766 };
+                const visibleCount = Math.min(6, cell.count);
+                for (let i = 0; i < visibleCount; i += 1) {
+                    const key = `station:${at}:count:${i}`;
+                    const offset = (i - (visibleCount - 1) / 2) * 0.045;
+                    this.placeToken(key, descriptor, stationPosition.x + offset, WORLD_Y.token + i * 0.018, stationPosition.z);
+                    activeTokens.add(key);
+                }
+            }
+            if (station.kind === 'mop' && cell.count > 0) {
+                const key = `station:${at}:mop`;
+                this.placeToken(key, { kind: 'mop', colour: 0x8e6b4d }, stationPosition.x, WORLD_Y.token, stationPosition.z);
+                activeTokens.add(key);
+            }
+            contents.forEach((item, slot) => {
+                const key = `station:${at}:hold:${slot}`;
+                const xOffset = contents.length > 1 ? (slot - (contents.length - 1) / 2) * 0.07 : 0;
+                this.placeToken(key, descriptorForItem(state, item), stationPosition.x + xOffset, WORLD_Y.token, stationPosition.z);
+                activeTokens.add(key);
+            });
+
+            const work = stationProgress(state, station, at);
+            if (work) {
+                this.placeProgress(at, stationPosition.x, WORLD_Y.progress, stationPosition.z, work.ratio, work.colour, work.status);
+                activeProgress.add(at);
+            }
+        });
+
+        state.chefs.forEach((chef, index) => {
+            const item = state.items[chef.held];
+            if (!item) return;
+            const { x, z } = worldPosition(grid, chef.x, chef.y);
+            const key = `held:${index}`;
+            this.placeToken(key, descriptorForItem(state, item), x, WORLD_Y.held, z);
+            activeTokens.add(key);
+        });
+
+        this.renderOrders(state, grid);
+        this.hideUnused(this.stationTokens, activeTokens);
+        this.hideUnused(this.heldTokens, activeTokens);
+        for (const [at, visual] of this.progress) {
+            if (!activeProgress.has(at)) {
+                visual.ring.visible = false;
+                visual.marker.visible = false;
+            }
+        }
+    }
+
+    private placeToken(key: string, descriptor: TokenDescriptor, x: number, y: number, z: number): void {
+        const signature = `${descriptor.kind}:${descriptor.asset?.relative ?? ''}`;
+        const map = key.startsWith('held:') ? this.heldTokens : this.stationTokens;
+        let visual = map.get(key);
+        if (!visual || visual.signature !== signature) {
+            if (visual) disposeObject(visual.root);
+            visual = makeTokenVisual(descriptor, this.textures, this.dynamic);
+            map.set(key, visual);
+        }
+        visual.root.position.set(x, y, z);
+        visual.root.visible = true;
+    }
+
+    private placeProgress(
+        at: number,
+        x: number,
+        y: number,
+        z: number,
+        ratio: number,
+        colour: number,
+        status: ProgressStatus,
+    ): void {
+        const safeRatio = Math.max(0.02, Math.min(1, ratio));
+        let visual = this.progress.get(at);
+        if (!visual || Math.abs(visual.ratio - safeRatio) > 0.01) {
+            if (visual) disposeObject(visual.ring);
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.105, 0.125, 24, 1, -Math.PI / 2, Math.PI * 2 * safeRatio),
+                new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }),
+            );
+            ring.rotation.x = -Math.PI / 2;
+            this.dynamic.add(ring);
+            visual = { ring, marker: new THREE.Group(), ratio: safeRatio, status: 'none' };
+            this.progress.set(at, visual);
+        }
+        if (visual.status !== status) {
+            disposeObject(visual.marker);
+            visual.marker = makeProgressMarker(status, this.dynamic);
+            visual.status = status;
+        }
+        (visual.ring.material as THREE.MeshBasicMaterial).color.set(colour);
+        visual.ring.position.set(x, y, z);
+        visual.ring.visible = true;
+        visual.marker.position.set(x, y + 0.015, z);
+        visual.marker.visible = status !== 'none';
+    }
+
+    private renderOrders(state: KitchenState, grid: KitchenGrid): void {
+        const active = new Set<number>();
+        const tableOrderCount = new Map<number, number>();
+        for (const order of state.orders) {
+            if (order.served) continue;
+            const station = grid.stations[order.table];
+            if (!station) continue;
+            const at = station.c;
+            const index = tableOrderCount.get(at) ?? 0;
+            tableOrderCount.set(at, index + 1);
+            active.add(order.id);
+            const dish = getDish(order.dish);
+            const texture = dish ? itemTexture(dishIcon(dish)) : null;
+            const signature = `${texture ?? ''}:${order.dish}`;
+            let visual = this.orders.get(order.id);
+            if (!visual || visual.signature !== signature) {
+                if (visual) disposeObject(visual.root);
+                visual = makeOrderVisual(texture, this.textures, this.dynamic, signature);
+                this.orders.set(order.id, visual);
+            }
+            const position = cellPosition(grid, at);
+            visual.root.position.set(position.x + (index - 0.5) * 0.16, WORLD_Y.order, position.z);
+            visual.root.visible = true;
+        }
+        for (const [id, visual] of this.orders) {
+            if (active.has(id)) continue;
+            disposeObject(visual.root);
+            this.orders.delete(id);
+        }
+    }
+
+    private hideUnused(map: Map<string, TokenVisual>, active: Set<string>): void {
+        for (const [key, visual] of map) visual.root.visible = active.has(key);
     }
 
     private readonly contextLost = (event: Event): void => {
         event.preventDefault();
         this.options.onContextLost();
     };
+}
+
+function worldPosition(grid: KitchenGrid, xUnits: number, yUnits: number): { x: number; z: number } {
+    return {
+        x: (xUnits / BALANCE.restaurant.cellUnits - grid.w / 2) * CAFE_3D.cellWorld,
+        z: (yUnits / BALANCE.restaurant.cellUnits - grid.h / 2) * CAFE_3D.cellWorld,
+    };
+}
+
+function cellPosition(grid: KitchenGrid, cell: number): { x: number; z: number } {
+    return worldPosition(
+        grid,
+        (cell % grid.w + 0.5) * BALANCE.restaurant.cellUnits,
+        (Math.floor(cell / grid.w) + 0.5) * BALANCE.restaurant.cellUnits,
+    );
+}
+
+function cafeAsset(art: CafeObjectArt): TokenAsset {
+    return { relative: `objects/${art.texture}.png`, w: art.w, h: art.h };
+}
+
+function itemAsset(itemId: string | undefined): TokenAsset | undefined {
+    const texture = itemTexture(itemId);
+    return texture ? { relative: `item/${texture}.png`, w: 16, h: 16 } : undefined;
+}
+
+function descriptorForIngredient(itemId: string): TokenDescriptor {
+    return { kind: `ingredient:${itemId}`, asset: itemAsset(itemId), colour: fallbackColour(itemId) };
+}
+
+function descriptorForItem(state: KitchenState, item: KitchenItem): TokenDescriptor {
+    switch (item.kind) {
+        case 'ing':
+            return descriptorForIngredient(item.itemId ?? 'ingredient');
+        case 'pan':
+            return { kind: 'pan', asset: cafeAsset(CAFE_VESSEL_ART.pan), colour: 0x2b2b2e };
+        case 'pot':
+            return { kind: 'pot', colour: item.burnt ? 0x252525 : 0xc0703a };
+        case 'plate': {
+            const dishId = dishFor(state.menu, 'plate', (item.contents ?? []).map(id => componentKey(state, id)));
+            const dish = dishId ? getDish(dishId) : undefined;
+            return dish
+                ? { kind: `plate:${dish.id}`, asset: itemAsset(dishIcon(dish)), colour: 0xf7f7f2 }
+                : { kind: 'plate', asset: cafeAsset(CAFE_VESSEL_ART.plateClean), colour: 0xf7f7f2 };
+        }
+        case 'bottle':
+        case 'mix': {
+            const dishId = dishFor(state.menu, 'bottle', [componentKey(state, item.id)]);
+            const dish = dishId ? getDish(dishId) : undefined;
+            return dish
+                ? { kind: `bottle:${dish.id}`, asset: itemAsset(dishIcon(dish)), colour: 0xa05ac8 }
+                : { kind: item.kind, colour: 0xa05ac8 };
+        }
+        case 'dirty':
+            return { kind: 'dirty', asset: cafeAsset(CAFE_VESSEL_ART.plateDirty), colour: 0x857766 };
+        case 'mop':
+            return { kind: 'mop', colour: 0x8e6b4d };
+    }
+}
+
+function makeTokenVisual(descriptor: TokenDescriptor, textures: PmdAssetTextures, parent: THREE.Object3D): TokenVisual {
+    const root = new THREE.Group();
+    if (descriptor.asset) {
+        const material = new THREE.SpriteMaterial({ color: descriptor.colour, transparent: true, alphaTest: 0.08 });
+        const sprite = new THREE.Sprite(material);
+        const scale = CAFE_3D.cellWorld / 16;
+        sprite.scale.set(descriptor.asset.w * scale * 0.85, descriptor.asset.h * scale * 0.85, 1);
+        root.add(sprite);
+        void textures.image(descriptor.asset.relative).then(texture => {
+            material.map = texture;
+            material.color.set(0xffffff);
+            material.needsUpdate = true;
+        }).catch(() => undefined);
+    } else {
+        const material = new THREE.MeshLambertMaterial({ color: descriptor.colour });
+        const mesh = fallbackToken(descriptor.kind, material);
+        root.add(mesh);
+    }
+    parent.add(root);
+    return { root, signature: `${descriptor.kind}:${descriptor.asset?.relative ?? ''}` };
+}
+
+function fallbackToken(kind: string, material: THREE.Material): THREE.Mesh {
+    if (kind === 'pot') return new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.08, 10), material);
+    if (kind === 'plate') return new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.025, 16), material);
+    if (kind === 'mop') return new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.18, 0.035), material);
+    if (kind === 'bottle' || kind === 'mix') return new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 10), material);
+    return new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.11), material);
+}
+
+function makeOrderVisual(
+    texture: string | null,
+    textures: PmdAssetTextures,
+    parent: THREE.Object3D,
+    signature: string,
+): OrderVisual {
+    const root = new THREE.Group();
+    const ticket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.27, 0.025, 0.27),
+        new THREE.MeshLambertMaterial({ color: 0xffd54f }),
+    );
+    root.add(ticket);
+    const material = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, alphaTest: 0.08 });
+    const icon = new THREE.Sprite(material);
+    icon.position.y = 0.035;
+    icon.scale.set(0.19, 0.19, 1);
+    root.add(icon);
+    parent.add(root);
+    if (texture) {
+        void textures.image(`item/${texture}.png`).then(value => {
+            material.map = value;
+            material.needsUpdate = true;
+        }).catch(() => undefined);
+    }
+    return { root, icon, material, signature };
+}
+
+function stationProgress(
+    state: KitchenState,
+    station: StationDef,
+    at: number,
+): { ratio: number; colour: number; status: ProgressStatus } | null {
+    const cell = state.cells[at];
+    if (!cell) return null;
+    const held = cell.holds.length > 0 ? state.items[cell.holds[0]] : undefined;
+    if (station.kind === 'stove' && held && (held.kind === 'pot' || held.kind === 'pan')) {
+        const stage = vesselStage(state, held);
+        if (stage === 'empty') return null;
+        return {
+            ratio: held.contents?.length ? held.progress / Math.max(1, vesselDoneAt(held)) : 0.02,
+            colour: stage === 'burnt' ? PROGRESS_COLOURS.burnt : stage === 'warning' ? PROGRESS_COLOURS.warning : stage === 'done' ? PROGRESS_COLOURS.done : PROGRESS_COLOURS.work,
+            status: stage === 'burnt' ? 'burnt' : stage === 'warning' ? 'warning' : stage === 'done' ? 'done' : 'working',
+        };
+    }
+    if (station.kind === 'board' && held?.kind === 'ing') {
+        const total = chopWork(held.itemId ?? '', state.appliances);
+        return { ratio: held.progress / total, colour: PROGRESS_COLOURS.work, status: held.progress >= total ? 'done' : 'working' };
+    }
+    if (station.kind === 'press' && cell.holds.length > 0) {
+        const total = cookTicks('press', cell.holds.length);
+        return { ratio: cell.progress / Math.max(1, total), colour: cell.progress >= total ? PROGRESS_COLOURS.done : PROGRESS_COLOURS.work, status: cell.progress >= total ? 'done' : 'working' };
+    }
+    if (station.kind === 'sink' && cell.count > 0) {
+        const total = Math.max(1, Math.round(BALANCE.restaurant.washSecondsPerPlate * BALANCE.restaurant.tickHz));
+        return { ratio: cell.progress / total, colour: PROGRESS_COLOURS.wash, status: cell.progress >= total ? 'done' : 'working' };
+    }
+    if (station.kind === 'hatch' && cell.holds.length > 0) {
+        const total = Math.max(1, Math.round(BALANCE.restaurant.upgrades.serving_hatch.carrySeconds * BALANCE.restaurant.tickHz));
+        return { ratio: cell.progress / total, colour: cell.progress >= total ? PROGRESS_COLOURS.done : PROGRESS_COLOURS.work, status: cell.progress >= total ? 'done' : 'working' };
+    }
+    if (cell.worker >= 0 || state.chefs.some(chef => chef.work === station.c)) {
+        return { ratio: 0.02, colour: PROGRESS_COLOURS.work, status: 'working' };
+    }
+    return null;
+}
+
+function makeProgressMarker(status: ProgressStatus, parent: THREE.Object3D): THREE.Object3D {
+    const marker = new THREE.Group();
+    if (status === 'done') {
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.045, 0.012, 6, 12),
+            new THREE.MeshBasicMaterial({ color: PROGRESS_COLOURS.done }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        marker.add(ring);
+    } else if (status === 'warning') {
+        marker.add(new THREE.Mesh(
+            new THREE.ConeGeometry(0.045, 0.09, 3),
+            new THREE.MeshBasicMaterial({ color: PROGRESS_COLOURS.warning }),
+        ));
+    } else if (status === 'burnt') {
+        marker.add(new THREE.Mesh(
+            new THREE.SphereGeometry(0.05, 6, 4),
+            new THREE.MeshBasicMaterial({ color: PROGRESS_COLOURS.burnt }),
+        ));
+    }
+    parent.add(marker);
+    return marker;
+}
+
+function disposeObject(object: THREE.Object3D): void {
+    object.removeFromParent();
+    object.traverse(child => {
+        const mesh = child as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const material of materials) material.dispose();
+    });
+}
+
+function fallbackColour(id: string): number {
+    let hash = 0;
+    for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return 0x404040 + (hash & 0x9f9f9f);
 }
 
 function faceVector(direction: number): readonly [number, number] {
