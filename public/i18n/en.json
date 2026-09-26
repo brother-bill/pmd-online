@@ -4564,6 +4564,17 @@
                 "holdingIngredient": "The chef is holding an ingredient.",
                 "pickedUp": "Ingredient picked up.",
                 "putDown": "Ingredient put down.",
+                "target": {
+                    "floor": "Target: kitchen floor. Nothing to interact with here.",
+                    "station": "Target: {{station}}. {{action}}.",
+                    "stationAction": "Target: {{station}}. {{verb}} — {{detail}}.",
+                    "stationIdle": "Target: {{station}}. No action is available yet."
+                },
+                "cue": {
+                    "none": "No customer or work cue needs attention.",
+                    "work": "Working at {{station}}.",
+                    "customers": "{{count}} customer(s) need attention."
+                },
                 "quality": {
                     "label": "Detail",
                     "auto": "Auto",

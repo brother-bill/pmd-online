@@ -3679,6 +3679,17 @@
                 "holdingIngredient": "El chef lleva un ingrediente.",
                 "pickedUp": "Ingrediente recogido.",
                 "putDown": "Ingrediente soltado.",
+                "target": {
+                    "floor": "Objetivo: suelo de la cocina. Aquí no hay nada con lo que interactuar.",
+                    "station": "Objetivo: {{station}}. {{action}}.",
+                    "stationAction": "Objetivo: {{station}}. {{verb}}: {{detail}}.",
+                    "stationIdle": "Objetivo: {{station}}. Todavía no hay ninguna acción disponible."
+                },
+                "cue": {
+                    "none": "Ningún cliente ni trabajo necesita atención.",
+                    "work": "Trabajando en {{station}}.",
+                    "customers": "{{count}} cliente(s) necesitan atención."
+                },
                 "quality": {
                     "label": "Detalle",
                     "auto": "Auto",
