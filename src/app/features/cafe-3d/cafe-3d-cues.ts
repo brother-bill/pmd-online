@@ -1,6 +1,7 @@
 import type { UiSfxKey } from '../../shared/config/ui-sfx.config';
 import type { KitchenGrid, StationDef } from '../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
+import { BALANCE } from '../../shared/config/balance.config';
 import { kitchenFxCues, VESSEL_SIGNALS } from '../../core/scenes/restaurant/fx/fx-cues';
 import { customerEvents } from '../../core/scenes/restaurant/customers/customer-cues';
 import { stationNameKey } from '../../core/scenes/restaurant/stations/stations-view';
@@ -20,7 +21,9 @@ export interface Cafe3dTargetCue {
     readonly station: Cafe3dStationLabel | null;
     readonly prompt: {
         readonly verb: 'interact' | 'work' | null;
+        readonly mark: '↑↓' | '✓' | '!' | null;
         readonly word: string | null;
+        readonly notches?: { readonly done: number; readonly need: number };
     } | null;
     readonly customer: KitchenState['customers'][number]['phase'] | null;
 }
@@ -44,7 +47,7 @@ export function cafe3dTargetCue(
     state: KitchenState,
     grid: KitchenGrid,
     target: number,
-    mode: WorkMode = 'hold',
+    mode: WorkMode = 'alternate',
 ): Cafe3dTargetCue | null {
     if (target < 0 || target >= grid.kinds.length) return null;
     const stationIndex = grid.stationAt[target] ?? -1;
@@ -56,9 +59,27 @@ export function cafe3dTargetCue(
     return {
         cell: target,
         station: station ? stationLabel(state, station, stationIndex) : null,
-        prompt: prompt ? { verb: prompt.verb, word: prompt.word } : null,
+        prompt: prompt
+            ? { verb: prompt.verb, mark: prompt.mark, word: prompt.word, ...(prompt.notches ? { notches: prompt.notches } : {}) }
+            : null,
         customer: group?.phase ?? null,
     };
+}
+
+/** The exact adjacent cell used by both the 3D target marker and its `ia` intent. */
+export function cafe3dFacingCell(state: KitchenState, grid: KitchenGrid, chefIndex = 0): number {
+    const chef = state.chefs[chefIndex];
+    if (!chef) return -1;
+    const xHere = Math.floor(chef.x / BALANCE.restaurant.cellUnits);
+    const yHere = Math.floor(chef.y / BALANCE.restaurant.cellUnits);
+    if (xHere < 0 || yHere < 0 || xHere >= grid.w || yHere >= grid.h) return -1;
+    const [dx, dy] = ({
+        1: [0, -1], 2: [1, -1], 3: [1, 0], 4: [1, 1],
+        5: [0, 1], 6: [-1, 1], 7: [-1, 0], 8: [-1, -1],
+    } as Readonly<Record<number, readonly [number, number]>>)[chef.face] ?? [0, 1];
+    const x = xHere + dx;
+    const y = yHere + dy;
+    return x < 0 || y < 0 || x >= grid.w || y >= grid.h ? -1 : y * grid.w + x;
 }
 
 /** State transitions the 3D renderer can make audible without a second mixer. */

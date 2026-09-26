@@ -4568,6 +4568,9 @@
                     "floor": "Target: kitchen floor. Nothing to interact with here.",
                     "station": "Target: {{station}}. {{action}}.",
                     "stationAction": "Target: {{station}}. {{verb}} — {{detail}}.",
+                    "stationState": "Target: {{station}}. {{state}}.",
+                    "workInProgress": "Work in progress",
+                    "progress": "({{done}} of {{need}} strokes)",
                     "stationIdle": "Target: {{station}}. No action is available yet."
                 },
                 "cue": {

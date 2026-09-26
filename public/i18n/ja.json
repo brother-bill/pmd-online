@@ -3683,6 +3683,9 @@
                     "floor": "めあて：キッチンの ゆか。ここでは なにも できない。",
                     "station": "めあて：{{station}}。{{action}}。",
                     "stationAction": "めあて：{{station}}。{{verb}}：{{detail}}。",
+                    "stationState": "めあて：{{station}}。{{state}}。",
+                    "workInProgress": "しごとちゅう",
+                    "progress": "（{{need}}回中 {{done}}回）",
                     "stationIdle": "めあて：{{station}}。いまは できることが ない。"
                 },
                 "cue": {

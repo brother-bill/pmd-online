@@ -72,6 +72,7 @@ import { cafeLevel, unlockedDishes } from '../../shared/lib/economy/restaurant-r
 import { checkpointEntriesOf, unlocksOfRecord } from '../../core/services/restaurant/restaurant-lobby';
 import type { RestaurantStart } from '../../core/services/restaurant/restaurant-lobby';
 import { runPlaylist } from '../../core/scenes/restaurant/radio/radio-track';
+import { readWorkMode } from '../../core/scenes/restaurant/input/work/work-mode';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
 import {
     autoThreeQuality,
@@ -82,17 +83,12 @@ import {
 } from '../../shared/lib/three/three-quality.service';
 import { Cafe3dScene } from './cafe-3d-scene';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
-import { cafe3dTargetCue } from './cafe-3d-cues';
+import { cafe3dFacingCell, cafe3dTargetCue } from './cafe-3d-cues';
 
 interface ParkableLoop {
     sleep(): void;
     wake(): void;
 }
-
-const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
-    1: [0, -1], 2: [1, -1], 3: [1, 0], 4: [1, 1],
-    5: [0, 1], 6: [-1, 1], 7: [-1, 0], 8: [-1, -1],
-};
 
 @Component({
     selector: 'app-cafe-3d-view',
@@ -137,7 +133,7 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
                     </button>
                 </div>
                 <p id="cafe3d-target" class="interaction-target" role="status" aria-live="polite">
-                    <span aria-hidden="true">{{ targetCue()?.prompt?.verb === 'work' ? '↕' : '!' }}</span>
+                    <span aria-hidden="true">{{ targetCue()?.prompt?.mark ?? '' }}</span>
                     {{ targetDescription() }}
                 </p>
             </div>
@@ -242,9 +238,13 @@ export class Cafe3dViewComponent {
         light: 'story.restaurant.cafe3d.quality.light',
     };
     private readonly state = signal<KitchenState | null>(null);
+    private readonly workMode = readWorkMode();
     protected readonly targetCue = computed(() => {
         const state = this.state();
-        return state ? cafe3dTargetCue(state, gridOf(state), facedKitchenCell(state)) : null;
+        if (!state || (state.phase !== 'service' && state.phase !== 'lastOrders')) return null;
+        const grid = gridOf(state);
+        const target = cafe3dFacingCell(state, grid);
+        return cafe3dTargetCue(state, grid, target, this.workMode);
     });
     protected readonly description = computed(() => {
         const chef = this.state()?.chefs[0];
@@ -266,17 +266,31 @@ export class Cafe3dViewComponent {
             })
             : this.t(cue.station.nameKey, cue.station.params ? { ...cue.station.params } : undefined);
         if (!cue.prompt) return this.t('story.restaurant.cafe3d.target.stationIdle', { station });
-        const verb = cue.prompt.verb === 'work'
-            ? this.t('story.restaurant.a11y.assists.work')
-            : this.t('story.restaurant.cafe3d.interact');
-        if (cue.prompt.word) {
-            return this.t('story.restaurant.cafe3d.target.stationAction', {
-                station,
-                verb,
-                detail: this.t(`story.restaurant.prompt.${cue.prompt.word}`),
-            });
+        const prompt = cue.prompt;
+        const progress = prompt.notches
+            ? ` ${this.t('story.restaurant.cafe3d.target.progress', prompt.notches)}`
+            : '';
+        if (prompt.verb) {
+            const verb = prompt.verb === 'work'
+                ? this.t('story.restaurant.a11y.assists.work')
+                : this.t('story.restaurant.cafe3d.interact');
+            if (prompt.word) {
+                return this.t('story.restaurant.cafe3d.target.stationAction', {
+                    station,
+                    verb,
+                    detail: this.t(`story.restaurant.prompt.${prompt.word}`),
+                }) + progress;
+            }
+            return this.t('story.restaurant.cafe3d.target.station', { station, action: verb }) + progress;
         }
-        return this.t('story.restaurant.cafe3d.target.station', { station, action: verb });
+        const stateWord = prompt.word ?? (prompt.mark === '↑↓' ? 'workInProgress' : null);
+        if (!stateWord) return this.t('story.restaurant.cafe3d.target.stationIdle', { station });
+        return this.t('story.restaurant.cafe3d.target.stationState', {
+            station,
+            state: stateWord === 'workInProgress'
+                ? this.t('story.restaurant.cafe3d.target.workInProgress')
+                : this.t(`story.restaurant.prompt.${stateWord}`),
+        }) + progress;
     });
     protected readonly sceneCue = computed(() => {
         const state = this.state();
@@ -1041,10 +1055,5 @@ export function directionFor(x: number, y: number): KitchenDir {
 
 /** The station cell the kitchen machine receives for the chef's interact intent. */
 export function facedKitchenCell(state: KitchenState, chefIndex = 0): number {
-    const chef = state.chefs[chefIndex];
-    if (!chef) return -1;
-    const grid = gridOf(state);
-    const here = cellOfPos(grid, chef.x, chef.y);
-    const [dx, dy] = DIR_DELTA[chef.face] ?? [0, 1];
-    return here + dx + dy * grid.w;
+    return cafe3dFacingCell(state, gridOf(state), chefIndex);
 }
