@@ -80,7 +80,7 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         )).toBe('story-guest');
     });
 
-    it('advertises owner-routed find-item objectives but still excludes local-only escorts', () => {
+    it('advertises synchronized escorts and rescue jobs while gating find-item staging by ownership', () => {
         const plan = buildDungeonMissionPlan('tiny-woods', [{
             peerId: 'guest',
             missions: [
@@ -89,9 +89,9 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
                 mission({ id: 'rescue', type: 'rescue' }),
             ],
         }]);
-        expect(plan.entries.map(entry => entry.mission.id)).toEqual(['find', 'rescue']);
+        expect(plan.entries.map(entry => entry.mission.id)).toEqual(['escort', 'find', 'rescue']);
         const entries = runMissionsFromPlan<AcceptedDoc>(plan, [], 'tiny-woods');
-        expect(mayStageMissionItem(entries[0])).toBe(true);
+        expect(mayStageMissionItem(entries[1])).toBe(true);
     });
 
     it('keeps distinct same-item jobs as distinct physical objectives', () => {

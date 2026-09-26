@@ -221,6 +221,8 @@ export type FloorIntent =
     | { kind: 'defeatEnemy'; enemyId: string; byPlayer?: boolean }
     /** My hit landed on an enemy — the host applies it to the authoritative copy. */
     | { kind: 'damageEnemy'; enemyId: string; damage: number }
+    /** My sim damaged the shared mission escort — the host applies the hit. */
+    | { kind: 'damageEscort'; escortId: string; damage: number }
     /** My move inflicted status/stat-stage effects on an enemy — the host
      *  (and every other client) applies them to their copy. Stat stages
      *  feed damage calc, so an unsynced Screech would split-brain damage. */
@@ -483,6 +485,14 @@ export type FloorEventBody =
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
     | { kind: 'enemyHpSet'; enemyId: string; hp: number }
+    /** A host-simulated escort step, replayed by every other floor peer. */
+    | { kind: 'escortMoved'; escortId: string; to: GridPos; direction: string }
+    /** Authoritative escort HP after a host-simulated or peer-reported hit. */
+    | { kind: 'escortHpSet'; escortId: string; hp: number }
+    /** The escort was defeated; it will not be carried to another floor. */
+    | { kind: 'escortDefeated'; escortId: string }
+    /** Snapshot the living escorts that survive the upcoming floor rebuild. */
+    | { kind: 'escortsCarried' }
     /** Ordered player-inflicted enemy status/stage effects — every client
      *  except the reporter applies them to its local enemy copy. */
     | {
@@ -633,8 +643,8 @@ export interface FloorHistoryPage extends FloorHistoryRequest {
 }
 
 /**
- * One host-resolved hit of an enemy attack. Exactly one of targetPeerId /
- * targetEnemyId is set. Numbers are final (post-tuning); status/boosts are
+ * One host-resolved hit of an enemy attack. At most one of targetPeerId /
+ * targetEnemyId / targetEscortId is set. Numbers are final (post-tuning); status/boosts are
  * the effects the host actually applied, so every client lands identically.
  */
 export interface ReplicatedHit {
@@ -642,6 +652,8 @@ export interface ReplicatedHit {
     targetPeerId?: string;
     /** Enemy-side target (confusion friendly-fire, etc.). */
     targetEnemyId?: string;
+    /** Shared mission escort target, whose live HP is host-authoritative. */
+    targetEscortId?: string;
     /** Accuracy roll failed — render the miss, apply nothing. */
     miss?: boolean;
     damage: number;

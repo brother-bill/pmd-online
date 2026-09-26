@@ -52,10 +52,11 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     // Exercise the scene's real floor-sync handoff without constructing Phaser's renderer.
     const transition = vi.fn(async () => {
         DungeonScene.prototype['startMultiplayerFloor'].call({
-            run, floorSync: sync, sharedCutscenes: TestBed.inject(SharedCutsceneService),
-            dungeonTurnStore: { floorNumber: () => 1 },
-            mpSeededSpawn: null,
-            seedFloorSyncEnemies: vi.fn(),
+        run, floorSync: sync, sharedCutscenes: TestBed.inject(SharedCutsceneService),
+        dungeonTurnStore: { floorNumber: () => 1 },
+        mpSeededSpawn: null,
+        floorEscortSnapshots: () => [],
+        seedFloorSyncEnemies: vi.fn(),
             playerAdapter: { stats: { hp: 20, maxHp: 20 } },
         } as unknown as DungeonScene);
     });

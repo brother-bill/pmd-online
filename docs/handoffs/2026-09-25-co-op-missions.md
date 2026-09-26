@@ -1,16 +1,16 @@
-# Co-op mission plan — first slice
+# Co-op mission plan — synchronized escorts
 
 ## Behavior decided
 
 A party now negotiates one owner-aware mission plan before a normal dungeon
 run. Every connected member contributes the accepted missions in that dungeon;
 equal mission ids produce one physical objective with multiple owners. Rescue,
-delivery and outlaw jobs are compatible. When distinct story missions conflict, the run starter
+delivery, outlaw and escort jobs are compatible. When distinct story missions conflict, the run starter
 must choose one in the accessible story choice before entry. Only a local
 accepted mission document can receive completion or rewards, so a plan cannot
 grant an unaccepted quest.
 
-Rescue, delivery and outlaw completion is floor-host ordered. The event journal
+Rescue, delivery, outlaw and escort completion is floor-host ordered. The event journal
 and snapshot retain the completion, so every peer removes the client and a late
 joiner removes an already-finished client after adopting the floor. The owner’s
 save write remains local and idempotent.
@@ -41,15 +41,14 @@ their requested item is a separate gameplay decision.
 
 ## Deliberate next slices
 
-This first slice excludes the two entity models that remain local from the
-shared plan rather than advertising objectives some peers cannot stage:
+The escort protocol and floor-scene integration now share identity, movement,
+HP, defeat, and survivor carry state. Find-item remains excluded from the
+shared plan because it still needs owner-safe pickup/transfer semantics:
 
 - Find-item objectives currently stage a real bag-persisted floor item only on
   a client that accepted the mission (`mayStageMissionItem`, the MP-1 trust
   gate). A shared quest-item instance needs owner-safe pickup/transfer semantics
   before it can be spawned identically for non-owners.
-- Escorts are local ally entities and are intentionally disabled in multiplayer.
-  They need an authoritative escort identity, movement/HP snapshot fields and
-  floor-transition carry state before guest interaction can be honest.
-
-Those are separate architecture slices, not host-only exceptions in this one.
+Escort movement and vital snapshots are independent from the local personal
+party. Floor rebuilds carry only living escort records, and arrival on the
+mission floor is host-ordered through the existing mission-completion ledger.

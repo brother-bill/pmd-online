@@ -20,13 +20,14 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SRC = join(nodeProcess?.cwd() ?? '', 'src/app');
 
 const PROTOCOL_KINDS = [
-    // FloorIntent (12)
+    // FloorIntent (13)
     'move', 'attack', 'claimItem', 'reviveTeammate', 'itemHitPeer', 'attackHitPeer',
-    'defeatEnemy', 'damageEnemy', 'enemyEffect', 'throwItem', 'dropItem', 'wait',
+    'defeatEnemy', 'damageEnemy', 'damageEscort', 'enemyEffect', 'throwItem', 'dropItem', 'wait',
     // FloorEventBody (20)
     'peerMoved', 'peerActed', 'peerWaited', 'roundAdvanced', 'itemClaimed', 'peerRevived',
     'peerItemApplied', 'peerAttackApplied', 'enemyDefeated', 'enemyReinforced', 'enemyActed',
-    'enemyHpSet', 'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
+    'enemyHpSet', 'escortMoved', 'escortHpSet', 'escortDefeated', 'escortsCarried',
+    'enemyEffectSet', 'peerThrew', 'itemDropped', 'moveRejected',
     'peerLeftFloor', 'hostChanged', 'stateHash',
     // Thrown-gift duplication fix (2026-09-21): one event, the twin of
     // moveRejected. A losing CLAIM has to travel — a host that refuses by
@@ -77,6 +78,8 @@ const PROTOCOL_KINDS = [
     // reconnects under a new Trystero id, this intent/event pair reassigns
     // the stranded copy through the same ordered floor stream.
     'adoptMissionItem', 'missionItemAdopted',
+    // Escort allies have their own host-ordered identity/vitals/movement and
+    // carry events; they do not enter the party-peer or danger ledger.
     // Doc 39: one ordered delivery watermark closes the unreliable
     // peer→host hop without adding per-action acknowledgement kinds.
     'intentsSeen',
