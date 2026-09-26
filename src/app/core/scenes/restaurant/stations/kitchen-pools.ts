@@ -19,6 +19,20 @@ export class ImagePool {
     }
 
     take(texture: string, x: number, y: number, size: number, depth: number): Phaser.GameObjects.Image {
+        return this.takeSized(texture, x, y, size, size, depth);
+    }
+
+    /** Draw a pooled image at its authored aspect ratio and chosen anchor. */
+    takeSized(
+        texture: string,
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        depth: number,
+        originX = 0.5,
+        originY = 0.5,
+    ): Phaser.GameObjects.Image {
         let image = this.all[this.used];
         if (!image) {
             image = this.scene.add.image(x, y, texture);
@@ -27,7 +41,12 @@ export class ImagePool {
             image.setTexture(texture);
         }
         this.used += 1;
-        image.setPosition(x, y).setDisplaySize(size, size).setVisible(true).setAlpha(1);
+        image
+            .setPosition(x, y)
+            .setOrigin(originX, originY)
+            .setDisplaySize(width, height)
+            .setVisible(true)
+            .setAlpha(1);
         if (image.depth !== depth) image.setDepth(depth);
         return image;
     }

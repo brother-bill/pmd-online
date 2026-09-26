@@ -21,6 +21,7 @@ import { stationTag, stationTagKey } from './station-tags';
 import { whereItGoes } from './where-it-goes';
 import type { StationTag } from './station-tags';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
+import { CAFE_VESSEL_ART } from '../../../../shared/config/restaurant/cafe-furniture';
 
 /**
  * Every station, drawn from the machine's state (doc 45 §2.2, §4.5, §6.3).
@@ -52,10 +53,11 @@ import { KITCHEN_TEXT_PX } from '../kitchen-text';
  * dirty plates left behind — is R5's `customers/` layer, with the customers.
  *
  * Tokens are item textures where the registry has one (an apple is the bag's
- * apple, a finished juice is the Dream Juice bottle); anything without art
- * (plates, pots, pans, a stew with no matching dish) is a primitive. The
- * station-specific prompt glyphs (↑↓, the player's own interact glyph, the
- * stove's three arcs, the board's notches) are R13's `stations/prompts/`.
+ * apple, a finished juice is the Dream Juice bottle); published café sheets
+ * cover the pan and plate vessels, while pots and a stew with no matching
+ * dish remain primitives. The station-specific prompt glyphs (↑↓, the
+ * player's own interact glyph, the stove's three arcs, the board's notches)
+ * are R13's `stations/prompts/`.
  *
  * Depths: a station's contents sort with its row (`districtPropDepth` of the
  * cell's bottom edge), so a chef standing behind a counter is drawn behind
@@ -284,13 +286,23 @@ export class StationsView {
             }
             case 'sink':
                 if (cell.count > 0) {
-                    this.drawDirty(g, x, y + 1, cell.count);
+                    this.drawDirty(g, x, y + 1, cell.count, depth);
                     if (cell.count > 1) this.count(`×${cell.count}`, x + 5, y - 4);
                     if (cell.progress > 0) this.ring(x, y, cell.progress / WASH_TICKS, COLOURS.wash);
                 }
                 return;
             case 'rack':
-                for (let i = 0; i < Math.min(cell.count, 4); i++) this.drawPlate(g, x, y + 4 - i * 2, 10);
+                if (cell.count > 1) {
+                    if (!this.drawCafePlate(CAFE_VESSEL_ART.plateStack, x, y + 2, depth)) {
+                        for (let i = 0; i < Math.min(cell.count, 4); i++) {
+                            if (!this.drawCafePlate(CAFE_VESSEL_ART.plateClean, x, y + 4 - i * 2, depth)) {
+                                this.drawPlate(g, x, y + 4 - i * 2, 10);
+                            }
+                        }
+                    }
+                } else if (cell.count > 0 && !this.drawCafePlate(CAFE_VESSEL_ART.plateClean, x, y + 4, depth)) {
+                    this.drawPlate(g, x, y + 4, 10);
+                }
                 // Top right: the block's front is the tag's.
                 if (cell.count > 0) this.count(`×${cell.count}`, x + 5, y - 4);
                 return;
@@ -351,7 +363,7 @@ export class StationsView {
         const x = at.x;
         const y = at.y - 12;
         if (item.kind === 'dirty') {
-            this.drawDirty(g, x, y, item.count ?? 1);
+            this.drawDirty(g, x, y, item.count ?? 1, depth);
             if ((item.count ?? 1) > 1) this.count(`×${item.count}`, x + 6, y + 6);
             return;
         }
@@ -466,7 +478,7 @@ export class StationsView {
     ): void {
         if (id === undefined) return;
         const item = state.items[id];
-        if (item?.kind === 'dirty') this.drawDirty(g, x, y, item.count ?? 1);
+        if (item?.kind === 'dirty') this.drawDirty(g, x, y, item.count ?? 1, depth);
         else this.drawToken(state, item, x, y, 11, depth, g);
     }
 
@@ -494,7 +506,9 @@ export class StationsView {
                 return;
             }
             case 'plate': {
-                this.drawPlate(g, x, y + size * 0.2, size * 1.1);
+                if (!this.drawCafePlate(CAFE_VESSEL_ART.plateClean, x, y + size * 0.2, depth)) {
+                    this.drawPlate(g, x, y + size * 0.2, size * 1.1);
+                }
                 const inside = item.contents ?? [];
                 const spots = inside.length === 1 ? [[0, 0]] : [[-3, -1], [3, -1], [0, -3]];
                 inside.slice(0, 3).forEach((id, i) => {
@@ -527,6 +541,9 @@ export class StationsView {
                     g.fillStyle(burnt ? COLOURS.char : COLOURS.pot, 1).fillRoundedRect(x - 5, y - 3, 10, 8, 2);
                     g.fillStyle(burnt ? COLOURS.char : COLOURS.potRim, 1).fillRect(x - 6, y - 4, 12, 1.5);
                     if (filled && !burnt) g.fillStyle(COLOURS.stew, 1).fillRect(x - 4, y - 2.5, 8, 1.5);
+                } else if (!burnt && this.drawCafeVessel(CAFE_VESSEL_ART.pan, x, y, depth)) {
+                    // The published pan is the vessel body. Ingredient pips below
+                    // the rim still distinguish an empty pan from a loaded one.
                 } else {
                     // From above and black, in a steel rim, its long wooden handle out to the right.
                     g.fillStyle(COLOURS.panHandle, 1).fillRect(x + 4, y - 0.75, 5.5, 1.75);
@@ -543,7 +560,7 @@ export class StationsView {
                 return;
             }
             case 'dirty':
-                this.drawDirty(g, x, y, item.count ?? 1);
+                this.drawDirty(g, x, y, item.count ?? 1, depth);
                 return;
         }
     }
@@ -566,12 +583,51 @@ export class StationsView {
         g.fillStyle(fallbackColour(item.itemId), 1).fillCircle(x, y, size * 0.35);
     }
 
+    private drawCafeVessel(
+        art: { texture: string; w: number; h: number },
+        x: number,
+        y: number,
+        depth: number,
+    ): boolean {
+        if (!this.ctx.scene.textures.exists(art.texture)) return false;
+        this.images.takeSized(art.texture, x, y, art.w, art.h, depth + 0.0001);
+        return true;
+    }
+
+    private drawCafePlate(
+        art: { texture: string; w: number; h: number },
+        x: number,
+        y: number,
+        depth: number,
+    ): boolean {
+        return this.drawCafeVessel(art, x, y, depth);
+    }
+
     private drawPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number): void {
         g.fillStyle(COLOURS.plate, 1).fillEllipse(x, y, w, w * 0.5);
         g.lineStyle(1, COLOURS.plateEdge, 1).strokeEllipse(x, y, w, w * 0.5);
     }
 
-    private drawDirty(g: Phaser.GameObjects.Graphics, x: number, y: number, count: number): void {
+    private drawDirty(
+        g: Phaser.GameObjects.Graphics,
+        x: number,
+        y: number,
+        count: number,
+        depth?: number,
+    ): void {
+        if (depth !== undefined && this.ctx.scene.textures.exists(CAFE_VESSEL_ART.plateDirty.texture)) {
+            for (let i = 0; i < Math.min(count, 4); i++) {
+                this.images.takeSized(
+                    CAFE_VESSEL_ART.plateDirty.texture,
+                    x,
+                    y + 2 - i * 1.5,
+                    CAFE_VESSEL_ART.plateDirty.w,
+                    CAFE_VESSEL_ART.plateDirty.h,
+                    depth + 0.0001 + i * 0.00001,
+                );
+            }
+            return;
+        }
         for (let i = 0; i < Math.min(count, 4); i++) {
             const py = y + 2 - i * 1.5;
             g.fillStyle(COLOURS.dirty, 1).fillEllipse(x, py, 11, 5);
