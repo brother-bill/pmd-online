@@ -12,16 +12,22 @@ const FACADE = readFileSync(join(APP_ROOT, 'src/app/core/scenes/district/restaur
 describe('Café 3D accessibility audit (doc 48 C3D-8)', () => {
     it('gives a screen reader the scene description, keyboard shortcuts and input matrix', () => {
         expect(VIEW).toContain('role="img"');
-        expect(VIEW).toContain('aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Q E R C Escape"');
+        expect(VIEW).toContain('aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Enter Q E R C Escape"');
         expect(VIEW).toContain('aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"');
         expect(VIEW).toContain('role="group" [attr.aria-label]="t(\'story.restaurant.cafe3d.move\')"');
         expect(VIEW).toContain('(click)="tapMove(1)"');
         expect(VIEW).toContain('(lostpointercapture)="touchStop($event)"');
+        expect(VIEW).toContain('(pointerdown)="touchWorkDown($event)"');
+        expect(VIEW).toContain('(click)="tapWork($event)"');
+        expect(VIEW).toContain("t('story.restaurant.cafe3d.work')");
     });
 
     it('keeps camera zoom and kitchen interaction distinct', () => {
+        expect(VIEW).toContain('isCafe3dWorkKey(event.key)');
+        expect(VIEW).toContain('this.workInput.press(\'keyboard\')');
+        expect(VIEW).toContain('this.workInput.setHeld(\'gamepad\', x)');
         expect(VIEW).toContain('isCafe3dInteractKey(event.key)');
-        expect(VIEW).toContain("return key === ' ' || key.toLowerCase() === 'enter';");
+        expect(VIEW).toContain("return key.toLowerCase() === 'enter';");
         expect(VIEW).not.toContain("event.key.toLowerCase() === 'e'");
     });
 
@@ -30,6 +36,7 @@ describe('Café 3D accessibility audit (doc 48 C3D-8)', () => {
         expect(VIEW).toContain('min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333));');
         expect(VIEW).toContain('flex-wrap: wrap;');
         expect(VIEW).toContain('min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));');
+        expect(VIEW).toContain('min-width: calc(90px * var(--ui-dialog-zoom-inv, 0.3333));');
         expect(VIEW).toContain('background: #101722; border: 2px solid #fff;');
         expect(VIEW).not.toMatch(/\.dpad\s*\{[^}]*opacity:/s);
     });
