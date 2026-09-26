@@ -4114,7 +4114,7 @@
                     "plate": "Emplátalo: con las manos libres coge un plato del escurridor y pulsa {{interact}} sobre la comida.",
                     "pan": "¡Esto se fríe! Llévalo a la sartén del fogón y pulsa {{interact}} para echarlo.",
                     "frying": "Se está friendo. El anillo se llena: retíralo en la franja verde ✓. El ámbar ! avisa de que se va a quemar.",
-                    "panDone": "✓ ¡Listo! Trae un plato del escurridor y pulsa {{interact}} sobre la sartén para emplatar.",
+                    "panDone": "✓ ¡Listo! Con un plato en la mano, pulsa {{interact}} sobre la olla o sartén lista para recoger la comida. Luego llévala a la mesa.",
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
