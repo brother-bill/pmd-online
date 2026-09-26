@@ -9,6 +9,7 @@ import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
+import type { InventoryItem } from '../../../lib/dungeon/turn-system';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -43,6 +44,7 @@ function render(
     itemKey: string,
     onCarpet = false,
     party: { leader?: unknown; allies?: unknown[]; downed?: Body[] } = {},
+    inventory: InventoryItem[] = [{ itemKey, count: 2 }],
 ) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
@@ -52,7 +54,7 @@ function render(
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: {
-                inventory: signal([{ itemKey, count: 2 }]),
+                inventory: signal(inventory),
                 playerEntity: signal(party.leader ?? null),
                 allyEntities: signal(party.allies ?? []),
                 downedTeammates: signal(party.downed ?? []),
@@ -102,6 +104,38 @@ function render(
 }
 
 describe('ground item actions', () => {
+    it('windows a long bag, reaches the last row on a controller, and keeps Berry use reachable', () => {
+        const inventory = [
+            'apple', 'blast_seed', 'elixir', 'iron_thorn', 'oran_berry', 'pecha_berry',
+            'reviver_seed', 'oran_berry',
+        ].map(itemKey => ({ itemKey, count: 1 }));
+        const view = render('apple', false, {}, inventory);
+
+        // render() confirms the first row so the existing action tests can
+        // start at Use/Give/Throw. Back returns to the same bag cursor.
+        view.key('Backspace');
+        expect(view.rows()).toHaveLength(6);
+        expect(view.rows().some(row => row.getAttribute('aria-label')?.startsWith('Oran Berry'))).toBe(true);
+
+        // The second Oran Berry is below the first visible window. D-pad
+        // movement clamps and follows the cursor instead of wrapping.
+        for (let i = 0; i < 7; i++) {
+            view.pad.next({ type: 'down', action: 'dungeonGroundMenuDown' });
+        }
+        view.fixture.detectChanges();
+        expect(view.rows()).toHaveLength(6);
+        const last = view.rows().find(row => row.classList.contains('selected'));
+        expect(last?.getAttribute('aria-label')).toBe('Oran Berry, 1');
+        expect(last?.parentElement?.getAttribute('aria-posinset')).toBe('8');
+
+        // Confirming the lower-list entry still opens the ordinary action
+        // submenu and Use submits that exact row's item key.
+        view.key('Enter');
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry' });
+    });
+
     for (const itemKey of ['gravelerock', 'iron_thorn', 'silver_spike']) {
         it(`${itemKey} omits Use and keyboard selection reaches Throw`, () => {
             const view = render(itemKey);
