@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { roomTiles } from '../../core/scenes/restaurant/restaurant-map';
 import { BALANCE } from '../../shared/config/balance.config';
-import { CAFE_3D } from '../../shared/config/cafe-3d.config';
+import { CAFE_3D, type Cafe3dQuality } from '../../shared/config/cafe-3d.config';
 import {
     CAFE_COUNTER_ART,
     CAFE_FURNITURE,
@@ -23,6 +23,7 @@ import { CUSTOMER_ANIMATIONS, HUB_NPC_ANIMATIONS } from '../../shared/config/spr
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
+import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 
 export interface Cafe3dSceneOptions {
@@ -100,6 +101,7 @@ export class Cafe3dScene {
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
     private readonly room = new THREE.Group();
+    private readonly decor = new THREE.Group();
     private readonly dynamic = new THREE.Group();
     private readonly camera = new THREE.PerspectiveCamera(CAFE_3D.cameraFovDeg, 1, CAFE_3D.cameraNear, CAFE_3D.cameraFar);
     private readonly viewport = new THREE.Vector2(1, 1);
@@ -124,9 +126,15 @@ export class Cafe3dScene {
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
+    private benchFrames: number[] | null = null;
+    private benchTimer: ReturnType<typeof setTimeout> | null = null;
+    private benchResolve: ((bench: Cafe3dBench | null) => void) | null = null;
     private disposed = false;
     private night = false;
     private roomKey = '';
+    private quality: Cafe3dQuality = 'full';
+    /** The last resize is replayed when Auto changes the DPR cap. */
+    private lastSize: [number, number, number] | null = null;
 
     constructor(
         private readonly canvas: HTMLCanvasElement,
@@ -140,7 +148,7 @@ export class Cafe3dScene {
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.scene.background = new THREE.Color(0xbad7d1);
         this.key.position.set(-4, 8, 5);
-        this.scene.add(this.ambient, this.key, this.room, this.dynamic);
+        this.scene.add(this.ambient, this.key, this.room, this.decor, this.dynamic);
         this.buildRoom(initial);
         this.roomKey = roomKeyOf(initial);
         this.preloadCustomerSpecies(initial);
@@ -163,12 +171,32 @@ export class Cafe3dScene {
     }
 
     resize(width: number, height: number, dpr: number): void {
-        const ratio = Math.min(CAFE_3D.maxDevicePixelRatio, Math.max(1, dpr));
+        if (this.disposed || width <= 0 || height <= 0) return;
+        const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
+        this.lastSize = [width, height, devicePixelRatio];
+        const maxRatio = this.quality === 'light' ? CAFE_3D.light.maxDevicePixelRatio : CAFE_3D.maxDevicePixelRatio;
+        const ratio = Math.min(maxRatio, devicePixelRatio);
         this.renderer.setPixelRatio(ratio);
-        this.renderer.setSize(Math.max(1, width / dpr), Math.max(1, height / dpr), false);
+        this.renderer.setSize(Math.max(1, width / devicePixelRatio), Math.max(1, height / devicePixelRatio), false);
         this.camera.aspect = width / Math.max(1, height);
         this.camera.updateProjectionMatrix();
         this.renderer.getDrawingBufferSize(this.viewport);
+    }
+
+    /**
+     * Light keeps the kitchen silhouettes and state markers, but drops the
+     * decorative furniture/grid and halves the phone's pixel-density cap.
+     * Nothing in the kitchen session or its 20 Hz clock is changed here.
+     */
+    setQuality(quality: Cafe3dQuality): void {
+        if (this.disposed || quality === this.quality) return;
+        this.quality = quality;
+        this.decor.visible = quality === 'full' || CAFE_3D.light.showDecor;
+        if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    get currentQuality(): Cafe3dQuality {
+        return this.quality;
     }
 
     setNight(on: boolean): void {
@@ -188,11 +216,40 @@ export class Cafe3dScene {
         return this.frames;
     }
 
+    /**
+     * Measure rendered frames against wall time. The result is intentionally
+     * renderer-only; the caller uses it to choose detail, never to alter the
+     * kitchen machine's tick cadence.
+     */
+    bench(ms: number): Promise<Cafe3dBench | null> {
+        if (this.disposed) return Promise.resolve(null);
+        this.finishBench(null);
+        const frames: number[] = [];
+        this.benchFrames = frames;
+        const from = performance.now();
+        return new Promise(resolve => {
+            this.benchResolve = resolve;
+            this.benchTimer = setTimeout(() => {
+                if (this.benchFrames === frames) this.benchFrames = null;
+                this.benchTimer = null;
+                this.benchResolve = null;
+                if (this.disposed) {
+                    resolve(null);
+                    return;
+                }
+                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                const { calls, triangles } = this.renderer.info.render;
+                resolve(summariseCafe3dBench(frames, performance.now() - from, buffer, calls, triangles));
+            }, Math.max(0, ms));
+        });
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
         cancelAnimationFrame(this.raf);
         this.raf = 0;
+        this.finishBench(null);
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         for (const visual of this.chefs.values()) visual.billboard.dispose();
         for (const visual of this.customers.values()) visual.billboard.dispose();
@@ -221,7 +278,12 @@ export class Cafe3dScene {
             for (const material of materials) material.dispose();
         });
         this.renderer.dispose();
+        this.renderer.renderLists.dispose();
         this.renderer.forceContextLoss();
+        this.room.clear();
+        this.decor.clear();
+        this.dynamic.clear();
+        this.scene.clear();
     }
 
     private buildRoom(state: KitchenState): void {
@@ -273,7 +335,7 @@ export class Cafe3dScene {
 
         const gridHelper = new THREE.GridHelper(Math.max(grid.w, grid.h) * cell, Math.max(grid.w, grid.h), 0x5b4635, 0x8e765d);
         gridHelper.position.y = 0.004;
-        this.room.add(gridHelper);
+        this.decor.add(gridHelper);
     }
 
     /** Planning edits are state, so the 3D room must follow the committed grid. */
@@ -281,7 +343,9 @@ export class Cafe3dScene {
         const nextKey = roomKeyOf(state);
         if (nextKey === this.roomKey) return;
         for (const child of [...this.room.children]) disposeObject(child);
+        for (const child of [...this.decor.children]) disposeObject(child);
         this.room.clear();
+        this.decor.clear();
         this.buildRoom(state);
         this.roomKey = nextKey;
     }
@@ -318,7 +382,7 @@ export class Cafe3dScene {
         const scale = cell * Math.max(0.72, art.h / 16);
         sprite.scale.set(cell * Math.max(0.72, art.w / 16), scale, 1);
         sprite.position.set(x, scale / 2 + 0.02, z);
-        this.room.add(sprite);
+        this.decor.add(sprite);
         void this.textures.image(`objects/${def.baseTexture}.png`).then(texture => {
             if (this.disposed) return;
             material.map = texture;
@@ -416,8 +480,10 @@ export class Cafe3dScene {
 
     private readonly frame = (nowMs: number): void => {
         if (this.disposed) return;
-        const dt = Math.min(0.1, Math.max(0, (nowMs - this.lastMs) / 1000));
+        const frameMs = Math.max(0, nowMs - this.lastMs);
+        const dt = Math.min(0.1, frameMs / 1000);
         this.lastMs = nowMs;
+        this.benchFrames?.push(frameMs);
         const previous = this.state;
         this.state = this.options.onFrame(dt);
         const pose = this.options.camera.step(dt);
@@ -427,6 +493,15 @@ export class Cafe3dScene {
         this.frames += 1;
         this.raf = requestAnimationFrame(this.frame);
     };
+
+    private finishBench(result: Cafe3dBench | null): void {
+        if (this.benchTimer !== null) clearTimeout(this.benchTimer);
+        this.benchTimer = null;
+        this.benchFrames = null;
+        const resolve = this.benchResolve;
+        this.benchResolve = null;
+        resolve?.(result);
+    }
 
     private placeCamera(pose: Readonly<OrbitPose>): void {
         const sp = Math.sin(pose.polar);

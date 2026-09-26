@@ -3678,7 +3678,15 @@
                 "handsEmpty": "El chef no lleva nada en las patas.",
                 "holdingIngredient": "El chef lleva un ingrediente.",
                 "pickedUp": "Ingrediente recogido.",
-                "putDown": "Ingrediente soltado."
+                "putDown": "Ingrediente soltado.",
+                "quality": {
+                    "label": "Detalle",
+                    "auto": "Auto",
+                    "full": "Completo",
+                    "light": "Ligero",
+                    "hint": "Auto mide este dispositivo al iniciar. Completo conserva todos los detalles; Ligero quita decoración y reduce la densidad de píxeles.",
+                    "autoPicked": "Auto eligió {{mode}} para esta sesión."
+                }
             },
             "dish": {
                 "apple_slices": "Rodajas de manzana",

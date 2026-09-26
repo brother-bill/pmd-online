@@ -33,6 +33,17 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await dayCard.getByRole('button', { name: "Let's cook!", exact: true }).click();
     await expect(dayCard).toBeHidden();
 
+    const quality = dialog.getByRole('group', { name: 'Detail' });
+    await quality.getByRole('button', { name: 'Light', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().quality)).toBe('light');
+    await quality.getByRole('button', { name: 'Full', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().quality)).toBe('full');
+    const bench = await page.evaluate(async () => (window as any).__pmdTestApi.cafe3d.bench(500));
+    expect(bench.frames, 'the live renderer produced benchmark frames').toBeGreaterThan(0);
+    expect(bench.bufferPx.width).toBeGreaterThan(0);
+    expect(bench.drawCalls).toBeGreaterThan(0);
+    expect(bench.triangles).toBeGreaterThan(0);
+
     const distinct = await canvas.screenshot().then(shot => page.evaluate(async b64 => {
         const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
         const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -95,4 +106,34 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await leave.click();
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DistrictNorthScene');
+
+    // Context loss must close the renderer cleanly and wake Phaser. Reopen it
+    // twice to catch lifecycle leaks that only appear after remounting.
+    for (let cycle = 0; cycle < 2; cycle++) {
+        await page.evaluate(() => { void (window as any).__pmdTestApi.openDistrictStation('restaurant-3d'); });
+        const nextLobby = page.getByRole('dialog', { name: "Chef's table" });
+        await expect(nextLobby).toBeVisible();
+        await nextLobby.getByRole('button', { name: 'Solo', exact: true }).click();
+        await expect(nextLobby).toBeHidden();
+        const nextDay = page.getByRole('dialog', { name: /Day 1 — Opening Day/ });
+        await expect(nextDay).toBeVisible();
+        await nextDay.getByRole('button', { name: "Let's cook!", exact: true }).click();
+        await expect(nextDay).toBeHidden();
+        const nextDialog = page.getByRole('dialog', { name: "Spinda's Café in 3D" });
+        const nextCanvas = nextDialog.getByRole('img', { name: /three-dimensional kitchen/i });
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d?.state().frames ?? 0)).toBeGreaterThan(0);
+        const cycleBench = await page.evaluate(async () => (window as any).__pmdTestApi.cafe3d.bench(250));
+        expect(cycleBench.frames).toBeGreaterThan(0);
+        const prevented = await nextCanvas.evaluate(element => {
+            const event = new Event('webglcontextlost', { cancelable: true });
+            element.dispatchEvent(event);
+            return event.defaultPrevented;
+        });
+        expect(prevented, 'the scene owns and prevents the context-loss event').toBe(true);
+        const fallback = nextDialog.locator('.interrupted');
+        await expect(fallback).toBeVisible();
+        await fallback.getByRole('button', { name: 'Leave café', exact: true }).click();
+        await expect(nextDialog).toBeHidden();
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DistrictNorthScene');
+    }
 });

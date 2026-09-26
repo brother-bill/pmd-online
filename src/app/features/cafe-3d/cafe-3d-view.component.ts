@@ -5,8 +5,10 @@ import {
     ElementRef,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -53,6 +55,7 @@ import type {
     RestaurantSummaryData,
     RestaurantSummaryPay,
 } from '../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
+import { CAFE_3D } from '../../shared/config/cafe-3d.config';
 import { DEFAULT_BLUEPRINT_ID } from '../../shared/config/restaurant/blueprints';
 import { getDungeonById } from '../../shared/config/dungeon-registry';
 import { atlasSwatch, getSwatchDef } from '../../shared/config/swatch-registry';
@@ -69,6 +72,13 @@ import { checkpointEntriesOf, unlocksOfRecord } from '../../core/services/restau
 import type { RestaurantStart } from '../../core/services/restaurant/restaurant-lobby';
 import { runPlaylist } from '../../core/scenes/restaurant/radio/radio-track';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
+import {
+    autoThreeQuality,
+    THREE_QUALITY_MODES,
+    ThreeQualitySettingService,
+    type ThreeQuality,
+    type ThreeQualityMode,
+} from '../../shared/lib/three/three-quality.service';
 import { Cafe3dScene } from './cafe-3d-scene';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
 
@@ -141,6 +151,17 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
                     {{ t('story.restaurant.cafe3d.interact') }}
                 </button>
             </div>
+            <div class="quality" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.quality.label')"
+                aria-describedby="cafe3d-quality-hint">
+                <span class="quality-label" aria-hidden="true">{{ t('story.restaurant.cafe3d.quality.label') }}</span>
+                @for (mode of qualityModes; track mode) {
+                    <button type="button" class="pmd-button" [attr.aria-pressed]="qualityService.mode() === mode"
+                        (click)="qualityService.setMode(mode)">
+                        {{ t(qualityLabelKeys[mode]) }}
+                    </button>
+                }
+            </div>
+            <p id="cafe3d-quality-hint" class="hint">{{ qualityHint() }}</p>
             <p id="cafe3d-controls" class="hint">{{ t('story.restaurant.cafe3d.controls') }}</p>
             <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
             <button pmdDialogFooter type="button" class="pmd-button" (click)="close()">
@@ -171,6 +192,8 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
         .stage-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
         .interrupted { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #17130fe8; }
         .controls-row { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; }
+        .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; }
+        .quality-label { margin-inline-end: 4px; }
         .dpad { display: grid; grid-template: repeat(3, 36px) / repeat(3, 42px); gap: 3px; }
         .dpad button { min-width: 42px; min-height: 36px; padding: 0; }
         .up { grid-area: 1 / 2; } .left { grid-area: 2 / 1; } .down { grid-area: 3 / 2; } .right { grid-area: 2 / 3; }
@@ -192,6 +215,7 @@ export class Cafe3dViewComponent {
     private readonly save = inject(SaveService);
     private readonly scenes = inject(SceneService);
     private readonly ui = inject(UiSettingsService);
+    protected readonly qualityService = inject(ThreeQualitySettingService);
     private readonly dialogs = inject(DialogService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly trans = inject(TranslationService);
@@ -201,6 +225,12 @@ export class Cafe3dViewComponent {
     protected readonly night = signal(false);
     protected readonly interrupted = signal(false);
     protected readonly announcement = signal('');
+    protected readonly qualityModes = THREE_QUALITY_MODES;
+    protected readonly qualityLabelKeys: Record<ThreeQualityMode, string> = {
+        auto: 'story.restaurant.cafe3d.quality.auto',
+        full: 'story.restaurant.cafe3d.quality.full',
+        light: 'story.restaurant.cafe3d.quality.light',
+    };
     private readonly state = signal<KitchenState | null>(null);
     protected readonly description = computed(() => {
         const chef = this.state()?.chefs[0];
@@ -209,6 +239,17 @@ export class Cafe3dViewComponent {
             : this.t('story.restaurant.cafe3d.holdingIngredient');
         const light = this.t(this.night() ? 'story.restaurant.cafe3d.sceneNight' : 'story.restaurant.cafe3d.sceneDay');
         return `${light} ${held}`;
+    });
+    private readonly quality = computed<ThreeQuality>(() => {
+        const mode = this.qualityService.mode();
+        return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
+    });
+    protected readonly qualityHint = computed(() => {
+        const hint = this.t('story.restaurant.cafe3d.quality.hint');
+        const picked = this.qualityService.mode() === 'auto' ? this.qualityService.autoPicked() : null;
+        return picked
+            ? `${hint} ${this.t('story.restaurant.cafe3d.quality.autoPicked', { mode: this.t(this.qualityLabelKeys[picked]) })}`
+            : hint;
     });
 
     private scene: Cafe3dScene | null = null;
@@ -234,6 +275,8 @@ export class Cafe3dViewComponent {
     private padStartWas = false;
     private ownsSession = false;
     private destroyed = false;
+    private autoQualityTimer: ReturnType<typeof setTimeout> | null = null;
+    private autoMeasuring = false;
 
     constructor() {
         this.camera.setWrangling(true); // left stick / WASD drive the chef; right stick / drag orbit.
@@ -241,6 +284,16 @@ export class Cafe3dViewComponent {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
+
+        effect(() => {
+            const quality = this.quality();
+            this.scene?.setQuality(quality);
+        });
+        effect(() => {
+            if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
+                untracked(() => this.measureAuto());
+            }
+        });
 
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
@@ -259,6 +312,8 @@ export class Cafe3dViewComponent {
             this.destroyed = true;
             unbind();
             observer?.disconnect();
+            if (this.autoQualityTimer !== null) clearTimeout(this.autoQualityTimer);
+            this.autoQualityTimer = null;
             uninstallProbe();
             this.lobbyRef?.close();
             this.dayCardRef?.close();
@@ -707,8 +762,10 @@ export class Cafe3dViewComponent {
                     cell: chef ? cellOfPos(grid, chef.x, chef.y) : -1,
                     held: chef?.held ?? -1,
                     night: this.night(),
+                    quality: this.scene?.currentQuality ?? this.quality(),
                 };
             },
+            bench: (ms = 5_000) => this.scene?.bench(ms) ?? Promise.resolve(null),
             view: (azimuth: number, night: boolean) => {
                 this.camera.goal.az = Number.isFinite(azimuth) ? azimuth : this.camera.goal.az;
                 this.night.set(night === true);
@@ -720,6 +777,9 @@ export class Cafe3dViewComponent {
     }
 
     private interrupt(): void {
+        if (this.autoQualityTimer !== null) clearTimeout(this.autoQualityTimer);
+        this.autoQualityTimer = null;
+        this.autoMeasuring = false;
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
@@ -759,13 +819,36 @@ export class Cafe3dViewComponent {
             this.interrupt();
             return;
         }
+        this.scene.setQuality(this.quality());
         this.parkPhaser();
         this.fit(canvas);
         onMounted();
         this.scene.start();
+        this.measureAuto();
         // The probe is installed after the session is mounted so it never
         // reports a private pre-session state.
         void this.loadChef();
+    }
+
+    /** Auto measures the Full renderer once per session before stepping down. */
+    private measureAuto(): void {
+        if (!this.scene || this.autoMeasuring || this.qualityService.mode() !== 'auto' || this.qualityService.autoPicked() !== null) return;
+        this.autoMeasuring = true;
+        const { warmupMs, sampleMs } = CAFE_3D.autoQuality;
+        this.autoQualityTimer = setTimeout(() => {
+            this.autoQualityTimer = null;
+            const scene = this.scene;
+            if (!scene || this.destroyed || this.qualityService.mode() !== 'auto' || this.qualityService.autoPicked() !== null) {
+                this.autoMeasuring = false;
+                return;
+            }
+            void scene.bench(sampleMs).then(bench => {
+                this.autoMeasuring = false;
+                if (bench && this.qualityService.mode() === 'auto') {
+                    this.qualityService.recordAuto(autoThreeQuality(bench, CAFE_3D.autoQuality.minFps));
+                }
+            });
+        }, warmupMs);
     }
 
     private async attachSession(): Promise<KitchenState | null> {
