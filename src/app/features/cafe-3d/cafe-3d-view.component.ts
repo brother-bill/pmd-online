@@ -212,6 +212,7 @@ export class Cafe3dViewComponent {
     });
 
     private scene: Cafe3dScene | null = null;
+    private publishedUiState: KitchenState | null = null;
     private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
     private parkedLoop: ParkableLoop | null = null;
     private lobbyRef: DialogRef<RestaurantLobbyDialogComponent> | null = null;
@@ -219,6 +220,7 @@ export class Cafe3dViewComponent {
     private detachPlanning: (() => void) | null = null;
     private initialSetup: KitchenSetup | null = null;
     private savedCheckpoint: RestaurantCheckpoint | null = null;
+    private checkpointWrite: { key: string; promise: Promise<void> } | null = null;
     private startPalette = 'tiny-woods';
     private serviceKey = '';
     private soloService = false;
@@ -334,6 +336,8 @@ export class Cafe3dViewComponent {
 
     /** The shared DOM surfaces consume this projection in both renderers. */
     private publishRestaurantUi(state: KitchenState): void {
+        if (this.publishedUiState === state) return;
+        this.publishedUiState = state;
         this.records.showRunSign(state.run ? (state.run.sign ?? null) : undefined);
         const stats = this.restaurant.stats();
         const names: Record<string, string> = {};
@@ -358,18 +362,14 @@ export class Cafe3dViewComponent {
                 host: this.restaurant.isHost,
                 cafeLevel: cafeLevel(this.records.record().xp),
             });
-            if (this.restaurant.me >= 0 && this.savedCheckpoint?.day !== state.run.day) {
-                const checkpoint = checkpointOf(state, this.checkpointMeta());
-                if (checkpoint) {
-                    this.savedCheckpoint = checkpoint;
-                    void this.records.saveCheckpoint(checkpoint).catch(error => {
-                        console.error('[Cafe3D] saving the café checkpoint failed', error);
-                    });
-                }
-            }
+            const alreadySaved = this.savedCheckpoint?.runId === state.run.id && this.savedCheckpoint.day === state.run.day;
             if (this.leaveAfterPlanning) {
                 this.leaveAfterPlanning = false;
-                queueMicrotask(() => this.close());
+                void this.persistPlanningCheckpoint(state, true).then(() => {
+                    if (!this.destroyed) this.close();
+                });
+            } else if (this.restaurant.me >= 0 && !alreadySaved) {
+                void this.persistPlanningCheckpoint(state);
             }
         } else if (this.planning.state()) {
             this.planning.clear();
@@ -528,7 +528,8 @@ export class Cafe3dViewComponent {
                 const savedDay = current.run && this.savedCheckpoint?.runId === current.run.id
                     ? this.savedCheckpoint.day
                     : null;
-                const data = pauseDataOf(current, savedDay);
+                const pauseData = pauseDataOf(current, savedDay);
+                const data = this.initialSetup ? pauseData : { ...pauseData, canRestart: false };
                 const ref = this.dialogs.open<RestaurantPauseComponent, RestaurantPauseData>(RestaurantPauseComponent, { data });
                 const choice = ((await firstValueFrom(ref.closed)) as RestaurantPauseChoice | undefined) ?? 'resume';
                 if (this.destroyed || !this.restaurant.active) return;
@@ -550,7 +551,8 @@ export class Cafe3dViewComponent {
                 if (choice === 'restart') {
                     this.restartService();
                 } else if (current.phase === 'planning' && current.run?.status === 'on') {
-                    this.leaveAfterPlanning = true;
+                    await this.persistPlanningCheckpoint(current, true);
+                    this.close();
                 } else {
                     this.close();
                 }
@@ -578,6 +580,25 @@ export class Cafe3dViewComponent {
                 roster: setup.chefs.map(chef => ({ ...chef })),
             });
         }
+    }
+
+    private persistPlanningCheckpoint(state: KitchenState, force = false): Promise<void> {
+        const run = state.run;
+        if (!run || state.phase !== 'planning' || run.status !== 'on' || this.restaurant.me < 0) {
+            return Promise.resolve();
+        }
+        const key = `${run.id}:${run.day}`;
+        if (!force && this.savedCheckpoint?.runId === run.id && this.savedCheckpoint.day === run.day) {
+            return this.checkpointWrite?.key === key ? this.checkpointWrite.promise : Promise.resolve();
+        }
+        const checkpoint = checkpointOf(state, this.checkpointMeta());
+        if (!checkpoint) return Promise.resolve();
+        this.savedCheckpoint = checkpoint;
+        const promise = this.records.saveCheckpoint(checkpoint).catch(error => {
+            console.error('[Cafe3D] saving the café checkpoint failed', error);
+        });
+        this.checkpointWrite = { key, promise };
+        return promise;
     }
 
     private checkpointMeta(): { savedAt: number; palette: { tileset: string; variant: string }; names: Record<string, string> } {
@@ -749,6 +770,9 @@ export class Cafe3dViewComponent {
 
     private async attachSession(): Promise<KitchenState | null> {
         if (this.restaurant.active) {
+            const stats = this.restaurant.stats();
+            this.serviceKey = stats?.run ?? '';
+            this.soloService = stats?.solo ?? false;
             this.attachPlanningSink();
             return this.waitForState();
         }
