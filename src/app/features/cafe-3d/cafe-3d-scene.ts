@@ -15,7 +15,6 @@ import { dishIcon, getDish } from '../../shared/config/recipes.config';
 import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { compileKitchenGrid, type KitchenGrid, type StationDef } from '../../shared/lib/kitchen/kitchen-grid';
 import { componentKey, vesselDoneAt, vesselStage } from '../../shared/lib/kitchen/kitchen-machine';
-import { cellOfPos } from '../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { cookTicks, dishFor } from '../../shared/lib/kitchen/kitchen-recipes';
 import { chopWork } from '../../shared/lib/kitchen/kitchen-work';
@@ -26,7 +25,7 @@ import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
-import { cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
+import { cafe3dFacingCell, cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
 import type { Cafe3dSoundCue } from './cafe-3d-cues';
 
 export interface Cafe3dSceneOptions {
@@ -870,9 +869,8 @@ export class Cafe3dScene {
 
     private renderTarget(state: KitchenState): void {
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
-        const chef = state.chefs[0];
-        const targetCell = chef ? facedCell(grid, chef.x, chef.y, chef.face) : -1;
-        const live = state.phase !== 'countdown' && state.phase !== 'ended' && state.phase !== 'over';
+        const targetCell = cafe3dFacingCell(state, grid);
+        const live = state.phase === 'service' || state.phase === 'lastOrders';
         if (!live || targetCell < 0 || targetCell >= grid.kinds.length) {
             this.target.visible = false;
             return;
@@ -968,17 +966,6 @@ function worldPosition(grid: KitchenGrid, xUnits: number, yUnits: number): { x: 
         x: (xUnits / BALANCE.restaurant.cellUnits - grid.w / 2) * CAFE_3D.cellWorld,
         z: (yUnits / BALANCE.restaurant.cellUnits - grid.h / 2) * CAFE_3D.cellWorld,
     };
-}
-
-function facedCell(grid: KitchenGrid, xUnits: number, yUnits: number, face: number): number {
-    const here = cellOfPos(grid, xUnits, yUnits);
-    const [dx, dy] = ({
-        1: [0, -1], 2: [1, -1], 3: [1, 0], 4: [1, 1],
-        5: [0, 1], 6: [-1, 1], 7: [-1, 0], 8: [-1, -1],
-    } as Readonly<Record<number, readonly [number, number]>>)[face] ?? [0, 1];
-    const x = here % grid.w + dx;
-    const y = Math.floor(here / grid.w) + dy;
-    return x < 0 || y < 0 || x >= grid.w || y >= grid.h ? -1 : y * grid.w + x;
 }
 
 function makeTargetVisual(): THREE.Group {
