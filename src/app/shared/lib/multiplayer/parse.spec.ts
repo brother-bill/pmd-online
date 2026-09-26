@@ -160,6 +160,7 @@ describe('parse gate — floor intents', () => {
             { kind: 'stairsWait', waiting: true, floor: 2, transitionId: 3 },
             { kind: 'defeatEnemy', enemyId: 'enemy-3' },
             { kind: 'damageEnemy', enemyId: 'enemy-3', damage: 9 },
+            { kind: 'damageEscort', escortId: 'escort-daily', damage: 3 },
             { kind: 'enemyEffect', enemyId: 'enemy-3', status: ['sleep'], boosts: { atk: -1 } },
             { kind: 'throwItem', direction: 'up', itemKey: 'gravelerock', spd: 1 },
             { kind: 'dropItem', at: { x: 2, y: 8 }, itemKey: 'apple_red' },
@@ -305,6 +306,9 @@ describe('parse gate — floor intents', () => {
         expect(
             parseFloorIntent({ kind: 'damageEnemy', enemyId: 'e', damage: -5 }),
         ).toBeNull();
+        expect(
+            parseFloorIntent({ kind: 'damageEscort', escortId: 'enemy-1', damage: 5 }),
+        ).toBeNull();
         // Present-but-wrong is a refusal, not a silent drop.
         expect(
             parseFloorIntent({ kind: 'move', to: { x: 1, y: 1 }, swap: 'yes' }),
@@ -403,9 +407,16 @@ describe('parse gate — floor events', () => {
                 direction: 'left',
                 at: { x: 5, y: 5 },
                 moveName: 'Tackle',
-                hits: [{ targetPeerId: 'p', damage: 6, eff: 1, miss: false, heal: 0 }],
+                hits: [
+                    { targetPeerId: 'p', damage: 6, eff: 1, miss: false, heal: 0 },
+                    { targetEscortId: 'escort-daily', damage: 2 },
+                ],
             },
             { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
+            { kind: 'escortMoved', escortId: 'escort-daily', to: { x: 4, y: 5 }, direction: 'right' },
+            { kind: 'escortHpSet', escortId: 'escort-daily', hp: 6 },
+            { kind: 'escortDefeated', escortId: 'escort-daily' },
+            { kind: 'escortsCarried' },
             { kind: 'enemyEffectSet', enemyId: 'e', byPeerId: 'p', boosts: { def: -2 } },
             { kind: 'peerThrew', peerId: 'p', direction: 'up', itemKey: 'gravelerock' },
             { kind: 'itemDropped', byPeerId: 'p', at: { x: 9, y: 9 }, itemKey: 'apple_red', count: 3, instanceId: 'i2:8' },

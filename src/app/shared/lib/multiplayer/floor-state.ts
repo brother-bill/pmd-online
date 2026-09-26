@@ -128,6 +128,19 @@ export interface EnemyLiveState {
     hp: number;
 }
 
+/** Shared identity and live vitals for one mission escort. */
+export interface EscortLiveState {
+    escortId: string;
+    missionId: string;
+    species: string;
+    level: number;
+    pos: GridPos;
+    dir: string;
+    hp: number;
+    maxHp: number;
+    defeated?: boolean;
+}
+
 export interface FloorSimState {
     floor: number;
     /** Last applied event seq — gap detection triggers a resync request. */
@@ -241,6 +254,10 @@ export interface FloorSimState {
      *  and migrated hosts resume from replicated positions/HP. Missing on
      *  older peers' snapshots reads as empty. */
     enemies?: Record<string, EnemyLiveState>;
+    /** Host-ordered escorts, kept out of `enemies` and danger calculations. */
+    escorts?: Record<string, EscortLiveState>;
+    /** Living escorts packed for the next floor before this one is torn down. */
+    carriedEscorts?: Record<string, EscortLiveState>;
     /**
      * EXP participation, enemyId → peerIds (owner report 2026-09-21: "it
      * should be shared among party members … unless the player wasn't
@@ -299,8 +316,29 @@ export function initialFloorState(
         stairsTransitions: {},
         reinforcements: [],
         enemies: {},
+        escorts: {},
+        carriedEscorts: {},
         enemyParticipants: {},
     };
+}
+
+/** Register the deterministic mission escorts present on this floor. */
+export function seedEscorts(
+    state: FloorSimState,
+    entries: readonly EscortLiveState[],
+): FloorSimState {
+    if (entries.length === 0) return state;
+    const escorts = { ...(state.escorts ?? {}) };
+    for (const entry of entries) {
+        if (!(state.missionIds ?? []).includes(entry.missionId)) continue;
+        if (entry.escortId !== `escort-${entry.missionId}`) continue;
+        escorts[entry.escortId] = {
+            ...entry,
+            pos: { ...entry.pos },
+            hp: Math.max(0, Math.min(entry.maxHp, entry.hp)),
+        };
+    }
+    return { ...state, escorts };
 }
 
 /** Seed the owner-routed quest items every client placed from the run plan. */
@@ -851,6 +889,16 @@ export function isEnemyDefeated(state: FloorSimState, enemyId: string): boolean 
     return state.defeatedEnemies.includes(enemyId);
 }
 
+function withoutEscort(
+    escorts: Record<string, EscortLiveState> | undefined,
+    escortId: string,
+): Record<string, EscortLiveState> {
+    if (!escorts || !(escortId in escorts)) return escorts ?? {};
+    const next = { ...escorts };
+    delete next[escortId];
+    return next;
+}
+
 /**
  * The live enemy standing on this tile, from SHARED state (doc 10 §2), or
  * undefined. `pos.x < 0` is "the host has never said" and `hp === 0` is a
@@ -860,6 +908,15 @@ export function enemyAt(state: FloorSimState, at: GridPos): string | undefined {
     for (const [enemyId, enemy] of Object.entries(state.enemies ?? {})) {
         if (enemy.pos.x < 0 || enemy.hp === 0) continue;
         if (enemy.pos.x === at.x && enemy.pos.y === at.y) return enemyId;
+    }
+    return undefined;
+}
+
+/** The living escort standing on a tile, from shared floor state. */
+export function escortAt(state: FloorSimState, at: GridPos): string | undefined {
+    for (const [escortId, escort] of Object.entries(state.escorts ?? {})) {
+        if (escort.defeated || escort.hp <= 0) continue;
+        if (escort.pos.x === at.x && escort.pos.y === at.y) return escortId;
     }
     return undefined;
 }
@@ -1235,6 +1292,62 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             };
         }
 
+        case 'escortMoved': {
+            const escort = next.escorts?.[body.escortId];
+            if (!escort || escort.defeated || escort.hp <= 0) return next;
+            return {
+                ...next,
+                escorts: {
+                    ...next.escorts,
+                    [body.escortId]: {
+                        ...escort,
+                        pos: { ...body.to },
+                        dir: body.direction,
+                    },
+                },
+            };
+        }
+
+        case 'escortHpSet': {
+            const escort = next.escorts?.[body.escortId];
+            if (!escort || escort.defeated) return next;
+            return {
+                ...next,
+                escorts: {
+                    ...next.escorts,
+                    [body.escortId]: {
+                        ...escort,
+                        hp: Math.max(0, Math.min(escort.maxHp, body.hp)),
+                    },
+                },
+            };
+        }
+
+        case 'escortDefeated': {
+            const escort = next.escorts?.[body.escortId];
+            if (!escort || escort.defeated) return next;
+            return {
+                ...next,
+                escorts: {
+                    ...next.escorts,
+                    [body.escortId]: { ...escort, hp: 0, defeated: true },
+                },
+                carriedEscorts: withoutEscort(next.carriedEscorts, body.escortId),
+            };
+        }
+
+        case 'escortsCarried': {
+            const carriedEscorts = Object.fromEntries(
+                Object.entries(next.escorts ?? {})
+                    .filter(([, escort]) => !escort.defeated && escort.hp > 0)
+                    .map(([escortId, escort]) => [escortId, {
+                        ...escort,
+                        pos: { ...escort.pos },
+                    }]),
+            );
+            return { ...next, carriedEscorts };
+        }
+
         case 'enemyReinforced':
             if (next.reinforcements.some(r => r.enemyId === body.enemyId)) return next;
             // Tracked the moment it lands: a wave that pours in on top of
@@ -1392,6 +1505,9 @@ export function floorStateHash(state: FloorSimState): number {
     const mix = (n: number) => {
         h = Math.imul(h ^ n, 16777619);
     };
+    const mixText = (text: string) => {
+        for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+    };
     mix(state.floor);
     mix(state.round);
     mix(state.freeMoves ?? 0);
@@ -1536,15 +1652,29 @@ export function floorStateHash(state: FloorSimState): number {
         mix(enemy.hp);
         for (let i = 0; i < enemy.dir.length; i++) mix(enemy.dir.charCodeAt(i));
     }
+    for (const id of Object.keys(state.escorts ?? {}).sort()) {
+        const escort = state.escorts![id];
+        for (const text of [id, escort.missionId, escort.species, escort.dir]) mixText(text);
+        mix(escort.level);
+        mix(escort.pos.x);
+        mix(escort.pos.y);
+        mix(escort.hp);
+        mix(escort.maxHp);
+        mix(escort.defeated === true ? 1 : 0);
+    }
+    for (const id of Object.keys(state.carriedEscorts ?? {}).sort()) {
+        const escort = state.carriedEscorts![id];
+        for (const text of [id, escort.missionId, escort.species, escort.dir]) mixText(text);
+        mix(escort.level);
+        mix(escort.hp);
+        mix(escort.maxHp);
+    }
     // Sparring state is mixed in ONLY when a match exists. A co-op floor
     // hashes exactly the bytes it always did, so a mixed party (one peer
     // on an older build) still agrees on every co-op run — and the desync
     // detector below covers the match too, since seats, KOs, forfeits and
     // the verdict all have to agree for a result to mean anything.
     if (state.teams !== undefined) {
-        const mixText = (text: string) => {
-            for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
-        };
         for (const peerId of Object.keys(state.teams).sort()) {
             mixText(peerId);
             mixText(state.teams[peerId]);

@@ -7,6 +7,7 @@ import {
     clampAllowance,
     defeatRoster,
     enemyAt,
+    escortAt,
     floorItemAt,
     isAtStairs,
     isDowned,
@@ -218,7 +219,7 @@ export class FloorHost {
                 // same-tile race with a teammate already takes — and their
                 // local engine, which never walks into an enemy on purpose,
                 // learns its board was stale.
-                if (peer && enemyAt(state, intent.to)) {
+                if (peer && (enemyAt(state, intent.to) || escortAt(state, intent.to))) {
                     return [
                         this.emit({
                             kind: 'moveRejected',
@@ -1001,6 +1002,22 @@ export class FloorHost {
     /** Authoritative enemy HP after host-applied damage (any peer's hit). */
     setEnemyHp(enemyId: string, hp: number): FloorEvent {
         return this.emit({ kind: 'enemyHpSet', enemyId, hp });
+    }
+
+    escortMoved(escortId: string, to: { x: number; y: number }, direction: string): FloorEvent {
+        return this.emit({ kind: 'escortMoved', escortId, to, direction });
+    }
+
+    setEscortHp(escortId: string, hp: number): FloorEvent {
+        return this.emit({ kind: 'escortHpSet', escortId, hp });
+    }
+
+    defeatEscort(escortId: string): FloorEvent {
+        return this.emit({ kind: 'escortDefeated', escortId });
+    }
+
+    carryEscorts(): FloorEvent {
+        return this.emit({ kind: 'escortsCarried' });
     }
 
     peerLeft(peerId: string): FloorEvent {
