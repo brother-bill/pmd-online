@@ -38,6 +38,10 @@ describe('item registry (doc 06)', () => {
         }
     });
 
+    it('marks Escape Orb as a stackable consumable', () => {
+        expect(ITEM_REGISTRY['escape_orb'].stackable).toBe(true);
+    });
+
     it('derives ITEM_CONFIGS and SHOP_PRICING from the registry', () => {
         expect(Object.keys(ITEM_CONFIGS).sort()).toEqual(Object.keys(ITEM_REGISTRY).sort());
         expect(Object.keys(SHOP_PRICING).sort()).toEqual(Object.keys(ITEM_REGISTRY).sort());
