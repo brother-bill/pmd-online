@@ -13,6 +13,7 @@ import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
+import { CafeRendererPreferenceService } from '../../services/restaurant/cafe-renderer-preference.service';
 import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -100,6 +101,7 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly cafeRecords = inject(RestaurantRecordsService);
+    private readonly cafeRendererPreference = inject(CafeRendererPreferenceService);
 
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
@@ -303,6 +305,7 @@ export class GuildGroundsScene extends DistrictScene {
             await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
             return;
         }
+        this.cafeRendererPreference.setRenderer('2d');
         const { RestaurantScene } = await import('../restaurant/restaurant.scene');
         await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
     }
@@ -315,6 +318,7 @@ export class GuildGroundsScene extends DistrictScene {
             await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
             return;
         }
+        this.cafeRendererPreference.setRenderer('3d');
         const { Cafe3dViewComponent } = await import('../../../features/cafe-3d/cafe-3d-view.component');
         this.openSimpleDialog(Cafe3dViewComponent);
     }
