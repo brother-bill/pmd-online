@@ -20,6 +20,7 @@ import { facingTarget } from './kitchen-target';
  */
 
 const U = BALANCE.restaurant.cellUnits;
+const R = BALANCE.restaurant;
 const W = 24;
 const at = (x: number, y: number) => y * W + x;
 
@@ -172,6 +173,34 @@ describe('KitchenInputMachine', () => {
         expect(input.step(frame({ interactPad: false }), s, grid).intents).toEqual([]);
         expect(input.step(frame({ interactPad: true }), s, grid).intents).toEqual([{ kind: 'ia', c: at(1, 1) }]);
         expect(input.step(frame({ interactPad: true }), s, grid).intents).toEqual([]);
+    });
+
+    it.each([
+        ['pot', 7, 'oran_berry', R.boilSeconds],
+        ['pan', 8, 'sitrus_berry', R.frySeconds],
+    ] as const)('controller A takes a ready %s off the stove', (_kind, x, itemId, seconds) => {
+        const input = new KitchenInputMachine(0);
+        let s = stand(kitchen(), x, 2, 1);
+        const vesselCell = at(x, 1);
+        const vessel = s.items[s.cells[gridOf(s).stationAt[vesselCell]].holds[0]];
+        const ingredient = s.nextId++;
+        s.items[ingredient] = { id: ingredient, kind: 'ing', itemId, via: ['chop'], progress: 0 };
+        vessel.contents = [ingredient];
+        vessel.progress = seconds * R.tickHz;
+
+        // The press that opened the service cannot also take the dish; after
+        // one released poll, the same A edge must reach the kitchen reducer.
+        input.step(frame({ interactPad: false }), s, gridOf(s));
+        const pad = readKitchenPad(fakePad('controller', [LibGamepadButton.A]));
+        const result = input.step(frame({ interactPad: pad.interact }), s, gridOf(s));
+        expect(result.intents).toEqual([{ kind: 'ia', c: vesselCell }]);
+
+        s = stepKitchen(
+            s,
+            result.intents.map(i => ({ c: 0, q: 1, i })),
+        );
+        expect(s.chefs[0].held).toBe(vessel.id);
+        expect(s.cells[gridOf(s).stationAt[vesselCell]].holds).toEqual([]);
     });
 
     it('sends nothing while a dialog holds input, or before the lights come up', () => {
