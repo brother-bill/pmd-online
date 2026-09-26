@@ -4563,7 +4563,15 @@
                 "handsEmpty": "The chef's paws are empty.",
                 "holdingIngredient": "The chef is holding an ingredient.",
                 "pickedUp": "Ingredient picked up.",
-                "putDown": "Ingredient put down."
+                "putDown": "Ingredient put down.",
+                "quality": {
+                    "label": "Detail",
+                    "auto": "Auto",
+                    "full": "Full",
+                    "light": "Light",
+                    "hint": "Auto measures this device at startup. Full keeps every café detail; Light removes decoration and lowers pixel density.",
+                    "autoPicked": "Auto chose {{mode}} for this session."
+                }
             },
             "dish": {
                 "apple_slices": "Apple Slices",
