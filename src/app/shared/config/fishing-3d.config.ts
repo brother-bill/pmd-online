@@ -8,9 +8,8 @@
  * plain display-space RGB triples (0..1); the scene turns them into
  * `THREE.Color`s inside the lazy chunk.
  *
- * GAMEPLAY knobs (the timing bar's reps, sweep and window, the wrangle) are
- * `balance.config.ts`'s (`fish3d*`); the `reel` block here is only how the
- * reel LOOKS on the lake.
+ * Fishing outcomes live in the shared fishing balance and state machine.
+ * This file contains lake presentation and performance settings only.
  */
 
 /** Display-space RGB, 0..1 per channel. */
@@ -256,12 +255,7 @@ export const FISHING_3D = {
         /** How far out the far bank's shore runs (world z). */
         farShoreZ: -104,
     },
-    /**
-     * The reel's PRESENTATION on the lake (F3D-5, doc 44 §2.1, §2.5): where
-     * the bobber sits, how the tackle moves, how the fish swims. None of it
-     * changes an outcome — the reel's rules are `balance.config.ts`'s
-     * `fish3d*` knobs and `FishingMachine3d`'s.
-     */
+    /** The tackle's lake presentation: positions, cast, and feedback. */
     reel: {
         /** Where the bobber floats, world XZ: about seven tiles out, a touch right. */
         bobberRest: [0.9, -9.8] as readonly [number, number],
@@ -275,20 +269,12 @@ export const FISHING_3D = {
         nibblePeriodMs: 2_600,
         /** The rod, from the hand: out over the water and up, world units. */
         rodVector: [0.2, 1.05, -0.75] as readonly [number, number, number],
-        /** How far the rod tip leans with the pull in the wrangle (world units at full pull). */
-        rodLean: 0.45,
-        /** Line sag at rest and on a slack line (world units at mid-span). */
+        /** Line sag at rest and after a missed bite (world units at mid-span). */
         lineSag: 0.35,
         slackSag: 1.1,
-        /** The fish's swim speed in the wrangle, and the box it stays in around the bobber. */
-        fishSpeed: 1.6,
-        fishRangeX: 3.2,
-        fishRangeAway: 3,
-        /** The fish's shadow just under the surface: radius, and how far under. */
+        /** The bite's fish shadow just under the surface: radius, and how far under. */
         fishRadius: 0.42,
         fishDepth: 0.08,
-        /** Escape: the wake heads out and fades over this long. */
-        escapeFadeMs: 1_200,
         /** Splash rings: final radius and life. */
         ringRadius: 0.9,
         ringMs: 750,
@@ -301,8 +287,6 @@ export const FISHING_3D = {
         emoteMs: 900,
         /** An item catch's icon, world units across. */
         itemSize: 0.45,
-        /** A stick or key pull counts past this share of full travel. */
-        pullThreshold: 0.35,
     },
     /**
      * D9's quality step (F3D-7): what "Light" draws. Measured under
@@ -326,10 +310,6 @@ export const FISHING_3D = {
         minFps: 30,
     },
 } as const;
-
-/** The player's answer to "what time is it at the lake?" (D3). */
-export type LakeTimeMode = 'clock' | 'day' | 'night';
-export const LAKE_TIME_MODES: readonly LakeTimeMode[] = ['clock', 'day', 'night'];
 
 /** How much the lake draws (D9, F3D-7): measured for the device, or pinned. */
 export type LakeQualityMode = 'auto' | 'full' | 'light';

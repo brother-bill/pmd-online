@@ -1328,7 +1328,7 @@ export class TestApiService {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             earnMoney: (amount: number) => this.save.earnMoney(amount),
-            /** Whiscash Pond probes (doc 27): drive + read the minigame. */
+            /** Whiscash Pond probes: drive and read the lake's strike window. */
             fishingState: () => ({
                 active: this.fishing.active(),
                 phase: this.fishing.phase(),
@@ -1337,18 +1337,7 @@ export class TestApiService {
             }),
             startFishing: () => this.fishing.start(),
             fishingPress: () => this.fishing.press(),
-            fishingRelease: () => this.fishing.release(),
             endFishing: () => this.fishing.end(),
-            /**
-             * The two fishing assists from the settings screen: a bite that
-             * waits for the press, and a one-press reel. Saved like the
-             * player's own toggle. The title capture turns both on so a catch
-             * lands on film without a probe having to read line tension.
-             */
-            setFishingAssists: async (patient: boolean, simpleReel: boolean) => {
-                await this.fishing.setPatientFishing(patient);
-                await this.fishing.setSimpleReel(simpleReel);
-            },
             /**
              * Script the next bite from the junk table: `junkId` is a
              * FISHING_JUNK id ('berry', 'furniture-driftwood-shelf', ...),

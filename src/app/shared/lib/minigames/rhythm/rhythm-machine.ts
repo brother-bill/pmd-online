@@ -1,7 +1,7 @@
 /**
  * The rhythm run as a pure, time-stepped state machine (doc 26 §10.3).
  *
- * Sibling of `fishing-machine.ts` and built on the same rule the minigame
+ * Sibling of `fishing-machine-3d.ts` and built on the same rule the minigame
  * contract's rule 4 states: **no wall clock inside**. The caller feeds an
  * absolute song position in milliseconds into `tick()` and `press()`, which
  * means

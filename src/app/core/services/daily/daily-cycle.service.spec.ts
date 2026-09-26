@@ -86,6 +86,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
             const resolved = await daily.resolve();
             expect(resolved.source).toBe('server');
             expect(resolved.dayKey).toBe('2099-01-02');
+            expect(resolved.serverTime).toBe('2099-01-02T12:00:00.000Z');
             expect(resolved.visitor).toEqual(hubVisitorForDayKey('2099-01-02'));
             expect(resolved.prize).toEqual(coinPrizeForDayKey('2099-01-02'));
         });
@@ -158,6 +159,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
         it('is well-formed for any day the local clock can name', () => {
             const local = daily.localDay(new Date('2031-02-28T23:59:59.000Z'));
             expect(local.dayKey).toBe('2031-02-28');
+            expect(local.serverTime).toBe('2031-02-28T23:59:59.000Z');
             expect(local.visitor.dexNo).toBeGreaterThan(0);
             expect(local.prize.money).toBeGreaterThanOrEqual(0);
         });

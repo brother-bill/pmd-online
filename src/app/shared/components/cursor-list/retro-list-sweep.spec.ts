@@ -25,8 +25,8 @@ import { join } from 'node:path';
  * - **A rail.** Without it the window is a list that silently stops, which is
  *   strictly worse than the scrollbar it replaced (§2).
  * - **No scroller left behind.** `dialog-scroll-ownership.spec.ts` audits
- *   this for dialogs under `components/dialog`; two of the surfaces here are
- *   overlays it does not walk.
+ *   this for dialogs under `components/dialog`; the chat widget is an overlay
+ *   it does not walk.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -79,7 +79,6 @@ const SURFACES: readonly Surface[] = [
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
     { name: 'chat-widget', file: `${OVERLAYS}/chat/chat-widget.component.ts`, windows: false },
-    { name: 'fishing-overlay', file: `${OVERLAYS}/fishing/fishing-overlay.component.ts`, windows: false },
     { name: 'story-text-dialog', file: `${DIALOGS}/story-text-dialog/story-text-dialog.component.ts`, windows: false },
     { name: 'team-log-dialog', file: `${DIALOGS}/team-log-dialog/team-log-dialog.component.ts`, windows: false },
 ];
@@ -99,8 +98,8 @@ describe('retro-list sweep (doc 29 §7b)', () => {
 
     it('covers every chooser doc 29 §1 lists (the audit is not scanning a stub)', () => {
         expect(windowed.length).toBeGreaterThanOrEqual(13);
-        // Chat and combat now share the same free-scrolling surface.
-        expect(free.length).toBeGreaterThanOrEqual(4);
+        // Chat, story prose, and the Town log keep free scrolling.
+        expect(free.length).toBeGreaterThanOrEqual(3);
     });
 
     for (const surface of windowed) {

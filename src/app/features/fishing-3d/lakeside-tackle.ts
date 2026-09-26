@@ -1,16 +1,14 @@
 import * as THREE from 'three';
 import { BALANCE } from '../../shared/config/balance.config';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
-import type { FishingUiPhase } from '../../core/services/fishing/fishing.service';
-import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
-import { arcPoint, stepFishOffset, type Vec3 } from './lake-reel';
+import { arcPoint, type LakePhase, type Vec3 } from './lake-reel';
 import { waveHeight } from './lakeside-shaders';
 
 /**
  * The reel on the water (doc 44 §2.1, §2.5): rod, line, bobber, the fish's
  * shadow and wake, splash rings, the bite's "!", and the catch's leap. Plain
  * three.js owned by `LakesideScene`, which feeds it the machine's phase and
- * wrangle state and asks it to draw once a frame.
+ * bite state and asks it to draw once a frame.
  *
  * Nothing here decides anything. Every visual is a function of what the
  * service published and of this file's own clock, so a dropped frame or a
@@ -48,18 +46,14 @@ export class LakesideTackle {
     private readonly ringMaterial: THREE.MeshBasicMaterial;
     private readonly disposables: { dispose(): void }[] = [];
 
-    private phase: FishingUiPhase = 'idle';
+    private phase: LakePhase = 'idle';
     private phaseAtMs = 0;
     private reducedMotion: boolean;
-    private swim: SwimDir3d | null = null;
-    private pullX = 0;
-    private fishOffset = { x: 0, z: 0 };
     private fishAlpha = 0;
     private emoteUntilMs = 0;
     private catchArt: LakeCatchArt = { kind: 'none' };
     private leapFrom: Vec3 | null = null;
     private leapAtMs = 0;
-    private lastMs = 0;
     /** The cast's bobber has touched the water (its ring is drawn once). */
     private castSplashed = true;
     /** The swell's amplitude as the water draws it (reduced motion calms it). */
@@ -145,7 +139,7 @@ export class LakesideTackle {
     }
 
     /** The machine moved to `phase` (an edge, not every frame). */
-    setPhase(phase: FishingUiPhase, nowMs: number): void {
+    setPhase(phase: LakePhase, nowMs: number): void {
         if (phase === this.phase) return;
         const was = this.phase;
         this.phase = phase;
@@ -154,29 +148,19 @@ export class LakesideTackle {
         if (phase === 'bite') {
             this.emoteUntilMs = nowMs + R.emoteMs;
             this.ring(this.restPoint(nowMs), nowMs, 0.6);
+            this.fishAlpha = 1;
         }
         // The cast flies from the wait's first frame (the machine's clock
         // started then), and splashes down in update().
         if (phase === 'wait') this.castSplashed = false;
-        if (phase === 'wrangle') {
-            this.fishOffset = { x: 0, z: 0 };
-            this.fishAlpha = 1;
-        }
-        if (phase === 'escaped') {
-            this.ring(this.fishPoint(nowMs), nowMs, 1);
-        }
         if (phase === 'landed') {
-            const from = was === 'timing' || was === 'wrangle' ? this.fishPoint(nowMs) : this.restPoint(nowMs);
+            const from = was === 'bite' ? this.fishPoint(nowMs) : this.restPoint(nowMs);
             this.ring(from, nowMs, 1);
             this.leapFrom = { x: from.x, y: from.y, z: from.z };
             this.fishAlpha = 0;
+        } else if (phase === 'missed') {
+            this.fishAlpha = 0;
         }
-    }
-
-    /** The wrangle's state from the latest snapshot: where the fish swims, where the rod leans. */
-    setWrangle(swim: SwimDir3d | null, pullX: number): void {
-        this.swim = swim;
-        this.pullX = Math.max(-1, Math.min(1, pullX));
     }
 
     /**
@@ -198,30 +182,19 @@ export class LakesideTackle {
      * hand, or a point beside the sprite when the frame marks none).
      */
     update(nowMs: number, hand: THREE.Vector3, waveAmp: number): void {
-        const dtSec = this.lastMs === 0 ? 0 : Math.min(0.1, (nowMs - this.lastMs) / 1000);
-        this.lastMs = nowMs;
         this.waveAmp = waveAmp;
         const time = nowMs / 1000;
 
-        // ── rod: from the hand, leaning with the pull in the wrangle ──
-        const lean = this.phase === 'wrangle' ? this.pullX * R.rodLean : 0;
-        this.tip.set(hand.x + R.rodVector[0] + lean, hand.y + R.rodVector[1], hand.z + R.rodVector[2]);
+        // ── rod: fixed at the hand; fishing has no pull-direction mechanic ──
+        this.tip.set(hand.x + R.rodVector[0], hand.y + R.rodVector[1], hand.z + R.rodVector[2]);
         this.scratch.subVectors(this.tip, hand);
         const length = this.scratch.length();
         this.rod.position.copy(hand);
         this.rod.scale.set(1, length, 1);
         this.rod.quaternion.setFromUnitVectors(this.up, this.scratch.normalize());
 
-        // ── the fish, in the wrangle and the timing bar ──
-        if (this.phase === 'wrangle' && this.swim) {
-            this.fishOffset = stepFishOffset(this.fishOffset, this.swim, dtSec);
-        }
-        if (this.phase === 'escaped') {
-            const k = Math.min(1, (nowMs - this.phaseAtMs) / R.escapeFadeMs);
-            this.fishAlpha = 1 - k;
-            if (!this.reducedMotion) this.fishOffset = { x: this.fishOffset.x, z: this.fishOffset.z - R.fishSpeed * 1.5 * dtSec };
-        }
-        const fishShown = this.fishAlpha > 0 && (this.phase === 'wrangle' || this.phase === 'timing' || this.phase === 'escaped');
+        // ── a still shadow and wake make the bite visible without a reel game ──
+        const fishShown = this.fishAlpha > 0 && this.phase === 'bite';
         this.fish.visible = this.wake.visible = fishShown;
         if (fishShown) this.drawFish(nowMs, waveAmp);
 
@@ -234,11 +207,8 @@ export class LakesideTackle {
         this.bobber.position.set(bobber.x, bobber.y, bobber.z);
         this.bobber.visible = this.phase !== 'landed' || nowMs - this.phaseAtMs < 250;
 
-        // ── line: tip → bobber (or the fish while it fights) ──
-        const fighting = this.phase === 'wrangle' || this.phase === 'timing';
-        const end = fighting ? this.fishPoint(nowMs) : bobber;
-        const slack = this.phase === 'escaped' || this.phase === 'missed';
-        this.drawLine(this.tip, end, fighting ? 0.05 : slack ? R.slackSag : R.lineSag);
+        // ── line: tip → bobber ──
+        this.drawLine(this.tip, bobber, this.phase === 'missed' ? R.slackSag : R.lineSag);
 
         // ── "!" over the leader on the bite ──
         this.emote.visible = nowMs < this.emoteUntilMs;
@@ -272,8 +242,7 @@ export class LakesideTackle {
     }
 
     private fishPoint(nowMs: number): THREE.Vector3 {
-        const x = R.bobberRest[0] + this.fishOffset.x;
-        const z = R.bobberRest[1] + this.fishOffset.z;
+        const [x, z] = R.bobberRest;
         return this.bobberAt.set(x, waveHeight(x, z, nowMs / 1000, this.waveAmp) - R.fishDepth, z);
     }
 
@@ -304,12 +273,6 @@ export class LakesideTackle {
             }
             case 'bite':
                 return { x, y: surface - R.biteDepth, z };
-            case 'wrangle':
-            case 'timing': {
-                // Dragged under, towards the fish.
-                const fish = this.fishPoint(nowMs);
-                return { x: fish.x, y: fish.y - 0.1, z: fish.z + 0.2 };
-            }
             default:
                 return { x, y: surface, z };
         }
@@ -318,13 +281,8 @@ export class LakesideTackle {
     private drawFish(nowMs: number, waveAmp: number): void {
         const at = this.fishPoint(nowMs);
         this.fish.position.copy(at);
-        const heading =
-            this.phase === 'escaped' ? { x: 0, z: -1 } : this.swim === 'left' ? { x: -1, z: 0 } : this.swim === 'right' ? { x: 1, z: 0 } : { x: 0, z: -1 };
+        const heading = { x: 0, z: -1 };
         this.fish.rotation.y = Math.atan2(heading.x, heading.z);
-        // The timing phase thrashes at the surface: a quick wobble in place.
-        if (this.phase === 'timing' && !this.reducedMotion) {
-            this.fish.rotation.y += Math.sin(nowMs / 70) * 0.35;
-        }
         (this.fish.material as THREE.MeshBasicMaterial).opacity = 0.55 * this.fishAlpha;
         // A V of foam opening behind the fish.
         const surface = waveHeight(at.x, at.z, nowMs / 1000, waveAmp) + 0.02;

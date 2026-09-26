@@ -6,5 +6,4 @@ export {
     LAKE_KEYS,
     PmdOrbitCamera as LakesideCamera,
     type OrbitPose,
-    type PullVector,
 } from '../../shared/lib/three/pmd-orbit-camera';

@@ -1,7 +1,7 @@
 /**
  * The Daily Dig as a pure, time-stepped state machine (doc 34 §Daily Dig).
  *
- * Sibling of `rhythm/rhythm-machine.ts` and `fishing/fishing-machine.ts`, and
+ * Sibling of `rhythm/rhythm-machine.ts` and `fishing/fishing-machine-3d.ts`, and
  * built on the same rule the minigame contract's rule 4 states: **no wall
  * clock inside**. The caller feeds an absolute round position in
  * milliseconds into `tick()` and `whack()`, which means
