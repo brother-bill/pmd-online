@@ -15,24 +15,27 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../core/services/party/party-session.service';
+import { RestaurantLobbyService } from '../../core/services/restaurant/restaurant-lobby.service';
+import { RestaurantSessionService } from '../../core/services/restaurant/restaurant-session.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
+import { DEFAULT_BLUEPRINT_ID } from '../../shared/config/restaurant/blueprints';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
-import { cellOfPos, gridOf, initKitchen, stepKitchen, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
+import { cellOfPos, gridOf, type KitchenSetup, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid } from '../../shared/lib/kitchen/kitchen-grid';
-import type { KitchenDir, TickInput } from '../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenDir } from '../../shared/lib/kitchen/kitchen-protocol';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
 import { Cafe3dScene } from './cafe-3d-scene';
+import { Cafe3dSessionAdapter } from './cafe-3d-session';
 
 interface ParkableLoop {
     sleep(): void;
     wake(): void;
 }
 
-const TICK_SEC = 1 / 20;
 const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
     1: [0, -1], 2: [1, -1], 3: [1, 0], 4: [1, 1],
     5: [0, 1], 6: [-1, 1], 7: [-1, 0], 8: [-1, -1],
@@ -116,6 +119,9 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
 export class Cafe3dViewComponent {
     private readonly dialogRef = inject(DialogRef<Cafe3dViewComponent>);
     private readonly assets = inject(AssetService);
+    private readonly lobby = inject(RestaurantLobbyService);
+    private readonly party = inject(PartySessionService);
+    private readonly restaurant = inject(RestaurantSessionService);
     private readonly save = inject(SaveService);
     private readonly scenes = inject(SceneService);
     private readonly ui = inject(UiSettingsService);
@@ -128,22 +134,24 @@ export class Cafe3dViewComponent {
     protected readonly night = signal(false);
     protected readonly interrupted = signal(false);
     protected readonly announcement = signal('');
-    private readonly state = signal<KitchenState>(this.createState('0252'));
+    private readonly state = signal<KitchenState | null>(null);
     protected readonly description = computed(() => {
-        const chef = this.state().chefs[0];
-        const held = chef?.held === -1 ? this.t('story.restaurant.cafe3d.handsEmpty') : this.t('story.restaurant.cafe3d.holdingIngredient');
+        const chef = this.state()?.chefs[0];
+        const held = !chef || chef.held === -1
+            ? this.t('story.restaurant.cafe3d.handsEmpty')
+            : this.t('story.restaurant.cafe3d.holdingIngredient');
         const light = this.t(this.night() ? 'story.restaurant.cafe3d.sceneNight' : 'story.restaurant.cafe3d.sceneDay');
         return `${light} ${held}`;
     });
 
     private scene: Cafe3dScene | null = null;
+    private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
     private parkedLoop: ParkableLoop | null = null;
-    private pending: TickInput[] = [];
-    private seq = 0;
-    private accumulator = 0;
     private move: KitchenDir = 0;
     private touchDirection: KitchenDir = 0;
     private padAWas = false;
+    private ownsSession = false;
+    private destroyed = false;
 
     constructor() {
         this.camera.setWrangling(true); // left stick / WASD drive the chef; right stick / drag orbit.
@@ -155,34 +163,27 @@ export class Cafe3dViewComponent {
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
             unbind = this.bindInput(canvas);
-            try {
-                this.scene = new Cafe3dScene(canvas, this.state(), {
-                    resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
-                    camera: { step: dt => this.cameraFrame(dt) },
-                    onFrame: dt => this.advance(dt),
-                    onContextLost: () => this.interrupt(),
-                });
-            } catch (error) {
-                console.error('[Cafe3D] renderer could not start', error);
-                this.interrupt();
-                return;
-            }
-            this.parkPhaser();
-            this.fit(canvas);
-            observer = new ResizeObserver(() => this.fit(canvas));
-            observer.observe(canvas);
-            this.scene.start();
-            uninstallProbe = this.installProbe();
-            void this.loadChef();
-            canvas.focus();
+            void this.mount(canvas, () => {
+                observer = new ResizeObserver(() => this.fit(canvas));
+                observer.observe(canvas);
+            }).then(() => {
+                if (this.destroyed || !this.scene) return;
+                uninstallProbe = this.installProbe();
+                canvas.focus();
+            });
         });
 
         destroyRef.onDestroy(() => {
+            this.destroyed = true;
             unbind();
             observer?.disconnect();
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
+            if (this.ownsSession) {
+                this.restaurant.stop();
+                this.ownsSession = false;
+            }
             this.wakePhaser();
         });
     }
@@ -209,25 +210,14 @@ export class Cafe3dViewComponent {
 
     protected interact(): void {
         const state = this.state();
-        const chef = state.chefs[0];
+        const chef = state?.chefs[0];
         if (!chef) return;
-        this.pending.push({ c: 0, q: ++this.seq, i: { kind: 'ia', c: facedKitchenCell(state) } });
+        this.kitchen.interact(facedKitchenCell(state));
     }
 
     protected t(key: string): string {
         const value = this.trans.instant(key);
         return typeof value === 'string' ? value : key;
-    }
-
-    private createState(species: string): KitchenState {
-        const blueprint = getBlueprint(DEFAULT_BLUEPRINT_ID)!;
-        return initKitchen({
-            seed: 48,
-            blueprintId: blueprint.id,
-            menu: blueprint.defaultMenu,
-            chefs: [{ peer: 'local-cafe3d', species }],
-            countdownSeconds: 0,
-        });
     }
 
     private async loadChef(): Promise<void> {
@@ -240,21 +230,17 @@ export class Cafe3dViewComponent {
         }
     }
 
-    private advance(dtSec: number): KitchenState {
-        this.accumulator = Math.min(TICK_SEC * 4, this.accumulator + dtSec);
-        while (this.accumulator >= TICK_SEC) {
-            const before = this.state();
-            const next = stepKitchen(before, this.pending);
-            this.pending = [];
-            this.state.set(next);
-            const wasHeld = before.chefs[0]?.held ?? -1;
-            const nowHeld = next.chefs[0]?.held ?? -1;
-            if (nowHeld !== wasHeld) {
-                this.announcement.set(this.t(nowHeld < 0 ? 'story.restaurant.cafe3d.putDown' : 'story.restaurant.cafe3d.pickedUp'));
-            }
-            this.accumulator -= TICK_SEC;
+    private advance(): KitchenState {
+        const next = this.kitchen.state();
+        if (!next) throw new Error('Café 3D rendered without a kitchen session');
+        const before = this.state();
+        this.state.set(next);
+        const wasHeld = before?.chefs[0]?.held ?? -1;
+        const nowHeld = next.chefs[0]?.held ?? -1;
+        if (nowHeld !== wasHeld) {
+            this.announcement.set(this.t(nowHeld < 0 ? 'story.restaurant.cafe3d.putDown' : 'story.restaurant.cafe3d.pickedUp'));
         }
-        return this.state();
+        return next;
     }
 
     private cameraFrame(dtSec: number) {
@@ -264,8 +250,7 @@ export class Cafe3dViewComponent {
         const direction = this.touchDirection || directionFor(pull.x, pull.y);
         if (direction !== this.move) {
             this.move = direction;
-            const chef = this.state().chefs[0];
-            if (chef) this.pending.push({ c: 0, q: ++this.seq, i: { kind: 'mv', d: direction, x: chef.x, y: chef.y } });
+            this.kitchen.move(direction);
         }
         const a = padButtonPressed(pad, LibGamepadButton.A);
         if (a && !this.padAWas) this.interact();
@@ -328,6 +313,7 @@ export class Cafe3dViewComponent {
         const probe = {
             state: () => {
                 const state = this.state();
+                if (!state) return null;
                 const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
                 const chef = state.chefs[0];
                 return {
@@ -355,7 +341,95 @@ export class Cafe3dViewComponent {
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
+        if (this.ownsSession) {
+            this.restaurant.stop();
+            this.ownsSession = false;
+        }
         this.wakePhaser();
+    }
+
+    private async mount(canvas: HTMLCanvasElement, onMounted: () => void): Promise<void> {
+        let state: KitchenState | null;
+        try {
+            state = await this.attachSession();
+        } catch (error) {
+            console.error('[Cafe3D] restaurant session could not start', error);
+            this.interrupt();
+            return;
+        }
+        if (this.destroyed) return;
+        if (!state) {
+            this.interrupt();
+            return;
+        }
+        try {
+            this.scene = new Cafe3dScene(canvas, state, {
+                resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
+                camera: { step: dt => this.cameraFrame(dt) },
+                onFrame: () => this.advance(),
+                onContextLost: () => this.interrupt(),
+            });
+        } catch (error) {
+            console.error('[Cafe3D] renderer could not start', error);
+            this.interrupt();
+            return;
+        }
+        this.parkPhaser();
+        this.fit(canvas);
+        onMounted();
+        this.scene.start();
+        // The probe is installed after the session is mounted so it never
+        // reports a private pre-session state.
+        void this.loadChef();
+    }
+
+    private async attachSession(): Promise<KitchenState | null> {
+        if (this.restaurant.active) return this.waitForState();
+
+        const running = this.party.isActive() ? await this.restaurant.findRunning(500) : null;
+        if (this.destroyed) return null;
+        if (running) {
+            this.restaurant.spectate(running);
+            this.ownsSession = true;
+            return this.waitForState();
+        }
+
+        const setup = await this.setupFromLobby();
+        if (this.destroyed) return null;
+        this.restaurant.start(setup, { solo: !this.party.isActive() });
+        this.ownsSession = true;
+        return this.restaurant.current();
+    }
+
+    private async setupFromLobby(): Promise<KitchenSetup> {
+        let species = '0252';
+        try {
+            const leader = await this.save.getLeader();
+            if (leader) species = String(leader.dexNo);
+        } catch (error) {
+            console.error('[Cafe3D] leader could not be read for the kitchen setup', error);
+        }
+        // Use the lobby's existing setup builder. Renderer choice is local to
+        // this component and is intentionally absent from KitchenSetup.
+        this.lobby.resetDraft(DEFAULT_BLUEPRINT_ID);
+        const start = this.lobby.solo(species);
+        if (!start) throw new Error('Café 3D could not build the restaurant setup');
+        return { ...start.setup, countdownSeconds: 0 };
+    }
+
+    private waitForState(timeoutMs = 10_000): Promise<KitchenState | null> {
+        const current = this.restaurant.current();
+        if (current) return Promise.resolve(current);
+        return new Promise(resolve => {
+            const timer = setTimeout(() => finish(this.restaurant.current()), timeoutMs);
+            let detach = (): void => undefined;
+            const finish = (state: KitchenState | null): void => {
+                clearTimeout(timer);
+                detach();
+                resolve(state);
+            };
+            detach = this.restaurant.onEveryApplied(state => finish(state));
+        });
     }
 
     private fit(canvas: HTMLCanvasElement): void {
