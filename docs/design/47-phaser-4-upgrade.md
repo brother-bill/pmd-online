@@ -809,17 +809,18 @@ changed on main after the reference (restaurant R23), which v3-today shows at
 | `dungeon-rain` | 0 | 0 | 0 | 0 | |
 | `lakeside-3d` | 0 | 0 | 0 | 0 | |
 | `dialog-200` | 0 | 0 | 0 | 0 | |
-| `title` | 27.8 % | 27.8 % | 27.7 % | 27.7 % | a different painting (below) |
-| `main-menu` | 61.0 % | 61.0 % | 61.1 % | 61.1 % | a different painting (below) |
+| `title` | 2.7 % | 2.7 % | 1.7 % | 1.7 % | v4 shine/filter pixels; painting now pinned |
+| `main-menu` | 0.0 % | 0.0 % | 0.0 % | 0.0 % | painting now pinned; no renderer diff |
 
 `diff.mjs`: "world text grid identical in all 7 frames that have one".
 
-**The paintings are the harness, not the renderer.** The preloader picks both
-paintings with `Math.random`, which the capture seeds; Phaser 4 draws a
-different number of `Math.random` values (texture UUIDs) before the
-preloader runs, so the seeded stream hands the pick a different number. The
-logo, byline and prompt are identical by eye. Pinning the pick in the
-capture is a follow-up for `scripts/phaser-parity/`.
+**The paintings are the harness, not the renderer.** The parity capture pins
+the committed v3 reference pair — menu `feature/main-menu/4.png`, title
+`feature/main-menu/1.png` — through its capture-only `__parityConfig.paintings`
+hook. Phaser 4 may draw a different number of `Math.random` values (texture
+UUIDs) before the preloader runs, but the two captures now load the same art;
+the live picker remains random outside the capture hook. The remaining title
+diff is the v4 shine/filter port, while the menu is pixel-identical here.
 
 ### Jitter (the model, `pnpm run measure:camera-jitter`, zoom 5, 60 frames)
 
@@ -887,4 +888,9 @@ but is not a clean A/B and is not claimed as one.
   unchanged.
 - **Rain at DPR 2** matched here, but v4 draws TileSprites with a new shader;
   keep an eye on it in the soak.
-- Pin the painting pick in the parity capture (above).
+- **Painting identity is pinned in the parity capture.** `capture.mjs` injects
+  menu 4 and title 1 through `__parityConfig.paintings`; the preloader uses
+  those values only when the capture hook is present and keeps production
+  randomness unchanged. A front-door repeat was 0 px at DPR 1; the menu
+  matched the v3 reference at both DPRs, leaving only the known title shine
+  pixels to compare.
