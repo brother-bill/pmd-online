@@ -71,6 +71,24 @@ describe('station prompts (§16.3)', () => {
         expect(stationPrompt(s, grid, at(7, 1), 0, 'alternate', false)?.mark).toBe('!');
     });
 
+    it('the ready-vessel prompt uses controller A for the interact action', () => {
+        const s = kitchen();
+        const grid = gridOf(s);
+        const pot = s.items[s.cells[grid.stationAt[at(7, 1)]].holds[0]];
+        const berry = put(s, 13, 1, 'oran_berry');
+        pot.contents = [berry];
+        pot.progress = R.boilSeconds * R.tickHz;
+
+        expect(stationPrompt(s, grid, at(7, 1), 0, 'alternate', false)).toEqual({
+            verb: 'interact',
+            mark: '✓',
+            word: 'take',
+        });
+        expect(promptGlyph('interact', 'gamepad', { id: 'Xbox Controller' })).toEqual({
+            text: padGlyph(LibGamepadButton.A),
+        });
+    });
+
     it('the pan says what it is, what the food in hand does there, that it cooks, and how to plate it (R20)', () => {
         const s = kitchen();
         const grid = gridOf(s);
