@@ -17,6 +17,7 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await enterNorth(page);
     await waitForPlayerControl(page, 30_000);
     await page.evaluate(() => { void (window as any).__pmdTestApi.openDistrictStation('restaurant-3d'); });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('pmd:cafe-renderer'))).toBe('3d');
 
     const lobby = page.getByRole('dialog', { name: "Chef's table" });
     await expect(lobby).toBeVisible();
