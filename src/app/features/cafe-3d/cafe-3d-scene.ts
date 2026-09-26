@@ -19,10 +19,10 @@ import type { KitchenItem, KitchenState } from '../../shared/lib/kitchen/kitchen
 import { cookTicks, dishFor } from '../../shared/lib/kitchen/kitchen-recipes';
 import { chopWork } from '../../shared/lib/kitchen/kitchen-work';
 import { itemTexture } from '../../core/scenes/restaurant/stations/kitchen-item-art';
-import { HUB_NPC_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
+import { CUSTOMER_ANIMATIONS, HUB_NPC_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
-import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
+import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 
 export interface Cafe3dSceneOptions {
@@ -63,6 +63,20 @@ interface OrderVisual {
     signature: string;
 }
 
+interface ChefVisual {
+    readonly billboard: PmdBillboard;
+    readonly signature: string;
+    mode: 'idle' | 'walk' | 'work';
+    facing: { x: number; z: number };
+}
+
+interface CustomerVisual {
+    readonly billboard: PmdBillboard;
+    readonly signature: string;
+    mode: 'idle' | 'walk' | 'eat';
+    facing: { x: number; z: number };
+}
+
 type ProgressStatus = 'none' | 'working' | 'done' | 'warning' | 'burnt';
 
 const WORLD_Y = {
@@ -99,9 +113,14 @@ export class Cafe3dScene {
     private readonly heldTokens = new Map<string, TokenVisual>();
     private readonly progress = new Map<number, ProgressVisual>();
     private readonly orders = new Map<number, OrderVisual>();
-    private chef: PmdBillboard | null = null;
-    private chefRole: 'Idle' | 'Walk' = 'Idle';
+    private readonly chefs = new Map<number, ChefVisual>();
+    private readonly customers = new Map<string, CustomerVisual>();
+    private readonly sheetLoads = new Map<string, Promise<PmdSpriteSheet>>();
+    private readonly chefMounts = new Map<string, Promise<boolean>>();
+    private readonly customerMounts = new Map<string, Promise<boolean>>();
     private state: KitchenState;
+    private activeCustomerKeys = new Set<string>();
+    private chefShiny = false;
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
@@ -122,23 +141,17 @@ export class Cafe3dScene {
         this.key.position.set(-4, 8, 5);
         this.scene.add(this.ambient, this.key, this.room, this.dynamic);
         this.buildRoom(initial);
+        this.preloadCustomerSpecies(initial);
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
 
     async showChef(dexId: string, shiny = false): Promise<boolean> {
-        try {
-            const sheet = await this.sprites.load(dexId, HUB_NPC_ANIMATIONS, { shiny });
-            if (this.disposed) return false;
-            this.chef?.dispose();
-            this.chef = new PmdBillboard(sheet, { facing: { x: 0, z: 1 }, animation: 'Idle' });
-            this.chefRole = 'Idle';
-            this.scene.add(this.chef.mesh);
-            this.placeChef(this.state, performance.now());
-            return true;
-        } catch (error) {
-            console.error('[Cafe3D] chef sprite could not load', error);
-            return false;
-        }
+        this.chefShiny = shiny;
+        const chef = this.state.chefs[0];
+        // The roster is authoritative. Keep the id as a guard for the
+        // existing view API, but never let it become a second identity source.
+        if (!chef || actorSignature(chef.species, shiny) !== actorSignature(dexId, shiny)) return false;
+        return this.mountChef(0, chef, shiny);
     }
 
     start(): void {
@@ -179,8 +192,13 @@ export class Cafe3dScene {
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
-        this.chef?.dispose();
-        this.chef = null;
+        for (const visual of this.chefs.values()) visual.billboard.dispose();
+        for (const visual of this.customers.values()) visual.billboard.dispose();
+        this.chefs.clear();
+        this.customers.clear();
+        this.sheetLoads.clear();
+        this.chefMounts.clear();
+        this.customerMounts.clear();
         for (const token of this.stationTokens.values()) disposeObject(token.root);
         for (const token of this.heldTokens.values()) disposeObject(token.root);
         for (const order of this.orders.values()) disposeObject(order.root);
@@ -388,11 +406,11 @@ export class Cafe3dScene {
         if (this.disposed) return;
         const dt = Math.min(0.1, Math.max(0, (nowMs - this.lastMs) / 1000));
         this.lastMs = nowMs;
+        const previous = this.state;
         this.state = this.options.onFrame(dt);
         const pose = this.options.camera.step(dt);
         this.placeCamera(pose);
-        this.placeChef(this.state, nowMs);
-        this.renderKitchen(this.state);
+        this.renderKitchen(this.state, previous, nowMs);
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
         this.raf = requestAnimationFrame(this.frame);
@@ -409,22 +427,112 @@ export class Cafe3dScene {
         this.camera.updateMatrixWorld();
     }
 
-    private placeChef(state: KitchenState, nowMs: number): void {
-        const chef = this.chef;
-        const data = state.chefs[0];
-        if (!chef || !data) return;
+    /** Draws every actor from state; no movement, customer or cooking rule lives here. */
+    private renderActors(state: KitchenState, previous: KitchenState, nowMs: number): void {
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
-        const { x, z } = worldPosition(grid, data.x, data.y);
-        chef.setAnchor(new THREE.Vector3(x, 0.02, z));
-        const [fx, fz] = faceVector(data.face);
-        chef.facing = { x: fx, z: fz };
-        const role = data.move === 0 ? 'Idle' : 'Walk';
-        if (role !== this.chefRole) {
-            chef.play(role, nowMs);
-            this.chefRole = role;
+        const liveChefs = new Set<number>();
+        state.chefs.forEach((data, index) => {
+            liveChefs.add(index);
+            const shiny = index === 0 && this.chefShiny;
+            const signature = actorSignature(data.species, shiny);
+            const visual = this.chefs.get(index);
+            if (!visual || visual.signature !== signature) {
+                void this.mountChef(index, data, shiny).catch(error => {
+                    console.error('[Cafe3D] chef sprite could not load', error);
+                });
+                return;
+            }
+            this.placeChef(visual, data, grid, nowMs);
+        });
+        for (const [index, visual] of this.chefs) {
+            if (liveChefs.has(index)) continue;
+            visual.billboard.dispose();
+            this.chefs.delete(index);
         }
+
+        const liveCustomers = new Set<string>();
+        for (const group of state.customers) {
+            const before = previous.customers.find(candidate => candidate.id === group.id);
+            group.members.forEach((member, index) => {
+                const key = customerKey(group.id, index);
+                liveCustomers.add(key);
+                const visual = this.customers.get(key);
+                const signature = actorSignature(member.species, false);
+                if (!visual || visual.signature !== signature) {
+                    void this.mountCustomer(key, member.species).catch(error => {
+                        console.error('[Cafe3D] customer sprite could not load', error);
+                    });
+                    return;
+                }
+                this.placeCustomer(visual, group, member, before?.members[index], grid, nowMs);
+            });
+        }
+        this.activeCustomerKeys = liveCustomers;
+        for (const [key, visual] of this.customers) {
+            if (liveCustomers.has(key)) continue;
+            visual.billboard.dispose();
+            this.customers.delete(key);
+        }
+    }
+
+    private placeChef(visual: ChefVisual, data: KitchenState['chefs'][number], grid: KitchenGrid, nowMs: number): void {
+        const { x, z } = worldPosition(grid, data.x, data.y);
+        const billboard = visual.billboard;
+        billboard.setAnchor(new THREE.Vector3(x, 0.02, z));
+        const [fx, fz] = faceVector(data.face);
+        const facing = { x: fx, z: fz };
+        const mode: ChefVisual['mode'] = data.work >= 0 ? 'work' : data.move === 0 ? 'idle' : 'walk';
+        if (facing.x !== visual.facing.x || facing.z !== visual.facing.z) {
+            visual.facing = facing;
+            billboard.facing = facing;
+        }
+        if (mode !== visual.mode) {
+            // The scoped chef set has Idle/Walk. Work remains an explicit
+            // authoritative mode while station progress supplies its cue.
+            billboard.play(mode === 'walk' ? 'Walk' : 'Idle', nowMs);
+            visual.mode = mode;
+        }
+        this.updateBillboard(billboard, nowMs);
+    }
+
+    private placeCustomer(
+        visual: CustomerVisual,
+        group: KitchenState['customers'][number],
+        member: KitchenState['customers'][number]['members'][number],
+        previous: KitchenState['customers'][number]['members'][number] | undefined,
+        grid: KitchenGrid,
+        nowMs: number,
+    ): void {
+        const moved = group.phase === 'walking' || (!!previous && (previous.x !== member.x || previous.y !== member.y));
+        let direction = moved
+            ? directionForDelta(member.x - (previous?.x ?? member.x), member.y - (previous?.y ?? member.y))
+            : 0;
+        if (!direction && group.table >= 0) {
+            const table = grid.stations[group.table];
+            if (table) {
+                const tableX = (table.c % grid.w + 0.5) * BALANCE.restaurant.cellUnits;
+                const tableY = (Math.floor(table.c / grid.w) + 0.5) * BALANCE.restaurant.cellUnits;
+                direction = directionForDelta(tableX - member.x, tableY - member.y);
+            }
+        }
+        const [fx, fz] = direction ? faceVector(direction) : [visual.facing.x, visual.facing.z];
+        const position = worldPosition(grid, member.x, member.y);
+        visual.billboard.setAnchor(new THREE.Vector3(position.x, 0.02, position.z));
+        if (fx !== visual.facing.x || fz !== visual.facing.z) {
+            visual.facing = { x: fx, z: fz };
+            visual.billboard.facing = visual.facing;
+        }
+        const mode: CustomerVisual['mode'] = group.phase === 'eating' ? 'eat' : moved ? 'walk' : 'idle';
+        if (mode !== visual.mode) {
+            visual.billboard.play(mode === 'eat' ? 'Eat' : mode === 'walk' ? 'Walk' : 'Idle', nowMs);
+            visual.mode = mode;
+        }
+        this.updateBillboard(visual.billboard, nowMs);
+    }
+
+    private updateBillboard(billboard: PmdBillboard, nowMs: number): void {
         this.tint.set(this.night ? 0x9db2df : 0xffffff);
-        chef.update(nowMs, {
+        billboard.update(nowMs, {
             camera: this.camera,
             viewportPx: this.viewport,
             tint: this.tint,
@@ -432,8 +540,102 @@ export class Cafe3dScene {
         });
     }
 
+    private preloadCustomerSpecies(state: KitchenState): void {
+        const species = new Set(state.schedule.flatMap(arrival => arrival.species));
+        for (const dexId of species) {
+            void this.loadSheet(dexId, CUSTOMER_ANIMATIONS, false).catch(() => undefined);
+        }
+    }
+
+    private loadSheet(dexId: string, animations: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
+        const key = `${dexId.padStart(4, '0')}|${shiny ? 's' : 'n'}|${animations.join(',')}`;
+        let pending = this.sheetLoads.get(key);
+        if (!pending) {
+            pending = this.sprites.load(dexId, animations, { shiny });
+            this.sheetLoads.set(key, pending);
+            pending.then(
+                () => undefined,
+                () => {
+                    if (this.sheetLoads.get(key) === pending) this.sheetLoads.delete(key);
+                },
+            );
+        }
+        return pending;
+    }
+
+    private mountChef(index: number, data: KitchenState['chefs'][number], shiny: boolean): Promise<boolean> {
+        const signature = actorSignature(data.species, shiny);
+        const current = this.chefs.get(index);
+        if (current?.signature === signature) return Promise.resolve(true);
+        const key = `${index}:${signature}`;
+        const existing = this.chefMounts.get(key);
+        if (existing) return existing;
+
+        const pending = this.loadSheet(data.species, HUB_NPC_ANIMATIONS, shiny).then(sheet => {
+            if (this.disposed) return false;
+            const latest = this.state.chefs[index];
+            if (!latest || actorSignature(latest.species, index === 0 && this.chefShiny) !== signature) return false;
+            this.chefs.get(index)?.billboard.dispose();
+            const [fx, fz] = faceVector(latest.face);
+            const billboard = new PmdBillboard(sheet, { facing: { x: fx, z: fz }, animation: 'Idle' });
+            this.dynamic.add(billboard.mesh);
+            this.chefs.set(index, {
+                billboard,
+                signature,
+                mode: 'idle',
+                facing: { x: fx, z: fz },
+            });
+            return true;
+        });
+        this.chefMounts.set(key, pending);
+        pending.then(
+            () => {
+                if (this.chefMounts.get(key) === pending) this.chefMounts.delete(key);
+            },
+            () => {
+                if (this.chefMounts.get(key) === pending) this.chefMounts.delete(key);
+            },
+        );
+        return pending;
+    }
+
+    private mountCustomer(key: string, species: string): Promise<boolean> {
+        const signature = actorSignature(species, false);
+        const current = this.customers.get(key);
+        if (current?.signature === signature) return Promise.resolve(true);
+        const mountKey = `${key}:${signature}`;
+        const existing = this.customerMounts.get(mountKey);
+        if (existing) return existing;
+
+        const pending = this.loadSheet(species, CUSTOMER_ANIMATIONS, false).then(sheet => {
+            if (this.disposed || !this.activeCustomerKeys.has(key)) return false;
+            const old = this.customers.get(key);
+            if (old) old.billboard.dispose();
+            const billboard = new PmdBillboard(sheet, { facing: { x: 0, z: 1 }, animation: 'Idle' });
+            this.dynamic.add(billboard.mesh);
+            this.customers.set(key, {
+                billboard,
+                signature,
+                mode: 'idle',
+                facing: { x: 0, z: 1 },
+            });
+            return true;
+        });
+        this.customerMounts.set(mountKey, pending);
+        pending.then(
+            () => {
+                if (this.customerMounts.get(mountKey) === pending) this.customerMounts.delete(mountKey);
+            },
+            () => {
+                if (this.customerMounts.get(mountKey) === pending) this.customerMounts.delete(mountKey);
+            },
+        );
+        return pending;
+    }
+
     /** Draws presentation from state; no cooking, order or carrying rule lives here. */
-    private renderKitchen(state: KitchenState): void {
+    private renderKitchen(state: KitchenState, previous: KitchenState, nowMs: number): void {
+        this.renderActors(state, previous, nowMs);
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const activeTokens = new Set<string>();
         const activeProgress = new Set<number>();
@@ -781,6 +983,29 @@ function fallbackColour(id: string): number {
     let hash = 0;
     for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
     return 0x404040 + (hash & 0x9f9f9f);
+}
+
+function actorSignature(species: string, shiny: boolean): string {
+    return `${species.padStart(4, '0')}:${shiny ? 'shiny' : 'normal'}`;
+}
+
+function customerKey(group: number, member: number): string {
+    return `${group}:${member}`;
+}
+
+function directionForDelta(dx: number, dy: number): number {
+    const x = Math.sign(dx);
+    const y = Math.sign(dy);
+    return ({
+        '0,-1': 1,
+        '1,-1': 2,
+        '1,0': 3,
+        '1,1': 4,
+        '0,1': 5,
+        '-1,1': 6,
+        '-1,0': 7,
+        '-1,-1': 8,
+    } as Readonly<Record<string, number>>)[`${x},${y}`] ?? 0;
 }
 
 function faceVector(direction: number): readonly [number, number] {
