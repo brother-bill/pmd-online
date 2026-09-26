@@ -25,12 +25,16 @@ import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
+import { cafe3dFacingCell, cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
+import type { Cafe3dSoundCue } from './cafe-3d-cues';
 
 export interface Cafe3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
     readonly camera: { step(dtSec: number): Readonly<OrbitPose> };
     readonly onFrame: (dtSec: number) => KitchenState;
     readonly onContextLost: () => void;
+    readonly onSound?: (cue: Cafe3dSoundCue, pan: number) => void;
+    readonly reducedMotion?: boolean;
 }
 
 interface TokenAsset {
@@ -74,11 +78,14 @@ interface ChefVisual {
 interface CustomerVisual {
     readonly billboard: PmdBillboard;
     readonly signature: string;
+    cue: THREE.Object3D;
+    cueKind: CustomerCueKind;
     mode: 'idle' | 'walk' | 'eat';
     facing: { x: number; z: number };
 }
 
 type ProgressStatus = 'none' | 'working' | 'done' | 'warning' | 'burnt';
+type CustomerCueKind = 'idle' | 'attention' | 'order' | 'eating' | 'angry';
 
 const WORLD_Y = {
     stationTop: 0.17,
@@ -117,6 +124,7 @@ export class Cafe3dScene {
     private readonly orders = new Map<number, OrderVisual>();
     private readonly chefs = new Map<number, ChefVisual>();
     private readonly customers = new Map<string, CustomerVisual>();
+    private readonly target = makeTargetVisual();
     private readonly sheetLoads = new Map<string, Promise<PmdSpriteSheet>>();
     private readonly chefMounts = new Map<string, Promise<boolean>>();
     private readonly customerMounts = new Map<string, Promise<boolean>>();
@@ -133,6 +141,7 @@ export class Cafe3dScene {
     private night = false;
     private roomKey = '';
     private quality: Cafe3dQuality = 'full';
+    private reducedMotion = false;
     /** The last resize is replayed when Auto changes the DPR cap. */
     private lastSize: [number, number, number] | null = null;
 
@@ -149,6 +158,9 @@ export class Cafe3dScene {
         this.scene.background = new THREE.Color(0xbad7d1);
         this.key.position.set(-4, 8, 5);
         this.scene.add(this.ambient, this.key, this.room, this.decor, this.dynamic);
+        this.dynamic.add(this.target);
+        this.target.visible = false;
+        this.reducedMotion = options.reducedMotion ?? false;
         this.buildRoom(initial);
         this.roomKey = roomKeyOf(initial);
         this.preloadCustomerSpecies(initial);
@@ -212,6 +224,10 @@ export class Cafe3dScene {
         return this.night;
     }
 
+    setReducedMotion(on: boolean): void {
+        this.reducedMotion = on;
+    }
+
     frameCount(): number {
         return this.frames;
     }
@@ -252,7 +268,10 @@ export class Cafe3dScene {
         this.finishBench(null);
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         for (const visual of this.chefs.values()) visual.billboard.dispose();
-        for (const visual of this.customers.values()) visual.billboard.dispose();
+        for (const visual of this.customers.values()) {
+            visual.billboard.dispose();
+            disposeObject(visual.cue);
+        }
         this.chefs.clear();
         this.customers.clear();
         this.sheetLoads.clear();
@@ -558,6 +577,7 @@ export class Cafe3dScene {
         for (const [key, visual] of this.customers) {
             if (liveCustomers.has(key)) continue;
             visual.billboard.dispose();
+            disposeObject(visual.cue);
             this.customers.delete(key);
         }
     }
@@ -576,7 +596,7 @@ export class Cafe3dScene {
         if (mode !== visual.mode) {
             // The scoped chef set has Idle/Walk. Work remains an explicit
             // authoritative mode while station progress supplies its cue.
-            billboard.play(mode === 'walk' ? 'Walk' : 'Idle', nowMs);
+            billboard.play(mode === 'walk' ? 'Walk' : 'Idle', this.animationNow(nowMs));
             visual.mode = mode;
         }
         this.updateBillboard(billboard, nowMs);
@@ -611,15 +631,16 @@ export class Cafe3dScene {
         }
         const mode: CustomerVisual['mode'] = group.phase === 'eating' ? 'eat' : moved ? 'walk' : 'idle';
         if (mode !== visual.mode) {
-            visual.billboard.play(mode === 'eat' ? 'Eat' : mode === 'walk' ? 'Walk' : 'Idle', nowMs);
+            visual.billboard.play(mode === 'eat' ? 'Eat' : mode === 'walk' ? 'Walk' : 'Idle', this.animationNow(nowMs));
             visual.mode = mode;
         }
+        this.updateCustomerCue(visual, group, position.x, position.z);
         this.updateBillboard(visual.billboard, nowMs);
     }
 
     private updateBillboard(billboard: PmdBillboard, nowMs: number): void {
         this.tint.set(this.night ? 0x9db2df : 0xffffff);
-        billboard.update(nowMs, {
+        billboard.update(this.animationNow(nowMs), {
             camera: this.camera,
             viewportPx: this.viewport,
             tint: this.tint,
@@ -697,12 +718,18 @@ export class Cafe3dScene {
         const pending = this.loadSheet(species, CUSTOMER_ANIMATIONS, false).then(sheet => {
             if (this.disposed || !this.activeCustomerKeys.has(key)) return false;
             const old = this.customers.get(key);
-            if (old) old.billboard.dispose();
+            if (old) {
+                old.billboard.dispose();
+                disposeObject(old.cue);
+            }
             const billboard = new PmdBillboard(sheet, { facing: { x: 0, z: 1 }, animation: 'Idle' });
             this.dynamic.add(billboard.mesh);
+            const cue = makeCustomerCue('idle', this.dynamic);
             this.customers.set(key, {
                 billboard,
                 signature,
+                cue,
+                cueKind: 'idle',
                 mode: 'idle',
                 facing: { x: 0, z: 1 },
             });
@@ -723,7 +750,9 @@ export class Cafe3dScene {
     /** Draws presentation from state; no cooking, order or carrying rule lives here. */
     private renderKitchen(state: KitchenState, previous: KitchenState, nowMs: number): void {
         this.syncRoom(state);
+        this.renderTarget(state);
         this.renderActors(state, previous, nowMs);
+        this.playSoundCues(state, previous);
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const activeTokens = new Set<string>();
         const activeProgress = new Set<number>();
@@ -838,6 +867,59 @@ export class Cafe3dScene {
         visual.marker.visible = status !== 'none';
     }
 
+    private renderTarget(state: KitchenState): void {
+        const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
+        const targetCell = cafe3dFacingCell(state, grid);
+        const live = state.phase === 'service' || state.phase === 'lastOrders';
+        if (!live || targetCell < 0 || targetCell >= grid.kinds.length) {
+            this.target.visible = false;
+            return;
+        }
+        const position = cellPosition(grid, targetCell);
+        this.target.position.set(position.x, 0.012, position.z);
+        this.target.visible = true;
+    }
+
+    private updateCustomerCue(
+        visual: CustomerVisual,
+        group: KitchenState['customers'][number],
+        x: number,
+        z: number,
+    ): void {
+        const kind = customerCueKind(group);
+        if (kind !== visual.cueKind) {
+            disposeObject(visual.cue);
+            visual.cue = makeCustomerCue(kind, this.dynamic);
+            visual.cueKind = kind;
+        }
+        visual.cue.position.set(x, 0.7, z);
+        visual.cue.visible = kind !== 'idle';
+    }
+
+    private playSoundCues(state: KitchenState, previous: KitchenState): void {
+        if (!this.options.onSound || state === previous) return;
+        const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
+        for (const cue of cafe3dSoundCues(grid, previous, state)) {
+            const position = cue.source.kind === 'cell'
+                ? cellPosition(grid, cue.source.cell)
+                : worldPosition(grid, cue.source.x, cue.source.y);
+            const cameraRight = {
+                x: this.camera.matrixWorld.elements[0],
+                z: this.camera.matrixWorld.elements[2],
+            };
+            this.options.onSound(cue, cafe3dPanFor(position, {
+                x: this.camera.position.x,
+                z: this.camera.position.z,
+                rightX: cameraRight.x,
+                rightZ: cameraRight.z,
+            }));
+        }
+    }
+
+    private animationNow(nowMs: number): number {
+        return this.reducedMotion ? 0 : nowMs;
+    }
+
     private renderOrders(state: KitchenState, grid: KitchenGrid): void {
         const active = new Set<number>();
         const tableOrderCount = new Map<number, number>();
@@ -884,6 +966,68 @@ function worldPosition(grid: KitchenGrid, xUnits: number, yUnits: number): { x: 
         x: (xUnits / BALANCE.restaurant.cellUnits - grid.w / 2) * CAFE_3D.cellWorld,
         z: (yUnits / BALANCE.restaurant.cellUnits - grid.h / 2) * CAFE_3D.cellWorld,
     };
+}
+
+function makeTargetVisual(): THREE.Group {
+    const root = new THREE.Group();
+    const outline = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(CAFE_3D.cellWorld * 0.82, 0.018, CAFE_3D.cellWorld * 0.82)),
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }),
+    );
+    outline.position.y = 0.01;
+    root.add(outline);
+    const pointer = new THREE.Mesh(
+        new THREE.ConeGeometry(0.045, 0.12, 4),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    );
+    pointer.position.y = 0.13;
+    root.add(pointer);
+    return root;
+}
+
+function customerCueKind(group: KitchenState['customers'][number]): CustomerCueKind {
+    if (group.angry && group.phase === 'leaving') return 'angry';
+    switch (group.phase) {
+        case 'waiting': return 'attention';
+        case 'ordered': return 'order';
+        case 'eating': return 'eating';
+        default: return 'idle';
+    }
+}
+
+/** Small silhouettes keep customer state legible without relying on colour. */
+function makeCustomerCue(kind: CustomerCueKind, parent: THREE.Object3D): THREE.Group {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ color: kind === 'angry' ? 0xffd54f : 0xffffff });
+    const addBox = (w: number, h: number, d: number, x: number, y: number, z: number): void => {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        box.position.set(x, y, z);
+        root.add(box);
+    };
+    switch (kind) {
+        case 'attention':
+            addBox(0.025, 0.12, 0.025, 0, 0.05, 0);
+            addBox(0.035, 0.035, 0.035, 0, -0.04, 0);
+            break;
+        case 'order':
+            addBox(0.12, 0.018, 0.12, 0, 0.02, 0);
+            addBox(0.018, 0.1, 0.018, 0.045, 0.08, 0);
+            break;
+        case 'eating':
+            addBox(0.018, 0.13, 0.018, -0.04, 0.04, 0);
+            addBox(0.018, 0.13, 0.018, 0.04, 0.04, 0);
+            break;
+        case 'angry':
+            addBox(0.025, 0.14, 0.025, -0.04, 0.04, 0);
+            root.children[0].rotation.z = -0.7;
+            addBox(0.025, 0.14, 0.025, 0.04, 0.04, 0);
+            root.children[1].rotation.z = 0.7;
+            break;
+        case 'idle':
+            break;
+    }
+    parent.add(root);
+    return root;
 }
 
 function cellPosition(grid: KitchenGrid, cell: number): { x: number; z: number } {
@@ -1035,7 +1179,16 @@ function stationProgress(
 
 function makeProgressMarker(status: ProgressStatus, parent: THREE.Object3D): THREE.Object3D {
     const marker = new THREE.Group();
-    if (status === 'done') {
+    if (status === 'working') {
+        for (const [index, height] of [[-1, 0.06], [0, 0.1], [1, 0.08]] as const) {
+            const bar = new THREE.Mesh(
+                new THREE.BoxGeometry(0.018, height, 0.018),
+                new THREE.MeshBasicMaterial({ color: PROGRESS_COLOURS.work }),
+            );
+            bar.position.set(index * 0.035, height / 2, 0);
+            marker.add(bar);
+        }
+    } else if (status === 'done') {
         const ring = new THREE.Mesh(
             new THREE.TorusGeometry(0.045, 0.012, 6, 12),
             new THREE.MeshBasicMaterial({ color: PROGRESS_COLOURS.done }),

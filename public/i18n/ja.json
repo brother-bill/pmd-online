@@ -3679,6 +3679,20 @@
                 "holdingIngredient": "シェフは しょくざいを もっている。",
                 "pickedUp": "しょくざいを もった。",
                 "putDown": "しょくざいを おいた。",
+                "target": {
+                    "floor": "めあて：キッチンの ゆか。ここでは なにも できない。",
+                    "station": "めあて：{{station}}。{{action}}。",
+                    "stationAction": "めあて：{{station}}。{{verb}}：{{detail}}。",
+                    "stationState": "めあて：{{station}}。{{state}}。",
+                    "workInProgress": "しごとちゅう",
+                    "progress": "（{{need}}回中 {{done}}回）",
+                    "stationIdle": "めあて：{{station}}。いまは できることが ない。"
+                },
+                "cue": {
+                    "none": "おきゃくさんも しごとも、いそぐものは ない。",
+                    "work": "{{station}}で しごとちゅう。",
+                    "customers": "{{count}}にんの おきゃくさんに ちゅうい。"
+                },
                 "quality": {
                     "label": "がしつ",
                     "auto": "じどう",
