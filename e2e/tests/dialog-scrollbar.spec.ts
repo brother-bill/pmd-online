@@ -60,10 +60,25 @@ test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async (
     ).toBe(true);
     expect(await region.evaluate(el => document.activeElement === el)).toBe(false);
 
+    await region.evaluate(el => {
+        const max = el.scrollHeight - el.clientHeight;
+        el.scrollTop = max * 0.4;
+        el.dispatchEvent(new Event('scroll'));
+    });
+
     const beforeResize = await region.evaluate(el => el.clientHeight);
     await page.setViewportSize({ width: baselineViewport.width, height: 480 });
     await expect.poll(() => region.evaluate(el => el.clientHeight)).toBeLessThan(beforeResize);
-    await expect.poll(() => scrollbar.getAttribute('aria-valuenow')).not.toBe('100');
+    await expect
+        .poll(async () => {
+            const accessibleValue = await scrollbar.getAttribute('aria-valuenow');
+            const nativeValue = await region.evaluate(el => {
+                const max = el.scrollHeight - el.clientHeight;
+                return max > 0 ? Math.round((el.scrollTop / max) * 100) : 0;
+            });
+            return accessibleValue === String(nativeValue);
+        })
+        .toBe(true);
 
     await region.evaluate(el => el.querySelector('[data-scrollbar-e2e-filler]')?.remove());
     await expect
