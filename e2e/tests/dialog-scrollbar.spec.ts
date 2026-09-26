@@ -24,7 +24,7 @@ test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async (
 
     await region.evaluate(el => {
         const filler = document.createElement('div');
-        filler.dataset.scrollbarE2eFiller = '';
+        filler.dataset['scrollbarE2eFiller'] = '';
         filler.setAttribute('aria-hidden', 'true');
         filler.style.height = '1600px';
         el.append(filler);
@@ -33,7 +33,11 @@ test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async (
     const scrollbar = dialog.getByRole('scrollbar');
     await expect(scrollbar).toBeVisible();
     await expect(scrollbar).toHaveAttribute('aria-orientation', 'vertical');
-    await expect(scrollbar).toHaveAttribute('aria-controls', await region.getAttribute('id'));
+    const regionId = await region.getAttribute('id');
+    if (regionId === null) {
+        throw new Error('Dialog scroll region must have an id');
+    }
+    await expect(scrollbar).toHaveAttribute('aria-controls', regionId);
     const regionName = await region.evaluate(el =>
         (el.getAttribute('aria-labelledby') ?? '')
             .split(/\s+/)
