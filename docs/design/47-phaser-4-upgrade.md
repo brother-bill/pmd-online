@@ -863,10 +863,28 @@ but is not a clean A/B and is not claimed as one.
 
 ### Known follow-ups (not blocking parity)
 
-- **The title shine shows only at render scale 1** (e.g. DPR 1.5 at
-  1280×720): at other scales the Mask filter hides the whole shine; cause not
-  found. Unmasked it draws at every DPR. v3 never drew it at all, so this is
-  no regression.
+- **Resolved in #826 (2026-09-25): the title shine renders through its glyph
+  mask at DPR 1 and 2.** Phaser's default context-focused filter camera kept
+  the shine source in scene coordinates, while the external mask captured the
+  face with the device-scaled scene camera. The resulting UV spaces only
+  overlapped by accident at some render scales. The title now sets
+  `shine.filtersFocusContext = false`, so the filter camera focuses on the
+  shine's own bounds and includes the parent/container and device-scale
+  transform used by the mask. The mask remains at `scaleFactor = 1`: Phaser
+  sizes its dynamic texture from the filter target's backing dimensions, so
+  multiplying by DPR would overscale it. The render-seam test captures a
+  center-crossing shine at 1280×720 / DPR 1 and 2560×1440 / DPR 2, compares the
+  visible and hidden captures against the copied mask alpha, and checks that
+  world-text rasters still cover one device pixel per texel. The v3 title
+  never drew the shine, so this remains a v4-only enhancement.
+
+  **Performance evidence:** at those two viewport/DPR pairs, the external
+  mask texture exactly matches the output backing size (921,600 and 3,686,400
+  texels), with no additional DPR multiplier. Phaser's focused source camera
+  measures 45×202 and 48×219 pixels respectively; the filter output remains
+  the full backing target. This is a render-target size measurement, not a
+  wall-clock GPU benchmark, and the text raster and camera pixel grid are
+  unchanged.
 - **Rain at DPR 2** matched here, but v4 draws TileSprites with a new shader;
   keep an eye on it in the soak.
 - Pin the painting pick in the parity capture (above).
