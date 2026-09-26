@@ -18,11 +18,20 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await waitForPlayerControl(page, 30_000);
     await page.evaluate(() => { void (window as any).__pmdTestApi.openDistrictStation('restaurant-3d'); });
 
-    const dialog = page.getByRole('dialog');
+    const lobby = page.getByRole('dialog', { name: "Chef's table" });
+    await expect(lobby).toBeVisible();
+    await lobby.getByRole('button', { name: 'Solo', exact: true }).click();
+    await expect(lobby).toBeHidden();
+
+    const dialog = page.getByRole('dialog', { name: "Spinda's Café in 3D" });
     await expect(dialog.getByRole('heading', { name: "Spinda's Café in 3D" })).toBeVisible();
     const canvas = dialog.getByRole('img', { name: /three-dimensional kitchen/i });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d?.state().frames ?? 0)).toBeGreaterThan(0);
+    const dayCard = page.getByRole('dialog', { name: /Day 1 — Opening Day/ });
+    await expect(dayCard).toBeVisible();
+    await dayCard.getByRole('button', { name: "Let's cook!", exact: true }).click();
+    await expect(dayCard).toBeHidden();
 
     const distinct = await canvas.screenshot().then(shot => page.evaluate(async b64 => {
         const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
