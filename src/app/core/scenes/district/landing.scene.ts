@@ -92,9 +92,9 @@ export class LandingScene extends DistrictScene {
     }
 
     /**
-     * The chat field owns 'e'/space while it has focus (doc 23 §4), and so
-     * does the fishing minigame while a line is in the water (doc 27): both
-     * keys are the reel, not the counter behind the player.
+     * The chat field owns 'e'/space while it has focus (doc 23 §4), and the
+     * pond dialog owns input while a line is in the water: neither key should
+     * activate the counter behind the player.
      */
     protected override isUiCaptured(): boolean {
         return super.isUiCaptured() || this.chat.inputCaptured() || this.fishing.active();
@@ -102,9 +102,9 @@ export class LandingScene extends DistrictScene {
 
     /**
      * …and a line in the water vetoes the Tab menu for the same reason: the
-     * minigame's overlay is up and owns the keys. The pond lives on THIS map
-     * (it moved out of the square), so this is the one town scene where the
-     * menu could otherwise open over a cast.
+     * pond dialog owns the keys. The pond lives on THIS map (it moved out of
+     * the square), so this is the one town scene where the menu could
+     * otherwise open over a cast.
      */
     protected override hubMenuAllowed(): boolean {
         return super.hubMenuAllowed() && !this.fishing.active();
@@ -346,7 +346,7 @@ export class LandingScene extends DistrictScene {
     }
 
     /**
-     * The minigame's canvas-side feedback, carried over from the square: the
+     * The lake's canvas-side feedback: the
      * bite pops a '!' over the player and the landing a '♪'. And the line is
      * reeled in on the way out — a fishing session must not tick over the
      * scene the player walked into.

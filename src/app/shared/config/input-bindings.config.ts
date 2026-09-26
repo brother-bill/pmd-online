@@ -62,13 +62,9 @@ export const INPUT_ACTIONS = {
      */
     DIALOG_PAGE_PREV: 'dialog.page-prev',
     DIALOG_PAGE_NEXT: 'dialog.page-next',
-    /**
-     * Fishing: strike on the bite, then hold to reel (doc 27 §3). Only
-     * while the line is out — the result panel is a menu and takes the
-     * dialog bridge's confirm instead (`FishingOverlayComponent`).
-     */
+    /** Fishing: the one configured strike during the lake's bite window. */
     FISHING_STRIKE: 'fishing.strike',
-    /** Fishing: put the rod away, from any phase. */
+    /** Fishing: leave the lake view, from any phase. */
     FISHING_LEAVE: 'fishing.leave',
 } as const;
 

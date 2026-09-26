@@ -115,7 +115,6 @@ scrolling, and paging it would be worse than the scrollbar.
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
 | `chat-widget` | `.chat-log` | **chat + dungeon transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.quick-menu` | chooser | already a `LibGameMenuComponent` — §5 |
-| `fishing-overlay` | `.log` | **transcript** | **keeps its scrollbar — §8** |
 | `story-text-dialog` | frame body | **prose** | keeps it — §8 |
 | every other dialog | `.frame-body` | mixed | `scroll="body"`, untouched |
 
@@ -1473,8 +1472,9 @@ exception.
 ## §8 What keeps free scrolling, and why that is the rule
 
 `chat-widget`'s combined chat/dungeon `.chat-log` (`role="log" aria-live="off"`,
-with peer chat announced separately through a polite status region), `fishing-overlay`'s `.log`, and
-`story-text-dialog`'s prose body **keep their scrollbars**. Four reasons,
+with peer chat announced separately through a polite status region),
+`story-text-dialog`'s prose body, and the Town log **keep their scrollbars**.
+The fishing overlay is retired. Four reasons,
 any one of which would be enough:
 
 1. A cursor list is a **chooser**. A log has nothing to act on, so a cursor

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { FISHING_3D as F, type LakePalette, type LakeQuality, type Rgb } from '../../shared/config/fishing-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
-import { FISHING_ANIMATIONS, FISHING_CATCH_ANIMATIONS } from '../../shared/config/sprite-animation-sets';
-import type { FishingUiPhase } from '../../core/services/fishing/fishing.service';
-import type { SwimDir3d } from '../../shared/lib/fishing/fishing-machine-3d';
+import {
+    FISHING_ANIMATIONS,
+    FISHING_CATCH_ANIMATIONS,
+    LAKE_FLYER_ANIMATIONS,
+} from '../../shared/config/sprite-animation-sets';
+import type { LakePhase } from './lake-reel';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
@@ -18,6 +21,11 @@ import {
     worldBoxUv,
     type LakeTextures,
 } from './lakeside-textures';
+import {
+    LAKESIDE_FLYER_COUNT,
+    LAKESIDE_FLYER_DEX_ID,
+    lakesideFlyerPose,
+} from './lakeside-wildlife';
 import {
     shoreZ,
     SKY_FRAGMENT,
@@ -48,7 +56,7 @@ import {
  * fetched by this scene's own `PmdSpriteSheets` and freed with it. The
  * partner is not shown (doc 44 §1.2). The rod, line, bobber, fish and the
  * catch's leap are `LakesideTackle`'s (F3D-5), driven through `setReelPhase`
- * / `setReelWrangle` / `showCatch` by the view as the service publishes.
+ * / `showCatch` by the view as the service publishes.
  * The camera is placed from whatever pose `LakesideCamera` (F3D-3) hands back
  * each frame; this file only turns a pose into a lens.
  */
@@ -231,6 +239,9 @@ export class LakesideScene {
 
     private readonly sprites: PmdSpriteSheets;
     private leader: PmdBillboard | null = null;
+    /** Two distant instances share the one lazily loaded Wingull Hover atlas. */
+    private readonly flyers: PmdBillboard[] = [];
+    private readonly flyerAnchor = new THREE.Vector3();
     private readonly spriteView: BillboardView;
     private readonly tackle: LakesideTackle;
     private readonly hand = new THREE.Vector3();
@@ -363,6 +374,7 @@ export class LakesideScene {
 
         this.applyPalette();
         this.placeCamera(START_POSE);
+        void this.loadWildlife();
     }
 
     /**
@@ -412,24 +424,16 @@ export class LakesideScene {
     }
 
     /**
-     * The reel moved to `phase` (an edge). The tackle redraws for it, and the
-     * leader throws on the cast, strains through the wrangle and the timing
-     * bar (`Pull`, falling back per `FISHING_ANIMATION_FALLBACKS`), and stands
-     * otherwise.
+     * Fishing moved to `phase` (an edge). The tackle redraws for it, and the
+     * leader throws on the cast and stands through the bite and result.
      */
-    setReelPhase(phase: FishingUiPhase): void {
+    setReelPhase(phase: LakePhase): void {
         if (this.disposed) return;
         const now = this.clock();
         this.tackle.setPhase(phase, now);
         if (phase === 'starting' || phase === 'idle') this.clearCatch();
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
-        else if (phase === 'wrangle' || phase === 'timing') this.playLeader('Pull', now);
         else this.playLeader('Idle', now);
-    }
-
-    /** The wrangle as it stands: the fish's heading and the rod's lean (-1..1). */
-    setReelWrangle(swim: SwimDir3d | null, pullX: number): void {
-        this.tackle.setWrangle(swim, pullX);
     }
 
     /**
@@ -574,6 +578,8 @@ export class LakesideScene {
         this.renderer.setAnimationLoop(null);
         this.leader?.dispose();
         this.leader = null;
+        for (const flyer of this.flyers) flyer.dispose();
+        this.flyers.length = 0;
         this.clearCatch();
         this.tackle.dispose();
         this.sprites.dispose();
@@ -628,6 +634,14 @@ export class LakesideScene {
         }
         this.aimRim();
         this.leader?.update(clock, this.spriteView);
+        for (let i = 0; i < this.flyers.length; i++) {
+            const flyer = this.flyers[i];
+            const pose = lakesideFlyerPose(i, clock, this.reducedMotion);
+            flyer.facing.x = pose.facing.x;
+            flyer.facing.z = pose.facing.z;
+            flyer.setAnchor(this.flyerAnchor.set(pose.x, pose.y, pose.z));
+            flyer.update(this.reducedMotion ? 0 : clock, this.spriteView);
+        }
         const hand =
             this.leader?.handWorld(this.camera, this.hand) ??
             this.hand.set(...F.leaderAnchor).add(HAND_FALLBACK);
@@ -635,6 +649,23 @@ export class LakesideScene {
         this.catchBillboard?.update(clock, this.spriteView);
         this.skyUniforms.uTime.value = clock / 1000;
         this.renderer.render(this.scene, this.camera);
+    }
+
+    /** Load one approved small atlas, then reuse it for two distant flybys. */
+    private async loadWildlife(): Promise<void> {
+        try {
+            const sheet = await this.sprites.load(LAKESIDE_FLYER_DEX_ID, LAKE_FLYER_ANIMATIONS);
+            if (this.disposed) return;
+            for (let i = 0; i < LAKESIDE_FLYER_COUNT; i++) {
+                const pose = lakesideFlyerPose(i, 0, this.reducedMotion);
+                const flyer = new PmdBillboard(sheet, { facing: pose.facing, animation: 'Hover' });
+                flyer.setAnchor(this.flyerAnchor.set(pose.x, pose.y, pose.z));
+                this.flyers.push(flyer);
+                this.scene.add(flyer.mesh);
+            }
+        } catch (error) {
+            if (!this.disposed) console.error('[Lakeside] background sprite did not load', error);
+        }
     }
 
     /** The scene's clock: the billboards', the tackle's and the water's (ms). */

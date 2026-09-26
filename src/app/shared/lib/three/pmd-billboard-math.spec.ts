@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { timingHit, timingMarker, timingWindowMs, timingZoneHalf } from '../fishing/fishing-machine-3d';
 import {
     feetFromLowestOpaqueRow,
     feetFromShadow,
@@ -100,31 +99,6 @@ describe('integerTexelScale', () => {
 
     it('never drops below one pixel per texel', () => {
         expect(integerTexelScale(1 / 24, 500, fov, 320)).toBe(1);
-    });
-});
-
-describe('timing bar', () => {
-    it('sweeps 0 → 1 → 0 linearly', () => {
-        expect(timingMarker(0, 1000)).toBe(0);
-        expect(timingMarker(500, 1000)).toBeCloseTo(0.5);
-        expect(timingMarker(1000, 1000)).toBeCloseTo(1);
-        expect(timingMarker(1500, 1000)).toBeCloseTo(0.5);
-        expect(timingMarker(2000, 1000)).toBeCloseTo(0);
-    });
-
-    it('widens the time window by exactly the accessibility scale', () => {
-        const base = timingWindowMs(1100, timingZoneHalf(0.18, 1));
-        const wide = timingWindowMs(1100, timingZoneHalf(0.18, 1.5));
-        expect(wide / base).toBeCloseTo(1.5);
-        expect(timingZoneHalf(0.8, 2)).toBe(0.5);
-    });
-
-    it('hits inside the centred zone and misses outside it', () => {
-        const half = timingZoneHalf(0.2, 1);
-        expect(timingHit(0.5, half)).toBe(true);
-        expect(timingHit(0.6, half)).toBe(true);
-        expect(timingHit(0.61, half)).toBe(false);
-        expect(timingHit(0.05, half)).toBe(false);
     });
 });
 

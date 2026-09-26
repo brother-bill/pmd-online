@@ -1275,14 +1275,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/shared/config/fishing.config.ts',
             'src/app/shared/config/balance.config.ts',
-            'src/app/shared/lib/fishing/fishing-machine.ts',
+            'src/app/shared/lib/fishing/fishing-machine-3d.ts',
             'src/app/core/services/fishing/fishing.service.ts',
+            'src/app/features/fishing-3d/lakeside-view.component.ts',
         ],
         topics: [
-            { title: 'Cast, strike, reel', paragraphs: [
-                'Cast and wait for the bite, then strike. Hold to reel, but release during pulls to reduce tension; too much tension snaps the line.',
-                'The pond you fish in is a drawn scene rather than a list of numbers: the rod bends with the live tension, the line sags when it is slack and straightens when the fish pulls, and a silhouette only appears under the water once something is actually on your hook. None of it is decoration you have to watch — every phase is named in words as well as drawn, the danger band on the tension gauge is a hatched stripe rather than a colour, and if you have asked your system for reduced motion the scene becomes a still painting that still reads correctly.',
-                `The ordinary strike window is ${BALANCE.fishStrikeWindowMs} milliseconds. Patient fishing keeps that window open until you press, with the same catch odds. Reeling still has tension and a timeout unless Simple reel is enabled; that option lands the catch with one press and removes hold/release timing.`,
+            { title: 'One strike at the bite', paragraphs: [
+                'Opening Whiscash Pond takes you straight to the lake and starts a cast. Wait for the nibble, then press your configured Fishing Strike action once. If you do not strike in time, the fish gets away; there is no reel or timing minigame afterward.',
+                `The bite stays open for ${BALANCE.fishStrikeWindowMs / 1000} seconds. Keyboard, gamepad, and touch all trigger the same strike, and the phase is also announced in words. Reduced motion keeps the lake readable without the catch animation.`,
+                'The lake is a 3D scene with the leader, line, bobber, plants, rocks, and trees. If 3D is unavailable, the pond explains that and lets you leave; it does not switch to another fishing game.',
                 'Catches can be Pokémon or junk, including pearls, berries, and lost lines. The journal records your catches; daily contests and pond tickets give you further goals.',
             ] },
             { title: 'Better rods', paragraphs: [

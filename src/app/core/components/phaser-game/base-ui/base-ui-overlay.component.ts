@@ -10,7 +10,6 @@ import { MainMenuOverlayComponent } from '../../../../shared/components/overlays
 import { PersonalityQuizOverlayComponent } from '../../../../shared/components/overlays/personality-quiz-overlay/personality-quiz-overlay.component';
 import { DungeonHudOverlayComponent } from '../../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { HubMenuComponent } from '../../../../shared/components/overlays/hub-menu/hub-menu.component';
-import { FishingOverlayComponent } from '../../../../shared/components/overlays/fishing/fishing-overlay.component';
 import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
@@ -31,7 +30,6 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         PersonalityQuizOverlayComponent,
         DungeonHudOverlayComponent,
         HubMenuComponent,
-        FishingOverlayComponent,
         RhythmOverlayComponent,
         RestaurantHudComponent,
         RestaurantPlanningDockComponent,

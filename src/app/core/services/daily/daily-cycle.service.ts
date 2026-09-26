@@ -14,6 +14,8 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 export interface ResolvedDay {
     /** UTC day, e.g. `2026-09-11`. */
     dayKey: string;
+    /** Current time from the same authority as the day key. */
+    serverTime: string;
     visitor: HubVisitor;
     /**
      * The pot today's daily minigame plays for — advertised even offline.
@@ -91,6 +93,7 @@ export class DailyCycleService {
         const dayKey = utcDayKey(now);
         return {
             dayKey,
+            serverTime: now.toISOString(),
             visitor: hubVisitorForDayKey(dayKey)!,
             prize: coinPrizeForDayKey(dayKey)!,
             source: 'local',
@@ -143,6 +146,7 @@ export class DailyCycleService {
             }
             const resolved: ResolvedDay = {
                 dayKey: parsed.data.dayKey,
+                serverTime: parsed.data.serverTime,
                 visitor: parsed.data.visitor,
                 prize: parsed.data.coinPrize,
                 source: 'server',

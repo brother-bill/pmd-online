@@ -1,10 +1,9 @@
-import { FISHING_3D, type LakeTimeMode } from '../../shared/config/fishing-3d.config';
+import { FISHING_3D } from '../../shared/config/fishing-3d.config';
 
 /**
- * What time it is at the lake (doc 44 §1.3, D3): the device's clock, unless
- * the player has pinned day or night. Presentation only — night changes
- * nothing about what bites (D3 says "no gameplay effect"), so nothing here
- * is seeded and nothing here is saved to the profile.
+ * What time it is at the lake: the UTC clock resolved once by
+ * `DailyCycleService`, with its local-clock fallback. Presentation only —
+ * day and night do not change what bites.
  *
  * Three-free on purpose: the pond dialog's copy and the spec read it
  * without pulling in the renderer.
@@ -12,10 +11,10 @@ import { FISHING_3D, type LakeTimeMode } from '../../shared/config/fishing-3d.co
 
 export type LakePhase = 'day' | 'dusk' | 'night' | 'dawn';
 
-/** The part of the day `date`'s local time falls in. */
+/** The part of the day `date`'s UTC time falls in. */
 export function lakePhaseAt(date: Date): LakePhase {
     const { duskStartHour, nightStartHour, dawnStartHour, dayStartHour } = FISHING_3D.clock;
-    const h = date.getHours();
+    const h = date.getUTCHours();
     if (h >= dayStartHour && h < duskStartHour) return 'day';
     if (h >= duskStartHour && h < nightStartHour) return 'dusk';
     if (h >= dawnStartHour && h < dayStartHour) return 'dawn';
@@ -29,7 +28,7 @@ export function lakePhaseAt(date: Date): LakePhase {
  */
 export function clockNightWeight(date: Date): number {
     const { duskStartHour, nightStartHour, dawnStartHour, dayStartHour } = FISHING_3D.clock;
-    const hours = date.getHours() + date.getMinutes() / 60;
+    const hours = date.getUTCHours() + date.getUTCMinutes() / 60;
     switch (lakePhaseAt(date)) {
         case 'day':
             return 0;
@@ -42,10 +41,8 @@ export function clockNightWeight(date: Date): number {
     }
 }
 
-/** The blend the lake should head towards for a mode at `date`. */
-export function lakeNightTarget(mode: LakeTimeMode, date: Date): number {
-    if (mode === 'day') return 0;
-    if (mode === 'night') return 1;
+/** The blend the lake follows for the resolved UTC time. */
+export function lakeNightTarget(date: Date): number {
     return clockNightWeight(date);
 }
 
@@ -74,7 +71,7 @@ export type LakeTwilight = 'dawn' | 'dusk';
  * sky changed mid-afternoon fades through a sunset rather than a sunrise.
  */
 export function lakeTwilightAt(date: Date): LakeTwilight {
-    return date.getHours() < 12 ? 'dawn' : 'dusk';
+    return date.getUTCHours() < 12 ? 'dawn' : 'dusk';
 }
 
 /** The four stops of the sky lerp (doc 44 §7), as `FISHING_3D.palettes` names them. */
