@@ -2,11 +2,11 @@ import type Phaser from 'phaser';
 import type { CellKind } from '../../../../shared/config/restaurant/blueprints';
 
 /**
- * The appliance on a kitchen station's counter block (R23): a hob and its
- * burner, a board and its knife, a basin and its tap, a drying rack, a
+ * Appliance fallback on a kitchen station's counter block (R23): a hob and
+ * its burner, a board and its knife, a basin and its tap, a drying rack, a
  * juicer, a lidded bin, the pass's shelf under its lamp, a hatch framed like
- * a window, a call bell — primitives, the Stadium's idiom, until #688's
- * painted sheets land (`cafe-furniture.ts` lists them as `standIn`).
+ * a window, a call bell. Published `Cafe_*` sheets are mounted by the room;
+ * these primitives remain for an unloaded sheet or a station without one.
  *
  * Each is drawn to read as what it does and as nothing in the dining room:
  * the board used to stand on a tree stump and nobody could find it (owner's

@@ -12,7 +12,13 @@ import type { MapPoint } from '../district/district-map';
 import { TableProp } from '../hub-world/table-prop';
 import { INTERIOR_DEPTHS, propKey } from '../plot/interior-set';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { CAFE_FURNITURE, CAFE_FURNITURE_IDS } from '../../../shared/config/restaurant/cafe-furniture';
+import {
+    CAFE_ART_TEXTURES,
+    CAFE_FURNITURE,
+    CAFE_FURNITURE_IDS,
+    CAFE_STATION_ART,
+    cafeCounterArt,
+} from '../../../shared/config/restaurant/cafe-furniture';
 import { atlasSwatch } from '../../../shared/config/swatch-registry';
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
@@ -653,22 +659,35 @@ export class RestaurantScene extends DistrictScene {
                 return;
             }
             const art = CAFE_FURNITURE[kind];
+            const counterArt = cafeCounterArt(kinds, c, w);
             const def = art && getFurnitureDef(art.furniture);
-            const key = def ? propKey(def) : '';
-            const sprite = art !== undefined && this.textures.exists(key);
-            if (art && sprite) {
+            const prop = def ? { texture: propKey(def), w: art!.w, h: art!.h } : undefined;
+            const base = counterArt && this.textures.exists(counterArt.texture) ? counterArt : prop;
+            const sprite = base !== undefined && this.textures.exists(base.texture);
+            if (base && sprite) {
                 this.roomObjects.push(
                     this.add
-                        .image(x + px / 2, y + px, key)
+                        .image(x + px / 2, y + px, base.texture)
                         .setOrigin(0.5, 1)
-                        .setDisplaySize(art.w, art.h)
+                        .setDisplaySize(base.w, base.h)
                         // Lower rows over upper ones, so a table's overhang sits behind the row below.
                         .setDepth(INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001),
                 );
             } else {
                 this.drawFlatPiece(blocks, kind, x, y);
             }
-            drawStationArt(appliances, kind, x, y);
+            const stationArt = CAFE_STATION_ART[kind];
+            if (stationArt && this.textures.exists(stationArt.texture)) {
+                this.roomObjects.push(
+                    this.add
+                        .image(x + px / 2, y + px, stationArt.texture)
+                        .setOrigin(0.5, 1)
+                        .setDisplaySize(stationArt.w, stationArt.h)
+                        .setDepth(INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001 + 0.0001),
+                );
+            } else {
+                drawStationArt(appliances, kind, x, y);
+            }
             // Over the table's top, which on the stump stands a quarter cell up.
             if (kind === 'table' && cloth.pattern) drawTablecloth(cloths, x, sprite ? y - 4 : y, cloth);
         });
@@ -719,6 +738,11 @@ export class RestaurantScene extends DistrictScene {
             const def = getFurnitureDef(id);
             if (!def?.baseTexture || def.animated || this.textures.exists(propKey(def))) continue;
             this.load.image(propKey(def), this.assetService.getAssetUrl(`objects/${def.baseTexture}.png`));
+            queued = true;
+        }
+        for (const texture of CAFE_ART_TEXTURES) {
+            if (this.textures.exists(texture)) continue;
+            this.load.image(texture, this.assetService.getAssetUrl(`objects/${texture}.png`));
             queued = true;
         }
         if (!queued) return;

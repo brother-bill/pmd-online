@@ -1153,3 +1153,30 @@ furniture and must not be added as catalogue `ItemDef` rows merely to make them
 load; the restaurant station renderer owns that binding. The facade swap,
 station/vessel binding, animated-object entry, and SFX integration are separate
 owned paths in doc 45 §11.
+
+### September 26 runtime integration
+
+The published static `Cafe_*` sheets are now bound in the restaurant renderer:
+
+- `Cafe_Counter_Left/Middle/Right` select the exposed ends and seamless middle
+  of each authored counter run, including station counter blocks.
+- `Cafe_Chopping_Board`, `Cafe_Sink`, `Cafe_Drying_Rack`,
+  `Cafe_Juice_Press`, `Cafe_Bin`, and `Cafe_Serving_Pass` replace their
+  station primitives once loaded; the primitives remain the load-time fallback.
+- `Cafe_Pan` replaces the pan vessel body, and the clean/dirty/stack plate
+  sheets replace the corresponding rack, sink, carried and plated-token art.
+
+These are static object sheets, so `ANIMATED_OBJECTS` and the home catalogue
+remain unchanged. No station rules, vessel state or multiplayer payloads were
+changed.
+
+The remaining operator inputs are exact and still block art-only follow-ups:
+
+- Publish the approved painted district asset at
+  `feature/district/restaurant-facade.png`; until that CDN publication exists,
+  `restaurant-facade.ts` keeps its runtime-drawn facade and geometry.
+- Publish the stable four-frame `Stove.*` strip (matching body/fire frames) in
+  the live `objects/` manifest with its PNG/JSON pair before adding its
+  `furniture-registry.ts` row and `ANIMATED_OBJECTS` playback rate.
+- Publish the restaurant SFX named by doc 45 §5.4: chop, sizzle, boil bubble,
+  pour, plate clink, wash, order bell, customer-happy and customer-cross.
