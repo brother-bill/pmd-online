@@ -1,0 +1,43 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'src/app/features/cafe-3d')))!;
+const VIEW = readFileSync(join(APP_ROOT, 'src/app/features/cafe-3d/cafe-3d-view.component.ts'), 'utf8');
+const GROUNDS = readFileSync(join(APP_ROOT, 'src/app/core/scenes/district/guild-grounds-stations.ts'), 'utf8');
+const FACADE = readFileSync(join(APP_ROOT, 'src/app/core/scenes/district/restaurant-facade.ts'), 'utf8');
+
+describe('Café 3D accessibility audit (doc 48 C3D-8)', () => {
+    it('gives a screen reader the scene description, keyboard shortcuts and input matrix', () => {
+        expect(VIEW).toContain('role="img"');
+        expect(VIEW).toContain('aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Q E R C Escape"');
+        expect(VIEW).toContain('aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"');
+        expect(VIEW).toContain('role="group" [attr.aria-label]="t(\'story.restaurant.cafe3d.move\')"');
+        expect(VIEW).toContain('(click)="tapMove(1)"');
+        expect(VIEW).toContain('(lostpointercapture)="touchStop($event)"');
+    });
+
+    it('keeps camera zoom and kitchen interaction distinct', () => {
+        expect(VIEW).toContain('isCafe3dInteractKey(event.key)');
+        expect(VIEW).toContain("return key === ' ' || key.toLowerCase() === 'enter';");
+        expect(VIEW).not.toContain("event.key.toLowerCase() === 'e'");
+    });
+
+    it('keeps controls readable and reachable at the pane zoom', () => {
+        expect(VIEW).toContain('overflow: hidden;');
+        expect(VIEW).toContain('min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333));');
+        expect(VIEW).toContain('flex-wrap: wrap;');
+        expect(VIEW).toContain('min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));');
+        expect(VIEW).toContain('background: #101722; border: 2px solid #fff;');
+        expect(VIEW).not.toMatch(/\.dpad\s*\{[^}]*opacity:/s);
+    });
+
+    it('retains the complete 2D door and facade when the 3D door is available', () => {
+        expect(GROUNDS).toContain("key: 'restaurant'");
+        expect(GROUNDS).toContain("key: 'restaurant-3d'");
+        expect(FACADE).toContain('const cafe3dDoor');
+        expect(FACADE).toContain('for (const entry of [door, cafe3dDoor])');
+    });
+});
