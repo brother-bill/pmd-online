@@ -29,6 +29,7 @@ describe('item stacking (doc 30 §1.4)', () => {
         expect(isStackable('defense_scarf')).toBe(false);
         expect(isStackable('tm_dig')).toBe(false);
         expect(isStackable('oran_berry')).toBe(true);
+        expect(isStackable('escape_orb')).toBe(true);
     });
 
     it('never authors a stackable held item, TM or mega stone', () => {
@@ -94,6 +95,13 @@ describe('item stacking (doc 30 §1.4)', () => {
     });
 
     describe('addStacked', () => {
+        it('splits Escape Orb overflow at BALANCE.itemStackCap', () => {
+            const stacks = splitIntoStacks('escape_orb', CAP + 1);
+
+            expect(stacks.map(s => s.count)).toEqual([CAP, 1]);
+            expect(slotsUsed(stacks)).toBe(2);
+        });
+
         it('tops up a partial stack for free, then opens a new one', () => {
             const start = splitIntoStacks('oran_berry', 90);
             const { stacks, added } = addStacked(start, 'oran_berry', 20, 16);

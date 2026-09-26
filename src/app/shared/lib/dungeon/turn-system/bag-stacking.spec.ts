@@ -31,6 +31,18 @@ describe('run bag — stacking + sticky (doc 30 §1.4)', () => {
     });
 
     describe('stacking', () => {
+        it('merges repeated Escape Orb pickups, then opens an overflow slot', () => {
+            for (let i = 0; i < CAP; i++) {
+                expect(store.addToInventory('escape_orb', 1)).toBe(true);
+            }
+
+            expect(store.inventory().map(i => i.count)).toEqual([CAP]);
+            expect(store.addToInventory('escape_orb', 1)).toBe(true);
+            expect(store.inventory().map(i => i.count)).toEqual([CAP, 1]);
+            expect(store.inventorySlots()).toBe(2);
+            expect(store.inventoryCount()).toBe(CAP + 1);
+        });
+
         it('overflows past the cap into a NEW stack, which costs a slot', () => {
             expect(store.addToInventory('oran_berry', 120)).toBe(true);
             expect(store.inventory().map(i => i.count)).toEqual([CAP, 120 - CAP]);
