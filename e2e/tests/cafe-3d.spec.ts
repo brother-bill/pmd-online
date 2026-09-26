@@ -73,7 +73,7 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
         const before = await page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().frames);
         await page.evaluate(([az, dark]) => (window as any).__pmdTestApi.cafe3d.view(az, dark), [azimuth, night] as const);
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d.state().frames)).toBeGreaterThan(before + 1);
-        await canvas.screenshot({ path: `docs/handoffs/${name}.png` });
+        await canvas.screenshot({ path: `../docs/handoffs/${name}.png` });
     };
     await capture('2026-09-25-cafe3d-front-day', 0.35, false);
     await capture('2026-09-25-cafe3d-side-day', 1.75, false);
