@@ -659,7 +659,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 
         // ─── orbs (room scope) ───
         def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
-        def({ id: 'escape_orb', name: 'Escape Orb', category: 'orb', texture: 'Orb_Green.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'escape' }, shopWeight: 5, floorLoot: true, particle: 'Vacuum_Wave' }),
+        def({ id: 'escape_orb', name: 'Escape Orb', category: 'orb', texture: 'Orb_Green.None', buyPrice: 150, sellPrice: 45, effect: { kind: 'escape' }, shopWeight: 5, floorLoot: true, stackable: true, particle: 'Vacuum_Wave' }),
         def({ id: 'petrify_orb', name: 'Petrify Orb', category: 'orb', texture: 'Orb_Brown.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'hold-foes' }, shopWeight: 4, floorLoot: true, particle: 'Stone_Edge_Rock' }),
         def({ id: 'luminous_orb', name: 'Luminous Orb', category: 'orb', texture: 'Orb_Yellow.None', buyPrice: 200, sellPrice: 60, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 4, floorLoot: true, particle: 'Sun' }),
         def({ id: 'all_mach_orb', name: 'All-Mach Orb', category: 'orb', texture: 'Orb_Red.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'room-effect', effect: 'team-speed' }, shopWeight: 2, floorLoot: true, particle: 'Swift_Star' }),

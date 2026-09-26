@@ -29,6 +29,25 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
     }
 
     describe('slot cap', () => {
+        it('saves and restores Escape Orb counts across the stack cap', async () => {
+            const first = harness({ bag: [] });
+            for (let i = 0; i < CAP + 1; i++) {
+                expect(await first.save.addToBag('escape_orb', 1)).toBe(true);
+            }
+
+            const savedBag = await first.save.getBag();
+            expect(savedBag).toEqual([
+                { itemId: 'escape_orb', qty: CAP + 1, stickyQty: 0 },
+            ]);
+
+            const restored = harness({ bag: savedBag.map(row => ({ ...row })) });
+            expect(await restored.save.getBag()).toEqual(savedBag);
+            expect(splitIntoStacks('escape_orb', savedBag[0].qty).map(s => s.count)).toEqual([
+                CAP,
+                1,
+            ]);
+        });
+
         it('charges a 120-berry row two slots, not one', async () => {
             const { save } = harness({ bag: [{ itemId: 'oran_berry', qty: 120 }] });
             const cap = await save.getBagCap();
