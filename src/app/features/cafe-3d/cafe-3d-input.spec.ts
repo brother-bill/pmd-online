@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../shared/config/restaurant/blueprints';
 import { chefCell, gridOf, initKitchen, stepKitchen } from '../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../../shared/lib/kitchen/kitchen-protocol';
-import { directionFor, facedKitchenCell } from './cafe-3d-view.component';
+import { directionFor, facedKitchenCell, isCafe3dInteractKey } from './cafe-3d-view.component';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
 
 describe('Café 3D input adapter (doc 48)', () => {
@@ -18,6 +18,13 @@ describe('Café 3D input adapter (doc 48)', () => {
     it('keeps stick drift stopped and allows diagonals with one weak axis', () => {
         expect(directionFor(0.2, -0.2)).toBe(0);
         expect(directionFor(0.9, -0.5)).toBe(2);
+    });
+
+    it('keeps the keyboard interaction keys separate from the camera zoom keys', () => {
+        expect(isCafe3dInteractKey(' ')).toBe(true);
+        expect(isCafe3dInteractKey('Enter')).toBe(true);
+        expect(isCafe3dInteractKey('e')).toBe(false);
+        expect(isCafe3dInteractKey('q')).toBe(false);
     });
 
     it('walks with the kitchen machine and targets the crate in front for interact', () => {

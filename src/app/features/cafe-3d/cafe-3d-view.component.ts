@@ -108,6 +108,7 @@ interface ParkableLoop {
                     #canvas
                     tabindex="0"
                     role="img"
+                    aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Q E R C Escape"
                     [attr.aria-label]="description()"
                     aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"></canvas>
                 <!-- These are the same DOM surfaces used by the Phaser café.
@@ -139,17 +140,22 @@ interface ParkableLoop {
             </div>
 
             <div class="controls-row">
-                <div class="dpad" aria-label="{{ t('story.restaurant.cafe3d.move') }}">
+                <div class="dpad" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.move')"
+                    aria-describedby="cafe3d-controls">
                     <button type="button" class="pmd-button up" [attr.aria-label]="t('story.restaurant.cafe3d.moveUp')"
-                        (pointerdown)="touchMove(1, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)">▲</button>
+                        (pointerdown)="touchMove(1, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                        (lostpointercapture)="touchStop($event)" (click)="tapMove(1)">▲</button>
                     <button type="button" class="pmd-button left" [attr.aria-label]="t('story.restaurant.cafe3d.moveLeft')"
-                        (pointerdown)="touchMove(7, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)">◀</button>
+                        (pointerdown)="touchMove(7, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                        (lostpointercapture)="touchStop($event)" (click)="tapMove(7)">◀</button>
                     <button type="button" class="pmd-button down" [attr.aria-label]="t('story.restaurant.cafe3d.moveDown')"
-                        (pointerdown)="touchMove(5, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)">▼</button>
+                        (pointerdown)="touchMove(5, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                        (lostpointercapture)="touchStop($event)" (click)="tapMove(5)">▼</button>
                     <button type="button" class="pmd-button right" [attr.aria-label]="t('story.restaurant.cafe3d.moveRight')"
-                        (pointerdown)="touchMove(3, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)">▶</button>
+                        (pointerdown)="touchMove(3, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                        (lostpointercapture)="touchStop($event)" (click)="tapMove(3)">▶</button>
                 </div>
-                <button type="button" class="pmd-button interact" (click)="interact()">
+                <button type="button" class="pmd-button interact" aria-describedby="cafe3d-controls" (click)="interact()">
                     {{ t('story.restaurant.cafe3d.interact') }}
                 </button>
             </div>
@@ -173,12 +179,13 @@ interface ParkableLoop {
         </app-pmd-dialog-frame>
     `,
     styles: [`
-        :host { display: block; }
-        .hint, .status { margin: 4px 0 0; font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; }
-        /* The pane magnifies lengths; the frame owns the viewport cap and scroll. */
-        .stage { position: relative; height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333)); min-height: 100px; background: #101722; overflow: hidden; }
-        canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -3px; }
-        canvas:focus-visible { outline: 3px solid #fff; }
+        :host { display: block; min-width: 0; }
+        .hint, .status { margin: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) 0 0; font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; }
+        /* The pane magnifies lengths. Keep the playable surface at a useful
+           physical size, and let the frame body scroll the controls at 200%. */
+        .stage { position: relative; height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; overflow: hidden; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -2px; }
+        canvas:focus-visible { outline: 2px solid var(--pmd-gold, #ffd54a); }
         /* RestaurantHudComponent is authored in the game's design space. The
            3D pane is screen space and already zoomed, so give the shared HUD
            its design-sized box and undo that pane zoom exactly once. */
@@ -192,20 +199,22 @@ interface ParkableLoop {
             transform: scale(var(--ui-dialog-zoom-inv, 0.3333));
             transform-origin: top left;
         }
-        .stage-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
-        .interaction-target { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; margin: 0; padding: 5px 8px; color: #fff; background: #101722e8; border: 2px solid #fff; text-align: center; line-height: 1.35; pointer-events: none; }
+        .stage-tools { position: absolute; top: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); right: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); max-width: calc(100% - 12px); }
+        .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        .interaction-target { position: absolute; left: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); right: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); bottom: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 2; margin: 0; padding: calc(5px * var(--ui-dialog-zoom-inv, 0.3333)) calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); color: #fff; background: #101722; border: 2px solid #fff; text-align: center; line-height: 1.35; pointer-events: none; }
         .interaction-target span { color: var(--pmd-gold, #ffd54a); font-weight: bold; }
-        .interrupted { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #17130fe8; }
-        .controls-row { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; }
-        .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; }
-        .quality-label { margin-inline-end: 4px; }
-        .dpad { display: grid; grid-template: repeat(3, 36px) / repeat(3, 42px); gap: 3px; }
-        .dpad button { min-width: 42px; min-height: 36px; padding: 0; }
+        .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; text-align: center; background: #17130f; }
+        .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .controls-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); margin-top: calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); margin-top: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .quality-label { margin-inline-end: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .quality .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); line-height: 1.35; }
+        .dpad { display: grid; grid-template: repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))) / repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))); gap: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .dpad button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: 0; }
         .up { grid-area: 1 / 2; } .left { grid-area: 2 / 1; } .down { grid-area: 3 / 2; } .right { grid-area: 2 / 3; }
-        .interact { min-height: 48px; min-width: 120px; }
+        .interact { min-height: calc(48px * var(--ui-dialog-zoom-inv, 0.3333)); min-width: calc(120px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .hint, .status { text-align: center; }
         .status { min-height: 1.35em; color: var(--pmd-gold, #ffd54a); }
-        @media (pointer: fine) and (min-width: 700px) { .dpad { opacity: .65; } }
     `],
 })
 export class Cafe3dViewComponent {
@@ -422,6 +431,12 @@ export class Cafe3dViewComponent {
     protected touchStop(event: PointerEvent): void {
         event.preventDefault();
         this.touchDirection = 0;
+    }
+
+    /** A native button click is the keyboard and screen-reader movement path. */
+    protected tapMove(direction: KitchenDir): void {
+        this.move = direction;
+        this.kitchen.move(direction);
     }
 
     protected interact(): void {
@@ -782,7 +797,7 @@ export class Cafe3dViewComponent {
                 void this.openPause();
                 return;
             }
-            if (event.key === ' ' || event.key === 'Enter' || event.key.toLowerCase() === 'e') {
+            if (isCafe3dInteractKey(event.key)) {
                 event.preventDefault();
                 event.stopPropagation();
                 this.interact();
@@ -1051,6 +1066,11 @@ export function directionFor(x: number, y: number): KitchenDir {
     const sy = Math.abs(y) < 0.35 ? 0 : Math.sign(y);
     const key = `${sx},${sy}`;
     return ({ '0,-1': 1, '1,-1': 2, '1,0': 3, '1,1': 4, '0,1': 5, '-1,1': 6, '-1,0': 7, '-1,-1': 8 } as Record<string, KitchenDir>)[key] ?? 0;
+}
+
+/** The scene's keyboard action stays separate from the camera's E zoom key. */
+export function isCafe3dInteractKey(key: string): boolean {
+    return key === ' ' || key.toLowerCase() === 'enter';
 }
 
 /** The station cell the kitchen machine receives for the chef's interact intent. */

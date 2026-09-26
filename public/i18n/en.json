@@ -4556,7 +4556,7 @@
                 "moveLeft": "Move left",
                 "moveRight": "Move right",
                 "interact": "Pick up or put down",
-                "controls": "WASD or left stick moves. Drag or right stick orbits. Q and E zoom; Space interacts.",
+                "controls": "Keyboard: arrows or WASD move; Space or Enter interacts; Q zooms out and E zooms in; R or C recentres; Escape opens the solo pause. Gamepad: the left stick moves, the right stick orbits, triggers zoom, A interacts and Start opens the solo pause. Touch: use the direction buttons and Interact; drag or pinch the scene to orbit and zoom.",
                 "interrupted": "The 3D café was interrupted. Return to the Guild Grounds and try again.",
                 "sceneDay": "A bright three-dimensional kitchen with the chef in the centre.",
                 "sceneNight": "A softly lit three-dimensional kitchen at night with the chef in the centre.",
