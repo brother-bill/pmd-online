@@ -126,6 +126,7 @@ export class Cafe3dScene {
     private frames = 0;
     private disposed = false;
     private night = false;
+    private roomKey = '';
 
     constructor(
         private readonly canvas: HTMLCanvasElement,
@@ -141,6 +142,7 @@ export class Cafe3dScene {
         this.key.position.set(-4, 8, 5);
         this.scene.add(this.ambient, this.key, this.room, this.dynamic);
         this.buildRoom(initial);
+        this.roomKey = roomKeyOf(initial);
         this.preloadCustomerSpecies(initial);
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
@@ -272,6 +274,16 @@ export class Cafe3dScene {
         const gridHelper = new THREE.GridHelper(Math.max(grid.w, grid.h) * cell, Math.max(grid.w, grid.h), 0x5b4635, 0x8e765d);
         gridHelper.position.y = 0.004;
         this.room.add(gridHelper);
+    }
+
+    /** Planning edits are state, so the 3D room must follow the committed grid. */
+    private syncRoom(state: KitchenState): void {
+        const nextKey = roomKeyOf(state);
+        if (nextKey === this.roomKey) return;
+        for (const child of [...this.room.children]) disposeObject(child);
+        this.room.clear();
+        this.buildRoom(state);
+        this.roomKey = nextKey;
     }
 
     private buildStation(grid: KitchenGrid, station: StationDef, cellIndex: number, x: number, z: number): void {
@@ -635,6 +647,7 @@ export class Cafe3dScene {
 
     /** Draws presentation from state; no cooking, order or carrying rule lives here. */
     private renderKitchen(state: KitchenState, previous: KitchenState, nowMs: number): void {
+        this.syncRoom(state);
         this.renderActors(state, previous, nowMs);
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const activeTokens = new Set<string>();
@@ -987,6 +1000,15 @@ function fallbackColour(id: string): number {
 
 function actorSignature(species: string, shiny: boolean): string {
     return `${species.padStart(4, '0')}:${shiny ? 'shiny' : 'normal'}`;
+}
+
+function roomKeyOf(state: KitchenState): string {
+    const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
+    return [
+        state.blueprintId,
+        grid.kinds.join(','),
+        grid.stations.map(station => `${station.kind}:${station.c}`).join(','),
+    ].join('|');
 }
 
 function customerKey(group: number, member: number): string {

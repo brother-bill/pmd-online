@@ -10,23 +10,64 @@ import {
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { utcDayKey } from '@singularity/pmd-contracts';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { firstValueFrom } from 'rxjs';
 
 import { AssetService } from '../../core/services/asset.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../core/services/party/party-session.service';
 import { RestaurantLobbyService } from '../../core/services/restaurant/restaurant-lobby.service';
+import { RestaurantRecordsService } from '../../core/services/restaurant/restaurant-records.service';
+import { RestaurantPlanningService } from '../../core/services/restaurant/restaurant-planning.service';
 import { RestaurantSessionService } from '../../core/services/restaurant/restaurant-session.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { AudioSettingsDialogComponent } from '../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { PmdDialogFrameComponent } from '../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { RestaurantLobbyDialogComponent } from '../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
+import type { RestaurantLobbyDialogData } from '../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
+import { RestaurantDayCardComponent } from '../../shared/components/overlays/restaurant/day-card/restaurant-day-card.component';
+import type { DayCardDialogData } from '../../shared/components/overlays/restaurant/day-card/restaurant-day-card.component';
+import { dayCardOf } from '../../shared/components/overlays/restaurant/day-card/restaurant-day-card.model';
+import { RestaurantHudComponent } from '../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
+import { RestaurantHudStore } from '../../shared/components/overlays/restaurant/hud/restaurant-hud.store';
+import { RestaurantPauseComponent } from '../../shared/components/overlays/restaurant/pause/restaurant-pause.component';
+import { pauseConfirmOf, pauseDataOf } from '../../shared/components/overlays/restaurant/pause/restaurant-pause.model';
+import type {
+    RestaurantPauseChoice,
+    RestaurantPauseData,
+} from '../../shared/components/overlays/restaurant/pause/restaurant-pause.model';
+import { RestaurantPlanningDockComponent } from '../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
+import { RestaurantResultsComponent } from '../../shared/components/overlays/restaurant/results/restaurant-results.component';
+import { resultsSummary } from '../../shared/components/overlays/restaurant/results/restaurant-results.model';
+import type {
+    RestaurantResultsChoice,
+    RestaurantResultsData,
+} from '../../shared/components/overlays/restaurant/results/restaurant-results.model';
+import { RestaurantSummaryComponent } from '../../shared/components/overlays/restaurant/summary/restaurant-summary.component';
+import { runSummaryOf } from '../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
+import type {
+    RestaurantSummaryData,
+    RestaurantSummaryPay,
+} from '../../shared/components/overlays/restaurant/summary/restaurant-summary.model';
 import { DEFAULT_BLUEPRINT_ID } from '../../shared/config/restaurant/blueprints';
+import { getDungeonById } from '../../shared/config/dungeon-registry';
+import { atlasSwatch, getSwatchDef } from '../../shared/config/swatch-registry';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
 import { cellOfPos, gridOf, type KitchenSetup, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid } from '../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenDir } from '../../shared/lib/kitchen/kitchen-protocol';
+import { kitchenRunId } from '../../shared/lib/kitchen/kitchen-protocol';
+import type { KitchenRunSetup } from '../../shared/lib/kitchen/kitchen-machine';
+import { checkpointOf } from '../../shared/lib/kitchen/kitchen-run';
+import type { RestaurantCheckpoint } from '../../shared/lib/kitchen/kitchen-run';
+import { cafeLevel, unlockedDishes } from '../../shared/lib/economy/restaurant-records';
+import { checkpointEntriesOf, unlocksOfRecord } from '../../core/services/restaurant/restaurant-lobby';
+import type { RestaurantStart } from '../../core/services/restaurant/restaurant-lobby';
+import { runPlaylist } from '../../core/scenes/restaurant/radio/radio-track';
 import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
 import { Cafe3dScene } from './cafe-3d-scene';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
@@ -44,7 +85,11 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
 @Component({
     selector: 'app-cafe-3d-view',
     standalone: true,
-    imports: [PmdDialogFrameComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        RestaurantHudComponent,
+        RestaurantPlanningDockComponent,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <app-pmd-dialog-frame size="full"
@@ -57,6 +102,12 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
                     role="img"
                     [attr.aria-label]="description()"
                     aria-describedby="cafe3d-controls"></canvas>
+                <!-- These are the same DOM surfaces used by the Phaser café.
+                     The renderer owns only the canvas below them; the HUD and
+                     planning dock read the shared services published from the
+                     same KitchenState. -->
+                <app-restaurant-hud class="cafe3d-hud"></app-restaurant-hud>
+                <app-restaurant-planning-dock></app-restaurant-planning-dock>
                 @if (interrupted()) {
                     <div class="interrupted" role="alert">
                         <p>{{ t('story.restaurant.cafe3d.interrupted') }}</p>
@@ -104,6 +155,19 @@ const DIR_DELTA: Readonly<Record<number, readonly [number, number]>> = {
         .stage { position: relative; height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333)); min-height: 100px; background: #101722; overflow: hidden; }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -3px; }
         canvas:focus-visible { outline: 3px solid #fff; }
+        /* RestaurantHudComponent is authored in the game's design space. The
+           3D pane is screen space and already zoomed, so give the shared HUD
+           its design-sized box and undo that pane zoom exactly once. */
+        .cafe3d-hud {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            width: calc(100% / var(--ui-dialog-zoom-inv, 0.3333));
+            height: calc(100% / var(--ui-dialog-zoom-inv, 0.3333));
+            --ui-box-h: calc(100% / var(--ui-dialog-zoom-inv, 0.3333));
+            transform: scale(var(--ui-dialog-zoom-inv, 0.3333));
+            transform-origin: top left;
+        }
         .stage-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
         .interrupted { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #17130fe8; }
         .controls-row { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; }
@@ -120,6 +184,9 @@ export class Cafe3dViewComponent {
     private readonly dialogRef = inject(DialogRef<Cafe3dViewComponent>);
     private readonly assets = inject(AssetService);
     private readonly lobby = inject(RestaurantLobbyService);
+    private readonly records = inject(RestaurantRecordsService);
+    private readonly planning = inject(RestaurantPlanningService);
+    private readonly hud = inject(RestaurantHudStore);
     private readonly party = inject(PartySessionService);
     private readonly restaurant = inject(RestaurantSessionService);
     private readonly save = inject(SaveService);
@@ -145,11 +212,26 @@ export class Cafe3dViewComponent {
     });
 
     private scene: Cafe3dScene | null = null;
+    private publishedUiState: KitchenState | null = null;
     private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
     private parkedLoop: ParkableLoop | null = null;
+    private lobbyRef: DialogRef<RestaurantLobbyDialogComponent> | null = null;
+    private dayCardRef: DialogRef<RestaurantDayCardComponent> | null = null;
+    private detachPlanning: (() => void) | null = null;
+    private initialSetup: KitchenSetup | null = null;
+    private savedCheckpoint: RestaurantCheckpoint | null = null;
+    private checkpointWrite: { key: string; promise: Promise<void> } | null = null;
+    private startPalette = 'tiny-woods';
+    private serviceKey = '';
+    private soloService = false;
+    private settledKey: string | null = null;
+    private dayCardKey: string | null = null;
+    private leaveAfterPlanning = false;
+    private pauseBusy = false;
     private move: KitchenDir = 0;
     private touchDirection: KitchenDir = 0;
     private padAWas = false;
+    private padStartWas = false;
     private ownsSession = false;
     private destroyed = false;
 
@@ -178,6 +260,13 @@ export class Cafe3dViewComponent {
             unbind();
             observer?.disconnect();
             uninstallProbe();
+            this.lobbyRef?.close();
+            this.dayCardRef?.close();
+            this.detachPlanning?.();
+            this.detachPlanning = null;
+            this.planning.clear();
+            this.hud.clear();
+            this.records.showRunSign(undefined);
             this.scene?.dispose();
             this.scene = null;
             if (this.ownsSession) {
@@ -215,8 +304,8 @@ export class Cafe3dViewComponent {
         this.kitchen.interact(facedKitchenCell(state));
     }
 
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 
@@ -235,12 +324,296 @@ export class Cafe3dViewComponent {
         if (!next) throw new Error('Café 3D rendered without a kitchen session');
         const before = this.state();
         this.state.set(next);
+        this.publishRestaurantUi(next);
+        this.followPhase(next);
         const wasHeld = before?.chefs[0]?.held ?? -1;
         const nowHeld = next.chefs[0]?.held ?? -1;
         if (nowHeld !== wasHeld) {
             this.announcement.set(this.t(nowHeld < 0 ? 'story.restaurant.cafe3d.putDown' : 'story.restaurant.cafe3d.pickedUp'));
         }
         return next;
+    }
+
+    /** The shared DOM surfaces consume this projection in both renderers. */
+    private publishRestaurantUi(state: KitchenState): void {
+        if (this.publishedUiState === state) return;
+        this.publishedUiState = state;
+        this.records.showRunSign(state.run ? (state.run.sign ?? null) : undefined);
+        const stats = this.restaurant.stats();
+        const names: Record<string, string> = {};
+        for (const peer of this.party.peers()) names[peer.peerId] = peer.name;
+        const self = this.restaurant.me;
+        const host = state.chefs.findIndex(chef => chef.peer === this.restaurant.hostId);
+        this.hud.publish({
+            state,
+            self,
+            tables: gridOf(state).tables,
+            names,
+            host,
+            watching: self < 0 ? 'spectator' : state.chefs[self]?.parked ? 'parked' : undefined,
+            sync: this.soloService || !stats
+                ? undefined
+                : { trouble: stats.syncTrouble, desyncs: stats.desyncs, rttMs: stats.rttMs },
+        });
+
+        if (state.phase === 'planning' && state.run?.status === 'on') {
+            this.planning.publish({
+                state,
+                host: this.restaurant.isHost,
+                cafeLevel: cafeLevel(this.records.record().xp),
+            });
+            const alreadySaved = this.savedCheckpoint?.runId === state.run.id && this.savedCheckpoint.day === state.run.day;
+            if (this.leaveAfterPlanning) {
+                this.leaveAfterPlanning = false;
+                void this.persistPlanningCheckpoint(state, true).then(() => {
+                    if (!this.destroyed) this.close();
+                });
+            } else if (this.restaurant.me >= 0 && !alreadySaved) {
+                void this.persistPlanningCheckpoint(state);
+            }
+        } else if (this.planning.state()) {
+            this.planning.clear();
+        }
+    }
+
+    /** Open the same day card and settle path used by the Phaser café. */
+    private followPhase(state: KitchenState): void {
+        if (state.phase !== 'countdown') {
+            this.dayCardRef?.close();
+            this.dayCardRef = null;
+        } else if (state.run) {
+            const key = `${state.run.id}:${state.run.day}`;
+            if (this.dayCardKey !== key) {
+                this.dayCardKey = key;
+                const card = dayCardOf(state);
+                if (card) void this.showDayCard(card);
+            }
+        }
+
+        if (state.phase === 'over') {
+            const key = state.run ? `retired:${state.run.id}` : this.serviceKey;
+            if (this.settledKey === key) return;
+            this.settledKey = key;
+            if (state.run?.status === 'retired' && this.restaurant.me >= 0) {
+                void this.showRetiredRun(state);
+            } else {
+                this.close();
+            }
+            return;
+        }
+
+        if (state.phase !== 'ended') return;
+        const key = state.run ? `${state.run.id}:${state.run.day}` : this.serviceKey;
+        if (this.settledKey === key) return;
+        this.settledKey = key;
+        void this.showResults(state);
+    }
+
+    private async showDayCard(card: NonNullable<ReturnType<typeof dayCardOf>>): Promise<void> {
+        if (this.destroyed || this.dayCardRef) return;
+        if (this.soloService) this.restaurant.setPaused(true);
+        const ref = this.dialogs.open<RestaurantDayCardComponent, DayCardDialogData>(RestaurantDayCardComponent, {
+            data: { ...card, party: !this.soloService },
+        });
+        this.dayCardRef = ref;
+        await firstValueFrom(ref.closed);
+        if (this.dayCardRef === ref) this.dayCardRef = null;
+        if (!this.destroyed && this.soloService && this.restaurant.active) this.restaurant.setPaused(false);
+    }
+
+    private async showResults(state: KitchenState): Promise<void> {
+        if (this.destroyed) return;
+        // A spectator has no local payout or result dialog. Live runs still
+        // need this view through planning; a terminal day returns them to the
+        // room they entered from, just like the Phaser renderer.
+        if (this.restaurant.me < 0) {
+            if (state.run?.status !== 'on') this.close();
+            return;
+        }
+        let payout;
+        try {
+            payout = await this.records.settle(state, this.serviceKey);
+        } catch (error) {
+            console.error('[Cafe3D] settling the café day failed', error);
+            payout = {
+                share: 0,
+                capped: 0,
+                fresh: false,
+                paid: 0,
+                bank: null,
+                run: null,
+                stale: 0,
+                starItem: null,
+                levelBefore: 0,
+                levelAfter: 0,
+                newBest: false,
+            };
+        }
+        if (this.destroyed || !this.restaurant.active) return;
+        const data: RestaurantResultsData = {
+            mode: state.run ? 'run' : 'service',
+            summary: resultsSummary(state, gridOf(state).blueprint.nameKey),
+            payout,
+            host: this.restaurant.isHost,
+        };
+        const ref = this.dialogs.open<RestaurantResultsComponent, RestaurantResultsData>(RestaurantResultsComponent, {
+            data,
+            disableClose: true,
+        });
+        const choice = ((await firstValueFrom(ref.closed)) as RestaurantResultsChoice | undefined) ?? 'continue';
+        if (this.destroyed || !this.restaurant.active) return;
+        if (state.run?.status === 'on') {
+            this.leaveAfterPlanning = choice === 'leave';
+            this.restaurant.host({ kind: 'next' });
+            return;
+        }
+        if (state.run && (state.run.status === 'lost' || state.run.status === 'complete')) {
+            await this.showRunSummary(state, {
+                pay: payout.run?.pay ?? 0,
+                banked: payout.run?.banked ?? 0,
+                mult: payout.run?.mult ?? 1,
+                newBestRun: payout.run?.newBestRun ?? false,
+            });
+        }
+        // A one-day service, or a run that reached its terminal result, has no
+        // further 3D room phase to render. Closing returns to the second door.
+        this.close();
+    }
+
+    private async showRetiredRun(state: KitchenState): Promise<void> {
+        let payout: RestaurantSummaryPay = { pay: 0, banked: 0, mult: 1, newBestRun: false };
+        try {
+            const retired = await this.records.settleRetired(state);
+            payout = {
+                pay: retired.pay,
+                banked: retired.banked,
+                mult: retired.mult,
+                newBestRun: retired.newBestRun,
+            };
+        } catch (error) {
+            console.error('[Cafe3D] settling the retired café run failed', error);
+        }
+        if (this.destroyed || !this.restaurant.active) return;
+        await this.showRunSummary(state, payout);
+        if (!this.destroyed) this.close();
+    }
+
+    private async showRunSummary(state: KitchenState, pay: RestaurantSummaryPay): Promise<void> {
+        const run = state.run;
+        if (!run) return;
+        const data = runSummaryOf(
+            state,
+            pay,
+            this.records.runNotesFor(run.id),
+            this.records.record(),
+            utcDayKey(new Date()),
+        );
+        if (!data) return;
+        const ref = this.dialogs.open<RestaurantSummaryComponent, RestaurantSummaryData>(RestaurantSummaryComponent, {
+            data,
+            disableClose: true,
+        });
+        await firstValueFrom(ref.closed);
+    }
+
+    private async openPause(): Promise<void> {
+        const state = this.state();
+        if (this.pauseBusy || !state || !this.soloService || state.phase === 'ended' || state.phase === 'over') return;
+        this.pauseBusy = true;
+        this.restaurant.setPaused(true);
+        try {
+            for (;;) {
+                const current = this.state();
+                if (!current) return;
+                const savedDay = current.run && this.savedCheckpoint?.runId === current.run.id
+                    ? this.savedCheckpoint.day
+                    : null;
+                const pauseData = pauseDataOf(current, savedDay);
+                const data = this.initialSetup ? pauseData : { ...pauseData, canRestart: false };
+                const ref = this.dialogs.open<RestaurantPauseComponent, RestaurantPauseData>(RestaurantPauseComponent, { data });
+                const choice = ((await firstValueFrom(ref.closed)) as RestaurantPauseChoice | undefined) ?? 'resume';
+                if (this.destroyed || !this.restaurant.active) return;
+                if (choice === 'resume') return;
+                if (choice === 'settings') {
+                    const settings = this.dialogs.open(AudioSettingsDialogComponent);
+                    await firstValueFrom(settings.closed);
+                    continue;
+                }
+                const ask = pauseConfirmOf(choice, data);
+                const yes = await this.dialogs.confirm({
+                    title: this.t(ask.titleKey),
+                    body: this.t(ask.bodyKey, ask.params),
+                    confirmLabel: this.t(ask.confirmKey),
+                    cancelLabel: this.t('story.restaurant.pause.no'),
+                    defaultTo: 'cancel',
+                });
+                if (!yes) continue;
+                if (choice === 'restart') {
+                    this.restartService();
+                } else if (current.phase === 'planning' && current.run?.status === 'on') {
+                    await this.persistPlanningCheckpoint(current, true);
+                    this.close();
+                } else {
+                    this.close();
+                }
+                return;
+            }
+        } finally {
+            this.pauseBusy = false;
+            if (!this.destroyed && this.restaurant.active) this.restaurant.setPaused(false);
+        }
+    }
+
+    private restartService(): void {
+        if (!this.initialSetup) return;
+        const setup = this.savedCheckpoint
+            ? { ...this.initialSetup, resume: this.savedCheckpoint }
+            : this.initialSetup;
+        this.restaurant.stop();
+        this.settledKey = null;
+        this.dayCardKey = null;
+        this.restaurant.start(setup, { solo: true });
+        this.publishRestaurantUi(this.restaurant.current()!);
+        if (this.savedCheckpoint && this.restaurant.current()?.phase === 'planning') {
+            this.restaurant.host({
+                kind: 'open',
+                roster: setup.chefs.map(chef => ({ ...chef })),
+            });
+        }
+    }
+
+    private persistPlanningCheckpoint(state: KitchenState, force = false): Promise<void> {
+        const run = state.run;
+        if (!run || state.phase !== 'planning' || run.status !== 'on' || this.restaurant.me < 0) {
+            return Promise.resolve();
+        }
+        const key = `${run.id}:${run.day}`;
+        if (!force && this.savedCheckpoint?.runId === run.id && this.savedCheckpoint.day === run.day) {
+            return this.checkpointWrite?.key === key ? this.checkpointWrite.promise : Promise.resolve();
+        }
+        const checkpoint = checkpointOf(state, this.checkpointMeta());
+        if (!checkpoint) return Promise.resolve();
+        this.savedCheckpoint = checkpoint;
+        const promise = this.records.saveCheckpoint(checkpoint).catch(error => {
+            console.error('[Cafe3D] saving the café checkpoint failed', error);
+        });
+        this.checkpointWrite = { key, promise };
+        return promise;
+    }
+
+    private checkpointMeta(): { savedAt: number; palette: { tileset: string; variant: string }; names: Record<string, string> } {
+        const dungeon = getDungeonById(this.startPalette);
+        const swatch = dungeon
+            ? atlasSwatch(getSwatchDef(`swatch_wall_${dungeon.tileset.toLowerCase()}`)?.art)
+            : undefined;
+        const names: Record<string, string> = {};
+        for (const peer of this.party.peers()) names[peer.peerId] = peer.name;
+        names[this.party.selfId] = this.t('story.restaurant.hud.you');
+        return {
+            savedAt: Date.now(),
+            palette: swatch ?? { tileset: dungeon?.tileset ?? 'tiny-woods', variant: '0' },
+            names,
+        };
     }
 
     private cameraFrame(dtSec: number) {
@@ -254,6 +627,9 @@ export class Cafe3dViewComponent {
         }
         const a = padButtonPressed(pad, LibGamepadButton.A);
         if (a && !this.padAWas) this.interact();
+        const start = padButtonPressed(pad, LibGamepadButton.START);
+        if (start && !this.padStartWas) void this.openPause();
+        this.padStartWas = start;
         this.padAWas = a;
         return pose;
     }
@@ -273,6 +649,12 @@ export class Cafe3dViewComponent {
         };
         const keydown = (event: KeyboardEvent) => {
             if (event.target !== canvas || event.repeat || event.isComposing) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                void this.openPause();
+                return;
+            }
             if (event.key === ' ' || event.key === 'Enter' || event.key.toLowerCase() === 'e') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -341,6 +723,8 @@ export class Cafe3dViewComponent {
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
+        this.planning.clear();
+        this.hud.clear();
         if (this.ownsSession) {
             this.restaurant.stop();
             this.ownsSession = false;
@@ -359,9 +743,10 @@ export class Cafe3dViewComponent {
         }
         if (this.destroyed) return;
         if (!state) {
-            this.interrupt();
+            this.close();
             return;
         }
+        this.publishRestaurantUi(state);
         try {
             this.scene = new Cafe3dScene(canvas, state, {
                 resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
@@ -384,37 +769,84 @@ export class Cafe3dViewComponent {
     }
 
     private async attachSession(): Promise<KitchenState | null> {
-        if (this.restaurant.active) return this.waitForState();
+        if (this.restaurant.active) {
+            const stats = this.restaurant.stats();
+            this.serviceKey = stats?.run ?? '';
+            this.soloService = stats?.solo ?? false;
+            this.attachPlanningSink();
+            return this.waitForState();
+        }
 
         const running = this.party.isActive() ? await this.restaurant.findRunning(500) : null;
         if (this.destroyed) return null;
         if (running) {
             this.restaurant.spectate(running);
             this.ownsSession = true;
+            this.soloService = false;
+            this.serviceKey = running;
+            this.attachPlanningSink();
             return this.waitForState();
         }
 
-        const setup = await this.setupFromLobby();
+        const start = await this.openLobby();
+        if (!start) return null;
         if (this.destroyed) return null;
-        this.restaurant.start(setup, { solo: !this.party.isActive() });
+        const setup = start.setup;
+        this.initialSetup = setup;
+        this.savedCheckpoint = setup.resume ?? null;
+        this.startPalette = start.palette;
+        this.soloService = setup.chefs.length <= 1 && setup.chefs.every(chef => chef.peer === this.party.selfId);
+        this.serviceKey = kitchenRunId(setup.seed);
+        this.restaurant.start(setup, { solo: this.soloService });
         this.ownsSession = true;
+        this.attachPlanningSink();
         return this.restaurant.current();
     }
 
-    private async setupFromLobby(): Promise<KitchenSetup> {
+    private attachPlanningSink(): void {
+        this.detachPlanning?.();
+        this.detachPlanning = this.planning.attach(input => {
+            this.restaurant.host(input);
+        });
+    }
+
+    private async openLobby(): Promise<RestaurantStart | null> {
+        const record = await this.records.load().catch(() => this.records.record());
+        if (this.destroyed) return null;
+        this.lobby.setUnlocks(unlocksOfRecord(record));
+        this.lobby.setCheckpoints(checkpointEntriesOf(record.runs));
         let species = '0252';
         try {
             const leader = await this.save.getLeader();
             if (leader) species = String(leader.dexNo);
         } catch (error) {
-            console.error('[Cafe3D] leader could not be read for the kitchen setup', error);
+            console.error('[Cafe3D] leader could not be read for the café lobby', error);
         }
-        // Use the lobby's existing setup builder. Renderer choice is local to
-        // this component and is intentionally absent from KitchenSetup.
-        this.lobby.resetDraft(DEFAULT_BLUEPRINT_ID);
-        const start = this.lobby.solo(species);
-        if (!start) throw new Error('Café 3D could not build the restaurant setup');
-        return { ...start.setup, countdownSeconds: 0 };
+        const ref = this.dialogs.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
+            RestaurantLobbyDialogComponent,
+            {
+                data: {
+                    selfSpecies: species,
+                    blueprintId: DEFAULT_BLUEPRINT_ID,
+                    palette: 'tiny-woods',
+                    run: this.runFacts(),
+                },
+            },
+        );
+        this.lobbyRef = ref;
+        const start = (await firstValueFrom(ref.closed)) as RestaurantStart | undefined;
+        if (this.lobbyRef === ref) this.lobbyRef = null;
+        return start ?? null;
+    }
+
+    private runFacts(): KitchenRunSetup {
+        const record = this.records.record();
+        const facts: KitchenRunSetup = {
+            dishes: unlockedDishes(record),
+            playlist: runPlaylist(record.records ?? []),
+        };
+        if (record.cafeName) facts.sign = record.cafeName;
+        return facts;
     }
 
     private waitForState(timeoutMs = 10_000): Promise<KitchenState | null> {
