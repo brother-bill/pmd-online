@@ -104,6 +104,7 @@ export class PmdDialogScrollDirective {
     readonly scrollTop = signal(0);
     readonly maxScrollTop = signal(0);
     private readonly nameRevision = signal(0);
+    private readonly geometryRevision = signal(0);
 
     /** The ID used by the ARIA scrollbar control's required aria-controls. */
     readonly targetId = signal('');
@@ -130,6 +131,7 @@ export class PmdDialogScrollDirective {
     });
 
     thumbHeightPx = computed(() => {
+        this.geometryRevision();
         const viewport = this.element.clientHeight;
         if (viewport <= 0) return 0;
         return Math.min(viewport, Math.max(18, (viewport * viewport) / Math.max(viewport, this.element.scrollHeight)));
@@ -190,6 +192,7 @@ export class PmdDialogScrollDirective {
         const max = Math.max(0, this.element.scrollHeight - this.element.clientHeight);
         this.maxScrollTop.set(max);
         this.scrollTop.set(Math.max(0, Math.min(max, this.element.scrollTop)));
+        this.geometryRevision.update(value => value + 1);
         this.overflowing.set(this.enabled() && max > AUTO_SCROLL.overflowEpsilonPx);
     }
 

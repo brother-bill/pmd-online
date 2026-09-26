@@ -167,6 +167,24 @@ describe('appPmdDialogScroll — the scrollbar is the keyboard stop', () => {
             expect(document.activeElement).toBe(bar);
         });
 
+        it('recomputes thumb geometry after the region dimensions change', async () => {
+            const { fixture, el, directive } = await render();
+            setGeometry(el, 900, 300);
+            el.scrollTop = 300;
+            directive.remeasure();
+            fixture.detectChanges();
+
+            expect(directive.thumbHeightPx()).toBe(100);
+            expect(directive.thumbTopPx()).toBe(100);
+
+            setGeometry(el, 1000, 400);
+            el.scrollTop = 300;
+            directive.remeasure();
+
+            expect(directive.thumbHeightPx()).toBe(160);
+            expect(directive.thumbTopPx()).toBe(120);
+        });
+
         it('is nothing at all in the modes where the body does not scroll', async () => {
             const { fixture, el, directive } = await render();
             setGeometry(el, 900, 300);
