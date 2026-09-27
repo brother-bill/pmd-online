@@ -10,6 +10,8 @@
  * - growth curve = medium-fast (level³), the mainline median
  */
 
+import { BALANCE } from '../../../config/balance.config';
+
 /**
  * XP awarded for defeating an enemy of the given BST and level.
  *
@@ -21,7 +23,7 @@
  * truncate to 1 XP, which is how a whole 5-floor clear could pass without
  * a single level-up.
  *
- * The /15 divisor is tuned for PMD kill volume (~15–40 kills per 5-floor
+ * The balance divisors are tuned for PMD kill volume (~15–40 kills per 5-floor
  * full clear vs a handful per mainline route). Re-simulated 2026-07-15
  * (scratchpad xp-sim.mjs) against the DL..DL+4 floor curve: a light
  * player (3 kills/floor) tracks DL−2..DL+5 across all 104 dungeons, a
@@ -31,9 +33,9 @@
  * endgame and the first clear level-less.
  */
 export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
-    const baseExp = Math.round((bst * bst) / 1500);
+    const baseExp = Math.round((bst * bst) / BALANCE.xpBstDivisor);
     const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
-    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / 15) + 1);
+    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / BALANCE.xpYieldDivisor) + 1);
 }
 
 /** PMD share rule: the killer earns full XP, other party members half. */
