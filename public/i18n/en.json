@@ -4072,6 +4072,17 @@
                     "none-cleared": "Kecleon: “Nothing for the floor yet. Clear a dungeon and bring me the memory of it — that’s how a floor gets made.”",
                     "none-here": "Kecleon: “None of the places you’ve cleared make a floor. Clear somewhere new and bring me the memory of it!”"
                 }
+            },
+            "loading": "Kecleon is stocking the shelf…",
+            "refresh": {
+                "button": "Refresh ({{cost}})",
+                "aria": "Refresh Kecleon's stock for {{cost}} Poké — {{left}} left today",
+                "none": "No refreshes left",
+                "none-aria": "No refreshes left today — Kecleon restocks tomorrow",
+                "spent": "Kecleon: “I’ve shown you everything I have today, friend. Come back tomorrow!”",
+                "short": "Kecleon: “You’re a little short on Poké, friend!”",
+                "failed": "Kecleon: “That didn’t work. Try again!”",
+                "done": "Kecleon: “Fresh stock just arrived!”"
             }
         },
         "dungeon": {

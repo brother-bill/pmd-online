@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { ShopRefreshService } from './shop-refresh.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 
+/** The caller's day — the dialog passes DailyCycleService's key. */
+const DAY = '2026-09-27';
+
 describe('ShopRefreshService', () => {
     let service: ShopRefreshService;
 
@@ -55,7 +58,7 @@ describe('ShopRefreshService', () => {
 
     describe('refresh count tracking', () => {
         it('should return 0 for no record', () => {
-            const count = service.getRefreshCountToday(undefined, 'items');
+            const count = service.getRefreshCountToday(undefined, 'items', DAY);
             expect(count).toBe(0);
         });
 
@@ -64,31 +67,31 @@ describe('ShopRefreshService', () => {
                 dateUtc: '2020-01-01',
                 counts: { items: 2 } as any,
             };
-            const count = service.getRefreshCountToday(oldRecord, 'items');
+            const count = service.getRefreshCountToday(oldRecord, 'items', DAY);
             expect(count).toBe(0);
         });
 
         it('should record first refresh', () => {
-            const updated = service.recordRefresh(undefined, 'items');
+            const updated = service.recordRefresh(undefined, 'items', DAY);
             expect(updated.counts.items).toBe(1);
         });
 
         it('should increment on same day', () => {
-            let record = service.recordRefresh(undefined, 'items');
+            let record = service.recordRefresh(undefined, 'items', DAY);
             expect(record.counts.items).toBe(1);
 
-            record = service.recordRefresh(record, 'items');
+            record = service.recordRefresh(record, 'items', DAY);
             expect(record.counts.items).toBe(2);
         });
 
         it('should track different shop kinds independently', () => {
-            let record = service.recordRefresh(undefined, 'items');
-            record = service.recordRefresh(record, 'tms');
-            record = service.recordRefresh(record, 'wares');
+            let record = service.recordRefresh(undefined, 'items', DAY);
+            record = service.recordRefresh(record, 'tms', DAY);
+            record = service.recordRefresh(record, 'wares', DAY);
 
-            expect(service.getRefreshCountToday(record, 'items')).toBe(1);
-            expect(service.getRefreshCountToday(record, 'tms')).toBe(1);
-            expect(service.getRefreshCountToday(record, 'wares')).toBe(1);
+            expect(service.getRefreshCountToday(record, 'items', DAY)).toBe(1);
+            expect(service.getRefreshCountToday(record, 'tms', DAY)).toBe(1);
+            expect(service.getRefreshCountToday(record, 'wares', DAY)).toBe(1);
         });
 
         it('should reset on new day', () => {
@@ -96,9 +99,29 @@ describe('ShopRefreshService', () => {
                 dateUtc: '2020-01-01',
                 counts: { items: 5 } as any,
             };
-            const updated = service.recordRefresh(record, 'items');
+            const updated = service.recordRefresh(record, 'items', DAY);
             expect(updated.counts.items).toBe(1);
-            expect(updated.dateUtc).not.toBe('2020-01-01');
+            expect(updated.dateUtc).toBe(DAY);
+        });
+
+        it('never rewinds a record that is already on a later day', () => {
+            // A dialog left open across midnight books its refresh against
+            // the day it opened on; that must not wipe tomorrow's count.
+            const tomorrow = { dateUtc: '2026-09-28', counts: { items: 1 } };
+            expect(service.recordRefresh(tomorrow, 'items', DAY)).toBe(tomorrow);
+        });
+    });
+
+    describe('the daily cap', () => {
+        it('is two — a refresh is a rare convenience, not a slot machine (owner, 2026-09-27)', () => {
+            expect(BALANCE.shopRefresh.maxRefreshesPerDay).toBe(2);
+            expect(service.canRefresh(1)).toBe(true);
+            expect(service.canRefresh(2)).toBe(false);
+        });
+
+        it('keeps the cost curve: 100, then 150', () => {
+            expect(service.getCostForNextRefresh(0)).toBe(100);
+            expect(service.getCostForNextRefresh(1)).toBe(150);
         });
     });
 });
