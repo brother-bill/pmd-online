@@ -178,6 +178,17 @@ export const BALANCE = {
     multiplayerXpShare: 'full' as 'full' | 'split',
 
     /**
+     * Dungeon progression curve inputs. XP yield uses the base-stat-total
+     * approximation from the dex, while the level values keep the main quest
+     * moving one step at a time without hardcoding the curve into its users.
+     */
+    xpBstDivisor: 1500,
+    xpYieldDivisor: 15,
+    dungeonLevelSlope: 0.95,
+    dungeonFloorLevelSpan: 4,
+    dungeonBossLevelOffset: 5,
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
@@ -356,10 +367,10 @@ export const BALANCE = {
      */
     bossHpPerExtraMember: 1.5,
     /**
-     * Boss damage sits above the mob scalar (0.65) and skips the ranged
-     * penalty, but NOT at raw calc: 1.0 with a real kit two-shot on-curve
-     * players (level-10 Zapdos vs level-9 starters). Tune this, not the
-     * mob knobs, when boss damage feels off.
+     * Boss damage skips the ranged penalty, but NOT at raw calc: 1.0 with a
+     * real kit two-shot on-curve players (level-10 Zapdos vs level-9
+     * starters). Tune this separately from the mob scalar when boss damage
+     * feels off.
      */
     bossDamageScalar: 0.7,
     /**
