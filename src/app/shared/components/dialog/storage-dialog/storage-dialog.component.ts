@@ -13,13 +13,12 @@ import {
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { LibGamepadService } from '@singularity/ngx-ui';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
-import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -39,7 +38,6 @@ import {
     stepQty,
 } from '../../../lib/items/storage-quantity';
 import { BALANCE } from '../../../config/balance.config';
-import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 
 /**
  * The kinds the filter splits on. `base` is home furniture and garden stock
@@ -69,21 +67,6 @@ function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
     if (category && HELD_CATEGORIES.has(category)) return 'held';
     return 'dungeon';
 }
-
-/**
- * The quantity picker's big step from a controller: the triggers, which are
- * the pad's PageUp/PageDown (`DIALOG_PAGE_*`) everywhere else. Own action
- * names for the reason the icon grid gives its own — actions are keyed by
- * name on a root singleton, and a shared name would let one owner's
- * teardown unregister the other's binding.
- */
-const PAD = {
-    QTY_LESS: 'pmdStorageQtyLess',
-    QTY_MORE: 'pmdStorageQtyMore',
-} as const;
-
-/** Live storage dialogs per gamepad service, so the last one out unregisters. */
-const padHolders = new WeakMap<LibGamepadService, number>();
 
 /** A bag or vault cell: what it is, how much of it, and what is stuck. */
 interface StorageCell {
@@ -862,8 +845,7 @@ export class StorageDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
-    private readonly gamepad = inject(LibGamepadService);
-    private readonly bindings = inject(InputBindingsService);
+    private readonly pageInput = inject(DialogPageInputService);
     private readonly destroyRef = inject(DestroyRef);
 
     /**
@@ -1075,34 +1057,16 @@ export class StorageDialogComponent {
     constructor() {
         void this.refresh();
 
-        const holders = padHolders.get(this.gamepad) ?? 0;
-        if (holders === 0) {
-            this.gamepad.registerAction(PAD.QTY_LESS, {
-                gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
-            });
-            this.gamepad.registerAction(PAD.QTY_MORE, {
-                gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
-            });
-        }
-        padHolders.set(this.gamepad, holders + 1);
-        const pad = this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down') return;
-            // Pad actions are global: only while the focus is in THIS
-            // dialog's open panel, so a trigger anywhere else stays a page.
+        // The quantity picker's big step from a controller: the triggers,
+        // which page every list everywhere else (`DialogPageInputService`).
+        // Only while focus is in THIS dialog's open panel, so a trigger on
+        // the grid behind it stays a page turn.
+        const pad = this.pageInput.turns().subscribe(direction => {
             const panel = this.host.nativeElement.querySelector('.panel');
             if (!panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
-            if (event.action === PAD.QTY_LESS) this.nudge(-BALANCE.storageQtyBigStep);
-            else if (event.action === PAD.QTY_MORE) this.nudge(BALANCE.storageQtyBigStep);
+            this.nudge(direction * BALANCE.storageQtyBigStep);
         });
-        this.destroyRef.onDestroy(() => {
-            pad.unsubscribe();
-            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
-            padHolders.set(this.gamepad, left);
-            if (left === 0) {
-                this.gamepad.unregisterAction(PAD.QTY_LESS);
-                this.gamepad.unregisterAction(PAD.QTY_MORE);
-            }
-        });
+        this.destroyRef.onDestroy(() => pad.unsubscribe());
     }
 
     protected emptyMessage(): string {

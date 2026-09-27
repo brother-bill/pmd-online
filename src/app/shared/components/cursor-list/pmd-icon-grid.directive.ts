@@ -10,11 +10,12 @@ import {
     untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { BALANCE } from '../../config/balance.config';
-import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -41,22 +42,6 @@ export interface PmdIconRow<T> {
     cells: readonly PmdIconSlot<T>[];
 }
 
-/**
- * Page turning from a controller — the TRIGGERS now, not the shoulders
- * (`DIALOG_PAGE_PREV`/`NEXT`; the tab strip took LB/RB, and its docblock has
- * the whole argument). Its own action names, deliberately NOT the cursor
- * list's: `LibGamepadService.registerAction` is keyed by name on a root
- * singleton and fires every action whose mapping holds the button, so two
- * names on one button coexist while ONE name shared between two owners would
- * let the first teardown unregister the survivor's binding.
- */
-const PAD = {
-    PAGE_PREV: 'pmdIconGridPagePrev',
-    PAGE_NEXT: 'pmdIconGridPageNext',
-} as const;
-
-/** Live icon grids per gamepad service — see `padHolders` in the cursor list. */
-const padHolders = new WeakMap<LibGamepadService, number>();
 
 const ROW = '[role="row"]';
 const CELL = '[role="gridcell"]';
@@ -162,7 +147,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
 
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
-    private readonly gamepad = inject(LibGamepadService);
+    private readonly pageInput = inject(DialogPageInputService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
@@ -253,28 +238,14 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
             untracked(() => this.focusLanding());
         });
 
-        const holders = padHolders.get(this.gamepad) ?? 0;
-        if (holders === 0) {
-            this.gamepad.registerAction(PAD.PAGE_PREV, {
-                gamepad: {
-                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)],
-                },
-            });
-            this.gamepad.registerAction(PAD.PAGE_NEXT, {
-                gamepad: {
-                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)],
-                },
-            });
-        }
-        padHolders.set(this.gamepad, holders + 1);
-
-        const pad = this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down') return;
-            // Pad actions are global: without this every grid in the app
-            // would turn its page on one press of L1.
+        // Page turning from a controller — the TRIGGERS, from the one source
+        // every paged surface shares (`DialogPageInputService`); the tab
+        // strip took LB/RB, and its docblock has the whole argument.
+        const pad = this.pageInput.turns().subscribe(direction => {
+            // Page turns are global: without this every grid in the app
+            // would turn its page on one pull of LT.
             if (!this.element.contains(this.documentRef.activeElement)) return;
-            if (event.action === PAD.PAGE_PREV) this.pageBy(-1);
-            else if (event.action === PAD.PAGE_NEXT) this.pageBy(1);
+            this.pageBy(direction);
         });
 
         const observer =
@@ -301,12 +272,6 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
             pad.unsubscribe();
-            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
-            padHolders.set(this.gamepad, left);
-            if (left === 0) {
-                this.gamepad.unregisterAction(PAD.PAGE_PREV);
-                this.gamepad.unregisterAction(PAD.PAGE_NEXT);
-            }
         });
     }
 
@@ -458,8 +423,9 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * time, which is what `rowWrap="nowrap"` leaves room for (doc 29 §3.2).
      */
     protected onKeydown(event: KeyboardEvent): void {
-        if (event.key === 'PageUp' || event.key === 'PageDown') {
-            this.pageBy(event.key === 'PageDown' ? 1 : -1);
+        const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
+        if (page) {
+            this.pageBy(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1);
             event.preventDefault();
             event.stopPropagation();
             return;

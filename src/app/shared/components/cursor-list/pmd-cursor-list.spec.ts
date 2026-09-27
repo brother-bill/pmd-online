@@ -8,6 +8,11 @@ import { PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from './pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
 import { BALANCE } from '../../config/balance.config';
+import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { pullPageTrigger } from '../../../../testing/fake-gamepad';
 
 /**
  * The cursor-list mechanism (docs/design/29-retro-lists.md).
@@ -293,8 +298,72 @@ describe('appPmdCursorList', () => {
         const id = host.querySelector('.list')!.getAttribute('aria-describedby');
         expect(id).toBeTruthy();
         expect(host.querySelector(`#${id}`)!.textContent!.trim()).toBe(
-            'Page 1 of 3, 12 entries',
+            'Page 1 of 3, 12 entries. Press PgUp for the previous page and PgDn for the next page.',
         );
+    });
+
+    // Owner playtest 2026-09-27: LT/RT already paged, and nothing said so.
+    describe('the page cue', () => {
+        async function use(device: 'keyboard' | 'gamepad' | 'touch'): Promise<void> {
+            TestBed.inject(InputDeviceService).use(device);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        }
+
+        function cues(): HTMLElement[] {
+            return Array.from(host.querySelectorAll<HTMLElement>('.rail .cue'));
+        }
+
+        function description(): string {
+            const id = host.querySelector('.list')!.getAttribute('aria-describedby');
+            return host.querySelector(`#${id}`)!.textContent!.trim();
+        }
+
+        it('flanks the chevrons with the pair for the device in hand, hidden from AT', async () => {
+            await use('keyboard');
+            expect(cues().map(cue => cue.textContent!.trim())).toEqual(['PgUp', 'PgDn']);
+            await use('gamepad');
+            expect(cues().map(cue => cue.textContent!.trim())).toEqual(['LT', 'RT']);
+            expect(description()).toBe(
+                'Page 1 of 3, 12 entries. Press LT for the previous page and RT for the next page.',
+            );
+            // Decoration: the sentence above is what a screen reader hears.
+            for (const cue of cues()) expect(cue.getAttribute('aria-hidden')).toBe('true');
+            // …and the counter stays between the chevrons, the cues outside them.
+            const order = Array.from(host.querySelector('.rail')!.querySelectorAll('.cue, .chev'));
+            expect(order.map(el => el.className.split(' ')[0])).toEqual(['cue', 'chev', 'chev', 'cue']);
+        });
+
+        it('says nothing on touch, where the chevrons are a tap away', async () => {
+            await use('touch');
+            expect(cues()).toEqual([]);
+            expect(description()).toBe('Page 1 of 3, 12 entries');
+        });
+
+        it('relabels with a remap, and the remapped key is the one that pages', async () => {
+            TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.DIALOG_PAGE_NEXT, {
+                keys: ['n'],
+            });
+            await use('keyboard');
+            expect(cues().map(cue => cue.textContent!.trim())).toEqual(['PgUp', 'N']);
+            await press('n');
+            expect(windowStart()).toBe(PAGE + 1);
+            await press('PageDown');
+            expect(windowStart()).toBe(PAGE + 1); // no longer bound
+        });
+
+        it('LT/RT turn the focused list, and only while focus is in it', async () => {
+            const pages = TestBed.inject(DialogPageInputService);
+            pullPageTrigger(pages, 1);
+            await press('Shift'); // settle, through the same path a key takes
+            expect(windowStart()).toBe(PAGE + 1);
+            expect(counter()).toBe('Page 2 / 3');
+            (document.activeElement as HTMLElement).blur();
+            pullPageTrigger(pages, 1);
+            await press('Shift');
+            expect(counter()).toBe('Page 2 / 3');
+        });
     });
 
     it('the cursor follows focus without stealing it (click into the middle)', async () => {
@@ -499,6 +568,6 @@ describe('appPmdCursorList pageSize="auto"', () => {
         // 12 items, 2 to a window.
         const list = host.querySelector('.list')!;
         const described = document.getElementById(list.getAttribute('aria-describedby')!);
-        expect(described!.textContent!.trim()).toBe('Page 1 of 6, 12 entries');
+        expect(described!.textContent!.trim()).toMatch(/^Page 1 of 6, 12 entries\./);
     });
 });

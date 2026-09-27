@@ -10,6 +10,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 import { PmdDialogLists } from './pmd-dialog-lists';
+import { PmdPageCueComponent, injectPageCue } from './pmd-page-cue.component';
 import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
 
 /** Unique ids for the description each rail points its list at. */
@@ -33,6 +34,14 @@ let railSeq = 0;
  * - The live region speaks on PAGE CHANGE ONLY. Announcing every cursor
  *   move would be a torrent on top of the position the row already
  *   announces.
+ * - The LT/RT (PgUp/PgDn) cue either side is `aria-hidden` for the same
+ *   reason; its sentence rides on the end of the description instead.
+ *
+ * The cue (`app-pmd-page-cue`) is the tab strip's LB/RB cue for pages: owner
+ * playtest 2026-09-27 could not find a way to page the Guild Register from
+ * a pad, and the triggers had been doing it all along with nothing on
+ * screen to say so. Only when there is a second page to turn to, as the
+ * strip shows its cue only for a second tab.
  *
  * Line-height note (screen space — read shared/config/ui-scale.config.ts):
  * `▲`/`▼` are glyphs `Pokemon-MD` does NOT have, so they are laid out by
@@ -45,7 +54,7 @@ let railSeq = 0;
     selector: 'app-pmd-cursor-rail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AutoScrollOverflowDirective],
+    imports: [AutoScrollOverflowDirective, PmdPageCueComponent],
     host: {
         '[style.display]': 'suppressed() ? "none" : null',
     },
@@ -54,6 +63,9 @@ let railSeq = 0;
             class="rail"
             [attr.role]="label() ? 'group' : null"
             [attr.aria-label]="label() || null">
+            @if (showCue()) {
+            <app-pmd-page-cue side="prev" />
+            }
             <button
                 type="button"
                 class="chev"
@@ -74,6 +86,9 @@ let railSeq = 0;
                 (click)="list().pageBy(1)">
                 <span class="glyph" aria-hidden="true">▼</span>
             </button>
+            @if (showCue()) {
+            <app-pmd-page-cue side="next" />
+            }
         </div>
         <span class="sr-only" [id]="descriptionId">{{ description() }}</span>
         <span class="sr-only" role="status" aria-live="polite">{{ announcement() }}</span>
@@ -207,11 +222,15 @@ export class PmdCursorRailComponent {
         }),
     );
 
+    private readonly cue = injectPageCue();
+    protected readonly showCue = computed(() => this.list().pageCount() > 1 && !!this.cue());
+
     protected readonly description = computed(() =>
-        this.t('list_nav.description', {
+        this.t(this.showCue() ? 'list_nav.description_hint' : 'list_nav.description', {
             page: this.list().pageIndex() + 1,
             pages: this.list().pageCount(),
             total: this.list().total(),
+            hint: this.cue()?.hint ?? '',
         }),
     );
 

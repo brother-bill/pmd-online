@@ -177,7 +177,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         tab(element, 'market').click();
         await flush(fixture);
         expect(browse).toHaveBeenCalledTimes(1);
-        element.querySelector<HTMLButtonElement>('.pager button:last-child')!.click();
+        element.querySelector<HTMLButtonElement>('.pager button:last-of-type')!.click();
         await flush(fixture);
         expect(browse).toHaveBeenCalledTimes(2);
         expect(browse.mock.calls[1][0]).toMatchObject({ cursor: 'next-page' });
@@ -504,7 +504,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
                 await flush(fixture);
                 const list = element.querySelector<HTMLElement>('.pane .rows')!;
                 const next = element.querySelector<HTMLButtonElement>(
-                    '.frame-foot .chev:last-child',
+                    '.frame-foot .chev:last-of-type',
                 )!;
                 const positions = () =>
                     [...list.querySelectorAll('[aria-posinset]')].map(row =>

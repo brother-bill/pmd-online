@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DialogService } from './dialog.service';
+import { DialogPageInputService } from '../input/dialog-page-input.service';
+import { pullPageTrigger } from '../../../../testing/fake-gamepad';
 
 /**
  * Scrolling a dialog without a mouse (WCAG 2.1.1) — owner, 2026-09-23: the
@@ -23,8 +25,6 @@ const PAD = {
     UP: 'pmdDialogUp',
     DOWN: 'pmdDialogDown',
     CONFIRM: 'pmdDialogConfirm',
-    PAGE_UP: 'pmdDialogPageUp',
-    PAGE_DOWN: 'pmdDialogPageDown',
 } as const;
 
 /** The pond with no tickets: header control, a region of dead rows, footer. */
@@ -232,9 +232,9 @@ describe('DialogService — scroll regions', () => {
             const event = press('PageDown');
             expect(event.defaultPrevented).toBe(true);
             expect(region.scrollTop).toBeCloseTo(PAGE);
-            padDown(PAD.PAGE_DOWN);
+            pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
             expect(region.scrollTop).toBeCloseTo(PAGE * 2);
-            padDown(PAD.PAGE_UP);
+            pullPageTrigger(TestBed.inject(DialogPageInputService), -1);
             expect(region.scrollTop).toBeCloseTo(PAGE);
             press('PageUp');
             expect(region.scrollTop).toBe(0);

@@ -5,6 +5,8 @@ import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
+import { pullPageTrigger } from '../../../../testing/fake-gamepad';
 import { PmdDialogFrameComponent } from '../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
@@ -52,11 +54,9 @@ class HostComponent {
 describe('frame list coordination', () => {
     let fixture: ComponentFixture<HostComponent>;
     let host: HTMLElement;
-    let pad: Subject<{ type: string; action: string }>;
     const walkFocus = vi.fn();
 
     beforeEach(async () => {
-        pad = new Subject();
         walkFocus.mockReset();
         await TestBed.configureTestingModule({
             imports: [HostComponent],
@@ -75,7 +75,7 @@ describe('frame list coordination', () => {
                     useValue: {
                         registerAction: vi.fn(),
                         unregisterAction: vi.fn(),
-                        buttonEvents: () => pad,
+                        buttonEvents: () => new Subject(),
                     },
                 },
             ],
@@ -144,7 +144,7 @@ describe('frame list coordination', () => {
     it('pages only the focused list from the pad and only the active list from touch', async () => {
         lists()[1].querySelector('button')!.focus();
         await settle();
-        pad.next({ type: 'down', action: 'pmdCursorPageNext' });
+        pullPageTrigger(TestBed.inject(DialogPageInputService), 1);
         await settle();
         expect(document.activeElement?.textContent?.trim()).toBe('Vault 2');
         expect(lists()[0].textContent).toContain('Bag 0');
