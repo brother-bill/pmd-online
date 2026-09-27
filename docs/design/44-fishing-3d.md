@@ -7,6 +7,13 @@ _Provenance: **written by a fleet job as a proposal**, not by the owner. Fleet j
 > automatically, and fishing uses one timed bite window with one configured
 > strike. The proposed 2D mode, wrangle/timing phases, and Patient/Simple
 > options below are not part of the implementation.
+>
+> **Update (owner playtest 2026-09-27):** the lake now fills a full-view
+> overlay (`PondOverlayComponent`, a screen-space sibling of the canvas)
+> instead of a dialog tab, the player casts (no cast on open, no automatic
+> recast), the bite window is 1.5 s, and Patient fishing returns as the
+> timer's off switch (WCAG 2.2.1). The separate Full screen button is gone —
+> the overlay already fills the view.
 
 **The owner's idea (2026-09-23), paraphrased from the ticket:** a **3D
 fishing mode** as an optional tab beside the current 2D fishing. The leader

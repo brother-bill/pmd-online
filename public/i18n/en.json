@@ -3219,12 +3219,6 @@
                 "active": "Fishing",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
-                "tab": {
-                    "fish": "Fish",
-                    "log": "Log",
-                    "rods": "Rods & Prizes",
-                    "lake": "Lakeside 3D"
-                },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "how": {
                     "1": "Cast, then watch the bobber. Something down there is making up its mind.",
@@ -3324,14 +3318,15 @@
                     },
                     "recentre": "Recentre",
                     "controls": {
-                        "keyboard": "When the bobber dips, press {{strike}} once to catch. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
-                        "gamepad": "Press {{strike}} once when the bobber dips to catch. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
-                        "touch": "Tap the action button once when the bobber dips to catch. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
+                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to catch — wait too long and it gets away. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
+                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to catch — wait too long and it gets away. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to catch — wait too long and it gets away. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
                     },
                     "action": {
+                        "cast": "Cast",
                         "waiting": "Waiting for a bite…",
                         "strike": "Catch it!"
                     },
@@ -3348,18 +3343,16 @@
                         "timing": "The fish is thrashing at the surface.",
                         "landed": "{{catch}} leapt out of the water onto the jetty.",
                         "escaped": "The line has gone slack, and the wake heads out into the lake.",
-                        "missed": "The bobber has bobbed back up. Nothing is on the line."
+                        "missed": "The bobber has bobbed back up. Nothing is on the line.",
+                        "starting": "The line flies out over the lake."
                     },
-                    "lineOut": "Reel your line in before switching views.",
-                    "settingsHint": {
-                        "text": "Tip: “{{patient}}” and “{{simple}}”, on the {{tab}} tab, give the same odds without the timing fight.",
-                        "dismiss": "Dismiss"
-                    },
-                    "fullscreen": {
-                        "enter": "Full screen",
-                        "exit": "Exit full screen"
-                    }
-                }
+                    "missedTip": "Too quick? Turn on “{{patient}}” under {{controls}} and the bite waits for you."
+                },
+                "button": {
+                    "log": "Log",
+                    "rods": "Rods & Prizes"
+                },
+                "panelClose": "Close"
             }
         },
         "quickchat": {

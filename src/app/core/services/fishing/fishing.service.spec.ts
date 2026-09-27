@@ -447,6 +447,71 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             clock.mockRestore();
         });
 
+        it('a strike window of a second and a half: a slow strike lands nothing', async () => {
+            const clock = await cast3d(pokemonCatch());
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + 1 + 1_499);
+            service.advance();
+            expect(service.phase()).toBe('bite');
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + 1 + 1_500);
+            service.press();
+            expect(service.phase()).toBe('missed');
+            await service.settled();
+            expect(addToRoster).not.toHaveBeenCalled();
+        });
+
+        it('nothing casts on its own: a result stays up until the player casts again', async () => {
+            const clock = await cast3d(pokemonCatch());
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + BALANCE.fishStrikeWindowMs + 2);
+            service.advance();
+            expect(service.phase()).toBe('missed');
+            // However long it sits there.
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + BALANCE.fishStrikeWindowMs + 60_000);
+            service.advance();
+            expect(service.phase()).toBe('missed');
+
+            await service.cast();
+            expect(service.phase()).toBe('wait');
+            expect(service.messages()).toEqual(['story.fishing.msg.cast']);
+        });
+
+        it('cast() leaves a line already in the water alone', async () => {
+            await cast3d(pokemonCatch());
+            expect(service.phase()).toBe('bite');
+            await service.cast();
+            expect(service.phase()).toBe('bite');
+        });
+
+        it('Patient fishing keeps the bite on the hook until the strike, and lands the same roll', async () => {
+            const profile = vi.spyOn(TestBed.inject(SaveService), 'getProfile').mockResolvedValue({
+                rankPoints: 0,
+                settings: { patientFishing: true },
+            } as unknown as Awaited<ReturnType<SaveService['getProfile']>>);
+            await service.loadSettings();
+            expect(service.patientFishing()).toBe(true);
+            profile.mockRestore();
+
+            const clock = await cast3d(pokemonCatch({ tier: 'rare' }));
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + 10 * 60_000);
+            service.advance();
+            expect(service.phase()).toBe('bite');
+            service.press();
+            expect(service.phase()).toBe('landed');
+            await service.settled();
+            expect(service.lastCatch()?.tier).toBe('rare');
+        });
+
+        it('Patient fishing is saved into the profile settings, keeping the keys already there', async () => {
+            let written: Record<string, unknown> | undefined;
+            vi.spyOn(TestBed.inject(SaveService), 'mutateProfile').mockImplementation(async mutate => {
+                const { patch } = mutate({ settings: { chatMutes: ['x'] } } as never);
+                written = patch.settings as Record<string, unknown>;
+                return null as never;
+            });
+            await service.setPatientFishing(true);
+            expect(service.patientFishing()).toBe(true);
+            expect(written).toEqual({ chatMutes: ['x'], patientFishing: true });
+        });
+
         it('clears the 3D state when the lake session ends', async () => {
             await cast3d(pokemonCatch());
             service.end();

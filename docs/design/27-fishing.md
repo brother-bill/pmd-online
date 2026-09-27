@@ -17,6 +17,16 @@ produces the same answer._
 > the timed bite window. There is no 2D reel, hold/release phase, or
 > Patient/Simple fishing choice. The reward, progression, contest, and
 > grant-ledger rules below remain the fishing authority.
+>
+> **Interaction update (owner playtest 2026-09-27):** the pond is a full-view
+> overlay over the game canvas, not a dialog; Log and Rods & Prizes are
+> buttons that open side panels over the lake at any time. Nothing casts on
+> its own — the player presses Cast, and after a catch or a miss the lake
+> returns to Cast. The bite window is `BALANCE.fishStrikeWindowMs` (1.5 s).
+> **Patient fishing is back** (Controls panel on the lake, profile setting
+> `patientFishing`): it removes the bite's time limit with the same odds,
+> which is what keeps the short window WCAG 2.2.1-compliant. Simple reel
+> stays retired — one press already lands the catch.
 
 **The owner's ask:** *"catch any water type pokemon, even legendaries (all
 with their own spawn chance based on rarity/strength/etc). Timed event
@@ -737,9 +747,9 @@ are invisible to CI.
 - **Contest day key**: `contestSpeciesForDayKey` identical for a server day
   key and a device day key that agree; a spec in `pmd-contracts` mirrors the
   visitor spec.
-- **e2e** (deploy-time, not in fleet jobs): open the pond, wait for the
-  automatic cast to reach its bite, strike once, and assert the roster gained
-  a level-5 entry in storage.
+- **e2e** (deploy-time, not in fleet jobs): open the pond, Cast, wait for
+  the bite, strike once, and assert the roster gained a level-5 entry in
+  storage.
 
 ## Definition of done
 

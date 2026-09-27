@@ -28,30 +28,44 @@ export function arcPoint(from: Vec3, to: Vec3, t: number, height: number): Vec3 
     };
 }
 
-/** One configured interaction is available only while there is a bite. */
-export type LakeAction = 'waiting' | 'strike';
+/**
+ * The lake's one button, by phase. The player casts (owner playtest
+ * 2026-09-27: nothing casts on its own), waits while the line is out, and
+ * strikes on the bite; after a catch or a miss the lake is back at Cast.
+ */
+export type LakeAction = 'cast' | 'waiting' | 'strike';
 
 export function lakeActionFor(phase: LakePhase): LakeAction {
-    return phase === 'bite' ? 'strike' : 'waiting';
+    switch (phase) {
+        case 'bite':
+            return 'strike';
+        case 'starting':
+        case 'wait':
+            return 'waiting';
+        default:
+            return 'cast';
+    }
 }
 
-/** All phases except the bite wait for the next automatic action. */
+/** Only the line in the water has nothing to press for. */
 export function lakeActionIdle(phase: LakePhase): boolean {
-    return phase !== 'bite';
+    return lakeActionFor(phase) === 'waiting';
 }
 
 /** Explicit, so every key is greppable (validate:story-keys). */
 export const LAKE_ACTION_KEYS: Readonly<Record<LakeAction, string>> = {
+    cast: 'story.fishing.ui.lake.action.cast',
     waiting: 'story.fishing.ui.lake.action.waiting',
     strike: 'story.fishing.ui.lake.action.strike',
 };
 
 /**
  * What the canvas's accessible name adds for each phase (§3.4) — said on a
- * phase change, never per frame. Idle adds nothing: the scene is the view.
+ * phase change, never per frame. At rest the line is ready to cast.
  */
 export const LAKE_PHASE_SCENE_KEYS: Readonly<Partial<Record<LakePhase, string>>> = {
-    starting: 'story.fishing.ui.lake.phase.cast',
+    idle: 'story.fishing.ui.lake.phase.cast',
+    starting: 'story.fishing.ui.lake.phase.starting',
     wait: 'story.fishing.ui.lake.phase.wait',
     bite: 'story.fishing.ui.lake.phase.bite',
     landed: 'story.fishing.ui.lake.phase.landed',

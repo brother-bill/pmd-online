@@ -74,7 +74,7 @@ export type FishingPurchase = 'refused' | 'bought' | 'owed';
  */
 export type CatchDestination = 'bag' | 'storage' | 'held';
 
-/** An item Whiscash is holding (owed, no room yet) — the pond dialog's notice. */
+/** An item Whiscash is holding (owed, no room yet) — the pond overlay's notice. */
 export interface FishingHeldItem {
     itemId: string;
     qty: number;
@@ -114,6 +114,9 @@ export interface FishingCatchView {
 }
 
 const TICK_MS = 33;
+
+/** Profile settings key for Patient fishing (the same key the 2D pond used). */
+const PATIENT_SETTING = 'patientFishing';
 
 /** The lake's row for a roll: the bite's tier, or junk. */
 export function catchTier(caught: FishingCatch): Fish3dTier {
@@ -161,7 +164,7 @@ export class FishingService {
     private resolution: Promise<void> | null = null;
     /**
      * An item caught this visit had no room and is owed. `leave()` offers the
-     * make-room panel for it once the pond dialog has handed the screen back —
+     * make-room panel for it once the pond overlay has handed the screen back —
      * never mid-cast, where the lake owns the screen and the panel would open
      * under a player still acting on a bite.
      */
@@ -178,6 +181,7 @@ export class FishingService {
     private readonly _messages = signal<readonly string[]>([]);
     private readonly _rod = signal<FishingRodId | null>(null);
     private readonly _lastCatch = signal<FishingCatchView | null>(null);
+    private readonly _patient = signal(false);
 
     /** Fishing is active (the hub scene locks player input on this). */
     readonly active = computed(() => this._phase() !== 'idle');
@@ -189,8 +193,35 @@ export class FishingService {
     readonly rod = this._rod.asReadonly();
     /** What the last landing put on the hook — the lake's catch card. */
     readonly lastCatch = this._lastCatch.asReadonly();
+    /**
+     * Patient fishing (WCAG 2.2.1): the bite stays on the hook until the
+     * player strikes. Same roll, same odds — only the timer goes. Off by
+     * default; the lake's Controls panel turns it on, and the miss card says
+     * where it is.
+     */
+    readonly patientFishing = this._patient.asReadonly();
+
     constructor() {
         this.destroyRef.onDestroy(() => this.stopTimer());
+    }
+
+    // ─── Settings (profile.settings — synced, no schema change needed) ───
+
+    /** Read the player's fishing settings; the lake calls this as it opens. */
+    async loadSettings(): Promise<void> {
+        const profile = await this.save.getProfile();
+        this._patient.set(profile.settings?.[PATIENT_SETTING] === true);
+    }
+
+    /** Takes effect from the next cast; a line already out keeps its window. */
+    async setPatientFishing(on: boolean): Promise<void> {
+        this._patient.set(on);
+        // Read inside the lock: the settings map is shared with chat's mutes
+        // and unlock list, and a spread of a stale map drops their keys.
+        await this.save.mutateProfile(current => ({
+            patch: { settings: { ...current.settings, [PATIENT_SETTING]: on } },
+            result: null,
+        }));
     }
 
     // ─── Rod / gate context ───
@@ -211,6 +242,18 @@ export class FishingService {
     }
 
     // ─── Session ───
+
+    /**
+     * The player's Cast: a fresh line from the lake at rest, or after a
+     * result card. Nothing casts on its own (owner playtest 2026-09-27: "right
+     * now it's just playing itself") — this is the only way a line goes out
+     * in play, and a line already in the water is left alone.
+     */
+    async cast(): Promise<void> {
+        const phase = this._phase();
+        if (phase === 'landed' || phase === 'missed') this.end();
+        await this.start();
+    }
 
     /**
      * Cast the line. Resolves the rod from live progress; no-op if none.
@@ -256,7 +299,10 @@ export class FishingService {
         this._lastCatch.set(null);
         this.pendingCatch = null;
         this.lastPhase = null;
-        this.machine3d = new FishingMachine3d(fishingMachine3dConfig(), performance.now());
+        this.machine3d = new FishingMachine3d(
+            fishingMachine3dConfig({ patient: this._patient() }),
+            performance.now(),
+        );
         this._snapshot3d.set(this.machine3d.snapshot());
         this._phase.set('wait');
         this.session.updateLocalStatus({ fs: 1 });
@@ -286,7 +332,7 @@ export class FishingService {
 
     /**
      * The player leaves the lake (Leave, Ⓑ, the leave key). Ends the
-     * session, then — once the landing has settled and the pond dialog is gone —
+     * session, then — once the landing has settled and the pond overlay is gone —
      * offers the make-room panel if something caught this visit had nowhere
      * to go. Declining it, or closing it, leaves the item owed: the pond
      * dialog keeps saying Whiscash has it, hub entry offers it again, and
@@ -574,7 +620,7 @@ export class FishingService {
      * Every item goes through the grant ledger, which is the only path that
      * cannot lose one: bag if it fits, Kangaskhan Storage if the bag does
      * not, and otherwise OWED — a durable row that survives a reload, shows
-     * on the pond dialog as held by Whiscash, and is delivered by the next
+     * on the pond overlay as held by Whiscash, and is delivered by the next
      * drain (leaving the pond, hub entry, a freed slot at the storage
      * counter). The berry used to call `addToBag` and, on a full bag, open
      * the make-room panel mid-cast; a dismissed panel — or one that only
@@ -695,7 +741,7 @@ export class FishingService {
         // `pending` is no room. `declined` cannot come from here (the pond
         // never asks mid-cast), and a pruned tombstone reads as null — both
         // are "not in the bag or storeroom", and saying held is the answer
-        // that sends the player to the pond dialog rather than a bag that
+        // that sends the player to the pond overlay rather than a bag that
         // does not have it.
         this.heldThisVisit = true;
         return 'held';
@@ -766,7 +812,7 @@ export class FishingService {
      * (`fishingPrizeGrantId`), so this is idempotent — a player who already
      * has their aquarium gets `already-granted` and nothing moves.
      *
-     * Called when the pond dialog opens, which is both where the receipts are
+     * Called when the pond overlay opens, which is both where the receipts are
      * visible and the one place every owner is guaranteed to pass through.
      * Non-interactive: a make-room panel ambushing someone who opened a
      * station to read their catch log would be worse than owing them the

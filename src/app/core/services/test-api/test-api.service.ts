@@ -61,8 +61,8 @@ import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../shared/config/input-bindings.config';
-import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import { FishingService } from '../fishing/fishing.service';
+import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { RhythmService } from '../rhythm/rhythm.service';
 import type { RhythmLane } from '../../../shared/config/rhythm.config';
@@ -179,7 +179,9 @@ function sceneObjectKeys(object: unknown): string[] {
 
 /**
  * Town stations e2e can open directly — the same components and data the
- * scene that owns each one opens.
+ * scene that owns each one opens. The pond is here by name only: it is a
+ * full-view overlay rather than a dialog (owner playtest 2026-09-27), so
+ * `openHubStation('pond')` puts up `PondOverlayService` instead.
  *
  * Deliberately NOT keyed by map. Doc 32 §3 moved `megashop`, `dojo`, `yard`
  * and `rps` onto the Guild Grounds and `pond` and `post` onto the Landing,
@@ -190,7 +192,7 @@ function sceneObjectKeys(object: unknown): string[] {
  * the station is walkable, which is what the per-map reach specs are for.
  */
 const HUB_STATION_DIALOGS: Record<
-    | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party' | 'pond'
+    | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
     | 'post' | 'rps' | 'shop' | 'storage' | 'team' | 'tmshop' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
@@ -215,7 +217,6 @@ const HUB_STATION_DIALOGS: Record<
     // The hand game (doc 21 §4). Opened with no `data`, so it mints its own
     // seed and reads today's tell — the same set the station opens.
     rps: { component: RpsDialogComponent },
-    pond: { component: PondDialogComponent },
     /** The Team Log (doc 19): Charter page e2e opens it DOM-only. */
     log: { component: TeamLogDialogComponent },
     /**
@@ -266,6 +267,7 @@ export class TestApiService {
     private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
+    private readonly pond = inject(PondOverlayService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
@@ -1334,7 +1336,24 @@ export class TestApiService {
                 phase: this.fishing.phase(),
                 rod: this.fishing.rod(),
                 messages: [...this.fishing.messages()],
+                patient: this.fishing.patientFishing(),
             }),
+            /**
+             * The pond overlay itself (owner playtest 2026-09-27: full view,
+             * not a dialog). `close()` resolves once the lake has gone and
+             * woken Phaser — the same order the reset below relies on.
+             */
+            pond: {
+                open: () => {
+                    void this.pond.open();
+                    return true;
+                },
+                close: () => this.pond.close(),
+                isOpen: () => this.pond.isOpen(),
+            },
+            /** The player's Cast — from rest, or after a result card. */
+            castFishing: () => this.fishing.cast(),
+            setPatientFishing: (on: boolean) => this.fishing.setPatientFishing(on),
             startFishing: () => this.fishing.start(),
             fishingPress: () => this.fishing.press(),
             endFishing: () => this.fishing.end(),
@@ -1357,7 +1376,7 @@ export class TestApiService {
             fishingCard: () => this.fishing.lastCatch(),
             /** Leave the pond like the player does (may offer the make-room panel). */
             leaveFishing: () => this.fishing.leave(),
-            /** What the pond dialog would say Whiscash is holding. */
+            /** What the pond would say Whiscash is holding. */
             fishingHeld: () => this.fishing.heldForYou(),
             storageContents: () => this.save.getStorage(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
@@ -1525,14 +1544,18 @@ export class TestApiService {
                 await this.endAnyCutscene();
 
                 this.dialogs.closeAll();
-                // …and the two overlays that are NOT CDK dialogs, so
-                // `closeAll()` cannot see them. Both cover the screen and
-                // swallow pointer events, and `.click()` has no default
-                // timeout — so a gallery left open by `asset-gallery.spec.ts`
-                // surfaced as `bag-stacking` sitting on a click for the full
-                // 90 seconds, with no hint of which test had caused it.
+                // …and the overlays that are NOT CDK dialogs, so `closeAll()`
+                // cannot see them. They cover the screen and swallow pointer
+                // events, and `.click()` has no default timeout — so a gallery
+                // left open by `asset-gallery.spec.ts` surfaced as
+                // `bag-stacking` sitting on a click for the full 90 seconds,
+                // with no hint of which test had caused it.
                 this.gallery.setOpen(false);
                 this.homeEditor.close();
+                // The pond is AWAITED: its lake wakes Phaser's loop as it is
+                // destroyed, a change detection after the close, and that
+                // wake must land before the park below rather than after it.
+                await this.pond.close();
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     leaveDebugRun?: () => void;
                     returnToDebugHub?: () => boolean;
@@ -1633,7 +1656,11 @@ export class TestApiService {
              * any scene — it is the dialog, not the counter (doc 32 §3 moved
              * four of these onto the Guild Grounds).
              */
-            openHubStation: (station: keyof typeof HUB_STATION_DIALOGS) => {
+            openHubStation: (station: keyof typeof HUB_STATION_DIALOGS | 'pond') => {
+                if (station === 'pond') {
+                    void this.pond.open();
+                    return true;
+                }
                 const entry = HUB_STATION_DIALOGS[station];
                 if (!entry) return false;
                 this.dialogs.open(

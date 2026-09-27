@@ -5,7 +5,7 @@ import { FISHING_3D } from '../../shared/config/fishing-3d.config';
  * `DailyCycleService`, with its local-clock fallback. Presentation only —
  * day and night do not change what bites.
  *
- * Three-free on purpose: the pond dialog's copy and the spec read it
+ * Three-free on purpose: the pond overlay's copy and the spec read it
  * without pulling in the renderer.
  */
 
