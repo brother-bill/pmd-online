@@ -178,6 +178,22 @@ export const BALANCE = {
     multiplayerXpShare: 'full' as 'full' | 'split',
 
     /**
+     * Dungeon progression curve inputs. XP yield uses the base-stat-total
+     * approximation from the dex, while the level values keep the main quest
+     * moving one step at a time without hardcoding the curve into its users.
+     */
+    /** Base-stat-total square divisor for the dex-derived base XP estimate. */
+    xpBstDivisor: 1500,
+    /** XP yield divisor; four regular defeats per floor keeps a first-clear lead near the next gate. */
+    xpYieldDivisor: 80,
+    /** Recommended level increase per dungeon unlock, before rounding. */
+    dungeonLevelSlope: 0.95,
+    /** Regular-floor level range above the dungeon's recommended level. */
+    dungeonFloorLevelSpan: 4,
+    /** Boss level increase over the dungeon's recommended level. */
+    dungeonBossLevelOffset: 5,
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
@@ -332,13 +348,14 @@ export const BALANCE = {
     ],
     /**
      * Applied to all enemy outgoing damage vs player/allies.
-     * 2026-07-15 rebalance: 0.65 → 0.8 — walking regen (naturalRegen) came
+     * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →
+     * 0.9 — walking regen (naturalRegen) came
      * back, so between-fight attrition is largely recoverable; regular
      * floors were trivial next to on-curve bosses ("Lv15 Piplup destroys
      * Western Cave mobs, boss feels right"). Mob pressure has to land
      * DURING fights now that HP recovers between them.
      */
-    enemyDamageScalar: 0.8,
+    enemyDamageScalar: 0.9,
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
      * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
@@ -364,12 +381,12 @@ export const BALANCE = {
      */
     bossHpPerExtraMember: 1.5,
     /**
-     * Boss damage sits above the mob scalar (0.65) and skips the ranged
-     * penalty, but NOT at raw calc: 1.0 with a real kit two-shot on-curve
-     * players (level-10 Zapdos vs level-9 starters). Tune this, not the
-     * mob knobs, when boss damage feels off.
+     * Boss damage skips the ranged penalty, but NOT at raw calc: 1.0 with a
+     * real kit two-shot on-curve players (level-10 Zapdos vs level-9
+     * starters). Tune this separately from the mob scalar when boss damage
+     * feels off.
      */
-    bossDamageScalar: 0.7,
+    bossDamageScalar: 0.8,
     /**
      * Bosses read from their own BP cap (never below the mob tier cap):
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a

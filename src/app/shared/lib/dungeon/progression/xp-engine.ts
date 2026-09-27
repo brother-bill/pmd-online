@@ -3,12 +3,14 @@
  *
  * Showdown dex data carries neither base-experience yields nor growth
  * rates, so both are approximated deterministically:
- * - base exp ≈ BST² / 1500 (quadratic tracks the mainline table across the
+ * - base exp ≈ BST² / configured divisor (quadratic tracks the mainline table across the
  *   whole range: Bidoof 42 vs real 50, Charizard 190 vs 240, Mewtwo 308 vs
  *   306 — a flat BST/2 overshoots early-route mons 2×, which snowballed
  *   early-game levels)
  * - growth curve = medium-fast (level³), the mainline median
  */
+
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * XP awarded for defeating an enemy of the given BST and level.
@@ -21,19 +23,16 @@
  * truncate to 1 XP, which is how a whole 5-floor clear could pass without
  * a single level-up.
  *
- * The /15 divisor is tuned for PMD kill volume (~15–40 kills per 5-floor
- * full clear vs a handful per mainline route). Re-simulated 2026-07-15
- * (scratchpad xp-sim.mjs) against the DL..DL+4 floor curve: a light
- * player (3 kills/floor) tracks DL−2..DL+5 across all 104 dungeons, a
- * normal one (5/floor) gains ~3 levels on the first Tiny Woods clear and
- * rides DL+5..DL+7 — inside doc 02 §3's band. The previous /18 (tuned for
- * the old DL−2..DL+2 spawns) left light players 8 levels UNDER by the
- * endgame and the first clear level-less.
+ * The balance divisors are tuned for PMD kill volume (~15–40 kills per 5-floor
+ * full clear vs a handful per mainline route). The progression spec simulates
+ * a level-5 lead, four regular defeats per floor, and the authored boss count
+ * through dungeons 1–20; the configured divisor keeps every post-clear lead
+ * within three levels of the next dungeon's recommendation.
  */
 export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
-    const baseExp = Math.round((bst * bst) / 1500);
+    const baseExp = Math.round((bst * bst) / BALANCE.xpBstDivisor);
     const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
-    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / 15) + 1);
+    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / BALANCE.xpYieldDivisor) + 1);
 }
 
 /** PMD share rule: the killer earns full XP, other party members half. */
