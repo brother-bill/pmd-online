@@ -2334,17 +2334,11 @@
                 "active": "つり中",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
-                "tab": {
-                    "fish": "Fish",
-                    "log": "Log",
-                    "rods": "Rods & Prizes",
-                    "lake": "湖畔3D"
-                },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "currentRod": "Rod",
                 "contestToday": "Today's contest catch: {{species}}",
-                "patient": "Patient fishing",
-                "patientHint": "The strike window stays open until you press — same odds, no timer.",
+                "patient": "のんびりつり",
+                "patientHint": "ボタンを押すまでアタリが続きます。確率は同じで、時間制限はありません。",
                 "simpleReel": "Simple reel",
                 "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
                 "totalCatches": "{{n}} total catches",
@@ -2439,14 +2433,15 @@
                     },
                     "recentre": "視点リセット",
                     "controls": {
-                        "keyboard": "ウキが沈んだら{{strike}}を一度押して釣り上げます。カメラ:矢印キーかWASDで回転、QとEでズーム、Rで視点を戻します。マウスのドラッグとホイールも使えます。",
-                        "gamepad": "ウキが沈んだら{{strike}}を一度押して釣り上げます。カメラ:スティックで回転、LTとRTでズーム、R3で視点を戻します。",
-                        "touch": "ウキが沈んだらアクションボタンを一度タップして釣り上げます。カメラ:湖をドラッグして回転、ピンチでズーム、「視点リセット」で元に戻します。",
+                        "keyboard": "{{strike}}で竿を投げ、ウキが沈んだらすぐにもう一度押して釣り上げます。遅れると逃げられます。カメラ:矢印キーかWASDで回転、QとEでズーム、Rで視点を戻します。マウスのドラッグとホイールも使えます。",
+                        "gamepad": "{{strike}}で竿を投げ、ウキが沈んだらすぐにもう一度押して釣り上げます。遅れると逃げられます。カメラ:スティックで回転、LTとRTでズーム、R3で視点を戻します。",
+                        "touch": "「投げる」をタップして竿を投げ、ウキが沈んだらすぐにもう一度タップして釣り上げます。遅れると逃げられます。カメラ:湖をドラッグして回転、ピンチでズーム、「視点リセット」で元に戻します。",
                         "button": "操作方法",
                         "title": "操作方法",
                         "close": "閉じる"
                     },
                     "action": {
+                        "cast": "投げる",
                         "waiting": "アタリを待っています…",
                         "strike": "釣り上げる!"
                     },
@@ -2463,18 +2458,16 @@
                         "timing": "魚が水面であばれています。",
                         "landed": "{{catch}}が水からはね上がり、桟橋に着地しました。",
                         "escaped": "糸がゆるみ、波の跡が沖へ遠ざかっていきます。",
-                        "missed": "ウキが浮かび上がりました。何もかかっていません。"
+                        "missed": "ウキが浮かび上がりました。何もかかっていません。",
+                        "starting": "糸が湖の上へ飛んでいきます。"
                     },
-                    "lineOut": "表示を切りかえる前に糸を巻き上げてください。",
-                    "settingsHint": {
-                        "text": "ヒント:「{{tab}}」タブの「{{patient}}」と「{{simple}}」なら、タイミングの勝負なしで同じ確率でつれます。",
-                        "dismiss": "閉じる"
-                    },
-                    "fullscreen": {
-                        "enter": "全画面",
-                        "exit": "全画面を終了"
-                    }
-                }
+                    "missedTip": "むずかしいときは「{{controls}}」の「{{patient}}」をオンにすると、アタリが待ってくれます。"
+                },
+                "button": {
+                    "log": "記録",
+                    "rods": "竿と景品"
+                },
+                "panelClose": "閉じる"
             }
         },
         "quickchat": {

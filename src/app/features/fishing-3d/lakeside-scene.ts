@@ -48,7 +48,7 @@ import {
  * Plain three.js, no Angular — `LakesideViewComponent` owns it and decides
  * WHEN (open, resize, close, context loss); this decides WHAT is drawn.
  * Only this folder and `shared/lib/three/` import three, and both are only
- * reachable through the pond dialog's `@defer` block, so the renderer never
+ * reachable through the pond overlay's `@defer` block, so the renderer never
  * lands in the main chunk (`lakeside-chunk.spec.ts` holds that line).
  *
  * The leader stands at the end of the jetty facing the water, idling

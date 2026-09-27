@@ -46,3 +46,10 @@
 @if (uiOverlayReady$ | async) {
     <app-transfer-notice-banner></app-transfer-notice-banner>
 }
+<!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
+     the canvas and everything above it, instead of in a dialog. Screen space
+     for the chat's reason — it is sized to the real viewport, not the canvas
+     box, so a portrait phone gets the whole screen and not a 390x180 strip. -->
+@if (pond.isOpen()) {
+    <app-pond-overlay></app-pond-overlay>
+}

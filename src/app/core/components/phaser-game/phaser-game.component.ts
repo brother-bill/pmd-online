@@ -33,6 +33,8 @@ import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/ch
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
+import { PondOverlayComponent } from '../../../shared/components/overlays/pond/pond-overlay.component';
+import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -52,11 +54,13 @@ import { TitleVideoService } from '../../services/title-video/title-video.servic
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,
+        PondOverlayComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
+    protected readonly pond = inject(PondOverlayService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);

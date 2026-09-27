@@ -1281,8 +1281,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'One strike at the bite', paragraphs: [
-                'Opening Whiscash Pond takes you straight to the lake and starts a cast. Wait for the nibble, then press your configured Fishing Strike action once. If you do not strike in time, the fish gets away; there is no reel or timing minigame afterward.',
-                `The bite stays open for ${BALANCE.fishStrikeWindowMs / 1000} seconds. Keyboard, gamepad, and touch all trigger the same strike, and the phase is also announced in words. Reduced motion keeps the lake readable without the catch animation.`,
+                'Whiscash Pond covers the whole screen with the lake. Nothing happens until you cast: press Cast (or your Fishing Strike action), wait for the nibble, then press it again once. If you do not strike in time, the fish gets away and the lake waits for your next cast; there is no reel or timing minigame afterward.',
+                `The bite stays open for ${BALANCE.fishStrikeWindowMs / 1000} seconds. Patient fishing, under Controls on the lake, removes that time limit entirely with the same odds. Keyboard, gamepad, and touch all trigger the same cast and strike, and the phase is also announced in words. Reduced motion keeps the lake readable without the catch animation.`,
+                'Log and Rods & Prizes are buttons along the top of the pond. They open panels over the lake at any time, even with a line out.',
                 'The lake is a 3D scene with the leader, line, bobber, plants, rocks, and trees. If 3D is unavailable, the pond explains that and lets you leave; it does not switch to another fishing game.',
                 'Catches can be Pokémon or junk, including pearls, berries, and lost lines. The journal records your catches; daily contests and pond tickets give you further goals.',
             ] },
