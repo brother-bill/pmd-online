@@ -5486,7 +5486,9 @@
         "page_announce": "Page {{page}} of {{pages}}",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
-        "next_page": "Next page"
+        "next_page": "Next page",
+        "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",
+        "description_hint": "Page {{page}} of {{pages}}, {{total}} entries. {{hint}}"
     },
     "dungeon": {
         "log": {

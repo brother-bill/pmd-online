@@ -15,7 +15,6 @@ import type { WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -28,6 +27,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import type { PmdCursorRailHost } from '../../cursor-list/pmd-cursor-list.directive';
 import {
     PmdGridWindowDirective,
@@ -45,8 +45,6 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
-import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
-import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import { activeFilterCount, originOf } from '../../../lib/roster/roster-query';
 import type { RosterSort } from '../../../lib/roster/roster-query';
@@ -114,12 +112,6 @@ const COLUMN_COUNT = 2;
 
 /** The five actions a roster row offers, in the order the menu lists them. */
 type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
-
-/** Pad actions, overlay-prefixed so they can't collide with gameplay. */
-const PAD = {
-    PAGE_PREV: 'pmdRosterPagePrev',
-    PAGE_NEXT: 'pmdRosterPageNext',
-} as const;
 
 /**
  * Team management (doc 08 §5) and the Guild Register (doc 28 §6).
@@ -205,6 +197,7 @@ const PAD = {
         RegisteredSealComponent,
         RankBadgeComponent,
         PmdCursorRailComponent,
+        PmdPagerDirective,
         PmdGridWindowDirective,
         PmdRowMenuComponent,
         Grid,
@@ -627,7 +620,10 @@ const PAD = {
                  the same thing is one announcement too many). -->
             <div class="footer" pmdDialogFooter>
                 @if (panel() === 'list') {
-                <app-pmd-cursor-rail [list]="rail" />
+                <!-- appPmdPager: LT/RT and PgUp/PgDn turn the roster from
+                     anywhere in the dialog, and only while the list (and so
+                     this rail) is what is showing. -->
+                <app-pmd-cursor-rail [list]="rail" appPmdPager (pmdPageTurn)="pageFromShortcut($event)" />
                 }
                 <div class="pager">
                     <span class="selected-count">{{ selectedLabel() }}</span>
@@ -1234,8 +1230,6 @@ export class TeamManagementDialogComponent {
     private readonly session = inject(PartySessionService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
-    private readonly bindings = inject(InputBindingsService);
-    private readonly gamepad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
@@ -1477,30 +1471,6 @@ export class TeamManagementDialogComponent {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
 
-        // Page turning from a controller: the TRIGGERS, read from the shared
-        // binding the cursor list and the icon grid also page on, so the
-        // register cannot drift from the rest of the game — and the shoulders
-        // are the tab strip's now (`PmdTabStripComponent`). Overlay-prefixed
-        // action ids, so they can never collide with gameplay bindings
-        // (doc 10's two input worlds).
-        this.gamepad.registerAction(PAD.PAGE_PREV, {
-            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
-        });
-        this.gamepad.registerAction(PAD.PAGE_NEXT, {
-            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
-        });
-        const pad = this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down') return;
-            if (event.action === PAD.PAGE_PREV) void this.prevPage();
-            if (event.action === PAD.PAGE_NEXT) void this.nextPage();
-        });
-        this.document.addEventListener('keydown', this.onKeydown, true);
-        this.destroyRef.onDestroy(() => {
-            pad.unsubscribe();
-            this.gamepad.unregisterAction(PAD.PAGE_PREV);
-            this.gamepad.unregisterAction(PAD.PAGE_NEXT);
-            this.document.removeEventListener('keydown', this.onKeydown, true);
-        });
     }
 
     /** One keyed string; a missing key renders as the key (StoryScript rule). */
@@ -1595,12 +1565,14 @@ export class TeamManagementDialogComponent {
         void this.turnPage(direction, direction === 1 ? -1 : 1);
     }
 
-    protected async prevPage(): Promise<void> {
-        await this.turnPage(-1);
-    }
-
-    protected async nextPage(): Promise<void> {
-        await this.turnPage(1);
+    /**
+     * LT/RT and PgUp/PgDn (`PmdPagerDirective`, on the rail). The same
+     * source the cursor list and the icon grid page on, so the register
+     * cannot drift from the rest of the game — and the shoulders are the tab
+     * strip's (`PmdTabStripComponent`).
+     */
+    protected pageFromShortcut(direction: 1 | -1): void {
+        void this.turnPage(direction);
     }
 
     /**
@@ -1631,19 +1603,6 @@ export class TeamManagementDialogComponent {
             injector: this.injector,
         });
     }
-
-    private readonly onKeydown = (event: KeyboardEvent): void => {
-        // Only while this dialog holds the page — it's modal, but a stray
-        // PageUp from another overlay must not turn our pages.
-        if (!this.host.nativeElement.isConnected) return;
-        if (event.key === 'PageUp') {
-            event.preventDefault();
-            void this.prevPage();
-        } else if (event.key === 'PageDown') {
-            event.preventDefault();
-            void this.nextPage();
-        }
-    };
 
     // ─── filters ───
 

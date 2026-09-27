@@ -4607,7 +4607,9 @@
         "page_announce": "Page {{page}} of {{pages}}",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
-        "next_page": "Next page"
+        "next_page": "Next page",
+        "hint": "{{prev}} で前のページ、{{next}} で次のページに切り替えます。",
+        "description_hint": "{{pages}} ページ中 {{page}} ページ目、{{total}} 件。{{hint}}"
     },
     "dungeon": {
         "log": {

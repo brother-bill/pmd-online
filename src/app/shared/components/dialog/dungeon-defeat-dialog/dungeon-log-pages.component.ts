@@ -11,6 +11,11 @@ import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types';
+import { PmdPageCueComponent, injectPageCue } from '../../cursor-list/pmd-page-cue.component';
+import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
+
+/** Unique ids for the page-key hint each log's buttons point at. */
+let logPagesSeq = 0;
 
 /**
  * A signal that changes on every ngx-translate language switch — read it in
@@ -44,6 +49,7 @@ export function injectLanguageChanges() {
 @Component({
     selector: 'app-dungeon-log-pages',
     standalone: true,
+    imports: [PmdPageCueComponent, PmdPagerDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <ol class="log-lines" [attr.aria-label]="label()"
@@ -52,12 +58,25 @@ export function injectLanguageChanges() {
                 <li>{{ line.turn }} {{ line.text }}</li>
             }
         </ol>
-        <div class="pages">
+        <!-- appPmdPager: LT/RT and PgUp/PgDn turn the log from anywhere in
+             its dialog; older is "previous", as the buttons read. -->
+        <div class="pages" appPmdPager (pmdPageTurn)="changePage($event)">
+            @if (pageCount() > 1) {
+            <app-pmd-page-cue side="prev" />
+            }
             <button type="button" class="pmd-button" [disabled]="page() === 0"
+                [attr.aria-describedby]="hintId()"
                 (click)="changePage(-1)">{{ labels().older }}</button>
             <span role="status">{{ labels().page }}</span>
             <button type="button" class="pmd-button" [disabled]="page() === pageCount() - 1"
+                [attr.aria-describedby]="hintId()"
                 (click)="changePage(1)">{{ labels().newer }}</button>
+            @if (pageCount() > 1) {
+            <app-pmd-page-cue side="next" />
+            }
+            @if (hintId(); as id) {
+            <span class="sr-only" [id]="id">{{ cue()!.hint }}</span>
+            }
         </div>
     `,
     styles: [`
@@ -66,6 +85,10 @@ export function injectLanguageChanges() {
         .log-lines { padding-left: 24px; overflow-wrap: anywhere; }
         .log-lines li { margin-bottom: 8px; }
         .pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .sr-only {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+        }
     `],
 })
 export class DungeonLogPagesComponent {
@@ -79,6 +102,14 @@ export class DungeonLogPagesComponent {
 
     /** Bumps on every language switch. */
     private readonly lang = injectLanguageChanges();
+
+    /** LT/RT or PgUp/PgDn beside Older/Newer; null on touch. */
+    protected readonly cue = injectPageCue();
+    private readonly hintSeq = ++logPagesSeq;
+    /** The hint's id while there is a hint and a second page to turn to. */
+    protected readonly hintId = computed(() =>
+        this.cue() && this.pageCount() > 1 ? `pmd-log-pages-${this.hintSeq}-hint` : null,
+    );
 
     protected readonly pageCount = computed(() =>
         Math.max(1, Math.ceil(this.lines().length / this.pageSize())),
