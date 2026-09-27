@@ -23,6 +23,7 @@ import { CUSTOMER_ANIMATIONS, HUB_NPC_ANIMATIONS } from '../../shared/config/spr
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
+import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
 import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 import { cafe3dFacingCell, cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
@@ -103,6 +104,9 @@ const PROGRESS_COLOURS = {
     burnt: 0x5d5d5d,
 } as const;
 
+/** The shared PMD resolver's Substitute sheet, used when a CDN sheet fails. */
+const PLACEHOLDER_SPRITE_ID = '0000';
+
 /** Three.js renderer over the existing blueprint and pure kitchen state. */
 export class Cafe3dScene {
     private readonly renderer: THREE.WebGLRenderer;
@@ -126,6 +130,8 @@ export class Cafe3dScene {
     private readonly customers = new Map<string, CustomerVisual>();
     private readonly target = makeTargetVisual();
     private readonly sheetLoads = new Map<string, Promise<PmdSpriteSheet>>();
+    /** Rejected loads stay negative for this renderer session. */
+    private readonly failedSheets = new Map<string, Error>();
     private readonly chefMounts = new Map<string, Promise<boolean>>();
     private readonly customerMounts = new Map<string, Promise<boolean>>();
     private state: KitchenState;
@@ -275,6 +281,7 @@ export class Cafe3dScene {
         this.chefs.clear();
         this.customers.clear();
         this.sheetLoads.clear();
+        this.failedSheets.clear();
         this.chefMounts.clear();
         this.customerMounts.clear();
         for (const token of this.stationTokens.values()) disposeObject(token.root);
@@ -552,9 +559,7 @@ export class Cafe3dScene {
             const signature = actorSignature(data.species, shiny);
             const visual = this.chefs.get(index);
             if (!visual || visual.signature !== signature) {
-                void this.mountChef(index, data, shiny).catch(error => {
-                    console.error('[Cafe3D] chef sprite could not load', error);
-                });
+                void this.mountChef(index, data, shiny).catch(() => undefined);
                 return;
             }
             this.placeChef(visual, data, grid, nowMs);
@@ -574,9 +579,7 @@ export class Cafe3dScene {
                 const visual = this.customers.get(key);
                 const signature = actorSignature(member.species, false);
                 if (!visual || visual.signature !== signature) {
-                    void this.mountCustomer(key, member.species).catch(error => {
-                        console.error('[Cafe3D] customer sprite could not load', error);
-                    });
+                    void this.mountCustomer(key, member.species).catch(() => undefined);
                     return;
                 }
                 this.placeCustomer(visual, group, member, before?.members[index], grid, nowMs);
@@ -659,25 +662,38 @@ export class Cafe3dScene {
 
     private preloadCustomerSpecies(state: KitchenState): void {
         const species = new Set(state.schedule.flatMap(arrival => arrival.species));
-        for (const dexId of species) {
-            void this.loadSheet(dexId, CUSTOMER_ANIMATIONS, false).catch(() => undefined);
+        for (const speciesName of species) {
+            void this.loadSheet(resolveCafe3dSpriteId(speciesName), CUSTOMER_ANIMATIONS, false).catch(() => undefined);
         }
     }
 
     private loadSheet(dexId: string, animations: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
-        const key = `${dexId.padStart(4, '0')}|${shiny ? 's' : 'n'}|${animations.join(',')}`;
+        const resolvedDexId = resolveCafe3dSpriteId(dexId);
+        const key = `${resolvedDexId}|${shiny ? 's' : 'n'}|${animations.join(',')}`;
         let pending = this.sheetLoads.get(key);
         if (!pending) {
-            pending = this.sprites.load(dexId, animations, { shiny });
+            const failure = this.failedSheets.get(key);
+            if (failure) return Promise.reject(failure);
+            pending = this.sprites.load(resolvedDexId, animations, { shiny });
             this.sheetLoads.set(key, pending);
             pending.then(
                 () => undefined,
-                () => {
-                    if (this.sheetLoads.get(key) === pending) this.sheetLoads.delete(key);
+                error => {
+                    const failure = error instanceof Error ? error : new Error(String(error));
+                    this.failedSheets.set(key, failure);
+                    console.error('[Cafe3D] sprite sheet could not load; using placeholder', key, failure);
                 },
             );
         }
         return pending;
+    }
+
+    private loadActorSheet(dexId: string, animations: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
+        const resolvedDexId = resolveCafe3dSpriteId(dexId);
+        if (resolvedDexId === PLACEHOLDER_SPRITE_ID) return this.loadSheet(resolvedDexId, animations, shiny);
+        return this.loadSheet(resolvedDexId, animations, shiny).catch(() =>
+            this.loadSheet(PLACEHOLDER_SPRITE_ID, animations, shiny),
+        );
     }
 
     private mountChef(index: number, data: KitchenState['chefs'][number], shiny: boolean): Promise<boolean> {
@@ -688,7 +704,7 @@ export class Cafe3dScene {
         const existing = this.chefMounts.get(key);
         if (existing) return existing;
 
-        const pending = this.loadSheet(data.species, HUB_NPC_ANIMATIONS, shiny).then(sheet => {
+        const pending = this.loadActorSheet(data.species, HUB_NPC_ANIMATIONS, shiny).then(sheet => {
             if (this.disposed) return false;
             const latest = this.state.chefs[index];
             if (!latest || actorSignature(latest.species, index === 0 && this.chefShiny) !== signature) return false;
@@ -724,7 +740,7 @@ export class Cafe3dScene {
         const existing = this.customerMounts.get(mountKey);
         if (existing) return existing;
 
-        const pending = this.loadSheet(species, CUSTOMER_ANIMATIONS, false).then(sheet => {
+        const pending = this.loadActorSheet(species, CUSTOMER_ANIMATIONS, false).then(sheet => {
             if (this.disposed || !this.activeCustomerKeys.has(key)) return false;
             const old = this.customers.get(key);
             if (old) {
@@ -1235,8 +1251,14 @@ function fallbackColour(id: string): number {
     return 0x404040 + (hash & 0x9f9f9f);
 }
 
+/** Resolve either the roster's dex id or the restaurant schedule's species name. */
+export function resolveCafe3dSpriteId(speciesOrDexId: string): string {
+    const value = speciesOrDexId.trim();
+    return /^\d+$/.test(value) ? value.padStart(4, '0') : getPMDSpriteInfo(value).spriteId;
+}
+
 function actorSignature(species: string, shiny: boolean): string {
-    return `${species.padStart(4, '0')}:${shiny ? 'shiny' : 'normal'}`;
+    return `${resolveCafe3dSpriteId(species)}:${shiny ? 'shiny' : 'normal'}`;
 }
 
 function roomKeyOf(state: KitchenState): string {
