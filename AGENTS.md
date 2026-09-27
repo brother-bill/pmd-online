@@ -355,7 +355,8 @@ Singularity exhausted its 2,000-minute monthly GitHub Actions allowance on
 billed rounded *up* to the minute, and every push to `develop` used to cascade
 into five or more of them. The per-event cost table, what the four 2026-09-14
 trigger changes removed, and the operator flow that replaced them (re-label the
-release PR `ci` to re-check it) are in
+release PR `ci` to re-check it — automatic since 2026-09-27 while CI runs on the
+self-hosted runner) are in
 [`guidelines/workflow/actions-minutes.md`](../../guidelines/workflow/actions-minutes.md).
 
 Since 2026-09-23 the spend is **capped at $15/month on top of the free
