@@ -3180,6 +3180,17 @@
                     "none-cleared": "Kecleon: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
                     "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 }
+            },
+            "loading": "Kecleon está colocando el género…",
+            "refresh": {
+                "button": "Renovar ({{cost}})",
+                "aria": "Renovar el género de Kecleon por {{cost}} Poké — quedan {{left}} hoy",
+                "none": "No quedan renovaciones",
+                "none-aria": "No quedan renovaciones hoy — Kecleon repone mañana",
+                "spent": "Kecleon: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
+                "short": "Kecleon: «¡Te faltan unos Poké, amigo!»",
+                "failed": "Kecleon: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
+                "done": "Kecleon: «¡Acaba de llegar género nuevo!»"
             }
         },
         "dungeon": {

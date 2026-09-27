@@ -39,6 +39,7 @@ const everyField: Required<PmdTownRecords> = {
     restaurant: {} as PmdRestaurantRecord,
     wardrobe: {} as PmdWardrobeRecord,
     shopRefreshes: { dateUtc: '2026-09-22', counts: { items: 1 } },
+    shopSales: { dateUtc: '2026-09-27', sold: { items: { '0': { 'oran-berry': 1 } } } },
     pendingRegistrations: [],
     pendingReleases: [],
     pendingRunReports: [],
@@ -55,9 +56,10 @@ describe('pmdTownRecordsSchema', () => {
         expect(missing).toEqual([]);
     });
 
-    it('is at version 5, the bump that added wardrobe (v4 restaurant, v3 shopRefreshes)', () => {
-        expect(pmdTownRecordsSchema.version).toBe(5);
+    it('is at version 6, the bump that added shopSales (v5 wardrobe, v4 restaurant, v3 shopRefreshes)', () => {
+        expect(pmdTownRecordsSchema.version).toBe(6);
         expect(pmdTownRecordsSchema.properties.shopRefreshes).toEqual({ type: 'object' });
+        expect(pmdTownRecordsSchema.properties.shopSales).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.restaurant).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.wardrobe).toEqual({ type: 'object' });
     });

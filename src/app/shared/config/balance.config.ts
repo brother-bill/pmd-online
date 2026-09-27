@@ -2402,8 +2402,13 @@ export const BALANCE = {
         baseCost: 100,
         /** Multiplier for each consecutive refresh: cost N = baseCost × (1.5 ^ N). */
         costMultiplier: 1.5,
-        /** Max refreshes allowed per shop kind per day. */
-        maxRefreshesPerDay: 5,
+        /**
+         * Max refreshes allowed per shop kind per day. Was 5 until the owner's
+         * 2026-09-27 playtest: a PMD shop changes with the DAY, so a refresh
+         * is a rare paid convenience rather than a slot machine to pull until
+         * the ware you want comes up. Two, at 100 and 150 Poké.
+         */
+        maxRefreshesPerDay: 2,
     },
     // ─── Spinda's Café (doc 45 §2.8) ───
     /**
