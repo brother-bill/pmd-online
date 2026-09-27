@@ -41,9 +41,10 @@ import type { DistrictStationDef } from '../district/district-stations';
  * are solid, and so is the chef's table, which is a lobby prop.
  *
  * During a SERVICE the walker's body is switched off and the machine owns
- * every chef, colliding them against its own grid (chef floor only). The two
- * never disagree about a cell they both use, because the lobby's walkable
- * set is a superset of the machine's.
+ * every chef, colliding them against its own grid (`isChefWay`: chef floor,
+ * the aisle and the doorway — the lobby's set bar the seats). The two never
+ * disagree about a cell they both use, because the lobby's walkable set is a
+ * superset of the machine's.
  */
 
 /** World px per blueprint cell — the home interior's `CELL_PX`. */
@@ -469,12 +470,14 @@ export function lobbyWalkable(layout: RestaurantLayout, c: number): boolean {
 /**
  * The lobby cell nearest `c` (breadth-first, 4-neighbour, fixed order), for
  * putting the walker back where a chef ended a service. A chef always ends
- * on chef floor, which the lobby walks — EXCEPT under the chef's table,
- * which is put away for the service and back for the lobby, so a chef who
- * finished beside it must not come back inside it.
+ * on a cell the lobby walks — EXCEPT under the chef's table, which is put
+ * away for the service and back for the lobby, so a chef who finished beside
+ * it must not come back inside it; and never the doorway, which a chef may
+ * cross on shift but where the walker would be standing in the exit.
  */
 export function nearestLobbyCell(layout: RestaurantLayout, c: number): number {
-    if (lobbyWalkable(layout, c)) return c;
+    const lands = (cell: number) => cell !== layout.door && lobbyWalkable(layout, cell);
+    if (lands(c)) return c;
     const { w, kinds } = layout;
     const seen = new Set([c]);
     const queue = [c];
@@ -483,7 +486,7 @@ export function nearestLobbyCell(layout: RestaurantLayout, c: number): number {
         for (const next of [at - w, at + 1, at + w, at - 1]) {
             if (next < 0 || next >= kinds.length || seen.has(next)) continue;
             if (Math.abs((next % w) - (at % w)) > 1) continue;
-            if (lobbyWalkable(layout, next)) return next;
+            if (lands(next)) return next;
             seen.add(next);
             queue.push(next);
         }

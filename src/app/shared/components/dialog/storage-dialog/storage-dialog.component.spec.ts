@@ -63,7 +63,13 @@ describe('StorageDialogComponent', () => {
                         getBag: async () => BAG,
                         getStorage: async () => STORED,
                         getStorageUsage: async () => ({ used: 47, cap: 200 }),
+                        getBagCap: async () => 40,
                         depositToStorage: async () => true,
+                        depositBagToStorage: async () => ({
+                            moves: [{ itemId: 'oran-berry', qty: 12 }],
+                            leftover: 0,
+                            sticky: 3,
+                        }),
                         withdrawFromStorage: async () => true,
                         withdrawLockedFromStorage: async () => true,
                     },
@@ -250,12 +256,13 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
     });
 
-    it('offers one-and-all in the action menu, and refuses a stuck pile', async () => {
+    it('offers the picked amount and all in the action menu, and refuses a stuck pile', async () => {
         const el = await render();
         await openCell(el, 0);
-        // Oran Berry ×12: deposit one, deposit all, back.
+        // Oran Berry ×12: deposit the picked amount (one to start), deposit
+        // all, back.
         expect(actions(el).map(b => b.textContent!.trim())).toEqual([
-            'story.storage.deposit',
+            'story.storage.deposit-some',
             'story.storage.deposit-all',
         ]);
         expect(el.querySelector('.panel-actions button')!.hasAttribute('disabled')).toBe(false);
@@ -270,6 +277,8 @@ describe('StorageDialogComponent', () => {
         await openCell(el, 1);
         expect(actions(el)).toHaveLength(1);
         expect(actions(el)[0].disabled).toBe(true);
+        // …and no picker: there is nothing to choose between.
+        expect(el.querySelector('[role="spinbutton"]')).toBeNull();
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.sticky.marker');
         // …and focus still lands somewhere. A menu whose ONLY action is
         // refused has no enabled control to take it, so without the
@@ -302,6 +311,165 @@ describe('StorageDialogComponent', () => {
         expect(regular).toHaveBeenCalledTimes(1);
     });
 
+    /** The picker's number, and a key pressed on whatever holds it. */
+    function spin(el: HTMLElement): HTMLElement {
+        return el.querySelector<HTMLElement>('.qty-picker [role="spinbutton"]')!;
+    }
+
+    function press(target: Element, key: string): void {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+    }
+
+    /**
+     * Owner playtest 2026-09-27: "It's a lot of button presses to
+     * withdraw/deposit items, especially multiples." Moving six of twelve
+     * used to be six trips through the grid; now it is one number and one
+     * press, and the panel stays open for the next.
+     */
+    it('picks how many to deposit, moves them in one call, and stays open', async () => {
+        const save = TestBed.inject(SaveService);
+        const deposit = vi.spyOn(save, 'depositToStorage');
+        const dirty = TestBed.inject(SyncService).markDirty as ReturnType<typeof vi.fn>;
+        const el = await render();
+        await openCell(el, 0);
+
+        // Oran Berry ×12 against 153 free: the bound is the pile.
+        expect(spin(el).getAttribute('aria-valuemin')).toBe('1');
+        expect(spin(el).getAttribute('aria-valuemax')).toBe('12');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
+        expect(spin(el).getAttribute('aria-valuetext')).toBe('story.storage.qty.valuetext');
+
+        const [less, more] = el.querySelectorAll<HTMLButtonElement>('.qty-step');
+        expect(less.getAttribute('aria-label')).toBe('story.storage.qty.less');
+        expect(less.getAttribute('aria-disabled')).toBe('true');
+        more.click();
+        more.click();
+        fixture.detectChanges();
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('3');
+
+        // PageUp is ten MORE (the spinbutton's convention) and clamps at the
+        // pile; PageDown is ten fewer. Both work from the move button too.
+        press(spin(el), 'ArrowUp');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('4');
+        press(actions(el)[0], 'PageUp');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('12');
+        expect(more.getAttribute('aria-disabled')).toBe('true');
+        press(spin(el), 'PageDown');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('2');
+        press(spin(el), 'End');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('12');
+        press(spin(el), 'Home');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
+        press(spin(el), 'ArrowDown');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
+        for (let i = 0; i < 4; i++) press(spin(el), 'ArrowUp');
+
+        dirty.mockClear();
+        const move = actions(el)[0];
+        move.focus();
+        move.click();
+        await settle();
+        expect(deposit).toHaveBeenCalledTimes(1);
+        expect(deposit).toHaveBeenCalledWith('oran-berry', 5);
+        // One checkpoint for the action, not one per copy
+        expect(dirty).toHaveBeenCalledTimes(1);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.storage.notice.stored');
+        // Copies remain, so the menu stays, on the same pile, with the same
+        // amount picked and the focus still on the button that was pressed.
+        expect(el.querySelector('.panel')).not.toBeNull();
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('5');
+        expect(document.activeElement).toBe(actions(el)[0]);
+    });
+
+    it('moves the picked amount on Enter from the number itself', async () => {
+        const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
+        const el = await render();
+        await openCell(el, 0);
+        press(spin(el), 'ArrowUp');
+        press(spin(el), 'Enter');
+        await settle();
+        expect(deposit).toHaveBeenCalledWith('oran-berry', 2);
+    });
+
+    it('clamps a withdrawal to the room in the bag, and keeps "all" as the shortcut', async () => {
+        const el = await render();
+        await openSide(el, 'vault');
+        await openCell(el, 0);
+        // 40 stored; the bag has 15 of its 40 slots in use (these test ids
+        // are not in the registry, so each copy is a slot of its own).
+        expect(spin(el).getAttribute('aria-valuemax')).toBe('25');
+        press(spin(el), 'End');
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('25');
+        expect(actions(el).map(b => b.textContent!.trim())).toEqual([
+            'story.storage.withdraw-some',
+            'story.storage.withdraw-all',
+        ]);
+    });
+
+    it('hands Left/Right on the number back to the dialog walk', async () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        const el = await render();
+        await openCell(el, 0);
+        expect(spin(el).hasAttribute('data-pmd-arrow-owner')).toBe(true);
+        press(spin(el), 'ArrowRight');
+        press(spin(el), 'ArrowLeft');
+        expect(walk.mock.calls).toEqual([[1], [-1]]);
+        expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
+    });
+
+    it('unpacks the whole bag in one confirmed move, with one checkpoint', async () => {
+        const save = TestBed.inject(SaveService);
+        const bulk = vi.spyOn(save, 'depositBagToStorage');
+        const deposit = vi.spyOn(save, 'depositToStorage');
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm');
+        const dirty = TestBed.inject(SyncService).markDirty as ReturnType<typeof vi.fn>;
+        const el = await render();
+        const button = el.querySelector<HTMLButtonElement>('.deposit-bag')!;
+        expect(button.textContent!.trim()).toBe('story.storage.bulk.button');
+
+        // Asked first, and a "no" moves nothing
+        confirm.mockResolvedValueOnce(false);
+        button.click();
+        await settle();
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.body');
+        expect(bulk).not.toHaveBeenCalled();
+
+        dirty.mockClear();
+        confirm.mockResolvedValueOnce(true);
+        button.click();
+        await settle();
+        expect(bulk).toHaveBeenCalledTimes(1);
+        expect(deposit).not.toHaveBeenCalled();
+        expect(dirty).toHaveBeenCalledTimes(1);
+        const notice = el.querySelector('.notice')!.textContent!;
+        expect(notice).toContain('story.storage.bulk.stored');
+        expect(notice).toContain('story.storage.bulk.stuck');
+        expect(notice).not.toContain('story.storage.bulk.leftover');
+
+        // Only on the bag tab
+        await openSide(el, 'vault');
+        expect(el.querySelector('.deposit-bag')).toBeNull();
+    });
+
+    it('warns up front when the bag will not all fit, and says how many did not', async () => {
+        const save = TestBed.inject(SaveService);
+        // 12 loose berries, 5 free places in the vault
+        vi.spyOn(save, 'getStorageUsage').mockResolvedValue({ used: 195, cap: 200, locked: 0 });
+        vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
+            moves: [{ itemId: 'oran-berry', qty: 5 }],
+            leftover: 7,
+            sticky: 3,
+        });
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+        const el = await render();
+        el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
+        await settle();
+        expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.bodyPartial');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.storage.bulk.leftover');
+    });
+
     it('shows the empty state after depositing the last item', async () => {
         const save = TestBed.inject(SaveService);
         vi.spyOn(save, 'getBag').mockResolvedValueOnce([BAG[0]]).mockResolvedValue([]);
@@ -331,7 +499,7 @@ describe('StorageDialogComponent', () => {
         await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
         expect(room).toHaveBeenCalledWith('reviver-seed', 1, 'storage');
         fixture.detectChanges();
-        expect(el.querySelector('.notice')!.textContent).toContain('locked deliveries');
+        expect(el.querySelector('.notice')!.textContent).toContain('story.storage.notice.claimed');
     });
 
     /**

@@ -1783,8 +1783,9 @@ export class RestaurantScene extends DistrictScene {
 
     /**
      * Doors closed: the walker comes back on the cell the machine left the
-     * chef on — a chef cell is always chef floor, which the lobby walks, and
-     * the walker's 16 px feet fill it exactly.
+     * chef on — a chef cell is always one the lobby walks (bar the doorway
+     * and the chef's table: `nearestLobbyCell`), and the walker's 16 px feet
+     * fill it exactly.
      */
     private endService(): void {
         const kitchen = this.kitchen;

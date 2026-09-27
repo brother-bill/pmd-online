@@ -7,11 +7,16 @@ import { expect, test } from '../helpers/fixtures';
  */
 test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async ({ game }) => {
     const { page } = game;
+    // The pond's Rods & Prizes panel: a frame whose child owns the scroll.
     await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('pond'));
+    await page
+        .getByRole('dialog', { name: 'Whiscash Pond' })
+        .getByRole('button', { name: 'Rods & Prizes', exact: true })
+        .click();
 
-    const dialog = page.getByRole('dialog', { name: 'Whiscash Pond' });
+    const dialog = page.getByRole('dialog', { name: 'Rods & Prizes' });
     await expect(dialog).toBeVisible();
-    const region = dialog.locator('.tab-panel');
+    const region = dialog.locator('.panel-body');
     await expect(region).not.toHaveAttribute('tabindex');
 
     const initiallyOverflows = await region.evaluate(

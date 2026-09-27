@@ -3,7 +3,7 @@ import { BALANCE } from '../../shared/config/balance.config';
 
 /**
  * The Lakeside 3D tab's capability gate (doc 44 §8.4). Three-free: it runs
- * in the pond dialog, which is in the main chunk, and decides whether the
+ * in the pond overlay, which is in the main chunk, and decides whether the
  * lazy chunk is ever offered at all.
  *
  * The tab appears only when all of these hold:
@@ -54,7 +54,7 @@ export function lakesideAvailable(): boolean {
 }
 
 /**
- * The gate as the pond dialog reads it. A factory rather than a direct call
+ * The gate as the pond overlay reads it. A factory rather than a direct call
  * so a spec can say "this device can" without a WebGL2 stub in jsdom.
  */
 export const LAKESIDE_AVAILABLE = new InjectionToken<() => boolean>('LAKESIDE_AVAILABLE', {

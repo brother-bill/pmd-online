@@ -2334,17 +2334,11 @@
                 "active": "つり中",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
-                "tab": {
-                    "fish": "Fish",
-                    "log": "Log",
-                    "rods": "Rods & Prizes",
-                    "lake": "湖畔3D"
-                },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "currentRod": "Rod",
                 "contestToday": "Today's contest catch: {{species}}",
-                "patient": "Patient fishing",
-                "patientHint": "The strike window stays open until you press — same odds, no timer.",
+                "patient": "のんびりつり",
+                "patientHint": "ボタンを押すまでアタリが続きます。確率は同じで、時間制限はありません。",
                 "simpleReel": "Simple reel",
                 "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
                 "totalCatches": "{{n}} total catches",
@@ -2439,14 +2433,15 @@
                     },
                     "recentre": "視点リセット",
                     "controls": {
-                        "keyboard": "ウキが沈んだら{{strike}}を一度押して釣り上げます。カメラ:矢印キーかWASDで回転、QとEでズーム、Rで視点を戻します。マウスのドラッグとホイールも使えます。",
-                        "gamepad": "ウキが沈んだら{{strike}}を一度押して釣り上げます。カメラ:スティックで回転、LTとRTでズーム、R3で視点を戻します。",
-                        "touch": "ウキが沈んだらアクションボタンを一度タップして釣り上げます。カメラ:湖をドラッグして回転、ピンチでズーム、「視点リセット」で元に戻します。",
+                        "keyboard": "{{strike}}で竿を投げ、ウキが沈んだらすぐにもう一度押して釣り上げます。遅れると逃げられます。カメラ:矢印キーかWASDで回転、QとEでズーム、Rで視点を戻します。マウスのドラッグとホイールも使えます。",
+                        "gamepad": "{{strike}}で竿を投げ、ウキが沈んだらすぐにもう一度押して釣り上げます。遅れると逃げられます。カメラ:スティックで回転、LTとRTでズーム、R3で視点を戻します。",
+                        "touch": "「投げる」をタップして竿を投げ、ウキが沈んだらすぐにもう一度タップして釣り上げます。遅れると逃げられます。カメラ:湖をドラッグして回転、ピンチでズーム、「視点リセット」で元に戻します。",
                         "button": "操作方法",
                         "title": "操作方法",
                         "close": "閉じる"
                     },
                     "action": {
+                        "cast": "投げる",
                         "waiting": "アタリを待っています…",
                         "strike": "釣り上げる!"
                     },
@@ -2463,18 +2458,16 @@
                         "timing": "魚が水面であばれています。",
                         "landed": "{{catch}}が水からはね上がり、桟橋に着地しました。",
                         "escaped": "糸がゆるみ、波の跡が沖へ遠ざかっていきます。",
-                        "missed": "ウキが浮かび上がりました。何もかかっていません。"
+                        "missed": "ウキが浮かび上がりました。何もかかっていません。",
+                        "starting": "糸が湖の上へ飛んでいきます。"
                     },
-                    "lineOut": "表示を切りかえる前に糸を巻き上げてください。",
-                    "settingsHint": {
-                        "text": "ヒント:「{{tab}}」タブの「{{patient}}」と「{{simple}}」なら、タイミングの勝負なしで同じ確率でつれます。",
-                        "dismiss": "閉じる"
-                    },
-                    "fullscreen": {
-                        "enter": "全画面",
-                        "exit": "全画面を終了"
-                    }
-                }
+                    "missedTip": "むずかしいときは「{{controls}}」の「{{patient}}」をオンにすると、アタリが待ってくれます。"
+                },
+                "button": {
+                    "log": "記録",
+                    "rods": "竿と景品"
+                },
+                "panelClose": "閉じる"
             }
         },
         "quickchat": {
@@ -3086,7 +3079,35 @@
             "bag": "どうぐばこ",
             "vault": "倉庫",
             "bagEmpty": "どうぐばこは空です。",
-            "vaultEmpty": "倉庫は空です。"
+            "vaultEmpty": "倉庫は空です。",
+            "deposit-some": "あずける ×{{count}}",
+            "deposit-some-aria": "{{item}}を {{count}}こ あずける",
+            "withdraw-some": "ひきだす ×{{count}}",
+            "withdraw-some-aria": "{{item}}を {{count}}こ ひきだす",
+            "qty": {
+                "label": "いくつ",
+                "less": "1つ へらす",
+                "more": "1つ ふやす",
+                "valuetext": "{{max}}こ ちゅう {{count}}こ"
+            },
+            "notice": {
+                "stored": "{{item}}を {{count}}こ あずけた。",
+                "took": "{{item}}を {{count}}こ ひきだした。",
+                "claimed": "ロックされた おとどけものから {{item}}を {{count}}こ うけとった。",
+                "vaultFull": "ガルーラ「倉庫は いっぱいよ！ ランクを あげれば もっと はいるわ。」",
+                "bagFull": "ガルーラ「どうぐばこに あきが ないわよ！」"
+            },
+            "bulk": {
+                "button": "どうぐばこを ぜんぶ あずける",
+                "title": "どうぐばこを ぜんぶ あずける？",
+                "body": "どうぐばこの {{count}}この どうぐを ガルーラが あずかります。くっついた どうぐは のこります。",
+                "bodyPartial": "倉庫には {{count}}こ ちゅう {{room}}こしか はいりません。のこりは どうぐばこに のこります。くっついた どうぐも のこります。",
+                "confirm": "あずける",
+                "cancel": "やめる",
+                "stored": "どうぐばこから {{count}}こ あずけた。",
+                "leftover": "{{count}}こは はいらなかった。倉庫は いっぱいです。",
+                "stuck": "くっついた {{count}}こは どうぐばこに のこった。"
+            }
         },
         "bag": {
             "sticky": {
@@ -3159,6 +3180,17 @@
                     "none-cleared": "カクレオン「ゆかは まだ ないよ。 ダンジョンを クリアして その おもいでを もってきて。 それが ゆかに なるんだ。」",
                     "none-here": "カクレオン「クリアした ばしょからは ゆかが つくれないな。 あたらしい ばしょを クリアして おもいでを もってきて!」"
                 }
+            },
+            "loading": "カクレオンが しなものを ならべている…",
+            "refresh": {
+                "button": "いれかえ ({{cost}})",
+                "aria": "{{cost}}ポケで カクレオンの しなものを いれかえる — きょうは あと {{left}}かい",
+                "none": "いれかえは もう できない",
+                "none-aria": "きょうの いれかえは おしまい — あした また しいれるよ",
+                "spent": "カクレオン「きょうの しなものは これで ぜんぶだよ。 また あした きてね!」",
+                "short": "カクレオン「ポケが ちょっと たりないみたいだね!」",
+                "failed": "カクレオン「うまく いかなかった。 もういちど どうぞ!」",
+                "done": "カクレオン「あたらしい しなものが とどいたよ!」"
             }
         },
         "dungeon": {

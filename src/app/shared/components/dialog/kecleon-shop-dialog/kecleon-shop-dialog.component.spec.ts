@@ -14,6 +14,13 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
+import { dailyShopStock } from '../../../config/shop.config';
+import type { PmdTownRecords } from '../../../../core/services/database/database.service';
+import type { TownRecordsMutation } from '../../../../core/services/save/save.service';
+
+/** The shop's day — what `DailyCycleService` would resolve. */
+const TODAY = '2026-09-27';
 
 /**
  * The Kecleon counter after the icon-grid migration (doc 29 §6c).
@@ -64,6 +71,7 @@ describe('KecleonShopDialogComponent', () => {
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
             ],
@@ -408,6 +416,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
                 { provide: ProgressService, useValue: { clearedIds: cleared.asReadonly() } },
                 {
@@ -497,5 +506,215 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         const el = await render();
         openShelf(el, 'Wallpaper');
         expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-here');
+    });
+});
+
+/**
+ * The counter remembers what it sold (owner playtest, 2026-09-27):
+ *
+ * > "The shop refreshes every time I close the dialog talking to Kecleon. It
+ * > restocks the same items so you can infinitely get more."
+ *
+ * The roll is a pure function of the day, so these drive the REAL dialog
+ * against a save that keeps its town records between two openings — which
+ * is the whole bug: a purchase that only lived in the open dialog's signal.
+ */
+describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+
+    /** A save whose money and town records outlive one dialog. */
+    class CounterSave {
+        money = 10_000;
+        town = { id: 'main' } as PmdTownRecords;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => [];
+        canAddToBag = async () => true;
+        addToBag = async () => true;
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+
+    /**
+     * A day whose first refresh re-rolls a ware the morning already had —
+     * the case where "a refresh restocks it" would be visible. Searched for
+     * rather than hard-coded, so a change to the roll cannot quietly make
+     * the test vacuous.
+     */
+    const OVERLAP = (() => {
+        for (let d = 0; d < 365; d++) {
+            const day = new Date(Date.UTC(2026, 8, 27 + d)).toISOString().slice(0, 10);
+            const morning = dailyShopStock(day, 0, 'items', 0);
+            const refreshed = dailyShopStock(day, 0, 'items', 1);
+            const shared = morning.find(m => refreshed.some(r => r.itemKey === m.itemKey));
+            if (shared) return { day, morning, refreshed, shared };
+        }
+        throw new Error('no day in a year rolls the same ware twice — widen the search');
+    })();
+
+    let save: CounterSave;
+
+    beforeEach(async () => {
+        save = new CounterSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'items' } },
+                {
+                    // Params are spelled out so a label's stock count is readable.
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: DailyCycleService,
+                    useValue: { resolve: async () => ({ dayKey: OVERLAP.day }) },
+                },
+            ],
+        }).compileComponents();
+    });
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    /** Open the counter — a second call is "closed it and talked to him again". */
+    async function open(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    const cellButtons = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+
+    /** The cell whose label leads with this ware's name. */
+    function cellFor(el: HTMLElement, itemKey: string): HTMLButtonElement {
+        const name = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const cell = cellButtons(el).find(b => b.getAttribute('aria-label')!.startsWith(`${name}, `));
+        if (!cell) throw new Error(`${itemKey} is not on the shelf`);
+        return cell;
+    }
+
+    const stockOf = (el: HTMLElement, itemKey: string): number =>
+        Number(/"count":(\d+)/.exec(cellFor(el, itemKey).getAttribute('aria-label')!)![1]);
+
+    async function buy(el: HTMLElement, itemKey: string): Promise<void> {
+        cellFor(el, itemKey).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    async function pressRefresh(el: HTMLElement): Promise<void> {
+        el.querySelector<HTMLButtonElement>('.refresh')!.click();
+        await settle();
+    }
+
+    it('keeps the reduced quantity when the counter is reopened', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty);
+
+        await buy(el, ware.itemKey);
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty - 1);
+
+        el = await open();
+        expect(stockOf(el, ware.itemKey)).toBe(ware.qty - 1);
+    });
+
+    it('shows a bought-out ware as sold out after a reopen, in words and marker', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        for (let i = 0; i < ware.qty; i++) await buy(el, ware.itemKey);
+
+        el = await open();
+        const cell = cellFor(el, ware.itemKey);
+        expect(stockOf(el, ware.itemKey)).toBe(0);
+        expect(cell.classList.contains('blocked')).toBe(true);
+        expect(cell.querySelector('.mark')!.textContent!.trim()).toBe('✕');
+        expect(cell.getAttribute('aria-label')).toContain('story.shop.grid.soldOut');
+        // Charged for exactly the copies that left the shelf.
+        expect(save.money).toBe(10_000 - ware.qty * ware.buyPrice);
+    });
+
+    it('does not restore what the previous roll sold when the shop is refreshed', async () => {
+        const { shared, refreshed } = OVERLAP;
+        let el = await open();
+        for (let i = 0; i < shared.qty; i++) await buy(el, shared.itemKey);
+
+        await pressRefresh(el);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.done');
+        const rolledAgain = refreshed.find(r => r.itemKey === shared.itemKey)!;
+        const left = Math.max(0, rolledAgain.qty - shared.qty);
+        expect(stockOf(el, shared.itemKey)).toBe(left);
+
+        // The refresh itself is remembered too: reopening is roll 1, not 0.
+        el = await open();
+        expect(stockOf(el, shared.itemKey)).toBe(left);
+        const onlyInRefresh = refreshed.find(
+            r => !OVERLAP.morning.some(m => m.itemKey === r.itemKey),
+        );
+        if (onlyInRefresh) expect(stockOf(el, onlyInRefresh.itemKey)).toBe(onlyInRefresh.qty);
+    });
+
+    it('allows two refreshes a day, then says so instead of vanishing', async () => {
+        const el = await open();
+        const refresh = () => el.querySelector<HTMLButtonElement>('.refresh')!;
+        expect(refresh().getAttribute('aria-label')).toBe(
+            'story.shop.refresh.aria {"cost":100,"left":2}',
+        );
+
+        await pressRefresh(el);
+        expect(refresh().getAttribute('aria-label')).toBe(
+            'story.shop.refresh.aria {"cost":150,"left":1}',
+        );
+        await pressRefresh(el);
+        expect(save.money).toBe(10_000 - 100 - 150);
+        expect(save.town.shopRefreshes).toEqual({ dateUtc: OVERLAP.day, counts: { items: 2 } });
+
+        // Still a live button, so focus is not dropped from under a keyboard
+        // player — pressing it gets Kecleon's answer and charges nothing.
+        expect(refresh().disabled).toBe(false);
+        expect(refresh().textContent!.trim()).toBe('story.shop.refresh.none');
+        await pressRefresh(el);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.spent');
+        expect(save.money).toBe(10_000 - 100 - 150);
+        expect(save.town.shopRefreshes!.counts.items).toBe(2);
+    });
+
+    it('books the sale in the town records against the day and roll on screen', async () => {
+        const ware = OVERLAP.morning[0];
+        const el = await open();
+        await buy(el, ware.itemKey);
+        expect(save.town.shopSales).toEqual({
+            dateUtc: OVERLAP.day,
+            sold: { items: { '0': { [ware.itemKey]: 1 } } },
+        });
     });
 });

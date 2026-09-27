@@ -47,6 +47,7 @@ import {
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
+import { planBagDeposit, type BagDepositPlan } from '../../../shared/lib/items/storage-quantity';
 import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression';
 import type { RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
@@ -1568,6 +1569,38 @@ export class SaveService {
             await collections.pmdStorage.insert({ itemId, qty });
         }
         return true;
+    }
+
+    /**
+     * "Deposit whole bag" (owner playtest 2026-09-27): every loose copy in
+     * the bag goes to storage in ONE action, up to the rank cap. The plan is
+     * `planBagDeposit`'s — bag order, a pile the cap cuts through moves as
+     * far as it fits, stuck copies stay. Only the usable side of a storage
+     * row grows: the locked over-cap bin is deliveries waiting for room,
+     * and a deposit is not one of those.
+     *
+     * Returns the plan so the counter can say what did not fit.
+     */
+    async depositBagToStorage(): Promise<BagDepositPlan> {
+        const [bag, { used, cap }] = await Promise.all([this.getBag(), this.getStorageUsage()]);
+        const plan = planBagDeposit(bag, cap - used);
+        const collections = await this.db.collections();
+        const moves: BagDepositPlan['moves'] = [];
+        let leftover = plan.leftover;
+        for (const move of plan.moves) {
+            if (!(await this.removeFromBag(move.itemId, move.qty))) {
+                leftover += move.qty;
+                continue;
+            }
+            const existing = await collections.pmdStorage.findOne(move.itemId).exec();
+            if (existing) {
+                await existing.incrementalPatch({ qty: existing.qty + move.qty });
+            } else {
+                await collections.pmdStorage.insert({ itemId: move.itemId, qty: move.qty });
+            }
+            moves.push(move);
+        }
+        return { moves, leftover, sticky: plan.sticky };
     }
 
     /**

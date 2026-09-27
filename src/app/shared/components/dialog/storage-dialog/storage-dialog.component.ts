@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ElementRef,
     Injector,
     afterNextRender,
@@ -12,11 +13,13 @@ import {
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { LibGamepadService } from '@singularity/ngx-ui';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -29,6 +32,14 @@ import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.ser
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { slotsForQty } from '../../../lib/items/item-stacking';
+import {
+    bagRoomFor,
+    clampQty,
+    pickerMax,
+    stepQty,
+} from '../../../lib/items/storage-quantity';
+import { BALANCE } from '../../../config/balance.config';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 
 /**
  * The kinds the filter splits on. `base` is home furniture and garden stock
@@ -58,6 +69,21 @@ function kindOf(itemId: string): Exclude<StorageKind, 'all'> {
     if (category && HELD_CATEGORIES.has(category)) return 'held';
     return 'dungeon';
 }
+
+/**
+ * The quantity picker's big step from a controller: the triggers, which are
+ * the pad's PageUp/PageDown (`DIALOG_PAGE_*`) everywhere else. Own action
+ * names for the reason the icon grid gives its own — actions are keyed by
+ * name on a root singleton, and a shared name would let one owner's
+ * teardown unregister the other's binding.
+ */
+const PAD = {
+    QTY_LESS: 'pmdStorageQtyLess',
+    QTY_MORE: 'pmdStorageQtyMore',
+} as const;
+
+/** Live storage dialogs per gamepad service, so the last one out unregisters. */
+const padHolders = new WeakMap<LibGamepadService, number>();
 
 /** A bag or vault cell: what it is, how much of it, and what is stuck. */
 interface StorageCell {
@@ -308,8 +334,52 @@ interface StorageCell {
                         </div>
                     </div>
                     <p class="panel-desc">{{ describe(cell.itemId) }}</p>
+                    <!-- How many (owner playtest 2026-09-27: "a lot of
+                         button presses … especially multiples"). Only for a
+                         pile with a choice in it. The number is a real
+                         spinbutton — Up/Down by one, PageUp/PageDown and the
+                         triggers by ten, Home/End to the ends, Enter moves
+                         that many — and the minus and plus beside it are
+                         for a pointer or a finger. Those two never go
+                         disabled at an end: a disabled button drops the
+                         focus it is holding, so they say aria-disabled and
+                         do nothing instead. -->
+                    @if (pickMax() > 1) {
+                    <div class="qty-picker" role="group" [attr.aria-label]="t('story.storage.qty.label')">
+                        <button
+                            type="button"
+                            class="pmd-button qty-step"
+                            [attr.aria-label]="t('story.storage.qty.less')"
+                            [attr.aria-disabled]="pickQty() <= 1"
+                            (click)="nudge(-1)">
+                            <span aria-hidden="true">−</span>
+                        </button>
+                        <span
+                            class="qty-value"
+                            role="spinbutton"
+                            tabindex="0"
+                            data-pmd-arrow-owner
+                            aria-keyshortcuts="PageUp PageDown Home End"
+                            [attr.aria-label]="t('story.storage.qty.label')"
+                            aria-valuemin="1"
+                            [attr.aria-valuemax]="pickMax()"
+                            [attr.aria-valuenow]="pickQty()"
+                            [attr.aria-valuetext]="t('story.storage.qty.valuetext', { count: pickQty(), max: pickMax() })"
+                            (keydown)="onQtyKeydown($event, cell)">
+                            ×{{ pickQty() }}<span class="qty-max" aria-hidden="true">/{{ pickMax() }}</span>
+                        </span>
+                        <button
+                            type="button"
+                            class="pmd-button qty-step"
+                            [attr.aria-label]="t('story.storage.qty.more')"
+                            [attr.aria-disabled]="pickQty() >= pickMax()"
+                            (click)="nudge(1)">
+                            <span aria-hidden="true">+</span>
+                        </button>
+                    </div>
+                    }
                     <div class="panel-actions">
-                        @for (move of actionsFor(cell); track move.qty) {
+                        @for (move of actionsFor(cell); track move.kind) {
                         <button
                             type="button"
                             class="pmd-button action"
@@ -333,6 +403,18 @@ interface StorageCell {
                 <div class="foot-row">
                     @if (!nearDetail() && side() !== 'travel') {
                     <div class="info" role="note">{{ infoText() }}</div>
+                    }
+                    <!-- Unpack the bag in one go (owner playtest 2026-09-27).
+                         In the footer, beside Close, because every row of
+                         chrome above the grid is a row of icons fewer. -->
+                    @if (side() === 'bag') {
+                    <button
+                        type="button"
+                        class="pmd-button deposit-bag"
+                        [disabled]="bagLoose() <= 0"
+                        (click)="depositWholeBag()">
+                        {{ t('story.storage.bulk.button') }}
+                    </button>
                     }
                     <button type="button" class="pmd-button close" (click)="dialogRef.close()">
                         Close
@@ -718,9 +800,53 @@ interface StorageCell {
                 border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
-            .close {
+            .close,
+            .deposit-bag {
                 flex: 0 0 auto;
                 padding: 6px 14px;
+            }
+
+            .deposit-bag {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .qty-picker {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
+            .qty-step {
+                min-width: calc(28px * var(--ui-font-scale, 1));
+                min-height: calc(24px * var(--ui-font-scale, 1));
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .qty-step[aria-disabled='true'] {
+                opacity: 0.45;
+                cursor: default;
+            }
+
+            /* Wide enough for the biggest bound this counter shows, so the
+               minus and plus do not shift as the number grows. */
+            .qty-value {
+                min-width: 7ch;
+                text-align: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: #ffe082;
+                border-radius: 4px;
+            }
+
+            .qty-max {
+                opacity: 0.7;
+                font-size: calc(10px * var(--ui-font-scale, 1));
             }
         `,
     ],
@@ -736,6 +862,9 @@ export class StorageDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly destroyRef = inject(DestroyRef);
 
     /**
      * Tall and narrow: the info pane moves out of the footer and sits above
@@ -810,6 +939,16 @@ export class StorageDialogComponent {
      * player closing a menu does not expect the counter to close too.
      */
     protected onPanelKeydown(event: KeyboardEvent): void {
+        // PageUp/PageDown step the picker by ten from anywhere in the panel,
+        // so a keyboard player can sit on the move button and dial the
+        // amount without leaving it. Up is MORE, the spinbutton's own
+        // convention (APG) — not the list's "previous page".
+        if ((event.key === 'PageUp' || event.key === 'PageDown') && this.pickMax() > 1) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.nudge(event.key === 'PageUp' ? BALANCE.storageQtyBigStep : -BALANCE.storageQtyBigStep);
+            return;
+        }
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
@@ -833,6 +972,13 @@ export class StorageDialogComponent {
     protected readonly used = signal(0);
     protected readonly cap = signal(0);
     protected readonly notice = signal('');
+    /** The bag's slot cap, which bounds how many a withdrawal can pick. */
+    private readonly bagCap = signal(0);
+
+    /** How many the open panel will move; reset to one per panel. */
+    protected readonly pickQty = signal(1);
+    /** True while a move is in flight, so a repeated press cannot double it. */
+    private moving = false;
 
     /** The cell whose actions are open; null while the grid is showing. */
     protected readonly panelCell = signal<StorageCell | null>(null);
@@ -842,6 +988,27 @@ export class StorageDialogComponent {
     private readonly cursor = signal(0);
 
     private readonly grid = viewChild<PmdIconGridDirective<StorageCell>>('grid');
+
+    /**
+     * The picker's ceiling for the open panel: the copies that can move,
+     * clamped to the room where they are going — the rank cap's free space
+     * for a deposit, the bag's free slots for a withdrawal. Zero with no
+     * panel; see `pickerMax` for why no room still reads one.
+     */
+    protected readonly pickMax = computed(() => {
+        const cell = this.panelCell();
+        if (!cell) return 0;
+        const room =
+            this.side() === 'bag'
+                ? this.cap() - this.used()
+                : bagRoomFor(this.bag(), cell.itemId, this.bagCap());
+        return pickerMax(this.movableOf(cell), room);
+    });
+
+    /** Loose copies in the whole bag — what "Deposit whole bag" can move. */
+    protected readonly bagLoose = computed(() =>
+        this.bag().reduce((sum, row) => sum + Math.max(0, row.qty - row.stickyQty), 0),
+    );
 
     /**
      * One list, stored items then the locked bin. The bin used to be its own
@@ -907,6 +1074,35 @@ export class StorageDialogComponent {
 
     constructor() {
         void this.refresh();
+
+        const holders = padHolders.get(this.gamepad) ?? 0;
+        if (holders === 0) {
+            this.gamepad.registerAction(PAD.QTY_LESS, {
+                gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
+            });
+            this.gamepad.registerAction(PAD.QTY_MORE, {
+                gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
+            });
+        }
+        padHolders.set(this.gamepad, holders + 1);
+        const pad = this.gamepad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down') return;
+            // Pad actions are global: only while the focus is in THIS
+            // dialog's open panel, so a trigger anywhere else stays a page.
+            const panel = this.host.nativeElement.querySelector('.panel');
+            if (!panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
+            if (event.action === PAD.QTY_LESS) this.nudge(-BALANCE.storageQtyBigStep);
+            else if (event.action === PAD.QTY_MORE) this.nudge(BALANCE.storageQtyBigStep);
+        });
+        this.destroyRef.onDestroy(() => {
+            pad.unsubscribe();
+            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
+            padHolders.set(this.gamepad, left);
+            if (left === 0) {
+                this.gamepad.unregisterAction(PAD.QTY_LESS);
+                this.gamepad.unregisterAction(PAD.QTY_MORE);
+            }
+        });
     }
 
     protected emptyMessage(): string {
@@ -990,6 +1186,7 @@ export class StorageDialogComponent {
         this.panelIndex = index;
         this.cursor.set(index);
         this.panelCell.set(cell);
+        this.pickQty.set(1);
         this.focusPanel();
     }
 
@@ -1031,45 +1228,71 @@ export class StorageDialogComponent {
     }
 
     /**
-     * The menu a cell opens: one and all-of-it, which is the whole of what
-     * this counter can do to an item. "All" is not a new power — it is the
-     * one button that was missing while a row could only ever move a single
-     * copy, and `depositToStorage`/`withdrawFromStorage` are already
-     * all-or-nothing on a quantity, so a refusal refuses the whole move and
-     * says why rather than half-succeeding.
+     * The menu a cell opens: the PICKED quantity and all-of-it. "All" is the
+     * shortcut that stays one press however deep the pile; the picked move
+     * is one copy until the picker says otherwise, so opening a cell and
+     * pressing A still moves exactly one, as it always did.
+     * `depositToStorage`/`withdrawFromStorage` are all-or-nothing on a
+     * quantity, so a refusal refuses the whole move and says why rather than
+     * half-succeeding.
+     *
+     * Both moves are tracked by KIND, not quantity: the picked button stays
+     * the same element as its number changes (and when it reaches the whole
+     * pile), so the focus on it survives every step of the picker.
      */
-    protected actionsFor(
-        cell: StorageCell,
-    ): readonly { qty: number; label: string; aria: string; blocked: boolean }[] {
-        const movable = this.side() === 'bag' ? cell.qty - cell.stickyQty : cell.qty;
+    protected actionsFor(cell: StorageCell): readonly {
+        kind: 'pick' | 'all';
+        qty: number;
+        label: string;
+        aria: string;
+        blocked: boolean;
+    }[] {
+        const movable = this.movableOf(cell);
         // Literal keys, not `story.storage.${verb}`: see `kindLabel`.
         const keys =
             this.side() === 'bag'
                 ? {
                       one: 'story.storage.deposit',
                       oneAria: 'story.storage.deposit-one',
+                      some: 'story.storage.deposit-some',
+                      someAria: 'story.storage.deposit-some-aria',
                       all: 'story.storage.deposit-all',
                       allAria: 'story.storage.deposit-all-aria',
                   }
                 : {
                       one: 'story.storage.withdraw',
                       oneAria: 'story.storage.withdraw-one',
+                      some: 'story.storage.withdraw-some',
+                      someAria: 'story.storage.withdraw-some-aria',
                       all: 'story.storage.withdraw-all',
                       allAria: 'story.storage.withdraw-all-aria',
                   };
-        const one = {
-            qty: 1,
-            label: this.t(keys.one),
-            aria: this.t(keys.oneAria, { item: cell.name }),
-            // Stuck copies can't be handed over (doc 30 §1.4). Disabled here
-            // rather than aria-disabled: the panel states the reason on the
-            // line above, so the control is not the only place to learn it.
-            blocked: movable <= 0,
-        };
-        if (movable <= 1) return [one];
+        if (movable <= 1) {
+            return [
+                {
+                    kind: 'pick',
+                    qty: 1,
+                    label: this.t(keys.one),
+                    aria: this.t(keys.oneAria, { item: cell.name }),
+                    // Stuck copies can't be handed over (doc 30 §1.4). Disabled
+                    // here rather than aria-disabled: the panel states the
+                    // reason on the line above, so the control is not the only
+                    // place to learn it.
+                    blocked: movable <= 0,
+                },
+            ];
+        }
+        const qty = Math.max(1, this.pickQty());
         return [
-            one,
             {
+                kind: 'pick',
+                qty,
+                label: this.t(keys.some, { count: qty }),
+                aria: this.t(keys.someAria, { count: qty, item: cell.name }),
+                blocked: false,
+            },
+            {
+                kind: 'all',
                 qty: movable,
                 label: this.t(keys.all, { count: movable }),
                 aria: this.t(keys.allAria, { count: movable, item: cell.name }),
@@ -1078,10 +1301,69 @@ export class StorageDialogComponent {
         ];
     }
 
+    /** Copies of a cell this counter can move: stuck ones stay in the bag. */
+    private movableOf(cell: StorageCell): number {
+        return this.side() === 'bag' ? cell.qty - cell.stickyQty : cell.qty;
+    }
+
+    /** Step the picker; the −/+ buttons, the triggers and PageUp/PageDown. */
+    protected nudge(delta: number): void {
+        if (this.pickMax() <= 1) return;
+        this.pickQty.set(stepQty(this.pickQty(), delta, this.pickMax()));
+    }
+
+    /**
+     * The spinbutton's own keys (APG): Up/Down by one, Home/End to the ends,
+     * Enter moves the picked amount. PageUp/PageDown (and the pad's
+     * triggers, RT for more) are the PANEL's — they bubble to
+     * `onPanelKeydown`, so they work from the action buttons too.
+     *
+     * Left/Right are handed back to the dialog's roving walk: this is an
+     * arrow owner (so the d-pad's Up/Down arrive here as keydowns rather
+     * than moving focus), and without the hand-back a controller could not
+     * leave the number sideways to the minus, the plus or the move itself.
+     */
+    protected onQtyKeydown(event: KeyboardEvent, cell: StorageCell): void {
+        switch (event.key) {
+            case 'ArrowUp':
+                this.nudge(1);
+                break;
+            case 'ArrowDown':
+                this.nudge(-1);
+                break;
+            case 'Home':
+                this.pickQty.set(clampQty(1, this.pickMax()));
+                break;
+            case 'End':
+                this.pickQty.set(this.pickMax());
+                break;
+            case 'ArrowLeft':
+            case 'ArrowRight':
+                this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
+                break;
+            case 'Enter':
+                void this.act(cell, this.pickQty());
+                break;
+            default:
+                return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
     protected async act(cell: StorageCell, qty: number): Promise<void> {
-        if (this.side() === 'bag') await this.deposit(cell, qty);
-        else if (cell.locked) await this.withdrawLocked(cell.itemId, qty);
-        else await this.withdraw(cell.itemId, qty);
+        // A move is several awaits long, and the panel now stays open under
+        // the button that started it: a second press inside that window
+        // would move the same copies twice from a stale cell.
+        if (this.moving) return;
+        this.moving = true;
+        try {
+            if (this.side() === 'bag') await this.deposit(cell, qty);
+            else if (cell.locked) await this.withdrawLocked(cell, qty);
+            else await this.withdraw(cell, qty);
+        } finally {
+            this.moving = false;
+        }
     }
 
     protected async deposit(cell: StorageCell, qty = 1): Promise<void> {
@@ -1089,38 +1371,35 @@ export class StorageDialogComponent {
         // Kangaskhan's own voice rather than with the vault-full line, which
         // would be a lie.
         if (cell.qty - cell.stickyQty <= 0) {
-            this.notice.set(this.trans.instant('story.bag.sticky.cantDeposit') as string);
+            this.notice.set(this.t('story.bag.sticky.cantDeposit'));
             return;
         }
         const moved = await this.save.depositToStorage(cell.itemId, qty);
         this.notice.set(
             moved
-                ? `Stored ${qty} ${this.itemName(cell.itemId)}.`
-                : 'Kangaskhan: “The vault is full, dear! Rank up for more room.”',
+                ? this.t('story.storage.notice.stored', { count: qty, item: cell.name })
+                : this.t('story.storage.notice.vaultFull'),
         );
-        if (moved) {
-            this.sync.markDirty();
-            await this.deliverOwed();
-        }
-        this.closePanel();
+        if (moved) await this.moved();
         await this.refresh();
+        this.settlePanel(cell);
     }
 
-    protected async withdraw(itemId: string, qty = 1): Promise<void> {
+    protected async withdraw(cell: StorageCell, qty = 1): Promise<void> {
         await this.withdrawing(
-            itemId,
+            cell,
             qty,
-            () => this.save.withdrawFromStorage(itemId, qty),
-            `Took back ${qty} ${this.itemName(itemId)}.`,
+            () => this.save.withdrawFromStorage(cell.itemId, qty),
+            this.t('story.storage.notice.took', { count: qty, item: cell.name }),
         );
     }
 
-    protected async withdrawLocked(itemId: string, qty = 1): Promise<void> {
+    protected async withdrawLocked(cell: StorageCell, qty = 1): Promise<void> {
         await this.withdrawing(
-            itemId,
+            cell,
             qty,
-            () => this.save.withdrawLockedFromStorage(itemId, qty),
-            `Claimed ${qty} ${this.itemName(itemId)} from the locked deliveries.`,
+            () => this.save.withdrawLockedFromStorage(cell.itemId, qty),
+            this.t('story.storage.notice.claimed', { count: qty, item: cell.name }),
         );
     }
 
@@ -1133,22 +1412,117 @@ export class StorageDialogComponent {
      * and says so.
      */
     private async withdrawing(
-        itemId: string,
+        cell: StorageCell,
         qty: number,
         take: () => Promise<boolean>,
         success: string,
     ): Promise<void> {
         let moved = await take();
-        if (!moved && (await this.grants.offerRoomFor(itemId, qty, 'storage'))) {
+        if (!moved && (await this.grants.offerRoomFor(cell.itemId, qty, 'storage'))) {
             moved = await take();
         }
-        this.notice.set(moved ? success : 'Kangaskhan: “Your bag has no free slot for that, dear!”');
-        if (moved) {
-            this.sync.markDirty();
-            await this.deliverOwed();
-        }
-        this.closePanel();
+        this.notice.set(moved ? success : this.t('story.storage.notice.bagFull'));
+        if (moved) await this.moved();
         await this.refresh();
+        this.settlePanel(cell);
+    }
+
+    /**
+     * "Deposit whole bag" (owner playtest 2026-09-27: "a deposit-all-items
+     * button to unpack our bag"). Asked first — it is the one press here that
+     * moves everything — and the question already says whether it will all
+     * fit, so a partial unpack is never a surprise. Stuck copies stay, which
+     * the question says too. No room at all skips the question: there is
+     * nothing to agree to, only the vault-full line.
+     */
+    protected async depositWholeBag(): Promise<void> {
+        const loose = this.bagLoose();
+        if (loose <= 0 || this.moving) return;
+        const room = Math.max(0, this.cap() - this.used());
+        if (room <= 0) {
+            this.notice.set(this.t('story.storage.notice.vaultFull'));
+            return;
+        }
+        const agreed = await this.dialog.confirm({
+            title: this.t('story.storage.bulk.title'),
+            body:
+                loose > room
+                    ? this.t('story.storage.bulk.bodyPartial', { count: loose, room })
+                    : this.t('story.storage.bulk.body', { count: loose }),
+            confirmLabel: this.t('story.storage.bulk.confirm'),
+            cancelLabel: this.t('story.storage.bulk.cancel'),
+        });
+        if (!agreed) return;
+        this.moving = true;
+        try {
+            const result = await this.save.depositBagToStorage();
+            const stored = result.moves.reduce((sum, move) => sum + move.qty, 0);
+            const parts = [
+                stored > 0
+                    ? this.t('story.storage.bulk.stored', { count: stored })
+                    : this.t('story.storage.notice.vaultFull'),
+            ];
+            if (stored > 0 && result.leftover > 0) {
+                parts.push(this.t('story.storage.bulk.leftover', { count: result.leftover }));
+            }
+            if (result.sticky > 0) {
+                parts.push(this.t('story.storage.bulk.stuck', { count: result.sticky }));
+            }
+            this.notice.set(parts.join(' '));
+            if (stored > 0) await this.moved();
+            this.panelCell.set(null);
+            this.cursor.set(0);
+            await this.refresh();
+        } finally {
+            this.moving = false;
+        }
+    }
+
+    /**
+     * After a move: the panel STAYS open while its pile still has copies to
+     * move (the owner's "a lot of button presses" — moving six of twelve
+     * used to cost reopening the cell six times), rebound to the refreshed
+     * cell with the picked quantity held to the new bound. It closes, back
+     * onto its cell, once nothing is left to move.
+     *
+     * Focus stays on the button that was pressed. The one case that loses
+     * it is a pile falling to a single movable copy, which takes the picker
+     * (and the −/+ that may have held focus) away — so focus is put back on
+     * the panel's move whenever it has left the panel.
+     */
+    private settlePanel(before: StorageCell): void {
+        if (!this.panelCell()) return;
+        const cells = this.cells();
+        const index = cells.findIndex(
+            cell => cell.itemId === before.itemId && cell.locked === before.locked,
+        );
+        const next = index >= 0 ? cells[index] : undefined;
+        if (!next || this.movableOf(next) <= 0) {
+            this.closePanel();
+            return;
+        }
+        this.panelIndex = index;
+        this.cursor.set(index);
+        this.panelCell.set(next);
+        this.pickQty.set(clampQty(this.pickQty(), this.pickMax()));
+        afterNextRender(
+            () => {
+                const panel = this.host.nativeElement.querySelector('.panel');
+                if (panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
+                this.focusPanel();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * The bookkeeping every successful move shares: deliver what was owed,
+     * then ONE checkpoint for the whole action — the move and any delivery
+     * it made room for — however many copies it carried.
+     */
+    private async moved(): Promise<void> {
+        await this.deliverOwed();
+        this.sync.markDirty();
     }
 
     /**
@@ -1157,7 +1531,8 @@ export class StorageDialogComponent {
      * is holding, loot a full bag could not take home. Deliver it here,
      * silently placed but not silently announced, so making room at this
      * counter is enough and the player does not have to walk back to the
-     * pond or the hub for it to arrive (owner, 2026-09-23).
+     * pond or the hub for it to arrive (owner, 2026-09-23). The checkpoint
+     * is the caller's (`moved`), shared with the move itself.
      */
     private async deliverOwed(): Promise<void> {
         try {
@@ -1167,7 +1542,6 @@ export class StorageDialogComponent {
                 .map(d => (d.qty > 1 ? `${this.itemName(d.itemId)} ×${d.qty}` : this.itemName(d.itemId)))
                 .join(', ');
             this.notice.set(`${this.notice()} ${this.t('story.grant.arrived', { items })}`.trim());
-            this.sync.markDirty();
         } catch (error) {
             console.error('[Storage] delivering owed items failed', error);
         }
@@ -1212,5 +1586,6 @@ export class StorageDialogComponent {
         const usage = await this.save.getStorageUsage();
         this.used.set(usage.used);
         this.cap.set(usage.cap);
+        this.bagCap.set(await this.save.getBagCap());
     }
 }

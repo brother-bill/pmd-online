@@ -2334,17 +2334,11 @@
                 "active": "Pescando",
                 "title": "Whiscash Pond",
                 "tickets": "tickets",
-                "tab": {
-                    "fish": "Fish",
-                    "log": "Log",
-                    "rods": "Rods & Prizes",
-                    "lake": "Lago 3D"
-                },
                 "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
                 "currentRod": "Rod",
                 "contestToday": "Today's contest catch: {{species}}",
-                "patient": "Patient fishing",
-                "patientHint": "The strike window stays open until you press — same odds, no timer.",
+                "patient": "Pesca paciente",
+                "patientHint": "La picada espera hasta que pulses: mismas probabilidades, sin temporizador.",
                 "simpleReel": "Simple reel",
                 "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
                 "totalCatches": "{{n}} total catches",
@@ -2439,14 +2433,15 @@
                     },
                     "recentre": "Centrar",
                     "controls": {
-                        "keyboard": "Cuando el flotador se hunda, pulsa {{strike}} una vez para pescarlo. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
-                        "gamepad": "Pulsa {{strike}} una vez cuando se hunda el flotador para pescarlo. Cámara: cualquier stick la gira, LT y RT hacen zoom y R3 la centra.",
-                        "touch": "Toca una vez el botón de acción cuando se hunda el flotador para pescarlo. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
+                        "keyboard": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para pescarlo: si tardas, se escapa. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
+                        "gamepad": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para pescarlo: si tardas, se escapa. Cámara: cualquier stick la gira, LT y RT hacen zoom y R3 la centra.",
+                        "touch": "Toca Lanzar para echar el sedal y vuelve a tocar el botón en cuanto se hunda el flotador para pescarlo: si tardas, se escapa. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
                         "button": "Controles",
                         "title": "Controles",
                         "close": "Cerrar"
                     },
                     "action": {
+                        "cast": "Lanzar",
                         "waiting": "Esperando una picada…",
                         "strike": "¡Pescar!"
                     },
@@ -2463,18 +2458,16 @@
                         "timing": "El pez se agita en la superficie.",
                         "landed": "{{catch}} ha saltado del agua al embarcadero.",
                         "escaped": "El sedal se ha aflojado y la estela se aleja lago adentro.",
-                        "missed": "El flotador ha vuelto a subir. No hay nada en el sedal."
+                        "missed": "El flotador ha vuelto a subir. No hay nada en el sedal.",
+                        "starting": "El sedal vuela sobre el lago."
                     },
-                    "lineOut": "Recoge el sedal antes de cambiar de vista.",
-                    "settingsHint": {
-                        "text": "Consejo: «{{patient}}» y «{{simple}}», en la pestaña {{tab}}, dan las mismas probabilidades sin la lucha de precisión.",
-                        "dismiss": "Descartar"
-                    },
-                    "fullscreen": {
-                        "enter": "Pantalla completa",
-                        "exit": "Salir de pantalla completa"
-                    }
-                }
+                    "missedTip": "¿Demasiado rápido? Activa «{{patient}}» en {{controls}} y la picada te esperará."
+                },
+                "button": {
+                    "log": "Registro",
+                    "rods": "Cañas y premios"
+                },
+                "panelClose": "Cerrar"
             }
         },
         "quickchat": {
@@ -3086,7 +3079,35 @@
             "bag": "Tu bolsa",
             "vault": "En el almacén",
             "bagEmpty": "Tu bolsa está vacía.",
-            "vaultEmpty": "El almacén de objetos está vacío."
+            "vaultEmpty": "El almacén de objetos está vacío.",
+            "deposit-some": "Guardar ×{{count}}",
+            "deposit-some-aria": "Guardar {{count}} {{item}}",
+            "withdraw-some": "Retirar ×{{count}}",
+            "withdraw-some-aria": "Retirar {{count}} {{item}}",
+            "qty": {
+                "label": "Cuántos",
+                "less": "Uno menos",
+                "more": "Uno más",
+                "valuetext": "{{count}} de {{max}}"
+            },
+            "notice": {
+                "stored": "Guardaste {{count}} {{item}}.",
+                "took": "Retiraste {{count}} {{item}}.",
+                "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
+                "vaultFull": "Kangaskhan: “¡El almacén está lleno, cielo! Sube de rango para tener más espacio.”",
+                "bagFull": "Kangaskhan: “¡Tu bolsa no tiene hueco para eso, cielo!”"
+            },
+            "bulk": {
+                "button": "Guardar toda la bolsa",
+                "title": "¿Guardar toda la bolsa?",
+                "body": "Kangaskhan guardará los {{count}} objetos sueltos de tu bolsa. Los objetos pegados se quedan contigo.",
+                "bodyPartial": "Kangaskhan solo tiene espacio para {{room}} de los {{count}} objetos sueltos de tu bolsa; el resto se queda contigo. Los objetos pegados también.",
+                "confirm": "Guardar",
+                "cancel": "Ahora no",
+                "stored": "Guardaste {{count}} objetos de tu bolsa.",
+                "leftover": "{{count}} no cupieron: el almacén está lleno.",
+                "stuck": "{{count}} pegados se quedaron en tu bolsa."
+            }
         },
         "bag": {
             "sticky": {
@@ -3159,6 +3180,17 @@
                     "none-cleared": "Kecleon: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
                     "none-here": "Kecleon: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
                 }
+            },
+            "loading": "Kecleon está colocando el género…",
+            "refresh": {
+                "button": "Renovar ({{cost}})",
+                "aria": "Renovar el género de Kecleon por {{cost}} Poké — quedan {{left}} hoy",
+                "none": "No quedan renovaciones",
+                "none-aria": "No quedan renovaciones hoy — Kecleon repone mañana",
+                "spent": "Kecleon: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
+                "short": "Kecleon: «¡Te faltan unos Poké, amigo!»",
+                "failed": "Kecleon: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
+                "done": "Kecleon: «¡Acaba de llegar género nuevo!»"
             }
         },
         "dungeon": {

@@ -22,6 +22,7 @@ import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
 import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
+import type { ShopSalesRecord } from '../shop/shop-sales';
 
 interface QuizAnswer {
     id: string;
@@ -427,6 +428,12 @@ export interface PmdTownRecords {
     wardrobe?: PmdWardrobeRecord;
     /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
     shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
+    /**
+     * What each Kecleon counter has sold today, per refresh roll — so closing
+     * and reopening the dialog does not restock it. Written through the shop
+     * dialog; read with `shopSalesRecordOf` (`shop-sales.ts`).
+     */
+    shopSales?: ShopSalesRecord;
     pendingRegistrations: QueuedRegistration[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
@@ -607,6 +614,7 @@ export class DatabaseService {
                         3: (d: unknown) => d,
                         4: (d: unknown) => d,
                         5: (d: unknown) => d,
+                        6: (d: unknown) => d,
                     },
                 },
                 pmdRoster: {
@@ -635,6 +643,8 @@ export class DatabaseService {
                     // never cooked — identity.
                     // v5 added optional `wardrobe` (doc 45 §16.7). Absent =
                     // no earned accessory owned — identity.
+                    // v6 added optional `shopSales` (the Kecleon sold ledger,
+                    // 2026-09-27). Absent = nothing sold today — identity.
                     migrationStrategies: {
                         1: (d: unknown) => d,
                         2: (d: unknown) => d,

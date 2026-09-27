@@ -38,8 +38,36 @@ describe('FishingMachine3d single-strike flow', () => {
         expect(machine.press(40_000)).toBe('missed');
     });
 
-    it('uses the configured generous strike window', () => {
+    it('gives a bite a second and a half (owner playtest 2026-09-27)', () => {
         expect(fishingMachine3dConfig().strikeWindowMs).toBe(BALANCE.fishStrikeWindowMs);
-        expect(BALANCE.fishStrikeWindowMs).toBe(20_000);
+        expect(BALANCE.fishStrikeWindowMs).toBe(1_500);
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const config = { ...fishingMachine3dConfig(), waitMinMs: 10, waitMaxMs: 10 };
+        const machine = new FishingMachine3d(config, 0);
+        expect(machine.tick(10)).toBe('bite');
+        expect(machine.tick(10 + 1_499)).toBe('bite');
+        expect(machine.tick(10 + 1_500)).toBe('missed');
+    });
+
+    it('Patient fishing lifts the time limit: the bite waits for the strike (WCAG 2.2.1)', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const config = { ...fishingMachine3dConfig({ patient: true }), waitMinMs: 10, waitMaxMs: 10 };
+        expect(config.strikeWindowMs).toBe(Number.POSITIVE_INFINITY);
+        const machine = new FishingMachine3d(config, 0);
+        expect(machine.tick(10)).toBe('bite');
+        expect(machine.tick(10 + 3_600_000)).toBe('bite');
+        expect(machine.press(10 + 3_600_001)).toBe('landed');
+    });
+
+    it('Patient fishing changes the timer only — the wait draws exactly as it does without it', () => {
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        const quick = new FishingMachine3d(fishingMachine3dConfig({ patient: false }), 0);
+        const patient = new FishingMachine3d(fishingMachine3dConfig({ patient: true }), 0);
+        expect(random).toHaveBeenCalledTimes(2);
+        const biteAt = (machine: FishingMachine3d) => {
+            for (let t = 0; t <= BALANCE.fishWaitMaxMs; t += 1) if (machine.tick(t) === 'bite') return t;
+            return -1;
+        };
+        expect(biteAt(patient)).toBe(biteAt(quick));
     });
 });

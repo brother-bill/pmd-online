@@ -80,15 +80,23 @@ const MOVED = [
  * (≈ 7 cells/s). The solo bot serves 10/11/9 dishes instead of 8/9/8; days
  * 1 and 2 consequently reach 2★ while day 3 stays 1★. The plate-rack buy is
  * unchanged, so the till becomes 479 − 150 + 495 + 461 = 1,285.
+ *
+ * Re-pinned by the 2026-09-27 playtest ("working as chef should be the same
+ * speed, and it should be faster to walk around while cooking"): the base
+ * walk is now DERIVED from the lobby walker's 160 px/s — 128/90 units a tick
+ * (≈ 10 cells/s) — and chefs may cross the customers' aisle and doorway,
+ * which the bot's routes now use. Positions diverge from the first step. The
+ * solo bot serves 12/14/10 dishes instead of 10/11/9; day 2 reaches 3★ and
+ * day 3 2★. The plate-rack buy is unchanged: 637 − 150 + 690 + 571 = 1,748.
  */
 const GOLDEN = {
-    // 479 − 150 (the plate rack) + 495 + 461.
-    till: 1285,
-    hash: 1416610672,
+    // 637 − 150 (the plate rack) + 690 + 571.
+    till: 1748,
+    hash: 1572101772,
     ledger: [
-        { day: 1, takings: 479, served: 10, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 495, served: 11, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
-        { day: 3, takings: 461, served: 9, lost: 0, limit: 4, stars: 1, mods: ['outage'] },
+        { day: 1, takings: 637, served: 12, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 690, served: 14, lost: 0, limit: 4, stars: 3, mods: ['picky'] },
+        { day: 3, takings: 571, served: 10, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 
