@@ -1260,6 +1260,24 @@ export class TestApiService {
                 return probeWorldTextGrid(scene);
             },
 
+            /**
+             * Doc 47 P4-7: the NEXT frame's Phaser render-node tree, as
+             * `renderNodes.debugToString()` prints it — which node ran under
+             * which, one per line. For renderer work (R22 would have wanted
+             * it). The F3 menu's "Render graph" button is the same capture.
+             * Null before a scene exists; rejects, naming why, when no frame
+             * is coming (Canvas renderer, parked loop, hidden tab). See
+             * `render-graph.ts`.
+             */
+            renderGraph: async (): Promise<string | null> => {
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) return null;
+                const { captureRenderGraph } = await import(
+                    '../../../shared/lib/rendering/render-graph'
+                );
+                return captureRenderGraph(game);
+            },
+
             // ─── emotes (doc 23 §11) ───
             /**
              * Play an emote as the local player, by registry id
