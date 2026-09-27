@@ -58,7 +58,40 @@ the left or right door was used. A party member's chosen renderer is local
 presentation metadata, not room state. The host deals one `KitchenSetup`; all
 clients receive the same frames. Leaving 3D returns the walker to the Grounds
 at the new door because the Grounds Phaser scene remains parked underneath the
-lazy dialog.
+café.
+
+### Full view, not a dialog (owner playtest 2026-09-27)
+
+"The entire 3D game is in a dialog again. It should cover the canvas as part
+of the game." The café is a full-view overlay, the same kind as Whiscash
+Pond's lake (doc 27): `Cafe3dOverlayService` (a `FullViewHost`, like
+`PondOverlayService`) is opened by the door, `phaser-game.component.html`
+mounts `Cafe3dOverlayComponent` while it is up, and that component wears the
+shared chrome, `FullViewComponent`: the pane's zoom, `DialogService.holdModal()`
+(the walker, Tab menu, chat hotkeys and emote wheel stand down), one pad claim,
+the focus trap and focus return, Escape and B. The Grounds holds `dialogBusy`
+until `open()` resolves, after the view has woken Phaser.
+
+three.js keeps its own canvas in that overlay, and Phaser's loop is parked
+while it is up. Drawing into Phaser's WebGL context instead was considered and
+turned down: two renderers sharing one context is a large, risky change that
+no player would notice.
+
+The lobby, day card, results, run summary, pause menu (with its settings and
+yes/no) and the planner are **panels over the kitchen** (`FullViewPanels`),
+not CDK dialogs stacked on the surface. They are the same components the 2D
+café opens as dialogs, unchanged: a panel hands them `DIALOG_DATA` and a
+`DialogRef`-shaped ref. A modal panel makes the kitchen inert under a scrim;
+the planner is docked top-right with no scrim, as its CDK version was, so the
+room stays live. B and Escape reach the top panel first (the results and the
+yes/no refuse them), then leave. On the kitchen canvas Escape is the solo
+pause, and where there is no pause (a party) it leaves.
+
+`DialogService` now gives the pad to whichever arrived LAST, the top claim or
+the top CDK dialog. A full-view surface claims the pad for as long as it is up,
+so before this a CDK prompt raised over it (the planner's own yes/no, the
+pond's make-room panel) was drawn on top while the d-pad kept walking the
+surface underneath.
 
 ## Blueprint grid to geometry
 
@@ -113,9 +146,25 @@ Late join, host migration, prediction and reconciliation remain doc 45's
 protocol. A 3D client may not add floats to machine state; interpolation is
 visual and always targets integer authoritative positions.
 
+### Smooth movement (owner playtest 2026-09-27)
+
+"Movement is very choppy — it feels like moving tile by tile." A held
+direction already moved the chef on every tick; the problem was only how it
+was drawn. The view drew each actor at its last tick's position, so at 60 Hz
+a walker stood still for two frames in three and then jumped. Every chef,
+every customer and every carried item is now drawn at
+`prev + (cur − prev) × alpha`, where `alpha = (now − cur applied) / tick
+length` is the session's own `interpolation()`, the same one the 2D café
+draws from (`KitchenLink.frame()`). The picture runs one tick (50 ms) behind
+the machine. A move longer than a cell in one tick (a spawn, a restart, a
+checkpoint load) is drawn at once, not slid. "Walking" is a tick-over-tick
+move, so the walk cycle no longer flickers off between ticks.
+`cafe-3d-interpolation.ts` holds the math and its spec renders a held walk at
+60 Hz over the real machine.
+
 ## Lifecycle and failure
 
-The second door dynamically imports `features/cafe-3d/`. On mount the view
+The café overlay's `@defer` is the one import of `features/cafe-3d/`. On mount the view
 creates one renderer, parks Phaser's game loop, installs a resize observer,
 and begins its own frame loop. On close it cancels that loop, disposes every
 geometry/material/texture and sprite registry, forces context loss, and wakes
