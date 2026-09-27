@@ -4,6 +4,8 @@ import { DatabaseService } from '../database/database.service';
 import type { PmdProgress } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
+import { recordShopSale, shopSalesRecordOf, soldThrough } from '../shop/shop-sales';
+import { ShopRefreshService } from '../shop/shop-refresh.service';
 
 /**
  * The M-A regression suite (doc 21 §3.6). `buildSaveBlob()` ends with
@@ -231,6 +233,46 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             { id: 'main', theme: 'cave', furniture: ['rug'] },
         ]);
         expect(await save.getSyncExtra('townRecords')).toEqual([{ id: 'dojo-best', value: 41 }]);
+    });
+
+    /**
+     * The Kecleon sold ledger (owner playtest, 2026-09-27) lives in the town
+     * records precisely so it rides the save: a restore onto another device
+     * — or back onto this one — must not restock what the counter sold.
+     */
+    it("carries Kecleon's sold ledger and refresh count through a save/load round trip", async () => {
+        const town = new FakeCollection('id');
+        db.store['pmdTownRecords'] = town;
+        db.extras['pmdTownRecords'] = town;
+        const day = '2026-09-27';
+        const refreshes = TestBed.inject(ShopRefreshService);
+        await save.mutateTownRecords(current => ({
+            patch: {
+                shopRefreshes: refreshes.recordRefresh(current.shopRefreshes, 'items', day),
+                shopSales: recordShopSale(
+                    recordShopSale(undefined, day, 'items', 0, 'oran-berry'),
+                    day,
+                    'items',
+                    1,
+                    'oran-berry',
+                ),
+            },
+            result: undefined,
+        }));
+        await seedStoriedProfile();
+
+        const pushed = await sync.buildSaveBlob();
+        // What a fresh device holds before the restore: nothing sold.
+        await save.updateTownRecords({ shopSales: undefined, shopRefreshes: undefined });
+        expect((await save.getTownRecords()).shopSales).toBeUndefined();
+
+        await save.importBlob(PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed))));
+
+        const after = await save.getTownRecords();
+        expect(refreshes.getRefreshCountToday(after.shopRefreshes, 'items', day)).toBe(1);
+        expect(soldThrough(shopSalesRecordOf(after.shopSales), day, 'items', 1)).toEqual({
+            'oran-berry': 2,
+        });
     });
 
     it('keeps story fields the contract has not named yet (doc 20/21 standings)', async () => {
