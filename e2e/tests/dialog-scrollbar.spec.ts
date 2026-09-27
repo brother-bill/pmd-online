@@ -66,9 +66,11 @@ test('dialog scrollbar tracks overflow, resize, and keyboard scrolling', async (
         el.dispatchEvent(new Event('scroll'));
     });
 
-    const beforeResize = await region.evaluate(el => el.clientHeight);
+    // Dialog zoom changes with the viewport. Its CSS clientHeight can stay
+    // constant while the rendered region shrinks on screen.
+    const beforeResize = (await region.boundingBox())!.height;
     await page.setViewportSize({ width: baselineViewport.width, height: 480 });
-    await expect.poll(() => region.evaluate(el => el.clientHeight)).toBeLessThan(beforeResize);
+    await expect.poll(async () => (await region.boundingBox())!.height).toBeLessThan(beforeResize);
     await expect
         .poll(async () => {
             const accessibleValue = await scrollbar.getAttribute('aria-valuenow');
