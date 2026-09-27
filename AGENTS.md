@@ -1240,6 +1240,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `validate:story-keys` scans `dungeon.log.*` alongside `story.*`.
   Still English inside those sentences, by design for now: the PARAM
   values — species, move, item and trap names come from the registries.
+- **A key with no English row fails `src/app/i18n-keys.spec.ts`** — the
+  unit suite's gate (CI never runs `validate:story-keys`). It reads every
+  en.json namespace, not just `story.*`. A key BUILT by a template literal
+  (`story.x.${id}`) must be registered in its `FAMILIES` with the values
+  the hole takes: the registry's own list when there is one, otherwise a
+  `members<Union>()` list, which `tsc -p tsconfig.spec.json` holds to the
+  union. An unregistered template fails the spec.
+- The packs load as `i18n/<lang>.json?v=<version.json version>`
+  (`build-stamped-translate-loader.ts`, listed after `provideTranslation`
+  in `app.config.ts`). The host sends no Cache-Control for them, and a pack
+  cached from the previous deploy showed new keys raw (playtest
+  2026-09-27). That is the first suspect when a key that IS in en.json
+  shows up raw in prod.
 - UI must be WCAG 2.2 AA: keyboard + gamepad + touch all first-class
   (two input worlds: LibGamepadService for Angular UI, gamepad-poll for
   Phaser gameplay).

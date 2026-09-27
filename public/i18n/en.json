@@ -2282,7 +2282,9 @@
                 "boss": "Boss recruit",
                 "raid": "Raid prize",
                 "brobot": "From brobot",
-                "unfiled": "Unfiled"
+                "unfiled": "Unfiled",
+                "pond": "Pond catch",
+                "vault": "From the Trade Post"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",

@@ -195,6 +195,14 @@ export const BALANCE = {
         videoReadyCapMs: 8000,
         /** Bound on the font + translations waits — both are normally instant. */
         assetReadyCapMs: 8000,
+        /**
+         * How long the translation fetch waits for `version.json` before it
+         * gives up on the cache-busting stamp and asks for the bare
+         * `i18n/<lang>.json` — the URL every boot used before the stamp. The
+         * file is a few hundred bytes on the same origin, so missing this
+         * means the network is failing, and bootstrap is blocked meanwhile.
+         */
+        buildStampCapMs: 2000,
         /** Bound on warming the three front-door tracks to `canplaythrough`. */
         bgmReadyCapMs: 6000,
         /** Title→menu fade, and the title BGM's fade-out. */

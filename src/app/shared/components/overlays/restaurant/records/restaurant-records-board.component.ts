@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
+import { milestoneKey } from '../summary/restaurant-summary.model';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { RecordsBoardView } from './restaurant-records-board.model';
 
@@ -194,9 +195,13 @@ export class RestaurantRecordsBoardComponent {
     /**
      * A milestone's name — R14 owns the ids and their `story.restaurant.reward.*`
      * rows; one this build has no row for reads as its id, never as a raw key.
+     *
+     * The same key Spinda's board names it with. This used to ask for
+     * `<row>.name`, which no row has, so every trophy read as its id
+     * ("three star x3") and the fallback hid it (i18n-keys.spec.ts found it).
      */
     protected milestoneName(id: string): string {
-        const key = `story.restaurant.reward.${id}.name`;
+        const key = milestoneKey(id);
         const name = this.t(key);
         return name === key ? id.replace(/[_-]+/g, ' ') : name;
     }

@@ -44,7 +44,11 @@ const DEV_BUILD: BuildInfo = { version: DEV_BUILD_VERSION, revision: null, built
  * not (404, a network error, a file that is not JSON or not this shape), the
  * answer is `'dev'`. A version label is never worth an error in the console
  * or a wait on the loading screen, so `load()` is fired from an app
- * initializer that does not return its promise, and nothing awaits it.
+ * initializer that does not return its promise. The one thing that does
+ * await it is the translation loader (`build-stamped-translate-loader.ts`),
+ * which fetches the language packs under this version so a deploy's new keys
+ * never meet the previous deploy's cached en.json — and it gives up after
+ * `BALANCE.titleSequence.buildStampCapMs`.
  *
  * This is the deploy's own record of what shipped, and the one version string
  * in the app: the unlock ledger stamps it on every flush as `clientVersion`
