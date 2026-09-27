@@ -564,7 +564,7 @@ export const DUNGEON_SCALE_TABLE: WikiTable = {
     rows: SCALE_SAMPLES.map(index => {
         const def = DUNGEON_REGISTRY[index - 1];
         const dl = dungeonLevel(index);
-        const top = Math.min(100, dl + 4);
+        const top = Math.min(100, dl + BALANCE.dungeonFloorLevelSpan);
         return [
             `#${index}`,
             def?.displayName ?? '—',
@@ -716,7 +716,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'The shape of the main quest', paragraphs: [
                 `There are ${DUNGEON_REGISTRY.length} main-quest dungeons, each ending in a boss floor, and they run in National Dex order of their bosses rather than in order of difficulty of the place. Dungeon #1 is Tiny Woods and its boss is a pair of Bidoof; the last is level 100.`,
-                `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to four above it, and the boss waits five above that.`,
+                `Expeditions get longer as you go. A dungeon has ${MIN_DUNGEON_FLOORS} regular floors to begin with and gains five more every five dungeons, up to a ceiling of ${MAX_DUNGEON_FLOORS}. Enemy levels ramp across those floors from the dungeon’s own level to ${BALANCE.dungeonFloorLevelSpan} above it, and the boss waits ${BALANCE.dungeonBossLevelOffset} above that.`,
                 'The band shown beside a dungeon on the map (Normal, Bronze, Silver and so on) is decoration that tracks the dungeon number. It is not your team rank, and clearing a Gold-band dungeon does not make you Gold.',
             ], table: DUNGEON_SCALE_TABLE },
             { title: 'Where the doors are', paragraphs: [
@@ -1070,7 +1070,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Experience and levels', paragraphs: [
                 'The killer takes full experience and every other party member takes half. That split is about your own allies; in a party of players it works differently, and Playing together explains how.',
                 'Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
-                'The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated from its base stat total, and a catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle. That factor is the main-series one.',
+                `The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated as BST² ÷ ${BALANCE.xpBstDivisor}, then scaled by enemy level and divided by ${BALANCE.xpYieldDivisor}. A catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle; that factor is the main-series one.`,
                 'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
                 `A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, at ${BALANCE.relearnCost.toLocaleString('en')} Poké a move. Any team may use that page: it only hands back something the Pokémon already had.`,
                 `The same counter sells egg moves — the ones a line hatches knowing and can never learn at any level — at ${BALANCE.eggMoveCost.toLocaleString('en')} Poké each, to ${RANK_TIERS.find(t => t.tier === BALANCE.eggMoveRankTier)?.name ?? `tier ${BALANCE.eggMoveRankTier}`}-rank teams and up. They are read from the mainline egg list of the line's first form, so a Charizard is offered what a Charmander hatches with.`,
