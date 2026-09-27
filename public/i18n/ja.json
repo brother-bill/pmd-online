@@ -3086,7 +3086,35 @@
             "bag": "どうぐばこ",
             "vault": "倉庫",
             "bagEmpty": "どうぐばこは空です。",
-            "vaultEmpty": "倉庫は空です。"
+            "vaultEmpty": "倉庫は空です。",
+            "deposit-some": "あずける ×{{count}}",
+            "deposit-some-aria": "{{item}}を {{count}}こ あずける",
+            "withdraw-some": "ひきだす ×{{count}}",
+            "withdraw-some-aria": "{{item}}を {{count}}こ ひきだす",
+            "qty": {
+                "label": "いくつ",
+                "less": "1つ へらす",
+                "more": "1つ ふやす",
+                "valuetext": "{{max}}こ ちゅう {{count}}こ"
+            },
+            "notice": {
+                "stored": "{{item}}を {{count}}こ あずけた。",
+                "took": "{{item}}を {{count}}こ ひきだした。",
+                "claimed": "ロックされた おとどけものから {{item}}を {{count}}こ うけとった。",
+                "vaultFull": "ガルーラ「倉庫は いっぱいよ！ ランクを あげれば もっと はいるわ。」",
+                "bagFull": "ガルーラ「どうぐばこに あきが ないわよ！」"
+            },
+            "bulk": {
+                "button": "どうぐばこを ぜんぶ あずける",
+                "title": "どうぐばこを ぜんぶ あずける？",
+                "body": "どうぐばこの {{count}}この どうぐを ガルーラが あずかります。くっついた どうぐは のこります。",
+                "bodyPartial": "倉庫には {{count}}こ ちゅう {{room}}こしか はいりません。のこりは どうぐばこに のこります。くっついた どうぐも のこります。",
+                "confirm": "あずける",
+                "cancel": "やめる",
+                "stored": "どうぐばこから {{count}}こ あずけた。",
+                "leftover": "{{count}}こは はいらなかった。倉庫は いっぱいです。",
+                "stuck": "くっついた {{count}}こは どうぐばこに のこった。"
+            }
         },
         "bag": {
             "sticky": {
