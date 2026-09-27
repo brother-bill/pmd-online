@@ -30,6 +30,7 @@ import {
 import type { RegionDef, ThreadDef } from '../../../config/regions.config';
 import { REGIONS, getRegion, placementFor, threadsInRegion } from '../../../config/regions.config';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
 import type { LockReason } from '../../../lib/progression/unlock';
 import { lockReasonLabel } from '../../../lib/progression/lock-reason-label';
 import {
@@ -61,6 +62,9 @@ import {
     recommendedLevelFor,
     teamTopLevel,
 } from './dungeon-entry-info';
+import { availableStoryQuests } from '../../../config/story-quests';
+import type { StoryQuestDef } from '../../../config/story-quests';
+import { rankForRp } from '../../../lib/dungeon/progression';
 
 interface DungeonRow {
     kind: 'dungeon';
@@ -186,6 +190,7 @@ interface EntryInfo {
     recommended: number | null;
     facts: EntryFact[];
     rules: string[];
+    storyQuests: StoryQuestDef[];
 }
 
 /**
@@ -428,6 +433,28 @@ interface EntryInfo {
                     }
                 </ul>
                 }
+                @if (entry.storyQuests.length > 0) {
+                <h3 class="section">{{ t('dungeon_select.info.story_quests_heading') }}</h3>
+                <ul class="story-quests">
+                    @for (quest of entry.storyQuests; track quest.id) {
+                    <li class="row">
+                        <span>
+                            <span appAutoScrollLine>📜 {{ quest.title }}</span>
+                            <small appAutoScrollLine>{{
+                                t('dungeon_select.info.story_quest_detail', {
+                                    floor: quest.mission.targetFloor,
+                                    money: quest.reward.money,
+                                    rp: quest.reward.rp,
+                                })
+                            }}</small>
+                        </span>
+                    </li>
+                    }
+                </ul>
+                }
+                @if (storyNotice(); as notice) {
+                <p class="story-notice" role="status" aria-live="polite">{{ notice }}</p>
+                }
                 <h3 class="section">
                     {{
                         t(
@@ -480,6 +507,25 @@ interface EntryInfo {
                     <span aria-hidden="true">⚠ </span>{{ underLevelLabel() }}
                 </p>
                 }
+                @if (info(); as current) { @if (current.storyQuests.length > 0) {
+                <button
+                    type="button"
+                    class="pmd-button action story-action"
+                    [attr.aria-disabled]="acceptingStoryQuests() ? 'true' : null"
+                    [attr.aria-label]="
+                        t('dungeon_select.info.story_quests_action_label', {
+                            count: current.storyQuests.length,
+                            dungeon: current.title,
+                        })
+                    "
+                    (click)="acceptStoryQuests()">
+                    {{
+                        t('dungeon_select.info.story_quests_action', {
+                            count: current.storyQuests.length,
+                        })
+                    }}
+                </button>
+                } }
                 <div class="confirm-actions">
                     <button
                         #cancelButton
@@ -987,6 +1033,24 @@ interface EntryInfo {
                 margin-bottom: 2px;
             }
 
+            .story-quests {
+                list-style: none;
+                margin: 0 0 8px;
+                padding: 0;
+            }
+
+            .story-quests .row {
+                display: block;
+            }
+
+            .story-quests small {
+                display: block;
+                margin-top: 2px;
+                color: #80d8ff;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
             .entry-confirm {
                 padding-top: 8px;
             }
@@ -1017,6 +1081,19 @@ interface EntryInfo {
             .action.enter {
                 background: rgba(128, 216, 255, 0.25);
             }
+
+            .story-action {
+                margin-bottom: 8px;
+                border-color: var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
+            }
+
+            .story-notice {
+                margin: 0 0 8px;
+                color: #80d8ff;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
         `,
     ],
 })
@@ -1024,6 +1101,7 @@ export class DungeonSelectDialogComponent {
     private readonly dialogRef = inject<DialogRef<DungeonDef | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
+    private readonly storyQuestService = inject(StoryQuestService);
     private readonly save = inject(SaveService);
     private readonly raidSchedule = inject(RaidScheduleService);
     private readonly session = inject(PartySessionService);
@@ -1047,6 +1125,10 @@ export class DungeonSelectDialogComponent {
     private readonly missionCounts = signal<Record<string, number>>({});
     /** The entry whose info pane is open, or null for the list. */
     private readonly entry = signal<EntryTarget | null>(null);
+    /** Story missions that can be taken now, refreshed from the unlock web. */
+    private readonly storyQuests = signal<StoryQuestDef[]>([]);
+    protected readonly acceptingStoryQuests = signal(false);
+    protected readonly storyNotice = signal('');
     protected readonly party = signal<PmdRosterEntry[]>([]);
     /** Resolves once `party` holds the save's party, not the empty default. */
     private readonly partyLoaded: Promise<void>;
@@ -1324,6 +1406,7 @@ export class DungeonSelectDialogComponent {
         // (ProgressService.applyUnlocks unions), so a late refresh is late,
         // never wrong.
         void this.progression.refresh();
+        void this.loadStoryQuests();
         // Loaded on open rather than on choose(): the info pane is one
         // keypress away and must not render an empty party for a frame.
         this.partyLoaded = this.save.getParty().then(party => this.party.set(party));
@@ -1453,6 +1536,7 @@ export class DungeonSelectDialogComponent {
      */
     private openInfo(target: EntryTarget): void {
         this.entry.set(target);
+        this.storyNotice.set('');
         this.dialogRef.disableClose = true;
         this.releaseInput();
         this.releaseClaim = this.dialogs.claimInput({
@@ -1507,6 +1591,27 @@ export class DungeonSelectDialogComponent {
         if (info) this.dialogRef.close(info.result);
     }
 
+    /** Take every currently available story quest for this dungeon. */
+    protected async acceptStoryQuests(): Promise<void> {
+        if (this.acceptingStoryQuests()) return;
+        const quests = this.info()?.storyQuests ?? [];
+        if (quests.length === 0) return;
+
+        this.acceptingStoryQuests.set(true);
+        try {
+            for (const quest of quests) {
+                const result = await this.storyQuestService.accept(quest);
+                this.storyNotice.set(this.storyQuestService.notice(result, quest.title));
+                // SaveService checks this before writing, so a parked run or a
+                // full board leaves the remaining quests available for later.
+                if (result === 'expedition' || result === 'full') break;
+            }
+            await Promise.all([this.loadMissionCounts(), this.loadStoryQuests()]);
+        } finally {
+            this.acceptingStoryQuests.set(false);
+        }
+    }
+
     private releaseInput(): void {
         this.releaseClaim?.();
         this.releaseClaim = null;
@@ -1518,6 +1623,45 @@ export class DungeonSelectDialogComponent {
         this.bagSummary.set(
             this.t('dungeon_select.info.bag_summary', { used: bag.length, cap, items }),
         );
+    }
+
+    private storyQuestsFor(dungeonId: string): StoryQuestDef[] {
+        return this.storyQuests().filter(quest => quest.mission.dungeonId === dungeonId);
+    }
+
+    private async loadStoryQuests(): Promise<void> {
+        try {
+            const [missions, profile] = await Promise.all([
+                this.save.getMissions(),
+                this.save.getProfile(),
+            ]);
+            const unlockState = await this.progression.refresh();
+            const unlockedIds = unlockState
+                ? [...unlockState.dungeons]
+                : DUNGEON_REGISTRY.filter(dungeon => this.progress.isUnlocked(dungeon.id)).map(
+                      dungeon => dungeon.id,
+                  );
+            const clearedIds = DUNGEON_REGISTRY.filter(dungeon =>
+                this.progress.isCleared(dungeon.id),
+            ).map(dungeon => dungeon.id);
+            const storyIds = (status: (id: string) => boolean) =>
+                missions
+                    .filter(mission => mission.id.startsWith('story-') && status(mission.status))
+                    .map(mission => mission.id.replace(/^story-/, ''));
+            this.storyQuests.set(
+                availableStoryQuests({
+                    unlockedIds,
+                    clearedIds,
+                    rankTier: rankForRp(profile.rankPoints).tier,
+                    storyFlags: profile.storyFlags,
+                    claimedQuestIds: storyIds(status => status === 'claimed'),
+                    acceptedQuestIds: storyIds(status => status !== 'claimed'),
+                }),
+            );
+        } catch {
+            // The entry pane remains usable when a profile is unavailable;
+            // story actions appear on the next successful refresh.
+        }
     }
 
     // ─── The info pane ───
@@ -1602,6 +1746,7 @@ export class DungeonSelectDialogComponent {
                 ...(row.cleared ? this.matchupFacts(boss.species) : []),
             ],
             rules: [],
+            storyQuests: this.storyQuestsFor(row.def.id),
         };
     }
 
@@ -1628,6 +1773,7 @@ export class DungeonSelectDialogComponent {
                 this.t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
                 this.t('dungeon_select.info.pit_rule.items'),
             ],
+            storyQuests: [],
         };
     }
 
@@ -1672,6 +1818,7 @@ export class DungeonSelectDialogComponent {
                     percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),
                 }),
             ],
+            storyQuests: [],
         };
     }
 
