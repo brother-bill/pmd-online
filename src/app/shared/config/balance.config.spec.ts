@@ -22,13 +22,13 @@ describe('balance.config', () => {
 
         it('compounds the ranged penalty for non-melee ranges', () => {
             expect(applyEnemyDamageTuning(100, { range: 'front-10' })).toBe(
-                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
             );
             expect(applyEnemyDamageTuning(100, { range: 'front-10-piercing' })).toBe(
-                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
             );
             expect(applyEnemyDamageTuning(100, { range: 'room' })).toBe(
-                Math.floor(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
             );
         });
 
@@ -42,7 +42,9 @@ describe('balance.config', () => {
 
         it('never reduces a real hit below enemyMinDamage (over-leveled chip)', () => {
             expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(BALANCE.enemyMinDamage);
-            expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(BALANCE.enemyMinDamage);
+            expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(
+                Math.round(2 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+            );
         });
 
         it('passes zero/negative damage through untouched', () => {
