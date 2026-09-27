@@ -256,6 +256,15 @@ applicable check passes. Run them from the app/lib you changed:
    Both are gated in `verify.yml`. If a check is red on code you did not
    touch, fix it or say so — do not shim around it. A baseline nobody can get
    to zero is a baseline everybody learns to ignore.
+
+   **No lib build is needed first.** api-time and fleet-runner typecheck
+   `@singularity/contracts` (and api-time `@singularity/pmd-contracts`) from
+   the libs' `src/`, through `paths` in their `tsconfig.json`. Until
+   2026-09-27 they read the compiled `dist/`, which that command never
+   rebuilds. So every pull that changed contracts produced dozens of false
+   `has no exported member` errors. Emitting (`tsconfig.build.json`) and the
+   test runners still load `dist/`, because that is what runs. After changing
+   a lib, run `pnpm --filter <lib> run build` before you trust a test result.
 3. **Unit tests**: the app's full suite (`pnpm run test`), not just the
    specs you edited.
 4. **Integration tests**, when the change touches DI wiring (a new constructor
