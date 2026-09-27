@@ -776,6 +776,16 @@ anything under `apps/fleet-runner` or
 `apps/api-time/src/app-modules/fleet`; it carries the gotchas that are
 expensive to rediscover.
 
+**Owner gates are for four things only** — executing a change against
+production/live infrastructure or data, credentials, money, or a product
+decision the brief explicitly reserves for the owner. Preparing such a change
+(code, Terraform, Helm, capabilities, runbooks) is ordinary work, and a step
+already behind an approval-gated capability, a PR merge or a deploy dispatch
+is gated by that approval — never restate it as a ticket gate. A gate's first
+line is the whole ask (≤120 characters), then `Why you:` and `Recommend:`.
+This binds operator sessions setting gates by hand as much as agents. Details:
+[fleet README → Owner gates](../../guidelines/fleet/README.md#owner-gates).
+
 ## Which runner CI uses
 
 No workflow hardcodes `ubuntu-latest` any more. Every job reads its runner from
