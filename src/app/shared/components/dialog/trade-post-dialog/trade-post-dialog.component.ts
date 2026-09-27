@@ -45,6 +45,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdPageCueComponent, injectPageCue } from '../../cursor-list/pmd-page-cue.component';
+import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
@@ -146,6 +148,8 @@ function resolveItemId(text: string): string {
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
+        PmdPageCueComponent,
+        PmdPagerDirective,
         AutoScrollOverflowDirective,
     ],
     template: `
@@ -268,12 +272,20 @@ function resolveItemId(text: string): string {
                 <!-- Keyset paging (paging.ts): a cursor names the row you last
                      saw, so there is no row count to divide into a page total.
                      The pager states which page you are on and whether there is
-                     another — never "of N", which the Post cannot know. -->
-                <div class="pager">
+                     another — never "of N", which the Post cannot know.
+                     appPmdPager: LT/RT and PgUp/PgDn turn it from anywhere in
+                     the Post while the Market tab is up, with the device's
+                     pair printed beside Prev/Next. -->
+                <div
+                    class="pager"
+                    appPmdPager
+                    (pmdPageTurn)="$event === 1 ? nextPage() : previousPage()">
+                    <app-pmd-page-cue side="prev" />
                     <button
                         type="button"
                         class="pmd-button action"
                         [disabled]="trail().length === 0"
+                        [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
                         (click)="previousPage()">
                         {{ t('story.market.page.prev') }}
                     </button>
@@ -284,9 +296,14 @@ function resolveItemId(text: string): string {
                         type="button"
                         class="pmd-button action"
                         [disabled]="!nextCursor()"
+                        [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
                         (click)="nextPage()">
                         {{ t('story.market.page.next') }}
                     </button>
+                    <app-pmd-page-cue side="next" />
+                    @if (pageCue(); as cue) {
+                    <span class="sr-only" id="trade-post-page-hint">{{ cue.hint }}</span>
+                    }
                 </div>
                 } @else if (tab() === 'stall') {
                 <p class="note" role="note">
@@ -977,6 +994,8 @@ export class TradePostDialogComponent {
     protected readonly kindFilters = KIND_FILTERS;
 
     protected readonly tab = signal<PostTab>('market');
+    /** LT/RT or PgUp/PgDn beside the Market's Prev/Next; null on touch. */
+    protected readonly pageCue = injectPageCue();
     protected readonly notice = signal('');
     protected readonly source = signal<MarketSource>('server');
     /**

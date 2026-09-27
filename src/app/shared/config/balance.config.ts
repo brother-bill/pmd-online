@@ -353,6 +353,20 @@ export const BALANCE = {
     accessoryDepthOffsetSorted: 0.0005,
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
+    /**
+     * A page-turn button (LT/RT by default) counts as pulled at this much
+     * travel and released below the second number (`DialogPageInputService`).
+     * Read off the analog VALUE, not the browser's `pressed` bit: that bit is
+     * the browser's own threshold with no hysteresis, so a trigger resting
+     * near it chattered a page per flicker, and a pad whose `pressed` never
+     * rose never paged at all. The gap between the two is what stops a
+     * half-pulled trigger from turning pages on its own.
+     */
+    dialogPagePullPress: 0.5,
+    dialogPagePullRelease: 0.25,
+    /** A held page button: first repeat after this long, then every `dialogPageRepeatMs`. */
+    dialogPageRepeatDelayMs: 450,
+    dialogPageRepeatMs: 220,
 
     /** Native-size furniture arranged around the unchanged wares station, back to front. */
     waresStallDisplay: [

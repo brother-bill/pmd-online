@@ -11,11 +11,12 @@ import {
 } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { DialogPageInputService } from '../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { BALANCE } from '../../config/balance.config';
-import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { DIALOG_PAGE_ACTIONS, INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
@@ -51,31 +52,6 @@ export interface PmdCursorRailHost {
     pageBy(delta: 1 | -1): void;
 }
 
-/**
- * Page turning from a controller; namespaced per doc 10's two input worlds.
- *
- * On the TRIGGERS (`DIALOG_PAGE_PREV`/`NEXT`) since the tab strip took the
- * shoulders. A one-dimensional list gets no edge-paging the way the icon
- * grid does, and cannot: its window follows the cursor a row at a time, so
- * there is no "past the edge of the page" press to hang a page turn on —
- * the only clamp is the end of the whole list. The triggers are also what
- * the touch deck's L/R pills send, so this is the first time a finger can
- * page at all.
- */
-const PAD = {
-    PAGE_PREV: 'pmdCursorPagePrev',
-    PAGE_NEXT: 'pmdCursorPageNext',
-} as const;
-
-/**
- * Live cursor lists per gamepad service. `registerAction` overwrites by
- * name on a root singleton, so two lists alive at once must not let the
- * first teardown unregister the survivor's L1/R1 binding. Keyed on the
- * SERVICE rather than the module, for the reason the sprite refcount is
- * keyed on the texture registry: a second TestBed makes a second service
- * and a process-wide count would let one spec's leak veto another's.
- */
-const padHolders = new WeakMap<LibGamepadService, number>();
 
 /**
  * Cursor-driven list windowing — the retro answer to a scrollbar
@@ -122,8 +98,12 @@ const padHolders = new WeakMap<LibGamepadService, number>();
  * Keyboard and pad are ONE code path: `data-pmd-arrow-owner` tells
  * `DialogService` to stop consuming the arrows, and its `forwardToArrowOwner`
  * re-dispatches the d-pad as a real `keydown` on the focused row, which
- * bubbles to this host. Only page turning needs its own pad binding (the
- * triggers — see `PAD` below), because no key event carries it.
+ * bubbles to this host. Only page turning needs its own pad source (the
+ * triggers), because no key event carries it: `DialogPageInputService`,
+ * shared with every other paged surface. A one-dimensional list gets no
+ * edge-paging the way the icon grid does, and cannot — its window follows
+ * the cursor a row at a time, so there is no "past the edge of the page"
+ * press to hang a page turn on.
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -203,7 +183,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     protected readonly dialogLists = inject(PmdDialogLists, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
-    private readonly gamepad = inject(LibGamepadService);
+    private readonly pageInput = inject(DialogPageInputService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
@@ -303,28 +283,11 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             untracked(() => this.focusCursorRow());
         });
 
-        const holders = padHolders.get(this.gamepad) ?? 0;
-        if (holders === 0) {
-            this.gamepad.registerAction(PAD.PAGE_PREV, {
-                gamepad: {
-                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)],
-                },
-            });
-            this.gamepad.registerAction(PAD.PAGE_NEXT, {
-                gamepad: {
-                    buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)],
-                },
-            });
-        }
-        padHolders.set(this.gamepad, holders + 1);
-
-        const pad = this.gamepad.buttonEvents().subscribe(event => {
-            if (event.type !== 'down') return;
-            // Pad actions are global: without this every list in the app
-            // would turn its page on one press of L1.
+        const pad = this.pageInput.turns().subscribe(direction => {
+            // Page turns are global: without this every list in the app
+            // would turn its page on one pull of LT.
             if (!this.host.nativeElement.contains(this.documentRef.activeElement)) return;
-            if (event.action === PAD.PAGE_PREV) this.pageBy(-1);
-            else if (event.action === PAD.PAGE_NEXT) this.pageBy(1);
+            this.pageBy(direction);
         });
 
         // `pageSize="auto"`: re-measure whenever the container changes size
@@ -363,12 +326,6 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
             pad.unsubscribe();
-            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
-            padHolders.set(this.gamepad, left);
-            if (left === 0) {
-                this.gamepad.unregisterAction(PAD.PAGE_PREV);
-                this.gamepad.unregisterAction(PAD.PAGE_NEXT);
-            }
         });
     }
 
@@ -485,18 +442,21 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     // ─── Internals ───
 
     protected onKeydown(event: KeyboardEvent): void {
+        // The keyboard half of `DIALOG_PAGE_*`, from the binding the rail's
+        // cue is labelled from, so a remap cannot make the cue lie.
+        const page = this.bindings.actionFor(event, DIALOG_PAGE_ACTIONS);
+        if (page) {
+            this.pageBy(page === INPUT_ACTIONS.DIALOG_PAGE_NEXT ? 1 : -1);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         switch (event.key) {
             case 'ArrowUp':
                 this.moveCursor(-1);
                 break;
             case 'ArrowDown':
                 this.moveCursor(1);
-                break;
-            case 'PageUp':
-                this.pageBy(-1);
-                break;
-            case 'PageDown':
-                this.pageBy(1);
                 break;
             case 'Home':
                 this.toEdge(-1);

@@ -118,6 +118,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // so paging is reachable by finger for the first time. The grid ALSO
     // pages when the cursor is pushed past the edge of a page, which is the
     // d-pad answer the owner was asking for.
+    // The pad half is read by `DialogPageInputService` off each button's
+    // analog TRAVEL, not through LibGamepadService's `pressed` bit — a
+    // trigger is the one analog pair here, and that bit chatters and can
+    // fail to rise at all (owner playtest 2026-09-27).
     [INPUT_ACTIONS.DIALOG_PAGE_PREV]: { keys: ['PageUp'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: { keys: ['PageDown'], buttons: [LibGamepadButton.RT] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },

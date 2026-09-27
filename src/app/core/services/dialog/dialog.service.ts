@@ -16,6 +16,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
 import { InputBindingsService } from '../input/input-bindings.service';
 
 /**
@@ -137,8 +138,6 @@ const PAD_ACTIONS = {
     RIGHT: 'pmdDialogRight',
     CONFIRM: 'pmdDialogConfirm',
     CANCEL: 'pmdDialogCancel',
-    PAGE_UP: 'pmdDialogPageUp',
-    PAGE_DOWN: 'pmdDialogPageDown',
 } as const;
 
 /** How far one scroll press travels — see `BALANCE.dialogScrollLineFraction`. */
@@ -173,6 +172,7 @@ export class DialogService {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly documentRef = inject(DOCUMENT);
     private readonly bindings = inject(InputBindingsService);
+    private readonly pageInput = inject(DialogPageInputService);
 
     /** Open refs, oldest → newest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
@@ -233,16 +233,15 @@ export class DialogService {
         this.gamepad.registerAction(PAD_ACTIONS.CANCEL, {
             gamepad: { buttons: [LibGamepadButton.B] },
         });
-        // The triggers page a scroll region — the same binding a cursor list
-        // and the icon grid page on, so "LT/RT is a page" means one thing
-        // across the game. They never both act: a windowed list is not a
-        // scroller (`scroll="none"`), so `scrollPage` finds nothing to move.
-        this.gamepad.registerAction(PAD_ACTIONS.PAGE_UP, {
-            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_PREV)] },
+        // The triggers page a scroll region — the same source a cursor list
+        // and the icon grid page on (`DialogPageInputService`), so "LT/RT is
+        // a page" means one thing across the game. They never both act: a
+        // windowed list is not a scroller (`scroll="none"`), so `scrollPage`
+        // finds nothing to move.
+        const pages = this.pageInput.turns().subscribe(direction => {
+            if (this.driving()) this.scrollPage(direction);
         });
-        this.gamepad.registerAction(PAD_ACTIONS.PAGE_DOWN, {
-            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_PAGE_NEXT)] },
-        });
+        inject(DestroyRef).onDestroy(() => pages.unsubscribe());
         this.gamepad.buttonEvents().subscribe(event => {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
@@ -253,12 +252,6 @@ export class DialogService {
                     break;
                 case PAD_ACTIONS.DOWN:
                     if (!this.forwardToArrowOwner('ArrowDown')) this.stepVertical(1);
-                    break;
-                case PAD_ACTIONS.PAGE_UP:
-                    this.scrollPage(-1);
-                    break;
-                case PAD_ACTIONS.PAGE_DOWN:
-                    this.scrollPage(1);
                     break;
                 // Left/right: on a focused slider they CHANGE THE VALUE
                 // (volume bars were untouchable from a controller);
@@ -621,6 +614,8 @@ export class DialogService {
      * reach it when there is no scroller here to page.
      */
     private scrollPage(direction: 1 | -1): boolean {
+        // A pane with its own pager spends the press on a page turn instead.
+        if (this.topPane()?.querySelector(`[${PMD_PAGE_OWNER_ATTR}]`)) return false;
         const target = this.scrollTarget();
         return !!target && this.scrollBy(target, direction, 'page');
     }
