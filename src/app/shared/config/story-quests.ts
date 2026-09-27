@@ -36,7 +36,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'whismur-lost-sibling',
         title: 'A Cry from Tiny Woods',
-        requires: { dungeonCleared: 'tiny-woods' },
+        requires: {},
         intro: [
             'Whismur: "M-my little sibling wandered into Tiny Woods chasing a berry…"',
             'Whismur: "The Bidoof gang has been rowdy since you beat them. Please bring my sibling home!"',
@@ -52,7 +52,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'whismur-frosty-echo',
         title: 'Echoes in the Frost',
-        requires: { quest: 'whismur-lost-sibling', dungeonCleared: 'frosty-forest' },
+        requires: { quest: 'whismur-lost-sibling' },
         intro: [
             'Whismur: "My sibling swears they heard a giant bird sing over Frosty Forest…"',
             'Whismur: "Something shiny fell where it flew. Could you find it for us?"',
@@ -70,7 +70,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'poochyena-outlaw',
         title: 'The Storm Ridge Bandit',
-        requires: { dungeonCleared: 'mt-thunder' },
+        requires: {},
         intro: [
             'Magnemite: "BZZT. An outlaw Poochyena robs travelers on Mt. Thunder. BZZT."',
             'Magnemite: "The Officer Magnezone Squad authorizes your team. Apprehend it!"',
@@ -86,7 +86,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'torchic-blaze-walk',
         title: 'Fledgling of the Flame',
-        requires: { dungeonCleared: 'mt-blaze', rankTier: 2 },
+        requires: { rankTier: 2 },
         intro: [
             'Torchic: "I want to see the summit where Moltres blazed! But alone I’d roast…"',
             'Torchic: "Walk me up Mt. Blaze — I promise I won’t slow you down. Much."',
@@ -104,7 +104,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'lake-guardians-1',
         title: 'The Fog of Memory',
-        requires: { dungeonCleared: 'foggy-forest' },
+        requires: {},
         intro: [
             'A hush falls. Uxie’s voice curls through the fog…',
             '"Knowledge scattered when I fell. Recover what the forest took from me."',
@@ -120,7 +120,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'lake-guardians-2',
         title: 'The Sands of Feeling',
-        requires: { quest: 'lake-guardians-1', dungeonCleared: 'quicksand-cave' },
+        requires: { quest: 'lake-guardians-1' },
         intro: [
             'Mesprit’s laughter echoes off the dunes…',
             '"Emotion cannot be carried — only guarded. Bring my herald safely through the sand."',
@@ -135,7 +135,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'lake-guardians-3',
         title: 'The Will of the Crystal',
-        requires: { quest: 'lake-guardians-2', dungeonCleared: 'crystal-crossing' },
+        requires: { quest: 'lake-guardians-2' },
         intro: [
             'Azelf does not whisper. Azelf challenges.',
             '"Willpower is proven, never spoken. An impostor wearing my likeness haunts the crossing. End it."',
@@ -171,7 +171,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'loyal-three-rumor',
         title: 'Whispers on the Paths',
-        requires: { dungeonCleared: 'rock-path', rankTier: 5 },
+        requires: { rankTier: 5 },
         intro: [
             'Kirlia: "Travelers vanish on the three Paths. Survivors describe masked bullies…"',
             'Kirlia: "Someone dropped this ransom note on Rock Path. Find who wrote it."',
@@ -187,7 +187,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'loyal-three-hunt',
         title: 'Unmasking the Bully',
-        requires: { quest: 'loyal-three-rumor', dungeonCleared: 'forest-path' },
+        requires: { quest: 'loyal-three-rumor' },
         intro: [
             'Kirlia: "Their enforcer shakes down travelers on Forest Path in Okidogi’s name."',
             'Kirlia: "Defeat it, and the Paths breathe again."',
@@ -205,7 +205,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'beasts-thunder-relic',
         title: 'What the Storm Left Behind',
-        requires: { dungeonCleared: 'lightning-field' },
+        requires: {},
         intro: [
             'Growlithe: "After the thunder beast ran, the whole field kept sparking…"',
             'Growlithe: "Grandpa says a charged relic fell out there. Fetch it before the scavengers do!"',
@@ -220,7 +220,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'beasts-crater-rescue',
         title: 'Smoke over the Crater',
-        requires: { quest: 'beasts-thunder-relic', dungeonCleared: 'deep-dark-crater' },
+        requires: { quest: 'beasts-thunder-relic' },
         intro: [
             'Growlithe: "Grandpa went to see where the flame beast slept — and hasn\'t come back!"',
             'Growlithe: "The crater still smoulders. Please, bring him home!"',
@@ -236,7 +236,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'beasts-north-wind',
         title: 'The Water That Purifies',
-        requires: { quest: 'beasts-crater-rescue', dungeonCleared: 'northwind-field' },
+        requires: { quest: 'beasts-crater-rescue' },
         intro: [
             'Arcanine: "Three beasts ran from the tower fire. The last one purifies what it touches."',
             'Arcanine: "Carry this tainted spring water where the north wind blows. See what returns."',
@@ -254,7 +254,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'regi-cipher-rock',
         title: 'The Braille on the Wall',
-        requires: { dungeonCleared: 'aegis-cave-rock', rankTier: 2 },
+        requires: { rankTier: 2 },
         intro: [
             'Baltoy: "The rock golem\'s chamber is covered in dot-script nobody can read…"',
             'Baltoy: "A rubbing stone went missing on the way out. Find it and the Ruin Scholars can begin!"',
@@ -269,7 +269,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'regi-cipher-ice',
         title: 'A Scholar on Thin Ice',
-        requires: { quest: 'regi-cipher-rock', dungeonCleared: 'aegis-cave-ice' },
+        requires: { quest: 'regi-cipher-rock' },
         intro: [
             'Baltoy: "Elder Claydol insists on reading the ice chamber walls personally."',
             'Baltoy: "Please walk the Elder through — those floors freeze careless feet solid."',
@@ -284,7 +284,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'regi-cipher-steel',
         title: 'The Vault Robber',
-        requires: { quest: 'regi-cipher-ice', dungeonCleared: 'aegis-cave-steel' },
+        requires: { quest: 'regi-cipher-ice' },
         intro: [
             'Baltoy: "A thief is chiselling the steel chamber\'s dot-script off the walls to SELL it!"',
             'Baltoy: "Stop them before the third line is lost forever!"',
@@ -300,7 +300,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'wish-maker-pilgrim',
         title: 'A Thousand-Year Wish',
-        requires: { dungeonCleared: 'wish-cave', rankTier: 3 },
+        requires: { rankTier: 3 },
         intro: [
             'Shroomish: "They say the wish Pokémon wakes for only seven days in a thousand years."',
             'Shroomish: "My family has carried this offering for six generations. Deliver it to the deepest altar."',
@@ -318,7 +318,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'temporal-echo',
         title: 'The Second That Slipped',
-        requires: { dungeonCleared: 'temporal-tower', rankTier: 4 },
+        requires: { rankTier: 4 },
         intro: [
             'Bronzor: "Since the tower fight, one second per day goes… missing. We measured."',
             'Bronzor: "A gear fragment must still lie on the upper floors. Retrieve it before time forgets us."',
@@ -333,7 +333,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'nightmare-patient',
         title: 'The One Who Won\'t Wake',
-        requires: { dungeonCleared: 'the-nightmare', rankTier: 4 },
+        requires: { rankTier: 4 },
         intro: [
             'Audino: "A patient of mine fell asleep nine days ago and cannot be woken."',
             'Audino: "The lunar Pokémon\'s feather could reach her dream — but she\'s trapped INSIDE it. Go in after her."',
@@ -349,7 +349,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'canyon-post',
         title: 'The Undeliverable Letter',
-        requires: { dungeonCleared: 'great-canyon', rankTier: 4 },
+        requires: { rankTier: 4 },
         intro: [
             'Pelipper: "Postal regulation 7-C: no carrier may cross the Great Canyon in storm season."',
             'Pelipper: "This letter is forty years late. The recipient\'s grandchild waits at the far rim. Regulations say nothing about rescue teams."',
@@ -367,7 +367,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'genie-stormfront',
         title: 'Two Storms, One Sky',
-        requires: { dungeonCleared: 'amp-plains', rankTier: 5 },
+        requires: { rankTier: 5 },
         intro: [
             'Maractus: "Our rains come all at once now — the plains flood, then crack dry for weeks."',
             'Maractus: "A trickster rides the thunderhead whipping the storms wild. Drive it off!"',
@@ -383,7 +383,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'genie-landsong',
         title: 'The Fertile Furrow',
-        requires: { quest: 'genie-stormfront', dungeonCleared: 'northern-desert' },
+        requires: { quest: 'genie-stormfront' },
         intro: [
             'Maractus: "An old farmer swears the land genie owes him a favor from before the desert WAS a desert."',
             'Maractus: "He means to collect. He is 96. Please make sure he survives the trip."',
@@ -399,7 +399,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'tao-embers',
         title: 'Truth in the Ashes',
-        requires: { dungeonCleared: 'wyvern-hill', rankTier: 5 },
+        requires: { rankTier: 5 },
         intro: [
             'Deino: "Gramps says our clan guarded a truth-flame for the white dragon, ages back."',
             'Deino: "The old shrine on Wyvern Hill should still hold its ember. I can\'t see, so… you look."',
@@ -417,7 +417,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'tapu-offering',
         title: 'The Guardian\'s Due',
-        requires: { dungeonCleared: 'electric-maze', rankTier: 6 },
+        requires: { rankTier: 6 },
         intro: [
             'Oricorio: "The maze guardian expects its seasonal offering, and the village dancers are ALL sick."',
             'Oricorio: "Someone must carry the sweet offering to the maze heart. Mind the lightning. And the pride."',
@@ -433,7 +433,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'moonlight-vigil',
         title: 'Vigil in the Courtyard',
-        requires: { dungeonCleared: 'moonlit-courtyard', rankTier: 6 },
+        requires: { rankTier: 6 },
         intro: [
             'Lunatone: "An astronomer camped in the courtyard to sketch the moon beast\'s halo."',
             'Lunatone: "That was two moons ago. The courtyard does strange things to time. Retrieve them."',
@@ -449,7 +449,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'ruin-treasures-warning',
         title: 'Four Sins, One Ledger',
-        requires: { dungeonCleared: 'deep-dusk-forest', rankTier: 7 },
+        requires: { rankTier: 7 },
         intro: [
             'Absol appears without a sound, as it always does before disaster.',
             '"A ledger of old sins lies in the deep forest. The moss serpent draws power from every name in it."',
@@ -465,9 +465,11 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
 ];
 
-/** Quest availability (pure — spec'd): prereqs met, not yet claimed. */
+/** Quest availability (pure — spec'd): unlocked target, prereqs met, unclaimed. */
 export function availableStoryQuests(input: {
     clearedIds: readonly string[];
+    /** Dungeons the player may enter; unlike `clearedIds`, this includes new doors. */
+    unlockedIds?: readonly string[];
     rankTier: number;
     storyFlags: Record<string, boolean>;
     claimedQuestIds: readonly string[];
@@ -475,11 +477,16 @@ export function availableStoryQuests(input: {
 }): StoryQuestDef[] {
     const claimed = new Set(input.claimedQuestIds);
     const accepted = new Set(input.acceptedQuestIds);
+    // Keep the pure helper friendly to pre-unlock callers while every runtime
+    // surface passes the real unlock set. `clearedIds` is only a safe fallback
+    // for old save/test adapters; it is never the story gate in production.
+    const unlocked = new Set(input.unlockedIds ?? input.clearedIds);
     const flagFor = (questId: string) =>
         STORY_QUESTS.find(q => q.id === questId)?.setsFlags[0] ?? '';
 
     return STORY_QUESTS.filter(questDef => {
         if (claimed.has(questDef.id) || accepted.has(questDef.id)) return false;
+        if (!unlocked.has(questDef.mission.dungeonId)) return false;
         const r = questDef.requires;
         if (r.dungeonCleared && !input.clearedIds.includes(r.dungeonCleared)) return false;
         if (r.rankTier && input.rankTier < r.rankTier) return false;

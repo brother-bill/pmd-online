@@ -13,6 +13,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
 import { BALANCE } from '../../../config/balance.config';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
@@ -74,11 +75,13 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     let now = OPENED;
     let partyLevel = 20;
     let cleared = true;
+    let acceptStory: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         now = OPENED;
         partyLevel = 20;
         cleared = true;
+        acceptStory = vi.fn().mockResolvedValue('accepted');
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         const week = {
             weekKey: '2026-W39',
@@ -117,6 +120,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        getProfile: async () => ({ rankPoints: 0, storyFlags: {} }),
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0 },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1 },
@@ -125,6 +129,13 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                         getBagCap: async () => 24,
                         getMissions: async () => [],
                         hasClaimedRaid: async () => false,
+                    },
+                },
+                {
+                    provide: StoryQuestService,
+                    useValue: {
+                        accept: acceptStory,
+                        notice: () => 'Quest accepted',
                     },
                 },
                 {
@@ -394,6 +405,25 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             expect(info()).toBeNull();
             expect(closed).not.toHaveBeenCalled();
         });
+    });
+
+    it('offers the dungeon story quest before the dungeon has been cleared', async () => {
+        cleared = false;
+        await open();
+        row(/tiny woods/i).click();
+        await settle();
+
+        expect(info()!.querySelector('.story-quests')).not.toBeNull();
+        const action = pane().querySelector<HTMLButtonElement>('.story-action');
+        expect(action).not.toBeNull();
+        expect(info()!.querySelector('.story-quests')!.textContent).toContain(
+            'A Cry from Tiny Woods',
+        );
+
+        action!.click();
+        action!.click();
+        await settle();
+        expect(acceptStory).toHaveBeenCalledOnce();
     });
 
     describe('opened by the map straight onto the Raid', () => {

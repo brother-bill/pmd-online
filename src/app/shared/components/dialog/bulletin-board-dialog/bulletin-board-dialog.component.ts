@@ -24,7 +24,6 @@ import { ItemGrantService } from '../../../../core/services/grant/item-grant.ser
 import {
     availableStoryQuests,
     getStoryQuest,
-    storyQuestToMission,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import { BOARD } from '../../../config/balance.config';
@@ -46,6 +45,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AppEvents, EventBus } from '../../../events';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -743,6 +743,7 @@ export class BulletinBoardDialogComponent {
     private readonly storyState = inject(StoryStateService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
+    private readonly storyQuestService = inject(StoryQuestService);
     private readonly trans = inject(TranslationService);
 
     /** A1-8 wrongness posting text (null = no note this open). */
@@ -904,19 +905,8 @@ export class BulletinBoardDialogComponent {
 
     /** Accept a story quest: intro dialogue, then the shared mission runtime. */
     protected async acceptStory(quest: StoryQuestDef): Promise<void> {
-        const result = await this.save.acceptMission(storyQuestToMission(quest));
-        if (result === 'expedition') {
-            this.notice.set(BulletinBoardDialogComponent.EXPEDITION_NOTICE);
-            return;
-        }
-        if (result === 'full') {
-            this.notice.set(BulletinBoardDialogComponent.FULL_NOTICE);
-            return;
-        }
-        this.notice.set(`Quest accepted: ${quest.title}`);
-        this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-            data: { lines: quest.intro },
-        });
+        const result = await this.storyQuestService.accept(quest);
+        this.notice.set(this.storyQuestService.notice(result, quest.title));
         await this.refresh();
     }
 
@@ -1068,11 +1058,19 @@ export class BulletinBoardDialogComponent {
         this.acceptedIds.set(view.taken);
         this.claimedIds.set(view.claimed);
 
-        // Story availability: prereqs from cleared dungeons, rank, and flags
+        // Story availability: the target dungeon must be unlocked, then rank,
+        // flags, prior quests, and any genuinely separate clear prerequisite.
         const [profile, progress] = await Promise.all([
             this.save.getProfile(),
             this.db.getProgress(),
         ]);
+        let unlockedIds = progress.unlockedIds ?? progress.clearedIds;
+        try {
+            unlockedIds = [...(await this.progression.refresh()).dungeons];
+        } catch {
+            // A read-only board should still render against the persisted
+            // unlock set if progression refresh cannot complete this frame.
+        }
         const storyIds = (prefixStatus: (m: PmdMissionDoc) => boolean) =>
             missions
                 .filter(m => m.id.startsWith('story-') && prefixStatus(m))
@@ -1080,6 +1078,7 @@ export class BulletinBoardDialogComponent {
         this.storyQuests.set(
             availableStoryQuests({
                 clearedIds: progress.clearedIds,
+                unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
