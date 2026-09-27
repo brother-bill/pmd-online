@@ -489,6 +489,12 @@ export const BALANCE = {
      * 300 Oran Berries was free.
      */
     itemStackCap: 99,
+    /**
+     * How far one PageUp/PageDown or trigger press moves Kangaskhan's
+     * quantity picker (owner playtest 2026-09-27, "a lot of button presses
+     * … especially multiples"). Arrows and −/+ move it by one.
+     */
+    storageQtyBigStep: 10,
     /** Chance a floor rolls weather from the dungeon's pool (doc 02 §2). */
     floorWeatherChance: 0.3,
     /** Damaging weather (sandstorm/hail) expires; ambient weather lasts the floor. */

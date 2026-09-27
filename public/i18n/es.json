@@ -3086,7 +3086,35 @@
             "bag": "Tu bolsa",
             "vault": "En el almacén",
             "bagEmpty": "Tu bolsa está vacía.",
-            "vaultEmpty": "El almacén de objetos está vacío."
+            "vaultEmpty": "El almacén de objetos está vacío.",
+            "deposit-some": "Guardar ×{{count}}",
+            "deposit-some-aria": "Guardar {{count}} {{item}}",
+            "withdraw-some": "Retirar ×{{count}}",
+            "withdraw-some-aria": "Retirar {{count}} {{item}}",
+            "qty": {
+                "label": "Cuántos",
+                "less": "Uno menos",
+                "more": "Uno más",
+                "valuetext": "{{count}} de {{max}}"
+            },
+            "notice": {
+                "stored": "Guardaste {{count}} {{item}}.",
+                "took": "Retiraste {{count}} {{item}}.",
+                "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
+                "vaultFull": "Kangaskhan: “¡El almacén está lleno, cielo! Sube de rango para tener más espacio.”",
+                "bagFull": "Kangaskhan: “¡Tu bolsa no tiene hueco para eso, cielo!”"
+            },
+            "bulk": {
+                "button": "Guardar toda la bolsa",
+                "title": "¿Guardar toda la bolsa?",
+                "body": "Kangaskhan guardará los {{count}} objetos sueltos de tu bolsa. Los objetos pegados se quedan contigo.",
+                "bodyPartial": "Kangaskhan solo tiene espacio para {{room}} de los {{count}} objetos sueltos de tu bolsa; el resto se queda contigo. Los objetos pegados también.",
+                "confirm": "Guardar",
+                "cancel": "Ahora no",
+                "stored": "Guardaste {{count}} objetos de tu bolsa.",
+                "leftover": "{{count}} no cupieron: el almacén está lleno.",
+                "stuck": "{{count}} pegados se quedaron en tu bolsa."
+            }
         },
         "bag": {
             "sticky": {
