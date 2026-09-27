@@ -98,6 +98,25 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         expect(closed).toHaveBeenCalledTimes(1);
     });
 
+    it('a dialog opened OVER a claim takes B — a prompt raised over a full-view surface', () => {
+        // The pond and the 3D café claim the pad for as long as they are up.
+        // A CDK prompt they raise afterwards is on top of them on screen, and
+        // the pad has to follow it there rather than keep walking the surface.
+        const surfaceCancel = vi.fn();
+        service.claimInput({ element: panel, cancel: surfaceCancel });
+        const ref = service.open(HostDialogComponent);
+        const closed = vi.fn();
+        ref.closed.subscribe(closed);
+
+        padDown(PAD.CANCEL);
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(surfaceCancel).not.toHaveBeenCalled();
+
+        // With the prompt gone, B is the surface's again.
+        padDown(PAD.CANCEL);
+        expect(surfaceCancel).toHaveBeenCalledTimes(1);
+    });
+
     it('scopes A to the claimed panel, not to the pane behind it', () => {
         service.open(HostDialogComponent);
         const clicked = vi.fn();

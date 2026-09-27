@@ -41,6 +41,18 @@ describe('Café 3D accessibility audit (doc 48 C3D-8)', () => {
         expect(VIEW).not.toMatch(/\.dpad\s*\{[^}]*opacity:/s);
     });
 
+    it('is a full-view surface whose panels are not dialogs (owner playtest 2026-09-27)', () => {
+        // The chrome — modal role, name, focus trap, Escape and B — is
+        // Cafe3dOverlayComponent's (FullViewComponent); the view opens its
+        // lobby, day card, results, pause and yes/no as FullViewPanels.
+        expect(VIEW).not.toContain('app-pmd-dialog-frame');
+        expect(VIEW).not.toContain('DialogRef');
+        expect(VIEW).not.toMatch(/this\.dialogs\.(open|confirm)\(/);
+        expect(VIEW).toContain('readonly leave = output<void>();');
+        // Escape pauses a solo service and otherwise falls through to leave.
+        expect(VIEW).toContain('if (!this.canPause()) return;');
+    });
+
     it('retains the complete 2D door and facade when the 3D door is available', () => {
         expect(GROUNDS).toContain("key: 'restaurant'");
         expect(GROUNDS).toContain("key: 'restaurant-3d'");

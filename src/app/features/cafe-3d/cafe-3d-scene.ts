@@ -28,11 +28,13 @@ import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 import { cafe3dFacingCell, cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
 import type { Cafe3dSoundCue } from './cafe-3d-cues';
+import { cafe3dChefAt, cafe3dCustomerAt, cafe3dMoved, type Cafe3dFrame, type Cafe3dPoint } from './cafe-3d-interpolation';
 
 export interface Cafe3dSceneOptions {
     readonly resolveAssetUrl: (relative: string) => string;
     readonly camera: { step(dtSec: number): Readonly<OrbitPose> };
-    readonly onFrame: (dtSec: number) => KitchenState;
+    /** The two ticks to draw between, read once per animation frame (`Cafe3dFrame`). */
+    readonly onFrame: (dtSec: number) => Cafe3dFrame;
     readonly onContextLost: () => void;
     readonly onSound?: (cue: Cafe3dSoundCue, pan: number) => void;
     readonly reducedMotion?: boolean;
@@ -520,10 +522,11 @@ export class Cafe3dScene {
         this.lastMs = nowMs;
         this.benchFrames?.push(frameMs);
         const previous = this.state;
-        this.state = this.options.onFrame(dt);
+        const tick = this.options.onFrame(dt);
+        this.state = tick.state;
         const pose = this.options.camera.step(dt);
         this.placeCamera(pose);
-        this.renderKitchen(this.state, previous, nowMs);
+        this.renderKitchen(tick, previous, nowMs);
         this.renderer.render(this.scene, this.camera);
         this.frames += 1;
         this.raf = requestAnimationFrame(this.frame);
@@ -549,8 +552,14 @@ export class Cafe3dScene {
         this.camera.updateMatrixWorld();
     }
 
-    /** Draws every actor from state; no movement, customer or cooking rule lives here. */
-    private renderActors(state: KitchenState, previous: KitchenState, nowMs: number): void {
+    /**
+     * Draws every actor from state; no movement, customer or cooking rule
+     * lives here. Positions are the frame's (`cafe3dChefAt` /
+     * `cafe3dCustomerAt` — between the last two ticks), and so is "walking":
+     * a tick-over-tick move, never a frame-over-frame one.
+     */
+    private renderActors(frame: Cafe3dFrame, nowMs: number): void {
+        const state = frame.state;
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const liveChefs = new Set<number>();
         state.chefs.forEach((data, index) => {
@@ -562,7 +571,7 @@ export class Cafe3dScene {
                 void this.mountChef(index, data, shiny).catch(() => undefined);
                 return;
             }
-            this.placeChef(visual, data, grid, nowMs);
+            this.placeChef(visual, data, frame.prev.chefs[index], cafe3dChefAt(frame, index) ?? data, grid, nowMs);
         });
         for (const [index, visual] of this.chefs) {
             if (liveChefs.has(index)) continue;
@@ -572,7 +581,7 @@ export class Cafe3dScene {
 
         const liveCustomers = new Set<string>();
         for (const group of state.customers) {
-            const before = previous.customers.find(candidate => candidate.id === group.id);
+            const before = frame.prev.customers.find(candidate => candidate.id === group.id);
             group.members.forEach((member, index) => {
                 const key = customerKey(group.id, index);
                 liveCustomers.add(key);
@@ -582,7 +591,8 @@ export class Cafe3dScene {
                     void this.mountCustomer(key, member.species).catch(() => undefined);
                     return;
                 }
-                this.placeCustomer(visual, group, member, before?.members[index], grid, nowMs);
+                const at = cafe3dCustomerAt(frame, group.id, index) ?? member;
+                this.placeCustomer(visual, group, member, before?.members[index], at, grid, nowMs);
             });
         }
         this.activeCustomerKeys = liveCustomers;
@@ -594,13 +604,21 @@ export class Cafe3dScene {
         }
     }
 
-    private placeChef(visual: ChefVisual, data: KitchenState['chefs'][number], grid: KitchenGrid, nowMs: number): void {
-        const { x, z } = worldPosition(grid, data.x, data.y);
+    private placeChef(
+        visual: ChefVisual,
+        data: KitchenState['chefs'][number],
+        previous: KitchenState['chefs'][number] | undefined,
+        at: Cafe3dPoint,
+        grid: KitchenGrid,
+        nowMs: number,
+    ): void {
+        const { x, z } = worldPosition(grid, at.x, at.y);
         const billboard = visual.billboard;
         billboard.setAnchor(new THREE.Vector3(x, 0.02, z));
         const [fx, fz] = faceVector(data.face);
         const facing = { x: fx, z: fz };
-        const mode: ChefVisual['mode'] = data.work >= 0 ? 'work' : data.move === 0 ? 'idle' : 'walk';
+        const walking = data.move !== 0 && cafe3dMoved(previous, data);
+        const mode: ChefVisual['mode'] = data.work >= 0 ? 'work' : walking ? 'walk' : 'idle';
         if (facing.x !== visual.facing.x || facing.z !== visual.facing.z) {
             visual.facing = facing;
             billboard.facing = facing;
@@ -619,10 +637,11 @@ export class Cafe3dScene {
         group: KitchenState['customers'][number],
         member: KitchenState['customers'][number]['members'][number],
         previous: KitchenState['customers'][number]['members'][number] | undefined,
+        at: Cafe3dPoint,
         grid: KitchenGrid,
         nowMs: number,
     ): void {
-        const moved = group.phase === 'walking' || (!!previous && (previous.x !== member.x || previous.y !== member.y));
+        const moved = group.phase === 'walking' || cafe3dMoved(previous, member);
         let direction = moved
             ? directionForDelta(member.x - (previous?.x ?? member.x), member.y - (previous?.y ?? member.y))
             : 0;
@@ -635,7 +654,7 @@ export class Cafe3dScene {
             }
         }
         const [fx, fz] = direction ? faceVector(direction) : [visual.facing.x, visual.facing.z];
-        const position = worldPosition(grid, member.x, member.y);
+        const position = worldPosition(grid, at.x, at.y);
         visual.billboard.setAnchor(new THREE.Vector3(position.x, 0.02, position.z));
         if (fx !== visual.facing.x || fz !== visual.facing.z) {
             visual.facing = { x: fx, z: fz };
@@ -772,11 +791,17 @@ export class Cafe3dScene {
         return pending;
     }
 
-    /** Draws presentation from state; no cooking, order or carrying rule lives here. */
-    private renderKitchen(state: KitchenState, previous: KitchenState, nowMs: number): void {
+    /**
+     * Draws presentation from state; no cooking, order or carrying rule lives
+     * here. `previous` is the state the LAST animation frame drew — what the
+     * sound cues diff against, so each change is heard once however many
+     * frames a tick spans — and is not the frame's `prev` tick.
+     */
+    private renderKitchen(frame: Cafe3dFrame, previous: KitchenState, nowMs: number): void {
+        const state = frame.state;
         this.syncRoom(state);
         this.renderTarget(state);
-        this.renderActors(state, previous, nowMs);
+        this.renderActors(frame, nowMs);
         this.playSoundCues(state, previous);
         const grid = compileKitchenGrid(state.blueprintId, state.appliances, state.menu, state.layout);
         const activeTokens = new Set<string>();
@@ -828,7 +853,9 @@ export class Cafe3dScene {
         state.chefs.forEach((chef, index) => {
             const item = state.items[chef.held];
             if (!item) return;
-            const { x, z } = worldPosition(grid, chef.x, chef.y);
+            // Carried with the chef, so between ticks too.
+            const at = cafe3dChefAt(frame, index) ?? chef;
+            const { x, z } = worldPosition(grid, at.x, at.y);
             const key = `held:${index}`;
             this.placeToken(key, descriptorForItem(state, item), x, WORLD_Y.held, z);
             activeTokens.add(key);

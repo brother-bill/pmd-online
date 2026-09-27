@@ -14,6 +14,7 @@ import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import { CafeRendererPreferenceService } from '../../services/restaurant/cafe-renderer-preference.service';
+import { Cafe3dOverlayService } from '../../services/restaurant/cafe-3d-overlay.service';
 import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -102,6 +103,7 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly featureGates = inject(FeatureGateService);
     private readonly cafeRecords = inject(RestaurantRecordsService);
     private readonly cafeRendererPreference = inject(CafeRendererPreferenceService);
+    private readonly cafe3d = inject(Cafe3dOverlayService);
 
     private stationProps: { destroy(): void }[] = [];
     /** Placeholder table props, destroyed once the real stump art lands. */
@@ -159,10 +161,16 @@ export class GuildGroundsScene extends DistrictScene {
 
     /**
      * The chat field owns 'e'/space while it has focus — typing must never
-     * open a station (doc 23 §4), the same gate the square keeps.
+     * open a station (doc 23 §4), the same gate the square keeps — and the
+     * 3D café owns every key while it covers the screen.
      */
     protected override isUiCaptured(): boolean {
-        return super.isUiCaptured() || this.chat.inputCaptured() || this.selectOpen;
+        return super.isUiCaptured() || this.chat.inputCaptured() || this.selectOpen || this.cafe3d.isOpen();
+    }
+
+    /** …and the Tab menu must not open over the café's kitchen either. */
+    protected override hubMenuAllowed(): boolean {
+        return super.hubMenuAllowed() && !this.cafe3d.isOpen();
     }
 
     protected override async onDistrictCreate(): Promise<void> {
@@ -310,7 +318,14 @@ export class GuildGroundsScene extends DistrictScene {
         await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
     }
 
-    /** The facade's second door: a lazy renderer over the existing kitchen machine. */
+    /**
+     * The facade's second door: a lazy renderer over the existing kitchen
+     * machine, in full view over the canvas (`Cafe3dOverlayService`, owner
+     * playtest 2026-09-27) rather than in a dialog. The walker is held
+     * (`dialogBusy`) until the café has closed and its renderer has let
+     * Phaser go; three.js is still fetched only when the door opens (the
+     * overlay's `@defer`).
+     */
     private async openCafe3d(): Promise<void> {
         this.cafeOpen = await this.isCafeOpen();
         if (!this.scene.isActive()) return;
@@ -319,8 +334,12 @@ export class GuildGroundsScene extends DistrictScene {
             return;
         }
         this.cafeRendererPreference.setRenderer('3d');
-        const { Cafe3dViewComponent } = await import('../../../features/cafe-3d/cafe-3d-view.component');
-        this.openSimpleDialog(Cafe3dViewComponent);
+        // Not awaited, as a dialog's `closed` is not: the handler returns
+        // once the café is up (`openDistrictStation` awaits it).
+        this.dialogBusy = true;
+        void this.cafe3d.open().then(() => {
+            this.dialogBusy = false;
+        });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -792,9 +811,9 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── ambient chatter (doc 20 §5) ───
 
-    /** The chat panel is one more surface the town must not talk over. */
+    /** The chat panel and the 3D café are surfaces the town must not talk over. */
     protected override chatterBusy(): boolean {
-        return this.chat.panelOpen();
+        return this.chat.panelOpen() || this.cafe3d.isOpen();
     }
 
     protected override onShutdown(): void {

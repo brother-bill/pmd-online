@@ -12,7 +12,6 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../config/balance.config';
@@ -39,6 +38,7 @@ import {
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
+import { FullViewComponent } from '../full-view/full-view.component';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../../../features/fishing-3d/lakeside-view.component';
 
@@ -61,24 +61,15 @@ export type PondPanel = 'log' | 'rods';
  * tabs, so there is nothing to refuse while a line is out: a panel can open
  * at any time and the fish carries on underneath it.
  *
- * Mounted by `phaser-game.component.html` while `PondOverlayService.isOpen()`
- * — screen space, a sibling of the canvas rather than a CDK pane. It still
- * does what the pane did for the dialog it replaces:
- * - **Magnification**: the root carries `zoom: var(--ui-magnification)`, so
- *   the lake view's authored px (and its `--ui-dialog-zoom-inv` touch-target
- *   floors) read exactly as they did in the pane. Nothing in here uses
- *   `vw`/`vh` or `env()`, the two things that zoom would scale wrongly.
- * - **"The UI is up"**: `DialogService.holdModal()`, so the walker, the Tab
- *   menu, the chat hotkeys and the emote wheel all stand down, and the
- *   Landing holds its walker until `PondOverlayService.open()` resolves.
- * - **The pad**: one `claimInput` for the whole surface — the d-pad walks its
- *   controls, A clicks, B leaves — and one more per open panel, so B shuts
- *   the panel first. `guardConfirm`, because the A that walked up to the
- *   pier may still be down when Cast takes focus.
- * - **Keyboard**: Escape shuts an open panel, else leaves; Tab is trapped in
- *   the surface (`cdkTrapFocus`); focus returns to wherever it was on close.
- * - **Screen readers**: the root is a modal `dialog` named "Whiscash Pond";
- *   each panel is a `dialog` named by its heading, with its own Close.
+ * Mounted by `phaser-game.component.html` while `PondOverlayService.isOpen()`,
+ * inside the shared full-view chrome (`FullViewComponent`: the pane's zoom,
+ * the modal gate, the pad claim, the focus trap and focus return — the 3D
+ * café wears the same one). What is the pond's own:
+ * - **The pad**: one more claim per open panel, so B shuts the panel first.
+ * - **Keyboard**: Escape shuts an open panel, else leaves.
+ * - **Screen readers**: the surface is a modal `dialog` named "Whiscash
+ *   Pond"; each panel is a `dialog` named by its heading, with its own Close.
+ *   The Landing holds its walker until `PondOverlayService.open()` resolves.
  *
  * The lake itself is still the one `@defer` door to the three.js chunk.
  */
@@ -87,24 +78,14 @@ export type PondPanel = 'log' | 'rods';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CdkTrapFocus,
+        FullViewComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
         LakesideViewComponent,
     ],
-    host: {
-        '(document:keydown)': 'onDocumentKeydown($event)',
-    },
     template: `
-        <div
-            #root
-            class="pond"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pond-title"
-            tabindex="-1"
-            cdkTrapFocus>
+        <app-full-view class="pond" labelledBy="pond-title" (dismiss)="onDismiss()">
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="pond-title" class="title">{{ t('story.fishing.ui.title') }}</h2>
@@ -274,32 +255,13 @@ export type PondPanel = 'log' | 'rods';
                     <p class="notice" role="status" pmdDialogFooter>{{ notice() }}</p>
                 </app-pmd-dialog-frame>
             </div>
-        </div>
+        </app-full-view>
     `,
     styles: [
         `
-            /* Screen space, over everything the canvas carries (the touch
-               deck is 50, the chat 45, the banners 70) and under the CDK
-               overlay container (1000), so a prompt the pond raises — the
-               make-room panel — still lands on top of it. */
+            /* Position, zoom and stacking are the full-view chrome's. */
             :host {
-                position: fixed;
-                inset: 0;
-                z-index: 900;
-                display: block;
-            }
-            /* The pane's zoom, so the lake view's authored lengths mean what
-               they meant in the dialog (see the component docblock). A
-               percentage size is not multiplied by zoom; only lengths are. */
-            .pond {
-                width: 100%;
-                height: 100%;
-                zoom: var(--ui-magnification, 3);
-                display: flex;
-                flex-direction: column;
-                background: #0b1422;
-                color: #fff;
-                outline: none;
+                display: contents;
             }
             .bar {
                 flex: 0 0 auto;
@@ -492,7 +454,6 @@ export class PondOverlayComponent {
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
-    private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
     private readonly logButton = viewChild.required<ElementRef<HTMLButtonElement>>('logButton');
     private readonly rodsButton = viewChild.required<ElementRef<HTMLButtonElement>>('rodsButton');
     private readonly logPanel = viewChild.required('logPanel', { read: ElementRef });
@@ -548,30 +509,10 @@ export class PondOverlayComponent {
     private releasePanelClaim: (() => void) | null = null;
 
     constructor() {
-        const doc = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.ownerDocument;
-        const returnFocus = doc.activeElement as HTMLElement | null;
         const detach = this.pond.attach();
-        const releaseModal = this.dialogs.holdModal();
-        let releaseClaim = (): void => undefined;
-
-        afterNextRender(() => {
-            const root = this.root().nativeElement;
-            releaseClaim = this.dialogs.claimInput({
-                element: root,
-                cancel: () => void this.close(),
-                guardConfirm: true,
-            });
-            // The surface first, so a reader hears "Whiscash Pond, dialog";
-            // the lake moves focus on to Cast once its chunk has arrived.
-            root.focus();
-        });
-
         inject(DestroyRef).onDestroy(() => {
             this.releasePanelClaim?.();
             this.releasePanelClaim = null;
-            releaseClaim();
-            releaseModal();
-            if (returnFocus?.isConnected && returnFocus !== doc.body) returnFocus.focus();
             detach();
         });
 
@@ -640,17 +581,11 @@ export class PondOverlayComponent {
     }
 
     /**
-     * Escape: an open panel first, then the pond. Only for a key aimed at the
-     * pond (or at nothing) — a CDK prompt raised over it owns its own Escape.
-     * The lake's Controls help stops its Escape before this sees it.
+     * Escape or the pad's B on the surface: an open panel first, then the
+     * pond. (With a panel open B is the panel's own claim; Escape lands
+     * here.) The lake's Controls help stops its Escape before this sees it.
      */
-    protected onDocumentKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
-        const root = this.root().nativeElement;
-        const doc = root.ownerDocument;
-        const target = event.target as Node | null;
-        if (target && target !== doc.body && target !== doc.documentElement && !root.contains(target)) return;
-        event.preventDefault();
+    protected onDismiss(): void {
         if (this.panel()) this.closePanel();
         else void this.close();
     }

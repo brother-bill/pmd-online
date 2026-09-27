@@ -35,6 +35,8 @@ import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { PondOverlayComponent } from '../../../shared/components/overlays/pond/pond-overlay.component';
 import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
+import { Cafe3dOverlayComponent } from '../../../shared/components/overlays/cafe-3d/cafe-3d-overlay.component';
+import { Cafe3dOverlayService } from '../../services/restaurant/cafe-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -55,12 +57,14 @@ import { TitleVideoService } from '../../services/title-video/title-video.servic
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,
         PondOverlayComponent,
+        Cafe3dOverlayComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly pond = inject(PondOverlayService);
+    protected readonly cafe3d = inject(Cafe3dOverlayService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);
