@@ -3,7 +3,7 @@
  * `spike-tuning.ts`, promoted, plus the palettes and the clock the spike kept
  * inline.
  *
- * Deliberately free of three.js: the pond dialog and the settings read this
+ * Deliberately free of three.js: the pond overlay and the settings read this
  * file, and neither may pull the renderer into the main chunk. Colours are
  * plain display-space RGB triples (0..1); the scene turns them into
  * `THREE.Color`s inside the lazy chunk.

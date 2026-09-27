@@ -1781,8 +1781,9 @@ export const BALANCE = {
      */
     fishingEnabled: true,
     /**
-     * Master switch for the pond dialog's Lakeside 3D tab (doc 44, F3D-1).
-     * Off hides the tab everywhere; on still needs the device to pass the
+     * Master switch for the pond's 3D lake (doc 44, F3D-1).
+     * Off leaves the pond explaining that the lake is unavailable; on still
+     * needs the device to pass the
      * capability gate (`features/fishing-3d/lakeside-capability.ts`). The
      * view's own tunables live in
      * `fishing-3d.config.ts`; its gameplay knobs arrive here in F3D-4.
@@ -1796,8 +1797,14 @@ export const BALANCE = {
     /** Wait between the cast landing and the bite, min..max ms (seeded draw). */
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,
-    /** A generous twenty-second window to register one strike after the bite. */
-    fishStrikeWindowMs: 20_000,
+    /**
+     * How long a bite stays on the hook before it gets away (owner playtest
+     * 2026-09-27: "you should only have a second and a half to respond").
+     * Patient fishing (`FishingService.patientFishing`) lifts the limit
+     * entirely — same odds, no timer — which is what keeps a window this
+     * short WCAG 2.2.1-compliant.
+     */
+    fishStrikeWindowMs: 1_500,
     /**
      * Tier weights for the bite roll, before rod multipliers. Legendary is
      * additionally gated on the Super Rod + that Keeper's dungeon being

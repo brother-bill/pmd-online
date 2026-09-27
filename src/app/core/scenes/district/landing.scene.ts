@@ -18,6 +18,7 @@ import {
 import { belowTextureKey } from './district-descriptor';
 import { ChatService } from '../../services/chat/chat.service';
 import { FishingService } from '../../services/fishing/fishing.service';
+import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { ProgressService } from '../../services/progress/progress.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
@@ -31,7 +32,6 @@ import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubbl
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
-import { PondDialogComponent } from '../../../shared/components/dialog/pond-dialog/pond-dialog.component';
 import {
     POND_CUTSCENE_DEX_NOS,
     playPondUnlock,
@@ -57,6 +57,7 @@ import {
 export class LandingScene extends DistrictScene {
     private readonly chat = inject(ChatService);
     private readonly fishing = inject(FishingService);
+    private readonly pond = inject(PondOverlayService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly progress = inject(ProgressService);
     private readonly sheetLoader = inject(SheetLoaderService);
@@ -93,21 +94,25 @@ export class LandingScene extends DistrictScene {
 
     /**
      * The chat field owns 'e'/space while it has focus (doc 23 §4), and the
-     * pond dialog owns input while a line is in the water: neither key should
-     * activate the counter behind the player.
+     * pond overlay owns input while it is up: neither key should activate
+     * the counter behind the player.
      */
     protected override isUiCaptured(): boolean {
-        return super.isUiCaptured() || this.chat.inputCaptured() || this.fishing.active();
+        return super.isUiCaptured() || this.chat.inputCaptured() || this.pondBusy();
     }
 
     /**
-     * …and a line in the water vetoes the Tab menu for the same reason: the
-     * pond dialog owns the keys. The pond lives on THIS map (it moved out of
-     * the square), so this is the one town scene where the menu could
-     * otherwise open over a cast.
+     * …and the pond vetoes the Tab menu for the same reason: it owns the
+     * keys. The pond lives on THIS map (it moved out of the square), so this
+     * is the one town scene where the menu could otherwise open over a cast.
      */
     protected override hubMenuAllowed(): boolean {
-        return super.hubMenuAllowed() && !this.fishing.active();
+        return super.hubMenuAllowed() && !this.pondBusy();
+    }
+
+    /** The pond is up, or (a probe's) line is in the water. */
+    private pondBusy(): boolean {
+        return this.pond.isOpen() || this.fishing.active();
     }
 
     protected override async onDistrictCreate(): Promise<void> {
@@ -270,8 +275,8 @@ export class LandingScene extends DistrictScene {
 
     /**
      * A closed line while the pond is forgotten (`square.pond` unset), the
-     * Fish/Log/Rods dialog once the unlock scene has played. Verbatim the
-     * square's handler — the pier is new, the counter is not.
+     * full-view lake once the unlock scene has played. The walker is held
+     * (`dialogBusy`) until the pond has closed and its lake has let Phaser go.
      */
     private async openPondStation(): Promise<void> {
         if (!this.pondUnlocked) {
@@ -290,7 +295,12 @@ export class LandingScene extends DistrictScene {
             }
             return;
         }
-        this.openSimpleDialog(PondDialogComponent);
+        // Not awaited, as a dialog's `closed` is not: the handler returns
+        // once the pond is up (`openDistrictStation` awaits it).
+        this.dialogBusy = true;
+        void this.pond.open().then(() => {
+            this.dialogBusy = false;
+        });
     }
 
     /**
@@ -475,9 +485,9 @@ export class LandingScene extends DistrictScene {
 
     // ─── ambient chatter (doc 20 §5) ───
 
-    /** The chat panel and a line in the water both own the screen. */
+    /** The chat panel and the pond both own the screen. */
     protected override chatterBusy(): boolean {
-        return this.chat.panelOpen() || this.fishing.active();
+        return this.chat.panelOpen() || this.pondBusy();
     }
 
     protected override onShutdown(): void {

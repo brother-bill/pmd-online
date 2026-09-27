@@ -23,11 +23,16 @@ const transStub = {
 
 function fakeFishing() {
     const phase = signal<FishingUiPhase>('idle');
+    const patientFishing = signal(false);
     return {
         phase,
+        patientFishing,
         active: computed(() => phase() !== 'idle'),
         messages: signal<readonly string[]>([]),
         lastCatch: signal<FishingCatchView | null>(null),
+        loadSettings: vi.fn(async () => undefined),
+        setPatientFishing: vi.fn(async (on: boolean) => patientFishing.set(on)),
+        cast: vi.fn(async () => phase.set('starting')),
         start: vi.fn(async () => phase.set('starting')),
         press: vi.fn(),
         end: vi.fn(() => {
@@ -89,7 +94,7 @@ function strikePad(pressed: boolean): Gamepad {
     } as unknown as Gamepad;
 }
 
-describe('LakesideViewComponent — one accessible strike', () => {
+describe('LakesideViewComponent — the player casts, then one accessible strike', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
@@ -118,11 +123,111 @@ describe('LakesideViewComponent — one accessible strike', () => {
         const alert = el.querySelector('[role="alert"]')!;
         expect(alert.textContent).toContain('story.fishing.ui.lake.interrupted');
         expect(alert.querySelector('button')?.textContent).toContain('story.fishing.ui.leave');
-        expect(el.querySelector('.lake-action')?.textContent).toContain('story.fishing.ui.lake.action.waiting');
         expect(el.querySelector('.time')?.getAttribute('aria-label')).toBe('story.fishing.ui.lake.quality.label');
         expect(el.querySelector('.time-of-day')).toBeNull();
         expect(loop.sleep).not.toHaveBeenCalled();
         expect(loop.wake).not.toHaveBeenCalled();
+        // A lake that cannot draw casts nothing.
+        action(el).click();
+        action(el).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        expect(fishing.cast).not.toHaveBeenCalled();
+    });
+
+    it('opens at rest: no cast until the player asks, and Cast is the button', async () => {
+        // Owner playtest 2026-09-27: "it keeps casting the line immediately".
+        const { fixture, el } = render();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fishing.start).not.toHaveBeenCalled();
+        expect(fishing.cast).not.toHaveBeenCalled();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
+        expect(action(el).getAttribute('aria-disabled')).toBeNull();
+        // …and the resting lake says so in the canvas's name.
+        expect(el.querySelector('canvas')!.getAttribute('aria-label')).toContain('story.fishing.ui.lake.phase.cast');
+        expect(fishing.loadSettings).toHaveBeenCalledOnce();
+    });
+
+    it('casts from the configured key, the button and the pad; waits while the line is out', () => {
+        const { fixture, el } = render();
+        (fixture.componentInstance as unknown as { interrupted: { set(v: boolean): void } }).interrupted.set(false);
+        const cast = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
+        action(el).dispatchEvent(cast);
+        expect(cast.defaultPrevented).toBe(true);
+        expect(fishing.cast).toHaveBeenCalledOnce();
+        fixture.detectChanges();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.waiting');
+        expect(action(el).getAttribute('aria-disabled')).toBe('true');
+
+        // A press while the line is out does nothing at all.
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        action(el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+        expect(fishing.cast).toHaveBeenCalledOnce();
+        expect(fishing.press).not.toHaveBeenCalled();
+    });
+
+    it('after a miss the lake waits for the player — no automatic recast', () => {
+        vi.useFakeTimers();
+        try {
+            const { fixture, el } = render();
+            (fixture.componentInstance as unknown as { interrupted: { set(v: boolean): void } }).interrupted.set(false);
+            fishing.phase.set('missed');
+            fixture.detectChanges();
+            vi.advanceTimersByTime(60_000);
+            expect(fishing.cast).not.toHaveBeenCalled();
+            expect(fishing.start).not.toHaveBeenCalled();
+            expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
+            // The miss card says it got away, and where the timer can be turned off.
+            expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.missed');
+            expect(el.querySelector('.result-tip')?.textContent).toContain('story.fishing.ui.lake.missedTip');
+            action(el).dispatchEvent(pointer('pointerdown', { kind: 'mouse' }));
+            expect(fishing.cast).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('the miss card drops the Patient fishing tip once it is on', () => {
+        const { fixture, el } = render();
+        fishing.patientFishing.set(true);
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).not.toBeNull();
+        expect(el.querySelector('.result-tip')).toBeNull();
+    });
+
+    it('Patient fishing is a labelled, described checkbox in the Controls panel (WCAG 2.2.1)', () => {
+        const { fixture, el } = render();
+        const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
+        const box = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        expect(box.closest('label')?.textContent).toContain('story.fishing.ui.patient');
+        const hint = el.querySelector(`#${box.getAttribute('aria-describedby')}`);
+        expect(hint?.textContent).toContain('story.fishing.ui.patientHint');
+        expect(box.checked).toBe(false);
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        fixture.detectChanges();
+        expect(fishing.setPatientFishing).toHaveBeenCalledWith(true);
+        expect(box.checked).toBe(true);
+    });
+
+    it('a pad A held from the walk-up is not a cast, and an A on another control is not the lake\'s', () => {
+        const { fixture } = render();
+        (fixture.componentInstance as unknown as { interrupted: { set(v: boolean): void } }).interrupted.set(false);
+        const component = fixture.componentInstance as unknown as {
+            checkStrikeButtons(pad: Gamepad | null, mayAct?: boolean): void;
+        };
+        component.checkStrikeButtons(strikePad(true));
+        expect(fishing.cast).not.toHaveBeenCalled();
+        component.checkStrikeButtons(strikePad(false));
+        component.checkStrikeButtons(strikePad(true), false);
+        expect(fishing.cast).not.toHaveBeenCalled();
+        // Still held when the lake gets the pad back: not a fresh press.
+        component.checkStrikeButtons(strikePad(true), true);
+        expect(fishing.cast).not.toHaveBeenCalled();
+        component.checkStrikeButtons(strikePad(false), true);
+        component.checkStrikeButtons(strikePad(true), true);
+        expect(fishing.cast).toHaveBeenCalledOnce();
     });
 
     it('lets the configured keyboard binding strike from the canvas or action button only during bite', () => {
@@ -160,6 +265,8 @@ describe('LakesideViewComponent — one accessible strike', () => {
         fishing.phase.set('bite');
         fixture.detectChanges();
         const component = fixture.componentInstance as unknown as { checkStrikeButtons(pad: Gamepad | null): void };
+        // The first read only learns what is already down.
+        component.checkStrikeButtons(strikePad(false));
         component.checkStrikeButtons(strikePad(true));
         component.checkStrikeButtons(strikePad(true));
         expect(fishing.press).toHaveBeenCalledOnce();
@@ -182,15 +289,21 @@ describe('LakesideViewComponent — one accessible strike', () => {
         expect(camera.goal.az).not.toBe(FISHING_3D.orbit.startAzimuth);
     });
 
-    it('preserves quality settings as presentation controls only', () => {
+    it('preserves quality settings as presentation controls only, inside the Controls panel', () => {
         const { fixture, el } = render();
-        const group = el.querySelector('[role="group"]')!;
+        const group = el.querySelector('#lake-controls-panel [role="group"]')!;
         expect(group.getAttribute('aria-label')).toBe('story.fishing.ui.lake.quality.label');
         const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
         expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
         buttons[1].click();
         fixture.detectChanges();
         expect(TestBed.inject(LakeQualitySettingService).mode()).toBe('full');
+    });
+
+    it('offers no Full screen button — the pond already fills the view', () => {
+        const { el } = render();
+        const labels = [...el.querySelectorAll('button')].map(button => button.textContent ?? '');
+        expect(labels.some(label => label.includes('fullscreen'))).toBe(false);
     });
 
     it('leaves the shared fishing session when the lake closes during a cast', () => {
