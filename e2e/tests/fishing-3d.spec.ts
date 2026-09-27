@@ -19,8 +19,8 @@ import { test, expect } from '../helpers/fixtures';
  *    the canvas has PIXELS, read from Playwright's own screenshot of the
  *    element, i.e. what the compositor shows, not a `readPixels` the page
  *    could fake. A black clear or a single flat fill fails the colour count;
- * 3. Cast lands in the pond log (`role="log"`, polite) and the canvas's name
- *    moves to the phase line (§3.4).
+ * 3. The cast started on entry lands in the pond log (`role="log"`, polite)
+ *    and the canvas's name moves to the phase line (§3.4).
  *
  * No wait here is on a timer: each is a poll on a state the page publishes.
  * `resetGame` closes the dialog afterwards, which reels the line in and wakes
@@ -47,6 +47,8 @@ test('the Lakeside 3D tab draws the lake and a cast is announced', async ({ game
     await pond.getByRole('tab', { name: 'Lakeside 3D' }).click();
     const lake = pond.getByRole('img', { name: /wooden jetty/i });
     await expect(lake).toBeVisible({ timeout: 30_000 });
+    await expect(pond.getByRole('log', { name: 'Pond log' })).toContainText('You cast the line out over the pond');
+    await expect(lake).toHaveAccessibleName(/bobber/i);
 
     // The renderer is up once its hook is (installed after the first render),
     // and the lake has drawn once a bench window has counted a frame.
@@ -72,10 +74,6 @@ test('the Lakeside 3D tab draws the lake and a cast is announced', async ({ game
     }, shot.toString('base64'));
     expect(pixels.width, 'the canvas has a size').toBeGreaterThan(0);
     expect(pixels.distinct, 'the lake drew more than a flat fill').toBeGreaterThanOrEqual(MIN_DISTINCT_COLOURS);
-
-    await pond.getByRole('button', { name: 'Cast', exact: true }).click();
-    await expect(pond.getByRole('log', { name: 'Pond log' })).toContainText('You cast the line out over the pond');
-    await expect(lake).toHaveAccessibleName(/bobber is floating/i);
 
     // Full screen (owner, 2026-09-24): the stage fills the screen and the
     // canvas redraws at the new size; the pond behind it is still open after.
