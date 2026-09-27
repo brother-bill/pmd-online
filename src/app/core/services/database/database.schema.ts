@@ -763,7 +763,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -834,6 +834,17 @@ export const pmdTownRecordsSchema = {
          * refreshed in production (2026-09-22).
          */
         shopRefreshes: {
+            type: 'object',
+        },
+        /**
+         * What each Kecleon counter has sold today (owner playtest
+         * 2026-09-27): `{ dateUtc, sold: { <kind>: { <refresh index>:
+         * { <item id>: copies } } } }`, written by the shop dialog through
+         * `recordShopSale` and read with `shopSalesRecordOf`. Without it
+         * every reopen re-rolled the day's full quantities. Opaque like
+         * `shopRefreshes`; added in v6 — WITH the schema this time.
+         */
+        shopSales: {
             type: 'object',
         },
         /**

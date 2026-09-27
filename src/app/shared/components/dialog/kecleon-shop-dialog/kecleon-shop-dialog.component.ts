@@ -55,6 +55,13 @@ import {
 import { unlockedWildRows } from '../../../lib/home/garden';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import { ShopRefreshService } from '../../../../core/services/shop/shop-refresh.service';
+import {
+    recordShopSale,
+    shopSalesRecordOf,
+    soldThrough,
+    withSalesApplied,
+} from '../../../../core/services/shop/shop-sales';
+import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -380,14 +387,20 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     <div class="info" role="note">{{ infoText() }}</div>
                     }
                     <div class="actions">
-                        @if (kind !== 'megas' && shopRefresh.canRefresh(refreshCount())) {
+                        <!-- Never disabled and never removed: at the daily cap
+                             it says so, and pressing it gets Kecleon's own
+                             answer in the notice. A button that vanished
+                             under the player's focus after the last refresh
+                             would drop focus to the page, and a dead one
+                             states no reason (doc 29 §6c). -->
+                        @if (kind !== 'megas') {
                         <button
                             type="button"
                             class="pmd-button refresh"
                             (click)="performRefresh()"
-                            [title]="'Refresh shop for ' + nextRefreshCost() + ' Poke'"
-                            [disabled]="money() < nextRefreshCost()">
-                            Refresh ({{ nextRefreshCost() }})
+                            [attr.aria-label]="refreshAria()"
+                            [title]="refreshAria()">
+                            {{ refreshLabel() }}
                         </button>
                         }
                         <button type="button" class="pmd-button close" (click)="dialogRef.close()">
@@ -791,6 +804,7 @@ export class KecleonShopDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly shopRefresh = inject(ShopRefreshService);
+    private readonly daily = inject(DailyCycleService);
 
     /**
      * Tall and narrow: the info pane moves out of the footer and sits above
@@ -836,6 +850,39 @@ export class KecleonShopDialogComponent {
     protected readonly notice = signal('');
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
+    /**
+     * The UTC day the shelf on screen was rolled for — `DailyCycleService`'s
+     * key, so api-time's clock whenever it answers. A sale is booked against
+     * THIS day and the refresh index below, not whatever the clock says by
+     * the time the purchase lands.
+     */
+    private day = '';
+    /**
+     * False until the first roll lands. The day can take a round trip to
+     * api-time, and an empty shelf meanwhile must not say "sold out".
+     */
+    private readonly stockLoaded = signal(false);
+
+    /** Refreshes still available at this counter today. */
+    protected readonly refreshesLeft = computed(() =>
+        Math.max(0, BALANCE.shopRefresh.maxRefreshesPerDay - this.refreshCount()),
+    );
+
+    protected readonly refreshLabel = computed(() =>
+        this.refreshesLeft() > 0
+            ? this.t('story.shop.refresh.button', { cost: this.nextRefreshCost() })
+            : this.t('story.shop.refresh.none'),
+    );
+
+    /** The whole button in words: cost AND how many are left today. */
+    protected readonly refreshAria = computed(() =>
+        this.refreshesLeft() > 0
+            ? this.t('story.shop.refresh.aria', {
+                  cost: this.nextRefreshCost(),
+                  left: this.refreshesLeft(),
+              })
+            : this.t('story.shop.refresh.none-aria'),
+    );
 
     /** The cell whose actions are open; null while the grid is showing. */
     protected readonly panelRow = signal<ShopRow | null>(null);
@@ -970,6 +1017,7 @@ export class KecleonShopDialogComponent {
     protected readonly emptyMessage = computed(() => {
         const tab = this.tab();
         if (tab === 'sell') return this.emptyBagMessage;
+        if (!this.stockLoaded()) return this.t('story.shop.loading');
         // The swatch shelves say WHY they are empty — it is never the roll
         // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
         // refresh cannot put a swatch here. Either nothing is cleared yet,
@@ -1054,19 +1102,37 @@ export class KecleonShopDialogComponent {
         void this.refresh();
     }
 
+    /**
+     * The day's roll, less what this counter has already sold today.
+     *
+     * The roll alone is a pure function of the day, so re-rolling it on every
+     * open handed back the full quantities: close the dialog, reopen it, and
+     * the counter had restocked (owner playtest, 2026-09-27). The sales
+     * ledger in the town records (`shop-sales.ts`) is what makes a purchase
+     * stick, across a reopen, a refresh and a cloud restore alike.
+     */
     private async reloadStock(rankTier: number): Promise<void> {
-        const today = new Date().toISOString().slice(0, 10);
+        const { dayKey } = await this.daily.resolve();
         let refreshRec = undefined;
+        let salesRec = undefined;
         try {
             const townRec = await this.save.getTownRecords();
             refreshRec = townRec?.shopRefreshes;
+            salesRec = shopSalesRecordOf(townRec?.shopSales);
         } catch {
             // getTownRecords might not be available in test context; use defaults
         }
-        const count = this.shopRefresh.getRefreshCountToday(refreshRec, this.kind);
+        const count = this.shopRefresh.getRefreshCountToday(refreshRec, this.kind, dayKey);
+        this.day = dayKey;
         this.refreshCount.set(count);
         this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
-        this.stock.set(dailyShopStock(today, rankTier, this.kind, count));
+        this.stock.set(
+            withSalesApplied(
+                dailyShopStock(dayKey, rankTier, this.kind, count),
+                soldThrough(salesRec, dayKey, this.kind, count),
+            ),
+        );
+        this.stockLoaded.set(true);
     }
 
     // ─── the grid ───
@@ -1336,11 +1402,38 @@ export class KecleonShopDialogComponent {
                 ? 3 + Math.floor(Math.random() * 3)
                 : 1;
         await this.save.addToBag(entry.itemKey, bundle);
+        // Only the daily ROLL is ledgered. The garden, swatch, emote and
+        // ground shelves are not rolls — each takes itself off the shelf by
+        // what the player owns — so a sale there has nothing to book.
+        if (this.stock().some(r => r.itemKey === entry.itemKey)) {
+            await this.bookSale(entry.itemKey);
+        }
         this.stock.update(rows =>
             rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
         );
         this.notice.set(bundle > 1 ? `Bought ${entry.name} ×${bundle}!` : `Bought ${entry.name}!`);
         await this.refresh();
+    }
+
+    /**
+     * One copy off the shelf, in the persisted ledger: the day and refresh
+     * index are the ones the shelf on screen was rolled for.
+     */
+    private async bookSale(itemKey: string): Promise<void> {
+        const day = this.day;
+        const refreshIndex = this.refreshCount();
+        await this.save.mutateTownRecords(current => ({
+            patch: {
+                shopSales: recordShopSale(
+                    shopSalesRecordOf(current.shopSales),
+                    day,
+                    this.kind,
+                    refreshIndex,
+                    itemKey,
+                ),
+            },
+            result: undefined,
+        }));
     }
 
     /**
@@ -1392,7 +1485,12 @@ export class KecleonShopDialogComponent {
 
     /**
      * Refresh the shop's daily rotation, getting a new random roll for today.
-     * Costs Poké and is limited to a daily cap. Cost escalates exponentially.
+     * Costs Poké and is limited to a daily cap
+     * (`BALANCE.shopRefresh.maxRefreshesPerDay`). Cost escalates exponentially.
+     *
+     * The new roll is NOT a restock: `reloadStock` takes off everything this
+     * counter sold today in any earlier roll too, so a ware bought out this
+     * morning stays bought out if the refresh rolls it again.
      */
     protected async performRefresh(): Promise<void> {
         const count = this.refreshCount();
@@ -1400,38 +1498,40 @@ export class KecleonShopDialogComponent {
 
         // Check if refresh is allowed
         if (!this.shopRefresh.canRefresh(count)) {
-            this.notice.set('Kecleon: "I\'ve shown you everything I have today, friend."');
+            this.notice.set(this.t('story.shop.refresh.spent'));
             return;
         }
 
         // Check if player has enough money
         const hasMoney = this.money() >= cost;
         if (!hasMoney) {
-            this.notice.set('Kecleon: "You\'re a little short on Poké, friend!"');
+            this.notice.set(this.t('story.shop.refresh.short'));
             return;
         }
 
         // Spend the money
         const paid = await this.save.spendMoney(cost);
         if (!paid) {
-            this.notice.set('Kecleon: "That didn\'t work. Try again!"');
+            this.notice.set(this.t('story.shop.refresh.failed'));
             return;
         }
 
-        // Record the refresh in town records
+        // Record the refresh in town records, against the day on screen
+        const day = this.day;
         await this.save.mutateTownRecords(current => {
             const refreshRec = this.shopRefresh.recordRefresh(
                 current.shopRefreshes,
                 this.kind,
+                day,
             );
             return { patch: { shopRefreshes: refreshRec }, result: undefined };
         });
-        this.sync.markDirty();
 
-        // Reload the stock and refresh UI
+        // Reload the stock and refresh UI (`refresh` marks the save dirty)
         const tier = rankForRp((await this.save.getProfile()).rankPoints).tier;
         await this.reloadStock(tier);
-        this.notice.set('Kecleon: "Fresh stock just arrived!"');
+        await this.refresh();
+        this.notice.set(this.t('story.shop.refresh.done'));
     }
 
     /** Emote cells carry an id; everything else already carries a name. */
