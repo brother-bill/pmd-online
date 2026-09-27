@@ -24,6 +24,13 @@ config.push({
         'scripts/**/*.cjs',
         // Exclude dungeon-mystery library fork from linting
         'src/app/shared/lib/dungeon-mystery/**',
+        // Playwright output (gitignored). A persistent CI workspace or a local
+        // e2e run leaves minified trace-viewer bundles here, and linting them
+        // produced 1,096 no-undef errors that held a pointer bump (2026-09-27).
+        'playwright-report/**',
+        'test-results/**',
+        'e2e/playwright-report/**',
+        'e2e/test-results/**',
     ],
 });
 
