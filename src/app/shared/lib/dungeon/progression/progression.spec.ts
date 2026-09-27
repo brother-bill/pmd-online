@@ -2,13 +2,23 @@ import { levelForXp, shareXp, xpForLevel, xpYield } from './xp-engine';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
 import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';
+import {
+    DUNGEON_REGISTRY,
+    bossLevel,
+    clampSpawnLevel,
+    dungeonLevel,
+    enemyLevelForFloor,
+    recommendedLevel,
+} from '../../../config/dungeon-registry';
+import { DUNGEON_SPAWN_TABLES } from '../../../config/dungeon-spawn-tables.generated';
+import { getPMDSpecies } from '../../pokemon-data/pmd-species-adapter';
 
 describe('xp-engine', () => {
     it('yields BST- and level-scaled XP', () => {
-        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/15) + 1 = 41
-        // (/15 + flat 1, regen-era retune 2026-07-15 — see xpYield docs)
-        expect(xpYield(300, 10)).toBe(41);
-        expect(xpYield(300, 1)).toBe(5);
+        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/80) + 1 = 8
+        // (/80 + flat 1, owner playtest rebalance 2026-09-27 — see xpYield docs)
+        expect(xpYield(300, 10)).toBe(8);
+        expect(xpYield(300, 1)).toBe(1);
     });
 
     it('scales by receiver level (Gen 5/7 scaled experience)', () => {
@@ -35,6 +45,74 @@ describe('xp-engine', () => {
         expect(levelForXp(999)).toBe(9);
         expect(levelForXp(0)).toBe(1);
         expect(levelForXp(101 ** 3)).toBe(100); // cap
+    });
+});
+
+describe('first-clear progression simulation', () => {
+    const DUNGEONS_TO_SIMULATE = 20;
+    const KILLS_PER_FLOOR = 4;
+    const STARTING_LEVEL = 5;
+
+    function bstOf(species: string): number {
+        const data = getPMDSpecies(species);
+        return data ? Object.values(data.baseStats).reduce((sum, value) => sum + value, 0) : 300;
+    }
+
+    function simulateFirstClears(): { levels: number[]; xpPerClear: number[] } {
+        let xp = xpForLevel(STARTING_LEVEL);
+        const levels: number[] = [];
+        const xpPerClear: number[] = [];
+
+        for (const dungeon of DUNGEON_REGISTRY.slice(0, DUNGEONS_TO_SIMULATE)) {
+            const before = xp;
+            const dl = dungeonLevel(dungeon.index);
+            const table = DUNGEON_SPAWN_TABLES[dungeon.id];
+
+            for (let floor = 1; floor <= dungeon.floors; floor++) {
+                const entries = table.filter(
+                    entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
+                );
+                const weight = entries.reduce((sum, entry) => sum + entry.weight, 0);
+
+                for (let kill = 0; kill < KILLS_PER_FLOOR; kill++) {
+                    const receiverLevel = levelForXp(xp);
+                    const averageGain = entries.reduce((sum, entry) => {
+                        const enemyLevel = entry.level === undefined
+                            ? enemyLevelForFloor(dl, floor, dungeon.floors)
+                            : clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
+                        return sum + entry.weight * xpYield(bstOf(entry.species), enemyLevel, receiverLevel);
+                    }, 0) / weight;
+                    xp += Math.max(1, Math.round(averageGain));
+                }
+            }
+
+            for (let boss = 0; boss < (dungeon.boss.count ?? 1); boss++) {
+                xp += xpYield(bstOf(dungeon.boss.species), bossLevel(dl), levelForXp(xp));
+            }
+
+            levels.push(levelForXp(xp));
+            xpPerClear.push(xp - before);
+        }
+
+        return { levels, xpPerClear };
+    }
+
+    it('keeps a typical first-clear lead within three levels of the next dungeon', () => {
+        const result = simulateFirstClears();
+
+        for (let i = 0; i < result.levels.length - 1; i++) {
+            const lead = result.levels[i];
+            const nextRecommended = recommendedLevel(i + 2);
+            expect(
+                Math.abs(lead - nextRecommended),
+                JSON.stringify({
+                    dungeon: i + 1,
+                    lead,
+                    nextRecommended,
+                    xpEarned: result.xpPerClear[i],
+                }),
+            ).toBeLessThanOrEqual(3);
+        }
     });
 });
 

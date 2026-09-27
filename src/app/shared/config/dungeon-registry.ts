@@ -5,11 +5,13 @@
  * entry per dungeon, strict National Dex boss order, each boss hand-mapped
  * to a thematic tileset (canon PMD boss locations honored where they exist).
  *
- * Deliberately dependency-free (type-only imports at most) so the node
- * content scripts (`scripts/generate-spawn-tables.ts`,
- * `scripts/validate-dungeon-registry.ts`) can import it directly via
+ * Its only runtime import is the shared balance table, so the node content
+ * scripts (`scripts/generate-spawn-tables.ts`,
+ * `scripts/validate-dungeon-registry.ts`) can still import it directly via
  * `node --experimental-strip-types`.
  */
+
+import { BALANCE } from './balance.config';
 
 /** Theme tags drive spawn-table generation (doc 02 §5 rule 1). */
 export type ThemeTag =
@@ -154,19 +156,13 @@ export function floorsForDungeon(index: number): number {
 
 /** Dungeon level: one linear ramp across the whole quest. */
 export function dungeonLevel(index: number): number {
-    return Math.min(100, 3 + Math.round((index - 1) * 0.95));
+    return Math.min(100, 3 + Math.round((index - 1) * BALANCE.dungeonLevelSlope));
 }
 
 /**
- * How far above DL the last regular floor sits — the boss is DL+5, so the
- * floors ramp DL..DL+4 and walk straight into it.
- */
-const FLOOR_LEVEL_SPAN = 4;
-
-/**
  * Enemy level on a given regular floor (1-based): the floors span
- * DL..DL+FLOOR_LEVEL_SPAN spread evenly across however many floors the
- * dungeon has, ramping into the DL+5 boss.
+ * DL..DL+`dungeonFloorLevelSpan` spread evenly across however many floors the
+ * dungeon has, ramping into the boss.
  *
  * 2026-07-15 rebalance: was DL−2..DL+2 — with walking regen restored,
  * under-DL mobs were free XP while the boss stayed on-curve. The floors
@@ -185,11 +181,11 @@ export function enemyLevelForFloor(
 ): number {
     const lastFloor = Math.max(1, floors);
     const progress = lastFloor > 1 ? (Math.max(1, floor) - 1) / (lastFloor - 1) : 0;
-    return Math.max(1, Math.min(100, dl + Math.floor(progress * FLOOR_LEVEL_SPAN)));
+    return Math.max(1, Math.min(100, dl + Math.floor(progress * BALANCE.dungeonFloorLevelSpan)));
 }
 
 export function bossLevel(dl: number): number {
-    return Math.min(100, dl + 5);
+    return Math.min(100, dl + BALANCE.dungeonBossLevelOffset);
 }
 
 /**
