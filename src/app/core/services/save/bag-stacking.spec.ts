@@ -220,5 +220,61 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
             }
             expect(await save.withdrawFromStorage('oran_berry', 1)).toBe(false);
         });
+
+        describe('deposit whole bag (owner playtest 2026-09-27)', () => {
+            it('moves every loose copy and leaves the stuck ones in the bag', async () => {
+                const { save } = harness({
+                    bag: [
+                        { itemId: 'oran_berry', qty: 12, stickyQty: 2 },
+                        { itemId: 'apple', qty: 3, stickyQty: 3 },
+                        { itemId: 'power_band', qty: 1 },
+                    ],
+                    storage: [{ itemId: 'oran_berry', qty: 5, lockedQty: 0 }],
+                });
+                const result = await save.depositBagToStorage();
+                expect(result).toEqual({
+                    moves: [
+                        { itemId: 'oran_berry', qty: 10 },
+                        { itemId: 'power_band', qty: 1 },
+                    ],
+                    leftover: 0,
+                    sticky: 5,
+                });
+                expect(await save.getBag()).toEqual([
+                    { itemId: 'oran_berry', qty: 2, stickyQty: 2 },
+                    { itemId: 'apple', qty: 3, stickyQty: 3 },
+                ]);
+                const stored = await save.getStorage();
+                expect(stored.find(s => s.itemId === 'oran_berry')).toEqual({
+                    itemId: 'oran_berry',
+                    qty: 15,
+                    lockedQty: 0,
+                });
+                expect(stored.find(s => s.itemId === 'power_band')?.qty).toBe(1);
+            });
+
+            it('stops at the rank cap, says what did not fit, and never touches the locked bin', async () => {
+                const { save } = harness({
+                    bag: [
+                        { itemId: 'oran_berry', qty: 12 },
+                        { itemId: 'escape_orb', qty: 5 },
+                    ],
+                    storage: [{ itemId: 'reviver_seed', qty: 0, lockedQty: 7 }],
+                });
+                const { cap } = await save.getStorageUsage();
+                // Fill the vault to three short of the cap
+                await save.storeGranted('max_elixir', cap - 3);
+                const result = await save.depositBagToStorage();
+                expect(result.moves).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
+                expect(result.leftover).toBe(9 + 5);
+                const usage = await save.getStorageUsage();
+                expect(usage.used).toBe(cap);
+                expect(usage.locked).toBe(7);
+                expect(await save.getBag()).toEqual([
+                    { itemId: 'oran_berry', qty: 9, stickyQty: 0 },
+                    { itemId: 'escape_orb', qty: 5, stickyQty: 0 },
+                ]);
+            });
+        });
     });
 });

@@ -3971,7 +3971,35 @@
             "bag": "Your bag",
             "vault": "In storage",
             "bagEmpty": "Your bag is empty.",
-            "vaultEmpty": "The item vault is empty."
+            "vaultEmpty": "The item vault is empty.",
+            "deposit-some": "Deposit ×{{count}}",
+            "deposit-some-aria": "Deposit {{count}} {{item}}",
+            "withdraw-some": "Withdraw ×{{count}}",
+            "withdraw-some-aria": "Withdraw {{count}} {{item}}",
+            "qty": {
+                "label": "How many",
+                "less": "One fewer",
+                "more": "One more",
+                "valuetext": "{{count}} of {{max}}"
+            },
+            "notice": {
+                "stored": "Stored {{count}} {{item}}.",
+                "took": "Took back {{count}} {{item}}.",
+                "claimed": "Claimed {{count}} {{item}} from the locked deliveries.",
+                "vaultFull": "Kangaskhan: “The vault is full, dear! Rank up for more room.”",
+                "bagFull": "Kangaskhan: “Your bag has no free slot for that, dear!”"
+            },
+            "bulk": {
+                "button": "Deposit whole bag",
+                "title": "Deposit whole bag?",
+                "body": "Kangaskhan will store all {{count}} loose items in your bag. Stuck items stay with you.",
+                "bodyPartial": "Kangaskhan only has room for {{room}} of the {{count}} loose items in your bag — the rest stay with you. Stuck items stay too.",
+                "confirm": "Deposit",
+                "cancel": "Not now",
+                "stored": "Stored {{count}} items from your bag.",
+                "leftover": "{{count}} did not fit — the vault is full.",
+                "stuck": "{{count}} stuck stayed in your bag."
+            }
         },
         "bag": {
             "sticky": {
