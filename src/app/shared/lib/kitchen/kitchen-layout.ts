@@ -3,7 +3,7 @@ import { getDish } from '../../config/recipes.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, CELL_KINDS } from '../../config/restaurant/blueprints';
 import { hashSerializable } from '../minigames/minigame-def';
-import { cellChebyshev, compileKitchenGrid, isChefFloor } from './kitchen-grid';
+import { cellChebyshev, compileKitchenGrid, isChefFloor, isChefWay } from './kitchen-grid';
 import { dishStations, dishVessels } from './kitchen-recipes';
 
 /**
@@ -137,8 +137,9 @@ function tally(kinds: readonly (CellKind | undefined)[]): Map<CellKind | undefin
  * just the first, so the editor can show them all; `ok` is `errors.length ===
  * 0`. Never throws — a peer's layout arrives through here.
  *
- * 1. Chef floor stays connected, and every chef spawn is on it.
- * 2. Every station is within reach (Chebyshev ≤ 1) of that floor.
+ * 1. Chef floor stays connected, and every chef spawn is on it (walking the
+ *    aisle and the doorway as well, as a chef on shift does).
+ * 2. Every station is within reach (Chebyshev ≤ 1) of where chefs can walk.
  * 3. Every seat belongs to one table and is routable from the door; no piece
  *    covers a wall, the door, a path or queue cell, or a pass.
  * 4. The kitchen can still cook the menu: a sink with a rack beside it, a
@@ -212,7 +213,9 @@ export function validateLayout(
         if (!ok) fail('count', { kind });
     }
 
-    // ── 1. chef floor: every spawn on it, and one piece ──
+    // ── 1. chef floor: every spawn on it, and one piece — joined the way a
+    //    chef walks it, so the customers' aisle and the doorway count (a
+    //    chef on shift crosses them; see `isChefWay`) ──
     const spawns = blueprint.chefSpawns.map(([x, y]) => y * w + x);
     for (const spawn of spawns) if (!isChefFloor(kinds[spawn])) fail('spawn', { cell: spawn });
     const floor = new Set<number>();
@@ -224,7 +227,7 @@ export function validateLayout(
             const x = at % w;
             for (const next of [at - w, at + 1, at + w, at - 1]) {
                 if (next < 0 || next >= kinds.length || floor.has(next)) continue;
-                if (Math.abs((next % w) - x) > 1 || !isChefFloor(kinds[next])) continue;
+                if (Math.abs((next % w) - x) > 1 || !isChefWay(kinds[next])) continue;
                 floor.add(next);
                 queue.push(next);
             }

@@ -73,6 +73,8 @@ describe('validateLayout — moves that keep the café open', () => {
         ['a bought table with its seats, beside the path', edit([14, 7, 's'], [15, 7, 'T'], [16, 7, 's']), ['extra_table']],
         ['a bought counter placed, and one left in the palette', edit([4, 4, 'P']), ['extra_counter', 'extra_counter']],
         ['a bought mop left in the palette', layoutOf(DINER), ['mop']],
+        // It used to cut the dining floor in two; chefs cross the aisle now (playtest 2026-09-27).
+        ['the radio on the dining floor\'s only link past the aisle', edit([22, 10, '.'], [1, 8, 'M']), []],
     ])('%s', (_what, layout, upgrades) => {
         expect(codes(layout, upgrades)).toEqual([]);
     });
@@ -84,7 +86,13 @@ describe('validateLayout — breaking moves, each with its reason', () => {
         ['a character the legend lacks', edit([4, 4, '?']), [], 'legend', at(4, 4)],
         ['a counter on the customer path', edit([1, 5, '.'], [5, 8, 'P']), [], 'fixed', at(5, 8)],
         ['a counter on a chef spawn', edit([1, 5, '.'], [4, 3, 'P']), [], 'spawn', at(4, 3)],
-        ['the radio cutting the dining floor in two', edit([22, 10, '.'], [1, 8, 'M']), [], 'floor', undefined],
+        [
+            'bought counters closing the kitchen off from the dining room',
+            edit([10, 5, 'P'], [11, 5, 'P'], [12, 5, 'P'], [13, 5, 'P']),
+            ['extra_counter', 'extra_counter', 'extra_counter', 'extra_counter'],
+            'floor',
+            undefined,
+        ],
         [
             'a crate boxed in by counters',
             edit([20, 5, '.'], [21, 5, '.'], [1, 2, 'P'], [2, 2, 'P']),

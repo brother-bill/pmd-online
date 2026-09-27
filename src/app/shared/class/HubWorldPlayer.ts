@@ -10,6 +10,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
 import { PlayerLifetime } from './player-lifetime';
 import { fitWalkerBody } from './walker-body';
+import { BALANCE } from '../config/balance.config';
 
 export class HubWorldPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
@@ -20,8 +21,8 @@ export class HubWorldPlayer {
     private animationDriver!: PMDAnimationDriver;
     private currentDirection: Direction8 = 'down';
     private velocity = { x: 0, y: 0 };
-    private readonly WALK_SPEED = 160;
-    private readonly RUN_SPEED = 240;
+    private readonly WALK_SPEED = BALANCE.walkerWalkPxPerSecond;
+    private readonly RUN_SPEED = BALANCE.walkerRunPxPerSecond;
     private isRunning = false;
     private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
     private wasd?: { w: Phaser.Input.Keyboard.Key; a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key };

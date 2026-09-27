@@ -266,7 +266,7 @@ describe('kitchen machine — the clock and the schedule', () => {
 });
 
 describe('kitchen machine — movement', () => {
-    it('moves 90 units a tick straight and 63 per axis diagonally (≈ 7 cells/s, R24)', () => {
+    it('moves 128 units a tick straight and 90 per axis diagonally (the lobby walk, ≈ 10 cells/s)', () => {
         const s = quiet();
         stand(s, 0, 4, 3);
         const x0 = s.chefs[0].x;
@@ -274,8 +274,8 @@ describe('kitchen machine — movement', () => {
         const right = stepKitchen(s, [mv(0, 3)]);
         expect(right.chefs[0].x - x0).toBe(R.chefSpeedStraight);
         const diag = stepKitchen(s, [mv(0, 4)]);
-        expect(R.chefSpeedStraight).toBe(90);
-        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([63, 63]);
+        expect(R.chefSpeedStraight).toBe(128);
+        expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0]).toEqual([90, 90]);
         expect(diag.chefs[0].face).toBe(4);
     });
 
@@ -332,6 +332,43 @@ describe('kitchen machine — movement', () => {
         stand(s, 1, 5, 3);
         const next = run(s, 10, [mv(0, 3)]);
         expect(next.chefs[0].x).toBeGreaterThan(s.chefs[1].x);
+    });
+
+    it('walks straight across the customers\' aisle and on to the far side (playtest 2026-09-27)', () => {
+        // (5,7) and (5,9) are the floor between two table groups, (5,8) the
+        // aisle: down from (5,6) used to stop flush on the aisle's edge.
+        const s = quiet();
+        stand(s, 0, 5, 6);
+        const down = run(s, 12, [mv(0, 5)]);
+        expect(down.chefs[0].y).toBe(11 * U - R.chefHalfBody);
+        // Still no standing on a seat: along row 7 from the gap, it stops flush.
+        const along = quiet();
+        stand(along, 0, 5, 7);
+        expect(run(along, 4, [mv(0, 3)]).chefs[0].x).toBe(6 * U - R.chefHalfBody);
+        // And the doorway (23,8) is walkable, but the street past it is not.
+        const out = quiet();
+        stand(out, 0, 21, 8);
+        expect(run(out, 8, [mv(0, 3)]).chefs[0].x).toBe(W * U - R.chefHalfBody);
+    });
+
+    it('slips a straight press that snags a gap onto the lane it is lined up with', () => {
+        // 100 units right of the (5,6)→(5,7) gap's centre: the body overhangs
+        // the seat at (6,7). Top speed would step clean over the 129-unit
+        // window, so the machine eases the chef onto the lane instead.
+        for (const appliances of [[], ['running_shoes']]) {
+            const s = quiet({ appliances });
+            stand(s, 0, 5, 6);
+            s.chefs[0].x += 100;
+            const down = run(s, 12, [mv(0, 5)]);
+            expect(down.chefs[0].x, appliances.join()).toBe(5 * U + U / 2);
+            expect(down.chefs[0].y, appliances.join()).toBe(11 * U - R.chefHalfBody);
+        }
+        // Lined up with a SEAT (its centre in column 6), nothing slips: it waits flush.
+        const seat = quiet();
+        stand(seat, 0, 6, 6);
+        const blocked = run(seat, 6, [mv(0, 5)]);
+        expect(blocked.chefs[0].x).toBe(6 * U + U / 2);
+        expect(blocked.chefs[0].y).toBe(7 * U - R.chefHalfBody);
     });
 });
 
@@ -647,6 +684,27 @@ describe('kitchen machine — customers (§1.3, §2.6)', () => {
         s.schedule = [{ tick: 1, size: 1, species: ['Bidoof'], order: ['apple_slices'] }];
         return s;
     }
+
+    it('shares the aisle: chefs standing in it hold no customer up, so every walk is unchanged', () => {
+        const trace = (chefsInAisle: boolean) => {
+            let s = oneCustomer();
+            // The queue head's own cell, and mid-aisle on the way to a table.
+            if (chefsInAisle) {
+                stand(s, 0, 22, 8);
+                stand(s, 1, 8, 8);
+            }
+            const steps: string[] = [];
+            for (let t = 0; t < 400; t++) {
+                s = stepKitchen(s, []);
+                steps.push(s.customers.map(g => `${g.phase}:${g.members.map(m => `${m.x},${m.y}`).join('|')}`).join(';'));
+            }
+            return { steps, s };
+        };
+        const clear = trace(false);
+        const shared = trace(true);
+        expect(shared.steps).toEqual(clear.steps);
+        expect(shared.s.customers[0].phase).not.toBe('queue');
+    });
 
     it('walks the whole order lifecycle: queue → seat → wave → order → serve → eat → pay → bus → free', () => {
         let s = oneCustomer();

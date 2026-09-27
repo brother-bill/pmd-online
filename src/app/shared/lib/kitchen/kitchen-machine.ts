@@ -6,7 +6,7 @@ import type { DayDef } from '../../config/restaurant/days.config';
 import { chance, randInt } from '../dungeon/rng';
 import { hashSerializable } from '../minigames/minigame-def';
 import type { KitchenGrid, StationDef } from './kitchen-grid';
-import { cellChebyshev, compileKitchenGrid, isChefFloor, platesFor } from './kitchen-grid';
+import { cellChebyshev, compileKitchenGrid, isChefWay, platesFor } from './kitchen-grid';
 import type { KitchenLayout } from './kitchen-layout';
 import { layoutOf, owned, validateLayout } from './kitchen-layout';
 import { applyDay, modOf, shortageStock } from './kitchen-modifiers';
@@ -1170,12 +1170,52 @@ function moveChefs(s: KitchenState, grid: KitchenGrid): void {
         if (wet !== 10 && s.puddles!.some(p => p.c === chefCell(grid, chef))) {
             speed = Math.floor((speed * wet) / 10);
         }
-        if (dx !== 0) chef.x = slide(grid, chef.x, chef.y, dx * speed, 'x');
-        if (dy !== 0) chef.y = slide(grid, chef.y, chef.x, dy * speed, 'y');
+        if (dx !== 0 && dy !== 0) {
+            chef.x = slide(grid, chef.x, chef.y, dx * speed, 'x');
+            chef.y = slide(grid, chef.y, chef.x, dy * speed, 'y');
+        } else if (dx !== 0) {
+            const x = slide(grid, chef.x, chef.y, dx * speed, 'x');
+            if (x !== chef.x) chef.x = x;
+            else chef.y = slipOntoLane(grid, chef.x, chef.y, dx, speed, 'x');
+        } else {
+            const y = slide(grid, chef.y, chef.x, dy * speed, 'y');
+            if (y !== chef.y) chef.y = y;
+            else chef.x = slipOntoLane(grid, chef.y, chef.x, dy, speed, 'y');
+        }
     });
 }
 
-/** Can a body centred at (x, y) stand here? Every cell its box touches is floor. */
+/**
+ * A straight press that got nowhere: if the cell ahead of the one the chef's
+ * centre is in is walkable, it was the body's overhang into the next lane
+ * that snagged, so ease the OTHER axis toward this lane's centre instead —
+ * by at most a step. Returns the new cross-axis coordinate.
+ *
+ * A straight step with Running Shoes (160) is wider than the window a body
+ * fits a one-cell gap through (129, `chefHalfBody`), so without this a
+ * straight walker could step back and forth over the gap forever. Only the
+ * chef's OWN lane, and only on a press that moved nothing: sliding along a
+ * wall, a counter ahead, a diagonal — all unchanged.
+ */
+function slipOntoLane(
+    grid: KitchenGrid,
+    at: number,
+    across: number,
+    sign: number,
+    speed: number,
+    axis: 'x' | 'y',
+): number {
+    const cellAt = Math.floor(at / U) + sign;
+    const cellAcross = Math.floor(across / U);
+    const ahead = axis === 'x' ? cellAcross * grid.w + cellAt : cellAt * grid.w + cellAcross;
+    if (cellAt < 0 || cellAt >= (axis === 'x' ? grid.w : grid.h) || !isChefWay(grid.kinds[ahead])) return across;
+    const off = cellAcross * U + HALF - across;
+    if (off === 0) return across;
+    const next = across + Math.sign(off) * Math.min(speed, Math.abs(off));
+    return (axis === 'x' ? boxFree(grid, at, next) : boxFree(grid, next, at)) ? next : across;
+}
+
+/** Can a body centred at (x, y) stand here? Every cell its box touches is a chef's way. */
 function boxFree(grid: KitchenGrid, x: number, y: number): boolean {
     const hb = R.chefHalfBody;
     const x0 = Math.floor((x - hb) / U);
@@ -1185,7 +1225,7 @@ function boxFree(grid: KitchenGrid, x: number, y: number): boolean {
     if (x0 < 0 || y0 < 0 || x1 >= grid.w || y1 >= grid.h) return false;
     for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-            if (!isChefFloor(grid.kinds[cy * grid.w + cx])) return false;
+            if (!isChefWay(grid.kinds[cy * grid.w + cx])) return false;
         }
     }
     return true;
