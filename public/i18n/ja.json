@@ -1397,7 +1397,9 @@
                 "boss": "Boss recruit",
                 "raid": "Raid prize",
                 "brobot": "brobot から",
-                "unfiled": "Unfiled"
+                "unfiled": "Unfiled",
+                "pond": "池の釣果",
+                "vault": "Trade Post から"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
