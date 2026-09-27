@@ -30,6 +30,11 @@ import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
+import {
+    captureRenderGraph,
+    compactRenderGraph,
+    renderGraphNodeCount,
+} from '../../../lib/rendering/render-graph';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -157,6 +162,16 @@ const GARDEN_KIT_CANS = 3;
                     {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
 
+                <!-- Doc 47 P4-7: one frame's render-node tree, the same
+                     capture as __pmdTestApi.renderGraph(), with repeated
+                     siblings folded. Too long for a 240px panel, so it goes
+                     to the console and the clipboard and the status line
+                     says how big it was. -->
+                <div class="debug-section">Renderer</div>
+                <button class="debug-btn" (click)="dumpRenderGraph()">
+                    Render graph (next frame → console)
+                </button>
+
                 <div class="debug-section">Session</div>
                 <button class="debug-btn" (click)="reload()">Reload page (apply resets)</button>
                 <button
@@ -208,6 +223,13 @@ const GARDEN_KIT_CANS = 3;
                 flex-direction: column;
                 gap: 4px;
                 pointer-events: auto;
+                /* 1152px tall on a 1280x720 page (measured 2026-09-27):
+                   without a scroll region the Renderer and Session buttons
+                   sat off the bottom, out of reach of a pointer. The host
+                   is a sibling of .overlay-wrapper, not inside it, so this
+                   is real screen px and the viewport is the bound. */
+                max-height: calc(100dvh - 24px);
+                overflow-y: auto;
             }
 
             .debug-title {
@@ -361,6 +383,32 @@ export class DebugMenuComponent {
         const url = new URL(window.location.href);
         url.searchParams.delete('assets');
         window.location.replace(url.toString());
+    }
+
+    /**
+     * Record the next frame's render graph and hand it over. Not `run()`:
+     * that one's status promises "applies on next scene entry", and this
+     * changes nothing.
+     */
+    protected async dumpRenderGraph(): Promise<void> {
+        this.wipeArmed.set(false);
+        const game = this.scenes.getCurrentScene()?.game;
+        if (!game) {
+            this.status.set('✖ Render graph: no scene yet');
+            return;
+        }
+        try {
+            const graph = await captureRenderGraph(game);
+            const compact = compactRenderGraph(graph);
+            console.info(`[Debug menu] render graph, one frame:\n${compact}`);
+            void navigator.clipboard?.writeText(compact).catch(() => undefined);
+            this.status.set(
+                `✔ Render graph: ${renderGraphNodeCount(graph)} nodes in ` +
+                    `${renderGraphNodeCount(compact)} lines — in the console (and clipboard)`,
+            );
+        } catch (error) {
+            this.status.set(`✖ Render graph: ${error instanceof Error ? error.message : String(error)}`);
+        }
     }
 
     @HostListener('document:keydown.F3', ['$event'])
