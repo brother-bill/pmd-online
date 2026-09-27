@@ -606,7 +606,7 @@ export const GROUPS = {
         },
     },
 
-    /** The Lakeside 3D tab: three.js on its own canvas over the parked Phaser game. */
+    /** Whiscash Pond's lake: three.js on its own canvas, in full view over the parked Phaser game. */
     lake: {
         frames: ['lakeside-3d'],
         async run(ctx, browser, url) {
@@ -614,14 +614,12 @@ export const GROUPS = {
             await toSquare(page);
             await hideChat(page);
             await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
-            await stepUntil(page, () => !!document.querySelector('[role=dialog] [role=tab]'), { label: 'the pond dialog' });
-            const pond = page.getByRole('dialog', { name: 'Whiscash Pond' });
-            await pond.getByRole('tab', { name: 'Lakeside 3D' }).click();
+            await stepUntil(page, () => !!document.querySelector('app-pond-overlay [role=dialog]'), { label: 'the pond' });
             // The hook is installed after the lake's first render; `bench()`
             // would wait on a clock this script is holding.
             await stepUntil(page, () => !!window.__pmdTestApi.lakeside, { label: 'the lake to draw', maxFrames: 3000 });
             await step(page, ARRIVAL_FRAMES);
-            await shoot(ctx, page, 'lakeside-3d', { what: 'Pond dialog, Lakeside 3D tab — three.js canvas beside the parked Phaser game' });
+            await shoot(ctx, page, 'lakeside-3d', { what: 'Whiscash Pond in full view — the three.js lake over the parked Phaser game' });
             await context.close();
         },
     },

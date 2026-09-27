@@ -217,11 +217,13 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
 
         // ── cast once ──────────────────────────────────────────────────────
         await page.keyboard.press('KeyE');
-        await expect(page.locator('app-pond-dialog')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
         // …by its accessible name, which is what a screen reader announces.
         await expect(page.getByRole('dialog', { name: 'Whiscash Pond' })).toBeVisible();
-        // Opening the pond starts the lake automatically. A line in the
-        // water proves the station and fishing service read the same Gate.
+        // The pond opens at rest (owner playtest 2026-09-27); the player's
+        // Cast puts a line in the water, which proves the station and the
+        // fishing service read the same Gate.
+        await page.evaluate(() => (window as any).__pmdTestApi.castFishing());
         await expect(async () => {
             const state = await page.evaluate(() =>
                 (window as any).__pmdTestApi.fishingState(),
@@ -231,7 +233,7 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         }).toPass({ timeout: 15_000 });
         await page.evaluate(() => (window as any).__pmdTestApi.endFishing());
         await page.keyboard.press('Escape');
-        await expect(page.locator('app-pond-dialog')).toBeHidden({ timeout: 15_000 });
+        await expect(page.locator('app-pond-overlay')).toBeHidden({ timeout: 15_000 });
 
         // ── and back up the beach path ─────────────────────────────────────
         await waitForPlayerControl(page, 30_000);

@@ -16,11 +16,25 @@ export interface FishingMachine3dConfig {
     strikeWindowMs: number;
 }
 
-export function fishingMachine3dConfig(): FishingMachine3dConfig {
+/** The player's settings the machine reads. */
+export interface Fishing3dSettings {
+    /** Patient fishing: the bite waits for the strike, however long it takes. */
+    patient: boolean;
+}
+
+/**
+ * The machine's config from BALANCE plus the player's settings. Patient
+ * fishing is an unbounded strike window, not a longer one: WCAG 2.2.1 asks
+ * that a time limit can be turned off, and the odds are rolled at the bite
+ * either way, so nothing about the catch changes.
+ */
+export function fishingMachine3dConfig(
+    settings: Fishing3dSettings = { patient: false },
+): FishingMachine3dConfig {
     return {
         waitMinMs: BALANCE.fishWaitMinMs,
         waitMaxMs: BALANCE.fishWaitMaxMs,
-        strikeWindowMs: BALANCE.fishStrikeWindowMs,
+        strikeWindowMs: settings.patient ? Number.POSITIVE_INFINITY : BALANCE.fishStrikeWindowMs,
     };
 }
 

@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
  *    145,785 B gzip; the view has to stay under 150 KB.
  * 2. **Nothing else imports three.** A stray `import * as THREE` in a shared
  *    file would put the renderer in the main chunk for every player; the
- *    `@defer` in the pond dialog is the only door, so this folder and
+ *    `@defer` in the pond overlay is the only door, so this folder and
  *    `shared/lib/three/` are the only places allowed to hold the key — and
  *    the lib, in turn, only opens for this folder.
  *
@@ -135,14 +135,14 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         expect(offenders).toEqual([]);
     });
 
-    it('the view is imported by the pond dialog alone, which keeps it inside @defer', () => {
+    it('the view is imported by the pond overlay alone, which keeps it inside @defer', () => {
         const appDir = join(APP_ROOT, 'src');
         const importers = sourceFiles(appDir)
             .filter(path => dirname(path) !== FEATURE_DIR)
             .filter(path => /fishing-3d\/lakeside-(view\.component|scene|shaders)['"]/.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(importers).toEqual([
-            join('src', 'app', 'shared', 'components', 'dialog', 'pond-dialog', 'pond-dialog.component.ts'),
+            join('src', 'app', 'shared', 'components', 'overlays', 'pond', 'pond-overlay.component.ts'),
         ]);
         const pond = readFileSync(join(APP_ROOT, importers[0]), 'utf-8');
         // Used in the template only inside the defer block: a second use

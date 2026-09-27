@@ -8,8 +8,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { FishingService } from '../../../core/services/fishing/fishing.service';
-import { TownRecordsService } from '../../../core/services/town-records/town-records.service';
 import { AudioSettingsService } from '../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../core/services/chat/chat.service';
@@ -21,9 +19,7 @@ import { PartySessionService } from '../../../core/services/party/party-session.
 import { PortraitLoaderService } from '../../lib/dungeon/dungeon-player/portrait-loader.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../lib/roster/roster-query';
-import { emptyFishingRecord } from '../../lib/fishing/fishing-records';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
-import { PondDialogComponent } from './pond-dialog/pond-dialog.component';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog/audio-settings-dialog.component';
 import { TeamManagementDialogComponent } from './team-management-dialog/team-management-dialog.component';
 
@@ -173,37 +169,6 @@ describe('checkbox keyboard operability', () => {
         TestBed.inject(DialogService).closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         TestBed.resetTestingModule();
-    });
-
-    describe('Whiscash Pond — lake fishing', () => {
-        beforeEach(() => {
-            TestBed.configureTestingModule({
-                providers: [
-                    { provide: DialogRef, useValue: { close: () => undefined } },
-                    { provide: TranslationService, useValue: transStub },
-                    {
-                        provide: FishingService,
-                        useValue: {
-                            phase: signal('idle'),
-                            gateContext: () => Promise.resolve(null),
-                            buyPrize: () => Promise.resolve('refused' as const),
-                            heldForYou: () => Promise.resolve([]),
-                        },
-                    },
-                    {
-                        provide: TownRecordsService,
-                        useValue: { getFishing: () => Promise.resolve(emptyFishingRecord()) },
-                    },
-                ],
-            });
-        });
-
-        it('shows no retired Patient Fishing or Simple Reel checkboxes', async () => {
-            openIn(PondDialogComponent);
-            await settle();
-            expect(boxes()).toHaveLength(0);
-            expect([...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button.tab')]).toHaveLength(3);
-        });
     });
 
     describe('Settings — Team Talk opt-in and Reduce motion', () => {

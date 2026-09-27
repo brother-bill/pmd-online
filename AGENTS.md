@@ -1118,9 +1118,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   grants 4 CPUs, so the suite forked 23 workers onto 4 CPUs and a 65ms spec
   took 1–5s under the full run. `vitest.config.ts` (the app root's, wired in
   as `angular.json`'s `runnerConfig`) now takes `maxWorkers` from
-  `src/testing/test-workers.ts`, which reads the tightest cgroup v1/v2 CPU
-  quota and keeps vitest's own `- 1` over the CPUs actually granted — with no
-  quota it is exactly vitest's default. Every run prints one line:
+  `vitestWorkers()` in the superproject's `config/test-workers.mjs`, which
+  reads the tightest cgroup v1/v2 CPU quota and keeps vitest's own `- 1` over
+  the CPUs actually granted — with no quota it is exactly vitest's default.
+  The helper started here and was moved there on 2026-09-27 so every vitest
+  config in the workspace uses it (see the superproject's
+  `guidelines/workflow/self-hosted-runner.md`). Every run prints one line:
   `[vitest.config] 3 worker(s): 24 cores visible, cgroup CPU quota 4`
   - **Specs "fast alone, slow in the full run" → read that line first.**
     Workers above the quota is the regression (look for test durations in

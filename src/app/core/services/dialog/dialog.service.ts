@@ -192,8 +192,11 @@ export class DialogService {
      */
     private padConfirmHeld = false;
 
+    /** Full-screen surfaces that are not CDK panes — see `holdModal`. */
+    private readonly modalHolds = signal(0);
+
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
-    readonly hasOpenDialogs = computed(() => this.openCount() > 0);
+    readonly hasOpenDialogs = computed(() => this.openCount() > 0 || this.modalHolds() > 0);
 
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
@@ -385,6 +388,28 @@ export class DialogService {
      */
     closeAll(): void {
         this.dialog.closeAll();
+    }
+
+    /**
+     * Count a modal surface that is not a CDK dialog — Whiscash Pond's lake,
+     * which covers the whole screen from `phaser-game.component.html` — as an
+     * open dialog for `hasOpenDialogs()`, until the returned function is
+     * called. That signal is the one gate the chat hotkeys, the Tab menu,
+     * the emote wheel and the walker all read, and a screen they cannot see
+     * would let each of them act underneath it.
+     *
+     * It changes nothing else: the pad and the arrow keys are still the
+     * surface's to take with `claimInput`, and B still closes the top CDK
+     * dialog, never this.
+     */
+    holdModal(): () => void {
+        this.modalHolds.update(n => n + 1);
+        let held = true;
+        return () => {
+            if (!held) return;
+            held = false;
+            this.modalHolds.update(n => n - 1);
+        };
     }
 
     /**

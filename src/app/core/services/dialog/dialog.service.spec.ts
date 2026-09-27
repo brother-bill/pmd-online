@@ -90,6 +90,19 @@ describe('DialogService', () => {
         expect(service).toBeTruthy();
     });
 
+    it('a modal surface that is not a CDK pane counts as open until released, once', () => {
+        // Whiscash Pond's full-view lake: every "is the UI up" gate reads this.
+        expect(service.hasOpenDialogs()).toBe(false);
+        const releaseA = service.holdModal();
+        const releaseB = service.holdModal();
+        expect(service.hasOpenDialogs()).toBe(true);
+        releaseA();
+        releaseA();
+        expect(service.hasOpenDialogs()).toBe(true);
+        releaseB();
+        expect(service.hasOpenDialogs()).toBe(false);
+    });
+
     /**
      * Arrow-key ownership (doc 26 §5). The dialog layer walks focus between
      * controls with the arrow keys, which is right for a column of buttons
