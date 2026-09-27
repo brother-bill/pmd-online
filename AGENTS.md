@@ -786,6 +786,16 @@ line is the whole ask (≤120 characters), then `Why you:` and `Recommend:`.
 This binds operator sessions setting gates by hand as much as agents. Details:
 [fleet README → Owner gates](../../guidelines/fleet/README.md#owner-gates).
 
+**Merging is not an owner step; deploying is** (owner rule, 2026-09-27).
+Sessions and agents merge pull requests themselves (`gh pr merge --squash`)
+once the Definition of Done checks pass on the PR's head, then bump the
+submodule pointers the merge requires. "Agents cannot merge" in older
+handoffs is outdated. Only three things hold a merge for the owner: the PR
+ships **new or changed assets** the owner has not seen (art, audio, copy they
+asked to review), it carries unanswered **Questions for the owner**, or the
+brief says to check in before merging. Deploys, and every approval-gated
+capability that touches production, remain the owner's.
+
 ## Which runner CI uses
 
 No workflow hardcodes `ubuntu-latest` any more. Every job reads its runner from
