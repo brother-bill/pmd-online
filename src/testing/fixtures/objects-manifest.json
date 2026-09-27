@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 113,
+    "count": 114,
     "frame_ms": null,
     "sheets": [
         {
@@ -2044,6 +2044,24 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": []
+        },
+        {
+            "key": "Stove_Iron.4",
+            "name": "Stove_Iron",
+            "suffix": "4",
+            "image": "Stove_Iron.4.png",
+            "json": "Stove_Iron.4.json",
+            "width": 192,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 4,
+            "frame_width": 48,
+            "frame_height": 48,
             "row_directions": [
                 "down"
             ],

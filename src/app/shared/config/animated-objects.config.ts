@@ -1,7 +1,7 @@
 /**
  * Playback intent for the animated `objects/` strips (design doc 30 §3.2, A6).
  *
- * 21 of the 89 sheets in `objects/manifest.json` are animated strips; the
+ * 22 of the 114 sheets in `objects/manifest.json` are animated strips; the
  * rest are single squares (the 30 traps, the `Tile_*` set, stairs, most
  * furniture). The dump carries NO timing — `frame_ms` is null for the whole
  * category — so the rate is the game's call, and this is where it is made.
@@ -55,6 +55,10 @@ export const ANIMATED_OBJECTS: Record<string, AnimatedObject> = {
     'Updraft.None': { fps: 15, loop: true },
     // The pulsing signal tile (the Trigger trap borrows this sheet).
     'Tile_Signal.None': { fps: 8, loop: true },
+    // The iron stove (doc 42 §6): only the fire behind the bars moves, the
+    // body is pixel-identical in all four frames. The home `stove` row and
+    // the café's stove station both play it.
+    'Stove_Iron.4': { fps: 6, loop: true },
     // Warp columns. Not mounted yet — A5 owns dungeon entry/exit VFX — but
     // the rate belongs with the rest of the category, not in that ticket.
     'Portal.6': { fps: 8, loop: true },
