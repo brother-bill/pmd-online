@@ -15,6 +15,11 @@
  * that every choice prompt has its `-opt` option-label subtree.
  *
  * Run: node --experimental-strip-types scripts/validate-story-keys.ts
+ *
+ * CI does not run this script; the unit suite runs `src/app/i18n-keys.spec.ts`,
+ * which covers every en.json namespace, imports the registries and unions
+ * these lists copy by hand, and fails on a template-built key family it has
+ * not been told about. Keep both green; that spec is the one that gates.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -316,7 +321,7 @@ const VARIANTS = [
     // and the Start refusal from whichever check failed. Listing them here
     // is what keeps a ruleset option from shipping without its label.
     ...['1v1', '2v2', 'ffa'].map(v => `story.dojo.rules.mode-${v}`),
-    ...['none', 'kit'].map(v => `story.dojo.rules.items-${v}`),
+    ...['none', 'kit', 'bag'].map(v => `story.dojo.rules.items-${v}`),
     ...['none', 'traps', 'terrain', 'both'].map(v => `story.dojo.rules.hazards-${v}`),
     ...['no-party', 'seats', 'not-ready', 'tickets', 'unattested', 'betting-host'].map(
         v => `story.dojo.lobby.blocked-${v}`,
@@ -328,7 +333,9 @@ const VARIANTS = [
         `story.register.hint.${tab}`,
     ]),
     ...['any', 'registered', 'unregistered'].map(o => `story.register.filter.seal_${o}`),
-    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled'].map(
+    // `vault` and `pond` are the Trade Post's and the fishing pond's recruits
+    // (missing until 2026-09-27 — src/app/i18n-keys.spec.ts found them).
+    ...['quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled', 'vault', 'pond'].map(
         o => `story.register.origin.${o}`,
     ),
     ...[

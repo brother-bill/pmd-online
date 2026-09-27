@@ -1,0 +1,535 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
+import { QUIZ_CONFIG } from './core/scenes/personality-quiz/game-config';
+import { KITCHEN_KEYS } from './core/scenes/restaurant/input/kitchen-bindings';
+import type { StationTag } from './core/scenes/restaurant/stations/station-tags';
+import { COACH_STEPS } from './core/scenes/restaurant/tutorial/tutorial-coach';
+import type { RosterOrigin } from './core/services/database/database.service';
+import type { LastRunOutcome } from './core/services/dungeon-run/dungeon-run.service';
+import type { DeedRefusal } from './core/services/home/home-deeds.service';
+import {
+    RESIDENT_LINES,
+    RESIDENT_MOODS,
+    type ResidentRefusal,
+} from './core/services/home/home-residents.service';
+import type { SparBlockReason } from './core/services/party/dojo-session.service';
+import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
+import { BOARD_NOTICES } from './shared/config/board-notices';
+import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
+import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
+import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
+import { FLOWER_COLOURS, FLOWER_SPECIES, type FlowerStage } from './shared/config/flower-genetics';
+import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
+import { HOME_TIERS } from './shared/config/home.config';
+import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/hub-chatter';
+import { QUICK_CHAT_GROUPS } from './shared/config/quick-chat.config';
+import { DAYS } from './shared/config/restaurant/days.config';
+import {
+    CAFE_COSMETICS,
+    CAFE_COSMETIC_SLOTS,
+    MILESTONES,
+    QUEST_POOL,
+} from './shared/config/restaurant-quests.config';
+import { RHYTHM_LANES, type RhythmGrade } from './shared/config/rhythm.config';
+import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
+import type { BazaarServiceKind } from './shared/config/secret-bazaar.config';
+import type { SwatchSection } from './shared/config/swatch-registry';
+import { TOWN_FEATURES } from './shared/config/town-features';
+import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
+import { ALLY_TACTICS } from './shared/lib/dungeon/turn-system/ally-tactics';
+import type { StatusType } from './shared/lib/dungeon/turn-system/entity-types';
+import type { LeaderSwitchRefusal } from './shared/lib/dungeon/turn-system/leader-switch';
+import { HOME_VISIBILITIES } from './shared/lib/home/home-snapshot';
+import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home/placement';
+import type { StationKind } from './shared/lib/kitchen/kitchen-grid';
+import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
+import type { RhythmJudgement } from './shared/lib/minigames/rhythm/rhythm-scoring';
+import type { DojoHazards, DojoItems, DojoMode } from './shared/lib/multiplayer/dojo-ruleset';
+import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
+import type { StatusWeather } from './shared/lib/status/describe-status';
+
+/**
+ * Every i18n key the app names has an English row.
+ *
+ * Owner playtest 2026-09-27 saw raw keys on screen. That time the pack was
+ * stale, not short (`build-stamped-translate-loader.ts` is the fix), but a
+ * key with no row renders exactly the same way, and until this spec nothing
+ * in the unit suite could tell the two apart. `validate:story-keys` covers
+ * the `story.*`, `dungeon.log.*` and `transfer.*` literals — but it is a
+ * script nobody's CI runs, it reads no other namespace, and it enumerates
+ * the template-built families by hand without noticing when a new one
+ * appears. This spec is the CI half:
+ *
+ *  - **Literals.** Every quoted string in `src/app` shaped like a key in one
+ *    of en.json's namespaces must resolve to a string. A `keyBase:` value
+ *    must resolve to a subtree instead (its lines are checked below).
+ *  - **Template families.** Every template literal that BUILDS a key
+ *    (`story.restaurant.station.tag.${tag}`) must be listed in `FAMILIES`
+ *    with the values its holes take, and every one of those keys must have a
+ *    row. The values come from the app's own registries where it has one,
+ *    and otherwise from a hand list that `members<Union>()` holds to the
+ *    union at type-check time — so a member added to the union without its
+ *    line fails `tsc -p tsconfig.spec.json`, and a new template fails here.
+ *  - **keyBase families.** The personas, opponents, visitors, town cast,
+ *    chatter, notices and town features whose lines hang off a `keyBase`.
+ *
+ * English only, on purpose: es/ja fall back to English through ngx-translate's
+ * default language, so a key missing there is untranslated rather than raw.
+ * (Specs that want a key in all three packs — `log-i18n`, the party rail —
+ * say so themselves.)
+ *
+ * Found on the day it was written: the Guild Register's origin line read
+ * `story.register.origin.pond` for every fished recruit (and `.vault` for a
+ * Trade Post withdrawal), and the café records board named every trophy by
+ * its id because it asked for `story.restaurant.reward.<id>.name`, a row
+ * that never existed.
+ */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom), so
+// reach process via globalThis — a bare `process` fails the bundle step.
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const ROOT = nodeProcess?.cwd() ?? '';
+const APP = join(ROOT, 'src/app');
+
+interface Tree {
+    [key: string]: Tree | string;
+}
+const EN = JSON.parse(readFileSync(join(ROOT, 'public/i18n/en.json'), 'utf8')) as Tree;
+
+function resolve(key: string): unknown {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        if (typeof node !== 'object' || node === null) return undefined;
+        node = (node as Tree)[part];
+    }
+    return node;
+}
+
+// ─── the scan ──────────────────────────────────────────────────────────────
+
+/** What ships: every `.ts` and `.html` under src/app except specs and test doubles. */
+function sourceFiles(dir: string, out: string[] = []): string[] {
+    for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) sourceFiles(path, out);
+        else if (/\.(spec|testing|fixture)\.ts$/.test(name)) continue;
+        else if (name.endsWith('.ts') || name.endsWith('.html')) out.push(path);
+    }
+    return out;
+}
+
+/**
+ * The file with its comment lines blanked (line numbers kept). Comments quote
+ * keys in backticks as house style — `dungeon.scene.ts`, a family written as
+ * `story.grant.from.${source}` to explain why it is NOT built that way — and
+ * none of them reach a player.
+ */
+function code(path: string): string {
+    return readFileSync(path, 'utf8')
+        .split('\n')
+        .map(line => (/^\s*(\*|\/\*|\/\/|<!--)/.test(line) ? '' : line))
+        .join('\n');
+}
+
+interface Site {
+    readonly key: string;
+    readonly at: string;
+}
+
+/** en.json's namespaces — the first segment of every key the app can name. */
+const NAMESPACES = Object.keys(EN).filter(ns => typeof EN[ns] === 'object');
+const NS = NAMESPACES.join('|');
+/** A whole key in quotes: `'story.x.y'`, `"title.game"`, or a backtick with no hole. */
+const LITERAL = new RegExp(`(['"\`])((?:${NS})\\.[A-Za-z0-9_.-]+)\\1`, 'g');
+/** A backtick literal that starts like a key; the ones with a `${…}` build one. */
+const TEMPLATE = new RegExp(`\`((?:${NS})\\.(?:[^\`\\\\$]|\\\\.|\\$(?!\\{)|\\$\\{[^}\`]*\\})*)\``, 'g');
+
+const literals: Site[] = [];
+const keyBases: Site[] = [];
+const templates: Site[] = [];
+const files = sourceFiles(APP);
+for (const path of files) {
+    const text = code(path);
+    const where = (index: number) =>
+        `${relative(ROOT, path)}:${text.slice(0, index).split('\n').length}`;
+    for (const match of text.matchAll(LITERAL)) {
+        const site = { key: match[2], at: where(match.index) };
+        const before = text.slice(Math.max(0, match.index - 24), match.index);
+        (/keyBase:\s*$/.test(before) ? keyBases : literals).push(site);
+    }
+    for (const match of text.matchAll(TEMPLATE)) {
+        if (!match[1].includes('${')) continue;
+        templates.push({ key: match[1].replace(/\$\{[^}]*\}/g, '*'), at: where(match.index) });
+    }
+}
+
+/**
+ * Keys the app reads as a SUBTREE on purpose, and why — a literal that
+ * resolves to an object anywhere else is a key that lost its leaf.
+ */
+const SUBTREE_READS: Readonly<Record<string, string>> = {
+    'personality_quiz.questions': 'the quiz reads its question ids out of this subtree',
+};
+
+// ─── the families ──────────────────────────────────────────────────────────
+
+type Values = readonly (string | number)[];
+
+/**
+ * A hand list of a union's members, held to the union by the type-checker:
+ * leave one out and `tsc -p tsconfig.spec.json` names it.
+ */
+function members<U extends string | number>() {
+    return <const L extends readonly U[]>(
+        list: L &
+            ([Exclude<U, L[number]>] extends [never]
+                ? unknown
+                : { missingFromList: Exclude<U, L[number]> }),
+    ): Values => list;
+}
+
+/** Every value of every hole, in order. */
+interface Enumerated {
+    readonly holes: readonly Values[];
+}
+/**
+ * A component's own `t()` that prefixes whatever it is handed
+ * (`story.casino.${key}`): the family is the literal arguments that
+ * component passes, read with `call` from the files that build it.
+ */
+interface Scoped {
+    readonly scoped: RegExp;
+}
+/** Values nothing can enumerate, and what the code does about a miss. */
+interface Open {
+    readonly open: string;
+}
+type Family = Enumerated | Scoped | Open;
+
+const one = (...values: Values[]): Enumerated => ({ holes: values });
+const scopedT: Scoped = { scoped: /\bt\(\s*'([^']+)'/g };
+
+const HOME_LOAN_TIERS = HOME_TIERS.filter(def => def.loanPoke > 0).map(def => def.tier);
+const STATUS_WEATHERS = members<StatusWeather>()([
+    'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
+]);
+const STATION_TAGS = members<StationTag | HudStage>()([
+    'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
+    'pass', 'hatch', 'bell', 'plate', 'table',
+]);
+
+/**
+ * Every template-built key in src/app, by pattern (each `${…}` hole a `*`).
+ * A pattern the scan finds that is not here fails the spec: add it, with
+ * where its values come from.
+ */
+const FAMILIES: Readonly<Record<string, Family>> = {
+    // ── combat log + status panel ──
+    // `statLabel()`'s slug table (private to stat-label.ts): its VALUES.
+    'dungeon.log.stat.name.*': one(['atk', 'def', 'spAtk', 'spDef', 'speed', 'maxHp', 'accuracy', 'evasion']),
+    // dungeon.scene's WEATHER_FLAVOR_KEYS — the floor weathers, which are the panel's.
+    'dungeon.log.weather.flavor.*': one(STATUS_WEATHERS),
+    'story.status.weather.*': one(STATUS_WEATHERS),
+    'story.status.state.*': one(
+        members<StatusType>()([
+            'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
+            'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
+            'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
+            'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
+            'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
+            'invisible', 'magnetRise',
+        ]),
+    ),
+    'story.party.tactics.*.label': one(ALLY_TACTICS),
+    'story.party.tactics.*.hint': one(ALLY_TACTICS),
+    'story.party.switch.refuse.*': one(
+        members<LeaderSwitchRefusal>()([
+            'no-run', 'not-your-turn', 'unknown-ally', 'ally-down', 'foe-adjacent', 'locked',
+        ]),
+    ),
+    'story.dungeon.lastLog.outcome.*': one(
+        members<LastRunOutcome>()(['defeat', 'clear', 'escape', 'left']),
+    ),
+
+    // ── the front door ──
+    'natures.*': one(Object.keys(QUIZ_CONFIG.nature_to_pokemon)),
+    'personality_quiz.questions.*': { open: SUBTREE_READS['personality_quiz.questions'] },
+    'species.*': {
+        open: '`speciesName()` shows the species as written when the pack has no row — the pack translates the names it has',
+    },
+    'dungeon_select.info.label.*': { scoped: /\bfact\(\s*'([^']+)'/g },
+    // The bell vignette's own choice list (vignette-bell-cutscene.ts).
+    'story.act1.bell.reply.*': one(['ask', 'wait', 'sit-closer']),
+
+    // ── town ──
+    'story.bazaar.*.*': one(
+        members<BazaarServiceKind>()(['heal', 'belly', 'escape', 'wares', 'trade']),
+        ['title', 'lede'],
+    ),
+    'story.casino.*': scopedT,
+    'story.wardrobe.*': scopedT,
+    'story.chat.keyboard.*': scopedT,
+    'story.chat.groups.*': one(QUICK_CHAT_GROUPS.map(group => group.id)),
+    'story.quickchat.*': one(
+        QUICK_CHAT_GROUPS.flatMap(group => group.phrases.map(phrase => `${group.id}.${phrase.id}`)),
+    ),
+    'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
+    'story.emote.kind.*': one(members<EmoteKind>()(['anim', 'portrait', 'emoji'])),
+    'story.market.refusal.*': one(MARKET_ERROR_CODES),
+    'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
+    'story.rhythm.lane.*': one(RHYTHM_LANES),
+    'story.rhythm.ui.judge.*': one(members<RhythmJudgement>()(['perfect', 'great', 'good', 'miss'])),
+
+    // ── dojo ──
+    'story.dojo.belt.*': one(DOJO_BELTS),
+    'story.dojo.bout.*.name': one(DOJO_BOUTS.map(bout => bout.id)),
+    'story.dojo.ruleset.*': one(Object.values(DOJO_RULESETS).map(ruleset => ruleset.id)),
+    // dojo-dialog's private DojoTab.
+    'story.dojo.tab.*': one(['mazes', 'spar', 'belts']),
+    'story.dojo.lobby.blocked-*': one(
+        members<SparBlockReason>()([
+            'betting-host', 'no-party', 'seats', 'not-ready', 'tickets', 'unattested',
+        ]),
+    ),
+    'story.dojo.rules.mode-*': one(members<DojoMode>()(['1v1', '2v2', 'ffa'])),
+    'story.dojo.rules.items-*': one(members<DojoItems>()(['none', 'kit', 'bag'])),
+    'story.dojo.rules.hazards-*': one(members<DojoHazards>()(['none', 'traps', 'terrain', 'both'])),
+
+    // ── Guild Register ──
+    'story.register.tab.*': one(['team', 'register']),
+    'story.register.hint.*': one(['team', 'register']),
+    'story.register.filter.seal_*': one(['any', 'registered', 'unregistered']),
+    'story.register.origin.*': one(
+        members<RosterOrigin>()([
+            'quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled', 'vault', 'pond',
+        ]),
+    ),
+    'story.register.sort.*': one(ROSTER_SORTS),
+    // Only the two anchors reach the notice (the `find` above the template).
+    'story.register.free.refused_*': one(['hero', 'partner']),
+
+    // ── party connection report (party-connection-report.ts's own unions) ──
+    'story.party.status.report.candidate.*': one(['host', 'srflx', 'prflx', 'relay']),
+    'story.party.status.report.protocol.*': one(['udp', 'tcp']),
+    'story.party.status.report.relay-protocol.*': one(['udp', 'tcp', 'tls']),
+    'story.party.status.report.relay-state.*': one(['connecting', 'open', 'closing', 'closed']),
+    'story.party.status.report.route.*': one(['direct-lan', 'direct-nat', 'relayed']),
+
+    // ── home ──
+    'story.home.furniture.*': one(Object.keys(FURNITURE_REGISTRY)),
+    'story.home.layer.*': one(FURNITURE_LAYERS),
+    'story.home.editor.section.*': one(members<SwatchSection>()(['wall', 'floor'])),
+    // home-editor's private Pane.
+    'story.home.editor.tab.*': one(['cursor', 'palette', 'swatches']),
+    'story.home.editor.blocked.*': one(
+        members<PlacementReason>()([
+            'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
+            'not-a-wall-cell', 'needs-surface', 'surface-full', 'outdoors-only',
+            'indoors-only', 'yard-only', 'bad-rotation', 'slots-full', 'blocks-door',
+            'not-your-ground',
+        ]),
+    ),
+    // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
+    'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
+    'story.home.garden.species.*': one(FLOWER_SPECIES),
+    'story.home.garden.colour.*': one(FLOWER_COLOURS),
+    'story.home.garden.stage.*': one(
+        members<FlowerStage>()(['seed', 'sprout', 'bud', 'bloom', 'wilted']),
+    ),
+    'story.home.visit.visibility.*': one(HOME_VISIBILITIES),
+    'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
+    'story.home.residents.refused.*': one(
+        members<ResidentRefusal>()([
+            'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',
+        ]),
+    ),
+    'story.home.resident.*.*': one(
+        RESIDENT_MOODS,
+        Array.from({ length: RESIDENT_LINES }, (_, i) => i + 1),
+    ),
+    'story.home.deed.refused.*': one(
+        members<DeedRefusal>()(['no-next-tier', 'gate-locked', 'not-enough-banked']),
+    ),
+    // Persian sells the tiers with a loan; the campsite is his gift.
+    'story.home.deed.benefit*': one(HOME_LOAN_TIERS),
+    'story.home.persian.tier*.buy': one(HOME_LOAN_TIERS),
+    'story.home.persian.tier*.hint': one(HOME_LOAN_TIERS),
+
+    // ── café ──
+    'story.restaurant.station.*': one(
+        members<StationKind>()([
+            'crate', 'board', 'press', 'table', 'mop', 'stove', 'sink', 'rack', 'bin',
+            'pass', 'hatch', 'bell', 'counter', 'radio',
+        ]),
+    ),
+    'story.restaurant.station.tag.*': one(STATION_TAGS),
+    'story.restaurant.tutorial.coach.*': one(COACH_STEPS),
+    'story.restaurant.prompt.*': one(promptWords()),
+    'story.restaurant.prompt.key.*': one(
+        Object.values(KITCHEN_KEYS)
+            .filter(name => name.length > 1)
+            .map(name => name.toLowerCase()),
+    ),
+    'story.restaurant.upgrade.*.name': one(UPGRADE_IDS),
+    'story.restaurant.upgrade.*.desc': one(UPGRADE_IDS),
+    'story.restaurant.day.*.title': one(DAYS.map(day => day.day)),
+    'story.restaurant.day.*.rule': one(DAYS.map(day => day.day)),
+    'story.restaurant.quest.*': one(QUEST_POOL.map(quest => quest.id)),
+    'story.restaurant.reward.*': one(MILESTONES.map(milestone => milestone.id)),
+    'story.restaurant.reward.accessory.*': one(MILESTONES.flatMap(milestone => milestone.accessories)),
+    'story.restaurant.cosmetic.*': one(CAFE_COSMETICS.map(cosmetic => cosmetic.id)),
+    'story.restaurant.cosmetic.slot.*': one(CAFE_COSMETIC_SLOTS),
+    'story.restaurant.a11y.vessel.*': one(['pot', 'pan']),
+    'story.restaurant.hud.held.*': one(['pot', 'pan', 'plate', 'bottle', 'mix', 'mop']),
+    'story.restaurant.hud.step.*': one(['chopped', 'raw']),
+    'story.restaurant.hud.watching.**': one(['spectator', 'parked'], ['', 'Next']),
+};
+
+/**
+ * The café prompt's one-word qualifiers. `StationPrompt.word` is a plain
+ * string written as literals across prompt-model.ts, so read them there —
+ * every quoted word a `word:` can take, not the ones it is compared with
+ * (`vessel.kind === 'pan' ? 'fry' : 'boil'`) — with a floor so a reformat
+ * that empties the read fails loudly instead of checking nothing.
+ */
+function promptWords(): string[] {
+    const source = code(join(APP, 'core/scenes/restaurant/stations/prompts/prompt-model.ts'));
+    const words = new Set<string>();
+    for (const [, expr] of source.matchAll(/\bword: ([^,}\n]+)/g)) {
+        const values = expr.replace(/[!=]==\s*'[^']*'/g, '');
+        for (const [, word] of values.matchAll(/'([A-Za-z]+)'/g)) words.add(word);
+    }
+    if (words.size < 15) throw new Error(`prompt-model.ts yielded ${words.size} prompt words — the reader is stale`);
+    return [...words];
+}
+
+function expand(pattern: string, holes: readonly Values[]): string[] {
+    const parts = pattern.split('*');
+    if (parts.length - 1 !== holes.length) {
+        throw new Error(`${pattern}: ${parts.length - 1} hole(s), ${holes.length} value list(s)`);
+    }
+    let keys = [parts[0]];
+    holes.forEach((values, i) => {
+        keys = keys.flatMap(key => values.map(value => `${key}${value}${parts[i + 1]}`));
+    });
+    return keys;
+}
+
+/** The keys a family stands for, each with where it came from. */
+function familyKeys(pattern: string, family: Family): Site[] {
+    if ('holes' in family) {
+        return expand(pattern, family.holes).map(key => ({ key, at: pattern }));
+    }
+    if ('scoped' in family) {
+        const prefix = pattern.slice(0, -1);
+        const builders = new Set(templates.filter(t => t.key === pattern).map(t => t.at.split(':')[0]));
+        return [...builders].flatMap(file =>
+            [...code(join(ROOT, file)).matchAll(family.scoped)].map(match => ({
+                key: prefix + match[1],
+                at: file,
+            })),
+        );
+    }
+    return [];
+}
+
+// ─── keyBase families ──────────────────────────────────────────────────────
+
+/**
+ * The lines that hang off a config `keyBase` — built as `${keyBase}.greet`,
+ * which neither scan above can see. Suffix lists are the configs' own where
+ * they export one. (`dungeon_select.region.*` / `.route.*` bases are
+ * `regions-i18n.spec.ts`'s, in all three packs.)
+ */
+function keyBaseLines(): Site[] {
+    const lines = (from: string, bases: readonly string[], suffixes: readonly string[]) =>
+        bases.flatMap(base => suffixes.map(suffix => ({ key: `${base}.${suffix}`, at: from })));
+    return [
+        ...lines('yard-personas.ts', YARD_PERSONAS.map(p => p.keyBase), PERSONA_LINE_SUFFIXES),
+        ...lines('rps-opponents.ts', RPS_OPPONENTS.map(o => o.keyBase), RPS_LINE_SUFFIXES),
+        ...lines('daily-visitor.ts', DAILY_VISITOR_PERSONAS.map(v => v.keyBase), VISITOR_LINE_SUFFIXES),
+        ...lines('hub-chatter.ts', HUB_CAST.map(c => c.keyBase), ['name']),
+        ...HUB_CHATTER.flatMap(def => chatterLineKeys(def).map(key => ({ key, at: 'hub-chatter.ts' }))),
+        ...lines('board-notices.ts', BOARD_NOTICES.map(n => n.keyBase), ['notice']),
+        // A feature with a station of its own also says it is shut, and soon.
+        ...TOWN_FEATURES.flatMap(def =>
+            lines(
+                'town-features.ts',
+                [def.keyBase],
+                def.station === def.id
+                    ? ['name', 'hint', 'open', 'notice', 'closed', 'soon']
+                    : ['name', 'hint', 'open', 'notice'],
+            ),
+        ),
+    ];
+}
+
+// ─── the assertions ────────────────────────────────────────────────────────
+
+const report = (sites: readonly Site[]) => sites.map(site => `${site.key}  (${site.at})`);
+
+describe('every i18n key the app names has an English row', () => {
+    it('scanned the app (the scanner is not reading an empty tree)', () => {
+        expect(files.length).toBeGreaterThan(500);
+        expect(NAMESPACES).toEqual(expect.arrayContaining(['story', 'dungeon', 'title', 'species']));
+        expect(literals.length).toBeGreaterThan(2000);
+        expect(templates.length).toBeGreaterThan(80);
+        expect(keyBases.length).toBeGreaterThan(80);
+    });
+
+    it('every literal key resolves to a string', () => {
+        const missing = literals.filter(
+            site => typeof resolve(site.key) !== 'string' && !(site.key in SUBTREE_READS),
+        );
+        expect(report(missing)).toEqual([]);
+    });
+
+    it('every keyBase names a subtree', () => {
+        const missing = keyBases.filter(site => {
+            const node = resolve(site.key);
+            return typeof node !== 'object' || node === null;
+        });
+        expect(report(missing)).toEqual([]);
+    });
+
+    it('every template-built key belongs to a family listed here', () => {
+        const unlisted = templates.filter(site => !(site.key in FAMILIES));
+        expect(report(unlisted)).toEqual([]);
+    });
+
+    it('every family listed here is still built somewhere', () => {
+        const built = new Set(templates.map(site => site.key));
+        expect(Object.keys(FAMILIES).filter(pattern => !built.has(pattern))).toEqual([]);
+    });
+
+    it('every member of every family resolves to a string', () => {
+        const keys = Object.entries(FAMILIES).flatMap(([pattern, family]) => familyKeys(pattern, family));
+        expect(keys.length).toBeGreaterThan(600);
+        expect(report(keys.filter(site => typeof resolve(site.key) !== 'string'))).toEqual([]);
+    });
+
+    it('every scoped family found the calls it prefixes', () => {
+        const empty = Object.entries(FAMILIES)
+            .filter(([pattern, family]) => 'scoped' in family && familyKeys(pattern, family).length === 0)
+            .map(([pattern]) => pattern);
+        expect(empty).toEqual([]);
+    });
+
+    it('an open family at least has its subtree', () => {
+        const bare = Object.entries(FAMILIES)
+            .filter(([, family]) => 'open' in family)
+            .map(([pattern]) => pattern.slice(0, pattern.indexOf('*') - 1))
+            .filter(prefix => {
+                const node = resolve(prefix);
+                return typeof node !== 'object' || node === null || Object.keys(node).length === 0;
+            });
+        expect(bare).toEqual([]);
+    });
+
+    it('every line a keyBase family reads resolves to a string', () => {
+        const lines = keyBaseLines();
+        expect(lines.length).toBeGreaterThan(200);
+        expect(report(lines.filter(site => typeof resolve(site.key) !== 'string'))).toEqual([]);
+    });
+});

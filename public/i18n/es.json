@@ -1397,7 +1397,9 @@
                 "boss": "Boss recruit",
                 "raid": "Raid prize",
                 "brobot": "De brobot",
-                "unfiled": "Unfiled"
+                "unfiled": "Unfiled",
+                "pond": "Pesca del estanque",
+                "vault": "Del Trade Post"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",

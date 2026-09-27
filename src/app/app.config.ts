@@ -12,6 +12,7 @@ import { apiAvailabilityInterceptor, provideApiAvailability } from '@singularity
 import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
+import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 
 export const appConfig: ApplicationConfig = {
@@ -25,11 +26,16 @@ export const appConfig: ApplicationConfig = {
         provideHttpClient(withInterceptors([apiAvailabilityInterceptor])),
         provideApiAvailability({ apiBaseUrl: environment.apiBaseUrl, monitorFetch: true }),
         provideTranslation('en'),
+        // After provideTranslation, so its loader is the one kept: the packs
+        // are fetched under the deploy's build stamp (a cached en.json from
+        // the previous deploy rendered new keys raw — playtest 2026-09-27).
+        provideBuildStampedTranslations(),
         providePmdSoundFx(),
         // Fired, not awaited: the promise is deliberately NOT returned, so
-        // bootstrap (and the loading screen behind it) never waits on the
-        // build stamp. It reads 'dev' until the file lands, or forever if it
-        // does not.
+        // bootstrap never waits on the build stamp for the LABEL. It reads
+        // 'dev' until the file lands, or forever if it does not. (The
+        // translation loader above does wait on this same fetch, for its
+        // cache-busting stamp — bounded by BALANCE.titleSequence.buildStampCapMs.)
         provideAppInitializer(() => {
             void inject(BuildVersionService).load();
         }),
