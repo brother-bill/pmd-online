@@ -195,8 +195,23 @@ export class DialogService {
     /** Full-screen surfaces that are not CDK panes — see `holdModal`. */
     private readonly modalHolds = signal(0);
 
+    /**
+     * When each open ref and each claim arrived, so the NEWER of the two
+     * stacks' tops is the one being driven — see `claimOnTop`.
+     */
+    private readonly arrival = new WeakMap<object, number>();
+    private arrivals = 0;
+
     /** True while ANY dialog is open — the gameplay-input suppression gate. */
     readonly hasOpenDialogs = computed(() => this.openCount() > 0 || this.modalHolds() > 0);
+
+    /**
+     * True while a CDK dialog is open — `hasOpenDialogs` without the
+     * full-view holds. For a control INSIDE a full-view surface (the 3D
+     * café's planning dock) asking whether a prompt is over it: under the
+     * surface's own hold, `hasOpenDialogs` is always true.
+     */
+    readonly hasOpenPanes = computed(() => this.openCount() > 0);
 
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
@@ -297,9 +312,10 @@ export class DialogService {
                 case PAD_ACTIONS.CANCEL: {
                     // A claimed panel answers B first — otherwise the one
                     // press that should dismiss an open row menu closes the
-                    // dialog it was opened from.
+                    // dialog it was opened from. Unless a dialog has opened
+                    // over the panel since (`claimOnTop`).
                     const claim = this.inputClaims[this.inputClaims.length - 1];
-                    if (claim) {
+                    if (claim && this.claimOnTop()) {
                         claim.cancel();
                         break;
                     }
@@ -334,6 +350,7 @@ export class DialogService {
             ],
         };
         const ref = this.dialog.open(component, mergedConfig);
+        this.arrival.set(ref, ++this.arrivals);
         this.openRefs.push(ref as DialogRef<unknown>);
         this.openCount.set(this.openRefs.length);
         ref.closed.subscribe(() => {
@@ -420,6 +437,7 @@ export class DialogService {
      * claimed and the one underneath is still claimed when it does.
      */
     claimInput(claim: DialogInputClaim): () => void {
+        this.arrival.set(claim, ++this.arrivals);
         this.inputClaims.push(claim);
         if (claim.guardConfirm) {
             this.claimGraces.set(claim, new ConfirmGrace(Date.now(), this.padConfirmHeld));
@@ -437,7 +455,7 @@ export class DialogService {
      */
     private topConfirmGrace(): ConfirmGrace | undefined {
         const claim = this.inputClaims[this.inputClaims.length - 1];
-        if (claim) return this.claimGraces.get(claim);
+        if (claim && this.claimOnTop()) return this.claimGraces.get(claim);
         const top = this.openRefs[this.openRefs.length - 1];
         return top ? this.confirmGraces.get(top) : undefined;
     }
@@ -508,12 +526,28 @@ export class DialogService {
     }
 
     /**
-     * Where the pad's focus walk lives right now: a claimed panel if one is
-     * up, otherwise the top dialog's container element.
+     * Is the newest claim newer than the newest dialog? A claim is usually
+     * made from inside the dialog it sits over (a row menu), so it wins; but
+     * a full-view surface claims the pad for as long as it is up, and a CDK
+     * prompt raised over it afterwards (the pond's make-room panel, the café
+     * planner's confirm) is on top of it on screen and must get the pad too —
+     * before, the d-pad walked the surface underneath the prompt.
+     */
+    private claimOnTop(): boolean {
+        const claim = this.inputClaims[this.inputClaims.length - 1];
+        if (!claim) return false;
+        const top = this.openRefs[this.openRefs.length - 1];
+        if (!top) return true;
+        return (this.arrival.get(claim) ?? 0) > (this.arrival.get(top) ?? 0);
+    }
+
+    /**
+     * Where the pad's focus walk lives right now: the newer of the top
+     * claimed panel and the top dialog's container element.
      */
     private topPane(): HTMLElement | null {
         const claim = this.inputClaims[this.inputClaims.length - 1];
-        if (claim) return claim.element;
+        if (claim && this.claimOnTop()) return claim.element;
         const top = this.openRefs[this.openRefs.length - 1];
         const overlay = top?.overlayRef.overlayElement;
         return overlay?.querySelector<HTMLElement>('cdk-dialog-container') ?? overlay ?? null;

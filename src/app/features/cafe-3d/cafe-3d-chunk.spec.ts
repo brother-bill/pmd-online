@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -48,9 +48,31 @@ describe('Café 3D lazy chunk (doc 48)', () => {
         expect(measured.gzip).toBeLessThan(MAX_GZIP_BYTES);
     }, 60_000);
 
-    it('is imported only by the Guild Grounds dynamic door', () => {
+    it('is imported by the café overlay alone, which keeps it inside @defer', () => {
+        // The door used to be a dynamic import in the Guild Grounds that put
+        // the view in a dialog. The café is a full-view overlay now (owner
+        // playtest 2026-09-27) and its @defer is the one door to the chunk,
+        // as the pond overlay's is to the lake's.
+        const sources = (dir: string): string[] => readdirSync(dir).flatMap(name => {
+            const path = join(dir, name);
+            if (statSync(path).isDirectory()) return sources(path);
+            return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+        });
+        const importers = sources(join(APP_ROOT, 'src'))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep))
+            .filter(path => /features\/cafe-3d\/cafe-3d-(view\.component|scene)['"]/.test(readFileSync(path, 'utf-8')))
+            .map(path => relative(APP_ROOT, path));
+        expect(importers).toEqual([
+            join('src', 'app', 'shared', 'components', 'overlays', 'cafe-3d', 'cafe-3d-overlay.component.ts'),
+        ]);
+        const overlay = readFileSync(join(APP_ROOT, importers[0]), 'utf-8');
+        // Used in the template only inside the defer block: a second use
+        // outside it would make the compiler import it eagerly.
+        expect(overlay.match(/<app-cafe-3d-view\b/g) ?? []).toHaveLength(1);
+        expect(overlay.indexOf('@defer')).toBeGreaterThan(-1);
+        expect(overlay.indexOf('@defer')).toBeLessThan(overlay.indexOf('<app-cafe-3d-view'));
+
         const grounds = readFileSync(join(APP_ROOT, 'src/app/core/scenes/district/guild-grounds.scene.ts'), 'utf-8');
-        expect(grounds).toContain("import('../../../features/cafe-3d/cafe-3d-view.component')");
-        expect(grounds).not.toMatch(/^import .*features\/cafe-3d/m);
+        expect(grounds).not.toMatch(/features\/cafe-3d/);
     });
 });

@@ -5,6 +5,11 @@ import { waitForPlayerControl } from '../helpers/walk';
 /**
  * Café 3D's one browser seam (doc 48): real second door, lazy WebGL canvas,
  * kitchen movement and interaction. Rules stay in the scoped unit specs.
+ *
+ * The café is a full-view overlay over the canvas, not a dialog (owner
+ * playtest 2026-09-27), and its lobby, day card and results are panels over
+ * the kitchen, each still a `dialog` by role and name. Interpolation is the
+ * unit spec's (`cafe-3d-interpolation.spec.ts`).
  */
 test('the 3D door draws the kitchen, moves one cell and picks up an ingredient', async ({ game }) => {
     const { page } = game;
@@ -26,6 +31,12 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
 
     const dialog = page.getByRole('dialog', { name: "Spinda's Café in 3D" });
     await expect(dialog.getByRole('heading', { name: "Spinda's Café in 3D" })).toBeVisible();
+    // Full view: the surface covers the viewport, not a pane in the middle of it.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.cafe3dOverlay.isOpen())).toBe(true);
+    const viewport = page.viewportSize()!;
+    const surface = await dialog.boundingBox();
+    expect(surface!.width).toBeGreaterThanOrEqual(viewport.width - 1);
+    expect(surface!.height).toBeGreaterThanOrEqual(viewport.height - 1);
     const canvas = dialog.getByRole('img', { name: /three-dimensional kitchen/i });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cafe3d?.state().frames ?? 0)).toBeGreaterThan(0);
@@ -115,11 +126,12 @@ test('the 3D door draws the kitchen, moves one cell and picks up an ingredient',
     await capture('2026-09-25-cafe3d-front-night', 0.35, true);
     await capture('2026-09-25-cafe3d-side-night', 1.75, true);
 
-    // The pane is magnified: its frame must keep the exit on screen.
+    // The full view is magnified: its bar must keep the exit on screen.
     const leave = dialog.getByRole('button', { name: 'Leave café', exact: true });
     await expect(leave).toBeInViewport();
     await leave.click();
     await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.cafe3dOverlay.isOpen())).toBe(false);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DistrictNorthScene');
 
     // Context loss must close the renderer cleanly and wake Phaser. Reopen it

@@ -1,6 +1,15 @@
 import type { DialogRef } from '@angular/cdk/dialog';
 
 /**
+ * A `DialogRef` stand-in for a dialog-shaped component rendered somewhere
+ * that is not a CDK pane — see `FullViewPanelRef`.
+ */
+export interface NamedPanelRef {
+    /** The element that carries the panel's `role`, or null before it renders. */
+    nameTarget(): Element | null;
+}
+
+/**
  * Put a dialog's accessible name on the element assistive tech actually
  * announces — `DialogService`'s naming seam.
  *
@@ -32,7 +41,11 @@ export function applyDialogName(ref: DialogRef<unknown> | null, name: string): v
     // No ref: the frame is used outside a dialog. A ref without an overlay:
     // a spec (or a host) that stubs DialogRef just to satisfy a close()
     // call — there is no container to name, and that is not an error.
-    const container = ref?.overlayRef?.overlayElement?.querySelector('cdk-dialog-container');
+    // A panel inside a full-view surface (`FullViewPanels`) has no CDK
+    // container; its ref names the element that carries its role instead.
+    const container =
+        (ref as Partial<NamedPanelRef> | null)?.nameTarget?.() ??
+        ref?.overlayRef?.overlayElement?.querySelector('cdk-dialog-container');
     if (!container) return;
     const label = name.trim();
     if (label) container.setAttribute('aria-label', label);

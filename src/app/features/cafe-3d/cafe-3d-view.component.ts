@@ -3,15 +3,16 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
     computed,
     effect,
     inject,
+    output,
     signal,
     untracked,
     viewChild,
 } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { utcDayKey } from '@singularity/pmd-contracts';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -29,7 +30,7 @@ import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { AudioSettingsDialogComponent } from '../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
-import { PmdDialogFrameComponent } from '../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { FullViewPanels, type FullViewPanelRef } from '../../shared/components/overlays/full-view/full-view-panels';
 import { RestaurantLobbyDialogComponent } from '../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
 import type { RestaurantLobbyDialogData } from '../../shared/components/restaurant-lobby/restaurant-lobby-dialog.component';
 import { RestaurantDayCardComponent } from '../../shared/components/overlays/restaurant/day-card/restaurant-day-card.component';
@@ -83,6 +84,7 @@ import {
 } from '../../shared/lib/three/three-quality.service';
 import { Cafe3dScene } from './cafe-3d-scene';
 import { Cafe3dSessionAdapter } from './cafe-3d-session';
+import type { Cafe3dFrame } from './cafe-3d-interpolation';
 import { cafe3dFacingCell, cafe3dTargetCue } from './cafe-3d-cues';
 import { Cafe3dWorkInput } from './cafe3d-work-input';
 
@@ -95,67 +97,84 @@ interface ParkableLoop {
     selector: 'app-cafe-3d-view',
     standalone: true,
     imports: [
-        PmdDialogFrameComponent,
         RestaurantHudComponent,
         RestaurantPlanningDockComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <app-pmd-dialog-frame size="full"
-            [title]="t('story.restaurant.cafe3d.title')"
-            [subtitle]="t('story.restaurant.cafe3d.intro')">
-            <div class="stage">
-                <canvas
-                    #canvas
-                    tabindex="0"
-                    role="img"
-                    aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Enter Q E R C Escape"
-                    [attr.aria-label]="description()"
-                    aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"></canvas>
-                <!-- These are the same DOM surfaces used by the Phaser café.
-                     The renderer owns only the canvas below them; the HUD and
-                     planning dock read the shared services published from the
-                     same KitchenState. -->
-                <app-restaurant-hud class="cafe3d-hud"></app-restaurant-hud>
-                <app-restaurant-planning-dock></app-restaurant-planning-dock>
-                @if (interrupted()) {
-                    <div class="interrupted" role="alert">
-                        <p>{{ t('story.restaurant.cafe3d.interrupted') }}</p>
-                        <button type="button" class="pmd-button" (click)="close()">
-                            {{ t('story.restaurant.cafe3d.leave') }}
-                        </button>
-                    </div>
-                }
-                <div class="stage-tools">
-                    <button type="button" class="pmd-button" (click)="camera.recentre()">
-                        {{ t('story.restaurant.cafe3d.recentre') }}
-                    </button>
-                    <button type="button" class="pmd-button" [attr.aria-pressed]="night()" (click)="toggleNight()">
-                        {{ t(night() ? 'story.restaurant.cafe3d.day' : 'story.restaurant.cafe3d.night') }}
+        <div class="stage">
+            <canvas
+                #canvas
+                tabindex="0"
+                role="img"
+                aria-keyshortcuts="W A S D ArrowUp ArrowLeft ArrowDown ArrowRight Space Enter Q E R C Escape"
+                [attr.aria-label]="description()"
+                aria-describedby="cafe3d-controls cafe3d-target cafe3d-cues"></canvas>
+            <!-- These are the same DOM surfaces used by the Phaser café.
+                 The renderer owns only the canvas below them; the HUD and
+                 planning dock read the shared services published from the
+                 same KitchenState. -->
+            <app-restaurant-hud class="cafe3d-hud"></app-restaurant-hud>
+            <app-restaurant-planning-dock></app-restaurant-planning-dock>
+            @if (interrupted()) {
+                <div class="interrupted" role="alert">
+                    <p>{{ t('story.restaurant.cafe3d.interrupted') }}</p>
+                    <button type="button" class="pmd-button" (click)="close()">
+                        {{ t('story.restaurant.cafe3d.leave') }}
                     </button>
                 </div>
-                <p id="cafe3d-target" class="interaction-target" role="status" aria-live="polite">
-                    <span aria-hidden="true">{{ targetCue()?.prompt?.mark ?? '' }}</span>
-                    {{ targetDescription() }}
-                </p>
+            }
+            <div class="stage-tools">
+                <button type="button" class="pmd-button" (click)="camera.recentre()">
+                    {{ t('story.restaurant.cafe3d.recentre') }}
+                </button>
+                <button type="button" class="pmd-button" [attr.aria-pressed]="night()" (click)="toggleNight()">
+                    {{ t(night() ? 'story.restaurant.cafe3d.day' : 'story.restaurant.cafe3d.night') }}
+                </button>
             </div>
+            <p id="cafe3d-target" class="interaction-target" role="status" aria-live="polite">
+                <span aria-hidden="true">{{ targetCue()?.prompt?.mark ?? '' }}</span>
+                {{ targetDescription() }}
+            </p>
+        </div>
 
-            <div class="controls-row">
-                <div class="dpad" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.move')"
-                    aria-describedby="cafe3d-controls">
-                    <button type="button" class="pmd-button up" [attr.aria-label]="t('story.restaurant.cafe3d.moveUp')"
-                        (pointerdown)="touchMove(1, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
-                        (lostpointercapture)="touchStop($event)" (click)="tapMove(1)">▲</button>
-                    <button type="button" class="pmd-button left" [attr.aria-label]="t('story.restaurant.cafe3d.moveLeft')"
-                        (pointerdown)="touchMove(7, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
-                        (lostpointercapture)="touchStop($event)" (click)="tapMove(7)">◀</button>
-                    <button type="button" class="pmd-button down" [attr.aria-label]="t('story.restaurant.cafe3d.moveDown')"
-                        (pointerdown)="touchMove(5, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
-                        (lostpointercapture)="touchStop($event)" (click)="tapMove(5)">▼</button>
-                    <button type="button" class="pmd-button right" [attr.aria-label]="t('story.restaurant.cafe3d.moveRight')"
-                        (pointerdown)="touchMove(3, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
-                        (lostpointercapture)="touchStop($event)" (click)="tapMove(3)">▶</button>
+        <!-- The deck under the kitchen: movement on the left, the two verbs
+             on the right, and the detail switch and the help text between.
+             It scrolls on its own at 200% text rather than squeezing the
+             kitchen shut. -->
+        <div class="deck">
+            <div class="dpad" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.move')"
+                aria-describedby="cafe3d-controls">
+                <button type="button" class="pmd-button up" [attr.aria-label]="t('story.restaurant.cafe3d.moveUp')"
+                    (pointerdown)="touchMove(1, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                    (lostpointercapture)="touchStop($event)" (click)="tapMove(1)">▲</button>
+                <button type="button" class="pmd-button left" [attr.aria-label]="t('story.restaurant.cafe3d.moveLeft')"
+                    (pointerdown)="touchMove(7, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                    (lostpointercapture)="touchStop($event)" (click)="tapMove(7)">◀</button>
+                <button type="button" class="pmd-button down" [attr.aria-label]="t('story.restaurant.cafe3d.moveDown')"
+                    (pointerdown)="touchMove(5, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                    (lostpointercapture)="touchStop($event)" (click)="tapMove(5)">▼</button>
+                <button type="button" class="pmd-button right" [attr.aria-label]="t('story.restaurant.cafe3d.moveRight')"
+                    (pointerdown)="touchMove(3, $event)" (pointerup)="touchStop($event)" (pointercancel)="touchStop($event)"
+                    (lostpointercapture)="touchStop($event)" (click)="tapMove(3)">▶</button>
+            </div>
+            <div class="deck-info">
+                <div class="quality" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.quality.label')"
+                    aria-describedby="cafe3d-quality-hint">
+                    <span class="quality-label" aria-hidden="true">{{ t('story.restaurant.cafe3d.quality.label') }}</span>
+                    @for (mode of qualityModes; track mode) {
+                        <button type="button" class="pmd-button" [attr.aria-pressed]="qualityService.mode() === mode"
+                            (click)="qualityService.setMode(mode)">
+                            {{ t(qualityLabelKeys[mode]) }}
+                        </button>
+                    }
                 </div>
+                <p id="cafe3d-quality-hint" class="hint">{{ qualityHint() }}</p>
+                <p id="cafe3d-controls" class="hint">{{ t('story.restaurant.cafe3d.controls') }}</p>
+                <p id="cafe3d-cues" class="hint scene-cues">{{ sceneCue() }}</p>
+                <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
+            </div>
+            <div class="verbs">
                 <button type="button" class="pmd-button work" aria-describedby="cafe3d-controls"
                     (pointerdown)="touchWorkDown($event)" (pointerup)="touchWorkStop($event)"
                     (pointercancel)="touchWorkStop($event)" (lostpointercapture)="touchWorkStop($event)"
@@ -166,36 +185,21 @@ interface ParkableLoop {
                     {{ t('story.restaurant.cafe3d.interact') }}
                 </button>
             </div>
-            <div class="quality" role="group" [attr.aria-label]="t('story.restaurant.cafe3d.quality.label')"
-                aria-describedby="cafe3d-quality-hint">
-                <span class="quality-label" aria-hidden="true">{{ t('story.restaurant.cafe3d.quality.label') }}</span>
-                @for (mode of qualityModes; track mode) {
-                    <button type="button" class="pmd-button" [attr.aria-pressed]="qualityService.mode() === mode"
-                        (click)="qualityService.setMode(mode)">
-                        {{ t(qualityLabelKeys[mode]) }}
-                    </button>
-                }
-            </div>
-            <p id="cafe3d-quality-hint" class="hint">{{ qualityHint() }}</p>
-            <p id="cafe3d-controls" class="hint">{{ t('story.restaurant.cafe3d.controls') }}</p>
-            <p id="cafe3d-cues" class="hint scene-cues">{{ sceneCue() }}</p>
-            <p class="status" role="status" aria-live="polite">{{ announcement() }}</p>
-            <button pmdDialogFooter type="button" class="pmd-button" (click)="close()">
-                {{ t('story.restaurant.cafe3d.leave') }}
-            </button>
-        </app-pmd-dialog-frame>
+        </div>
     `,
     styles: [`
-        :host { display: block; min-width: 0; }
+        /* Mounted in Cafe3dOverlayComponent, inside the full-view chrome:
+           screen space at the pane's zoom, so px lengths read as they did in
+           the dialog and every touch floor is divided by that zoom. The
+           kitchen takes whatever the deck leaves. */
+        :host { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         .hint, .status { margin: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) 0 0; font-size: calc(10px * var(--ui-font-scale, 1)); line-height: 1.35; }
-        /* The pane magnifies lengths. Keep the playable surface at a useful
-           physical size, and let the frame body scroll the controls at 200%. */
-        .stage { position: relative; height: calc(50dvh * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; overflow: hidden; }
+        .stage { position: relative; flex: 1 1 auto; min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; overflow: hidden; }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline-offset: -2px; }
         canvas:focus-visible { outline: 2px solid var(--pmd-gold, #ffd54a); }
         /* RestaurantHudComponent is authored in the game's design space. The
-           3D pane is screen space and already zoomed, so give the shared HUD
-           its design-sized box and undo that pane zoom exactly once. */
+           full view is screen space and already zoomed, so give the shared
+           HUD its design-sized box and undo that zoom exactly once. */
         .cafe3d-hud {
             position: absolute;
             inset: 0;
@@ -212,8 +216,10 @@ interface ParkableLoop {
         .interaction-target span { color: var(--pmd-gold, #ffd54a); font-weight: bold; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; text-align: center; background: #17130f; }
         .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .controls-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); margin-top: calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); margin-top: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .deck { flex: 0 1 auto; max-height: 45%; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8)); border-top: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25)); }
+        .deck-info { flex: 1 1 calc(220px * var(--ui-dialog-zoom-inv, 0.3333)); min-width: 0; }
+        .verbs { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .quality-label { margin-inline-end: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .quality .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); line-height: 1.35; }
         .dpad { display: grid; grid-template: repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))) / repeat(3, calc(44px * var(--ui-dialog-zoom-inv, 0.3333))); gap: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); }
@@ -225,7 +231,10 @@ interface ParkableLoop {
     `],
 })
 export class Cafe3dViewComponent {
-    private readonly dialogRef = inject(DialogRef<Cafe3dViewComponent>);
+    /** Leave the café: the overlay takes the surface down (`Cafe3dOverlayService.close`). */
+    readonly leave = output<void>();
+    /** The surface's panels — lobby, day card, results, summary, pause, settings, yes/no. */
+    private readonly panels = inject(FullViewPanels);
     private readonly assets = inject(AssetService);
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly records = inject(RestaurantRecordsService);
@@ -241,6 +250,7 @@ export class Cafe3dViewComponent {
     private readonly dialogs = inject(DialogService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly trans = inject(TranslationService);
+    private readonly injector = inject(Injector);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
     readonly camera = new PmdOrbitCamera({ reducedMotion: this.ui.reduceMotion() });
@@ -340,8 +350,8 @@ export class Cafe3dViewComponent {
     private readonly kitchen = new Cafe3dSessionAdapter(this.restaurant);
     private readonly workInput = new Cafe3dWorkInput(this.workMode);
     private parkedLoop: ParkableLoop | null = null;
-    private lobbyRef: DialogRef<RestaurantLobbyDialogComponent> | null = null;
-    private dayCardRef: DialogRef<RestaurantDayCardComponent> | null = null;
+    private lobbyRef: FullViewPanelRef | null = null;
+    private dayCardRef: FullViewPanelRef | null = null;
     private detachPlanning: (() => void) | null = null;
     private initialSetup: KitchenSetup | null = null;
     private savedCheckpoint: RestaurantCheckpoint | null = null;
@@ -359,6 +369,7 @@ export class Cafe3dViewComponent {
     private padStartWas = false;
     private ownsSession = false;
     private destroyed = false;
+    private left = false;
     private autoQualityTimer: ReturnType<typeof setTimeout> | null = null;
     private autoMeasuring = false;
 
@@ -383,6 +394,13 @@ export class Cafe3dViewComponent {
                 untracked(() => this.measureAuto());
             }
         });
+        // A modal panel (the lobby, the day card, the results, the pause)
+        // has gone: back to the kitchen, ready to cook — which is where the
+        // CDK dialogs these used to be handed focus back to.
+        effect(() => {
+            if (this.panels.blocking()) return;
+            untracked(() => this.focusKitchen());
+        });
 
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
@@ -393,7 +411,7 @@ export class Cafe3dViewComponent {
             }).then(() => {
                 if (this.destroyed || !this.scene) return;
                 uninstallProbe = this.installProbe();
-                canvas.focus();
+                this.focusKitchen();
             });
         });
 
@@ -422,7 +440,32 @@ export class Cafe3dViewComponent {
     }
 
     protected close(): void {
-        this.dialogRef.close();
+        if (this.left) return;
+        this.left = true;
+        this.leave.emit();
+    }
+
+    /**
+     * Put focus on the kitchen canvas once the surface has settled — after
+     * the next render, because a panel that has just closed leaves the
+     * kitchen `inert` until change detection lifts it, and focus() on an
+     * inert canvas does nothing. Only when focus is resting (on the page,
+     * on a dialog's own container, or nowhere): a control the player moved
+     * to keeps it.
+     */
+    private focusKitchen(): void {
+        if (!this.scene || this.destroyed) return;
+        afterNextRender(
+            () => {
+                if (!this.scene || this.destroyed || this.panels.blocking()) return;
+                const canvas = this.canvas().nativeElement;
+                const active = canvas.ownerDocument.activeElement as HTMLElement | null;
+                const resting = !active || !active.isConnected || active === canvas.ownerDocument.body ||
+                    active.getAttribute('role') === 'dialog';
+                if (resting) canvas.focus();
+            },
+            { injector: this.injector },
+        );
     }
 
     protected toggleNight(): void {
@@ -487,9 +530,14 @@ export class Cafe3dViewComponent {
         }
     }
 
-    private advance(): KitchenState {
-        const next = this.kitchen.state();
-        if (!next) throw new Error('Café 3D rendered without a kitchen session');
+    /**
+     * Once per animation frame: the two ticks to draw between
+     * (`Cafe3dFrame`), and the DOM surfaces published from the newer one.
+     */
+    private advance(): Cafe3dFrame {
+        const frame = this.kitchen.frame();
+        if (!frame) throw new Error('Café 3D rendered without a kitchen session');
+        const next = frame.state;
         const before = this.state();
         this.state.set(next);
         this.publishRestaurantUi(next);
@@ -499,7 +547,7 @@ export class Cafe3dViewComponent {
         if (nowHeld !== wasHeld) {
             this.announcement.set(this.t(nowHeld < 0 ? 'story.restaurant.cafe3d.putDown' : 'story.restaurant.cafe3d.pickedUp'));
         }
-        return next;
+        return frame;
     }
 
     /** The shared DOM surfaces consume this projection in both renderers. */
@@ -580,7 +628,7 @@ export class Cafe3dViewComponent {
     private async showDayCard(card: NonNullable<ReturnType<typeof dayCardOf>>): Promise<void> {
         if (this.destroyed || this.dayCardRef) return;
         if (this.soloService) this.restaurant.setPaused(true);
-        const ref = this.dialogs.open<RestaurantDayCardComponent, DayCardDialogData>(RestaurantDayCardComponent, {
+        const ref = this.panels.open<RestaurantDayCardComponent, DayCardDialogData>(RestaurantDayCardComponent, {
             data: { ...card, party: !this.soloService },
         });
         this.dayCardRef = ref;
@@ -624,7 +672,7 @@ export class Cafe3dViewComponent {
             payout,
             host: this.restaurant.isHost,
         };
-        const ref = this.dialogs.open<RestaurantResultsComponent, RestaurantResultsData>(RestaurantResultsComponent, {
+        const ref = this.panels.open<RestaurantResultsComponent, RestaurantResultsData>(RestaurantResultsComponent, {
             data,
             disableClose: true,
         });
@@ -677,16 +725,21 @@ export class Cafe3dViewComponent {
             utcDayKey(new Date()),
         );
         if (!data) return;
-        const ref = this.dialogs.open<RestaurantSummaryComponent, RestaurantSummaryData>(RestaurantSummaryComponent, {
+        const ref = this.panels.open<RestaurantSummaryComponent, RestaurantSummaryData>(RestaurantSummaryComponent, {
             data,
             disableClose: true,
         });
         await firstValueFrom(ref.closed);
     }
 
-    private async openPause(): Promise<void> {
+    /** The solo pause menu is on offer: a solo service, not already paused, doors still open. */
+    private canPause(): boolean {
         const state = this.state();
-        if (this.pauseBusy || !state || !this.soloService || state.phase === 'ended' || state.phase === 'over') return;
+        return !this.pauseBusy && !!state && this.soloService && state.phase !== 'ended' && state.phase !== 'over';
+    }
+
+    private async openPause(): Promise<void> {
+        if (!this.canPause()) return;
         this.pauseBusy = true;
         this.restaurant.setPaused(true);
         try {
@@ -698,17 +751,17 @@ export class Cafe3dViewComponent {
                     : null;
                 const pauseData = pauseDataOf(current, savedDay);
                 const data = this.initialSetup ? pauseData : { ...pauseData, canRestart: false };
-                const ref = this.dialogs.open<RestaurantPauseComponent, RestaurantPauseData>(RestaurantPauseComponent, { data });
+                const ref = this.panels.open<RestaurantPauseComponent, RestaurantPauseData>(RestaurantPauseComponent, { data });
                 const choice = ((await firstValueFrom(ref.closed)) as RestaurantPauseChoice | undefined) ?? 'resume';
                 if (this.destroyed || !this.restaurant.active) return;
                 if (choice === 'resume') return;
                 if (choice === 'settings') {
-                    const settings = this.dialogs.open(AudioSettingsDialogComponent);
+                    const settings = this.panels.open(AudioSettingsDialogComponent);
                     await firstValueFrom(settings.closed);
                     continue;
                 }
                 const ask = pauseConfirmOf(choice, data);
-                const yes = await this.dialogs.confirm({
+                const yes = await this.panels.confirm({
                     title: this.t(ask.titleKey),
                     body: this.t(ask.bodyKey, ask.params),
                     confirmLabel: this.t(ask.confirmKey),
@@ -830,6 +883,9 @@ export class Cafe3dViewComponent {
         const keydown = (event: KeyboardEvent) => {
             if (event.target !== canvas || event.repeat || event.isComposing) return;
             if (event.key === 'Escape') {
+                // The solo pause; anywhere it is not on offer (a party, the
+                // doors shut) Escape falls through to the surface: leave.
+                if (!this.canPause()) return;
                 event.preventDefault();
                 event.stopPropagation();
                 void this.openPause();
@@ -1044,7 +1100,7 @@ export class Cafe3dViewComponent {
         } catch (error) {
             console.error('[Cafe3D] leader could not be read for the café lobby', error);
         }
-        const ref = this.dialogs.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
+        const ref = this.panels.open<RestaurantLobbyDialogComponent, RestaurantLobbyDialogData>(
             RestaurantLobbyDialogComponent,
             {
                 data: {
@@ -1053,6 +1109,7 @@ export class Cafe3dViewComponent {
                     palette: 'tiny-woods',
                     run: this.runFacts(),
                 },
+                ariaLabel: this.t('story.restaurant.lobby.title'),
             },
         );
         this.lobbyRef = ref;

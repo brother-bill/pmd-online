@@ -152,7 +152,8 @@ describe('Whiscash Pond — the lake in full view', () => {
 
     it('is a modal dialog named for the pond, with Log, Rods & Prizes and Leave as buttons — no tabs', async () => {
         const { el } = await render({ lakeAvailable: true });
-        const root = el.querySelector<HTMLElement>('.pond')!;
+        // The shared full-view chrome's root is the dialog (FullViewComponent).
+        const root = el.querySelector<HTMLElement>('.pond .full-view')!;
         expect(root.getAttribute('role')).toBe('dialog');
         expect(root.getAttribute('aria-modal')).toBe('true');
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
@@ -172,7 +173,7 @@ describe('Whiscash Pond — the lake in full view', () => {
         const { fixture, el } = await render();
         expect(dialogs.service.holdModal).toHaveBeenCalledOnce();
         expect(dialogs.claims).toHaveLength(1);
-        expect(dialogs.claims[0].element).toBe(el.querySelector('.pond'));
+        expect(dialogs.claims[0].element).toBe(el.querySelector('.pond .full-view'));
         // An A still down from the walk-up must not click Cast.
         expect(dialogs.claims[0].guardConfirm).toBe(true);
         fixture.destroy();
