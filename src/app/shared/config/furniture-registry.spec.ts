@@ -108,8 +108,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // every one of them real art on the CDN. D4's `weeds` is NOT in this
         // count: it is the one new row with no art drawn for it yet, and a
         // labelled placeholder is what doc 22 §8 says to ship until there is.
+        // Doc 42's café batch adds eight more: seven stills (September 25)
+        // and the animated `stove` strip.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(65);
+        expect(real.length).toBe(66);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',

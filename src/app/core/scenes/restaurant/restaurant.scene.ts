@@ -17,6 +17,8 @@ import {
     CAFE_FURNITURE,
     CAFE_FURNITURE_IDS,
     CAFE_STATION_ART,
+    CAFE_STATION_STRIPS,
+    CAFE_STRIP_TEXTURES,
     cafeCounterArt,
 } from '../../../shared/config/restaurant/cafe-furniture';
 import { atlasSwatch } from '../../../shared/config/swatch-registry';
@@ -25,6 +27,13 @@ import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-table
 import type { CellKind } from '../../../shared/config/restaurant/blueprints';
 import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprints';
 import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import {
+    animatedPropHandle,
+    cellPhase,
+    ensureAnimatedProp,
+    playAnimatedProp,
+} from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed, padVector } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -317,6 +326,7 @@ export class RestaurantScene extends DistrictScene {
     protected override readonly resolvesDescriptorLate = true;
 
     private readonly dungeonLoader = inject(DungeonLoaderService);
+    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
     private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
@@ -428,7 +438,13 @@ export class RestaurantScene extends DistrictScene {
         this.pendingWatch = visit.pendingWatch;
     }
 
+    protected override onDistrictPreload(): void {
+        // The stove's animated strip is an `objects/` atlas (404-tolerant).
+        this.sheetLoader.preloadManifests(this, ['objects']);
+    }
+
     protected override resetVisitState(): void {
+        this.sheetLoader.initFromCache(this, ['objects']);
         this.roomObjects = [];
         this.recordsBoard = undefined;
         this.chefTable = undefined;
@@ -676,21 +692,50 @@ export class RestaurantScene extends DistrictScene {
             } else {
                 this.drawFlatPiece(blocks, kind, x, y);
             }
-            const stationArt = CAFE_STATION_ART[kind];
-            if (stationArt && this.textures.exists(stationArt.texture)) {
-                this.roomObjects.push(
-                    this.add
-                        .image(x + px / 2, y + px, stationArt.texture)
-                        .setOrigin(0.5, 1)
-                        .setDisplaySize(stationArt.w, stationArt.h)
-                        .setDepth(INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001 + 0.0001),
-                );
-            } else {
-                drawStationArt(appliances, kind, x, y);
-            }
+            const stationSheet = this.drawStationSheet(kind, c, x, y);
+            if (stationSheet) this.roomObjects.push(stationSheet);
+            else drawStationArt(appliances, kind, x, y);
             // Over the table's top, which on the stump stands a quarter cell up.
             if (kind === 'table' && cloth.pattern) drawTablecloth(cloths, x, sprite ? y - 4 : y, cloth);
         });
+    }
+
+    /**
+     * A kitchen station's published sheet on its counter block, feet on the
+     * cell's bottom edge: a still `Cafe_*` image, or the stove's animated
+     * strip. Null while neither is in, and the primitive stands in.
+     */
+    private drawStationSheet(
+        kind: CellKind,
+        c: number,
+        x: number,
+        y: number,
+    ): Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | null {
+        const { w } = this.layout;
+        const px = ROOM_CELL_PX;
+        const depth = INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001 + 0.0001;
+        const still = CAFE_STATION_ART[kind];
+        if (still && this.textures.exists(still.texture)) {
+            return this.add
+                .image(x + px / 2, y + px, still.texture)
+                .setOrigin(0.5, 1)
+                .setDisplaySize(still.w, still.h)
+                .setDepth(depth);
+        }
+        const strip = CAFE_STATION_STRIPS[kind];
+        const handle = strip && animatedPropHandle(this, this.sheetLoader, strip.texture);
+        if (!strip || !handle) return null;
+        const sprite = this.add
+            .sprite(x + px / 2, y + px, handle.texture, handle.stillFrame)
+            .setOrigin(0.5, 1)
+            .setDisplaySize(strip.w, strip.h)
+            .setDepth(depth);
+        // Phased by cell, so a row of stoves does not flicker in lockstep.
+        playAnimatedProp(sprite, handle, {
+            phase: cellPhase(c % w, Math.floor(c / w)),
+            reducedMotion: prefersReducedMotion(),
+        });
+        return sprite;
     }
 
     /** A piece's flat stand-in while its object sheet is still loading (or has none). */
@@ -745,11 +790,28 @@ export class RestaurantScene extends DistrictScene {
             this.load.image(texture, this.assetService.getAssetUrl(`objects/${texture}.png`));
             queued = true;
         }
+        void this.loadStationStrips();
         if (!queued) return;
         this.load.once(Phaser.Loader.Events.COMPLETE, () => {
             if (this.scene.isActive()) this.drawRoom();
         });
         this.load.start();
+    }
+
+    /**
+     * The animated station strips (the stove), as atlases through the sheet
+     * loader at their `ANIMATED_OBJECTS` rate, then a redraw. A miss (no
+     * manifest, a 404) is remembered by the loader and keeps the primitive.
+     */
+    private async loadStationStrips(): Promise<void> {
+        let loaded = false;
+        for (const key of CAFE_STRIP_TEXTURES) {
+            if (this.sheetLoader.isLoaded('objects', key)) continue;
+            // A scene that left while one strip was in flight must not queue the next.
+            if (!this.scene.isActive()) return;
+            loaded = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loaded;
+        }
+        if (loaded && this.scene.isActive()) this.drawRoom();
     }
 
     /** Fetch the palette's atlas (one per dungeon) and redraw in it when it lands. */

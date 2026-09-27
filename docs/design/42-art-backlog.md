@@ -1170,13 +1170,25 @@ These are static object sheets, so `ANIMATED_OBJECTS` and the home catalogue
 remain unchanged. No station rules, vessel state or multiplayer payloads were
 changed.
 
+**Stove published (2026-09-27).** The four-frame strip is live in the
+`objects/` manifest as `Stove_Iron.4` (48×48 frames, 192×48 strip, count 114):
+the iron body is pixel-identical in all four frames and only the firebox
+animates. It is bound in both places that drew a placeholder:
+
+- `furniture-registry.ts`: the `stove` row is `animatedProp('stove',
+  'Stove_Iron.4', …)` with `art: { w: 32, h: 32 }` on its unchanged 2×1
+  footprint (k = 2, §1), and the same price band, shelf and source.
+- `ANIMATED_OBJECTS['Stove_Iron.4'] = { fps: 6, loop: true }` (§6's rate).
+- The café's stove station (`CAFE_STATION_STRIPS` in `cafe-furniture.ts`)
+  plays the same strip through `SheetLoaderService` at 32×32, the café's
+  2/3 scale, feet on the station's cell and phased per cell. The hob
+  primitive in `station-art.ts` stays as the load-time fallback, and a
+  second stove bought for a run gets the strip the moment its slot resolves.
+
 The remaining operator inputs are exact and still block art-only follow-ups:
 
 - Publish the approved painted district asset at
   `feature/district/restaurant-facade.png`; until that CDN publication exists,
   `restaurant-facade.ts` keeps its runtime-drawn facade and geometry.
-- Publish the stable four-frame `Stove.*` strip (matching body/fire frames) in
-  the live `objects/` manifest with its PNG/JSON pair before adding its
-  `furniture-registry.ts` row and `ANIMATED_OBJECTS` playback rate.
 - Publish the restaurant SFX named by doc 45 §5.4: chop, sizzle, boil bubble,
   pour, plate clink, wash, order bell, customer-happy and customer-cross.
