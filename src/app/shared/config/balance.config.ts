@@ -83,6 +83,23 @@ const LILY_TABLE: Record<string, FlowerColour> = {
     '220': 'white', '221': 'red',    '222': 'black',
 };
 
+// ─── one walking pace, two movement systems ───
+//
+// The district walker (`HubWorldPlayer`) moves in world px a second; the
+// café machine in integer sub-pixel units a tick. A café shift is the same
+// Pokémon walking the same room, so the machine's chef speed is DERIVED from
+// the walker's pace below rather than tuned beside it (playtest 2026-09-27:
+// a separately tuned 90/63 made the chef walk slower on shift than off it).
+
+/** The district walker's walk and run (hold Ⓑ / SHIFT) pace, world px a second. */
+const WALKER_WALK_PX_PER_SECOND = 160;
+const WALKER_RUN_PX_PER_SECOND = 240;
+/** Café machine ticks a second (50 ms a tick). */
+const CAFE_TICK_HZ = 20;
+/** Café machine sub-pixel units per world px; a 16 px cell is 256 units. */
+const CAFE_UNITS_PER_PX = 16;
+/** The walker's walk pace in café units a tick, straight (160 px/s → 128). Machine positions are integers. */
+const CAFE_WALK_UNITS_PER_TICK = Math.floor((WALKER_WALK_PX_PER_SECOND * CAFE_UNITS_PER_PX) / CAFE_TICK_HZ);
 
 /**
  * Global difficulty tuning layer (design doc 01-difficulty-and-balance.md).
@@ -2196,6 +2213,10 @@ export const BALANCE = {
      * `hub-station-reach.spec.ts` are both measured against.
      */
     walkUpPromptRadiusPx: 56,
+    /** `HubWorldPlayer`'s walk pace, world px a second (≈ 10 cells/s at 16 px). The café shift derives from it. */
+    walkerWalkPxPerSecond: WALKER_WALK_PX_PER_SECOND,
+    /** `HubWorldPlayer`'s run pace (hold Ⓑ / SHIFT), world px a second. */
+    walkerRunPxPerSecond: WALKER_RUN_PX_PER_SECOND,
     /** One sprite footprint between ambient townsfolk, including diagonals. */
     ambientNpcSpacingPx: 24,
     /**
@@ -2381,7 +2402,7 @@ export const BALANCE = {
     restaurant: {
         // ── the clock (§3.2) ──
         /** Machine ticks per second. 50 ms a tick. */
-        tickHz: 20,
+        tickHz: CAFE_TICK_HZ,
         /** Catch-up ticks one runner frame may step before it drops time. */
         maxCatchUpTicks: 4,
         /** Chef seats at the lobby table (Overcooked's number, §1.2). */
@@ -2400,21 +2421,32 @@ export const BALANCE = {
 
         // ── the room (§2.1, §3.1) ──
         /** Sub-pixel units per cell: 16 px × 16. Positions are integers in these. */
-        cellUnits: 256,
+        cellUnits: 16 * CAFE_UNITS_PER_PX,
         /**
-         * Chef speed, units a tick: straight, and PER AXIS on a diagonal
-         * (≈ 7 cells/s — R24, up from R19's 70/49 ≈ 5.5; the diagonal keeps
-         * the 0.7 ratio). A tick's travel stays far short of a cell plus a body
-         * (256 + 128), so no step can carry a box clean over a counter.
+         * Chef speed, units a tick: straight, and PER AXIS on a diagonal.
+         * DERIVED from the district walker's walk (`walkerWalkPxPerSecond`),
+         * so a chef on shift walks exactly as fast as off it: 160 px/s is
+         * 128 straight (≈ 10 cells/s), and the walker's normalised diagonal
+         * (÷ √2) is 90 per axis, floored so it is never the faster of the two.
+         * Playtest 2026-09-27 replaced R24's separately tuned 90/63 (≈ 7
+         * cells/s). Running Shoes multiply this; a spill divides it.
+         *
+         * A tick's travel, Running Shoes included (160), stays far short of a
+         * cell plus a body (256 + 128), so no step can carry a box clean over
+         * a counter.
          */
-        chefSpeedStraight: 90,
-        chefSpeedDiagonal: 63,
+        chefSpeedStraight: CAFE_WALK_UNITS_PER_TICK,
+        chefSpeedDiagonal: Math.floor(CAFE_WALK_UNITS_PER_TICK * Math.SQRT1_2),
         /**
          * Half the chef's collision box, units. 64 (an 8 px body in a 16 px
          * cell) lets a body up to 64 off-centre still fit a one-cell gap: a
-         * window 129 units wide, which is more than one tick of travel — so a
-         * walker always lands in it on some tick, and never snags a doorway
-         * it is visibly lined up with.
+         * window 129 units wide. That is more than a diagonal tick of travel
+         * (Running Shoes' 112 included), so a walker pressing a diagonal
+         * always lands in it on some tick. A STRAIGHT press can step clean
+         * over it (Running Shoes' 160), so a straight press blocked at a gap
+         * whose lane the chef's centre is already in slips the chef onto
+         * that lane instead (`moveChefs`) — nobody snags a doorway they are
+         * visibly lined up with.
          */
         chefHalfBody: 64,
         /** Customer walking speed, units a tick (≈ 2.5 cells/s). */

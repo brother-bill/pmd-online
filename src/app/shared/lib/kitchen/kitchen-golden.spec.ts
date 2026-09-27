@@ -64,29 +64,40 @@ const SETUP = {
  * and loses 4, but the faster routes change which orders land and when:
  * takings are 614 (from 690), tips 90 (from 138), with two fewer buses before close.
  * The service remains 1★, so the #708 ladder still judges it as intended.
+ *
+ * Re-pinned by the 2026-09-27 playtest ("working as chef should be the same
+ * speed, and it should be faster to walk around while cooking"): the base
+ * walk is DERIVED from the lobby walker's 160 px/s — 128/90 units a tick
+ * (≈ 10 cells/s) — and chefs may cross the customers' aisle and doorway,
+ * which the bot's routes now take (a row-9 table is no longer the long way
+ * round by (1,8)). Positions diverge from the first step. Four chefs serve
+ * 11 (from 9) and lose 2 (from 4): takings 877 (614), tips 179 (90), nine
+ * buses (six), and the service makes 2★. One dish burns where none did:
+ * the bot's timing over the new routes, not a cooking rule, moved. The doors
+ * close on the same tick.
  */
 const GOLDEN = {
     tick: 4860,
-    hash: 2709381081,
+    hash: 2699751806,
     score: {
-        takings: 614,
-        tips: 90,
-        combo: 12,
+        takings: 877,
+        tips: 179,
+        combo: 11,
         bestCombo: 15,
-        served: 9,
-        lost: 4,
-        burnt: 0,
-        perDish: { oran_stew: 5, apple_slices: 3, sitrus_sizzle: 1 },
-        stars: 1,
+        served: 11,
+        lost: 2,
+        burnt: 1,
+        perDish: { oran_stew: 7, apple_slices: 3, sitrus_sizzle: 1 },
+        stars: 2,
         tally: {
-            species: { Sunflora: 2, Wooloo: 2, Wurmple: 1, Fomantis: 2, Cutiefly: 1 },
+            species: { Sunflora: 3, Wooloo: 2, Wurmple: 2, Fomantis: 2, Cutiefly: 1 },
             strokes: 0,
-            bussed: 6,
+            bussed: 9,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 373358951, 2000: 291018692, 3000: 480378314, 4000: 2576846074 },
+    hashes: { 1000: 3549634162, 2000: 3822216287, 3000: 2816328342, 4000: 528607931 },
 };
 
 interface Played {

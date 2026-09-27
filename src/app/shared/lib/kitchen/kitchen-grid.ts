@@ -105,9 +105,24 @@ export function cellChebyshev(grid: { w: number }, a: number, b: number): number
     return Math.max(Math.abs(pa.x - pb.x), Math.abs(pa.y - pb.y));
 }
 
-/** Chefs walk here. */
+/**
+ * The chefs' own floor: where they spawn, where spills land, and what a
+ * layout has to keep in one piece. Chefs WALK wider than this — `isChefWay`.
+ */
 export function isChefFloor(kind: CellKind | undefined): boolean {
     return kind === 'floor';
+}
+
+/**
+ * Where a chef's body may stand during a service: their floor, the
+ * customers' aisle and the doorway — everything the lobby walker walks bar
+ * the seats (playtest 2026-09-27: the aisle used to be a wall on shift that
+ * you had to walk round to reach a table across it). Customers never look at
+ * chefs, so sharing the aisle cannot hold one up: chefs and customers pass
+ * through each other, exactly as chefs already pass through chefs.
+ */
+export function isChefWay(kind: CellKind | undefined): boolean {
+    return kind === 'floor' || isCustomerWay(kind);
 }
 
 /** Walls, and the inside wall segments a layout may move (R21): drawn and walked as one. */

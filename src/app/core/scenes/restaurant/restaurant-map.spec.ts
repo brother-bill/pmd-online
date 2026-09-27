@@ -3,12 +3,15 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { BLUEPRINTS } from '../../../shared/config/restaurant/blueprints';
 import { Scenes } from '../../../shared/enums/scenes';
 import { initKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
-import { compileKitchenGrid, isChefFloor } from '../../../shared/lib/kitchen/kitchen-grid';
+import { compileKitchenGrid, isChefWay } from '../../../shared/lib/kitchen/kitchen-grid';
 import { DmaNeighbor, DungeonTileSelector } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { readDistrictMap } from '../district/district-map';
 import {
     LOBBY_ANCHORS,
     ROOM_CELL_PX,
+    UNITS_PER_PX,
     lobbyWalkable,
     nearestLobbyCell,
     paletteFor,
@@ -184,9 +187,16 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         const [tx, ty] = LOBBY_ANCHORS[id].chefTable;
         const underTable = new Set([ty * layout.w + tx, ty * layout.w + tx + 1]);
         grid.kinds.forEach((kind, c) => {
-            if (!isChefFloor(kind)) return;
-            expect(lobbyWalkable(layout, c), `chef floor ${c}`).toBe(!underTable.has(c));
+            if (!isChefWay(kind)) return;
+            expect(lobbyWalkable(layout, c), `chef way ${c}`).toBe(!underTable.has(c));
         });
+    });
+
+    it('never brings a chef who ended the service in the doorway back standing in the exit', () => {
+        const out = nearestLobbyCell(layout, layout.door);
+        expect(out).not.toBe(layout.door);
+        expect(lobbyWalkable(layout, out)).toBe(true);
+        expect(Math.abs((out % layout.w) - (layout.door % layout.w)) + Math.abs(Math.floor(out / layout.w) - Math.floor(layout.door / layout.w))).toBe(1);
     });
 
     it('brings a chef who ended the service under the chef’s table back beside it', () => {
@@ -212,6 +222,35 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         const chef = state.chefs[0];
         const [sx, sy] = blueprint.chefSpawns[0];
         expect(unitsToWorld(chef.x, chef.y)).toEqual(standOnCell(layout.w, sy * layout.w + sx));
+    });
+});
+
+describe('one walking pace, lobby and shift (playtest 2026-09-27)', () => {
+    const R = BALANCE.restaurant;
+    /** Machine units a tick → world px a second. */
+    const pxPerSecond = (units: number) => (units * R.tickHz) / UNITS_PER_PX;
+
+    it('walks a chef on shift exactly as fast as the lobby walker walks the same room', () => {
+        expect(UNITS_PER_PX * ROOM_CELL_PX).toBe(R.cellUnits);
+        expect(pxPerSecond(R.chefSpeedStraight)).toBe(BALANCE.walkerWalkPxPerSecond);
+        // The walker normalises a diagonal to the same speed; the machine
+        // floors it per axis, so it is never faster and never a unit slower.
+        const diagonal = Math.hypot(R.chefSpeedDiagonal, R.chefSpeedDiagonal);
+        expect(pxPerSecond(diagonal)).toBeLessThanOrEqual(BALANCE.walkerWalkPxPerSecond);
+        expect(pxPerSecond(Math.hypot(R.chefSpeedDiagonal + 1, R.chefSpeedDiagonal + 1))).toBeGreaterThan(
+            BALANCE.walkerWalkPxPerSecond,
+        );
+        // ≈ 10 cells a second, the number the owner felt in the lobby.
+        expect(BALANCE.walkerWalkPxPerSecond / ROOM_CELL_PX).toBe(10);
+    });
+
+    it('keeps Running Shoes a bonus on top of that walk, and the walker reading the same knob', () => {
+        const shoes = Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult);
+        expect(pxPerSecond(shoes)).toBe(BALANCE.walkerWalkPxPerSecond * R.upgrades.running_shoes.speedMult);
+        const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+        const walker = readFileSync(join(cwd, 'src/app/shared/class/HubWorldPlayer.ts'), 'utf8');
+        expect(walker).toContain('BALANCE.walkerWalkPxPerSecond');
+        expect(walker).toContain('BALANCE.walkerRunPxPerSecond');
     });
 });
 

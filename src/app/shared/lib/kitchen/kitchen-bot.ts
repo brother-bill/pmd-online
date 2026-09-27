@@ -2,7 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { DishDef, IngredientStep } from '../../config/recipes.config';
 import { getDish, isCookedStep } from '../../config/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
-import { cellChebyshev, isChefFloor } from './kitchen-grid';
+import { cellChebyshev, isChefWay } from './kitchen-grid';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';
 import { chefCell, chefMoveSpeed, gridOf, initKitchen, isCooked, stepKitchen } from './kitchen-machine';
 import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
@@ -345,8 +345,8 @@ export class KitchenBot {
 
     /**
      * Walk direction toward standing in reach of `target`, or null once there.
-     * Breadth-first over chef floor to the nearest cell within reach, then
-     * cell centre to cell centre, one axis at a time.
+     * Breadth-first over where a chef may walk (the aisle too) to the nearest
+     * cell within reach, then cell centre to cell centre, one axis at a time.
      */
     private steer(s: KitchenState, grid: KitchenGrid, c: number, target: number): KitchenDir | null {
         const chef = s.chefs[c];
@@ -922,8 +922,9 @@ function toward(x: number, y: number, tx: number, ty: number): KitchenDir {
 }
 
 /**
- * Cells to walk from `from` to the nearest chef-floor cell in reach of
- * `target` (Chebyshev ≤ 1), excluding `from`. [] = already there; null = no way.
+ * Cells to walk from `from` to the nearest cell a chef may stand on
+ * (`isChefWay`: the aisle too) in reach of `target` (Chebyshev ≤ 1),
+ * excluding `from`. [] = already there; null = no way.
  */
 function walkPath(grid: KitchenGrid, from: number, target: number): number[] | null {
     const inReach = (c: number) => cellChebyshev(grid, c, target) <= 1;
@@ -940,7 +941,7 @@ function walkPath(grid: KitchenGrid, from: number, target: number): number[] | n
             const ny = y + dy;
             if (nx < 0 || nx >= grid.w || ny < 0 || ny >= grid.h) continue;
             const next = ny * grid.w + nx;
-            if (prev.has(next) || !isChefFloor(grid.kinds[next])) continue;
+            if (prev.has(next) || !isChefWay(grid.kinds[next])) continue;
             prev.set(next, at);
             if (inReach(next)) {
                 const path: number[] = [];

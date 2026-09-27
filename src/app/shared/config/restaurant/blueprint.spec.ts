@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../balance.config';
 import { getDish } from '../recipes.config';
-import { blueprintKinds, compileKitchenGrid, crateCount } from '../../lib/kitchen/kitchen-grid';
+import type { KitchenGrid } from '../../lib/kitchen/kitchen-grid';
+import { blueprintKinds, cellChebyshev, compileKitchenGrid, crateCount, isChefFloor, isChefWay } from '../../lib/kitchen/kitchen-grid';
 import { layoutOf, validateLayout } from '../../lib/kitchen/kitchen-layout';
+import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
+import { chefCell, initKitchen, stepKitchen } from '../../lib/kitchen/kitchen-machine';
+import type { KitchenDir } from '../../lib/kitchen/kitchen-protocol';
 import { dishCookableOn } from '../../lib/kitchen/kitchen-recipes';
 import {
     BLUEPRINTS,
@@ -17,13 +21,55 @@ import {
  * The three launch layouts are PLAYABLE (doc 45 §4.2): `validateLayout` —
  * the same rule the planning editor greys *Done* with and the reducer checks
  * the host's layout with (§15.2) — accepts each as authored, the customers'
- * path never shares a cell with chef floor, and every dish of the layout's
- * quick-start menu can be cooked on it.
+ * path never shares a cell with chef floor, every dish of the layout's
+ * quick-start menu can be cooked on it, and a chef on shift can walk to every
+ * table — across the customers' aisle, which chefs share (playtest
+ * 2026-09-27).
  */
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const I18N = join(nodeProcess?.cwd() ?? '', 'public/i18n');
 const ALL_APPLIANCES = ['second_stove', 'second_board'];
+const U = BALANCE.restaurant.cellUnits;
+
+/** Shortest 4-neighbour walk from `from` to a cell in reach of `target`, over `walkable`; null = none. */
+function route(grid: KitchenGrid, from: number, target: number, walkable: (c: number) => boolean): number[] | null {
+    const prev = new Map<number, number>([[from, -1]]);
+    const queue = [from];
+    for (let head = 0; head < queue.length; head++) {
+        const at = queue[head];
+        if (cellChebyshev(grid, at, target) <= BALANCE.restaurant.reachCells) {
+            const path: number[] = [];
+            for (let p = at; p !== from; p = prev.get(p)!) path.push(p);
+            return path.reverse();
+        }
+        for (const next of [at - grid.w, at + 1, at + grid.w, at - 1]) {
+            if (next < 0 || next >= grid.kinds.length || prev.has(next)) continue;
+            if (Math.abs((next % grid.w) - (at % grid.w)) > 1 || !walkable(next)) continue;
+            prev.set(next, at);
+            queue.push(next);
+        }
+    }
+    return null;
+}
+
+/** Walk chef 0 through `cells` with the machine's own movement, centre to centre. */
+function walkCells(s: KitchenState, grid: KitchenGrid, cells: readonly number[]): KitchenState {
+    const slack = Math.floor(BALANCE.restaurant.chefSpeedStraight / 2);
+    let q = 0;
+    const mv = (d: KitchenDir) => [{ c: 0, q: ++q, i: { kind: 'mv' as const, d, x: 0, y: 0 } }];
+    for (const cell of cells) {
+        const tx = (cell % grid.w) * U + U / 2;
+        const ty = Math.floor(cell / grid.w) * U + U / 2;
+        for (let tick = 0; tick < 20; tick++) {
+            const dx = tx - s.chefs[0].x;
+            const dy = ty - s.chefs[0].y;
+            if (Math.abs(dx) <= slack && Math.abs(dy) <= slack) break;
+            s = stepKitchen(s, mv(Math.abs(dx) > slack ? (dx > 0 ? 3 : 7) : dy > 0 ? 5 : 1));
+        }
+    }
+    return stepKitchen(s, mv(0));
+}
 
 describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blueprint) => {
     const grid = compileKitchenGrid(id, ALL_APPLIANCES, blueprint.defaultMenu);
@@ -55,7 +101,45 @@ describe.each(BLUEPRINTS.map(b => [b.id, b] as const))('blueprint %s', (id, blue
         expect(grid.chefSpawns.length).toBe(BALANCE.restaurant.maxChefs);
     });
 
-    it('keeps customers and chefs apart: every route is path, seat or door', () => {
+    it('walks a chef from every spawn to every table, across the customers\' aisle where that is shorter', () => {
+        const floorOnly = (c: number) => isChefFloor(grid.kinds[c]);
+        const way = (c: number) => isChefWay(grid.kinds[c]);
+        for (const [sx, sy] of blueprint.chefSpawns) {
+            for (const t of grid.tables) {
+                const table = grid.stations[t].c;
+                const s = initKitchen({
+                    seed: 1,
+                    blueprintId: id,
+                    menu: blueprint.defaultMenu,
+                    chefs: [{ peer: 'a', species: '0001' }],
+                    countdownSeconds: 0,
+                });
+                s.schedule = [];
+                s.chefs[0].x = sx * U + U / 2;
+                s.chefs[0].y = sy * U + U / 2;
+                const cells = route(grid, sy * grid.w + sx, table, way);
+                expect(cells, `${id}: spawn ${sx},${sy} → table ${table}`).not.toBeNull();
+                const end = walkCells(s, grid, cells!);
+                expect(cellChebyshev(grid, chefCell(grid, end.chefs[0]), table), `${id}: reached table ${table}`).toBeLessThanOrEqual(
+                    BALANCE.restaurant.reachCells,
+                );
+                const before = route(grid, sy * grid.w + sx, table, floorOnly);
+                expect(cells!.length).toBeLessThanOrEqual(before?.length ?? Infinity);
+            }
+        }
+        // The owner's complaint, in so many words: a row-9 table is reached
+        // straight over the aisle, not round it.
+        const [sx, sy] = blueprint.chefSpawns[0];
+        const rowNine = grid.tables.map(t => grid.stations[t].c).filter(c => Math.floor(c / grid.w) === 9);
+        if (id !== 'terrace') expect(rowNine.length, id).toBeGreaterThan(0);
+        for (const table of rowNine) {
+            const cells = route(grid, sy * grid.w + sx, table, way)!;
+            expect(cells.some(c => grid.kinds[c] === 'path'), `${id}: ${table} crosses the aisle`).toBe(true);
+            expect(cells.length).toBeLessThan(route(grid, sy * grid.w + sx, table, floorOnly)?.length ?? Infinity);
+        }
+    });
+
+    it('seats customers over path, seat and door only: every route is one of those', () => {
         for (const cell of grid.queue) {
             expect(grid.kinds[cell]).toBe('path');
             expect(grid.route(grid.door, cell)).not.toBeNull();
