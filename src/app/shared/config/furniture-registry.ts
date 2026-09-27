@@ -1374,8 +1374,11 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc0553f,
         itemTexture: 'Scarf_Pink.None',
     }),
-    placeholder('stove', {
+    // Doc 42 §6's animated stove: a 48² strip whose firebox flickers, drawn
+    // at 2/3 on its two-cell base with the chimney a cell above it (k = 2).
+    animatedProp('stove', 'Stove_Iron.4', {
         footprint: { w: 2, h: 1 },
+        art: { w: 32, h: 32 },
         layer: 'object',
         rotations: 2,
         category: 'tables',

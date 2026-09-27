@@ -8,9 +8,10 @@ import type { CellKind } from './blueprints';
  * The home object dump has no kitchen in it — no range, board, basin, rack,
  * press, bin, pass, pot or pan (R23 looked through all 93 sheets). So every
  * kitchen station stands on the COUNTER block it is built into and remains
- * marked `standIn` here. Published `Cafe_*` station sheets are separate art
- * for the restaurant renderer; the primitive in `stations/` is their load-time
- * fallback, plus its always-on tag ("Board", "Pan") on the block's front.
+ * marked `standIn` here. Published `Cafe_*` station sheets and the stove's
+ * animated strip are separate art for the restaurant renderer; the primitive
+ * in `stations/` is their load-time fallback, plus its always-on tag
+ * ("Board", "Pan") on the block's front.
  *
  * The `standIn` rows retain the counter fallback for sheets that have not
  * landed. They are not home-furniture placeholders: the separate station art
@@ -36,7 +37,7 @@ export interface CafeFurnitureArt {
 
 /** A published kitchen sheet, drawn in the café's world-pixel space. */
 export interface CafeObjectArt {
-    /** Exact static key in `objects/manifest.json`, including its suffix. */
+    /** Exact key in `objects/manifest.json`, including its suffix. */
     texture: string;
     /** Display size, independent of the sheet's authored canvas. */
     w: number;
@@ -85,6 +86,25 @@ export const CAFE_STATION_ART: Readonly<Partial<Record<CellKind, CafeObjectArt>>
     bin: { texture: 'Cafe_Bin.None', w: 16, h: 16 },
     pass: { texture: 'Cafe_Serving_Pass.None', w: 32, h: 16 },
 };
+
+/**
+ * Station art that is an ANIMATED `objects/` strip (doc 30 §3.2). Apart from
+ * `CAFE_STATION_ART` because it loads apart: a strip is an atlas through
+ * `SheetLoaderService`, played at its `ANIMATED_OBJECTS` rate, and a plain
+ * `load.image` of it would paint every frame side by side on one counter.
+ *
+ * The stove is the home catalogue's `stove` sheet at the café's 2/3 scale
+ * (48² authored, 32² drawn): its chimney stands a cell above the station and
+ * its body overhangs the neighbouring cells, as the sink's does.
+ */
+export const CAFE_STATION_STRIPS: Readonly<Partial<Record<CellKind, CafeObjectArt>>> = {
+    stove: { texture: 'Stove_Iron.4', w: 32, h: 32 },
+};
+
+/** Every animated café strip the scene may load, kept beside the binding. */
+export const CAFE_STRIP_TEXTURES: readonly string[] = [
+    ...new Set(Object.values(CAFE_STATION_STRIPS).map(art => art!.texture)),
+];
 
 /** Counter tiles and vessel/plate art used by the restaurant renderer. */
 export const CAFE_COUNTER_ART: Readonly<Record<CafeCounterVariant, CafeObjectArt>> = {
