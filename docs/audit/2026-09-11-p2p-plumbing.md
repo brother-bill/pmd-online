@@ -35,6 +35,18 @@
 > now says the `ended` outcome is the host's word and MP-1 rests on doc 26 §5.
 > Item 7: `protocol-surface.spec.ts` pins the table kinds and `fs`/`rc`/`vf`.
 
+> **Follow-up, 2026-09-28:** **F9 is done.** The designer-tunable timings
+> moved into `BALANCE`, values unchanged: `TABLE_HASH_INTERVAL` →
+> `yardHashEvery` (8), `TABLE_LEAVE_GRACE_MS` → `yardLeaveGraceMs` (20 000),
+> the table sweep's `2_000` → `yardTableSweepMs`, `PRESENCE_INTERVAL_MS` →
+> `partyPresenceIntervalMs` (3 000), `HOST_TICK_MS` → `homeVisitHostTickMs`
+> (1 500), and the floor's `5000` hash cadence → `floorHashIntervalMs`. The
+> `5000` pending-spend age-out no longer exists (seq-acked spends replaced it
+> in cd75f766), so there was nothing to move. The 8-vs-4 disagreement was the
+> owner's call: keep the shipped 8; doc 26 §5 now says 8. `protocol.ts`'s
+> wire-semantic constants (`ROUND_TIMER_MS`, `SWEEP_STRIKES_*`, …) stay where
+> they are, as this finding recommended.
+
 ---
 
 ## 0. Scope and method

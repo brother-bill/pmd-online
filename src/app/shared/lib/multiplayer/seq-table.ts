@@ -2,6 +2,7 @@ import type { MinigameDef, MinigameOutcome } from '../minigames/minigame-def';
 import { hashSerializable, isLegalMove, moveKey } from '../minigames/minigame-def';
 import { withSeededRng } from '../dungeon/rng';
 import { record } from './intent-seen';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * `SeqTable` — the shared-table protocol (design doc 26 §2).
@@ -20,7 +21,7 @@ import { record } from './intent-seen';
  * - The opener hosts. Migration is the same deterministic lowest-peerId
  *   election (`electHost` in `host-election.ts`), so a host leaving
  *   mid-game costs one event.
- * - A `stateHash` fingerprint every `TABLE_HASH_INTERVAL` moves catches
+ * - A `stateHash` fingerprint every `BALANCE.yardHashEvery` moves catches
  *   divergence; a seq GAP triggers a snapshot request rather than a guess.
  * - Everything here is plain JSON, free of Angular, Phaser and the clock.
  *
@@ -30,7 +31,7 @@ import { record } from './intent-seen';
  * That is why chess, Gummi Drop and Concentration need zero protocol code.
  *
  * Wall-clock lives OUTSIDE the state, same as the floor round timer: the
- * host observes a departure, waits out `TABLE_LEAVE_GRACE_MS` on its own
+ * host observes a departure, waits out `BALANCE.yardLeaveGraceMs` on its own
  * clock, and only then emits an event. State stays hashable.
  *
  * ## Propose, veto, and a start that carries more than a seed (doc 45 §3.8)
@@ -190,16 +191,6 @@ export interface TableSnapshot<S = unknown> {
     tableId: string;
     state: TableState<S>;
 }
-
-/** Moves between desync fingerprints (doc 26 §2). */
-export const TABLE_HASH_INTERVAL = 8;
-
-/**
- * How long a seat is held after its peer disappears. Board games are slow
- * and a refresh costs a few seconds; dropping someone's queen because their
- * wifi blinked is the failure mode worth paying latency to avoid.
- */
-export const TABLE_LEAVE_GRACE_MS = 20_000;
 
 export function initialTableState<S>(
     tableId: string,
@@ -592,7 +583,7 @@ export class TableHost<S, M> {
                 const events = [this.emit({ kind: 'moved', seat, move: intent.move })];
                 const after = this.def.apply(state.game, seat, intent.move);
                 const moveCount = state.moveCount + 1;
-                if (!this.def.terminal(after) && moveCount % TABLE_HASH_INTERVAL === 0) {
+                if (!this.def.terminal(after) && moveCount % BALANCE.yardHashEvery === 0) {
                     events.push(
                         this.hashEvent(
                             tableStateHash({
