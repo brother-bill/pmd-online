@@ -128,8 +128,6 @@ describe('dialog accessible name', () => {
             return out;
         }
 
-        /** Owned by the in-flight home-visit ticket; still nested today. */
-        const IN_FLIGHT = ['home-visit-dialog/home-visit-dialog.component.ts'];
         const FRAME_TAG = /<app-pmd-dialog-frame\b[^>]*>/g;
 
         const files = dialogComponentFiles(DIALOG_DIR).filter(f => !f.includes('pmd-dialog-frame'));
@@ -140,7 +138,6 @@ describe('dialog accessible name', () => {
 
         for (const file of files) {
             const name = file.slice(DIALOG_DIR.length + 1);
-            if (IN_FLIGHT.includes(name)) continue;
             const source = readFileSync(file, 'utf8');
             if (!source.includes('<app-pmd-dialog-frame')) continue;
 
