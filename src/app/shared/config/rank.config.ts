@@ -1,6 +1,16 @@
+import { RANK_TIER_RP } from '@singularity/pmd-contracts';
+
 /**
  * Team-rank ladder (design doc 04). Tuning is data-only — the rank engine
  * reads this table and nothing else.
+ *
+ * Two columns are the SERVER's and are not typed here: the RP threshold of
+ * each tier (`RANK_TIER_RP` in @singularity/pmd-contracts, which api-time
+ * attests ranks with — `rpNeeded` below is filled in from it) and the Trade
+ * Post stall slots (`stallSlotsForTier()`, same lib, which the Post enforces).
+ * A client copy of either drifted once: this table said 1 stall slot at
+ * Normal while the server allowed 3, and 12 at Guildmaster while it capped
+ * at 10.
  */
 
 /**
@@ -44,7 +54,10 @@ const glyphBadge = (glyph: string): RankBadge => ({ glyph, sheet: null, frame: 0
 export interface RankTier {
     tier: number;
     name: string;
-    /** Cumulative rank points required to reach this tier. */
+    /**
+     * Cumulative rank points required to reach this tier — `RANK_TIER_RP`
+     * from @singularity/pmd-contracts, never typed in the table below.
+     */
     rpNeeded: number;
     bagSlots: number;
     storageCap: number;
@@ -59,29 +72,34 @@ export interface RankTier {
      * definition; no surface may carry its own copy of the emoji.
      */
     badge: RankBadge;
-    /**
-     * Trade Post stall slots (doc 24 §6): how many listings this tier may keep
-     * open at Pelipper's Post at once. A data column, not a formula — the Post
-     * is a rank perk, so a rookie team can trade but not corner the market.
-     */
-    stallSlots: number;
     /** Quick Chat phrases this tier adds (doc 23 §5) — full ids like
      *  'social.cheer', resolved against quick-chat.config. Data-only. */
     unlocksPhrases?: readonly string[];
 }
 
-export const RANK_TIERS: readonly RankTier[] = [
-    { tier: 1, name: 'Normal', rpNeeded: 0, bagSlots: 16, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: glyphBadge('⚪'), stallSlots: 1 },
-    { tier: 2, name: 'Bronze', rpNeeded: 100, bagSlots: 20, storageCap: 96, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: glyphBadge('🥉'), unlocksPhrases: ['social.cheer', 'combat.nice-hit'], stallSlots: 2 },
-    { tier: 3, name: 'Silver', rpNeeded: 300, bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: glyphBadge('🥈'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'], stallSlots: 3 },
-    { tier: 4, name: 'Gold', rpNeeded: 800, bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: glyphBadge('🥇'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'], stallSlots: 4 },
-    { tier: 5, name: 'Diamond', rpNeeded: 2000, bagSlots: 32, storageCap: 256, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: glyphBadge('💎'), unlocksPhrases: ['social.haha'], stallSlots: 5 },
-    { tier: 6, name: 'Super', rpNeeded: 4000, bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: glyphBadge('🌟'), stallSlots: 6 },
-    { tier: 7, name: 'Ultra', rpNeeded: 7500, bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: glyphBadge('⚡'), stallSlots: 7 },
-    { tier: 8, name: 'Hyper', rpNeeded: 12000, bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: glyphBadge('🔥'), stallSlots: 8 },
-    { tier: 9, name: 'Master', rpNeeded: 20000, bagSlots: 48, storageCap: 512, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: glyphBadge('👑'), stallSlots: 10 },
-    { tier: 10, name: 'Guildmaster', rpNeeded: 35000, bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: glyphBadge('🏆'), stallSlots: 12 },
+/** The ladder as authored: every column but the server's `rpNeeded`. */
+const RANK_TIER_ROWS: readonly Omit<RankTier, 'rpNeeded'>[] = [
+    { tier: 1, name: 'Normal', bagSlots: 16, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: glyphBadge('⚪') },
+    { tier: 2, name: 'Bronze', bagSlots: 20, storageCap: 96, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: glyphBadge('🥉'), unlocksPhrases: ['social.cheer', 'combat.nice-hit'] },
+    { tier: 3, name: 'Silver', bagSlots: 24, storageCap: 128, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: glyphBadge('🥈'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
+    { tier: 4, name: 'Gold', bagSlots: 28, storageCap: 192, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [{ itemId: 'friend_bow', qty: 1 }], badge: glyphBadge('🥇'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },
+    { tier: 5, name: 'Diamond', bagSlots: 32, storageCap: 256, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: glyphBadge('💎'), unlocksPhrases: ['social.haha'] },
+    { tier: 6, name: 'Super', bagSlots: 36, storageCap: 320, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: glyphBadge('🌟') },
+    { tier: 7, name: 'Ultra', bagSlots: 40, storageCap: 384, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: glyphBadge('⚡') },
+    { tier: 8, name: 'Hyper', bagSlots: 44, storageCap: 448, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: glyphBadge('🔥') },
+    { tier: 9, name: 'Master', bagSlots: 48, storageCap: 512, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: glyphBadge('👑') },
+    { tier: 10, name: 'Guildmaster', bagSlots: 56, storageCap: 999, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: glyphBadge('🏆') },
 ];
+
+/**
+ * The ladder every surface reads: the authored rows with `rpNeeded` taken
+ * from the contracts' thresholds, row `i` ↔ `RANK_TIER_RP[i]`
+ * (`rank-engine.spec.ts` holds the two lengths equal).
+ */
+export const RANK_TIERS: readonly RankTier[] = RANK_TIER_ROWS.map((row, i) => ({
+    ...row,
+    rpNeeded: RANK_TIER_RP[i],
+}));
 
 /**
  * What a surface needs to put one badge on screen: the art (or glyph), and

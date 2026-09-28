@@ -15,6 +15,7 @@ import {
     importAskFor,
     listingFeeFor,
     priceBoundsFor,
+    stallSlotsForTier,
     tradeRuleFor,
 } from '@singularity/pmd-contracts';
 import type {
@@ -307,7 +308,7 @@ function resolveItemId(text: string): string {
                 </div>
                 } @else if (tab() === 'stall') {
                 <p class="note" role="note">
-                    {{ t('story.market.list.slots', { open: openListings().length, slots: stallSlots() }) }}
+                    {{ t('story.market.list.slots', { open: openListings().length, slots: stallCap() }) }}
                 </p>
                 <div class="pane">
                     <ul
@@ -1031,7 +1032,8 @@ export class TradePostDialogComponent {
     protected readonly price = signal(0);
     protected readonly qty = signal(1);
     protected readonly recipientId = signal(0);
-    protected readonly stallSlots = signal(1);
+    /** Listings this team may keep open — the Post's own rule (`stallSlotsForTier`). */
+    protected readonly stallCap = signal(stallSlotsForTier(1));
 
     /** Only `active` rows occupy a stall slot; sold and expired ones are history. */
     protected readonly openListings = computed(() =>
@@ -1158,7 +1160,7 @@ export class TradePostDialogComponent {
 
     private async loadRank(): Promise<void> {
         const profile = await this.save.getProfile();
-        this.stallSlots.set(rankForRp(profile.rankPoints).stallSlots);
+        this.stallCap.set(stallSlotsForTier(rankForRp(profile.rankPoints).tier));
     }
 
     protected selectTab(tab: PostTab): void {

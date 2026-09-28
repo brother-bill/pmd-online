@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
     BLOCKED_MOVES, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
@@ -312,5 +313,13 @@ describe('player wiki derived tables', () => {
         expect(RANK_TABLE.rows).toHaveLength(RANK_TIERS.length);
         expect(RANK_TABLE.rows.map(row => row[0])).toEqual(RANK_TIERS.map(tier => tier.name));
         expect(RANK_TABLE.rows[0][2]).toBe(String(RANK_TIERS[0].bagSlots));
+    });
+
+    it('quotes the Trade Post\'s own stall-slot rule, not a client copy of it', () => {
+        const stalls = RANK_TABLE.headings.indexOf('Trade Post stalls');
+        expect(RANK_TABLE.rows.map(row => row[stalls]))
+            .toEqual(RANK_TIERS.map(tier => String(stallSlotsForTier(tier.tier))));
+        expect(RANK_TABLE.rows[0][stalls]).toBe('3');
+        expect(RANK_TABLE.rows[RANK_TABLE.rows.length - 1][stalls]).toBe('10');
     });
 });

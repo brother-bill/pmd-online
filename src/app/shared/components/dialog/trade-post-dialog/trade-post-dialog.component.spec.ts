@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RANK_TIER_RP } from '@singularity/pmd-contracts';
 import type { MarketPage, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import { TradePostDialogComponent } from './trade-post-dialog.component';
 import { MarketService } from '../../../../core/services/market/market.service';
@@ -112,6 +113,7 @@ async function render(
     market: ReturnType<typeof marketStub>,
     confirm = false,
     withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
+    rankPoints = 0,
 ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -119,7 +121,7 @@ async function render(
         providers: [
             { provide: DialogRef, useValue: { close: () => undefined } },
             { provide: MarketService, useValue: market },
-            { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints: 0 }) } },
+            { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints }) } },
             { provide: VaultWithdrawalService, useValue: withdrawals },
             {
                 provide: DialogService,
@@ -387,6 +389,23 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(tab(element, 'stall').textContent!.trim()).toBe('Sell');
         expect(element.textContent).toContain(lookup('story.market.list.heading'));
         expect(element.textContent).toContain(lookup('story.market.empty.listable'));
+    });
+
+    // The count is the Post's own rule (stallSlotsForTier in pmd-contracts),
+    // which api-time enforces: a client copy once said 1 at Normal and 12 at
+    // Guildmaster while the server allowed 3 and capped at 10.
+    it.each([
+        { rank: 'Normal', rankPoints: 0, slots: 3 },
+        { rank: 'Guildmaster', rankPoints: RANK_TIER_RP[RANK_TIER_RP.length - 1], slots: 10 },
+    ])('tells a $rank team it has $slots stall slots, as the Post counts them', async ({ rankPoints, slots }) => {
+        const fixture = await render(marketStub({ signedIn: true }), false, withdrawalsStub(), rankPoints);
+        const element = fixture.nativeElement as HTMLElement;
+        tab(element, 'stall').click();
+        await flush(fixture);
+        const note = element.querySelector('.note[role="note"]');
+        expect(note?.textContent?.trim()).toBe(
+            transStub.instant('story.market.list.slots', { open: 0, slots }),
+        );
     });
 
     it('the Imports counter carries the Kecleon brothers’ standing line', async () => {
