@@ -6,6 +6,7 @@ import { AssetService } from './core/services/asset.service';
 import { TestApiService } from './core/services/test-api/test-api.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
+import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
 import { LibApiAvailabilityBannerComponent } from '@singularity/ngx-ui';
 
@@ -22,6 +23,7 @@ export class AppComponent {
     private testApi = inject(TestApiService);
     private homeVisits = inject(HomeVisitStore);
     private saveConflicts = inject(SaveConflictHostService);
+    private saveDatabaseFailures = inject(SaveDatabaseFailureHostService);
 
     title = 'pmd-online';
 
@@ -39,6 +41,10 @@ export class AppComponent {
         // guard run on a SILENTLY restored session, not just on an
         // interactive sign-in — and installHost puts its question on screen.
         this.saveConflicts.installHost();
+        // A save database that will not open (a migration that fails, a
+        // stuck tab) is said out loud, with a way out — never a Play button
+        // that silently waits forever (2026-09-28).
+        this.saveDatabaseFailures.installHost();
         // Trade Post withdrawals claimed but never acked (a reply lost, a tab
         // closed mid-withdrawal) are finished at boot as well as at the Post,
         // once the save reconciliation above has settled (doc 24 §3.5).

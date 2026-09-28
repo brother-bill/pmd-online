@@ -1,7 +1,7 @@
-import { Injectable, isDevMode, inject } from '@angular/core';
+import { Injectable, isDevMode, inject, signal } from '@angular/core';
 import { from, map, switchMap, type Observable } from 'rxjs';
-import type { RxDatabase, RxCollection } from 'rxdb';
-import { createRxDatabase, addRxPlugin } from 'rxdb';
+import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
+import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
@@ -13,9 +13,17 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import {
+    openLockName,
+    openSaveDatabase,
+    toSaveDatabaseOpenError,
+    webLock,
+    type ResetMigration,
+    type SaveDatabaseOpenError,
+} from './open-save-database';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
-import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import type { PmdSaveBlob, PmdStoryRecord } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
@@ -694,12 +702,44 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
 })
 export class DatabaseService {
     private logger = inject(LoggerService);
+    private crashReports = inject(CrashReportService);
 
     private database: MyDatabase | null = null;
     private readonly DB_NAME = 'pmd_online_db';
+    /** One storage for the life of the service: `recreate` removes through the same one. */
+    private readonly storage = wrappedValidateAjvStorage({
+        storage: getRxStorageDexie(),
+    }) as RxStorage<unknown, unknown>;
     private resolveReady!: () => void;
-    /** Resolves once collections exist — await before any DB access. */
+    /**
+     * Resolves once collections exist — await before any DB access.
+     *
+     * It does NOT reject when the database fails to open, and that is on
+     * purpose: sixty-odd callers await it, and a rejection would surface as
+     * sixty unrelated errors in whatever each was doing. They wait instead,
+     * and `openFailure` puts the one real error on screen
+     * (`SaveDatabaseFailureHostService`).
+     */
     readonly ready = new Promise<void>(resolve => (this.resolveReady = resolve));
+
+    private readonly _openFailure = signal<SaveDatabaseOpenError | null>(null);
+    /**
+     * Why the save could not be opened this boot, or null. Before this
+     * existed a failed open was one `logger.error` — invisible in production,
+     * where the logger is quiet — and every caller of `ready` simply never
+     * returned, which to a player is a Play button that does nothing
+     * (2026-09-28).
+     */
+    readonly openFailure = this._openFailure.asReadonly();
+
+    private readonly _recreated = signal(false);
+    /**
+     * True once `recreate()` has thrown the local save away this session.
+     * `SyncService` reads it so the boot reconciliation that was waiting on
+     * `ready` does not mistake the empty database for a new player's and
+     * push it over the cloud save being restored.
+     */
+    readonly recreated = this._recreated.asReadonly();
 
     constructor() {
         // Set up plugins immediately
@@ -710,60 +750,78 @@ export class DatabaseService {
                 console.info('Dev mode enabled', module);
             });
         }
-        addRxPlugin(RxDBMigrationSchemaPlugin);
         void this.initDatabase();
     }
 
-    private async initDatabase() {
+    private async initDatabase(): Promise<boolean> {
         try {
-            this.database = await createRxDatabase<DatabaseCollections>({
+            this.database = (await openSaveDatabase({
                 name: this.DB_NAME,
-                storage: wrappedValidateAjvStorage({
-                    storage: getRxStorageDexie(),
-                }),
-                /**
-                 * The roster query counts a FILTERED set to page it (doc 28
-                 * §7): "how many Pokémon match" is what the page count and the
-                 * cap meter are made of. RxDB otherwise throws QU14 on any
-                 * `.count()` whose selector no index satisfies, and none of
-                 * these collections carries an index beyond its primary key.
-                 *
-                 * A "slow" count here is a scan of at most `BALANCE.rosterCap`
-                 * (1000) local documents — the guard exists for server-scale
-                 * collections, and indexing `registered`/`level`/`species`
-                 * would cost a schema migration to buy back microseconds.
-                 */
-                allowSlowCount: true,
-            });
-
-            await this.database.addCollections(saveCollections(this.logger));
-
-            // Check if migration is needed
-            const collection = this.database.quizAnswers;
-            const needsMigration = await collection.migrationNeeded();
-
-            if (needsMigration) {
-                this.logger.info('Database migration needed, starting migration...');
-                const migrationState = collection.getMigrationState();
-
-                // Subscribe to migration progress
-                migrationState.$.subscribe(
-                    state => this.logger.info('Migration state:', state),
-                    error => this.logger.error('Migration error:', error),
-                    () => this.logger.info('Migration complete'),
-                );
-
-                // Start migration with a batch size of 10
-                await collection.startMigration(10);
-            } else {
-                this.logger.info('No database migration needed');
-            }
-
+                storage: this.storage,
+                collections: saveCollections(this.logger) as unknown as Record<string, RxCollectionCreator>,
+                onMigrationReset: reset => this.reportMigrationReset(reset),
+            })) as unknown as MyDatabase;
             this.logger.info('Database initialized successfully');
+            this._openFailure.set(null);
             this.resolveReady();
+            return true;
         } catch (error) {
-            this.logger.error('Failed to initialize database:', error);
+            const failure = toSaveDatabaseOpenError(error, null);
+            this.logger.error('Failed to initialize database:', failure);
+            this.crashReports.captureException(failure, {
+                tags: {
+                    'save_db.code': failure.code,
+                    'save_db.collection': failure.collection ?? 'none',
+                },
+                extra: { detail: failure.detail, source: failure.source },
+                fingerprint: ['save-db-open', failure.code, failure.collection ?? 'none'],
+            });
+            this._openFailure.set(failure);
+            return false;
         }
+    }
+
+    /**
+     * A migration a previous boot left in ERROR, reset so this one can retry
+     * (`resetFailedMigrations`). Worth knowing about even when the retry
+     * works: it is how many players a bad release stranded.
+     */
+    private reportMigrationReset(reset: ResetMigration): void {
+        const message = (reset.error as { message?: unknown } | undefined)?.message;
+        this.crashReports.captureMessage('Save migration reset after a failed boot', {
+            level: 'warning',
+            tags: {
+                'save_db.collection': reset.collection,
+                'save_db.version': String(reset.version),
+            },
+            extra: { previousError: typeof message === 'string' ? message : reset.error },
+            fingerprint: ['save-db-migration-reset', reset.collection, String(reset.version)],
+        });
+    }
+
+    /**
+     * Throw the local save away and open an empty one — the recovery screen's
+     * "Restore from your cloud save", which imports the cloud snapshot into
+     * it straight after. Destructive by definition; the caller has already
+     * fetched the snapshot it is going to restore, so nothing is deleted on
+     * the strength of a cloud save that turns out not to exist.
+     *
+     * The removal takes the same lock every open does, so no other tab of
+     * this build is half-way through opening the database it deletes.
+     * Resolves true when the fresh database is open (and `ready` with it).
+     */
+    async recreate(): Promise<boolean> {
+        this._recreated.set(true);
+        await this.database?.close().catch(() => undefined);
+        this.database = null;
+        try {
+            await webLock(openLockName(this.DB_NAME), () =>
+                removeRxDatabase(this.DB_NAME, this.storage),
+            );
+        } catch (error) {
+            this.logger.error('Failed to remove the local save database:', error);
+        }
+        return this.initDatabase();
     }
 
     /** Direct collection access for the SaveService (await `ready` first). */
