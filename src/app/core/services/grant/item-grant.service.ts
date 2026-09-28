@@ -318,13 +318,13 @@ export class ItemGrantService {
     private async askForRoom(incoming: MakeRoomIncoming[]): Promise<MakeRoomResult> {
         this.asking = true;
         try {
-            const ref = this.dialogService.open<MakeRoomDialogComponent, MakeRoomData>(
+            const ref = this.dialogService.open<
                 MakeRoomDialogComponent,
-                { data: { incoming } },
-            );
-            // DialogService types `closed` as the component; it emits the
-            // MakeRoomResult (undefined when the panel was dismissed).
-            return (await firstValueFrom(ref.closed)) as unknown as MakeRoomResult;
+                MakeRoomData,
+                MakeRoomResult
+            >(MakeRoomDialogComponent, { data: { incoming } });
+            // undefined when the panel was dismissed
+            return await firstValueFrom(ref.closed);
         } finally {
             this.asking = false;
         }

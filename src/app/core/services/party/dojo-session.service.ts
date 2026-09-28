@@ -140,6 +140,15 @@ export class DojoSessionService {
      */
     private freshHost = true;
 
+    constructor() {
+        // The sweep interval only stops itself once nothing is unacked, so an
+        // injector torn down mid-handshake (a spec's TestBed reset, an app
+        // teardown) left it firing against a dead session — which is how it
+        // threw inside an unrelated spec file and held the pointer bump.
+        // dispose() stops it and makes sure nothing re-arms it.
+        inject(DestroyRef).onDestroy(() => this.dispose());
+    }
+
     /**
      * Spendable tickets — the dojo's ONE balance, the same number the Mazes
      * tab shows. Sparring spends what the mazes earn: one ledger, one cap,
@@ -154,10 +163,6 @@ export class DojoSessionService {
      * what moves it, exactly like the dojo dialog's own snapshot.
      */
     readonly ticketsEarnableToday = computed(() => ticketsEarnableToday(this._tickets()));
-
-    constructor() {
-        inject(DestroyRef).onDestroy(() => this.dispose());
-    }
 
     /** Party peers with no seat — they watch, they never fight (doc 25 §6). */
     readonly spectators = computed(() => {

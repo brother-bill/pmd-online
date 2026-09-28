@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
 import { getItemDef } from '../../../config/item-registry';
@@ -479,7 +479,7 @@ export class BulletinBoardDialogComponent {
     protected readonly runStates = signal<PmdRunState[]>([]);
     /** Same seeded board the server generates (doc 05 §2 offline fallback). */
     protected readonly missions = signal<Mission[]>(
-        generateDailyBoard(new Date().toISOString().slice(0, 10)),
+        generateDailyBoard(utcDayKey(new Date())),
     );
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
@@ -663,21 +663,22 @@ export class BulletinBoardDialogComponent {
      */
     protected async openRescueCodes(): Promise<void> {
         const code = this.myCode();
-        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+        const ref = this.dialogService.open<
             RescueCodeDialogComponent,
-            {
-                data: code
-                    ? {
-                          show: {
-                              code,
-                              title: 'Your team’s SOS code',
-                              body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
-                          },
-                      }
-                    : {},
-            },
-        );
-        const result = (await firstValueFrom(ref.closed)) as unknown as RescueCodeDialogResult;
+            RescueCodeDialogData,
+            RescueCodeDialogResult
+        >(RescueCodeDialogComponent, {
+            data: code
+                ? {
+                      show: {
+                          code,
+                          title: 'Your team’s SOS code',
+                          body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
+                      },
+                  }
+                : {},
+        });
+        const result = await firstValueFrom(ref.closed);
         if (result?.action === 'accepted') {
             this.notice.set(
                 `Rescue taken on! Enter ${result.dungeonName} — the floors will match theirs exactly.`,

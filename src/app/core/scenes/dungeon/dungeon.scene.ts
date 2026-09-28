@@ -22,7 +22,7 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
-import { inject } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { BaseScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -106,8 +106,8 @@ import {
     type CappedRosterEntry,
 } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
-import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
-import { carryBagIntoRun } from './carry-bag';
+import { collapseStacks } from '../../../shared/lib/items/item-stacking';
+import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { deliverPrompt } from './deliver-prompt';
 import {
@@ -156,7 +156,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
-import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
@@ -219,6 +219,8 @@ import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/s
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
+import type { DojoTicketCredit } from '../../services/town-records/town-records.service';
+import { sparOutcome } from '../../../shared/lib/economy/dojo-tickets';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
@@ -303,7 +305,10 @@ import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
 import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
-import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import type {
+    SparResultChoice,
+    SparResultData,
+} from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
@@ -436,7 +441,7 @@ export class DungeonScene extends BaseScene {
     private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
-    private sparResultDialog?: DialogRef<SparResultDialogComponent>;
+    private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
     /** Leader mega-evolved this run (persists across floor rebuilds; reset on a fresh run). */
@@ -587,6 +592,17 @@ export class DungeonScene extends BaseScene {
     private bossArena?: BossArena;
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
+    /**
+     * The fighter walked off a solo maze (Rest) rather than being beaten.
+     * A forfeit reads as a defeat on screen but pays no loss ticket — see
+     * `finishDojoBout`. Cleared there, the bout's one exit.
+     */
+    private dojoWalkedOut = false;
+    /**
+     * `seed:game` of the last spar game this client was paid for, so a
+     * repeated `matchEnded` callback can never pay the same game twice.
+     */
+    private sparPaidGame: string | null = null;
     /**
      * The hand-built detour floor while it plays (doc 30 §1.3) — the
      * treasure room, the Secret Bazaar or a sealed chamber; all three are
@@ -2007,7 +2023,7 @@ export class DungeonScene extends BaseScene {
             hp: this.playerAdapter?.stats.hp ?? 0,
             maxHp: this.playerAdapter?.stats.maxHp ?? 0,
         });
-        this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+        this.floorSync.onMatchEnded = (result, game) => void this.showSparResult(result, game);
         this.floorSync.onMatchRestarted = () => this.restartSparGame();
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
@@ -2065,30 +2081,65 @@ export class DungeonScene extends BaseScene {
      * spectators alike — but only the host can actually open the next game
      * of a series, so only the host is shown Rematch.
      */
-    private async showSparResult(result: DojoMatchResult): Promise<void> {
+    private async showSparResult(result: DojoMatchResult, game: number): Promise<void> {
         const match = this.floorSync.match();
         if (!match) return;
         this.closeSparResult();
-        const ref = this.dialogService.open<SparResultDialogComponent, SparResultData>(
+        // The sheet opens NOW and the payout line fills in when the write
+        // lands, so a restart that arrives meanwhile still finds a sheet to
+        // dismiss.
+        const tickets = signal<DojoTicketCredit | undefined>(undefined);
+        void this.paySparGame(result, game).then(credit => tickets.set(credit));
+        const ref = this.dialogService.open<
             SparResultDialogComponent,
-            {
-                disableClose: true,
-                data: {
-                    result,
-                    match,
-                    myTeam: this.floorSync.myTeam(),
-                    canRematch: this.floorSync.isHosting(),
-                },
+            SparResultData,
+            SparResultChoice
+        >(SparResultDialogComponent, {
+            disableClose: true,
+            data: {
+                result,
+                match,
+                myTeam: this.floorSync.myTeam(),
+                canRematch: this.floorSync.isHosting(),
+                tickets: tickets.asReadonly(),
             },
-        );
+        });
         this.sparResultDialog = ref;
         const choice = await firstValueFrom(ref.closed);
         // A host restart or scene teardown dismisses this sheet on peers.
         // Its pending continuation must not interpret that as leaving the arena.
         if (this.sparResultDialog !== ref) return;
         this.sparResultDialog = undefined;
-        if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
+        if (choice === 'rematch') this.floorSync.requestRematch();
         else if (this.run.sparring()) this.leaveSparArena();
+    }
+
+    /**
+     * Pay one spar game from OUR side (owner's call, 2026-09-28): a win
+     * `dojoTicketsPerWin`, a loss or a draw `dojoTicketsPerLoss`, all under
+     * the one daily cap the mazes earn into. Every client pays only itself —
+     * tickets are a local ledger — and a spectator fought nothing, so is
+     * paid nothing. The forfeiter is never here: `leaveSparArena` drops this
+     * callback before it forfeits, so walking out pays nothing, as in a maze.
+     */
+    private async paySparGame(
+        result: DojoMatchResult,
+        game: number,
+    ): Promise<DojoTicketCredit | undefined> {
+        const spar = this.run.sparring();
+        if (!spar || this.floorSync.isSpectator()) return undefined;
+        const key = `${spar.seed}:${game}`;
+        if (this.sparPaidGame === key) return undefined;
+        this.sparPaidGame = key;
+        try {
+            return await this.townRecords.recordDojoOutcome(
+                sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
+            );
+        } catch (error) {
+            // A failed write must not hold the result sheet shut.
+            console.error('[Dojo] failed to record the spar', error);
+            return undefined;
+        }
     }
 
     private closeSparResult(): void {
@@ -2425,42 +2476,12 @@ export class DungeonScene extends BaseScene {
                     });
                 }
                 // Carry the persisted bag into the run (doc 08 §3/§4) — the
-                // items MOVE with the team (`carryBagIntoRun`).
-                //
-                // The dojo takes NO bag. Its rulesets each declare a fixed
-                // kit (empty everywhere today), which is the whole point:
-                // a belt has to say something about the fighter, and a
-                // pocketful of Reviver Seeds says something about the shop.
+                // items MOVE with the team (`carryBagIntoRun`). A dojo bout
+                // takes no bag: a fixed kit, or on the open mat a COPY that
+                // is never written back (`stockDojoBag`).
                 if (this.run.isDojo()) {
-                    if (this.run.dojoUsesBag()) {
-                        // The OPEN MAT takes your bag — as a copy. Nothing is
-                        // removed from the home bag and nothing is written
-                        // back, so a Reviver Seed spent here is spent out of a
-                        // duplicate: the mode that earns nothing also costs
-                        // nothing, and "a bout writes nothing" stays true in
-                        // both directions.
-                        try {
-                            for (const entry of await this.saveService.getBag()) {
-                                for (const stack of splitIntoStacks(
-                                    entry.itemId,
-                                    entry.qty,
-                                    entry.stickyQty,
-                                )) {
-                                    this.dungeonTurnStore.addInventoryStack(
-                                        stack.itemKey,
-                                        stack.count,
-                                        stack.sticky,
-                                    );
-                                }
-                            }
-                        } catch {
-                            /* no bag yet */
-                        }
-                    } else {
-                        for (const item of this.run.dojoArenaRules().kit) {
-                            this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
-                        }
-                    }
+                    this.dojoWalkedOut = false;
+                    await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
                 } else {
                     try {
                         await carryBagIntoRun(
@@ -2964,24 +2985,21 @@ export class DungeonScene extends BaseScene {
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
         this.turnEngine.onMoveReplacePrompt = async (entity, newMove) => {
-            const ref = this.dialogService.open<MoveReplaceDialogComponent, MoveReplaceData>(
+            const ref = this.dialogService.open<
                 MoveReplaceDialogComponent,
-                {
-                    data: {
-                        speciesName: entity.speciesName,
-                        newMove,
-                        currentMoves: [...entity.moves],
-                    },
-                    // The role lives on the CDK container, not the frame
-                    role: 'alertdialog',
-                    disableClose: true,
+                MoveReplaceData,
+                string | null
+            >(MoveReplaceDialogComponent, {
+                data: {
+                    speciesName: entity.speciesName,
+                    newMove,
+                    currentMoves: [...entity.moves],
                 },
-            );
-            // DialogService types closed as the component; it emits close(value)
-            const forgotten = (await firstValueFrom(ref.closed)) as unknown as
-                | string
-                | null
-                | undefined;
+                // The role lives on the CDK container, not the frame
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const forgotten = await firstValueFrom(ref.closed);
             return forgotten ?? null;
         };
 
@@ -3000,45 +3018,47 @@ export class DungeonScene extends BaseScene {
                     sticky: i.sticky === true,
                 }))
                 .filter(row => !row.sticky);
-            const ref = this.dialogService.open<ItemSwapDialogComponent, ItemSwapData>(
+            const ref = this.dialogService.open<
                 ItemSwapDialogComponent,
-                {
-                    data: {
-                        newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
-                        bag,
-                    },
-                    // The role lives on the CDK container, not the frame
-                    role: 'alertdialog',
-                    disableClose: true,
+                ItemSwapData,
+                number | null
+            >(ItemSwapDialogComponent, {
+                data: {
+                    newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                    bag,
                 },
-            );
-            const swapped = (await firstValueFrom(ref.closed)) as unknown as
-                | number
-                | null
-                | undefined;
+                // The role lives on the CDK container, not the frame
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const swapped = await firstValueFrom(ref.closed);
             return swapped ?? null;
         };
 
         // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
         // put-back, never a free walk-out: theft has to be chosen.
         this.turnEngine.onShopCheckoutPrompt = async sheet => {
-            const ref = this.dialogService.open<KecleonCheckoutDialogComponent, typeof sheet>(
+            const ref = this.dialogService.open<
                 KecleonCheckoutDialogComponent,
-                { data: sheet, role: 'alertdialog', disableClose: true },
-            );
-            const choice = (await firstValueFrom(ref.closed)) as unknown as
-                | ShopCheckoutChoice
-                | undefined;
+                typeof sheet,
+                ShopCheckoutChoice
+            >(KecleonCheckoutDialogComponent, {
+                data: sheet,
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const choice = await firstValueFrom(ref.closed);
             return choice ?? 'put-back';
         };
 
         // Kecleon's offer for a bag item laid on the carpet.
         this.turnEngine.onShopSellPrompt = async offer => {
-            const ref = this.dialogService.open<KecleonSellDialogComponent, KecleonSellOffer>(
+            const ref = this.dialogService.open<
                 KecleonSellDialogComponent,
-                { data: offer, role: 'alertdialog', disableClose: true },
-            );
-            const accepted = (await firstValueFrom(ref.closed)) as unknown as boolean | undefined;
+                KecleonSellOffer,
+                boolean
+            >(KecleonSellDialogComponent, { data: offer, role: 'alertdialog', disableClose: true });
+            const accepted = await firstValueFrom(ref.closed);
             return accepted === true;
         };
         this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
@@ -4198,6 +4218,7 @@ export class DungeonScene extends BaseScene {
                 return;
             }
             if (this.run.isDojo()) {
+                this.dojoWalkedOut = true;
                 // Same order the engine's own defeat uses: set the reason,
                 // THEN stop — stopping first would leave the fight running
                 // under the defeat screen, so a forfeit could be un-forfeited
@@ -5317,11 +5338,12 @@ export class DungeonScene extends BaseScene {
             seed,
             dl,
         );
-        const ref = this.dialogService.open<SecretBazaarDialogComponent, typeof sheet>(
+        const ref = this.dialogService.open<
             SecretBazaarDialogComponent,
-            { data: sheet, role: 'alertdialog', disableClose: true },
-        );
-        const chosen = (await firstValueFrom(ref.closed)) as unknown as string | null | undefined;
+            typeof sheet,
+            string | null
+        >(SecretBazaarDialogComponent, { data: sheet, role: 'alertdialog', disableClose: true });
+        const chosen = await firstValueFrom(ref.closed);
         if (!chosen) return;
 
         const result = applyBazaarOffer(
@@ -6207,6 +6229,7 @@ export class DungeonScene extends BaseScene {
                 isBossRecruit: true,
                 weekKey,
                 origin: 'raid',
+                prizeSource: 'weekly-raid',
                 run: this.prizeRun(def.id),
             });
             const held = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -6235,6 +6258,7 @@ export class DungeonScene extends BaseScene {
             // silently-dropped legendary would be the worst possible bug here.
             toStorage: true,
             origin: 'raid',
+            prizeSource: 'weekly-raid',
             run: this.prizeRun(def.id),
         });
         await this.saveService.markRaidClaimed(weekKey);
@@ -6301,6 +6325,8 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
+        // No `prizeSource`: a story boss moved to join is a recruit, not a
+        // prize, and it has no run to name — so it writes no ledger row.
         await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
@@ -7226,11 +7252,12 @@ export class DungeonScene extends BaseScene {
             }));
         const options = [...runItems, ...storageItems];
         if (options.length === 0) return null; // nothing to offer — skip the ask
-        const ref = this.dialogService.open<RescueRewardDialogComponent, RescueRewardData>(
+        const ref = this.dialogService.open<
             RescueRewardDialogComponent,
-            { data: { options } },
-        );
-        const picked = (await firstValueFrom(ref.closed)) as unknown as RescueRewardResult;
+            RescueRewardData,
+            RescueRewardResult
+        >(RescueRewardDialogComponent, { data: { options } });
+        const picked = await firstValueFrom(ref.closed);
         return picked ?? null;
     }
 
@@ -7936,7 +7963,7 @@ export class DungeonScene extends BaseScene {
             const y = randInt(tiles[0].length);
             const tile = tiles[x]?.[y];
             if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-            if (Math.abs(x - anchor.x) + Math.abs(y - anchor.y) < 8) continue;
+            if (manhattan({ x, y }, anchor) < 8) continue;
             if (reserved?.has(`${x},${y}`)) continue;
             const state = this.dungeonState.getTileStateAt(x, y);
             if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {
@@ -8477,6 +8504,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     toStorage: true,
                     origin: 'boss',
+                    prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
@@ -8491,6 +8519,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     isBossRecruit: true,
                     origin: 'boss',
+                    prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage(
@@ -9173,7 +9202,10 @@ export class DungeonScene extends BaseScene {
      *
      * What a won bout writes: the dojo's own records (belt, clear count,
      * tickets under the shared daily cap) and, on a first clear, the prize
-     * item. What it writes on a loss: nothing at all. What NEITHER writes,
+     * item. What a loss writes: `dojoTicketsPerLoss` under the same cap and
+     * nothing else (owner's call, 2026-09-28). A forfeit — walking out by
+     * Rest — writes nothing: it is not a loss, or a loss would cost one
+     * click and farm the cap faster than winning. What NONE of them writes,
      * ever: roster levels/XP/moves/PP, recruits, bag, storage, money, RP,
      * dungeon clears, run state. The party that walks out is the party that
      * walked in, at full health — because the fighters on the mat were
@@ -9181,6 +9213,8 @@ export class DungeonScene extends BaseScene {
      */
     private async finishDojoBout(bout: DojoBout): Promise<void> {
         const won = this.dungeonTurnStore.endReason() === 'clear';
+        const walkedOut = this.dojoWalkedOut;
+        this.dojoWalkedOut = false;
         // The open mat is off the record by construction: no sync means the
         // win says nothing about the fighter, so it pays no belt, no ticket
         // and no first-clear prize. Read BEFORE endRun() clears the mode.
@@ -9221,6 +9255,14 @@ export class DungeonScene extends BaseScene {
             } catch (error) {
                 // A records write that fails must not strand the player in
                 // an ended bout — the fight happened, the door still opens.
+                console.error('[Dojo] failed to record the bout', error);
+            }
+        } else if (!won && !unrestricted && !walkedOut) {
+            try {
+                const credit = await this.townRecords.recordDojoOutcome('loss');
+                results.ticketsEarned = credit.ticketsEarned;
+                results.ticketsCapped = credit.ticketsCapped;
+            } catch (error) {
                 console.error('[Dojo] failed to record the bout', error);
             }
         }

@@ -174,13 +174,9 @@ interface ControlsSection {
                 width: 520px;
             }
 
-            /* Its own line box: the Japanese title is CJK, which the game
-               font does not carry, so the fallback face sizes the line and
-               the global 0.625 would halve it (ui-scale.config.spec.ts). */
             h2.title {
                 margin: 0 0 6px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
-                line-height: 1.3;
             }
 
             .hint {

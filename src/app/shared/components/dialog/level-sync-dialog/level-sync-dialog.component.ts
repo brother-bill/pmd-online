@@ -115,20 +115,6 @@ export interface LevelSyncData {
                 width: 440px;
             }
 
-            /* This heading is i18n-bound and its es/ja strings carry glyphs
-               the 80-codepoint game font does not (ó, katakana), so a
-               fallback face sizes the line — overriding the global
-               h2.title box (styles.scss, 0.625 = the game font's own) with
-               one the fallback fits: 1.2 lands within ~2 device px of what
-               line-height:normal was already producing here, and unlike
-               normal it stays proportional through the pane zoom.
-               Specificity (0,2,2) beats the global rule outright rather
-               than betting on stylesheet order. ui-scale.config.spec.ts
-               fails if a title picks up a non-font glyph without this. */
-            app-pmd-dialog-frame h2.title {
-                line-height: 1.2;
-            }
-
             .title {
                 margin: 0 0 2px;
                 font-size: calc(16px * var(--ui-font-scale, 1));

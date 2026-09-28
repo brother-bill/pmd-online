@@ -310,6 +310,7 @@ type ResidentSide = 'here' | 'waiting';
                rather than a second state of the dialog (see .panel below).
                Nothing here sizes the frame itself, so there is no
                :not(.size-full) rule to keep in step with the modifier. */
+
             .title {
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));

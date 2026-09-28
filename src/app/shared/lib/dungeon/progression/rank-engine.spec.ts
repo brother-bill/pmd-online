@@ -6,6 +6,7 @@ import {
     rankProgress,
     tiersCrossed,
 } from './rank-engine';
+import { RANK_TIER_RP, rankTierForRp } from '@singularity/pmd-contracts';
 import { RANK_TIERS } from '../../../config/rank.config';
 import { getItemDef } from '../../../config/item-registry';
 
@@ -19,6 +20,21 @@ describe('rank engine (doc 04)', () => {
         expect(rankForRp(2000).name).toBe('Diamond');
         expect(rankForRp(35000).name).toBe('Guildmaster');
         expect(rankForRp(999999).name).toBe('Guildmaster');
+    });
+
+    it('has one tier per contracts threshold, each reached at exactly that RP', () => {
+        expect(RANK_TIERS.length).toBe(RANK_TIER_RP.length);
+        expect(RANK_TIERS.map(tier => tier.rpNeeded)).toEqual(RANK_TIER_RP);
+    });
+
+    it('names the same tier as the server rankTierForRp does on both sides of every boundary', () => {
+        for (const threshold of RANK_TIER_RP) {
+            for (const rp of [threshold - 1, threshold, threshold + 1]) {
+                expect(rankForRp(rp).tier, `rp ${rp}`).toBe(rankTierForRp(rp));
+            }
+        }
+        expect(rankForRp(-5).tier).toBe(rankTierForRp(-5));
+        expect(rankForRp(Number.MAX_SAFE_INTEGER).tier).toBe(RANK_TIERS.length);
     });
 
     it('tracks progress toward the next tier', () => {

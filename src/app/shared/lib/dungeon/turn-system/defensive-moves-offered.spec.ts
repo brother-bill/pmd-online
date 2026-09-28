@@ -60,5 +60,5 @@ describe('the defensive moves are offered by learnsets again (doc 30 §1.1)', ()
         }
 
         expect([...states].filter(s => !covered.has(s))).toEqual([]);
-    }, 120_000);
+    });
 });

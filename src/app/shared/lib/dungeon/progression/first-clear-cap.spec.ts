@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { BALANCE } from '../../../config/balance.config';
 import { DUNGEON_REGISTRY, recommendedLevel } from '../../../config/dungeon-registry';
 import { PIT_ENTRY_LEVEL } from '../../../config/pit-config';
 import { firstClearCapPreview } from '../../../components/dialog/dungeon-select-dialog/dungeon-entry-info';
@@ -16,8 +17,8 @@ import { levelForXp, xpForLevel } from './xp-engine';
 
 /**
  * The first-clear level cap (doc 02 §3.1, owner 2026-09-28): the first time
- * through a dungeon, every party Pokémon above its recommended level enters
- * at that level, with stats rebuilt FOR that level and its own moves; after
+ * through a dungeon, every party Pokémon above its recommended level (never
+ * below the starting level) enters at that level, with stats rebuilt FOR that level and its own moves; after
  * the first clear the cap is gone. The run is the only thing capped — the
  * save keeps the real level and banks the XP.
  */
@@ -27,6 +28,8 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SCENE_SRC = join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/dungeon/dungeon.scene.ts');
 
 const DUNGEON_20 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === 20)!;
+const TINY_WOODS = DUNGEON_REGISTRY.find(def => def.index === 1)!;
+const DUNGEON_2 = DUNGEON_REGISTRY.find(def => def.index === 2)!;
 
 function entry(overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
     return {
@@ -124,16 +127,41 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
     });
 
     describe('the cleared / uncleared switch', () => {
-        it('an uncleared dungeon caps at its recommended level — the gate\'s own number', () => {
+        it('an uncleared dungeon caps at its recommended level, never below the starting level', () => {
             for (const def of DUNGEON_REGISTRY) {
                 expect(firstClearLevelCap(def, { kind: 'expedition', cleared: false }), def.id).toBe(
-                    recommendedLevel(def.index),
+                    Math.max(recommendedLevel(def.index), BALANCE.starterLevel),
                 );
             }
         });
 
+        it('Tiny Woods and dungeon 2 (recommended below it) cap at the starting level', () => {
+            // Owner, 2026-09-28: a new save's Lv 5 starters are not pulled down
+            // to Lv 3 against a Lv 8 boss.
+            expect(recommendedLevel(TINY_WOODS.index)).toBeLessThan(BALANCE.starterLevel);
+            expect(recommendedLevel(DUNGEON_2.index)).toBeLessThan(BALANCE.starterLevel);
+            for (const def of [TINY_WOODS, DUNGEON_2]) {
+                expect(firstClearLevelCap(def, { kind: 'expedition', cleared: false }), def.id).toBe(
+                    BALANCE.starterLevel,
+                );
+            }
+        });
+
+        it('a new save\'s starters enter Tiny Woods at their own level, uncapped', () => {
+            const starter = entry({ level: BALANCE.starterLevel, xp: 0 });
+            const cap = firstClearLevelCap(TINY_WOODS, { kind: 'expedition', cleared: false });
+            expect(firstClearEntrant(starter, cap)).toBe(starter);
+        });
+
+        it('a dungeon recommended above the starting level caps at its recommendation', () => {
+            expect(recommendedLevel(DUNGEON_20.index)).toBeGreaterThan(BALANCE.starterLevel);
+            expect(firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: false })).toBe(20);
+        });
+
         it('a cleared one has no cap, for good', () => {
-            expect(firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: true })).toBeNull();
+            for (const def of [TINY_WOODS, DUNGEON_2, DUNGEON_20]) {
+                expect(firstClearLevelCap(def, { kind: 'expedition', cleared: true }), def.id).toBeNull();
+            }
         });
 
         it('no dungeon (free roam) has no cap', () => {

@@ -62,7 +62,7 @@ export interface StorySayConfig {
 export class StorySayService {
     private readonly dialogService = inject(DialogService);
 
-    private ref: DialogRef<unknown> | null = null;
+    private ref: DialogRef<StoryTextResult, StoryTextDialogComponent> | null = null;
     private box: StoryTextDialogComponent | null = null;
     /** The config the live box was opened with — a mismatch reopens. */
     private openedWith: StorySayConfig = {};
@@ -135,17 +135,16 @@ export class StorySayService {
         lines: (string | StoryLine)[],
         config: StorySayConfig,
     ): Promise<StoryTextResult> {
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+        const ref = this.dialogService.open<
             StoryTextDialogComponent,
-            {
-                data: { lines },
-                disableClose: config.disableClose,
-                backdropClass: config.backdropClass,
-            },
-        );
-        const picks = (await firstValueFrom(ref.closed)) as unknown as
-            | StoryTextResult
-            | undefined;
+            StoryTextData,
+            StoryTextResult
+        >(StoryTextDialogComponent, {
+            data: { lines },
+            disableClose: config.disableClose,
+            backdropClass: config.backdropClass,
+        });
+        const picks = await firstValueFrom(ref.closed);
         return picks ?? {};
     }
 
@@ -171,15 +170,16 @@ export class StorySayService {
         lines: (string | StoryLine)[],
     ): StoryTextDialogComponent | null {
         this.close();
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+        const ref = this.dialogService.open<
             StoryTextDialogComponent,
-            {
-                data: { lines, managed: true },
-                disableClose: config.disableClose,
-                backdropClass: config.backdropClass,
-            },
-        ) as unknown as DialogRef<unknown>;
-        const box = (ref.componentInstance ?? null) as StoryTextDialogComponent | null;
+            StoryTextData,
+            StoryTextResult
+        >(StoryTextDialogComponent, {
+            data: { lines, managed: true },
+            disableClose: config.disableClose,
+            backdropClass: config.backdropClass,
+        });
+        const box = ref.componentInstance;
         if (!box) return null;
         this.ref = ref;
         this.box = box;

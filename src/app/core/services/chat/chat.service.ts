@@ -53,7 +53,7 @@ const SETTING_MUTES = 'chatMutedNameHashes';
  * presence, so the JOINER knows them before their first line arrives, and the
  * joiner's own presence is still in flight the other way.
  *
- * The window is generous next to `PRESENCE_INTERVAL_MS` (3s) so a single lost
+ * The window is generous next to `BALANCE.partyPresenceIntervalMs` (3s) so a single lost
  * heartbeat still resolves, and the queue is small because the send throttle
  * caps a peer at one line per second — anything beyond this is not a greeting
  * race, it is a peer talking at a client that never learned who they are.

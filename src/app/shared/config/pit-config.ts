@@ -1,3 +1,5 @@
+import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
+import { MAX_LEVEL } from '../types/pokemon';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
@@ -15,7 +17,11 @@ import type { DungeonDef } from './dungeon-registry';
  */
 export const PIT_ID = 'the-pit';
 export const PIT_SEGMENT_FLOORS = 5;
-export const PIT_BOSS_INTERVAL = 50;
+/**
+ * Owned by the contracts, because the server's unlock audit checks a Pit
+ * prize's floor against it — one number, so the arenas and the check agree.
+ */
+export { PIT_BOSS_INTERVAL };
 export const PIT_ENTRY_LEVEL = 5;
 export const PIT_NAME = `Pit of ${DUNGEON_REGISTRY.length} Trials`;
 
@@ -30,12 +36,12 @@ export function pitSegmentDef(floor: number): DungeonDef {
  * them outpace this ramp early and converge near it deep down. Tunable.
  */
 export function pitEnemyLevel(floor: number): number {
-    return Math.min(100, 2 + Math.round(floor * 0.8));
+    return Math.min(MAX_LEVEL, 2 + Math.round(floor * 0.8));
 }
 
 /** Pit "dungeon level" (map size growth, AI budget, penalty scaling). */
 export function pitDungeonLevel(floor: number): number {
-    return Math.min(100, 3 + Math.floor(floor * 0.75));
+    return Math.min(MAX_LEVEL, 3 + Math.floor(floor * 0.75));
 }
 
 /** Boss arenas land exactly on interval multiples (50, 100, …). */

@@ -54,19 +54,19 @@ export class SaveConflictHostService {
     private async ask(conflict: SaveConflict): Promise<void> {
         this.showing = conflict;
         try {
-            const ref = this.dialogs.open<SaveConflictDialogComponent, SaveConflict>(
+            const ref = this.dialogs.open<
                 SaveConflictDialogComponent,
-                {
-                    // A question the player must answer, like DialogService.confirm:
-                    // the role goes on the CDK container, and there is no dismiss
-                    // (see the component's doc for why).
-                    role: 'alertdialog',
-                    disableClose: true,
-                    data: conflict,
-                },
-            );
-            // DialogService types `closed` as the component; it emits the choice.
-            const choice = (await firstValueFrom(ref.closed)) as unknown as SaveConflictChoice;
+                SaveConflict,
+                SaveConflictChoice
+            >(SaveConflictDialogComponent, {
+                // A question the player must answer, like DialogService.confirm:
+                // the role goes on the CDK container, and there is no dismiss
+                // (see the component's doc for why).
+                role: 'alertdialog',
+                disableClose: true,
+                data: conflict,
+            });
+            const choice = await firstValueFrom(ref.closed);
             if (choice === 'server') {
                 await this.sync.keepServerSave();
             } else if (choice === 'local') {

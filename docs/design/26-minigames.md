@@ -168,9 +168,9 @@ the event vocabulary.
 |---|---|---|
 | seq minting, `resumeFrom`, host election (lowest peerId) | **lift** into `SeqTable<S,M>` | `shared/lib/multiplayer/seq-table.ts` |
 | stale-seq drop, gap detection, snapshot request | **lift** | same |
-| 5 s hash cadence (`floor-sync.service.ts:236`), mismatch → snapshot | **copy the rule**, generic over `def.hash` | `TableSessionService` (the proposal called it `TableSyncService`) |
+| 5 s hash cadence (`BALANCE.floorHashIntervalMs`), mismatch → snapshot | **copy the rule**, generic over `def.hash` | `TableSessionService` (the proposal called it `TableSyncService`) |
 | `FloorSimState` peers/rounds/enemies | **not used** — a table has seats, not rounds | — |
-| `MAX_PEERS`, presence sweep strikes (`protocol.ts:229-240`) | **copy** the constants, not the code | shipped in `seq-table.ts` itself (`TABLE_LEAVE_GRACE_MS`); no separate `table-protocol.ts` was created |
+| `MAX_PEERS`, presence sweep strikes (`protocol.ts:229-240`) | **copy** the constants, not the code | shipped in `seq-table.ts` itself; the leave grace is `BALANCE.yardLeaveGraceMs`; no separate `table-protocol.ts` was created |
 
 Floor sync itself is *not* refactored onto `SeqTable` in this milestone —
 `combat-replay.golden.spec.ts` and `floor-sim.spec.ts` guard it, and a table
@@ -246,15 +246,14 @@ scopes" idiom floors use with the `floor` field.
   seats (§4's persona picker).
 - **Resign / timeout / leave.** `tblLeave` from a seated peer is a resign;
   leaving the scene (presence location changes away from `'yard'` / `'plot'`)
-  is a resign after `TABLE_LEAVE_GRACE_MS` (`seq-table.ts:125`, 20 s — it
-  shipped as a module constant next to the host rules it paces, not as a
-  `BALANCE` knob; there is no `BALANCE.yardLeaveGraceMs`) so a phone
-  backgrounding for a moment does not forfeit. Timeouts exist only when a
+  is a resign after `BALANCE.yardLeaveGraceMs` (20 s, measured on the
+  host's `BALANCE.yardTableSweepMs` seat sweep) so a phone backgrounding for
+  a moment does not forfeit. Timeouts exist only when a
   clock was enabled (§8).
-- **Desync.** Host broadcasts `stateHash` every `TABLE_HASH_INTERVAL` moves
-  (`seq-table.ts:118`, **8** — a module constant, not `BALANCE.yardHashEvery`,
-  which does not exist; the proposal's default of 4 was doubled); a mismatch
-  requests `tblSnap`. A seq gap requests
+- **Desync.** Host broadcasts `stateHash` every `BALANCE.yardHashEvery`
+  moves (**8** — the proposal's default of 4 was doubled when it shipped, and
+  the owner kept the shipped value on 2026-09-28); a mismatch requests
+  `tblSnap`. A seq gap requests
   `tblSnap`. Both are the floor rules verbatim.
 - **Host-side sanity.** Since `legal()` is pure and both sides hold the
   state, a modified client cannot make an illegal move stick — the host
@@ -450,7 +449,8 @@ Doc 19 §5.1 decides this and it is restated as numbers:
 | `yardTicketsPerLoss` | 1 | showing up is rewarded; the cap is the balance |
 | `yardTicketCapPerDay` | 10 | per **day key** (doc 21 §4; `DayCycleService` when M-F lands, local key otherwise) |
 | `yardLeaveGraceMs` | 20 000 | §3.3 |
-| `yardHashEvery` | 4 | §3.3 |
+| `yardTableSweepMs` | 2 000 | §3.3 — the host's seat sweep, the clock the grace is measured on |
+| `yardHashEvery` | 8 | §3.3 — the proposal said 4; 8 shipped and was kept (owner, 2026-09-28) |
 | `yardAiNodeCap` | 60 000 | §4.1 |
 | `yardMunchlaxCaptureBias` | 0.7 | §4.1 |
 
@@ -624,7 +624,8 @@ way it will read `hub-chatter.ts`).
 
 - [x] `MinigameDef` contract + ~~`MINIGAMES`~~ **`YARD_GAMES`** registry; three launch games implemented as pure modules with `hash()` — shipped (`shared/lib/minigames/minigame-def.ts`, `yard-games.ts`, `chess/`, `gummi-drop.ts`, `concentration.ts`)
 - [x] `SeqTable` + `TableSessionService` (the proposal called it `TableSyncService`) + six `tbl*` actions in `PartySessionService`; host migration, snapshot, hash cadence — shipped (`seq-table.ts`, `table-session.service.ts`, `table-sim.spec.ts`)
-- [ ] `TableProp` in the yard scene; `PresenceLocation` `'yard'`; home furniture `table:` hook consumed (doc 22)
+- [ ] `TableProp` in the yard scene; `PresenceLocation` `'yard'`
+- [x] Home furniture `table:` hook consumed (doc 22) — shipped 2026-09-28. A `table` row implies the `play` walk-up verb (`interactVerbOf`, `shared/lib/home/home-interact.ts`), so the prize wall's `chess_table`, `card_table` and `gummi_table` answer the same `[E]` walk-up pass as a chair, and `plot.scene.ts`'s one dispatcher opens the yard's own `TableDialogComponent` straight into that game. The table id is `home:<plotKey>:<instanceId>` (`homeTableOpening`): solo it is a game against the townsfolk like the yard's, and a live visitor computes the owner's id and sits at the host's board (visitor-allowed: the table pays whoever sat down, from their own save). Specs: `home-interact.spec.ts` ("home game tables"), `table-dialog/home-table.spec.ts` (each table opens its game's lobby), `table-session.service.spec.ts` ("an owner and a visitor at the same home table sit at one board"). Until this, `table:` had no reader and the tables were decor
 - [x] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds — shipped
 - [x] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts` — shipped (`validate-story-keys.ts` reads the `keyBase` values out of that file)
 - [x] Tickets, cap, `pmdTownRecords.yard`; identical NPC/peer rates — shipped (`yard-tickets.ts`, `SaveService.recordYardTable`)

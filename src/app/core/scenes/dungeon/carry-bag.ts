@@ -46,3 +46,46 @@ export async function carryBagIntoRun(
         await save.removeFromBag(entry.itemId, entry.qty, { includeSticky: true });
     }
 }
+
+/** What a dojo bout's bag is made of — `DungeonRunService` answers both. */
+export interface DojoBagSource {
+    /** The open mat / an own-bag spar: a COPY of the home bag. */
+    dojoUsesBag(): boolean;
+    /** Otherwise the ruleset's fixed kit (`DOJO_KIT` in a `'kit'` spar). */
+    dojoArenaRules(): { kit: readonly { itemId: string; qty: number }[] };
+}
+
+/**
+ * Stock a dojo bout's run bag. The dojo takes NO bag: its rulesets each
+ * declare a fixed kit instead, which is the whole point — a belt has to say
+ * something about the fighter, and a pocketful of Reviver Seeds says
+ * something about the shop.
+ *
+ * Either way the home bag is only ever READ. The open mat's bag is a copy,
+ * so a Reviver Seed spent there is spent out of a duplicate; a kit is made
+ * from nothing and goes back to nothing. Neither path has a way back to
+ * `pmdBag`: the run inventory is discarded with the mat (the next
+ * `startDungeon` empties it), so "a bout writes nothing" holds in both
+ * directions.
+ */
+export async function stockDojoBag(
+    save: Pick<CarrySave, 'getBag'>,
+    runBag: CarryRunBag,
+    source: DojoBagSource,
+): Promise<void> {
+    if (!source.dojoUsesBag()) {
+        for (const item of source.dojoArenaRules().kit) {
+            runBag.addInventoryStack(item.itemId, item.qty);
+        }
+        return;
+    }
+    try {
+        for (const entry of await save.getBag()) {
+            for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
+                runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky);
+            }
+        }
+    } catch {
+        /* no bag yet */
+    }
+}

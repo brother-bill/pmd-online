@@ -100,11 +100,13 @@ its own levels) rather than on every row of a 104-entry list.
 > capped to the recommended dungeon level on first clear … on subsequent
 > runs, the level cap is lifted."
 
-- **Rule.** An expedition into a dungeon this save has NOT cleared: every
-  party Pokémon above `recommendedLevel` enters AT it. At or under it,
-  untouched. Once cleared, never again. Code:
-  `shared/lib/dungeon/progression/first-clear-cap.ts`; the level comes from
-  `recommendedLevel()` above and nowhere else.
+- **Rule.** An expedition into a dungeon this save has NOT cleared: the cap
+  is `max(recommendedLevel, BALANCE.starterLevel)`, and every party Pokémon
+  above it enters AT it. At or under it, untouched. Once cleared, never
+  again. Code: `shared/lib/dungeon/progression/first-clear-cap.ts`; the
+  level comes from `recommendedLevel()` above and nowhere else, floored at
+  the level the quiz starter and partner join at (`BALANCE.starterLevel`,
+  Lv 5 — the same key `SaveService` stamps them with).
 - **It is the dojo's level sync on a real run.** `firstClearEntrant` is built
   on `dojo/level-sync.ts`'s `levelSyncRow`: the copy drops to the cap, keeps
   its OWN four moves (even ones learned above the cap), and `createRosterStats`
@@ -136,8 +138,12 @@ its own levels) rather than on every row of a 104-entry list.
   "First clear: party capped to Lv N", who it touches, and each capped
   member as "Lv 30 → Lv 20 (capped)". In the run the HUD shows the capped
   level with a "Capped" tag, in words.
-- **Consequence worth knowing:** Tiny Woods is recommended for Lv 3 and the
-  starters are Lv 5, so a new save's first dungeon is played at Lv 3.
+- **Never below the starting level (owner, 2026-09-28).** Tiny Woods is
+  recommended for Lv 3 and dungeon 2 for Lv 4, under the starters' Lv 5.
+  Capped literally, a new save's first dungeon would be played at Lv 3
+  against a Lv 8 boss. "Fair but challenging": both cap at Lv 5 instead, so
+  a new save's starters walk in at their own level. Every dungeon
+  recommended at or above Lv 5 is unaffected.
 
 Display grouping: dungeons are badged by team-rank bands (doc 04) —
 1–10 Normal, 11–25 Bronze, 26–40 Silver, 41–55 Gold, 56–70 Diamond,

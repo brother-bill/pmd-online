@@ -2,7 +2,7 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
 import { chance, randInt, weightedIndex } from '../rng';
-import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
+import { chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../grid-util';
 import { areHostile, isEnemy, isNeutralToAi } from './entity-queries';
 import type {
     DungeonEntity,
@@ -55,17 +55,6 @@ import { allyTacticRules, type AllyTacticRules } from './ally-tactics';
  * - Action priority: ranged attack → melee attack → pursue → track memory → wander
  */
 
-
-const ALL_DIRS: Direction8[] = [
-    'down',
-    'down-right',
-    'right',
-    'up-right',
-    'up',
-    'up-left',
-    'left',
-    'down-left',
-];
 
 /** What the AI is looking at when it scores a status move. */
 interface StatusMoveSituation {
@@ -726,7 +715,7 @@ export class EnemyAI {
      */
     private static isInRoom(pos: GridPosition, isWalkable: (p: GridPosition) => boolean): boolean {
         let count = 0;
-        for (const dir of ALL_DIRS) {
+        for (const dir of PMD_DIRECTIONS) {
             const offset = DIRECTION_OFFSETS[dir];
             if (isWalkable({ x: pos.x + offset.x, y: pos.y + offset.y })) {
                 count++;

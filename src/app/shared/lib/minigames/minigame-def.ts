@@ -1,3 +1,5 @@
+import { hashString } from '@singularity/pmd-contracts';
+
 /**
  * The minigame contract (design doc 26 §1 — the Play Yard).
  *
@@ -201,11 +203,5 @@ export function isLegalMove<S, M>(def: MinigameDef<S, M>, state: S, seat: number
  * table protocol's periodic desync fingerprint.
  */
 export function hashSerializable(value: unknown): number {
-    const text = moveKey(value);
-    let hash = 2166136261;
-    for (let i = 0; i < text.length; i++) {
-        hash ^= text.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-    }
-    return hash >>> 0;
+    return hashString(moveKey(value));
 }

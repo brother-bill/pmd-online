@@ -215,16 +215,62 @@ describe('spar series scene lifecycle', () => {
                 isSpectator: () => spectator,
                 requestRematch: vi.fn(() => scene['restartSparGame']()),
             },
-            run: { sparring: () => ({}) },
+            run: { sparring: () => ({ seed: 7 }) },
+            townRecords: {
+                recordDojoOutcome: vi.fn(async () => ({ ticketsEarned: 2, ticketsCapped: 0 })),
+            },
             turnEngine: { resetSparCombatant },
             leaveSparArena,
         });
         return { scene, closed, resetSparCombatant, leaveSparArena };
     }
 
+    /** The payout call and the tickets the result sheet was handed. */
+    async function paid(s: ReturnType<typeof resultScene>, winnerTeam: string | null, game = 1) {
+        void s.scene['showSparResult']({ winnerTeam, reason: 'ko' }, game);
+        // The payout is a chain of already-settled promises: drain the
+        // microtask queue, no timer.
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        const open = s.scene['dialogService'].open as ReturnType<typeof vi.fn>;
+        const data = open.mock.lastCall?.[1]?.data as { tickets?: () => unknown };
+        return {
+            record: s.scene['townRecords'].recordDojoOutcome as ReturnType<typeof vi.fn>,
+            sheet: data.tickets?.(),
+        };
+    }
+
+    it.each([
+        ['a', 'win'],
+        ['b', 'loss'],
+        [null, 'draw'],
+    ] as const)('pays a fighter for a game won by %s as a %s (owner call 2026-09-28)', async (winner, outcome) => {
+        const s = resultScene();
+        const { record, sheet } = await paid(s, winner);
+        expect(record).toHaveBeenCalledExactlyOnceWith(outcome);
+        // The sheet shows what the ledger actually granted
+        expect(sheet).toEqual({ ticketsEarned: 2, ticketsCapped: 0 });
+    });
+
+    it('pays a spectator nothing — they fought nothing', async () => {
+        const s = resultScene(false, true);
+        const { record, sheet } = await paid(s, 'a');
+        expect(record).not.toHaveBeenCalled();
+        expect(sheet).toBeUndefined();
+    });
+
+    it('pays each game of a series once, however often its end is reported', async () => {
+        const s = resultScene();
+        const { record } = await paid(s, 'a', 1);
+        await paid(s, 'a', 1);
+        expect(record).toHaveBeenCalledOnce();
+        await paid(s, 'b', 2);
+        expect(record).toHaveBeenCalledTimes(2);
+        expect(record).toHaveBeenLastCalledWith('loss');
+    });
+
     it.each([false, true])('dismisses a peer result on restart without leaving (spectator=%s)', async spectator => {
         const s = resultScene(false, spectator);
-        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' }, 1);
         s.scene['restartSparGame']();
         await result;
         expect(s.resetSparCombatant).toHaveBeenCalledTimes(spectator ? 0 : 1);
@@ -234,7 +280,7 @@ describe('spar series scene lifecycle', () => {
 
     it('lets the host start the next game from its result dialog', async () => {
         const s = resultScene(true);
-        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' }, 1);
         s.closed.next('rematch');
         await result;
         expect(s.scene['floorSync'].requestRematch).toHaveBeenCalledOnce();
@@ -244,7 +290,7 @@ describe('spar series scene lifecycle', () => {
 
     it('still leaves when a peer explicitly chooses Done', async () => {
         const s = resultScene();
-        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' }, 1);
         s.closed.next('done');
         await result;
         expect(s.leaveSparArena).toHaveBeenCalledOnce();
@@ -252,7 +298,7 @@ describe('spar series scene lifecycle', () => {
 
     it('invalidates a pending result continuation during teardown', async () => {
         const s = resultScene();
-        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' });
+        const result = s.scene['showSparResult']({ winnerTeam: 'a', reason: 'ko' }, 1);
         s.scene['closeSparResult']();
         await result;
         expect(s.leaveSparArena).not.toHaveBeenCalled();

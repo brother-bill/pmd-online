@@ -10,7 +10,7 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { animatedObject } from '../../../shared/config/animated-objects.config';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { chebyshev, PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
@@ -30,22 +30,10 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * species outside sprite coverage is a townsfolk who is not there today.
  */
 
-/** PMDO facing indices, in `PMDAnimationDriver`'s own order. */
-const PMDO_DIRECTIONS: readonly Direction8[] = [
-    'down',
-    'down-right',
-    'right',
-    'up-right',
-    'up',
-    'up-left',
-    'left',
-    'down-left',
-];
-
 /** A `dir` property off the map, as a driver facing. Unknown reads as 'down'. */
 export function facingFor(dir: unknown): Direction8 {
-    return typeof dir === 'number' && dir >= 0 && dir < PMDO_DIRECTIONS.length
-        ? PMDO_DIRECTIONS[dir]
+    return typeof dir === 'number' && dir >= 0 && dir < PMD_DIRECTIONS.length
+        ? PMD_DIRECTIONS[dir]
         : 'down';
 }
 

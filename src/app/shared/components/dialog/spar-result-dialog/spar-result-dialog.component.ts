@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -13,6 +14,11 @@ export interface SparResultData {
     myTeam: string;
     /** Only the host can open the next game of a series. */
     canRematch: boolean;
+    /**
+     * What this game paid US, filled in when the ledger write lands. Stays
+     * undefined for a spectator, who fought nothing and is paid nothing.
+     */
+    tickets?: Signal<{ ticketsEarned: number; ticketsCapped: number } | undefined>;
 }
 
 /** 'rematch' asks for the next game; 'done' closes the match out. */
@@ -52,6 +58,19 @@ export type SparResultChoice = 'rematch' | 'done';
                 }
                 }
 
+                @if (data.tickets?.(); as tickets) {
+                @if (tickets.ticketsEarned > 0) {
+                <p class="tickets">
+                    🎟️ {{ t('story.dojo.results.tickets', { count: tickets.ticketsEarned }) }}
+                </p>
+                }
+                @if (tickets.ticketsCapped > 0) {
+                <p class="tickets muted">
+                    🎟️ {{ t('story.dojo.results.tickets-capped', { count: tickets.ticketsCapped }) }}
+                </p>
+                }
+                }
+
                 <p class="claimed">{{ t('story.dojo.result.claimed') }}</p>
             </div>
 
@@ -87,9 +106,14 @@ export type SparResultChoice = 'rematch' | 'done';
 
             .reason,
             .series,
-            .series-won {
+            .series-won,
+            .tickets {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .muted {
+                opacity: 0.7;
             }
 
             .claimed {

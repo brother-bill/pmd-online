@@ -207,15 +207,15 @@ export class PersonalityQuizScene extends BaseScene {
 
     /** One-time partner pick; the choice joins the party at level 5. */
     private async choosePartner(starterSpecies: string): Promise<void> {
-        const ref = this.dialogService.open<PartnerSelectDialogComponent, PartnerSelectData>(
+        const ref = this.dialogService.open<
             PartnerSelectDialogComponent,
-            {
-                data: { excludeSpecies: starterSpecies },
-                disableClose: true,
-            },
-        );
-        // DialogService types closed as the component; it emits close(species)
-        const partner = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+            PartnerSelectData,
+            string
+        >(PartnerSelectDialogComponent, {
+            data: { excludeSpecies: starterSpecies },
+            disableClose: true,
+        });
+        const partner = await firstValueFrom(ref.closed);
         if (partner) {
             // Stamps partnerRosterId — the story cast anchor (doc 13 §13)
             const entry = await this.saveService.recruitPartner(partner);

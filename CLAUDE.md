@@ -1,6 +1,6 @@
 # pmd-online — app instructions
 
-Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 3,
+Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 4 (4.2.1),
 Trystero P2P multiplayer (**no backend in the live session loop** — there IS
 a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
 the daily board, `pmd/registry` (the Guild Register), the Post Vault market
@@ -235,6 +235,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Dialog chrome: `PmdDialogFrameComponent` (+ global `.pmd-button`,
   `DialogService.confirm()`). Never hard-code panel borders/backgrounds in
   a dialog. Content inside `@if` blocks cannot reach projection slots.
+  `DialogService.open<T, D, R>` types what `closed` emits — pass `R`,
+  never cast `closed`.
 - Grid math: `shared/lib/dungeon/grid-util.ts` (direction tables,
   chebyshev/manhattan, deltaToDir). The pathfinder heuristic is octile —
   not chebyshev — leave it.
@@ -245,9 +247,36 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (`eslint-rules/`) fails a bare value use, `window.Phaser` and
   `vi.stubGlobal('Phaser', …)` — a spec's Phaser comes from
   `phaserModuleMock()`, so add what a subject reads THERE.
-- RNG: `chance()/randInt()/pick()` in `shared/lib/dungeon/rng.ts`; each
-  consumes exactly one seeded draw (determinism).
-- Tuning numbers: ALL of them go in `shared/config/balance.config.ts`.
+- RNG: `chance()/randInt()/pick()/weightedIndex()` in
+  `shared/lib/dungeon/rng.ts`; each consumes exactly one seeded draw
+  (determinism). A seed hash or a fresh stream is `hashString`/`mulberry32`
+  from `@singularity/pmd-contracts`, and a (seed, n) sub-seed — a floor, a
+  round — is `rng.ts`'s `mixSeed` — never a new private copy. The copies
+  left are different shapes on purpose (`kitchen-rng.ts`'s serialisable
+  state, `floor-state.ts`'s numeric hash, `yard-games.ts`'s stream seed,
+  `save-content.ts`, `schema-fingerprint.ts`, which may not import);
+  `rng-dedup.equivalence.spec.ts` pins the swapped ones bit-identical.
+- Tuning numbers: ALL of them go in `shared/config/balance.config.ts` —
+  multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
+  `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only
+  wire-semantic constants. `BALANCE.starterLevel` is THE starting level.
+- Multiplayer: `electHost()` (`shared/lib/multiplayer/host-election.ts`) is
+  the one election — the channel owns only its candidate set. Every party
+  channel's payload goes through a `parse*` validator in
+  `shared/lib/multiplayer/parse.ts` before it touches state; a new channel
+  without one is a bug.
+- Errors: a write nobody awaits ends in
+  `.catch(crashReports.reportRejection('<where>'))`
+  (`CrashReportService`); anything else uncaught already reaches it through
+  `CrashReportingErrorHandler`.
+- Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
+  Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
+  so a door and its Charter row cannot disagree. Story beats in a scene are
+  raised through `StoryDirectorService.moment()`.
+- Home tiers: `clampHomeTier()` / `HOME_TIER_COUNT` (`shared/config/home.config.ts`)
+  before indexing any `*ByTier` table.
+- Unlock ledger: `prizeSource` is passed explicitly by the call site that
+  grants a prize — never derived from the roster entry's origin.
 - Save schemas (`database.schema.ts`): a version bump needs exactly one
   strategy per version in `saveCollections()` — a missing one is DM4 on every
   returning player's boot (#436), an extra one is COL12 under RxDB dev-mode —
@@ -310,8 +339,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   maps: `BALANCE.walkUpPromptRadiusPx`. Map collision fixtures come from
   `pnpm run emit:map-obstacles <map>`, and `src/testing/station-reach.ts`
   is what proves a station can actually be walked to.
-- UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-menu-border`,
-  `UI_SFX_VOLUME` (ui-sfx.config.ts), `LibGamepadButton` for pad indices.
+- UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
+  `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
+  literals; `--pmd-menu-border` is a border-IMAGE value, never a colour
+  (`ui-colours.config.spec.ts`). `UI_SFX_VOLUME` (ui-sfx.config.ts),
+  `LibGamepadButton` for pad indices.
 - UI magnification: one model, `shared/config/ui-scale.config.ts` — read it
   before touching any scaling. `--ui-magnification` is the source of truth
   and there is exactly one legibility floor (`MIN_UI_MAGNIFICATION`). Two
@@ -341,6 +373,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   before widening it: a line whose text contains a glyph Pokemon-MD lacks
   (`💰 × · 🎟 ✨`) is currently sized by the *fallback* face and needs a
   bigger box, which is why this is not declared pane-wide.
+  For a dialog TITLE that bigger box is `UI_FALLBACK_LINE_HEIGHT` (1.2),
+  and it is declared ONCE, in styles.scss next to the 0.625 rule: keyed on
+  `:lang(es)`/`:lang(ja)` (`<html lang>` follows the active pack via
+  `provideDocumentLanguage`), plus `class="title fallback-face"` on an
+  ENGLISH title that carries such a glyph. A translation pass adds nothing
+  to a dialog's styles; `ui-scale.config.spec.ts` fails on a component that
+  re-declares a heading line-height, on an unmarked English fallback title,
+  and on a new language pack the rule does not list.
 
 ## Content rules
 

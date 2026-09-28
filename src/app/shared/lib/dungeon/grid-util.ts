@@ -31,8 +31,57 @@ export const DIR_ORDER: readonly Direction8[] = [
     'up-left',
 ];
 
+/**
+ * PMD SpriteCollab row order — the `NNN` in `Idle-Anim_NNN_FFF.png`, and the
+ * index a PMDO map's `dir` property and an offsets row's `direction` use.
+ * Starts at down and runs counter-clockwise, so it is NOT DIR_ORDER: that one
+ * is the sweep order for area moves, this one is what the art is cut in.
+ */
+export const PMD_DIRECTIONS = [
+    'down',
+    'down-right',
+    'right',
+    'up-right',
+    'up',
+    'up-left',
+    'left',
+    'down-left',
+] as const satisfies readonly Direction8[];
+
+/**
+ * A facing's SpriteCollab row (see PMD_DIRECTIONS). Takes a plain string
+ * because a manifest's `available_directions` is untyped; -1 for anything
+ * that is not a facing.
+ */
+export function pmdDirIndex(dir: string): number {
+    return (PMD_DIRECTIONS as readonly string[]).indexOf(dir);
+}
+
 /** All 8 neighbor deltas, in DIR_ORDER. */
 export const ALL_OFFSETS: readonly GridPosition[] = DIR_ORDER.map(d => DIRECTION_OFFSETS[d]);
+
+/*
+ * The same 8 deltas in two other orders. A loop that draws RNG, emits, or
+ * stops early per neighbour is keyed to its walk order, so these are NOT
+ * interchangeable with ALL_OFFSETS — pick the one the call site always used.
+ */
+
+/**
+ * Reading order: top row left→right, then the middle, then the bottom row.
+ * Synchronize / Aftermath walk it, so it decides whose log line comes first.
+ */
+export const ROW_MAJOR_OFFSETS: readonly GridPosition[] = (
+    ['up-left', 'up', 'up-right', 'left', 'right', 'down-left', 'down', 'down-right'] as const
+).map(d => DIRECTION_OFFSETS[d]);
+
+/**
+ * The four cardinals clockwise from 'up', then the four diagonals clockwise
+ * from 'up-right'. The party-spawn BFS walks it, so it decides which peer
+ * gets which tile on every client.
+ */
+export const CARDINAL_FIRST_OFFSETS: readonly GridPosition[] = (
+    ['up', 'right', 'down', 'left', 'up-right', 'down-right', 'down-left', 'up-left'] as const
+).map(d => DIRECTION_OFFSETS[d]);
 
 export function dirToDelta(dir: Direction8): GridPosition {
     return DIRECTION_OFFSETS[dir];
@@ -49,6 +98,34 @@ export function deltaToDir(dx: number, dy: number): Direction8 {
     if (sy < 0) return sx < 0 ? 'up-left' : sx > 0 ? 'up-right' : 'up';
     if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
     return sx < 0 ? 'left' : 'right';
+}
+
+/**
+ * Screen-space octants clockwise from 'right' (y grows down), indexed by
+ * `round(angle / 45°)` — the order `atan2` sweeps, so NOT DIR_ORDER.
+ */
+const OCTANT_DIRS = [
+    'right',
+    'down-right',
+    'down',
+    'down-left',
+    'left',
+    'up-left',
+    'up',
+    'up-right',
+] as const satisfies readonly Direction8[];
+
+/**
+ * Snap an angle (radians, `Math.atan2(dy, dx)` in screen space) to the
+ * nearest octant, so every direction gets an equal 45° arc. The old
+ * sign-per-axis mapping (deltaToDir) gave the cardinals a ~0° arc on a pad —
+ * an analog axis is never exactly 0, so any tilt read as a diagonal
+ * (2026-07-21). A boundary rounds toward +∞: +22.5° is 'down-right',
+ * -22.5° is 'right'; ±π are both 'left'.
+ */
+export function angleToDir8(radians: number): Direction8 {
+    const octant = ((Math.round(radians / (Math.PI / 4)) % 8) + 8) % 8;
+    return OCTANT_DIRS[octant];
 }
 
 /** Chessboard distance — PMD range/adjacency metric (diagonals count 1). */

@@ -1,7 +1,9 @@
 import { RAID_FLOORS } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 export type { RaidWeek } from '@singularity/pmd-contracts';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { MAX_LEVEL } from '../types/pokemon';
+import { BALANCE } from './balance.config';
+import { DUNGEON_REGISTRY, enemyLevelForFloor } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
 export { RAID_FLOORS, RAID_SCHEDULE, raidForWeek, raidWeekKey } from '@singularity/pmd-contracts';
@@ -71,16 +73,22 @@ export function raidDungeonDef(week: RaidWeek): DungeonDef | undefined {
     };
 }
 
-/** Enemy level on a raid floor: a steady climb across the 20 floors. */
+/**
+ * Enemy level on a raid floor: the main quest's floor ramp, climbing
+ * `raidLevelSpan` levels across the RAID_FLOORS floors.
+ */
 export function raidEnemyLevel(floor: number): number {
-    const clamped = Math.max(1, Math.min(RAID_FLOORS, floor));
-    const progress = (clamped - 1) / Math.max(1, RAID_FLOORS - 1);
-    return Math.min(100, RAID_DUNGEON_LEVEL + Math.floor(progress * 8));
+    return enemyLevelForFloor(
+        RAID_DUNGEON_LEVEL,
+        Math.min(RAID_FLOORS, floor),
+        RAID_FLOORS,
+        BALANCE.raidLevelSpan,
+    );
 }
 
 /** The raid boss's level — above everything the expedition threw at you. */
 export function raidBossLevel(): number {
-    return Math.min(100, RAID_DUNGEON_LEVEL + 8 + RAID_BOSS_LEVEL_BONUS);
+    return Math.min(MAX_LEVEL, RAID_DUNGEON_LEVEL + BALANCE.raidLevelSpan + RAID_BOSS_LEVEL_BONUS);
 }
 
 // ─── Reward arbitration ───

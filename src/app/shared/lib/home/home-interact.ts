@@ -1,5 +1,7 @@
+import { hashString } from '@singularity/pmd-contracts';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../../config/furniture-registry';
+import { MAX_ID_CHARS } from '../multiplayer/parse';
 import { cellKey, footprintCells } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
 
@@ -14,8 +16,9 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * dialog — and `plot.scene.ts` has exactly one dispatcher, keyed on this.
  *
  * MP-1 (doc 22 §6): a visitor renders somebody else's house and never writes
- * to it. Two of the five verbs are pure looking (`sit`, `read`) and are
- * offered to a visitor; the three that touch the owner's save (`sleep`
+ * to it. Three of the six verbs write nothing of the owner's (`sit`, `read`,
+ * and `play`, whose table pays whoever sat at it out of their OWN save) and
+ * are offered to a visitor; the three that touch the owner's save (`sleep`
  * advances their day, `chest` is their storage, `water` is their garden) are
  * REFUSED OUT LOUD rather than hidden, because a chair you cannot sit in
  * with no explanation reads as a broken chair (doc 22 §10 / doc 19 §7).
@@ -30,8 +33,13 @@ export interface HomeInteractVerb {
      * adjacent", WCAG 2.4.6). Spelled out in full rather than built from the
      * verb id: `scripts/validate-story-keys.ts` scans for literals, and a key
      * assembled at runtime is a key nothing can check.
+     *
+     * Null means "say the PIECE's name" (`def.nameKey`). Only `play` does:
+     * the Play Yard's own prompt over the same table is the table's name
+     * ("Chess Table"), and a home table saying the same thing is the
+     * consistency, where a bare "Play" would not say which game.
      */
-    nameKey: string;
+    nameKey: string | null;
     /**
      * A visitor may take this verb. True only for verbs that write NOTHING —
      * see the MP-1 note above.
@@ -50,7 +58,57 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
     sleep: { verb: 'sleep', nameKey: 'story.home.interact.verb.sleep', visitor: false },
     chest: { verb: 'chest', nameKey: 'story.home.interact.verb.chest', visitor: false },
     water: { verb: 'water', nameKey: 'story.home.interact.verb.water', visitor: false },
+    play: { verb: 'play', nameKey: null, visitor: true },
 };
+
+/**
+ * The verb a row offers: its declared `interact`, or `play` for a game table.
+ *
+ * A `table` row declares no `interact` of its own — the game id IS the
+ * declaration (doc 26 §5's prize tables). Deriving it here rather than asking
+ * each row to spell both means a table can never again be sold as decor that
+ * does nothing, which is exactly what shipped with #474.
+ */
+export function interactVerbOf(def: FurnitureDef): InteractVerb | undefined {
+    return def.interact ?? (def.table ? 'play' : undefined);
+}
+
+/** What a home game table hands the Play Yard's `TableDialogComponent`. */
+export interface HomeTableOpening {
+    gameId: string;
+    tableId: string;
+}
+
+/**
+ * The lobby a placed game table opens: the yard's own game, at a table id
+ * that names THIS piece in THIS house.
+ *
+ * `plotKey` is `HomeVisitStore.plotKey` — our own peer id at home and the
+ * owner's on a live visit — so the owner and every visitor standing at the
+ * same piece compute the same id and `TableSessionService` seats them at one
+ * board, with no discovery handshake (the yard's `yard:<game>` trick, scoped
+ * to a house). The instance id keeps two chess tables in one house apart.
+ *
+ * Every wire parser caps an id at `MAX_ID_CHARS`, and a `tblHello` whose id
+ * is longer is dropped on the floor. A live peer id never gets near it, but
+ * an async visit's plot key carries a whole user id, so an over-long key is
+ * folded to its hash rather than trusted to fit.
+ */
+export function homeTableOpening(
+    def: FurnitureDef,
+    item: PlacedItem,
+    plotKey: string,
+): HomeTableOpening | undefined {
+    if (!def.table) return undefined;
+    const tableId = `home:${plotKey}:${item.instanceId}`;
+    return {
+        gameId: def.table,
+        tableId:
+            tableId.length <= MAX_ID_CHARS
+                ? tableId
+                : `home:#${hashString(plotKey).toString(36)}:${item.instanceId}`,
+    };
+}
 
 /** What the line "you cannot do that in someone else's house" is keyed as. */
 export const VISITOR_REFUSAL_KEY = 'story.home.visit.read-only';
@@ -106,8 +164,9 @@ function verbItemAt(room: RoomLayout, cell: Cell): InteractTarget | undefined {
     let best: InteractTarget | undefined;
     for (const item of room.placed) {
         const def = getFurnitureDef(item.furnitureId);
-        if (!def?.interact) continue;
-        const verb = HOME_INTERACT[def.interact];
+        const verbId = def ? interactVerbOf(def) : undefined;
+        if (!def || !verbId) continue;
+        const verb = HOME_INTERACT[verbId];
         if (!verb) continue;
         if (!footprintCells(def, item).some(c => cellKey(c.x, c.y) === key)) continue;
         // Later layers win: a vase on a table is not what you sit on, but if

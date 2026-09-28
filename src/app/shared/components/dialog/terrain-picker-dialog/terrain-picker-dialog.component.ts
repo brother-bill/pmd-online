@@ -138,17 +138,6 @@ interface TerrainRow {
                 max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            /* This heading's ja value is CJK, which the 80-codepoint game
-               font does not carry — so the line is sized by a FALLBACK face
-               whose box is roughly twice as tall, and the global h2.title
-               line-height of 0.625 would halve it. Its own box, stated next
-               to the text that needs it (ui-scale.config.spec audits exactly
-               this). Selector specific enough (0,2,2) to beat the global rule
-               outright rather than bet on stylesheet order. */
-            app-pmd-dialog-frame h2.title {
-                line-height: 1.2;
-            }
-
             .title {
                 margin: 0 0 4px;
                 font-size: calc(18px * var(--ui-font-scale, 1));

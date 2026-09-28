@@ -12,6 +12,7 @@
  */
 
 import { BALANCE } from './balance.config';
+import { MAX_LEVEL } from '../types/pokemon';
 
 /** Theme tags drive spawn-table generation (doc 02 §5 rule 1). */
 export type ThemeTag =
@@ -156,7 +157,7 @@ export function floorsForDungeon(index: number): number {
 
 /** Dungeon level: one linear ramp across the whole quest. */
 export function dungeonLevel(index: number): number {
-    return Math.min(100, 3 + Math.round((index - 1) * BALANCE.dungeonLevelSlope));
+    return Math.min(MAX_LEVEL, 3 + Math.round((index - 1) * BALANCE.dungeonLevelSlope));
 }
 
 /**
@@ -173,19 +174,24 @@ export function dungeonLevel(index: number): number {
  * but would have put floor 100 at DL+99 — an 80-floor dungeon would have
  * ended 90 levels above its own boss. The ramp is proportional now, so the
  * band is the same shape at every length.
+ *
+ * `span` is how many levels the ramp climbs from first floor to last. It is
+ * the main quest's `dungeonFloorLevelSpan` unless a mode has its own (the
+ * weekly raid's `raidLevelSpan`) — one ramp, not a copy per mode.
  */
 export function enemyLevelForFloor(
     dl: number,
     floor: number,
     floors: number = MIN_DUNGEON_FLOORS,
+    span: number = BALANCE.dungeonFloorLevelSpan,
 ): number {
     const lastFloor = Math.max(1, floors);
     const progress = lastFloor > 1 ? (Math.max(1, floor) - 1) / (lastFloor - 1) : 0;
-    return Math.max(1, Math.min(100, dl + Math.floor(progress * BALANCE.dungeonFloorLevelSpan)));
+    return Math.max(1, Math.min(MAX_LEVEL, dl + Math.floor(progress * span)));
 }
 
 export function bossLevel(dl: number): number {
-    return Math.min(100, dl + BALANCE.dungeonBossLevelOffset);
+    return Math.min(MAX_LEVEL, dl + BALANCE.dungeonBossLevelOffset);
 }
 
 /**

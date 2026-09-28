@@ -690,7 +690,7 @@ export class SaveService {
             },
             result: null,
         }));
-        const entry = await this.addToRoster(starterSpecies, 5, { origin: 'quiz' });
+        const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, { origin: 'quiz' });
         // Re-checked inside the lock rather than against the snapshot above:
         // the roster insert sits between the two, and the anchor is exactly
         // the kind of never-re-stamped field a lost update would overwrite.
@@ -707,7 +707,7 @@ export class SaveService {
      * is recorded as the story Partner. Never re-stamped.
      */
     async recruitPartner(species: string): Promise<PmdRosterEntry> {
-        const entry = await this.addToRoster(species, 5, { origin: 'partner' });
+        const entry = await this.addToRoster(species, BALANCE.starterLevel, { origin: 'partner' });
         await this.mutateProfile(current =>
             current.partnerRosterId
                 ? { patch: {}, result: null }
@@ -802,11 +802,26 @@ export class SaveService {
              */
             registeredAt?: string;
             /**
+             * Which prize rule this acquisition is claiming, if it is a prize
+             * at all — and the ONLY thing that puts a recruit in the unlock
+             * audit ledger. Set by the three places a prize is actually won:
+             * the Pit's arena victory (`pit-trial`), the raid legendary
+             * (`weekly-raid`) and `RegistryService.claimPrize`, which carries
+             * whichever of the two the held prize was won under.
+             *
+             * Deliberately NOT derived from `origin`. `boss` is also the
+             * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
+             * and is no prize; reading `boss` as `pit-trial` sent every one of
+             * those to the server as a Pit trial with no floor, and each came
+             * back `prize-floor-impossible` (Sentry 7749663525, 2026-09-24).
+             */
+            prizeSource?: PrizeSource;
+            /**
              * The run this one was WON in — dungeon, floor and the party's
-             * shared run seed. Only the prize origins (`boss`, `raid`) carry
-             * it, and only they need it: the unlock audit ledger's one hard
-             * rule about a recruit is that a shiny boss prize has to come off
-             * a floor that can hold a boss arena (owner 2026-09-21).
+             * shared run seed. Every `prizeSource` carries it, because the
+             * unlock audit ledger's one hard rule about a recruit is that a
+             * shiny boss prize has to come off a floor that can hold a boss
+             * arena (owner 2026-09-21).
              */
             run?: UnlockRunRef;
         } = {},
@@ -840,22 +855,19 @@ export class SaveService {
             recruitedAt: new Date().toISOString(),
         };
         await collections.pmdRoster.insert(entry);
-        // Prizes only. An ordinary wild recruit is not an unlock — it happens
-        // everywhere, which is the point of it — and a ledger row per
-        // recruitment would bury the handful that mean something under
-        // thousands that do not. The two that DO mean something are the ones
-        // with a floor rule behind them: the weekly raid legendary and the
-        // Pit's shiny boss trial (owner 2026-09-21). The map below is what
-        // turns an origin into the rule the server should apply — see
-        // `PrizeSourceSchema` for why the ledger does not just carry the
-        // origin itself.
-        const prizeSource = PRIZE_SOURCE_BY_ORIGIN[entry.origin ?? 'unfiled'];
-        if (prizeSource) {
+        // Prizes only. An ordinary recruit — wild, or a story boss moved to
+        // join on a revisit — is not an unlock: it happens everywhere, which
+        // is the point of it, and a ledger row per recruitment would bury the
+        // handful that mean something under thousands that do not. The two
+        // that DO mean something are the ones with a floor rule behind them:
+        // the weekly raid legendary and the Pit's shiny boss trial (owner
+        // 2026-09-21), and the caller that won one says so (`prizeSource`).
+        if (opts.prizeSource) {
             await this.unlockLedger.record(
                 'recruit',
                 entry.id,
                 await this.unlockLedger.snapshot(await this.getProfile(), {
-                    prizeSource,
+                    prizeSource: opts.prizeSource,
                     ...(opts.run ? { run: opts.run } : {}),
                 }),
             );
@@ -2418,18 +2430,3 @@ export class SaveService {
         });
     }
 }
-
-
-/**
- * Which prize rule the ledger should apply to a recruit, by roster origin —
- * and `undefined` for every origin that is not a prize, which is what keeps
- * ordinary recruitment out of the audit ledger entirely.
- *
- * A map rather than two `===` checks so the answer to "is this origin a prize"
- * lives in one place next to the answer to "which rule", and so a new prize
- * origin is one row here rather than a condition someone has to find.
- */
-const PRIZE_SOURCE_BY_ORIGIN: Partial<Record<RosterOrigin, PrizeSource>> = {
-    boss: 'pit-trial',
-    raid: 'weekly-raid',
-};

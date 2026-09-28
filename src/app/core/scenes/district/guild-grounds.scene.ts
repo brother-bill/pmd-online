@@ -662,12 +662,10 @@ export class GuildGroundsScene extends DistrictScene {
         // bout", not "not the dojo".
         for (;;) {
             this.selectOpen = true;
-            const ref = this.dialogService.open<DojoDialogComponent, undefined>(
+            const ref = this.dialogService.open<DojoDialogComponent, undefined, DojoBoutChoice>(
                 DojoDialogComponent,
             );
-            const choice = (await firstValueFrom(ref.closed)) as unknown as
-                | DojoBoutChoice
-                | undefined;
+            const choice = await firstValueFrom(ref.closed);
             this.selectOpen = false;
             if (!choice) return;
             if ((await this.launchDojoBout(choice)) !== 'declined') return;
@@ -718,7 +716,7 @@ export class GuildGroundsScene extends DistrictScene {
             ...row,
             name: this.storyState.speciesName(row.species),
         }));
-        const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData>(
+        const ref = this.dialogService.open<LevelSyncDialogComponent, LevelSyncData, boolean>(
             LevelSyncDialogComponent,
             {
                 // A question the player must answer, like every other
@@ -732,7 +730,7 @@ export class GuildGroundsScene extends DistrictScene {
                 },
             },
         );
-        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+        return (await firstValueFrom(ref.closed)) === true;
     }
 
     private async pendingSosState(): Promise<PmdRunState | null> {
@@ -801,13 +799,11 @@ export class GuildGroundsScene extends DistrictScene {
             // set the player finished must not evaporate because of how they
             // shut the panel.
             let settled: RpsMatchResult | undefined;
-            const ref = this.dialogService.open<RpsDialogComponent, RpsDialogData>(
+            const ref = this.dialogService.open<RpsDialogComponent, RpsDialogData, RpsMatchResult>(
                 RpsDialogComponent,
                 { data: { onResult: match => (settled = match) } },
             );
-            const closedWith = (await firstValueFrom(ref.closed)) as unknown as
-                | RpsMatchResult
-                | undefined;
+            const closedWith = await firstValueFrom(ref.closed);
             const result = closedWith ?? settled;
             // Walking out mid-set is not a loss — an undecided set has no
             // result, and he says so rather than claiming one.

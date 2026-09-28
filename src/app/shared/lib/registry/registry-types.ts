@@ -11,6 +11,7 @@
  * roster either way — just without its seal until the reply lands.
  */
 
+import type { PrizeSource } from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../core/services/database/database.service';
 
 /** Local mint queue data, adapted to the origin-specific shared API contracts. */
@@ -116,6 +117,14 @@ export interface PendingPrize {
     weekKey?: string;
     /** How the register files it once claimed. */
     origin: 'raid' | 'boss';
+    /**
+     * The prize rule it was won under, handed to `addToRoster` when it is
+     * claimed so the unlock audit ledger records the prize the holder won —
+     * never re-derived from `origin`, which cannot tell a Pit trial from an
+     * ordinary boss recruit. Absent on prizes held by a build that predates
+     * it; `RegistryService.claimPrize` says what those read as.
+     */
+    prizeSource?: PrizeSource;
     /**
      * The run it was won in — dungeon, floor and the party's shared run seed.
      * Carried through the hold so the unlock audit ledger's row still names

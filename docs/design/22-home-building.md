@@ -295,7 +295,9 @@ export interface FurnitureDef extends ObjectConfig {
   rotations: 1 | 2 | 4;           // how many distinct orientations exist
   walkable?: boolean;             // rugs and floor mats
   surfaceSlots?: number;          // a table that holds small items
-  table?: string;                 // doc 26 minigame id — this object is a game table
+  table?: string;                 // doc 26 minigame id — this object is a game table; implies the
+                                  // `play` verb, which opens the yard's lobby for that game (shipped
+                                  // 2026-09-28: `home-interact.ts` interactVerbOf / homeTableOpening)
   interact?: 'sit' | 'sleep' | 'read' | 'chest';
   outdoors?: boolean;             // may go in exterior slots
 }
@@ -757,7 +759,7 @@ advantage.
 - [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`core/services/home/home-editor.store.ts`, `shared/components/overlays/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
 - [x] Residents from storage-slot roster entries; lines keyed with species variants — shipped (`home-residents.service.ts:63` filters `partySlot === -1`; `lineKey`/`speciesVariantKey` at `:120,128` over `story.home.resident.*`)
-- [ ] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT)
+- [x] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT) — client side shipped: `core/services/home/home-visit.store.ts` (live: the visitor's `homeOwner` presence, answered by the owner's targeted `homeSnap` — `party-session.service.ts:1000` makes the action, `sendHomeSnap` at `:1391`; async: `GET /pmd/homes/:userId`; no write path, and the editor refuses while `readOnly()`), `shared/components/dialog/home-visit-dialog/` (directory, friends and model tabs), `plot.scene.ts:2086,2097` `beginVisit`; `home.service.ts` publishes via `PUT /pmd/homes/mine` behind `BALANCE.homePublishThrottleMs` (5 min) and pages `GET /pmd/homes`. `'friends'` is a settable visibility, but the Friends tab stays hidden behind `HOME_FRIENDS_AVAILABLE = false` (`home.service.ts:72`) until the doc 19 §4 friend routes exist. The server side (`pmd_home_snapshot`, the routes and their throttler) is api-time's and is not verified here
 - [ ] Offline face: "the road is quiet" + model homes; nothing in §1–§5, §7 touches the network
 - [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green
 - [ ] Every number in `BALANCE`; placeholder primitives for every catalogue row until art lands

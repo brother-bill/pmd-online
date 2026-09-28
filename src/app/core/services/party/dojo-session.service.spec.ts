@@ -128,9 +128,6 @@ interface Client {
     betting: ReturnType<typeof fakeBetting>;
 }
 
-/** Every client's injector, destroyed after each test so no lobby outlives it. */
-const injectors: EnvironmentInjector[] = [];
-
 /** A party: every client connected to every other, each with its own lobby. */
 function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: (id: string) => Client } {
     const net = new FakeNet();
@@ -149,7 +146,7 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
             ],
             TestBed.inject(EnvironmentInjector),
         );
-        injectors.push(injector);
+        clientInjectors.push(injector);
         const dojo = injector.get(DojoSessionService);
         dojo.listen();
         return (c[id] = { id, injector, dojo, session, records, betting });
@@ -194,11 +191,34 @@ async function seatAndReady(net: { c: Record<string, Client> }, seated: string[]
     for (const id of seated) await net.c[id].dojo.refreshTickets();
 }
 
+/**
+ * Every client's injector, destroyed after each test. They hang off TestBed's
+ * but are not destroyed with it, so without this a lobby's sweep interval
+ * outlived its test and fired inside whatever spec file ran next in the
+ * worker (it held the pointer bump on 2026-09-28).
+ */
+const clientInjectors: EnvironmentInjector[] = [];
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
-    for (const injector of injectors.splice(0)) if (!injector.destroyed) injector.destroy();
+    for (const injector of clientInjectors.splice(0)) if (!injector.destroyed) injector.destroy();
     vi.useRealTimers();
     TestBed.resetTestingModule();
+});
+
+describe('a lobby torn down mid-handshake', () => {
+    it('stops its sweep: nothing fires after its injector is destroyed', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        net.drop = packet => packet.action === 'dojoStart';
+        await c['a'].dojo.start(7);
+        await settle();
+        for (const injector of clientInjectors.splice(0)) injector.destroy();
+        await settle(GIVE_UP_MS * 2);
+        expect(c['a'].betting.cancel).not.toHaveBeenCalled();
+        expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
+        expect(c['a'].dojo.abortedStart()).toBeNull();
+    });
 });
 
 describe('Spar lobby seating is the lobby host’s (audit F5)', () => {
