@@ -10,7 +10,7 @@ export class FloorEventJournal {
     }
 
     record(event: FloorEvent): void {
-        // Hashes name the current seq; they do not consume an ordered slot.
+        // A hash consumes no seq, so it has no ordered slot (protocol.ts header).
         if (event.body.kind === 'stateHash') return;
         const last = this.events[this.events.length - 1];
         if (last && event.floor === last.floor && event.seq <= last.seq) return;

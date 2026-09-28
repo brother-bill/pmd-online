@@ -1049,17 +1049,10 @@ export class FloorHost {
     }
 
     /**
-     * Desync fingerprint. Deliberately does NOT consume a seq number:
-     * stateHash events are consumed by the checker without being applied,
-     * so a seq-numbered hash after a quiet period read as a "lost event"
-     * and triggered an endless snapshot-request loop every 5s.
+     * Desync fingerprint. Consumes no seq — the rule and its reason are
+     * stated once, in `protocol.ts`'s header ("a fingerprint consumes no seq").
      */
     stateHashEvent(hash: number): FloorEvent {
         return { seq: this.nextSeq - 1, floor: this.floor, body: { kind: 'stateHash', hash } };
     }
-}
-
-/** Deterministic host election (doc 10 §2): lowest peer id present. */
-export function electHost(peerIds: string[]): string {
-    return [...peerIds].sort()[0] ?? '';
 }

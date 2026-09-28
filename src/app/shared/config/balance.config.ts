@@ -149,6 +149,16 @@ export const BALANCE = {
     partyWhereaboutsWaitMs: 6_000,
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
+    /**
+     * The party cap (`MAX_PEERS` in `party-session.service.ts`): how long a
+     * joiner counts as ARRIVING after opening the room. An arrival honours a
+     * full party's `partyFull` and refuses nobody; after this it is settled,
+     * refuses arrivals when full, and ignores a `partyFull` — which could
+     * only be a teammate trying to kick it. Generous for a slow ICE route:
+     * a refusal leaves the moment the member's link to you comes up, and
+     * yours to them comes up at the same time.
+     */
+    partyFullRefusalWindowMs: 30_000,
 
     /**
      * Party status screen (co-op ping + HP). `partyPingProbeMs` is how often

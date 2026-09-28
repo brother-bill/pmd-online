@@ -14,9 +14,18 @@ import { forgetParty, recallParty, restoreParty } from './remembered-party';
  * automatic, irreversible re-entry would trap a player who refreshed to LEAVE.
  * `empty` means no peer was reachable after every bounded attempt (not proof
  * that nobody exists); `offline` is a synchronous signaling failure, which is
- * not the code's fault and does not clear it.
+ * not the code's fault and does not clear it. `full` means the party filled
+ * our seat while we were away (`MAX_PEERS`): the session was refused and has
+ * left, and the code is forgotten with it.
  */
-export type RejoinStatus = 'idle' | 'rejoining' | 'retrying' | 'rejoined' | 'empty' | 'offline';
+export type RejoinStatus =
+    | 'idle'
+    | 'rejoining'
+    | 'retrying'
+    | 'rejoined'
+    | 'empty'
+    | 'offline'
+    | 'full';
 
 /**
  * Reload → back in the party (owner, 2026-09-21).
@@ -89,11 +98,27 @@ export class PartyRejoinService {
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
 
+        // Refused as full. Checked before anything else here: the session has
+        // already left, which the check below would otherwise read as a
+        // superseded attempt and report as nothing at all.
+        effect(() => {
+            const refused = this.session.refusedFull();
+            const status = this._status();
+            if (refused === null || refused !== this._code()) return;
+            if (status !== 'rejoining' && status !== 'retrying' && status !== 'rejoined') return;
+            this.cycle += 1;
+            this.clearPeerWait();
+            this.activeSessionEpoch = null;
+            this.finishFollow(null);
+            this.settle('full');
+        });
+
         // An activated Trystero peer is the proof. Presence normally follows,
         // but it is an application message and must not be the only thing
         // standing between a live host and the "nobody is there" verdict.
         effect(() => {
             if (this._status() !== 'rejoining') return;
+            if (this.session.refusedFull() === this._code()) return;
             if (this.opening) return;
             if (!this.ownsActiveAttempt()) {
                 this.abandonSupersededAttempt();

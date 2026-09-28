@@ -1,4 +1,5 @@
-import { FloorHost, electHost } from './floor-host';
+import { FloorHost } from './floor-host';
+import { electHost } from './host-election';
 import {
     applyEvent,
     engagedPeers,

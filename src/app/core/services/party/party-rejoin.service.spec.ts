@@ -25,6 +25,7 @@ class FakeSession {
     readonly selfId = SELF;
     private readonly _peers = signal<{ peerId: string }[]>([]);
     private readonly _shareCode = signal<string | null>(null);
+    private readonly _refusedFull = signal<string | null>(null);
 
     /** Set false to simulate unreachable signaling. */
     canJoin = true;
@@ -41,6 +42,7 @@ class FakeSession {
 
     peers = () => this._peers();
     shareCode = this._shareCode.asReadonly();
+    refusedFull = this._refusedFull.asReadonly();
     isActive = () => this._shareCode() !== null;
     hasLivePeers = () => this._peers().length > 0;
     connectionEpoch = () => this.epoch;
@@ -48,6 +50,7 @@ class FakeSession {
     joinParty = (code: string): boolean => {
         this.leaveParty();
         if (!this.canJoin) return false;
+        this._refusedFull.set(null);
         this.joined.push(code);
         this._shareCode.set(code);
         rememberParty(code);
@@ -66,6 +69,14 @@ class FakeSession {
     sendWhereabouts = (payload: PartyWhereabouts, to: string) =>
         void this.answers.push({ payload, to });
     localWhereabouts = () => ({ location: this.location, floor: this.floor });
+
+    /** A full party refused us (`MAX_PEERS`): the real session leaves too. */
+    refusedAsFull(): void {
+        const code = this._shareCode();
+        this.leaveParty();
+        this._refusedFull.set(code);
+        TestBed.tick();
+    }
 
     /** A peer's presence landing — the proof a room is not empty. */
     peerAppears(peerId = FRIEND): void {
@@ -157,6 +168,33 @@ describe('PartyRejoinService', () => {
             expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
             expect(rejoin.status()).toBe('rejoined');
             expect(session.isActive()).toBe(true);
+        });
+
+        it('reports a party that filled our seat, and neither retries nor remembers it', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+
+            session.refusedAsFull();
+            expect(rejoin.status()).toBe('full');
+            expect(rejoin.code()).toBe('QK7PW3');
+            expect(rejoin.notifying()).toBe(true);
+            expect(recallParty()).toBeNull();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs * 4);
+            expect(session.joined).toEqual(['QK7PW3']);
+            expect(rejoin.status()).toBe('full');
+        });
+
+        it('reports a refusal that lands before any peer proved the room alive', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            expect(rejoin.status()).toBe('rejoining');
+
+            session.refusedAsFull();
+            expect(rejoin.status()).toBe('full');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs * 4);
+            expect(session.joined).toEqual(['QK7PW3']);
         });
 
         it('does not let a delayed retry replace a room the player opened', async () => {

@@ -47,6 +47,20 @@
  * code-shared party and is accepted as such — a spar produces a record that
  * says *claimed*, never a standing, and there is no ranked mode.
  *
+ * A FINGERPRINT CONSUMES NO SEQ. This is the one statement of the rule, and
+ * it is a rule of the seq'd-log pattern rather than of this channel: the
+ * floor (`FloorHost.stateHashEvent`) and the Play Yard tables
+ * (`TableHost.hashEvent`, `seq-table.ts`) both follow it, and a third channel
+ * that adopts the shape inherits it. A `stateHash` event is stamped with the
+ * seq of the last ORDERED event (`nextSeq - 1`), never a fresh one, because
+ * the desync checker reads a hash without applying it — so a hash with its
+ * own seq advances nobody's state, and the next real event then reads as a
+ * gap. On the floor that was a "lost event" after every quiet period and an
+ * endless snapshot-request loop every 5s; on a table it is `hasTableGap`
+ * firing on a stream that lost nothing. Hence, everywhere: a reducer does not
+ * apply a hash, a gap detector does not count one, the event journal does not
+ * record one, and a history replay page may not contain one.
+ *
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
 

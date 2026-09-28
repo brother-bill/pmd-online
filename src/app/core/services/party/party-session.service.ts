@@ -2,7 +2,7 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
-import type { Room } from 'trystero';
+import type { DataPayload, MessageAction, Room } from 'trystero';
 
 /**
  * How this service opens a room, as an injectable rather than a direct import.
@@ -353,8 +353,26 @@ const CHAT_HOLD_MS = 15_000;
 const CHAT_HOLD_MAX = 10;
 /** App-level ping samples kept per peer for `connectionDiagnostics` (one minute at 5s). */
 const RTT_SAMPLES_KEPT = 12;
-// Up to 8 players per session including self. Trystero is a full WebRTC
-// mesh, so connection count grows quadratically — 8 is the practical top.
+/**
+ * Up to 8 players per session including self. Trystero is a full WebRTC
+ * mesh, so connection count grows quadratically — 8 is the practical top.
+ *
+ * Enforced at the session's own join handshake (`onPeerJoin`), not at the
+ * transport. A settled member (see `arriving`) who already has this many
+ * admitted peers REFUSES the next arrival: it never admits them (no presence,
+ * no join callbacks, and nothing they send reaches a handler — see
+ * `admittedOnly`) and sends them a targeted `partyFull`. The newcomer leaves
+ * on that and shows `story.party.full`. A leave frees the slot for the next
+ * arrival.
+ *
+ * Why not Trystero's own `onPeerHandshake`, which can veto a link before it
+ * activates: a handshake that EXCHANGES anything times out against an older
+ * build, which sends nothing, and one that only refuses leaves the rejected
+ * side knowing "handshake failed", never why. Two newcomers racing for
+ * the last seat can both be refused (each member counts its own arrivals);
+ * that errs toward a clean room over a half-admitted player. A peer on an
+ * older build neither refuses nor leaves, so a mixed party behaves as before.
+ */
 const MAX_PEERS = 7;
 
 /** The share code `stagePeer` marks a roomless session with (see there). */
@@ -465,6 +483,13 @@ export class PartySessionService {
     private roomEpoch = 0;
     /** All replacement joins wait for earlier rooms to leave Trystero’s cache. */
     private roomLeave: Promise<void> = Promise.resolve();
+    /**
+     * Peers this room refused because it was full (`MAX_PEERS`): connected at
+     * the transport, never admitted by us. Per room — cleared on leave.
+     */
+    private readonly refusedPeers = new Set<string>();
+    /** The code of the party that refused US as full, until the next join. */
+    private readonly _refusedFull = signal<string | null>(null);
 
     readonly shareCode = this._shareCode.asReadonly();
     readonly isActive = computed(() => this._shareCode() !== null);
@@ -482,6 +507,14 @@ export class PartySessionService {
     });
     readonly statusClock = this._statusClock.asReadonly();
     readonly selfId = selfId;
+    /**
+     * Set when the party we tried to join was already full (`MAX_PEERS`) —
+     * the session has left it by then. The join dialog and the rejoin banner
+     * read it; the next `joinParty` clears it.
+     */
+    readonly refusedFull = this._refusedFull.asReadonly();
+    /** Players a party holds, self included — what `story.party.full` quotes. */
+    readonly maxPlayers = MAX_PEERS + 1;
 
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
@@ -641,6 +674,7 @@ export class PartySessionService {
         // Another join/leave won while the asynchronous Trystero goodbye was
         // draining. It owns the next room; this superseded call opens nothing.
         if (this.roomEpoch !== joiningEpoch) return false;
+        this._refusedFull.set(null);
         let room: Room;
         try {
             // The relay list is pinned, not Trystero's derived default. See
@@ -657,11 +691,15 @@ export class PartySessionService {
         this.joinedAt = Date.now();
         this.joinedBy = joinedBy;
         const isCurrentRoom = (): boolean => this.room === room;
+        // Every channel goes through this, so a refused peer (`MAX_PEERS`)
+        // reaches no handler — including a channel added after this line.
+        const makeAction = <T extends DataPayload = DataPayload>(name: string): MessageAction<T> =>
+            this.admittedOnly(room.makeAction<T>(name));
 
-        const presence = room.makeAction<PresencePayload>('presence');
-        const rttProbe = room.makeAction<RttProbePayload>('rttProbe');
-        const rttReply = room.makeAction<RttProbePayload>('rttReply');
-        const runStart = room.makeAction('runStart');
+        const presence = makeAction<PresencePayload>('presence');
+        const rttProbe = makeAction<RttProbePayload>('rttProbe');
+        const rttReply = makeAction<RttProbePayload>('rttReply');
+        const runStart = makeAction('runStart');
         this.sendPresenceAction = payload => void presence.send(payload);
         this.sendRttProbeAction = (payload, to) =>
             void rttProbe.send(payload, { target: to } as never);
@@ -669,8 +707,35 @@ export class PartySessionService {
             void rttReply.send(payload, { target: to } as never);
         this.sendRunStartAction = payload => void runStart.send(payload as never);
 
+        // The party cap (`MAX_PEERS`): a settled member at capacity tells the
+        // one arriving, and the arrival leaves. Honoured only while WE are
+        // arriving — later it could only be a teammate trying to kick us.
+        // The payload is empty and is never read.
+        const partyFull = makeAction('partyFull');
+        partyFull.onMessage = () => {
+            if (!isCurrentRoom() || !this.arriving()) return;
+            this._refusedFull.set(code);
+            void this.leaveParty();
+        };
+        /**
+         * Refuse `peerId` if it is a new arrival and we are settled and full:
+         * it is never admitted (no presence entry, no join callbacks, and
+         * `admittedOnly` drops what it sends) and is told why. Asked by BOTH
+         * ways a peer gets admitted — its `onPeerJoin` and its presence —
+         * because the two ends of a link activate independently, so the
+         * arrival's first heartbeat can land before our join event for it.
+         */
+        const refuses = (peerId: string): boolean => {
+            if (this.refusedPeers.has(peerId)) return true;
+            if (this.arriving() || this._peerConnections().get(peerId)?.connected) return false;
+            if (!this.isFull()) return false;
+            this.refusedPeers.add(peerId);
+            void partyFull.send({}, { target: peerId } as never);
+            return true;
+        };
+
         presence.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
+            if (!isCurrentRoom() || refuses(context.peerId)) return;
             if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
             const next = new Map(this._peers());
             next.set(context.peerId, {
@@ -717,8 +782,8 @@ export class PartySessionService {
 
         // Co-op missions are negotiated before runStart: the starter asks
         // every connected member, then broadcasts one owner-aware union.
-        const missionRequests = room.makeAction('missionReq');
-        const missionResponses = room.makeAction('missionRsp');
+        const missionRequests = makeAction('missionReq');
+        const missionResponses = makeAction('missionRsp');
         this.sendMissionPlanRequestAction = payload => void missionRequests.send(payload as never);
         this.sendMissionPlanResponseAction = (payload, to) =>
             void missionResponses.send(payload as never, { target: to } as never);
@@ -753,8 +818,8 @@ export class PartySessionService {
         // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
         // typed value through `parse.ts` or it becomes nothing (MP-1), and
         // every one of them is delivered with the TRANSPORT's sender id.
-        const intents = room.makeAction('intent');
-        const events = room.makeAction('event');
+        const intents = makeAction('intent');
+        const events = makeAction('event');
         this.sendIntentAction = payload => void intents.send(payload as never);
         this.sendEventAction = payload => void events.send(payload as never);
         intents.onMessage = (payload, context) => {
@@ -772,9 +837,9 @@ export class PartySessionService {
         // floor events: dialogue dismissal is presentation ordering, not a
         // combat mutation. State is replayable and signals are targeted to
         // the current authority; all payloads are parsed at this boundary.
-        const cutsceneStates = room.makeAction('cutState');
-        const cutsceneRequests = room.makeAction('cutReq');
-        const cutsceneSignals = room.makeAction('cutSignal');
+        const cutsceneStates = makeAction('cutState');
+        const cutsceneRequests = makeAction('cutReq');
+        const cutsceneSignals = makeAction('cutSignal');
         this.sendCutsceneStateAction = (payload, to) =>
             void cutsceneStates.send(payload as never, to ? { target: to } as never : undefined);
         this.sendCutsceneRequestAction = payload => void cutsceneRequests.send(payload as never);
@@ -797,8 +862,8 @@ export class PartySessionService {
         };
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
-        const stairsVote = room.makeAction<StairsVotePayload>('stairsVote');
-        const stairsReady = room.makeAction<StairsVotePayload>('stairsRdy');
+        const stairsVote = makeAction<StairsVotePayload>('stairsVote');
+        const stairsReady = makeAction<StairsVotePayload>('stairsRdy');
         this.sendStairsVoteAction = payload => void stairsVote.send(payload);
         this.sendStairsReadyAction = payload => void stairsReady.send(payload);
         stairsVote.onMessage = (payload, context) => {
@@ -809,7 +874,7 @@ export class PartySessionService {
         };
 
         // Hub move flourish (doc 08): cosmetic, fire-and-forget
-        const emote = room.makeAction<{ [key: string]: string; move: string }>('emote');
+        const emote = makeAction<{ [key: string]: string; move: string }>('emote');
         this.sendEmoteAction = payload => void emote.send(payload);
         emote.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -818,7 +883,7 @@ export class PartySessionService {
         };
 
         // Sparring lobby (doc 25 §6): ready toggles up, dojoStart down
-        const sparBets = room.makeAction('sparBets');
+        const sparBets = makeAction('sparBets');
         this.sendSparBetAction = message => void sparBets.send(message as never);
         sparBets.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -830,7 +895,7 @@ export class PartySessionService {
         // peer still hears them, and the rest share `sparLobby`.
         const sparChannels = new Map(
             (['sparRdy', 'dojoStart', 'sparLobby'] as const).map(action => {
-                const channel = room.makeAction(action);
+                const channel = makeAction(action);
                 channel.onMessage = (payload, context) => {
                     if (!isCurrentRoom()) return;
                     const decoded = decodeSparLobby(action, payload);
@@ -845,7 +910,7 @@ export class PartySessionService {
             if (to) void channel.send(payload as never, { target: to } as never);
             else void channel.send(payload as never);
         };
-        const sparAck = room.makeAction('sparAck');
+        const sparAck = makeAction('sparAck');
         this.sendSparAckAction = (ack, to) =>
             void sparAck.send(ack as never, { target: to } as never);
         sparAck.onMessage = (payload, context) => {
@@ -857,12 +922,12 @@ export class PartySessionService {
         // shape as the floor, on its own six channels so a table can never
         // stall behind a combat round — and named `tbl*` because Trystero
         // action ids are hard-capped at 12 bytes.
-        const tableIntents = room.makeAction('tblIntent');
-        const tableEvents = room.makeAction('tblEvent');
-        const tableHello = room.makeAction<TableHelloPayload>('tblHello');
-        const tableBye = room.makeAction<TableByePayload>('tblBye');
-        const tableSnapReq = room.makeAction<TableSnapshotRequestPayload>('tblSnapReq');
-        const tableSnap = room.makeAction('tblSnap');
+        const tableIntents = makeAction('tblIntent');
+        const tableEvents = makeAction('tblEvent');
+        const tableHello = makeAction<TableHelloPayload>('tblHello');
+        const tableBye = makeAction<TableByePayload>('tblBye');
+        const tableSnapReq = makeAction<TableSnapshotRequestPayload>('tblSnapReq');
+        const tableSnap = makeAction('tblSnap');
         this.sendTableIntentAction = payload => void tableIntents.send(payload as never);
         this.sendTableEventAction = payload => void tableEvents.send(payload as never);
         this.sendTableHelloAction = payload => void tableHello.send(payload);
@@ -903,7 +968,7 @@ export class PartySessionService {
         // floor's `protocol.ts` / `parse.ts` are not touched.
         const kitchenSenders = new Map<string, (payload: unknown, to?: string) => void>();
         for (const action of Object.values(KITCHEN_ACTIONS)) {
-            const channel = room.makeAction(action);
+            const channel = makeAction(action);
             kitchenSenders.set(action, (payload, to) =>
                 to
                     ? void channel.send(payload as never, { target: to } as never)
@@ -919,7 +984,7 @@ export class PartySessionService {
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
-        const homeSnap = room.makeAction('homeSnap');
+        const homeSnap = makeAction('homeSnap');
         this.sendHomeSnapAction = (payload, to) =>
             void homeSnap.send(payload as never, { target: to } as never);
         homeSnap.onMessage = (payload, context) => {
@@ -928,7 +993,7 @@ export class PartySessionService {
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
-        const chat = room.makeAction<ChatPayload>('chat');
+        const chat = makeAction<ChatPayload>('chat');
         this.sendChatAction = payload => void chat.send(payload);
         chat.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -939,8 +1004,8 @@ export class PartySessionService {
         // a broadcast because a joiner does not know who to ask; the answer
         // is targeted because only the asker is lost. Both names are inside
         // Trystero's 12-byte action-id cap.
-        const whereRequests = room.makeAction('whereReq');
-        const whereabouts = room.makeAction('whereAt');
+        const whereRequests = makeAction('whereReq');
+        const whereabouts = makeAction('whereAt');
         this.sendWhereRequestAction = () => void whereRequests.send({} as never);
         this.sendWhereaboutsAction = (payload, to) =>
             void whereabouts.send(payload as never, { target: to } as never);
@@ -953,8 +1018,8 @@ export class PartySessionService {
             if (parsed) this.onWhereabouts?.(parsed, context.peerId);
         };
 
-        const historyRequests = room.makeAction('floorHistReq');
-        const historyPages = room.makeAction('floorHist');
+        const historyRequests = makeAction('floorHistReq');
+        const historyPages = makeAction('floorHist');
         this.sendFloorHistoryRequestAction = (payload, to) =>
             void historyRequests.send(payload as never, { target: to } as never);
         this.sendFloorHistoryPageAction = (payload, to) =>
@@ -970,8 +1035,8 @@ export class PartySessionService {
             if (page) this.onFloorHistoryPage?.(page, context.peerId);
         };
 
-        const snapshotRequests = room.makeAction('snapReq');
-        const snapshots = room.makeAction('snap');
+        const snapshotRequests = makeAction('snapReq');
+        const snapshots = makeAction('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload as never);
         this.sendSnapshotAction = (payload, to) =>
             void snapshots.send(payload as never, { target: to } as never);
@@ -985,7 +1050,7 @@ export class PartySessionService {
         };
 
         room.onPeerJoin = peerId => {
-            if (!isCurrentRoom()) return;
+            if (!isCurrentRoom() || refuses(peerId)) return;
             this.peerConnectionRevision.update(value => value + 1);
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
@@ -1002,6 +1067,8 @@ export class PartySessionService {
 
         room.onPeerLeave = peerId => {
             if (!isCurrentRoom()) return;
+            // A refused peer was never admitted, so there is nothing to undo.
+            if (this.refusedPeers.delete(peerId)) return;
             this.peerConnectionRevision.update(value => value + 1);
             this.onSparDisconnect?.(peerId);
             this.onSparLobbyPeer?.(peerId, false);
@@ -1122,6 +1189,7 @@ export class PartySessionService {
         // Nothing held for one party may reach the next one (doc 23's session
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
+        this.refusedPeers.clear();
         this.pendingRtt.clear();
         this.lastRttReply.clear();
         this.rttSamples.clear();
@@ -1144,21 +1212,53 @@ export class PartySessionService {
         await this.roomLeave;
     }
 
-    /** True when the session is full (self + MAX_PEERS). */
+    /**
+     * True when the session is full: self + `MAX_PEERS` admitted, connected
+     * peers. Counted off the LINKS rather than presence — an arrival whose
+     * first heartbeat has not landed yet still holds its seat.
+     */
     isFull(): boolean {
-        return this._peers().size >= MAX_PEERS;
+        let admitted = 0;
+        for (const [peerId, link] of this._peerConnections()) {
+            if (link.connected && !this.refusedPeers.has(peerId)) admitted += 1;
+        }
+        return admitted >= MAX_PEERS;
     }
 
     /**
-     * Deterministic floor-host election (doc 10 §2): lowest peer id among
-     * everyone on the floor, self included.
+     * Are WE the one arriving? A joiner, inside `partyFullRefusalWindowMs` of
+     * opening the room. An arrival is the only side a `partyFull` can be true
+     * of, so it is the only side that honours one — and it refuses nobody:
+     * its links come up one by one, so its own count cannot tell a member who
+     * got in ten seconds earlier from a ninth player, and two arrivals
+     * refusing each other would both leave. A creator is never arriving; its
+     * code is fresh, so it is the member who holds the cap in a new party.
      */
-    isFloorHost(floor: number): boolean {
-        // peersOnFloor excludes hub peers — a teammate idling in the square
-        // with a stale floor number must not win (or split) the election
-        const candidates = this.peersOnFloor(floor).map(p => p.peerId);
-        candidates.push(selfId);
-        return candidates.sort()[0] === selfId;
+    private arriving(): boolean {
+        return (
+            this.joinedBy === 'join' &&
+            this.joinedAt !== null &&
+            Date.now() - this.joinedAt < BALANCE.partyFullRefusalWindowMs
+        );
+    }
+
+    /**
+     * Gate one action's inbound messages on admission: a peer this room
+     * refused (`MAX_PEERS`) is connected at the transport but reaches no
+     * handler. A Proxy over the action rather than a check in each handler,
+     * so a channel added later cannot forget it; `send` is untouched.
+     */
+    private admittedOnly<T extends DataPayload>(action: MessageAction<T>): MessageAction<T> {
+        const refused = this.refusedPeers;
+        return new Proxy(action, {
+            set(target, key, value: MessageAction<T>['onMessage']) {
+                if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
+                const handler = value;
+                const gated: MessageAction<T>['onMessage'] = (data, context) =>
+                    refused.has(context.peerId) ? undefined : handler(data, context);
+                return Reflect.set(target, key, gated);
+            },
+        });
     }
 
     /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
@@ -1353,7 +1453,8 @@ export class PartySessionService {
     /** Peers with a live connection — NOT `peers()`, which needs presence too. */
     private connectedPeerCount(): number {
         try {
-            return Object.keys(this.room?.getPeers() ?? {}).length;
+            return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id))
+                .length;
         } catch {
             // getPeers is Trystero's, and a fake transport in a spec need not
             // have it — treat "cannot tell" as connected so a test double
@@ -1583,6 +1684,7 @@ export class PartySessionService {
         }
         this._statusClock.update(value => value + 1);
         for (const peerId of Object.keys(this.room?.getPeers() ?? {})) {
+            if (this.refusedPeers.has(peerId)) continue;
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
         }
