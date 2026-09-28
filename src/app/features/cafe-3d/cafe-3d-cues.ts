@@ -1,4 +1,4 @@
-import type { UiSfxKey } from '../../shared/config/ui-sfx.config';
+import type { KitchenSoundKey } from '../../shared/config/kitchen-sfx.config';
 import type { KitchenGrid, StationDef } from '../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -33,7 +33,7 @@ export type Cafe3dSoundSource =
     | { readonly kind: 'units'; readonly x: number; readonly y: number };
 
 export interface Cafe3dSoundCue {
-    readonly key: UiSfxKey;
+    readonly key: KitchenSoundKey;
     readonly volume: number;
     readonly source: Cafe3dSoundSource;
 }

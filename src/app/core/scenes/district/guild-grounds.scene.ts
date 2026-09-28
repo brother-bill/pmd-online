@@ -11,7 +11,7 @@ import {
 } from './district-props';
 import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
-import { RestaurantFacade, picnicBaskets } from './restaurant-facade';
+import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import { CafeRendererPreferenceService } from '../../services/restaurant/cafe-renderer-preference.service';
 import { Cafe3dOverlayService } from '../../services/restaurant/cafe-3d-overlay.service';
@@ -138,6 +138,11 @@ export class GuildGroundsScene extends DistrictScene {
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
         // map's own flower beds and stump furniture come from `objects/`.
         this.sheetLoader.preloadManifests(this);
+        // The café's painted front (doc 45 §5.4). A failed load leaves no
+        // texture, and the facade draws its shapes instead.
+        if (!this.textures.exists(RESTAURANT_FACADE_TEXTURE.key)) {
+            this.load.image(RESTAURANT_FACADE_TEXTURE.key, this.assetService.getAssetUrl(RESTAURANT_FACADE_TEXTURE.path));
+        }
     }
 
     protected override resetVisitState(): void {
@@ -278,9 +283,8 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     /**
-     * The café's front, on Spinda's post. Shapes and text like the club's
-     * marquee, built with it for the same reason — it needs no asset, so
-     * nothing holds the door dark for the first second of a visit.
+     * The café's front, on Spinda's post: the painting preloaded with the
+     * map (its shapes if that failed), with crisp text like the club's marquee.
      */
     private createCafeFacade(): void {
         const anchor = this.stationAt('restaurant');
