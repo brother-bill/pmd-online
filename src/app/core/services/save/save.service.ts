@@ -61,6 +61,18 @@ import { RosterIdentityService } from './roster-identity.service';
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
 
+/** Older docs predate a queue: read every list as present-and-empty. */
+function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
+    return {
+        ...doc,
+        pendingRegistrations: doc.pendingRegistrations ?? [],
+        pendingReleases: doc.pendingReleases ?? [],
+        pendingRunReports: doc.pendingRunReports ?? [],
+        pendingPrizes: doc.pendingPrizes ?? [],
+        collectedIds: doc.collectedIds ?? [],
+    };
+}
+
 /**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
  * exception: an unplaceable good leaves the Vault untouched and is reported
@@ -1048,26 +1060,34 @@ export class SaveService {
     private townRecordsWrites: Promise<unknown> = Promise.resolve();
 
     /**
-     * Read the town-records doc, creating it on first use. Reads are NOT
-     * queued: a read that observed a write in flight would still be stale by
-     * the time the caller acted on it, so anything that intends to write must
-     * use `mutateTownRecords` and read inside the critical section instead.
+     * Read the town-records doc, creating it on first use. Reads of an
+     * EXISTING document are NOT queued: a read that observed a write in
+     * flight would still be stale by the time the caller acted on it, so
+     * anything that intends to write must use `mutateTownRecords` and read
+     * inside the critical section instead.
+     *
+     * Creating it is a write, though, and it queues — `getProfile`'s fix,
+     * for the same reason (audit 2026-09-11 S3). The read-only callers
+     * (`hasCollected`, `getYardRecords`, the fishing log) all miss together
+     * on a fresh save, and an unqueued find-or-insert means two of them
+     * insert `main` and the second takes a CONFLICT.
      */
     async getTownRecords(): Promise<PmdTownRecords> {
         const collections = await this.db.collections();
         const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
-        if (existing) {
-            const doc = existing.toJSON() as PmdTownRecords;
-            // Older docs predate a queue: read every list as present-and-empty
-            return {
-                ...doc,
-                pendingRegistrations: doc.pendingRegistrations ?? [],
-                pendingReleases: doc.pendingReleases ?? [],
-                pendingRunReports: doc.pendingRunReports ?? [],
-                pendingPrizes: doc.pendingPrizes ?? [],
-                collectedIds: doc.collectedIds ?? [],
-            };
-        }
+        if (existing) return withTownRecordsDefaults(existing.toJSON() as PmdTownRecords);
+        return this.queueTownRecordsWrite(() => this.readOrCreateTownRecords());
+    }
+
+    /**
+     * The find-or-insert itself, WITHOUT queueing — callers must already hold
+     * the lock. Re-reads first, because by the time the queue reaches it the
+     * writer ahead may have created (or imported) the document.
+     */
+    private async readOrCreateTownRecords(): Promise<PmdTownRecords> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdTownRecords.findOne(TOWN_RECORDS_ID).exec();
+        if (existing) return withTownRecordsDefaults(existing.toJSON() as PmdTownRecords);
         const fresh: PmdTownRecords = {
             id: TOWN_RECORDS_ID,
             pendingRegistrations: [],
@@ -1115,9 +1135,12 @@ export class SaveService {
     private commitTownRecords<T>(
         mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
     ): Promise<{ records: PmdTownRecords; result: T }> {
-        const run = async () => {
+        return this.queueTownRecordsWrite(async () => {
             const collections = await this.db.collections();
-            const current = await this.getTownRecords();
+            // `readOrCreateTownRecords`, not `getTownRecords` — we are already
+            // inside the lock, and a create through `getTownRecords` would
+            // queue behind itself.
+            const current = await this.readOrCreateTownRecords();
             const { patch, result } = mutate(current);
             // A mutator that declines (an already-claimed ack, an updater
             // handed back what it was given) writes nothing at all — not even
@@ -1131,7 +1154,11 @@ export class SaveService {
             };
             await collections.pmdTownRecords.upsert(records);
             return { records, result };
-        };
+        });
+    }
+
+    /** Put a pmdTownRecords write (or the first-use create) at the tail of the queue. */
+    private queueTownRecordsWrite<T>(run: () => Promise<T>): Promise<T> {
         // `then(run, run)` and a swallowed tail: one failed write (a full
         // disk, a mutator that threw) must not wedge every later town write
         // behind a permanently rejected promise. The caller still sees its
