@@ -1,3 +1,4 @@
+import { CARDINAL_FIRST_OFFSETS } from '../dungeon/grid-util';
 import type { GridPos } from './protocol';
 
 /**
@@ -72,30 +73,21 @@ export function assignArenaSlots(
 
 /**
  * The first `count` walkable tiles around `seed`, excluding the seed itself.
- * Fixed neighbor order keeps the BFS identical on every client, so the
- * first discovered tiles always belong to the lower-ranked peers.
+ * Fixed neighbor order (CARDINAL_FIRST_OFFSETS) keeps the BFS identical on
+ * every client, so the first discovered tiles always belong to the
+ * lower-ranked peers.
  */
 function discoverRing(
     seed: GridPos,
     count: number,
     walkable: (x: number, y: number) => boolean,
 ): GridPos[] {
-    const NEIGHBORS = [
-        { x: 0, y: -1 },
-        { x: 1, y: 0 },
-        { x: 0, y: 1 },
-        { x: -1, y: 0 },
-        { x: 1, y: -1 },
-        { x: 1, y: 1 },
-        { x: -1, y: 1 },
-        { x: -1, y: -1 },
-    ];
     const seen = new Set<string>([`${seed.x},${seed.y}`]);
     const queue: GridPos[] = [{ ...seed }];
     const discovered: GridPos[] = [];
     while (queue.length > 0 && discovered.length < count) {
         const cur = queue.shift()!;
-        for (const n of NEIGHBORS) {
+        for (const n of CARDINAL_FIRST_OFFSETS) {
             const next = { x: cur.x + n.x, y: cur.y + n.y };
             const key = `${next.x},${next.y}`;
             if (seen.has(key)) continue;

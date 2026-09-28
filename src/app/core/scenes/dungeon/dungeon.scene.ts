@@ -156,7 +156,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
-import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
+import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { animateItemThrow } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
@@ -7963,7 +7963,7 @@ export class DungeonScene extends BaseScene {
             const y = randInt(tiles[0].length);
             const tile = tiles[x]?.[y];
             if (!tile || tile.terrain_flags.terrain_type !== 1) continue;
-            if (Math.abs(x - anchor.x) + Math.abs(y - anchor.y) < 8) continue;
+            if (manhattan({ x, y }, anchor) < 8) continue;
             if (reserved?.has(`${x},${y}`)) continue;
             const state = this.dungeonState.getTileStateAt(x, y);
             if (state?.hasStairs || state?.hasItem || state?.hasTrap || state?.hasMissionClient) {

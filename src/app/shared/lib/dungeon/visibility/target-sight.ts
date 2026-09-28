@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../config/balance.config';
+import { chebyshev } from '../grid-util';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
 import type { GridPosition } from '../turn-system/entity-types';
 import { isVisible, type VisibleArea } from './visible-tiles';
@@ -41,7 +42,7 @@ export function canTarget(
 ): boolean {
     if (deps.area && !isVisible(deps.area, target.x, target.y)) return false;
 
-    const cheb = Math.max(Math.abs(target.x - viewer.x), Math.abs(target.y - viewer.y));
+    const cheb = chebyshev(target, viewer);
     if (cheb <= 1) return true;
 
     const viewerRoom = deps.roomIndexAt(viewer);
