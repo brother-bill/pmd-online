@@ -2131,12 +2131,6 @@ export const BALANCE = {
      */
     flowerHybridTickets: 5,
     // ─── Party chat (doc 23) ───
-    /**
-     * Chat availability gate. T0's FeatureGateService ('chat' remembered
-     * with the Charter) has not landed yet — until it does, this flag is
-     * the one switch that shows/hides every chat surface.
-     */
-    chatEnabled: true,
     /** Team Talk hard length cap — enforced on send AND on receive. */
     chatMaxChars: 140,
     /** Deliberate stick deflection for the on-screen text picker. */

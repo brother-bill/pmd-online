@@ -5,7 +5,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from './chat.service';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
+import type { TownRecordsMutation } from '../save/save.service';
+import type { PmdTownRecords } from '../database/database.service';
+import { FeatureGateService } from '../town/feature-gate.service';
+import { EmoteService } from '../emote/emote.service';
 import { baseQuickChatIds } from '../../../shared/config/quick-chat.config';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
 
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
 // reaches `phaser` — slow under jsdom and needing a canvas. The shared
@@ -47,20 +53,51 @@ class FakeSession {
     }
 }
 
-async function setup() {
+async function setup(
+    options: {
+        /** Chat's Charter row. Open by default: most of this file is about chat working. */
+        chatRemembered?: boolean;
+        settings?: Record<string, unknown>;
+        townRecords?: Partial<PmdTownRecords>;
+        rankPoints?: number;
+    } = {},
+) {
     const session = new FakeSession();
-    const profile = { teamName: 'Team Test', rankPoints: 0, settings: {} as Record<string, unknown> };
+    const gates = fakeFeatureGates(options.chatRemembered === false ? [] : ['chat']);
+    const profile = {
+        teamName: 'Team Test',
+        rankPoints: options.rankPoints ?? 0,
+        settings: { ...(options.settings ?? {}) } as Record<string, unknown>,
+    };
+    const store = {
+        townRecords: { id: 'main', ...(options.townRecords ?? {}) } as PmdTownRecords,
+        townRecordWrites: 0,
+    };
 
     TestBed.configureTestingModule({
         providers: [
             { provide: PartySessionService, useValue: session },
+            { provide: FeatureGateService, useValue: gates },
             {
                 provide: SaveService,
                 useValue: {
                     getProfile: async () => profile,
-                    mutateProfile: async (fn: (current: unknown) => { patch: unknown }) => {
-                        fn(profile);
+                    mutateProfile: async (
+                        fn: (current: typeof profile) => { patch: Partial<typeof profile> },
+                    ) => {
+                        Object.assign(profile, fn(profile).patch);
                         return null;
+                    },
+                    getTownRecords: async () => store.townRecords,
+                    mutateTownRecords: async <T>(
+                        fn: (current: PmdTownRecords) => TownRecordsMutation<T>,
+                    ) => {
+                        const { patch, result } = fn(store.townRecords);
+                        if (Object.keys(patch).length > 0) {
+                            store.townRecords = { ...store.townRecords, ...patch };
+                            store.townRecordWrites++;
+                        }
+                        return result;
                     },
                 },
             },
@@ -84,10 +121,18 @@ async function setup() {
         await new Promise(resolve => setTimeout(resolve));
     }
 
+    // …and the stored-list write that follows the unlock read.
+    for (let i = 0; i < 50 && store.townRecords.quickChatUnlocked === undefined; i++) {
+        await new Promise(resolve => setTimeout(resolve));
+    }
+
     return {
         chat,
         session,
         bubbles,
+        gates,
+        profile,
+        store,
         release: () => EventBus.off(AppEvents.CHAT_BUBBLE, onBubble),
     };
 }
@@ -254,6 +299,155 @@ describe('ChatService — a line that arrives before its sender is known', () =>
             TestBed.tick();
 
             expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * The chat gate is the Charter's `chat` row (doc 19 §3.1 row 1: the guild
+ * induction, or Bronze rank) — the interim `BALANCE.chatEnabled` switch is
+ * gone. Forgotten means every surface is down and nothing is sent, received
+ * or emoted; remembered is everything above.
+ */
+describe('ChatService — the Charter gate', () => {
+    it('forgotten: chat is off and every send is refused', async () => {
+        const ui = await setup({ chatRemembered: false });
+        try {
+            expect(ui.chat.chatEnabled()).toBe(false);
+            expect(ui.chat.quickChatReady(), 'no Quick Chat wheel').toBe(false);
+            expect(ui.chat.canSend()).toBe(false);
+
+            ui.session.join('QK7PW3');
+            expect(ui.chat.sendTeamTalk('hello?')).toBe(false);
+            // Not even the test hook's bypass — that one is for the per-profile
+            // switch, not the feature gate.
+            expect(ui.chat.sendTeamTalk('hello?', true)).toBe(false);
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(false);
+            expect(ui.chat.sendEmote('emoji.happy')).toBe(false);
+
+            // A peer's line is not rendered either: no chat means no log.
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '⚪' }]);
+            ui.session.onChat?.({ k: 't', p: '', t: 'hi!', ts: 1000, seq: 0 }, 'peer-a');
+
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.session.sent).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('opens the moment the row is remembered — no reload', async () => {
+        const ui = await setup({ chatRemembered: false });
+        try {
+            expect(ui.chat.sendTeamTalk('too early')).toBe(false);
+
+            ui.gates.set('chat', true);
+
+            expect(ui.chat.chatEnabled()).toBe(true);
+            expect(ui.chat.quickChatReady()).toBe(true);
+            expect(ui.chat.sendTeamTalk('now then')).toBe(true);
+            expect(ui.chat.entries().map(e => e.text)).toEqual(['now then']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('emotes ride the same gate: hidden and refused while it is shut', async () => {
+        const ui = await setup({ chatRemembered: false });
+        try {
+            const emotes = TestBed.inject(EmoteService);
+            await emotes.refresh();
+            expect(emotes.isOwned('emoji.happy'), 'a free starter emote').toBe(true);
+
+            expect(emotes.enabled()).toBe(false);
+            expect(emotes.play('emoji.happy')).toBe(false);
+            expect(ui.chat.entries()).toEqual([]);
+
+            ui.gates.set('chat', true);
+            expect(emotes.enabled()).toBe(true);
+            expect(emotes.play('emoji.happy')).toBe(true);
+            expect(ui.chat.entries()).toHaveLength(1);
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * Quick Chat unlocks live in `pmdTownRecords.quickChatUnlocked` (doc 23 §5).
+ * They used to live in `profile.settings.quickChatUnlocked`, a comma-joined
+ * string, and a save from then must keep them — which is a runtime
+ * read-through, not a schema bump or a migration.
+ */
+describe('ChatService — Quick Chat unlocks in the town records', () => {
+    /** A phrase that is neither base nor granted by any rank — only a save can hold it. */
+    const saved = 'context.saved-only';
+
+    it('an old save with unlocks in profile.settings still has them', async () => {
+        const ui = await setup({ settings: { quickChatUnlocked: `${saved},zeta.phrase` } });
+        try {
+            expect(ui.chat.unlockedPhraseIds().has(saved)).toBe(true);
+            expect(ui.chat.unlockedPhraseIds().has('zeta.phrase')).toBe(true);
+            // …and they are copied across, so the town records hold the truth.
+            expect(ui.store.townRecords.quickChatUnlocked).toContain(saved);
+            expect(ui.store.townRecords.quickChatUnlocked).toContain('zeta.phrase');
+            // The old key is read, never written: a failed records write
+            // cannot cost the player the only copy.
+            expect(ui.profile.settings['quickChatUnlocked']).toBe(`${saved},zeta.phrase`);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('reads what the town records already hold', async () => {
+        const ui = await setup({ townRecords: { quickChatUnlocked: [saved] } });
+        try {
+            expect(ui.chat.unlockedPhraseIds().has(saved)).toBe(true);
+            for (const id of baseQuickChatIds()) {
+                expect(ui.chat.unlockedPhraseIds().has(id)).toBe(true);
+            }
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('new unlocks land in the town records, not in profile.settings', async () => {
+        const rank = RANK_TIERS.find(t => (t.unlocksPhrases ?? []).length > 0)!;
+        const ui = await setup({ rankPoints: rank.rpNeeded });
+        try {
+            const stored = ui.store.townRecords.quickChatUnlocked ?? [];
+            for (const id of [...baseQuickChatIds(), ...(rank.unlocksPhrases ?? [])]) {
+                expect(stored, id).toContain(id);
+            }
+            expect(ui.profile.settings['quickChatUnlocked']).toBeUndefined();
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a load that finds nothing new writes nothing', async () => {
+        const first = await setup();
+        const stored = [...(first.store.townRecords.quickChatUnlocked ?? [])];
+        first.release();
+        TestBed.resetTestingModule();
+
+        const ui = await setup({ townRecords: { quickChatUnlocked: stored } });
+        try {
+            expect(ui.store.townRecordWrites).toBe(0);
+            expect(ui.store.townRecords.quickChatUnlocked).toEqual(stored);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('owning a phrase is not having chat: unlocks load while the gate is shut', async () => {
+        const ui = await setup({ chatRemembered: false, townRecords: { quickChatUnlocked: [saved] } });
+        try {
+            expect(ui.chat.unlockedPhraseIds().has(saved)).toBe(true);
+            expect(ui.chat.quickChatReady()).toBe(false);
         } finally {
             ui.release();
         }

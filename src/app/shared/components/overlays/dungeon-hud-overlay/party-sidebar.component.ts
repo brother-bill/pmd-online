@@ -158,7 +158,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     @if (teamMarkFor(peer.peerId); as mark) {
                     <span class="team-text" aria-hidden="true">{{ mark.label }}</span>
                     }
-                    @if (chat.chatEnabled) {
+                    @if (chat.chatEnabled()) {
                     <!-- One-tap chat mute (doc 23 §6) — stored by team-name
                          hash, so it survives the peer's next page load -->
                     <button
