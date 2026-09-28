@@ -11,7 +11,10 @@ import { resolveDefenderOnHit } from './ability-engine';
 import { CombatResolver } from './combat-resolver';
 import { EnemyAI } from './enemy-ai';
 import { ItemUseHandler } from './item-use-handler';
+import { MOVE_INFLICTED_STATUSES, isMoveImplemented } from './move-support';
 import {
+    SLEEPLESS_BLOCKS,
+    STATUS_META,
     StatusEngine,
     floatsOverGround,
     getStatuses,
@@ -19,10 +22,13 @@ import {
     hasStatus,
     isAsleep,
     isBlinded,
+    isEmbargoed,
     isExposed,
     isInvisibleToEnemies,
     isMuzzled,
+    isSleepless,
     mapDexStatus,
+    statusAccuracyStages,
     terrifiedBlocksMove,
 } from './status-engine';
 import type { StatusTickEnv } from './status-engine';
@@ -33,8 +39,15 @@ import { visibleTiles } from '../visibility';
 import { pushLog } from '../../../../../testing/log-text';
 import { resetGameplayRng, setGameplayRng } from '../rng';
 import { BALANCE } from '../../../config/balance.config';
+import { getItemDef } from '../../../config/item-registry';
+import { getPMDMove } from '../../pokemon-data';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
+import type {
+    DungeonEntity,
+    EntityStatus,
+    StatusType,
+    TurnEngineContext,
+} from './entity-types';
 
 /**
  * G4d — the EXOTIC half of doc 30 §1.1's "not in `StatusType`" list: Napping,
@@ -52,6 +65,11 @@ import type { DungeonEntity, EntityStatus, TurnEngineContext } from './entity-ty
  * Same discipline as `unhidden-statuses.spec.ts`: every number is pinned to a
  * BALANCE knob rather than a literal, and every roll is pinned, so the
  * assertions are about the RULE and never about the draw.
+ *
+ * The last three blocks are the three G4d's audit named and left unbuilt —
+ * Whiffer, Sleepless and Embargo — each with its move producer. Their
+ * durations are rows in STATUS_META rather than BALANCE knobs, so those are
+ * what the numbers here are pinned to.
  */
 
 /** Pinned roll: every `chance(p)` below resolves as 0.5 < p. */
@@ -132,13 +150,12 @@ describe('the three dex volatiles that were simply unmapped', () => {
         expect(mapDexStatus('foresight')).toBe('exposed');
         expect(mapDexStatus('magnetrise')).toBe('magnetRise');
 
-        // EoS has an Embargo status of its own ("can't use items") and the
-        // shipped move description says so, so `embargo` must NOT be read as
-        // the Muzzled this ticket built — Muzzled is "cannot eat", which is
-        // a narrower thing, and the whitelist is what keeps the two apart.
-        expect(mapDexStatus('embargo')).toBeNull();
-        // Smokescreen's EoS status is Whiffer, not Blinker, for the same
-        // reason: the shipped description names it, and we have neither.
+        // EoS has an Embargo status of its own ("can't use items"), and it
+        // is Embargo that the volatile names — never the narrower Muzzled.
+        expect(mapDexStatus('embargo')).toBe('embargo');
+        // Smokescreen's is Whiffer, not Blinker, and it comes off the move
+        // table rather than a volatile (the dex's is a stat drop).
+        expect(MOVE_INFLICTED_STATUSES['Smokescreen']).toBe('whiffer');
         expect(mapDexStatus('healblock')).toBeNull();
     });
 });
@@ -674,6 +691,292 @@ describe('Magnet Rise', () => {
     });
 });
 
+/**
+ * The two rules the ticket holds all three new states to, the way the table
+ * already holds the others: a boss takes the halved, capped duration, and a
+ * held item that lists the state keeps it off entirely. No shipped item
+ * lists these three, so the immunity is proved by lending one to a Pecha
+ * Scarf for the length of the assertion — the gate is `immuneStatuses`,
+ * whoever carries it.
+ */
+function expectBossCapAndHeldImmunity(type: StatusType): void {
+    const boss = makeEntity({ id: 'boss-0', speciesName: 'Machop', isBoss: true });
+    const { statusEngine } = makeContext([boss]);
+    expect(statusEngine.apply(boss, type)).toBe(true);
+    const full = STATUS_META[type].duration![0];
+    expect(getStatuses(boss)[0].turnsLeft).toBe(
+        Math.min(Math.ceil(full / 2), BALANCE.defensiveStatusBossMaxTurns),
+    );
+
+    const held = getItemDef('pecha_scarf')!.held!;
+    const before = held.immuneStatuses;
+    held.immuneStatuses = [...(before ?? []), type];
+    try {
+        const holder = makeEntity({ id: 'h', speciesName: 'Machop', heldItem: 'pecha_scarf' });
+        expect(statusEngine.apply(holder, type)).toBe(false);
+        expect(hasStatus(holder, type)).toBe(false);
+    } finally {
+        held.immuneStatuses = before;
+    }
+}
+
+describe('Whiffer (Smokescreen)', () => {
+    function duel() {
+        const attacker = makeEntity({
+            id: 'player',
+            speciesName: 'Machop',
+            isPlayer: true,
+            moves: ['Tackle', 'Aerial Ace', 'Smokescreen'],
+        });
+        const target = makeEntity({ id: 'enemy-0', speciesName: 'Rattata', position: { x: 2, y: 1 } });
+        return { attacker, target, ...makeContext([attacker, target]) };
+    }
+
+    it('Smokescreen lays Whiffer — and no longer lowers an accuracy stage too', () => {
+        const { attacker, target, context } = duel();
+        const [result] = cast(attacker, 'Smokescreen', context);
+        expect(result.statusApplied).toEqual(['whiffer']);
+        expect(hasStatus(target, 'whiffer')).toBe(true);
+        // The dex's `boosts: { accuracy: -1 }` is the move it REPLACED.
+        expect(target.stats.statStages.accuracy).toBe(10);
+        expect(isMoveImplemented('Smokescreen')).toBe(true);
+    });
+
+    it('takes accuracy stages off the holder at the roll, never out of statStages', () => {
+        const { attacker } = duel();
+        attacker.statuses = [{ type: 'whiffer', turnsLeft: 5 } as EntityStatus];
+        expect(statusAccuracyStages(attacker)).toBe(STATUS_META.whiffer.accuracyStages);
+        expect(statusAccuracyStages(attacker)).toBeLessThan(0);
+        expect(attacker.stats.statStages.accuracy).toBe(10);
+    });
+
+    it('a roll that lands unafflicted misses under it — move and regular attack alike', () => {
+        // PINNED_RANDOM is 0.5: a 100-accuracy Tackle lands, and the same
+        // roll against a quarter of that does not.
+        for (const moveName of ['Tackle', undefined]) {
+            const { attacker, target, context } = duel();
+            expect(CombatResolver.resolve(attacker, { type: 'attack', moveName }, context)[0].hit)
+                .toBe(true);
+
+            target.stats.hp = target.stats.maxHp;
+            attacker.statuses = [{ type: 'whiffer', turnsLeft: 5 } as EntityStatus];
+            const [whiffed] = CombatResolver.resolve(attacker, { type: 'attack', moveName }, context);
+            expect(whiffed.hit, String(moveName)).toBe(false);
+            expect(target.stats.hp).toBe(target.stats.maxHp);
+        }
+    });
+
+    it('leaves a sure-hit move sure, as a Sand Attack stage would', () => {
+        const { attacker, context } = duel();
+        attacker.statuses = [{ type: 'whiffer', turnsLeft: 5 } as EntityStatus];
+        expect(cast(attacker, 'Aerial Ace', context)[0].hit).toBe(true);
+    });
+
+    it('expires on its table duration', () => {
+        const { target, statusEngine, env } = duel();
+        statusEngine.apply(target, 'whiffer');
+        const turns = STATUS_META.whiffer.duration![0];
+        expect(getStatuses(target)[0].turnsLeft).toBe(turns);
+        tickTimes(statusEngine, target, turns - 1, env);
+        expect(hasStatus(target, 'whiffer')).toBe(true);
+        tickTimes(statusEngine, target, 1, env);
+        expect(hasStatus(target, 'whiffer')).toBe(false);
+    });
+
+    it('is capped on bosses and kept off by a held immunity', () => {
+        expectBossCapAndHeldImmunity('whiffer');
+    });
+});
+
+describe('Sleepless (Uproar, Worry Seed)', () => {
+    it('Worry Seed lays it on the foe it reaches, at range', () => {
+        const caster = makeEntity({
+            id: 'enemy-0',
+            speciesName: 'Oddish',
+            position: { x: 4, y: 1 },
+            direction: 'left',
+            moves: ['Worry Seed'],
+        });
+        const target = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        const { context } = makeContext([caster, target]);
+        expect(isMoveImplemented('Worry Seed')).toBe(true);
+        cast(caster, 'Worry Seed', context);
+        expect(isSleepless(target)).toBe(true);
+        // The dex's ability swap is not what EoS does, and did not happen.
+        expect(target.stats.ability).not.toBe('Insomnia');
+    });
+
+    it('Worry Seed does not affect Truant, per its own description', () => {
+        const caster = makeEntity({
+            id: 'enemy-0',
+            speciesName: 'Oddish',
+            position: { x: 2, y: 1 },
+            direction: 'left',
+            moves: ['Worry Seed'],
+        });
+        const target = makeEntity({ id: 'player', speciesName: 'Slakoth', isPlayer: true });
+        target.stats.ability = 'Truant';
+        const { context, messages } = makeContext([caster, target]);
+        cast(caster, 'Worry Seed', context);
+        expect(isSleepless(target)).toBe(false);
+        expect(messages.join('\n')).toContain('unaffected');
+    });
+
+    it('Uproar is a status move: no damage, and the user and its room team stay awake', () => {
+        expect(getPMDMove('Uproar').category).toBe('Status');
+        const user = makeEntity({ id: 'player', speciesName: 'Whismur', isPlayer: true });
+        const ally = makeEntity({
+            id: 'ally-0',
+            speciesName: 'Pikachu',
+            position: { x: 2, y: 1 },
+            isAlly: true,
+        });
+        const foe = makeEntity({ id: 'enemy-0', speciesName: 'Rattata', position: { x: 3, y: 1 } });
+        const { context, statusEngine, messages } = makeContext([user, ally, foe]);
+        const roomed: TurnEngineContext = { ...context, getRoomIndex: () => 1 };
+        statusEngine.apply(ally, 'sleep');
+
+        const results = cast(user, 'Uproar', roomed);
+        // It used to be a 90-power attack aimed at its own party.
+        expect(results.every(r => r.damage === 0)).toBe(true);
+        expect(user.stats.hp).toBe(user.stats.maxHp);
+        expect(ally.stats.hp).toBe(ally.stats.maxHp);
+        expect(isSleepless(user)).toBe(true);
+        expect(isSleepless(ally)).toBe(true);
+        expect(isSleepless(foe)).toBe(false);
+        // "It also awakens sleeping team members."
+        expect(isAsleep(ally)).toBe(false);
+        expect(messages.join('\n')).toContain("can't get back to sleep");
+    });
+
+    it('shuts out every sleep and the drowsiness that leads to one', () => {
+        const mon = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        const { statusEngine } = makeContext([mon]);
+        statusEngine.apply(mon, 'sleepless');
+        expect([...SLEEPLESS_BLOCKS].sort()).toEqual(['napping', 'nightmare', 'sleep', 'yawn']);
+        for (const type of SLEEPLESS_BLOCKS) {
+            expect(statusEngine.apply(mon, type), type).toBe(false);
+        }
+        expect(isAsleep(mon)).toBe(false);
+        // Anything else still lands — it is a sleep slot, not a Safeguard.
+        expect(statusEngine.apply(mon, 'burn')).toBe(true);
+    });
+
+    it('laid on a sleeper, it WAKES it — the one sleep slot is overwritten', () => {
+        for (const slept of SLEEPLESS_BLOCKS) {
+            const mon = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+            const { statusEngine } = makeContext([mon]);
+            expect(statusEngine.apply(mon, slept), slept).toBe(true);
+            expect(statusEngine.apply(mon, 'sleepless'), slept).toBe(true);
+            expect(hasStatus(mon, slept), slept).toBe(false);
+            expect(getStatuses(mon).map(s => s.type)).toEqual(['sleepless']);
+        }
+    });
+
+    it('a nap it ends pays nothing, like a nap ended by a hit', () => {
+        const mon = makeEntity({ id: 'player', speciesName: 'Snorlax', isPlayer: true });
+        mon.stats.hp = 1;
+        const { statusEngine, env } = makeContext([mon]);
+        statusEngine.apply(mon, 'napping');
+        statusEngine.apply(mon, 'sleepless');
+        tickTimes(statusEngine, mon, BALANCE.nappingTurns, env);
+        expect(mon.stats.hp).toBe(1);
+    });
+
+    it('expires on its table duration, and sleep can land again after', () => {
+        const mon = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        const { statusEngine, env } = makeContext([mon]);
+        statusEngine.apply(mon, 'sleepless');
+        const turns = STATUS_META.sleepless.duration![0];
+        expect(getStatuses(mon)[0].turnsLeft).toBe(turns);
+        tickTimes(statusEngine, mon, turns, env);
+        expect(isSleepless(mon)).toBe(false);
+        expect(statusEngine.apply(mon, 'sleep')).toBe(true);
+    });
+
+    it('is capped on bosses and kept off by a held immunity', () => {
+        expectBossCapAndHeldImmunity('sleepless');
+    });
+
+    it('the enemy AI never casts Uproar — it would keep its own team awake', () => {
+        const foe = makeEntity({
+            id: 'player',
+            speciesName: 'Machop',
+            position: { x: 2, y: 3 },
+            isPlayer: true,
+        });
+        const shouter = makeEntity({
+            id: 'enemy-0',
+            speciesName: 'Whismur',
+            position: { x: 3, y: 3 },
+            direction: 'left',
+            moves: ['Uproar', 'Pound'],
+        });
+        const { context } = makeContext([shouter, foe]);
+        for (let i = 0; i < 5; i++) {
+            expect(EnemyAI.decide(shouter, context).moveName).not.toBe('Uproar');
+        }
+    });
+});
+
+describe('Embargo', () => {
+    it('the move lays it, off its dex volatile', () => {
+        const caster = makeEntity({
+            id: 'enemy-0',
+            speciesName: 'Sneasel',
+            position: { x: 2, y: 1 },
+            direction: 'left',
+            moves: ['Embargo'],
+        });
+        const target = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        const { context } = makeContext([caster, target]);
+        expect(isMoveImplemented('Embargo')).toBe(true);
+        cast(caster, 'Embargo', context);
+        expect(isEmbargoed(target)).toBe(true);
+    });
+
+    it('refuses every use — food and orb alike — without spending the item', async () => {
+        for (const key of ['apple_red', 'escape_orb']) {
+            const user = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+            user.statuses = [{ type: 'embargo', turnsLeft: 5 } as EntityStatus];
+            const { handler, context, messages, inventory } = makeItemHarness([key], user);
+            expect(await handler.useItem(key, user, context), key).toBe(false);
+            expect(inventory[0].count, key).toBe(3);
+            expect(messages.join('\n')).toContain('under an Embargo');
+        }
+    });
+
+    it('refuses a throw too — a hurled seed is still an item used', async () => {
+        const user = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        user.statuses = [{ type: 'embargo', turnsLeft: 5 } as EntityStatus];
+        const { handler, context, messages, inventory } = makeItemHarness(['blast_seed'], user);
+        expect(await handler.throwItem('blast_seed', user, context)).toBe(false);
+        expect(inventory[0].count).toBe(3);
+        expect(messages.join('\n')).toContain('under an Embargo');
+    });
+
+    it('leaves an unembargoed Pokémon alone — the same item still works', async () => {
+        const user = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        user.stats.hp = 1;
+        const { handler, context } = makeItemHarness(['oran_berry'], user);
+        expect(await handler.useItem('oran_berry', user, context)).toBe(true);
+    });
+
+    it('expires on its table duration', () => {
+        const mon = makeEntity({ id: 'player', speciesName: 'Machop', isPlayer: true });
+        const { statusEngine, env } = makeContext([mon]);
+        statusEngine.apply(mon, 'embargo');
+        const turns = STATUS_META.embargo.duration![0];
+        expect(getStatuses(mon)[0].turnsLeft).toBe(turns);
+        tickTimes(statusEngine, mon, turns, env);
+        expect(isEmbargoed(mon)).toBe(false);
+    });
+
+    it('is capped on bosses and kept off by a held immunity', () => {
+        expectBossCapAndHeldImmunity('embargo');
+    });
+});
+
 // ─── harnesses ───
 
 /**
@@ -745,7 +1048,7 @@ function makeItemHarness(
         applyStatusToEntity: (target: DungeonEntity, status: EntityStatus['type']) =>
             statusEngine.apply(target, status, pushLog(messages)),
     } as unknown as TurnEngineContext;
-    return { handler, context, messages, statusEngine };
+    return { handler, context, messages, statusEngine, inventory };
 }
 
 /** Drive the engine's world-phase sleep auras once. */
