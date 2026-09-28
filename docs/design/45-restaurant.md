@@ -19,16 +19,26 @@ cooking, rewards, and hats on every Pokémon — with tickets R10–R16 and
 amendments to R3–R5 and R7–R9. Where it changes §1–§11, those sections carry
 a one-line pointer and are otherwise as written._
 
-_Status (2026-09-28): **built.** The "design only" line above is this
-document's provenance and stays as written; the café has since shipped as
-`core/scenes/restaurant/` (R1 `10a7562c`, R2 `a0a002f3`, both 2026-09-23),
-gated by the `restaurant` row of `TOWN_FEATURES`, with a 3D door in
-`features/cafe-3d` ([doc 48](48-cafe-3d.md)). No owner ruling on D1–D5 is
-recorded here; the build follows the recommendations for D1 and D3._
+> **Status 2026-09-28 (docs audit): built.** The "Design only" line above is
+> this doc's provenance as a proposal and no longer describes the code. The
+> tickets were built from the same day: R1 `10a7562c` (2026-09-23, the pure
+> machine in `shared/lib/kitchen/`), R2 `a0a002f3` (2026-09-23, the scene in
+> `core/scenes/restaurant/`, the hub station, facade and `TOWN_FEATURES`
+> gate), a 3D café view in `features/cafe-3d/` (`1a93b9bc`, 2026-09-25), and
+> commit subjects run through R24. R18 below carries its own "shipped". Read
+> §1–§17 as the design that was built, with the code as the authority where
+> they differ.
+
+_Status (2026-09-28): the owner's decisions D1–D5 have no recorded ruling in
+this doc. The build follows the recommendations for D1 (Spinda's Café —
+`keeper: 'Spinda'` in `shared/config/town-features.ts`) and D3 (the gate:
+Charter + Tiny Woods cleared, the same file's `restaurant` row)._
 
 Links: [doc 10](10-multiplayer.md) (Trystero rooms, host = lowest peer id,
 authority buckets §2.1) · [doc 39](39-intent-reliability.md) (per-sender seq,
-the host's "seen through N" watermark, one outbox timer — designed, not built)
+the host's "seen through N" watermark, one outbox timer — designed, not built;
+_2026-09-28: built — floor channel 2026-09-25, dojo lobby and table channel
+2026-09-28, per doc 39's own status line_)
 · [doc 26](26-minigames.md) (the Play Yard's table protocol, `MinigameDef`,
 rule 4 "no clock in the state"; §10 the Stadium room) ·
 [doc 22](22-home-building.md) / [doc 31](31-decoration-objects.md) (interiors,
@@ -407,7 +417,10 @@ holds a second.
 This is the heart of the design, and the first time the game syncs anything
 in real time. Everything existing is either turn-based and ordered (the floor,
 the Play Yard's tables) or real-time and single-player (fishing,
-`fishing-machine.ts`; rhythm, `rhythm-machine.ts`). Doc 26 rule 4 forbids a
+`fishing-machine.ts`; rhythm, `rhythm-machine.ts`) (_2026-09-28: the 2D
+`fishing-machine.ts` was retired in `cc4b24a1`, 2026-09-25, "make pond
+3d-only"; its successor is `shared/lib/fishing/fishing-machine-3d.ts`,
+still time-stepped and fed `nowMs` rather than reading a clock_). Doc 26 rule 4 forbids a
 clock in a `MinigameDef`'s state, so the restaurant is **not** a
 `MinigameDef` — it is a new pure machine that satisfies the same rule a
 different way: **time is a tick counter inside the state, and the only thing
@@ -996,7 +1009,10 @@ everyone sees on the lobby card (they are in `start`, because they change
 the shared simulation); *hold vs toggle* is local to each player and changes
 only how that player's `wk` intents are sent. **Assists never reduce pay** —
 the fishing precedent (patient fishing keeps the same odds,
-`fishing-machine.ts:35`). They do lift the star thresholds (relaxed: stars
+`fishing-machine.ts:35`; _2026-09-28: that file was retired in `cc4b24a1`,
+2026-09-25 — the same rule now lives at `fishing-machine-3d.ts:21` and its
+config doc at `:26-29`, "the odds are rolled at the bite either way, so
+nothing about the catch changes"_). They do lift the star thresholds (relaxed: stars
 from dishes served, not score), so a three-star record means the same thing
 under any setting.
 
