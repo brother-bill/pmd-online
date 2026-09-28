@@ -1,7 +1,7 @@
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import { getPMDMove, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../config/balance.config';
-import { chance, gameplayRng, randInt } from '../rng';
+import { chance, randInt, weightedIndex } from '../rng';
 import { chebyshev, DIRECTION_OFFSETS, isAdjacent } from '../grid-util';
 import { areHostile, isEnemy, isNeutralToAi } from './entity-queries';
 import type {
@@ -1194,13 +1194,7 @@ export class EnemyAI {
         if (candidates.length === 0) return 'Tackle';
 
         // Score-weighted random pick
-        const total = candidates.reduce((sum, c) => sum + c.score, 0);
-        let roll = gameplayRng() * total;
-        for (const candidate of candidates) {
-            roll -= candidate.score;
-            if (roll <= 0) return candidate.name;
-        }
-        return candidates[candidates.length - 1].name;
+        return candidates[weightedIndex(candidates.map(c => c.score))].name;
     }
 
     // ─── Movement ───

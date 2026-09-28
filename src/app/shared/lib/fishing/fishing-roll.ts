@@ -18,7 +18,7 @@ import {
     type FishTier,
     tierWeightFor,
 } from '../../config/fishing.config';
-import { chance, gameplayRng, randInt } from '../dungeon/rng';
+import { chance, gameplayRng, randInt, weightedIndex } from '../dungeon/rng';
 
 export interface CatchRollContext {
     rod: FishingRodId;
@@ -42,17 +42,6 @@ export type FishingCatch =
 
 /** Fixed draws per roll: junk gate, table pick, entry pick, shiny, size. */
 export const DRAWS_PER_ROLL = 5;
-
-/** One draw: weighted index into `weights` (enemy-spawner roulette shape). */
-function weightedIndex(weights: readonly number[]): number {
-    const total = weights.reduce((a, b) => a + b, 0);
-    let roll = gameplayRng() * total;
-    for (let i = 0; i < weights.length; i++) {
-        roll -= weights[i];
-        if (roll <= 0) return i;
-    }
-    return weights.length - 1;
-}
 
 /** Species eligible in a tier under this rod/progress context. */
 export function eligibleInTier(
