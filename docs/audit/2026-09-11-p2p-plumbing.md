@@ -308,6 +308,15 @@ golden. High risk relative to the others. **Do not bundle with F1–F3.**
 
 ### F5 — The Spar lobby replicates nothing. The Play Yard built that exact lobby the day before.
 
+> **Status, 2026-09-28 — fixed (minimum viable fix, not the shared lobby).**
+> `DojoSessionService` now has one owner for the seat list: the lobby host,
+> elected lowest-peer-id exactly like `electTableHost` and the betting pool.
+> A take/leave is a request only for the SENDER, granted or refused by the
+> host in arrival order; every client renders the host's list; and only
+> seat 0 (the opener, doc 25 §4.3) may press Start, so one match spends one
+> ticket. The seq-table lobby was not generalised: its seats live inside
+> `TableHost`/`TableSessionService`, which this ticket was not to touch.
+
 **What.** `seq-table.ts` contains a complete, replicated, seq'd lobby:
 seats in join order with a `ready` flag (`seq-table.ts:38-44, 54-57`),
 `seated` / `stood` / `readySet` / `started` events (`seq-table.ts:93-97`),

@@ -153,7 +153,12 @@ export class FloorSyncService {
     private readonly session = inject(PartySessionService);
 
     private bettingPoolId?: string;
-    /** Lobby peers remain eligible while their arena presence is still loading. */
+    /**
+     * Lobby peers whose arena presence has not shown up yet. They stay
+     * eligible for host election while they load, and the sweep never
+     * forfeits one of them: a seat that never ARRIVED is pending, not gone
+     * (doc 39 §2.11). Leaving this set takes one sighting on the floor.
+     */
     private sparArrivals = new Set<string>();
     private state: FloorSimState | null = null;
     private host: FloorHost | null = null;
@@ -2515,6 +2520,9 @@ export class FloorSyncService {
             if (peerId === this.session.selfId) continue;
             const verdict = presenceSweepVerdict(present.get(peerId), this.state.floor);
             if (verdict === 'present') {
+                // Seen on this floor at least once: from here on a
+                // disconnect is a real departure (doc 39 §2.11 part 2).
+                this.sparArrivals.delete(peerId);
                 this.sweepStrikes.delete(peerId);
                 continue;
             }
@@ -2526,10 +2534,17 @@ export class FloorSyncService {
             // left standing in an arena with no verdict and no record. The
             // forfeit is ordered first so `matchEnded` can ride the same
             // batch; the peerLeftFloor below still removes them.
+            //
+            // A seat still in `sparArrivals` has never produced presence on
+            // this floor — its `dojoStart` may simply not have landed yet
+            // (doc 39 §2.11 part 2). It is PENDING, not absent, and a dropped
+            // packet must never become a recorded forfeit: if it never turns
+            // up, the opener's unacked start aborts the match instead.
             if (
                 this.state.match !== undefined &&
                 this.state.match.result === undefined &&
                 this.state.match.seats.includes(peerId) &&
+                !this.sparArrivals.has(peerId) &&
                 strikes >= SPAR_SWEEP_STRIKES_FORFEIT
             ) {
                 const forfeit = this.host.forfeitPeer(this.state, peerId, 'disconnect');

@@ -5,7 +5,12 @@ owner's §6 decisions folded in by PR #242. The dungeon-floor channel was
 implemented on 2026-09-25; table and dojo-lobby delivery remain follow-up
 scope._
 
-**Status: floor channel built; table and dojo lobby not built.** The shared
+**Status: floor channel and dojo lobby built; table not built.** The dojo
+lobby (§2.11) landed on 2026-09-28: `core/services/party/spar-lobby-link.ts`
+drives the shared outbox and seen-book per (sender, recipient) link, with a
+`sparAck` watermark reply and an epoch reset after a give-up; the arena
+sweep never forfeits a seat still in `sparArrivals`; and an unacked start
+aborts with a ticket refund and a voided pool. The shared
 `intent-seen.ts` / `intent-outbox.ts` helpers and the dungeon wiring implement
 the sequenced floor outbox, ordered watermark, dedupe, retry bound and
 host-migration state described in §2.2–§2.9. Move-path collapsing, refund/UI
@@ -552,6 +557,15 @@ code**:
   and gets a second sentence: rejection is silent, **receipt is not**.
 
 ### §2.11 The dojo lobby handshake (owner decision, Q8)
+
+> **Built 2026-09-28**, with two deviations from the text below, both
+> forced by the lobby being a set of pairwise links rather than one
+> channel: `sparAck` carries `{ ep, seq }` — the receiver's contiguous
+> watermark on that link, which acks every kind at once — rather than
+> `{ kind, seq }`; and `ep` exists because a give-up leaves a hole the
+> receiver's watermark can never pass, so giving up restarts the link.
+> The abort line is `story.dojo.match.aborted`, shown in the Spar lobby's
+> status line (the §2.12 banner does not exist yet).
 
 Folded in at the owner's direction. The lobby is a **pre-floor** exchange —
 no floor, no host, no reducer yet — so it cannot use the watermark; but it
