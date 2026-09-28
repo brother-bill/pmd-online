@@ -1,0 +1,111 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import type { InputAction, InputActionGroupId } from '../../../config/input-bindings.config';
+
+/**
+ * The words the Controls dialog says for an action, a surface, a key and a
+ * pad button. Words, not glyphs: a row reading "Ⓨ" tells a screen reader
+ * (and a player on a PlayStation pad) nothing, so every route is spelled out
+ * and the i18n packs own the spelling.
+ *
+ * Literal keys throughout rather than a template, so `i18n-keys.spec.ts`
+ * sees each one, and `Record<InputAction, …>` makes a new action without a
+ * name a type error instead of a raw key on screen.
+ */
+
+export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
+    [INPUT_ACTIONS.HOME_UP]: 'story.controls.action.homeUp',
+    [INPUT_ACTIONS.HOME_DOWN]: 'story.controls.action.homeDown',
+    [INPUT_ACTIONS.HOME_LEFT]: 'story.controls.action.homeLeft',
+    [INPUT_ACTIONS.HOME_RIGHT]: 'story.controls.action.homeRight',
+    [INPUT_ACTIONS.HOME_CONFIRM]: 'story.controls.action.homeConfirm',
+    [INPUT_ACTIONS.HOME_BACK]: 'story.controls.action.homeBack',
+    [INPUT_ACTIONS.HOME_ROTATE]: 'story.controls.action.homeRotate',
+    [INPUT_ACTIONS.HOME_ROOM_NEXT]: 'story.controls.action.homeRoomNext',
+    [INPUT_ACTIONS.HOME_UNDO]: 'story.controls.action.homeUndo',
+    [INPUT_ACTIONS.HOME_DONE]: 'story.controls.action.homeDone',
+    [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
+    [INPUT_ACTIONS.HOME_RESIDENTS]: 'story.controls.action.homeResidents',
+    [INPUT_ACTIONS.HOME_INTERACT]: 'story.controls.action.homeInteract',
+    [INPUT_ACTIONS.DIALOG_TAB_PREV]: 'story.controls.action.dialogTabPrev',
+    [INPUT_ACTIONS.DIALOG_TAB_NEXT]: 'story.controls.action.dialogTabNext',
+    [INPUT_ACTIONS.DIALOG_PAGE_PREV]: 'story.controls.action.dialogPagePrev',
+    [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: 'story.controls.action.dialogPageNext',
+    [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
+    [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
+};
+
+export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
+    homeEditor: 'story.controls.group.homeEditor',
+    plot: 'story.controls.group.plot',
+    dialogs: 'story.controls.group.dialogs',
+    fishing: 'story.controls.group.fishing',
+};
+
+/** Keys whose `keyToken` is not already readable as written. */
+const KEY_NAME_KEYS: Readonly<Record<string, string>> = {
+    arrowup: 'story.controls.key.arrowUp',
+    arrowdown: 'story.controls.key.arrowDown',
+    arrowleft: 'story.controls.key.arrowLeft',
+    arrowright: 'story.controls.key.arrowRight',
+    enter: 'story.controls.key.enter',
+    escape: 'story.controls.key.escape',
+    space: 'story.controls.key.space',
+    backspace: 'story.controls.key.backspace',
+    tab: 'story.controls.key.tab',
+    pageup: 'story.controls.key.pageUp',
+    pagedown: 'story.controls.key.pageDown',
+    home: 'story.controls.key.home',
+    end: 'story.controls.key.end',
+    delete: 'story.controls.key.delete',
+    insert: 'story.controls.key.insert',
+    ctrl: 'story.controls.key.ctrl',
+    alt: 'story.controls.key.alt',
+    shift: 'story.controls.key.shift',
+};
+
+const PAD_NAME_KEYS: Readonly<Record<number, string>> = {
+    [LibGamepadButton.A]: 'story.controls.pad.a',
+    [LibGamepadButton.B]: 'story.controls.pad.b',
+    [LibGamepadButton.X]: 'story.controls.pad.x',
+    [LibGamepadButton.Y]: 'story.controls.pad.y',
+    [LibGamepadButton.LB]: 'story.controls.pad.lb',
+    [LibGamepadButton.RB]: 'story.controls.pad.rb',
+    [LibGamepadButton.LT]: 'story.controls.pad.lt',
+    [LibGamepadButton.RT]: 'story.controls.pad.rt',
+    [LibGamepadButton.SELECT]: 'story.controls.pad.select',
+    [LibGamepadButton.START]: 'story.controls.pad.start',
+    [LibGamepadButton.L3]: 'story.controls.pad.l3',
+    [LibGamepadButton.R3]: 'story.controls.pad.r3',
+    [LibGamepadButton.DPAD_UP]: 'story.controls.pad.dpadUp',
+    [LibGamepadButton.DPAD_DOWN]: 'story.controls.pad.dpadDown',
+    [LibGamepadButton.DPAD_LEFT]: 'story.controls.pad.dpadLeft',
+    [LibGamepadButton.DPAD_RIGHT]: 'story.controls.pad.dpadRight',
+};
+
+/**
+ * Every button a player can bind: the standard mapping's A through the
+ * d-pad. META (the pad's home/logo button) belongs to the OS on most
+ * platforms and never reaches the page reliably.
+ */
+export const BINDABLE_PAD_BUTTONS: readonly number[] = Object.keys(PAD_NAME_KEYS).map(Number);
+
+type Translate = (key: string, params?: object) => string;
+
+/** `'shift+p'` → "Shift + P", `'arrowup'` → "Arrow Up", `'f5'` → "F5". */
+export function keyName(token: string, t: Translate): string {
+    return token
+        .split('+')
+        .map(part => {
+            const named = KEY_NAME_KEYS[part];
+            if (named) return t(named);
+            if (part.length === 1 || /^f\d+$/.test(part)) return part.toUpperCase();
+            return part.charAt(0).toUpperCase() + part.slice(1);
+        })
+        .join(' + ');
+}
+
+export function padButtonName(button: number, t: Translate): string {
+    const named = PAD_NAME_KEYS[button];
+    return named ? t(named) : t('story.controls.pad.other', { n: button + 1 });
+}

@@ -19,6 +19,7 @@ import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.serv
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
 import { TeamManagementDialogComponent } from '../../dialog/team-management-dialog/team-management-dialog.component';
 import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
@@ -59,7 +60,7 @@ const PAD_ACTIONS = {
 } as const;
 
 const MAIN_ENTRIES = [
-    'Bag', 'Moves', 'Status', 'Co-op', 'Team', 'Team Log', 'Last Expedition', 'Options',
+    'Bag', 'Moves', 'Status', 'Co-op', 'Team', 'Team Log', 'Last Expedition', 'Options', 'Controls',
 ] as const;
 
 /**
@@ -94,7 +95,7 @@ const MAIN_ENTRIES = [
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
- * `app-pmd-cursor-rail`. The main page is eight fixed entries and is left
+ * `app-pmd-cursor-rail`. The main page is nine fixed entries and is left
  * alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -111,7 +112,7 @@ const MAIN_ENTRIES = [
  * - **The browse pages CLAMP where the main page wraps.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
  *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
- *   eight rows, no window, and no chevrons to contradict, so it still wraps.
+ *   nine rows, no window, and no chevrons to contradict, so it still wraps.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
  *
@@ -212,6 +213,15 @@ const MAIN_ENTRIES = [
                 (mouseenter)="selectIndex(7)"
                 (click)="openAudioSettings()">
                 Options
+            </button>
+            <!-- The remap screen (InputBindingsService), beside the settings
+                 it used to be a read-only list inside. -->
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === 8"
+                (mouseenter)="selectIndex(8)"
+                (click)="openControls()">
+                {{ t('story.controls.open') }}
             </button>
             } @case ('items') {
             <div class="menu-title">Bag</div>
@@ -658,6 +668,12 @@ export class HubMenuComponent {
         this.dialogService.open(AudioSettingsDialogComponent);
     }
 
+    /** Keyboard and pad remapping (`ControlsDialogComponent`). */
+    protected openControls(): void {
+        this.closeMenu();
+        this.dialogService.open(ControlsDialogComponent);
+    }
+
     /** Show off a move in the square — animated locally, replayed on ghosts. */
     protected useMove(moveName: string): void {
         this.hubMenu.onUseMove?.(moveName);
@@ -680,7 +696,7 @@ export class HubMenuComponent {
      * The browse pages hand the move to the cursor list, which CLAMPS where
      * the main page wraps — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main page is eight rows with no window
+     * the same time (doc 29 §3.2). The main page is nine rows with no window
      * and no chevrons to contradict, so it keeps the wrap it always had.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
@@ -727,6 +743,7 @@ export class HubMenuComponent {
             else if (idx === 5) this.openTeamLog();
             else if (idx === 6) this.openLastRunLog();
             else if (idx === 7) this.openAudioSettings();
+            else if (idx === 8) this.openControls();
             return;
         }
         // Items are view-only — the info panel already describes the row the

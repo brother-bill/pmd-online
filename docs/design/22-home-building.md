@@ -727,11 +727,13 @@ advantage.
   alone; the same cycle through `setVirtualButton` on the REAL gamepad service
   (what a phone has); a remapped key and a remapped button honoured over the
   shipped one; the pane button opening the editor and then NOT closing it.
-  **Still missing: a Controls screen.** The store, its persistence and its
-  reset are in place and the editor and plot read nothing else, but the only
-  way a player can currently reach a remap is `__pmdTestApi.remapInput()`.
-  That screen is app-wide work (the dungeon, hub and menus still hard-code
-  their keys), so it is its own ticket rather than a corner of this one.
+  **The Controls screen** (hub menu → Controls, `ControlsDialogComponent`)
+  is how a player reaches the store: every `INPUT_ACTIONS` entry grouped by
+  surface (`INPUT_ACTION_GROUPS`), a capture for one key or pad button,
+  a refusal naming the action that already holds it on the same surface
+  (`findBindingConflict`), and reset per action or for all. It remaps only
+  what the store owns — the dungeon, hub and menus still hard-code their
+  keys, which is app-wide work of its own.
 - **Gate**: each tier's `Gate` against a save with the deed key, without it,
   and via the slow path; a home unlocked under an old anchor stays unlocked
   when the anchor moves (doc 19 §10 grandfathering).

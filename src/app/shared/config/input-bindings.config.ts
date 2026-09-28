@@ -181,6 +181,71 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_LEAVE,
 ];
 
+export type InputActionGroupId = 'homeEditor' | 'plot' | 'dialogs' | 'fishing';
+
+/** One surface's actions — the ones that are live at the same time. */
+export interface InputActionGroup {
+    readonly id: InputActionGroupId;
+    readonly actions: readonly InputAction[];
+}
+
+/**
+ * The surfaces, as the Controls dialog lists them and as a remap is checked
+ * for collisions: two actions in one group are live together, so they may
+ * not share a key or a button. The tab and page pairs are one group because
+ * every dialog that pages can also have a tab strip.
+ *
+ * An action may sit in more than one group (the four directions are the
+ * editor's AND the plot's); it is checked against every group it is in.
+ */
+export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
+    { id: 'homeEditor', actions: HOME_EDITOR_ACTIONS },
+    { id: 'plot', actions: PLOT_ACTIONS },
+    { id: 'dialogs', actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS] },
+    { id: 'fishing', actions: FISHING_ACTIONS },
+];
+
+/** One route a remap would add: a key token or a pad button. */
+export type InputRoute = { readonly key: string } | { readonly button: number };
+
+/** Who already answers to a route — see `findBindingConflict`. */
+export interface InputBindingConflict {
+    readonly action: InputAction;
+    readonly group: InputActionGroupId;
+}
+
+function routeIn(binding: InputBinding, route: InputRoute): boolean {
+    return 'key' in route
+        ? binding.keys.includes(keyToken(route.key))
+        : binding.buttons.includes(route.button);
+}
+
+/**
+ * The action in one of `action`'s groups that already answers to `route`,
+ * or null when the route is free.
+ *
+ * An overlap the SHIPPED map already has between the same two actions is not
+ * a collision: Y opens the editor and then walks its rooms by design (doc 22
+ * §5.5), and a player putting that back after a remap must not be refused.
+ */
+export function findBindingConflict(
+    map: InputBindingMap,
+    action: InputAction,
+    route: InputRoute,
+): InputBindingConflict | null {
+    for (const group of INPUT_ACTION_GROUPS) {
+        if (!group.actions.includes(action)) continue;
+        for (const other of group.actions) {
+            if (other === action || !routeIn(map[other], route)) continue;
+            const shipped =
+                routeIn(DEFAULT_INPUT_BINDINGS[other], route) &&
+                routeIn(DEFAULT_INPUT_BINDINGS[action], route);
+            if (!shipped) return { action: other, group: group.id };
+        }
+    }
+    return null;
+}
+
 /**
  * Canonical form of a key: lower case, space spelled out (`' '` is unreadable
  * in a settings row and unloggable), modifiers in a fixed order. Authored

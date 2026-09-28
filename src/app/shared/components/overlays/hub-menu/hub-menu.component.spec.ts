@@ -11,6 +11,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../enums/scenes';
 import { LastRunLogDialogComponent } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -319,8 +320,10 @@ describe('hub menu — Last Expedition', () => {
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, d-pad up twice from Bag (the main page wraps), A.
+            // Pad: START, d-pad up three times from Bag (the main page wraps
+            // past Controls and Options), A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
             fixture.detectChanges();
@@ -329,6 +332,50 @@ describe('hub menu — Last Expedition', () => {
             fixture.detectChanges();
             expect(openDialog).toHaveBeenCalledTimes(2);
             // Pointer / touch: the row is a button.
+            key('Tab');
+            row()!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The remap screen sits last, beside Options — the settings it used to be a
+ * read-only list inside. The pad reaches it in one press from the top,
+ * because the main page wraps.
+ */
+describe('hub menu — Controls', () => {
+    it('opens the Controls dialog by keyboard, by pad and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const row = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')]
+                .find(b => b.textContent?.trim() === 'story.controls.open');
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            for (let i = 0; i < 8; i++) key('ArrowDown');
+            expect(row()?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(ControlsDialogComponent);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuUp' });
+            fixture.detectChanges();
+            expect(row()?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
             key('Tab');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
