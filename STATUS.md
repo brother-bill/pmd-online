@@ -1,6 +1,6 @@
 # PMD-Online — Project Status
 
-Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 3.
+Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 4 (4.2.1).
 
 **Last updated: 2026-09-28** (status passthrough: design-doc boxes ticked
 with file evidence, known gaps re-checked against the code, and the
@@ -36,7 +36,7 @@ within a week. Check the last CI run.
 | Layer | Tech | Purpose |
 |-------|------|---------|
 | UI / HUD | Angular 21 (signals, OnPush) | Overlays, menus, dialogs, status panels |
-| Game Engine | Phaser 3 | Sprites, animation, particles, camera |
+| Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — [doc 47 §14](docs/design/47-phaser-4-upgrade.md)) | Sprites, animation, particles, camera |
 | Pokemon Data | @pkmn/dex + @pkmn/data | Species, moves, types, abilities (all gens) |
 | Damage Calc | @smogon/calc/adaptable | Mainline damage engine, PMD-adjusted |
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |

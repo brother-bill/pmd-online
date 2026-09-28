@@ -1007,7 +1007,7 @@ Run `guidelines/frontend/update-guidelines.sh` to update Angular docs
 
 # pmd-online — app instructions
 
-Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 3,
+Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 4 (4.2.1),
 Trystero P2P multiplayer (**no backend in the live session loop** — there IS
 a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
 the daily board, `pmd/registry` (the Guild Register), the Post Vault market
@@ -1257,8 +1257,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - RNG: `chance()/randInt()/pick()/weightedIndex()` in
   `shared/lib/dungeon/rng.ts`; each consumes exactly one seeded draw
   (determinism). A seed hash or a fresh stream is `hashString`/`mulberry32`
-  from `@singularity/pmd-contracts` — never a new private copy (a few older
-  ones remain, `rng.ts`'s own stream among them; audit 2026-09-11 F4).
+  from `@singularity/pmd-contracts`, and a (seed, n) sub-seed — a floor, a
+  round — is `rng.ts`'s `mixSeed` — never a new private copy. The copies
+  left are different shapes on purpose (`kitchen-rng.ts`'s serialisable
+  state, `floor-state.ts`'s numeric hash, `yard-games.ts`'s stream seed,
+  `save-content.ts`, `schema-fingerprint.ts`, which may not import);
+  `rng-dedup.equivalence.spec.ts` pins the swapped ones bit-identical.
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts` —
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only

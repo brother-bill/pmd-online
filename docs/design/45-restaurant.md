@@ -29,6 +29,11 @@ a one-line pointer and are otherwise as written._
 > §1–§17 as the design that was built, with the code as the authority where
 > they differ.
 
+_Status (2026-09-28): the owner's decisions D1–D5 have no recorded ruling in
+this doc. The build follows the recommendations for D1 (Spinda's Café —
+`keeper: 'Spinda'` in `shared/config/town-features.ts`) and D3 (the gate:
+Charter + Tiny Woods cleared, the same file's `restaurant` row)._
+
 Links: [doc 10](10-multiplayer.md) (Trystero rooms, host = lowest peer id,
 authority buckets §2.1) · [doc 39](39-intent-reliability.md) (per-sender seq,
 the host's "seen through N" watermark, one outbox timer — designed, not built;
