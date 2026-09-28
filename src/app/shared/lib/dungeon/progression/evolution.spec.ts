@@ -1,4 +1,6 @@
-import { evolutionOptionsFor } from './evolution';
+import { EVOLUTION_EDGES, REGISTER_SPECIES_DEX, registerEvolution } from '@singularity/pmd-contracts';
+import { pmdGenerations } from '../../pokemon-data';
+import { evolutionOptionsFor, evolutionTargets } from './evolution';
 
 describe('evolution engine (doc 12)', () => {
     it('level evolutions gate on the dex evoLevel', () => {
@@ -103,5 +105,71 @@ describe('evolution engine (doc 12)', () => {
         expect(at22.map(o => o.toSpecies)).toEqual(['Golbat']);
         expect(at22[0].condition).toBe('level');
         expect(at22[0].evoLevel).toBe(22);
+    });
+});
+
+/**
+ * The Guild Register accepts a registered Pokémon's evolution only along
+ * `EVOLUTION_EDGES`, a table generated from `evolutionTargets`. If the two
+ * drift, an evolution the Spring offers becomes a save the server refuses
+ * whole — the prod 400 of 2026-09-28 — or the server accepts one the game
+ * cannot make. Regenerate with `pnpm run generate:evolution-edges`.
+ */
+describe('evolution edges shared with the Guild Register', () => {
+    const allSpecies = [...pmdGenerations.get(9).species].map(species => species.name);
+
+    it('every evolution the Spring can make is one the register accepts, with the same dex number', () => {
+        const missing: string[] = [];
+        for (const from of allSpecies) {
+            for (const { toSpecies, toDexNo } of evolutionTargets(from)) {
+                const edge = EVOLUTION_EDGES[toSpecies];
+                if (edge?.dexNo !== toDexNo || !edge.from.includes(from)) {
+                    missing.push(`${from} → ${toSpecies} #${toDexNo}`);
+                }
+            }
+        }
+        expect(missing).toEqual([]);
+    });
+
+    it('the register accepts nothing the Spring cannot make', () => {
+        const extra: string[] = [];
+        for (const [to, { dexNo, from }] of Object.entries(EVOLUTION_EDGES)) {
+            for (const source of from) {
+                const real = evolutionTargets(source).some(
+                    target => target.toSpecies === to && target.toDexNo === dexNo,
+                );
+                if (!real) extra.push(`${source} → ${to} #${dexNo}`);
+            }
+        }
+        expect(extra).toEqual([]);
+    });
+
+    it('offers only targets from that same edge list', () => {
+        // A generous context: every condition the Spring checks is satisfied
+        // somewhere across these, so the options cover every edge kind.
+        const bag = ['water_stone', 'fire_stone', 'thunderstone', 'link_cable', 'dawn_stone'];
+        for (const species of ['Eevee', 'Kirlia', 'Burmy', 'Pikachu', 'Charmander', 'Snivy']) {
+            for (const gender of ['M', 'F'] as const) {
+                const targets = evolutionTargets(species).map(t => t.toSpecies);
+                const offered = evolutionOptionsFor(species, 100, 5, 999, bag, [], gender);
+                for (const option of offered) expect(targets).toContain(option.toSpecies);
+            }
+        }
+    });
+
+    it('every mintable species can be evolved to the end of its line and still be accepted', () => {
+        // A registered starter or partner, evolved once or twice — possibly
+        // twice between two syncs — is compared against what it was minted as.
+        for (const minted of Object.keys(REGISTER_SPECIES_DEX)) {
+            const queue = evolutionTargets(minted);
+            while (queue.length > 0) {
+                const { toSpecies, toDexNo } = queue.shift()!;
+                expect(registerEvolution(minted, toSpecies), `${minted} → ${toSpecies}`).toEqual({
+                    species: toSpecies,
+                    dexNo: toDexNo,
+                });
+                queue.push(...evolutionTargets(toSpecies));
+            }
+        }
     });
 });
