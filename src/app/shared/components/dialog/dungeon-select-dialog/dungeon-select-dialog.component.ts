@@ -61,6 +61,8 @@ import {
     raidRecommendedLevel,
     recommendedLevelFor,
     teamTopLevel,
+    firstClearCapPreview,
+    type FirstClearCapPreview,
 } from './dungeon-entry-info';
 import { availableStoryQuests } from '../../../config/story-quests';
 import type { StoryQuestDef } from '../../../config/story-quests';
@@ -188,6 +190,8 @@ interface EntryInfo {
     band: string;
     /** Null for the Pit — everyone enters at the same level, so none is recommended. */
     recommended: number | null;
+    /** The first-clear cap (doc 02 §3.1): null once cleared, and for the Pit/Raid. */
+    levelCap: number | null;
     facts: EntryFact[];
     rules: string[];
     storyQuests: StoryQuestDef[];
@@ -472,7 +476,11 @@ interface EntryInfo {
                     <li class="row">
                         <span>
                             {{ entrant.species }}
-                            <small>{{ levelLabel(entrant.level) }}</small>
+                            <!-- Only YOUR level is capped by your clear record;
+                                 a teammate's cap is their own record's call. -->
+                            <small>{{
+                                entrant.id === 'self' ? memberLevelLabel(entrant.level) : levelLabel(entrant.level)
+                            }}</small>
                             @if (entrant.name) { <small>· {{ entrant.name }}</small> }
                         </span>
                         <span class="slot">{{ entrant.slot }}</span>
@@ -481,7 +489,7 @@ interface EntryInfo {
                     <li class="row note">{{ t('dungeon_select.info.party_online_note') }}</li>
                     } @else { @for (member of party(); track member.id) {
                     <li class="row">
-                        <span>{{ member.species }} <small>{{ levelLabel(member.level) }}</small></span>
+                        <span>{{ member.species }} <small>{{ memberLevelLabel(member.level) }}</small></span>
                         <span class="slot">{{
                             t(member.partySlot === 0 ? 'dungeon_select.info.slot_leader' : 'dungeon_select.info.slot_ally')
                         }}</span>
@@ -1695,6 +1703,50 @@ export class DungeonSelectDialogComponent {
         return this.t('dungeon_select.info.member_level', { level });
     }
 
+    /**
+     * A member's level in the pane: over the first-clear cap it names both
+     * numbers and says "capped" in words, so the row reads the same with no
+     * colour or styling at all.
+     */
+    protected memberLevelLabel(level: number): string {
+        const cap = this.info()?.levelCap ?? null;
+        if (cap === null || level <= cap) return this.levelLabel(level);
+        return this.t('dungeon_select.info.member_level_capped', { level, cap });
+    }
+
+    /**
+     * Whose levels the first-clear cap reads here: your party, or online just
+     * your leader (partners stay home, and every teammate is capped by their
+     * own clear record, not ours).
+     */
+    private readonly cappableParty = computed(() => {
+        const party = this.party();
+        return this.onlineParty() ? party.filter(member => member.partySlot === 0) : party;
+    });
+
+    /** The pane's first-clear lines (doc 02 §3.1): the cap, who it touches, the terms. */
+    private firstClearRules(cap: FirstClearCapPreview): string[] {
+        const affects =
+            cap.affected.length === 0
+                ? this.t('dungeon_select.info.first_clear.affects_none')
+                : this.t('dungeon_select.info.first_clear.affects', {
+                      level: cap.level,
+                      names: cap.affected
+                          .map(member =>
+                              this.t('dungeon_select.info.first_clear.member', {
+                                  species: member.species,
+                                  level: member.ownLevel,
+                              }),
+                          )
+                          .join(', '),
+                  });
+        return [
+            this.t('dungeon_select.info.first_clear.rule', { level: cap.level }),
+            affects,
+            this.t('dungeon_select.info.first_clear.terms'),
+        ];
+    }
+
     protected readonly info = computed<EntryInfo | null>(() => {
         const target = this.entry();
         if (!target) return null;
@@ -1717,6 +1769,7 @@ export class DungeonSelectDialogComponent {
 
     private dungeonInfo(row: DungeonRow): EntryInfo {
         const recommended = recommendedLevelFor(row.def);
+        const cap = firstClearCapPreview(row.def, row.cleared, this.cappableParty());
         const boss = row.def.boss;
         const bossValue = !row.cleared
             ? this.t('dungeon_select.info.value.boss_hidden', { level: row.bossLv })
@@ -1733,6 +1786,7 @@ export class DungeonSelectDialogComponent {
             title: row.def.displayName,
             band: this.t('dungeon_select.info.band', { band: row.band }),
             recommended,
+            levelCap: cap?.level ?? null,
             facts: [
                 this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
                 this.fact(
@@ -1745,7 +1799,7 @@ export class DungeonSelectDialogComponent {
                 // §1), and its types would name it — so they wait too.
                 ...(row.cleared ? this.matchupFacts(boss.species) : []),
             ],
-            rules: [],
+            rules: cap ? this.firstClearRules(cap) : [],
             storyQuests: this.storyQuestsFor(row.def.id),
         };
     }
@@ -1757,6 +1811,7 @@ export class DungeonSelectDialogComponent {
             title: PIT_NAME,
             band: this.t('dungeon_select.pit_band'),
             recommended: null,
+            levelCap: null,
             facts: [
                 this.fact('floors', this.t('dungeon_select.info.value.floors_endless')),
                 this.fact(
@@ -1788,6 +1843,7 @@ export class DungeonSelectDialogComponent {
             title: this.raidName(),
             band: this.t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
             recommended,
+            levelCap: null,
             facts: [
                 this.fact('recommended', this.t('dungeon_select.info.value.recommended', { level: recommended })),
                 this.fact(
