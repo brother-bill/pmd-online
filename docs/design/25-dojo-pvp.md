@@ -659,7 +659,8 @@ Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 > (`carved: true`) — a guarantee this section does not mention and which is
 > the more important property. `dojo.config.ts` really does hold
 > `DOJO_RULESETS`, `DOJO_BOUTS`, `DOJO_BELTS`, `DOJO_TRAP_POOL`, `DOJO_ID`,
-> `DOJO_TILESET` and `DOJO_RANK_TIER`.
+> `DOJO_TILESET` (the door's Silver-rank slow path, once `DOJO_RANK_TIER`
+> here, is the dojo row of `town-features.ts` since 2026-09-28).
 `dojo.config.ts` data, because they shape a place rather than tune a number.
 
 ---
