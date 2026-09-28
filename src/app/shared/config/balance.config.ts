@@ -230,6 +230,13 @@ export const BALANCE = {
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
     dungeonBossLevelOffset: 5,
+    /**
+     * The level the quiz starter and the story partner join at
+     * (`SaveService.completeQuiz` / `recruitPartner`). Also the floor of the
+     * first-clear level cap (doc 02 §3.1, owner 2026-09-28): a first clear
+     * never pulls the party below the level a new save starts at.
+     */
+    starterLevel: 5,
 
     /**
      * How many DISTINCT failures one session may send to the error tracker

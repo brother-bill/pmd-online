@@ -281,7 +281,10 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
 
         it('before the first clear, states the cap and who it touches, in words', async () => {
             cleared = false;
-            const cap = dungeonLevel(TINY_WOODS.index);
+            // Tiny Woods is recommended below the starting level, so it caps
+            // AT the starting level (owner, 2026-09-28), never under it.
+            const cap = Math.max(dungeonLevel(TINY_WOODS.index), BALANCE.starterLevel);
+            expect(cap).toBe(BALANCE.starterLevel);
             await open();
             row(/tiny woods/i).click();
             await settle();
