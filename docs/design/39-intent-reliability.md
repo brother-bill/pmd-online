@@ -2,10 +2,12 @@
 
 _Provenance: written as a fleet proposal in PR #240 (2026-09-21), with the
 owner's §6 decisions folded in by PR #242. The dungeon-floor channel was
-implemented on 2026-09-25; table and dojo-lobby delivery remain follow-up
-scope._
+implemented on 2026-09-25, the dojo lobby and the table channel on
+2026-09-28._
 
-**Status: floor channel and dojo lobby built; table not built.** The dojo
+**Status: floor channel, dojo lobby and table channel built.** The table
+channel (§2.10) landed on 2026-09-28 — see the note at the head of §2.10
+for the three places it departs from the floor's shape. The dojo
 lobby (§2.11) landed on 2026-09-28: `core/services/party/spar-lobby-link.ts`
 drives the shared outbox and seen-book per (sender, recipient) link, with a
 `sparAck` watermark reply and an epoch reset after a give-up; the arena
@@ -13,8 +15,8 @@ sweep never forfeits a seat still in `sparArrivals`; and an unacked start
 aborts with a ticket refund and a voided pool. The shared
 `intent-seen.ts` / `intent-outbox.ts` helpers and the dungeon wiring implement
 the sequenced floor outbox, ordered watermark, dedupe, retry bound and
-host-migration state described in §2.2–§2.9. Move-path collapsing, refund/UI
-policy, tables and the dojo lobby remain follow-up scope. Measurements and
+host-migration state described in §2.2–§2.9. Move-path collapsing and the
+refund/UI policy (§2.12) remain follow-up scope. Measurements and
 remaining uncertainty are recorded in
 `docs/audit/2026-09-25-coop-intent-delivery.md`.
 
@@ -528,6 +530,39 @@ noise, a stale intent is a desync, and the outbox's give-up rule (§2.5) is
 the right bound.
 
 ### §2.10 The table channel (audit F6)
+
+> **Built 2026-09-28.** `TableIntentEnvelope.seq`, `TableState.intentSeen`
+> and the `intentsSeen` table event exist, `tableStateHash` mixes the
+> watermark once it is non-empty, and `TableHost.receive` is the host half:
+> dedupe on `(sender, seq)`, then `validate`, then ack — refusals included.
+> `TableSessionService` numbers every intent (the host's own too), holds it
+> in the shared outbox, and drives resend and give-up off its existing 2 s
+> sweep. `table-sim.spec.ts` plays chess, Gummi Drop and Concentration out
+> with a lost intent, a lost intent plus two lost resends, and a late
+> duplicate, and requires the same log as a clean run. Three departures from
+> the floor, all forced by a table being smaller than a floor:
+>
+> - **No buffering past a hole.** The host acks in the same batch as the
+>   effects, so its dedupe book IS `state.intentSeen`, and `record` runs
+>   with an ahead bound of 0: an early seq is dropped and the sender's
+>   in-order resend brings it back. That is what makes a given-up entry
+>   safe to drop: on the snapshot the give-up requests, `rebaseOutbox`
+>   renumbers everything queued behind the hole from the host's watermark,
+>   and nothing above that watermark can ever have been applied.
+> - **The ack is immediate**, one `intentsSeen` per sequenced intent, not
+>   coalesced on a flush timer — a table sees a handful of intents a minute.
+> - **`through: 0` forgets a sender.** The host emits it when a peer says
+>   `tblBye` (or its seat's grace runs out), so the same client re-opening
+>   the table counts from 1 without being taken for its own old resends. A
+>   duplicate is answered with a snapshot (the floor's "lost downstream
+>   ack" reply), whose watermark settles a lost ack and a restarted count
+>   alike.
+>
+> A host whose state carries no `intentSeen` at all is an older build (a
+> new host has acked its own `sit` before anyone can see its table): it gets
+> unsequenced intents and no resends, because it would apply every resend.
+> There is no §2.12 banner on a give-up; the board is resynced from the
+> snapshot, so a move that never landed is simply still the player's to make.
 
 `tblIntent` (`party-session.service.ts:559`, `seq-table.ts:304-310`) has
 **no** back-stop at all, and the audit is right that this is worse than the

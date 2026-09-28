@@ -105,6 +105,8 @@ const TABLE_EVENT_KINDS = [
     // The ordered answers to `propose` / `veto` (doc 45 §3.8).
     'configured', 'vetoed',
     'started', 'moved', 'drawOffered', 'drawCleared', 'ended', 'hostChanged', 'stateHash',
+    // The intent-delivery watermark (doc 39 §2.10).
+    'intentsSeen',
 ].sort();
 
 /**
