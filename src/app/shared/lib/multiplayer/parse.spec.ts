@@ -6,12 +6,18 @@ import {
     parseFloorIntent,
     parseFloorSnapshot,
     parseIntentEnvelope,
+    parsePresence,
     parseRunStart,
+    parseStairsVote,
+    parseTableBye,
     parseTableEvent,
+    parseTableHello,
     parseTableIntentEnvelope,
+    parseTableSnapReq,
     parseTableSnapshot,
     parseWhereabouts,
 } from './parse';
+import type { PresenceBody } from './parse';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
@@ -808,5 +814,216 @@ describe('parse gate — tables (doc 26 §2)', () => {
         expect(
             parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, intentSeen: { aaa: 0 } } }),
         ).toBeNull();
+    });
+});
+
+describe('parse gate — stairs vote / readiness (doc 10 §3)', () => {
+    it('round-trips a vote, a detour vote and a readiness unchanged', () => {
+        for (const payload of [
+            { floor: 3, secret: 0 },
+            { floor: 3, secret: 1 },
+            { floor: 7, secret: 3 },
+        ]) {
+            expect(parseStairsVote(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        }
+    });
+
+    it('reads an absent detour code as the plain stairs, which is what it always meant', () => {
+        expect(parseStairsVote({ floor: 2 })).toEqual({ floor: 2, secret: 0 });
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parseStairsVote(raw)).not.toThrow();
+            expect(parseStairsVote(raw)).toBeNull();
+        }
+        for (const floor of ['3', null, true, NaN, Infinity]) {
+            expect(parseStairsVote({ floor, secret: 0 })).toBeNull();
+        }
+        expect(parseStairsVote({ floor: 3, secret: '1' })).toBeNull();
+        expect(parseStairsVote({ floor: 3, secret: null })).toBeNull();
+    });
+
+    it('refuses floors and detour codes out of range', () => {
+        for (const floor of [0, -1, 2.5, 1e99]) {
+            expect(parseStairsVote({ floor, secret: 0 })).toBeNull();
+        }
+        // An unknown detour is refused rather than decoded as the plain exit.
+        for (const secret of [-1, 0.5, 99]) {
+            expect(parseStairsVote({ floor: 3, secret })).toBeNull();
+        }
+    });
+
+    it('drops fields it does not know', () => {
+        expect(parseStairsVote({ floor: 3, secret: 1, from: 'forged', hp: 999 })).toEqual({
+            floor: 3,
+            secret: 1,
+        });
+    });
+});
+
+describe('parse gate — table hello / bye / snapshot request (doc 26 §2)', () => {
+    const hello = { tableId: 'yard:chess', gameId: 'chess', hostId: 'peer-a', seq: 4 };
+
+    it('round-trips each message unchanged', () => {
+        expect(parseTableHello(JSON.parse(JSON.stringify(hello)))).toEqual(hello);
+        // A late joiner says seq 0, and a table before its election has no host.
+        expect(parseTableHello({ ...hello, hostId: '', seq: 0 })).toEqual({ ...hello, hostId: '', seq: 0 });
+        expect(parseTableBye({ tableId: 'yard:chess' })).toEqual({ tableId: 'yard:chess' });
+        expect(parseTableSnapReq({ tableId: 'yard:chess' })).toEqual({ tableId: 'yard:chess' });
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            for (const parse of [parseTableHello, parseTableBye, parseTableSnapReq]) {
+                expect(() => parse(raw)).not.toThrow();
+                expect(parse(raw)).toBeNull();
+            }
+        }
+        // `payload.seq < now.seq` against a string or NaN is a comparison that lies.
+        for (const seq of ['9', null, NaN, true]) {
+            expect(parseTableHello({ ...hello, seq })).toBeNull();
+        }
+        expect(parseTableHello({ ...hello, tableId: 7 })).toBeNull();
+        expect(parseTableHello({ ...hello, gameId: undefined })).toBeNull();
+        expect(parseTableHello({ ...hello, hostId: null })).toBeNull();
+        for (const tableId of [undefined, null, 7, '', ['yard:chess']]) {
+            expect(parseTableBye({ tableId })).toBeNull();
+            expect(parseTableSnapReq({ tableId })).toBeNull();
+        }
+    });
+
+    it('refuses out-of-range values', () => {
+        for (const seq of [-1, 1.5, Number.MAX_SAFE_INTEGER + 2]) {
+            expect(parseTableHello({ ...hello, seq })).toBeNull();
+        }
+        const long = 'x'.repeat(65);
+        expect(parseTableHello({ ...hello, tableId: long })).toBeNull();
+        expect(parseTableHello({ ...hello, hostId: long })).toBeNull();
+        expect(parseTableBye({ tableId: long })).toBeNull();
+        expect(parseTableSnapReq({ tableId: long })).toBeNull();
+    });
+
+    it('drops fields it does not know', () => {
+        expect(parseTableHello({ ...hello, seats: ['forged'], state: {} })).toEqual(hello);
+        expect(parseTableBye({ tableId: 't', from: 'forged' })).toEqual({ tableId: 't' });
+        expect(parseTableSnapReq({ tableId: 't', from: 'forged' })).toEqual({ tableId: 't' });
+    });
+});
+
+describe('parse gate — presence', () => {
+    /** What `PartySessionService.localStatus` broadcasts, field for field. */
+    const presence: PresenceBody = {
+        accessories: 'straw-hat',
+        name: 'Rescue Team',
+        species: 'Pikachu',
+        badge: '🥉',
+        rankTier: 2,
+        location: 'dungeon',
+        homeOwner: '',
+        homeRoom: '',
+        floor: 4,
+        hp: 31,
+        maxHp: 40,
+        x: 12,
+        y: 9,
+        dir: 'down-left',
+        mv: 1,
+        inCutscene: 0,
+        atStairs: 0,
+        level: 12,
+        st: 'burn,sleep',
+        stg: 'atk:11',
+        atk: 30,
+        def: 25,
+        spa: 28,
+        spd: 22,
+        mega: '',
+        rc: 0,
+        vf: 1,
+        fs: 2,
+    };
+    const minimal = {
+        name: 'Rescue Team', species: 'Pikachu', badge: '⚪', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0,
+    };
+
+    it('round-trips a full heartbeat unchanged', () => {
+        expect(parsePresence(JSON.parse(JSON.stringify(presence)))).toEqual(presence);
+        // A town beat: scene pixels, not tiles.
+        const town = { ...presence, location: 'north', floor: 0, x: 1480, y: 612 };
+        expect(parsePresence(town)).toEqual(town);
+    });
+
+    it('lets an older peer leave out every optional field', () => {
+        expect(parsePresence(minimal)).toEqual(minimal);
+    });
+
+    it('never throws on null or wrong types', () => {
+        for (const raw of HOSTILE) {
+            expect(() => parsePresence(raw)).not.toThrow();
+            expect(parsePresence(raw)).toBeNull();
+        }
+        const wrong: Record<string, unknown> = {
+            name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
+            accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
+            dir: 1, mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, rc: 'yes', vf: true, fs: '1',
+        };
+        for (const [key, value] of Object.entries(wrong)) {
+            expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();
+        }
+        // The eight fields `PeerPresence` requires are required here.
+        for (const key of Object.keys(minimal)) {
+            expect(parsePresence({ ...presence, [key]: undefined }), key).toBeNull();
+        }
+    });
+
+    it('refuses out-of-range values and unknown enums', () => {
+        const out: [string, unknown][] = [
+            ['name', 'x'.repeat(129)],
+            ['species', ''],
+            ['species', 'x'.repeat(65)],
+            ['badge', 'x'.repeat(17)],
+            ['floor', -1],
+            ['floor', 1.5],
+            ['floor', 1e99],
+            ['hp', -1],
+            ['maxHp', 1e99],
+            ['x', 1e99],
+            ['y', -1e99],
+            ['accessories', 'x'.repeat(1025)],
+            ['rankTier', 0],
+            ['rankTier', 11],
+            ['location', 'atlantis'],
+            ['location', 'MainMenu'],
+            ['homeOwner', 'x'.repeat(129)],
+            ['dir', 'sideways'],
+            ['mv', 2],
+            ['inCutscene', -1],
+            ['atStairs', 0.5],
+            ['level', 0],
+            ['level', 201],
+            ['st', 'x'.repeat(1025)],
+            ['atk', -5],
+            ['mega', 'x'.repeat(65)],
+            ['rc', 2],
+            ['vf', 2],
+            ['fs', 3],
+        ];
+        for (const [key, value] of out) {
+            expect(parsePresence({ ...presence, [key]: value }), `${key}=${String(value)}`).toBeNull();
+        }
+    });
+
+    it('drops fields it does not know, and never reads an identity off the wire', () => {
+        const parsed = parsePresence({
+            ...presence,
+            peerId: 'forged',
+            lastSeen: 9e15,
+            isHost: 1,
+        });
+        expect(parsed).toEqual(presence);
+        expect(parsed && 'peerId' in parsed).toBe(false);
+        expect(parsed && 'lastSeen' in parsed).toBe(false);
     });
 });
