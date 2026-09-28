@@ -1160,115 +1160,115 @@
                 "error": "賭けを保存できませんでした。ゲームを再読み込みすると未精算の掛け金を回収できます。"
             },
             "tab": {
-                "mazes": "Mazes",
-                "spar": "Spar",
-                "belts": "Belts & Prizes"
+                "mazes": "しゅぎょう",
+                "spar": "くみて",
+                "belts": "おびと しょうひん"
             },
             "lobby": {
-                "title": "Sparring Grounds",
-                "blurb": "A friendly match with your party. Nothing here changes your team — win or lose, everyone walks out exactly as they walked in.",
-                "seats": "Seats",
-                "seats-empty": "No one has sat down yet.",
-                "take-seat": "Take a seat",
+                "title": "くみての ば",
+                "blurb": "なかまと たのしく くみて。ここでは チームは なにも かわらない。かっても まけても、みんな はいってきた ときと おなじ すがたで でていく。",
+                "seats": "せき",
+                "seats-empty": "まだ だれも すわっていない。",
+                "take-seat": "せきに つく",
                 "seat-asking": "ロビーのホストに席をたのんでいます…",
-                "leave-seat": "Leave seat",
-                "seat-you": "You",
-                "spectators": "Watching",
-                "spectators-none": "Nobody is watching.",
-                "spectator-note": "Watching only — spectators never join the fight.",
-                "ready": "Ready",
-                "not-ready": "Not ready",
-                "ready-toggle": "I am ready",
-                "start": "Begin the match",
-                "team-label": "Team {{team}}",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "leave-seat": "せきを たつ",
+                "seat-you": "きみ",
+                "spectators": "けんぶつ",
+                "spectators-none": "けんぶつは いない。",
+                "spectator-note": "みるだけ — けんぶつは たたかいに くわわらない。",
+                "ready": "じゅんびOK",
+                "not-ready": "じゅんびちゅう",
+                "ready-toggle": "じゅんび できた",
+                "start": "しあい かいし",
+                "team-label": "チーム{{team}}",
+                "tickets": "チケット: {{tickets}} · きょうは あと {{remaining}}まい もらえる",
+                "tickets-shared": "チケットは ひとつの ちょうぼで かんり。しゅぎょうの しあいで もらい、くみてで つかう。",
                 "blocked-betting-host": "この試合を開始できるのはホストだけです。開始は1回のみです。",
-                "blocked-no-party": "Sparring needs a party. Create or join one first.",
-                "blocked-seats": "That is not a full match yet — fill every seat.",
+                "blocked-no-party": "くみてには パーティが ひつよう。さきに パーティを つくるか、さんかしよう。",
+                "blocked-seats": "まだ しあいの にんずうが たりない。せきを ぜんぶ うめよう。",
                 "blocked-seats-over": "このモードには席が多すぎます。だれかが席を立ってください。",
                 "blocked-opener": "試合を始めるのは最初の席の人です。",
-                "blocked-not-ready": "Waiting for everyone to say they are ready.",
-                "blocked-tickets": "No tickets left. Win a bout in the training mazes to earn more.",
-                "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
-                "offline": "The signal is down, so a party cannot be formed — everything else here still works."
+                "blocked-not-ready": "みんなの じゅんびが できるのを まっている。",
+                "blocked-tickets": "チケットが ない。しゅぎょうの しあいに かって てにいれよう。",
+                "blocked-unattested": "ラッキーが ちょうぼを みて くびを ふった。「ごめんなさいね、とうろく された ポケモンしか くみては できないの。さきに みて もらってね!」",
+                "offline": "つうしんが とだえているので パーティは つくれない。ほかの ことは ぜんぶ できる。"
             },
             "rules": {
-                "title": "Match rules",
-                "mode": "Format",
-                "mode-1v1": "One on one",
-                "mode-2v2": "Two on two",
-                "mode-ffa": "Free-for-all",
-                "level-cap": "Level sync",
-                "level-cap-note": "Everyone fights at this level. Your Pokémon are copied for the match — nothing that happens here touches them.",
-                "items": "Items",
-                "items-none": "No items",
-                "items-kit": "Matching kit",
-                "hazards": "Arena",
-                "hazards-none": "Bare floor",
-                "hazards-traps": "Traps",
-                "hazards-terrain": "Terrain",
-                "hazards-both": "Traps and terrain",
-                "turn-limit": "Turn limit",
-                "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
-                "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}",
+                "title": "しあいの ルール",
+                "mode": "けいしき",
+                "mode-1v1": "1たい1",
+                "mode-2v2": "2たい2",
+                "mode-ffa": "バトルロイヤル",
+                "level-cap": "レベルシンク",
+                "level-cap-note": "みんな この レベルで たたかう。きみの ポケモンは しあい ようの ぶんしんに なるので、ここで なにが あっても えいきょうは ない。",
+                "items": "どうぐ",
+                "items-none": "どうぐなし",
+                "items-kit": "おなじ どうぐセット",
+                "hazards": "フィールド",
+                "hazards-none": "なにもない ゆか",
+                "hazards-traps": "ワナ",
+                "hazards-terrain": "ちけい",
+                "hazards-both": "ワナと ちけい",
+                "turn-limit": "ターンせいげん",
+                "turn-limit-value": "{{turns}}ターン。その あとは HPの おおい チームの かち",
+                "turn-limit-none": "ターンせいげんなし",
+                "best-of": "{{games}}ばん しょうぶ",
                 "level-sync-on": "あり",
                 "level-sync-off": "なし (せいげんなし)",
                 "items-bag": "じぶんの どうぐぶくろ",
                 "no-sync-note": "レベルシンクなし。みんな ほんとうの レベルと わざと もちもので たたかう。どちらでも きみの ポケモンには なにも おきない。"
             },
             "match": {
-                "round": "Round {{round}}",
-                "game": "Match {{game}} of {{total}}",
-                "your-move": "Your move!",
-                "waiting": "Waiting for {{names}}…",
-                "you-down": "You are out of this match. Watch the rest!",
-                "fainted": "{{name}} is out!",
-                "forfeited": "{{name}} bowed out.",
-                "forfeited-gone": "{{name}} lost the connection and bowed out.",
-                "forfeit": "Bow out",
-                "forfeit-confirm": "Bow out of this match? Your friend takes the win.",
-                "spectating": "You are watching this match.",
+                "round": "ラウンド{{round}}",
+                "game": "{{game}}しあいめ ({{total}}しあいちゅう)",
+                "your-move": "きみの ばんだ!",
+                "waiting": "{{names}}を まっている…",
+                "you-down": "きみは この しあいから だつらくした。のこりを みまもろう!",
+                "fainted": "{{name}}は たおれた!",
+                "forfeited": "{{name}}は きけんした。",
+                "forfeited-gone": "{{name}}は せつぞくが きれて きけんした。",
+                "forfeit": "きけんする",
+                "forfeit-confirm": "この しあいを きけんする? あいての かちに なるよ。",
+                "spectating": "この しあいを けんぶつちゅう。",
                 "aborted": "一つの席に開始が届かなかったため、試合は始まる前に中止されました。チケットは払い戻され、記録は残りません。"
             },
             "result": {
-                "win-team": "Team {{team}} takes it!",
-                "win-you": "You take it!",
-                "draw": "A draw — both sides fought to a standstill.",
-                "by-ko": "The last one standing wins.",
-                "by-turn-limit": "Time! The healthier team takes it.",
-                "by-forfeit": "Won by bow-out.",
-                "claimed": "Recorded as a claimed result. Sparring is for fun — nothing about it is official.",
-                "series": "Series: {{tally}}",
-                "series-won": "Team {{team}} takes the series!",
-                "rematch": "Rematch",
-                "done": "Done",
+                "win-team": "チーム{{team}}の かち!",
+                "win-you": "きみの かち!",
+                "draw": "ひきわけ — どちらも ゆずらなかった。",
+                "by-ko": "さいごまで たっていた ほうの かち。",
+                "by-turn-limit": "じかんぎれ! HPの おおい チームの かち。",
+                "by-forfeit": "あいての きけんで かち。",
+                "claimed": "じこしんこくの けっかとして きろく。くみては あそびなので、こうしきな ものでは ない。",
+                "series": "せんせき: {{tally}}",
+                "series-won": "チーム{{team}}が シリーズを せいした!",
+                "rematch": "もう いっかい",
+                "done": "おわる",
                 "announce": "{{outcome}} {{reason}}"
             },
-            "title": "Marowak Dojo",
-            "leave": "Leave the mat",
+            "title": "ガラガラどうじょう",
+            "leave": "どうじょうを でる",
             "belt": {
-                "white": "White Belt",
-                "yellow": "Yellow Belt",
-                "orange": "Orange Belt",
-                "green": "Green Belt",
-                "blue": "Blue Belt",
-                "brown": "Brown Belt",
-                "black": "Black Belt"
+                "white": "しろおび",
+                "yellow": "きおび",
+                "orange": "だいだいおび",
+                "green": "みどりおび",
+                "blue": "あおおび",
+                "brown": "ちゃおび",
+                "black": "くろおび"
             },
             "ruleset": {
-                "bare": "the bare mat",
-                "pillars": "pillars",
-                "hazard": "pillars and traps",
-                "tide": "pillars and water",
-                "master": "the master's mat"
+                "bare": "なにもない どうじょう",
+                "pillars": "はしら",
+                "hazard": "はしらと ワナ",
+                "tide": "はしらと みず",
+                "master": "しはんの どうじょう"
             },
             "rule": {
-                "bare": "nothing to hide behind",
-                "pillars": "pillars",
-                "water": "water",
-                "traps": "traps"
+                "bare": "かくれる ばしょ なし",
+                "pillars": "はしら",
+                "water": "みず",
+                "traps": "ワナ"
             },
             "sync": {
                 "title": "レベルシンク",
@@ -1288,68 +1288,68 @@
                 "cancel": "まだ やめておく"
             },
             "mazes": {
-                "lede": "Every fighter here is somebody you know. That is the point.",
+                "lede": "ここの あいては みんな きみの しりあいだ。それが ねらいだ。",
                 "sync-lede": "レベルシンク: しあいの レベルを こえる なかまは そのレベルの ぶんしんとして たたかう。そろえるのは レベルだけで、わざも もちものも IQも ついていく。なにが かわるかは あがる まえに ぜんぶ みせる。",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "ruleset": "Level cap {{cap}} · {{hazards}}",
-                "fight": "Step up",
-                "fight-a11y": "Fight {{name}}",
-                "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first",
+                "tickets": "チケット: {{tickets}} · きょうは あと {{remaining}}まい もらえる",
+                "ruleset": "レベルじょうげん {{cap}} · {{hazards}}",
+                "fight": "いどむ",
+                "fight-a11y": "{{name}}に いどむ",
+                "won": "· {{count}}かい かった",
+                "locked": "まだ ひらかない — さきに {{belt}}を てにいれよう",
                 "open-mat": "じゆう たいせん",
                 "open-mat-on": "オン: レベルシンクなし。どうぐぶくろも もっていけるが、かっても なにも もらえない。",
                 "open-mat-off": "オフ: ふつうの ルール。レベルシンクあり、どうぐぶくろなし、おびと チケットが もらえる。"
             },
             "spar": {
-                "empty": "The mats are empty."
+                "empty": "どうじょうには だれも いない。"
             },
             "belts": {
-                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
-                "held": "— earned",
-                "not-held": "— not yet",
-                "opens": "Opens: {{rulesets}}",
-                "opens-nothing": "Opens nothing further — the wall ends here.",
-                "prizes": "First-clear prizes",
+                "lede": "ガラガラは まいあさ めいよの かべを はく。ほとんど まだ まっしろだ。",
+                "held": "— かくとく",
+                "not-held": "— まだ",
+                "opens": "ひらく: {{rulesets}}",
+                "opens-nothing": "これより さきは ない — かべは ここで おわり。",
+                "prizes": "はつクリア賞",
                 "prize": "{{item}} ×{{qty}}"
             },
             "results": {
-                "title": "Bout results",
-                "subtitle": "Marowak Dojo",
-                "won": "A clean win.",
-                "lost": "Down on the mat.",
-                "won-body": "Marowak nods once. That is the whole ceremony.",
-                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
-                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
-                "belt": "Earned the {{belt}}",
-                "prize": "First-clear prize: {{item}} ×{{qty}}",
-                "tickets": "Earned {{count}} dojo ticket(s)",
-                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
-                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
-                "team": "On the mat",
-                "leave": "Leave the mat",
+                "title": "しあいの けっか",
+                "subtitle": "ガラガラどうじょう",
+                "won": "みごとな かちだ。",
+                "lost": "マットに しずんだ。",
+                "won-body": "ガラガラが いちど うなずいた。しきは それだけだ。",
+                "won-belt-body": "ガラガラが いちど うなずき、かべに きみの なまえを かいた: {{belt}}。",
+                "lost-body": "ガラガラが てを さしのべた。「じゅんびが できたら、また こい。」",
+                "belt": "{{belt}}を かくとく",
+                "prize": "はつクリア賞: {{item}} ×{{qty}}",
+                "tickets": "どうじょうチケットを {{count}}まい かくとく",
+                "tickets-capped": "{{count}}まいは かぞえられなかった — きょうの チケットは じょうげんに たっした",
+                "no-writes": "ここでの できごとは そとに ついてこない。けいけんちも どうぐも きずも のこらない。",
+                "team": "しゅつじょう メンバー",
+                "leave": "どうじょうを でる",
                 "open-mat": "じゆう たいせん: おびも チケットも しょうひんも なし。ただの ひとしあいだ。"
             },
             "bout": {
                 "marowak-first": {
-                    "name": "Marowak, the first lesson"
+                    "name": "ガラガラ、さいしょの おしえ"
                 },
                 "bidoof-gang": {
-                    "name": "The Bidoof gang, all four"
+                    "name": "ビッパ一家、4にん そろって"
                 },
                 "magnemite-patrol": {
-                    "name": "Magnemite's patrol drill"
+                    "name": "コイルの パトロール くんれん"
                 },
                 "kecleon-dispute": {
-                    "name": "The Kecleon brothers' berry dispute"
+                    "name": "カクレオン兄弟の きのみ げんか"
                 },
                 "team-rascal": {
-                    "name": "Team Rascal, allegedly training"
+                    "name": "チーム・ワルガキ、しゅぎょうちゅう (らしい)"
                 },
                 "team-alakazam": {
-                    "name": "Team Alakazam, visiting"
+                    "name": "チーム・フーディン、ほうもんちゅう"
                 },
                 "marowak-last": {
-                    "name": "Marowak, the last lesson"
+                    "name": "ガラガラ、さいごの おしえ"
                 }
             }
         },
@@ -1499,225 +1499,225 @@
         },
         "yard": {
             "dialog": {
-                "title": "Play Yard",
-                "pick": "Pick a table",
+                "title": "あそびば",
+                "pick": "テーブルを えらぼう",
                 "tab-tables": "テーブル",
                 "tab-prizes": "けいひん"
             },
             "station": {
-                "notice": "Play Yard",
-                "chess": "Chess Table",
-                "gummi": "Gummi Drop Table",
-                "memory": "Concentration Table"
+                "notice": "あそびば",
+                "chess": "チェスの テーブル",
+                "gummi": "グミドロップの テーブル",
+                "memory": "しんけいすいじゃくの テーブル"
             },
             "opening": {
-                "1": "Oh — hey! You found the yard. Nobody ever finds the yard.",
-                "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
-                "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
-                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
-                "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
+                "1": "あっ、やあ! あそびばを みつけたんだね。ここ、だれも みつけて くれないんだよ。",
+                "2": "テーブルは ただ。ルールは ボードに かいてある。かったら あそびけん、まけたら リターンマッチ。",
+                "3": "でゲス! あさから ずっと グミを おとしてるでゲス。かってるでゲス。たぶん。",
+                "4": "ビッパに まけるのに あきたら、チェスの テーブルは こちらだ。ゆっくり かんがえると いい。",
+                "5": "だれも いなかったら? それでも すわってよ。ボクが あいて するから。いつだって あいて するから!"
             },
             "board": {
-                "selected": "selected",
-                "legal": "legal move"
+                "selected": "せんたくちゅう",
+                "legal": "うごかせる ます"
             },
             "game": {
                 "chess": {
-                    "name": "Chess",
-                    "blurb": "The Bidoof Gang against Team Rascal. Full rules, no clock unless you want one."
+                    "name": "チェス",
+                    "blurb": "ビッパ一家 たい チーム・ワルガキ。ルールは ほんかくてき。とけいは つけたい ときだけ。"
                 },
                 "gummi": {
-                    "name": "Gummi Drop",
-                    "blurb": "Drop gummis down the chutes. Four in a row takes the jar."
+                    "name": "グミドロップ",
+                    "blurb": "グミを レーンに おとそう。4つ ならべたら びんは きみのもの。"
                 },
                 "memory": {
-                    "name": "Concentration",
-                    "blurb": "Face-down portraits, two flips a turn. Two to four players."
+                    "name": "しんけいすいじゃく",
+                    "blurb": "うらがえしの かおカード。1ターンに 2まい めくる。2〜4にんで あそべる。"
                 },
-                "moves": "Moves",
-                "no-moves": "No moves yet.",
-                "clock": "Clock",
-                "clock-off": "Off",
-                "clock-minutes": "{{n}} minutes",
-                "clock-left": "{{time}} left",
-                "your-turn": "Your turn.",
-                "their-turn": "{{who}} is thinking.",
-                "waiting": "Waiting for the table.",
-                "draw-offered": "A draw has been offered.",
-                "offer-draw": "Offer draw",
-                "accept-draw": "Accept draw",
-                "resign": "Resign",
-                "claim-threefold": "Claim draw (repetition)",
-                "claim-fifty-move": "Claim draw (fifty moves)"
+                "moves": "きろく",
+                "no-moves": "まだ だれも うごかしていない。",
+                "clock": "とけい",
+                "clock-off": "なし",
+                "clock-minutes": "{{n}}ふん",
+                "clock-left": "のこり {{time}}",
+                "your-turn": "きみの ばんだ。",
+                "their-turn": "{{who}}が かんがえている。",
+                "waiting": "テーブルを まっている。",
+                "draw-offered": "ひきわけが ていあん された。",
+                "offer-draw": "ひきわけを ていあん",
+                "accept-draw": "ひきわけに おうじる",
+                "resign": "こうさん",
+                "claim-threefold": "ひきわけを せんげん (くりかえし)",
+                "claim-fifty-move": "ひきわけを せんげん (50て ルール)"
             },
             "lobby": {
-                "seats": "Seats",
-                "ready": "ready",
-                "waiting": "not ready",
-                "ready-up": "Ready",
-                "unready": "Not ready",
-                "remove": "Ask to stand",
-                "empty": "Nobody is seated yet.",
-                "spectators": "{{n}} watching",
-                "invite": "Ask someone to play",
-                "start": "Start",
-                "leave": "Leave the table",
-                "you": "You",
-                "peer": "Traveller {{id}}"
+                "seats": "せき",
+                "ready": "じゅんびOK",
+                "waiting": "じゅんびちゅう",
+                "ready-up": "じゅんび できた",
+                "unready": "やっぱり まって",
+                "remove": "せきを たって もらう",
+                "empty": "まだ だれも すわっていない。",
+                "spectators": "{{n}}にんが けんぶつちゅう",
+                "invite": "だれかを さそう",
+                "start": "はじめる",
+                "leave": "テーブルを はなれる",
+                "you": "きみ",
+                "peer": "たびびと {{id}}"
             },
             "result": {
-                "claimed": "You claimed the game",
-                "draw": "A draw",
-                "lost": "They claimed the game",
-                "tickets": "{{n}} play tickets",
-                "capped": "no tickets — that's today's lot"
+                "claimed": "きみの かち",
+                "draw": "ひきわけ",
+                "lost": "あいての かち",
+                "tickets": "あそびけん {{n}}まい",
+                "capped": "あそびけんは なし — きょうの ぶんは おしまい"
             },
             "end": {
-                "resigned": "someone left the table",
-                "agreed-draw": "agreed a draw"
+                "resigned": "だれかが テーブルを はなれた",
+                "agreed-draw": "はなしあいで ひきわけ"
             },
             "chess": {
-                "board": "Chess board, eight by eight",
-                "promote": "Promote to",
-                "promote-cancel": "Pick another square",
-                "promote-queen": "Queen",
-                "promote-rook": "Rook",
-                "promote-bishop": "Bishop",
-                "promote-knight": "Knight",
+                "board": "チェスばん、8×8",
+                "promote": "プロモーション",
+                "promote-cancel": "べつの ますを えらぶ",
+                "promote-queen": "クイーン",
+                "promote-rook": "ルーク",
+                "promote-bishop": "ビショップ",
+                "promote-knight": "ナイト",
                 "side": {
-                    "gang": "the Bidoof Gang",
-                    "rascal": "Team Rascal"
+                    "gang": "ビッパ一家",
+                    "rascal": "チーム・ワルガキ"
                 },
                 "log": {
                     "move": "{{n}}. {{move}}"
                 },
                 "end": {
-                    "checkmate": "checkmate",
-                    "stalemate": "stalemate",
-                    "threefold": "draw by repetition",
-                    "fifty-move": "draw by the fifty-move rule",
-                    "material": "draw — not enough pieces left to mate"
+                    "checkmate": "チェックメイト",
+                    "stalemate": "ステイルメイト",
+                    "threefold": "くりかえしで ひきわけ",
+                    "fifty-move": "50て ルールで ひきわけ",
+                    "material": "ひきわけ — メイトできる コマが たりない"
                 },
                 "cell": {
-                    "empty": "{{square}}, empty",
-                    "gang-pawn": "{{square}}, Gang Bidoof",
-                    "gang-knight": "{{square}}, Gang Corphish",
-                    "gang-bishop": "{{square}}, Gang Sunflora",
-                    "gang-rook": "{{square}}, Gang Loudred",
-                    "gang-queen": "{{square}}, Gang Chatot",
-                    "gang-king": "{{square}}, Gang Wigglytuff",
-                    "rascal-pawn": "{{square}}, Rascal Grimer",
-                    "rascal-knight": "{{square}}, Rascal Shuppet",
-                    "rascal-bishop": "{{square}}, Rascal Zubat",
-                    "rascal-rook": "{{square}}, Rascal Koffing",
-                    "rascal-queen": "{{square}}, Rascal Drifblim",
-                    "rascal-king": "{{square}}, Rascal Skuntank"
+                    "empty": "{{square}}、から",
+                    "gang-pawn": "{{square}}、ビッパ一家の ビッパ",
+                    "gang-knight": "{{square}}、ビッパ一家の ヘイガニ",
+                    "gang-bishop": "{{square}}、ビッパ一家の キマワリ",
+                    "gang-rook": "{{square}}、ビッパ一家の ドゴーム",
+                    "gang-queen": "{{square}}、ビッパ一家の ペラップ",
+                    "gang-king": "{{square}}、ビッパ一家の プクリン",
+                    "rascal-pawn": "{{square}}、ワルガキの ベトベター",
+                    "rascal-knight": "{{square}}、ワルガキの カゲボウズ",
+                    "rascal-bishop": "{{square}}、ワルガキの ズバット",
+                    "rascal-rook": "{{square}}、ワルガキの ドガース",
+                    "rascal-queen": "{{square}}、ワルガキの フワライド",
+                    "rascal-king": "{{square}}、ワルガキの スカタンク"
                 }
             },
             "gummi": {
-                "board": "Gummi Drop board, seven chutes, six rows",
+                "board": "グミドロップの ボード、7レーン 6だん",
                 "log": {
-                    "drop": "Seat {{seat}} dropped into chute {{col}}"
+                    "drop": "せき{{seat}}が レーン{{col}}に おとした"
                 },
                 "end": {
-                    "line": "four in a row",
-                    "full": "the board filled up — a draw"
+                    "line": "4つ ならんだ",
+                    "full": "ボードが うまった — ひきわけ"
                 },
                 "cell": {
-                    "empty": "Chute {{col}}, row {{row}}, empty",
-                    "filled": "Chute {{col}}, row {{row}}, {{gummi}} from seat {{seat}}"
+                    "empty": "レーン{{col}}、{{row}}だんめ、から",
+                    "filled": "レーン{{col}}、{{row}}だんめ、せき{{seat}}の {{gummi}}"
                 }
             },
             "memory": {
-                "board": "Concentration board, six by four",
+                "board": "しんけいすいじゃくの ボード、6×4",
                 "log": {
-                    "match": "Seat {{seat}} took a pair",
-                    "miss": "Seat {{seat}} missed"
+                    "match": "せき{{seat}}が ペアを とった",
+                    "miss": "せき{{seat}}は はずれ"
                 },
                 "end": {
-                    "pairs": "all the pairs are gone",
-                    "tied": "all the pairs are gone — a tie"
+                    "pairs": "ペアが ぜんぶ なくなった",
+                    "tied": "ペアが ぜんぶ なくなった — ひきわけ"
                 },
                 "cell": {
-                    "down": "Card {{n}}, face down",
-                    "up": "Card {{n}}, face up",
-                    "claimed": "Card {{n}}, taken by seat {{seat}}"
+                    "down": "カード{{n}}、うらむき",
+                    "up": "カード{{n}}、おもてむき",
+                    "claimed": "カード{{n}}、せき{{seat}}が とった"
                 }
             },
             "persona": {
                 "munchlax": {
-                    "name": "Munchlax",
-                    "greet": "Best of three? …That's the same as best of one but longer. I like longer.",
-                    "tell": "I'm going to take whatever you leave lying about. I'm telling you now so it's fair.",
-                    "win": "I WON! Did you see? Someone tell Bidoof I won.",
-                    "lose": "Aw. Again? Again. Sit down, again.",
-                    "draw": "Nobody won. That means we both have to stay. Excellent."
+                    "name": "ゴンベ",
+                    "greet": "3かい しょうぶ? …1かい しょうぶと おなじで、ながいだけだよね。ながいの すき。",
+                    "tell": "きみが おきっぱなしに したものは ぜんぶ もらうよ。フェアに なるように いま いっとくね。",
+                    "win": "かった! みた? だれか ビッパに ボクが かったって いって!",
+                    "lose": "あーあ。もう いっかい? もう いっかい。すわって、もう いっかい。",
+                    "draw": "だれも かってない。ってことは ふたりとも まだ かえれないね。さいこう。"
                 },
                 "alakazam": {
-                    "name": "Alakazam",
-                    "greet": "Three moves ahead is enough for this table. I will not pretend otherwise.",
-                    "tell": "I see your threat. I do not always see the one behind it.",
-                    "win": "Well played to the eighth move. Come back and take the ninth.",
-                    "lose": "You saw further than I did. That is worth more than the ticket.",
-                    "draw": "Even. Rare, and honestly earned."
+                    "name": "フーディン",
+                    "greet": "この テーブルなら 3て さきを よめば じゅうぶんだ。それ いじょうの ふりは しない。",
+                    "tell": "きみの ねらいは みえている。その うしろの ねらいまで いつも みえるとは かぎらないが。",
+                    "win": "8てめまでは みごとだった。つぎは 9てめを とりに きなさい。",
+                    "lose": "きみは わたしより さきを みていた。それは あそびけん いじょうの ねうちが ある。",
+                    "draw": "ごかくだ。めずらしいし、せいせいどうどうと かちとったものだ。"
                 },
                 "bidoof": {
-                    "name": "Bidoof",
-                    "greet": "Yup yup! I don't really have a plan. That's the fun bit!",
-                    "tell": "I'm just going to put it somewhere and see what happens.",
-                    "win": "I won! I won and I don't know how!",
-                    "lose": "Aw shucks. Good game though! Real good game.",
-                    "draw": "A tie! That's like both of us winning, right?"
+                    "name": "ビッパ",
+                    "greet": "でゲス! さくせんは とくに ないでゲス。そこが たのしいところでゲス!",
+                    "tell": "てきとうに おいて どうなるか みてみるでゲス。",
+                    "win": "かったでゲス! かったけど どうして かったのか わからないでゲス!",
+                    "lose": "あちゃー。でも いい しょうぶだったでゲス! ほんとに いい しょうぶ。",
+                    "draw": "ひきわけでゲス! ふたりとも かったような もんでゲスね?"
                 },
                 "chatot": {
-                    "name": "Chatot",
-                    "greet": "The Guildmaster taught me this. He is terrible at it. I am worse.",
-                    "tell": "If you leave something big out, I am taking it. I will not think about why.",
-                    "win": "Squawk! Note it in the ledger. Note it TWICE.",
-                    "lose": "That was a trap. That was clearly a trap. I walked right in.",
-                    "draw": "A draw. Acceptable. Barely. Squawk."
+                    "name": "ペラップ",
+                    "greet": "おやかたさまに おそわった。おやかたさまは へたくそだ。わたしは もっと へただ。",
+                    "tell": "おおきな コマを ほうっておいたら いただく。なぜかは かんがえない。",
+                    "win": "♪♪! ちょうぼに かいておけ。2かい かいておけ!",
+                    "lose": "わなだった。どう みても わなだった。まんまと はまった。",
+                    "draw": "ひきわけ。まあ よかろう。ぎりぎりだが。♪"
                 },
                 "wobbuffet": {
-                    "name": "Wobbuffet",
-                    "greet": "Wobbuffet! (He would like to play. That is all he ever says.)",
-                    "tell": "He remembers about half of what he sees. He is honest about which half he doesn't.",
-                    "win": "WOBBUFFET! (He is very pleased.)",
-                    "lose": "Wob… buffet. (He takes it well.)",
-                    "draw": "Wobbuffet? (He seems to think that counts.)"
+                    "name": "ソーナンス",
+                    "greet": "ソーナンス! (あそびたいらしい。いつも それしか いわない。)",
+                    "tell": "みたものの はんぶんくらいは おぼえている。どっちの はんぶんを わすれたかは しょうじきに おしえてくれる。",
+                    "win": "ソーーナンス! (とても うれしそうだ。)",
+                    "lose": "ソー… ナンス。(すなおに うけとめている。)",
+                    "draw": "ソーナンス? (それも ありだと おもっているらしい。)"
                 }
             },
             "prize": {
                 "table-gummi": {
-                    "name": "Gummi Drop table",
-                    "blurb": "A table for your home. Opens the same lobby the yard's does."
+                    "name": "グミドロップの テーブル",
+                    "blurb": "いえに おける テーブル。あそびばと おなじ ロビーが ひらく。"
                 },
                 "table-chess": {
-                    "name": "Chess table",
-                    "blurb": "Bidoof Gang set included. Nobody knows where the Wigglytuff piece came from."
+                    "name": "チェスの テーブル",
+                    "blurb": "ビッパ一家の コマつき。プクリンの コマが どこから きたのかは だれも しらない。"
                 },
                 "table-memory": {
-                    "name": "Concentration table",
-                    "blurb": "A table for your home, and a deck that is never in the same order twice."
+                    "name": "しんけいすいじゃくの テーブル",
+                    "blurb": "いえに おける テーブルと、にどと おなじ ならびに ならない カード。"
                 },
                 "phrase-good-game": {
-                    "name": "Quick chat: “Good game!”",
-                    "blurb": "Say it and mean it. Mostly."
+                    "name": "クイックチャット:「いい しょうぶだった!」",
+                    "blurb": "こころを こめて いおう。だいたいは。"
                 },
                 "phrase-your-move": {
-                    "name": "Quick chat: “Your move.”",
-                    "blurb": "For when the silence has gone on long enough."
+                    "name": "クイックチャット:「きみの ばんだよ。」",
+                    "blurb": "ちんもくが ながすぎる ときに。"
                 },
                 "phrase-rematch": {
-                    "name": "Quick chat: “Rematch?”",
-                    "blurb": "The only word the yard really needs."
+                    "name": "クイックチャット:「もう いっかい?」",
+                    "blurb": "あそびばに ほんとうに ひつような ことばは これだけ。"
                 },
                 "title-regular": {
-                    "name": "Title: Yard Regular",
-                    "blurb": "You are here most days. Everyone has noticed."
+                    "name": "しょうごう: あそびばの じょうれん",
+                    "blurb": "ほぼ まいにち きている。みんな きづいている。"
                 },
                 "title-good-sport": {
-                    "name": "Title: Good Sport",
-                    "blurb": "Awarded for the games you lost well."
+                    "name": "しょうごう: いさぎよい まけっぷり",
+                    "blurb": "じょうずに まけた しょうぶへの ごほうび。"
                 }
             },
             "prizes": {
@@ -1744,49 +1744,49 @@
             }
         },
         "rps": {
-            "title": "Rock-Paper-Scissors",
+            "title": "じゃんけん",
             "station": {
-                "label": "Loudred — Hand Game"
+                "label": "ドゴーム — じゃんけん"
             },
             "hub": {
-                "walk-up": "Loudred has both fists behind his back and is already telling somebody about it.",
-                "after-win": "You BEAT me. …You beat me because you listened. Come back and listen again tomorrow — I'll be right here. You'll hear me.",
-                "after-loss": "Come back any time! I'll play anyone who stands still long enough!",
-                "after-away": "Loudred keeps his fists behind his back, in case you turn round."
+                "walk-up": "ドゴームは りょうての こぶしを せなかに かくして、もう だれかに その はなしを している。",
+                "after-win": "オレに かった!! …きいてたから かてたんだ。あした また ききに こい — オレは ここに いる。ちゃんと きこえるさ。",
+                "after-loss": "いつでも こい! じっと している やつなら だれとでも あそぶぞ!",
+                "after-away": "ドゴームは こぶしを せなかに かくしたままだ。きみが ふりむいた ときの ために。"
             },
             "ui": {
-                "tell-label": "Today's tell",
-                "score": "You {{you}} – {{them}} {{opponent}}",
-                "first-to": "First to {{n}} rounds takes the set. Draws don't count.",
-                "threw": "{{who}} threw {{throw}}.",
-                "you": "You",
-                "choose": "Pick your throw",
-                "result-win": "You win the round.",
-                "result-loss": "{{opponent}} wins the round.",
-                "result-draw": "A draw — nobody scores.",
-                "set-win": "You take the set, {{you}}–{{them}}.",
-                "set-loss": "{{opponent}} takes the set, {{them}}–{{you}}.",
-                "again": "Again",
-                "leave": "Walk away",
-                "done": "Done"
+                "tell-label": "きょうの ヒント",
+                "score": "きみ {{you}} – {{them}} {{opponent}}",
+                "first-to": "さきに {{n}}ラウンド とった ほうの かち。あいこは かぞえない。",
+                "threw": "{{who}}は {{throw}}を だした。",
+                "you": "きみ",
+                "choose": "なにを だす?",
+                "result-win": "この ラウンドは きみの かち。",
+                "result-loss": "この ラウンドは {{opponent}}の かち。",
+                "result-draw": "あいこ — どちらも ポイントなし。",
+                "set-win": "きみの しょうり! {{you}}–{{them}}。",
+                "set-loss": "{{opponent}}の しょうり。{{them}}–{{you}}。",
+                "again": "もう いっかい",
+                "leave": "たちさる",
+                "done": "おわる"
             },
             "throw": {
-                "rock": "Rock",
-                "paper": "Paper",
-                "scissors": "Scissors"
+                "rock": "グー",
+                "paper": "パー",
+                "scissors": "チョキ"
             },
             "opponent": {
                 "loudred": {
-                    "name": "Loudred",
-                    "greet": "BEST OF THREE! …Sorry. Best of three. I can do quiet. Watch me do quiet.",
-                    "tell": "I'M GOING WITH {{throw}}. …I did it again, didn't I. Look — I'd only have said it louder later.",
-                    "taunt": "I HAVEN'T CHANGED MY MIND. You'd have heard me change my mind.",
-                    "round-win": "You LISTENED. Nobody listens. …I'm not even cross. I'm mostly impressed.",
-                    "round-loss": "HA! That's ONE! Wobbuffet! WOBBUFFET, did you hear that?",
-                    "round-draw": "Same throw! …That's not nothing, that's two of us with the one idea.",
-                    "set-win": "You took it. You took it because you listened to me — do you know how rarely that goes well for me?",
-                    "set-loss": "THAT'S THE SET! Say it back to me. I want to hear somebody else say it.",
-                    "again": "Again. Same hands, same volume, same me. I'll tell you what I'm doing. I always do."
+                    "name": "ドゴーム",
+                    "greet": "3かい しょうぶだ!! …わるい。3かい しょうぶだ。しずかにも できるぞ。みてろ、しずかに するからな。",
+                    "tell": "オレは {{throw}}を だすぞ!! …また いっちまった。まあいい、どうせ あとで もっと おおきな こえで いってたさ。",
+                    "taunt": "きもちは かわってないぞ!! かわってたら きこえてた はずだ。",
+                    "round-win": "きいてたのか!! だれも きかないのに。…おこっちゃ いない。むしろ かんしんしてる。",
+                    "round-loss": "ハッ! まず 1かい!! ソーナンス! ソーナンス、きいたか!?",
+                    "round-draw": "あいこだ! …わるくないぞ、ふたりして おなじ かんがえだ。",
+                    "set-win": "きみの かちだ。オレの はなしを きいてたから かったんだ — それが オレに とって うまく いくなんて、めったに ないんだぞ?",
+                    "set-loss": "オレの しょうりだ!! くりかえして いってくれ。ほかの だれかが いうのを ききたいんだ。",
+                    "again": "もう いっかいだ。おなじ て、おなじ こえ、おなじ オレ。なにを だすか おしえてやる。いつも そうだからな。"
                 }
             }
         },
@@ -3415,25 +3415,25 @@
         },
         "rhythm": {
             "ui": {
-                "title": "The Stadium",
-                "loading": "Cueing the track…",
-                "chartFailed": "The track will not load. The floor keeps dancing without you.",
-                "leave": "Leave",
-                "again": "Again",
-                "results": "How you danced",
-                "getReady": "Get ready…",
-                "go": "Go!",
-                "score": "Score {{score}}",
-                "combo": "{{combo}} combo",
-                "accuracy": "Accuracy {{pct}}%",
-                "maxCombo": "Best combo",
-                "finalScore": "Score",
-                "fullCombo": "Full combo! You did not drop one.",
-                "payout": "Earned {{money}} Poké",
-                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
-                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
-                "keys": "Arrows or WASD",
-                "pad": "D-pad, stick or face buttons",
+                "title": "スタジアム",
+                "loading": "曲を準備中…",
+                "chartFailed": "曲が読み込めない。フロアは きみ抜きで 踊り続けている。",
+                "leave": "でる",
+                "again": "もう一度",
+                "results": "ダンスの結果",
+                "getReady": "よーい…",
+                "go": "スタート!",
+                "score": "スコア {{score}}",
+                "combo": "{{combo}}コンボ",
+                "accuracy": "精度 {{pct}}%",
+                "maxCombo": "最大コンボ",
+                "finalScore": "スコア",
+                "fullCombo": "フルコンボ! ひとつも落とさなかった。",
+                "payout": "{{money}}ポケ獲得",
+                "summary": "ランク{{grade}}、精度{{pct}}%、{{money}}ポケ。",
+                "hint": "{{keys}}で矢印をヒット · {{leave}}でフロアを降りる",
+                "keys": "矢印キーかWASD",
+                "pad": "十字キー、スティック、ボタン",
                 "touch": "レーンをタップ",
                 "comboWord": "コンボ",
                 "multiplier": "×{{mult}}",
@@ -3446,17 +3446,17 @@
                 "payoutLabel": "報酬",
                 "counting": "あと{{sec}}",
                 "judge": {
-                    "perfect": "Perfect",
-                    "great": "Great",
-                    "good": "Good",
-                    "miss": "Miss"
+                    "perfect": "パーフェクト",
+                    "great": "グレート",
+                    "good": "グッド",
+                    "miss": "ミス"
                 }
             },
             "lane": {
-                "left": "Left arrow",
-                "down": "Down arrow",
-                "up": "Up arrow",
-                "right": "Right arrow"
+                "left": "左矢印",
+                "down": "下矢印",
+                "up": "上矢印",
+                "right": "右矢印"
             },
             "grade": {
                 "s": "S",
@@ -3466,13 +3466,13 @@
                 "d": "D"
             },
             "chart": {
-                "stadiumRave": "Stadium Rave"
+                "stadiumRave": "スタジアム・レイヴ"
             },
             "club": {
                 "prompt": "スターとダンスする",
-                "station": "Bellossom — The Stadium",
+                "station": "キレイハナ — スタジアム",
                 "marquee": "スタジアム",
-                "star": "Star Dancer",
+                "star": "スターダンサー",
                 "dj": "DJ",
                 "bar": "ドリームバー",
                 "barPrompt": "{{item}}を注文する（{{price}}ポケ）",

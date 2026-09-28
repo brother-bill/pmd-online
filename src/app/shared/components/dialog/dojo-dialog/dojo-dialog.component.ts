@@ -217,6 +217,14 @@ export interface DojoBoutChoice {
                 width: 440px;
             }
 
+            /* Its own line box: the Japanese title is CJK, which the game
+               font does not carry, so the fallback face sizes the line and
+               the global h2.title 0.625 would halve it. Specificity (0,2,2)
+               beats the global rule outright (ui-scale.config.spec.ts). */
+            app-pmd-dialog-frame h2.title {
+                line-height: 1.2;
+            }
+
             .title {
                 margin: 0 0 6px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
