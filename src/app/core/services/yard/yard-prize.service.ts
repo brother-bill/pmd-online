@@ -1,0 +1,160 @@
+import { Injectable, inject } from '@angular/core';
+import { SaveService } from '../save/save.service';
+import { TownRecordsService } from '../town-records/town-records.service';
+import { ItemGrantService } from '../grant/item-grant.service';
+import { ChatService } from '../chat/chat.service';
+import {
+    getYardPrize,
+    yardPrizeGrantId,
+    yardPrizeOnSale,
+} from '../../../shared/config/yard-prizes';
+import type { YardPrize } from '../../../shared/config/yard-prizes';
+import {
+    claimYardPrize,
+    emptyYardRecords,
+    yardRecordsForDay,
+} from '../../../shared/lib/minigames/yard-tickets';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+
+/**
+ * Where a bought prize went.
+ * - `bag` / `storage` — a table, handed over through the grant ledger.
+ * - `delivered` — the ledger says this table was handed over before.
+ * - `owed` — no room in the bag or the storeroom. The table stays owed and
+ *   the hub-entry drain offers it again with the make-room panel.
+ * - `unlocked` — a Quick Chat phrase, in the stored unlock list.
+ */
+export type YardDelivery = 'bag' | 'storage' | 'delivered' | 'owed' | 'unlocked';
+
+/** Why the wall said no. Every one of these is said in text by the wall. */
+export type YardPrizeRefusal = 'unknown' | 'not-on-sale' | 'owned' | 'short';
+
+export type YardPurchase =
+    | { ok: true; prize: YardPrize; records: YardRecords; delivery: YardDelivery }
+    | {
+          ok: false;
+          reason: YardPrizeRefusal;
+          prize?: YardPrize;
+          records: YardRecords;
+          /** Tickets still missing; 0 unless `reason` is `short`. */
+          short: number;
+      };
+
+type Claim =
+    | { ok: true; records: YardRecords }
+    | { ok: false; reason: 'owned' | 'short'; records: YardRecords; short: number };
+
+/**
+ * The Play Yard prize wall (doc 26 §5): Munchlax's second tab.
+ *
+ * A purchase is two steps, and the order is the design:
+ *
+ * 1. **Pay**, in ONE `mutateTownRecords` — the balance the price is checked
+ *    against and the write that spends it cannot be split by a yard win (or
+ *    a dojo win) landing in between. `claimYardPrize` is the rule; a refusal
+ *    writes nothing.
+ * 2. **Deliver** through the prize kind's existing owner: a table goes
+ *    through `ItemGrantService` (the bag, else the storeroom — the path the
+ *    pond's furniture prizes take) under a deterministic grant id, and a
+ *    phrase goes into `pmdTownRecords.quickChatUnlocked` through
+ *    `TownRecordsService.addQuickChatUnlocks`.
+ *
+ * Step 2 is idempotent and derivable from step 1 (`yard.prizes` says what
+ * is owned), so a tab that dies between the two loses nothing: `reconcile`
+ * re-runs delivery for everything owned whenever the wall opens.
+ *
+ * MP-1: nothing a peer says reaches this service. Tickets were written by
+ * this client from its own finished tables (`SaveService.recordYardTable`).
+ */
+@Injectable({ providedIn: 'root' })
+export class YardPrizeService {
+    private readonly save = inject(SaveService);
+    private readonly records = inject(TownRecordsService);
+    private readonly grants = inject(ItemGrantService);
+    private readonly chat = inject(ChatService);
+
+    /** The yard records as of `now`, for the balance and the owned marks. */
+    ledger(now = new Date()): Promise<YardRecords> {
+        return this.save.getYardRecords(now);
+    }
+
+    async buy(prizeId: string, now = new Date()): Promise<YardPurchase> {
+        const prize = getYardPrize(prizeId);
+        if (!prize || !yardPrizeOnSale(prize)) {
+            return {
+                ok: false,
+                reason: prize ? 'not-on-sale' : 'unknown',
+                ...(prize ? { prize } : {}),
+                records: await this.ledger(now),
+                short: 0,
+            };
+        }
+
+        const claim = await this.save.mutateTownRecords<Claim>(current => {
+            const records = yardRecordsForDay(current.yard ?? emptyYardRecords(), now);
+            if (records.prizes.includes(prize.id)) {
+                return { patch: {}, result: { ok: false, reason: 'owned', records, short: 0 } };
+            }
+            const next = claimYardPrize(records, prize.id, prize.cost);
+            if (!next) {
+                return {
+                    patch: {},
+                    result: {
+                        ok: false,
+                        reason: 'short',
+                        records,
+                        short: prize.cost - records.tickets,
+                    },
+                };
+            }
+            return { patch: { yard: next }, result: { ok: true, records: next } };
+        });
+        if (!claim.ok) return { ...claim, prize };
+
+        return { ok: true, prize, records: claim.records, delivery: await this.deliver(prize) };
+    }
+
+    /**
+     * Deliver everything the ledger says is owned. The backfill for a tab
+     * that died between paying and delivering: the grant id refuses a second
+     * table and the unlock list refuses a second phrase, so running this on
+     * every visit hands over nothing twice. Returns the ledger it read.
+     */
+    async reconcile(now = new Date()): Promise<YardRecords> {
+        const ledger = await this.ledger(now);
+        for (const id of ledger.prizes) {
+            const prize = getYardPrize(id);
+            if (prize && yardPrizeOnSale(prize)) await this.deliver(prize);
+        }
+        return ledger;
+    }
+
+    private async deliver(prize: YardPrize): Promise<YardDelivery> {
+        if (prize.kind === 'phrase' && prize.phraseId) {
+            const phraseId = prize.phraseId;
+            await this.records.addQuickChatUnlocks([phraseId]);
+            // The chat reads its unlock set once, at boot; this is the same
+            // union it would compute on the next one, so the phrase is on the
+            // Quick Chat menu now rather than after a reload.
+            if (!this.chat.unlockedPhraseIds().has(phraseId)) {
+                this.chat.unlockedPhraseIds.update(set => new Set([...set, phraseId]));
+            }
+            return 'unlocked';
+        }
+        // `yard-prizes.spec.ts` holds every furniture prize to a registry row,
+        // so the missing-id branch is unreachable; it reports owed rather
+        // than claiming a delivery that did not happen.
+        if (!prize.furnitureId) return 'owed';
+        // Non-interactive for the pond's reason (FishingService.buyPrize): the
+        // make-room panel offers "leave it behind", and leaving a prize behind
+        // from inside the shop that just sold it is a click that settles the
+        // grant for good. With no room it stays owed for the hub-entry drain.
+        const placed = await this.grants.grant({
+            id: yardPrizeGrantId(prize.id),
+            itemId: prize.furnitureId,
+            source: 'yard',
+        });
+        if (placed === 'bag' || placed === 'storage') return placed;
+        return placed === 'already-granted' ? 'delivered' : 'owed';
+    }
+}

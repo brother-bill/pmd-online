@@ -1500,7 +1500,9 @@
         "yard": {
             "dialog": {
                 "title": "Play Yard",
-                "pick": "Pick a table"
+                "pick": "Pick a table",
+                "tab-tables": "テーブル",
+                "tab-prizes": "けいひん"
             },
             "station": {
                 "notice": "Play Yard",
@@ -1717,6 +1719,28 @@
                     "name": "Title: Good Sport",
                     "blurb": "Awarded for the games you lost well."
                 }
+            },
+            "prizes": {
+                "subtitle": "ゴンベの けいひんコーナー",
+                "balance": "あそびけん: {{n}}まい",
+                "list": "けいひん",
+                "price": "{{n}}まい",
+                "owned": "もう もっている",
+                "owned-action": "もってる",
+                "not-on-sale": "まだ こうかん できない",
+                "not-on-sale-action": "まだ",
+                "short": "あと {{n}}まい",
+                "buy": "こうかん",
+                "buy-a11y": "{{n}}まいで {{name}}と こうかん",
+                "refused-short": "あそびけんが たりない。{{name}}には あと {{n}}まい いる。",
+                "refused-owned": "{{name}}は もう もっている。けいひんは ひとつずつ だけ。",
+                "refused-not-on-sale": "{{name}}は まだ こうかん できない。",
+                "left": "のこり {{n}}まい。",
+                "bought": "{{name}}を てにいれた。",
+                "bought-bag": "{{name}}を バッグに いれた。いえの もようがえで おける。",
+                "bought-storage": "{{name}}を そうこに あずけた。いえの もようがえで おける。",
+                "bought-owed": "{{name}}は きみのもの。でも バッグも そうこも いっぱい。こんど まちに もどったときに また わたすよ。",
+                "bought-phrase": "{{name}}が クイックチャットに くわわった。"
             }
         },
         "rps": {
@@ -1941,7 +1965,8 @@
                 "flowers_tulip_wild": "やせいのチューリップ",
                 "flowers_pansy_wild": "やせいのパンジー",
                 "flowers_hibiscus_wild": "やせいのハイビスカス",
-                "flowers_lily_wild": "やせいのユリ"
+                "flowers_lily_wild": "やせいのユリ",
+                "gummi_table": "グミドロップの テーブル"
             },
             "editor": {
                 "title": "Home Editor",
@@ -2547,7 +2572,10 @@
                 "nice-to-meet-you": "Nice to meet you!",
                 "lets-play-again": "Let's play again sometime!",
                 "cheer": "You can do it!",
-                "haha": "Hahaha!"
+                "haha": "Hahaha!",
+                "good-game": "いい しょうぶだった!",
+                "your-move": "きみの ばんだよ。",
+                "rematch": "もう いっかい?"
             }
         },
         "chat": {
@@ -3060,7 +3088,8 @@
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
                 "fishing": "You reeled in a",
-                "restaurant": "パッチールから受け取った："
+                "restaurant": "パッチールから受け取った：",
+                "yard": "ゴンベが わたしてくれるのは"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
