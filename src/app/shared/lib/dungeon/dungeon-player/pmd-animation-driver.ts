@@ -6,6 +6,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
 import { hasLiveAnimationFrames } from './animation-lifetime';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
 
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
@@ -62,19 +63,6 @@ export type Direction8 =
     | 'up-left'
     | 'left'
     | 'down-left';
-
-const DIRS: Direction8[] = [
-    'down',
-    'down-right',
-    'right',
-    'up-right',
-    'up',
-    'up-left',
-    'left',
-    'down-left',
-];
-
-const dirIndex = (d: Direction8) => DIRS.indexOf(d);
 
 /** Tried in order when the requested animation was never loaded. */
 const FALLBACK_ANIMS = ['Idle', 'Walk'];
@@ -381,8 +369,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (!atlas || !this.scene.textures.exists(atlas)) return [];
 
         const available: Direction8[] = [];
-        for (const dir of DIRS) {
-            const idx = this.pad3(dirIndex(dir));
+        for (const dir of PMD_DIRECTIONS) {
+            const idx = this.pad3(pmdDirIndex(dir));
             const fname = `${animName}-Anim_${idx}_000.png`;
             if (this.hasFrame(this.scene, atlas, fname)) {
                 available.push(dir);
@@ -507,7 +495,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
         // Check both frame existence AND animation registration
         const isPlayable = (d: Direction8): boolean => {
-            const idx = this.pad3(dirIndex(d));
+            const idx = this.pad3(pmdDirIndex(d));
             const fname = `${animName}-Anim_${idx}_000.png`;
             if (!this.hasFrame(this.scene, atlas, fname)) return false;
             // Also verify the animation was actually registered
@@ -531,7 +519,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         }
 
         // Last resort: try all directions
-        for (const d of DIRS) {
+        for (const d of PMD_DIRECTIONS) {
             if (isPlayable(d)) {
                 return d;
             }

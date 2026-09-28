@@ -8,17 +8,17 @@ import {
 } from '../../../config/accessories.config';
 import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
 import type { AccessoryDefinition, OffsetData } from './accessory-pose';
+import { PMD_DIRECTIONS } from '../grid-util';
 import walkOffsets from '../../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 
 const hat = ACCESSORIES[0];
 
 describe('accessory poses from PMD offset data', () => {
     it('follows all 32 real Pikachu Walk frames in the correct eight-direction order', () => {
-        const directions = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
         for (const row of walkOffsets) {
             row.frames.forEach((offsets, index) => {
                 const frame = accessoryFrame(`Walk-Anim_00${row.direction}_00${index}.png`)!;
-                expect(frame.direction).toBe(directions[row.direction]);
+                expect(frame.direction).toBe(PMD_DIRECTIONS[row.direction]);
                 const pose = resolveAccessoryPose(hat, frame, walkOffsets)!;
                 expect(pose.x).toBe(offsets.black[0].x);
                 expect(pose.y).toBe(offsets.black[0].y - 5);
