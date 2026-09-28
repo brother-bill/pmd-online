@@ -47,6 +47,7 @@
         "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",
         "generate:learnset-data": "node --experimental-strip-types scripts/generate-learnset-data.ts",
         "generate:evolution-data": "node --experimental-strip-types scripts/generate-evolution-data.ts",
+        "generate:save-schema-history": "node --experimental-strip-types --no-warnings scripts/extract-save-schema-history.ts",
         "validate:patch-notes": "node scripts/patch-notes/validate.mjs",
         "test:patch-notes": "node --test scripts/patch-notes/*.test.mjs"
     },
