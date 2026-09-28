@@ -50,6 +50,18 @@ superproject or not. **Each submodule needs its own `AGENTS.md` carrying the
 shared rules, not just its app-specific ones** — those are separate
 repositories, so it has to be done there.
 
+**Those copies regenerate themselves.** When a push to `develop` changes this
+file or the generator, `sync-submodule-agents-md.yml` regenerates each
+submodule's copy on its `main` and merges it there, and the ordinary pointer
+bump records it here. Between the two, every checkout's submodule copy is stale
+and that is expected: `agents:check` in `.githooks/pre-push` (and in
+`verify.yml`) only *warns* about a stale submodule copy, unless the push itself
+changes this file, `AGENTS.md` or the generator. Then it fails, and
+`pnpm run agents:generate` is the fix — it rewrites the submodules' working
+trees too; there is no need to commit them there by hand. (2026-09-28: stale
+copies after #552 and #563 refused the fleet runner's publish of two unrelated
+agent branches, and were fixed by hand three times.)
+
 **Codex truncates this document at 32 KiB, silently.** Same measurement:
 `project_doc_max_bytes` defaults to 32768, `AGENTS.md` is ~41 KiB, and the
 instruction block simply ends mid-sentence — no warning, no marker. What gets
@@ -809,10 +821,16 @@ Sessions and agents merge pull requests themselves (`gh pr merge --squash`)
 once the Definition of Done checks pass on the PR's head, then bump the
 submodule pointers the merge requires. "Agents cannot merge" in older
 handoffs is outdated. Only three things hold a merge for the owner: the PR
-ships **new or changed assets** the owner has not seen (art, audio, copy they
-asked to review), it carries unanswered **Questions for the owner**, or the
-brief says to check in before merging. Deploys, and every approval-gated
-capability that touches production, remain the owner's.
+ships **audio or copy the owner asked to review** and has not seen, it carries
+unanswered **Questions for the owner**, or the brief says to check in before
+merging. Deploys, and every approval-gated capability that touches production,
+remain the owner's.
+
+**Art ships without waiting for the owner** (owner rule, 2026-09-28). New or
+changed art merges like any other change once the checks pass; the owner
+reviews it in the game and asks for updates if they want them. Say in the
+pull request which art it adds or changes, so that review has a list to start
+from.
 
 ## Which runner CI uses
 
