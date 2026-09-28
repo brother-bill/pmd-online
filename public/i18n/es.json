@@ -291,48 +291,48 @@
             }
         },
         "bazaar": {
-            "purse": "You have {{money}} Poké.",
-            "leave": "Leave the stall",
-            "nothing": "There is nothing here they will take.",
+            "purse": "Tienes {{money}} Poké.",
+            "leave": "Dejar el puesto",
+            "nothing": "Aquí no hay nada que acepten.",
             "heal": {
-                "title": "Kirlia's stall",
-                "lede": "Kirlia holds her hands out over the counter. “You look like you have been through something.”"
+                "title": "Puesto de Kirlia",
+                "lede": "Kirlia extiende las manos sobre el mostrador. «Parece que lo has pasado mal»."
             },
             "belly": {
-                "title": "Mime Jr.'s stall",
-                "lede": "Mime Jr. is already miming a bowl. “Hungry? Hungry!”"
+                "title": "Puesto de Mime Jr.",
+                "lede": "Mime Jr. ya está haciendo como que sujeta un cuenco. «¿Hambre? ¡Hambre!»"
             },
             "escape": {
-                "title": "Shedinja's stall",
-                "lede": "Shedinja hangs perfectly still. Behind it, the air looks thin."
+                "title": "Puesto de Shedinja",
+                "lede": "Shedinja flota completamente inmóvil. Detrás de él, el aire parece más fino."
             },
             "wares": {
-                "title": "Ursaring's stall",
-                "lede": "Ursaring nudges a crate forward with one claw. “Take your pick.”"
+                "title": "Puesto de Ursaring",
+                "lede": "Ursaring empuja una caja hacia delante con una garra. «Elige lo que quieras»."
             },
             "trade": {
-                "title": "Swalot's stall",
-                "lede": "Swalot opens his mouth expectantly. Something rattles down there."
+                "title": "Puesto de Swalot",
+                "lede": "Swalot abre la boca, expectante. Algo tintinea ahí dentro."
             },
             "offer": {
-                "heal": "Heal the whole team",
-                "belly": "Fill your Belly",
-                "escape": "Leave the dungeon, keeping everything",
-                "buy": "Buy the {{item}}",
-                "buyMany": "Buy the {{item}} ×{{count}}",
-                "swap": "Feed him the {{item}}",
-                "sell": "Sell the {{item}}"
+                "heal": "Curar a todo el equipo",
+                "belly": "Llenar la barriga",
+                "escape": "Salir de la mazmorra conservándolo todo",
+                "buy": "Comprar: {{item}}",
+                "buyMany": "Comprar: {{item}} ×{{count}}",
+                "swap": "Darle de comer: {{item}}",
+                "sell": "Vender: {{item}}"
             },
             "why": {
-                "broke": "You cannot afford that.",
-                "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "broke": "No te lo puedes permitir.",
+                "unhurt": "Aquí no hay nadie herido.",
+                "full": "Ya estás lleno."
             }
         },
         "box": {
-            "label": "Story dialogue",
-            "advance": "Continue",
-            "choices": "Choose a reply"
+            "label": "Diálogo de la historia",
+            "advance": "Continuar",
+            "choices": "Elige una respuesta"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}} — en el aire…",
@@ -391,7 +391,7 @@
         },
         "common": {
             "castswap": {
-                "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+                "1": "¡Oh! Hoy te veo distinto. Pero sigues siendo tú: te reconocería en cualquier parte."
             },
             "tabs": {
                 "hint": "Pulsa {{prev}} para la pestaña anterior y {{next}} para la siguiente."
@@ -1365,25 +1365,25 @@
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
-            "title": "Team & Guild Register",
-            "tabs_label": "Team desk sections",
+            "title": "Equipo y Registro del Gremio",
+            "tabs_label": "Secciones del mostrador del equipo",
             "tab": {
-                "team": "Team",
-                "register": "Register"
+                "team": "Equipo",
+                "register": "Registro"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
-                "register": "Registered Pokémon carry the guild seal — only they can battle other players."
+                "team": "El líder y hasta 2 miembros entran juntos en las mazmorras.",
+                "register": "Los Pokémon registrados llevan el sello del gremio: solo ellos pueden combatir contra otros jugadores."
             },
-            "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
-            "empty": "No Pokémon match this page.",
+            "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
+            "empty": "Ningún Pokémon coincide con esta página.",
             "seal": {
-                "registered": "Registered",
-                "unregistered": "Unregistered"
+                "registered": "Registrado",
+                "unregistered": "Sin registrar"
             },
             "row": {
-                "sealed": "{{origin}} · sealed {{date}}",
-                "unsealed": "{{origin}} · joined {{date}}",
+                "sealed": "{{origin}} · sellado el {{date}}",
+                "unsealed": "{{origin}} · se unió el {{date}}",
                 "slot_lead": "líder",
                 "slot_party": "miembro {{slot}} del equipo",
                 "slot_rest": "descansando",
@@ -1411,90 +1411,90 @@
                 "feed_hint": "Aumenta el CI"
             },
             "origin": {
-                "quiz": "Quiz starter",
-                "partner": "Partner",
-                "wild": "Wild recruit",
-                "boss": "Boss recruit",
-                "raid": "Raid prize",
+                "quiz": "Inicial del test",
+                "partner": "Compañero",
+                "wild": "Reclutado en estado salvaje",
+                "boss": "Jefe reclutado",
+                "raid": "Premio de incursión",
                 "brobot": "De brobot",
-                "unfiled": "Unfiled",
+                "unfiled": "Sin clasificar",
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
-                "meter_aria": "{{used}} of {{cap}} roster places used.",
-                "full_hint": "Roster full — set some Pokémon free to make space.",
-                "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
-                "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
-                "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
-                "prize_held": "Your roster is full ({{cap}}) — the shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there."
+                "meter_aria": "{{used}} de {{cap}} plazas de la lista ocupadas.",
+                "full_hint": "Lista llena: libera a algunos Pokémon para hacer sitio.",
+                "wild": "{{species}} se habría unido, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon en el mostrador del equipo.",
+                "boss": "{{species}} se ofreció a unirse, pero tu lista está llena ({{cap}}). Libera a algunos Pokémon y puede que vuelva a pedirlo.",
+                "raid_held": "Tu lista está llena ({{cap}}), así que el {{species}} variocolor te espera en el Registro del Gremio. Haz sitio y reclámalo allí.",
+                "prize_held": "Tu lista está llena ({{cap}}): el {{species}} variocolor te espera en el Registro del Gremio. Libera a algunos Pokémon y reclámalo allí."
             },
             "page": {
-                "label": "Page {{page}} / {{pages}}",
-                "prev": "Previous page",
-                "next": "Next page",
-                "announce": "Page {{page}} of {{pages}}. {{count}} Pokémon match."
+                "label": "Página {{page}} / {{pages}}",
+                "prev": "Página anterior",
+                "next": "Página siguiente",
+                "announce": "Página {{page}} de {{pages}}. Coinciden {{count}} Pokémon."
             },
             "filter": {
-                "species": "Species",
-                "type": "Type",
-                "seal": "Seal",
-                "seal_any": "Any",
-                "seal_registered": "Registered",
-                "seal_unregistered": "Unregistered",
-                "origin": "Origin",
-                "level_min": "Lv min",
-                "level_max": "Lv max",
-                "shiny": "Shiny only",
-                "sort": "Sort",
-                "any": "Any",
-                "clear": "Clear filters",
-                "toggle": "Filters",
-                "toggle_active": "Filters ({{count}})",
-                "panel_label": "Roster filters"
+                "species": "Especie",
+                "type": "Tipo",
+                "seal": "Sello",
+                "seal_any": "Cualquiera",
+                "seal_registered": "Registrados",
+                "seal_unregistered": "Sin registrar",
+                "origin": "Origen",
+                "level_min": "Nv. mín.",
+                "level_max": "Nv. máx.",
+                "shiny": "Solo variocolor",
+                "sort": "Ordenar",
+                "any": "Cualquiera",
+                "clear": "Quitar filtros",
+                "toggle": "Filtros",
+                "toggle_active": "Filtros ({{count}})",
+                "panel_label": "Filtros de la lista"
             },
             "sort": {
-                "registered-first": "Registered first",
-                "recruited-desc": "Newest first",
-                "recruited-asc": "Oldest first",
-                "level-desc": "Level, high to low",
-                "level-asc": "Level, low to high",
-                "species-asc": "Name A–Z",
-                "dex-asc": "Dex number"
+                "registered-first": "Registrados primero",
+                "recruited-desc": "Más recientes primero",
+                "recruited-asc": "Más antiguos primero",
+                "level-desc": "Nivel, de mayor a menor",
+                "level-asc": "Nivel, de menor a mayor",
+                "species-asc": "Nombre A–Z",
+                "dex-asc": "Número de la Pokédex"
             },
             "free": {
-                "button": "Set free",
-                "selected": "{{count}} selected",
-                "select_aria": "Select {{species}} (Lv {{level}}) to set free",
-                "anchor_aria": "{{species}} anchors your story and cannot be set free",
-                "confirm_title": "Set them free?",
-                "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
-                "confirm_body_sealed": "Set {{count}} Pokémon free? {{sealed}} of them carry the guild seal, and a released Pokémon loses its seal for good — it cannot be registered again.",
-                "confirm_yes": "Set them free",
-                "confirm_no": "Keep them",
-                "done": "{{count}} Pokémon set free.",
-                "cancelled": "Nobody was set free.",
-                "refused_hero": "Your partner in this story cannot be set free — you woke up in that body.",
-                "refused_partner": "Your Partner cannot be set free. Some bonds are the story itself."
+                "button": "Liberar",
+                "selected": "{{count}} seleccionados",
+                "select_aria": "Seleccionar a {{species}} (Nv. {{level}}) para liberarlo",
+                "anchor_aria": "{{species}} sostiene tu historia y no se puede liberar",
+                "confirm_title": "¿Liberarlos?",
+                "confirm_body": "¿Liberar a {{count}} Pokémon? Dejarán tu equipo para siempre.",
+                "confirm_body_sealed": "¿Liberar a {{count}} Pokémon? {{sealed}} de ellos llevan el sello del gremio, y un Pokémon liberado pierde su sello para siempre: no se puede volver a registrar.",
+                "confirm_yes": "Liberarlos",
+                "confirm_no": "Quedármelos",
+                "done": "{{count}} Pokémon liberados.",
+                "cancelled": "No se ha liberado a nadie.",
+                "refused_hero": "Tu compañero en esta historia no se puede liberar: despertaste en ese cuerpo.",
+                "refused_partner": "Tu Compañero no se puede liberar. Algunos lazos son la historia misma."
             },
             "prize": {
-                "held": "A shiny {{species}} is waiting at the register for a free roster place.",
-                "claim": "Claim",
-                "claim_aria": "Claim the shiny {{species}} waiting at the register",
-                "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
-                "no_room": "Your roster is still full — {{species}} will keep waiting."
+                "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
+                "claim": "Reclamar",
+                "claim_aria": "Reclamar el {{species}} variocolor que espera en el registro",
+                "claimed": "✨ {{species}} se ha enviado al Almacén de Kangaskhan.",
+                "no_room": "Tu lista sigue llena: {{species}} seguirá esperando."
             },
-            "list_label": "Roster rows. Up and down move between Pokémon, left and right between that row's controls.",
+            "list_label": "Filas de la lista. Arriba y abajo cambian de Pokémon; izquierda y derecha, entre los controles de esa fila.",
             "panel": {
-                "back": "Back to the list"
+                "back": "Volver a la lista"
             },
             "details": {
-                "title": "{{species}} — details"
+                "title": "{{species}}: detalles"
             },
             "give": {
-                "title": "Give a held item to {{species}}",
-                "empty": "No held items in the bag."
+                "title": "Dar un objeto a {{species}}",
+                "empty": "No hay objetos equipables en la bolsa."
             }
         },
         "yard": {
@@ -2304,20 +2304,20 @@
         },
         "fishing": {
             "msg": {
-                "cast": "You cast the line out over the pond…",
-                "bite": "Something bites!",
-                "reel": "Hold steady — reel it in, ease off when it pulls!",
-                "missed": "It slipped the hook. The ripples settle.",
-                "escaped": "The line snapped free — it got away!",
-                "landed": "Landed a {{species}}! ({{size}} cm)",
-                "shiny": "✨ Its coat glitters — a shiny!",
-                "tickets": "Whiscash hands over {{n}} pond ticket(s).",
-                "contest": "Today's contest catch — a {{species}}! Bonus {{n}} tickets!",
-                "storageFull": "The {{species}} thrashes free — the team storage is full, so Whiscash releases it gently.",
-                "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
+                "cast": "Lanzas el sedal sobre el estanque…",
+                "bite": "¡Algo ha picado!",
+                "reel": "Aguanta: recoge el sedal y afloja cuando tire.",
+                "missed": "Se ha soltado del anzuelo. Las ondas se calman.",
+                "escaped": "¡El sedal se rompió y se ha escapado!",
+                "landed": "¡Has pescado un {{species}}! ({{size}} cm)",
+                "shiny": "✨ Le brilla el pelaje: ¡es variocolor!",
+                "tickets": "Whiscash te entrega {{n}} boleto(s) del estanque.",
+                "contest": "¡La captura del concurso de hoy: un {{species}}! ¡{{n}} boletos extra!",
+                "storageFull": "{{species}} se revuelve y se suelta: el almacén del equipo está lleno, así que Whiscash lo libera con cuidado.",
+                "linesComplete": "Era el último de los sedales perdidos de Whiscash. El viejo pozo de historias vuelve a estar completo.",
                 "rodUnlocked": {
-                    "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
-                    "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                    "good": "Whiscash asiente despacio. «Toma la Caña Buena. Las aguas profundas ya son tuyas».",
+                    "super": "Whiscash sale del todo a la superficie por primera vez. «La Supercaña. Lo que sea que duerme ahí fuera… ahora puede oírte»."
                 },
                 "lake": {
                     "hooked": "¡Picó! Está luchando: tira de la caña en contra.",
@@ -2333,79 +2333,79 @@
                 }
             },
             "junk": {
-                "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
-                "bigPearl": "A big pearl! Whiscash trades it for {{n}} Poké, whiskers twitching.",
-                "berry": "You fished up a {{item}}! It goes in the bag.",
-                "berryStored": "You fished up a {{item}}! The bag is full, so it goes to Kangaskhan Storage.",
+                "pearl": "¡Una perla! Whiscash te la cambia por {{n}} Poké en el acto.",
+                "bigPearl": "¡Una perla grande! Whiscash te la cambia por {{n}} Poké, con los bigotes temblando.",
+                "berry": "¡Has pescado: {{item}}! Va a la bolsa.",
+                "berryStored": "¡Has pescado: {{item}}! La bolsa está llena, así que va al Almacén de Kangaskhan.",
                 "furniture": {
-                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag.",
-                    "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
+                    "hauled": "Sacas del agua: {{item}}. Empapado, pero entero. Whiscash lo seca y va a tu bolsa.",
+                    "stored": "Sacas del agua: {{item}}. Empapado, pero entero. Tu bolsa está llena, así que Whiscash lo seca y lo envía al Almacén de Kangaskhan."
                 },
-                "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
-                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
-                "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
+                "furnitureDup": "Más restos que ya tienes: Whiscash te los cambia por {{n}} Poké.",
+                "lines": "Un enredo de sedal viejo: ¡uno de los de Whiscash! ({{n}}/{{total}} encontrados)",
+                "held": "Has pescado: {{item}}, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda. Haz sitio y será tuyo."
             },
             "rod": {
                 "old": {
-                    "name": "Old Rod",
-                    "desc": "Whiscash's returned keepsake. Common and uncommon water dwellers bite.",
-                    "gate": "Open the pond"
+                    "name": "Caña Vieja",
+                    "desc": "El recuerdo que le devolviste a Whiscash. Pican los habitantes del agua comunes y poco comunes.",
+                    "gate": "Abre el estanque"
                 },
                 "good": {
-                    "name": "Good Rod",
-                    "desc": "Deeper casts. Rare and very rare pools open up.",
-                    "gate": "Reach rank tier 3, or land 25 catches"
+                    "name": "Caña Buena",
+                    "desc": "Lances más profundos. Se abren las zonas raras y muy raras.",
+                    "gate": "Llega al nivel de rango 3 o consigue 25 capturas"
                 },
                 "super": {
-                    "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
-                    "gate": "Return all of Whiscash's lines and land 100 catches"
+                    "name": "Supercaña",
+                    "desc": "Las profundidades del pozo de historias. Puede que respondan los Guardianes legendarios liberados.",
+                    "gate": "Devuelve todos los sedales de Whiscash y consigue 100 capturas"
                 }
             },
             "prize": {
-                "skinReed": "Reed-wrapped rod skin",
-                "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium"
+                "skinReed": "Aspecto de caña con juncos",
+                "skinGilded": "Aspecto de caña dorada",
+                "aquarium": "Acuario"
             },
             "ui": {
                 "active": "Pescando",
-                "title": "Whiscash Pond",
-                "tickets": "tickets",
-                "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
-                "currentRod": "Rod",
-                "contestToday": "Today's contest catch: {{species}}",
+                "title": "Estanque de Whiscash",
+                "tickets": "boletos",
+                "blurb": "El viejo pozo de historias. Echa el sedal: todos los Pokémon de tipo Agua del mundo han pasado flotando por aquí alguna vez.",
+                "currentRod": "Caña",
+                "contestToday": "Captura del concurso de hoy: {{species}}",
                 "patient": "Pesca paciente",
                 "patientHint": "La picada espera hasta que pulses: mismas probabilidades, sin temporizador.",
-                "simpleReel": "Simple reel",
-                "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
-                "totalCatches": "{{n}} total catches",
-                "linesFound": "lines found {{n}}/{{total}}",
-                "shinyCaught": "shiny caught",
-                "unlocked": "Unlocked",
-                "prizes": "Prizes",
-                "owned": "Owned",
-                "bought": "Whiscash wraps it in wet leaves. Yours.",
-                "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
-                "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
-                "held": "Whiscash is holding {{items}} for you. Make room in your bag or at Kangaskhan Storage and it's yours.",
-                "cannotAfford": "Not enough tickets yet.",
-                "cast": "Cast your line",
-                "leave": "Leave",
-                "castAgain": "Cast again",
-                "progress": "Reel progress",
-                "tension": "Line tension",
-                "release": "It's pulling — let go!",
-                "log": "Pond log",
+                "simpleReel": "Recogida sencilla",
+                "simpleReelHint": "Una pulsación basta para sacar la captura: sin mantener ni soltar a tiempo.",
+                "totalCatches": "{{n}} capturas en total",
+                "linesFound": "sedales encontrados: {{n}}/{{total}}",
+                "shinyCaught": "variocolor capturado",
+                "unlocked": "Desbloqueada",
+                "prizes": "Premios",
+                "owned": "Ya lo tienes",
+                "bought": "Whiscash lo envuelve en hojas mojadas. Es tuyo.",
+                "boughtFurniture": "Whiscash lo envuelve en hojas mojadas: ya está en tu bolsa, listo para colocarlo en casa.",
+                "boughtOwed": "Es tuyo, pero tu bolsa y el almacén están llenos. Whiscash te lo guarda hasta que tengas sitio.",
+                "held": "Whiscash te está guardando: {{items}}. Haz sitio en tu bolsa o en el Almacén de Kangaskhan y será tuyo.",
+                "cannotAfford": "Aún no tienes suficientes boletos.",
+                "cast": "Lanzar el sedal",
+                "leave": "Salir",
+                "castAgain": "Lanzar de nuevo",
+                "progress": "Progreso de la recogida",
+                "tension": "Tensión del sedal",
+                "release": "¡Está tirando, suelta!",
+                "log": "Registro del estanque",
                 "hint": "{{strike}}: clavar y recoger · mantén para recoger, suelta al tirar · {{leave}}: salir",
                 "resultHint": "{{again}}: lanzar de nuevo · {{leave}}: salir",
-                "holdReel": "Hold to reel",
-                "strike": "Strike!",
+                "holdReel": "Mantén para recoger",
+                "strike": "¡Clava!",
                 "sizeCm": "{{n}} cm",
                 "shinyBadge": "Variocolor",
                 "landedIn": {
-                    "bag": "Put in your bag",
-                    "storage": "Sent to Kangaskhan Storage",
-                    "held": "Whiscash is holding it for you"
+                    "bag": "A tu bolsa",
+                    "storage": "Enviado al Almacén de Kangaskhan",
+                    "held": "Whiscash te lo guarda"
                 },
                 "catch": {
                     "pearl": "Perla",
@@ -2422,25 +2422,25 @@
                 },
                 "phase": {
                     "starting": "Preparando la caña…",
-                    "wait": "The bobber drifts…",
-                    "bite": "NOW! Set the hook!",
-                    "reel": "Reel it in!",
-                    "landed": "Caught it!",
-                    "missed": "It got away…",
-                    "escaped": "The line snapped…"
+                    "wait": "El flotador se mece…",
+                    "bite": "¡AHORA! ¡Clava el anzuelo!",
+                    "reel": "¡Recoge!",
+                    "landed": "¡Lo has pescado!",
+                    "missed": "Se ha escapado…",
+                    "escaped": "El sedal se rompió…"
                 },
                 "how": {
-                    "1": "Cast, then watch the bobber. Something down there is making up its mind.",
+                    "1": "Lanza y vigila el flotador. Algo ahí abajo se está decidiendo.",
                     "2": "En cuanto se hunda, clava con el botón de clavar.",
-                    "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
-                    "4": "What you land is recorded in the Log, and pays a pond ticket.",
-                    "title": "How to fish"
+                    "3": "Después, mantén pulsado el mismo botón para recoger, y suéltalo en cuanto el sedal tire o se romperá.",
+                    "4": "Lo que pesques queda anotado en el registro y te da un boleto del estanque.",
+                    "title": "Cómo pescar"
                 },
-                "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
-                "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
-                "rods": "Rods",
-                "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
-                "prizesHelp": "Bought with pond tickets — one per catch you land.",
+                "ticketsHelp": "Boletos: {{perCatch}} por cada Pokémon que pesques, hasta {{cap}} al día, y {{bonus}} más la primera vez que pesques la captura del concurso de hoy. Gástalos en Cañas y premios.",
+                "currentRodHint": "Siempre pescas con la mejor caña que hayas desbloqueado. En Cañas y premios aparecen las demás.",
+                "rods": "Cañas",
+                "rodsHelp": "Una caña mejor llega a zonas más profundas. Pescas con la mejor que hayas desbloqueado. La línea junto a cada caña bloqueada indica cómo conseguirla.",
+                "prizesHelp": "Se compran con boletos del estanque: uno por cada captura.",
                 "lake": {
                     "loading": "Preparando el lago…",
                     "loadFailed": "No se pudo cargar el lago 3D. Cierra el estanque e inténtalo de nuevo.",
@@ -2462,7 +2462,7 @@
                     },
                     "quality": {
                         "label": "Detalle",
-                        "auto": "Auto",
+                        "auto": "Automático",
                         "full": "Completo",
                         "light": "Ligero",
                         "hint": "Ligero dibuja el agua de forma más sencilla, para una imagen más fluida en dispositivos lentos. Solo cambia la vista, nunca lo que pica.",
@@ -2509,70 +2509,70 @@
         },
         "quickchat": {
             "context": {
-                "stairs-here": "Stairs here!",
-                "wait": "Wait!",
-                "follow-me": "Follow me!",
-                "ready": "Ready!",
-                "not-yet": "Not yet!",
-                "rest-here": "Let's rest here."
+                "stairs-here": "¡Aquí están las escaleras!",
+                "wait": "¡Espera!",
+                "follow-me": "¡Sígueme!",
+                "ready": "¡Listo!",
+                "not-yet": "¡Todavía no!",
+                "rest-here": "Descansemos aquí."
             },
             "navigation": {
-                "over-here": "Over here!",
-                "this-way": "This way!",
-                "wait-up": "Wait up!",
-                "go-ahead": "Go ahead.",
-                "coming": "Coming!",
-                "on-my-way": "On my way!",
-                "im-lost": "I'm lost…",
-                "hold-position": "Hold position.",
-                "lets-move-on": "Let's move on.",
-                "explore-more": "Let's explore some more.",
-                "back-to-town": "Let's head back to town.",
-                "lets-split-up": "Let's split up."
+                "over-here": "¡Aquí!",
+                "this-way": "¡Por aquí!",
+                "wait-up": "¡Espérame!",
+                "go-ahead": "Adelante.",
+                "coming": "¡Voy!",
+                "on-my-way": "¡Ya voy para allá!",
+                "im-lost": "Me he perdido…",
+                "hold-position": "Quédate ahí.",
+                "lets-move-on": "Sigamos adelante.",
+                "explore-more": "Exploremos un poco más.",
+                "back-to-town": "Volvamos al pueblo.",
+                "lets-split-up": "Separémonos."
             },
             "combat": {
-                "attack": "Attack!",
-                "help-me": "Help me!",
-                "in-trouble": "I'm in trouble!",
-                "watch-out": "Watch out!",
-                "focus-this-one": "Focus this one!",
-                "low-hp": "My HP is low…",
-                "healing-up": "Healing up.",
-                "boss-ahead": "Boss ahead!",
-                "monster-house": "It's a Monster House!",
-                "retreat": "Retreat!",
-                "nice-hit": "Nice hit!",
-                "got-it": "Got it!"
+                "attack": "¡Ataca!",
+                "help-me": "¡Ayúdame!",
+                "in-trouble": "¡Estoy en apuros!",
+                "watch-out": "¡Cuidado!",
+                "focus-this-one": "¡Todos a por este!",
+                "low-hp": "Me quedan pocos PS…",
+                "healing-up": "Me estoy curando.",
+                "boss-ahead": "¡Jefe más adelante!",
+                "monster-house": "¡Es una Casa Monstruo!",
+                "retreat": "¡Retirada!",
+                "nice-hit": "¡Buen golpe!",
+                "got-it": "¡Entendido!"
             },
             "items": {
-                "need-oran": "I need an Oran Berry.",
-                "need-apple": "I need an Apple.",
-                "take-this": "Take this!",
-                "item-here": "There's an item here.",
-                "bag-full": "My bag is full.",
-                "save-your-items": "Save your items.",
-                "found-something": "I found something!",
-                "trap-here": "There's a trap here!",
-                "shop-visit": "Let's visit the shop.",
-                "sharing-loot": "I'll share the loot."
+                "need-oran": "Necesito una Baya Aranja.",
+                "need-apple": "Necesito una Manzana.",
+                "take-this": "¡Toma esto!",
+                "item-here": "Aquí hay un objeto.",
+                "bag-full": "Mi bolsa está llena.",
+                "save-your-items": "Guarda tus objetos.",
+                "found-something": "¡He encontrado algo!",
+                "trap-here": "¡Aquí hay una trampa!",
+                "shop-visit": "Vamos a la tienda.",
+                "sharing-loot": "Compartiré el botín."
             },
             "social": {
-                "hello": "Hello!",
-                "goodbye": "Goodbye!",
-                "thanks": "Thank you!",
-                "sorry": "Sorry!",
-                "yes": "Yes!",
+                "hello": "¡Hola!",
+                "goodbye": "¡Adiós!",
+                "thanks": "¡Gracias!",
+                "sorry": "¡Perdón!",
+                "yes": "¡Sí!",
                 "no": "No.",
-                "good-job": "Good job!",
-                "no-problem": "No problem!",
-                "one-moment": "One moment…",
-                "im-back": "I'm back!",
-                "gotta-go": "I've got to go.",
-                "welcome": "Welcome!",
-                "nice-to-meet-you": "Nice to meet you!",
-                "lets-play-again": "Let's play again sometime!",
-                "cheer": "You can do it!",
-                "haha": "Hahaha!",
+                "good-job": "¡Buen trabajo!",
+                "no-problem": "¡No hay problema!",
+                "one-moment": "Un momento…",
+                "im-back": "¡Ya estoy aquí!",
+                "gotta-go": "Me tengo que ir.",
+                "welcome": "¡Bienvenido!",
+                "nice-to-meet-you": "¡Encantado de conocerte!",
+                "lets-play-again": "¡A ver si jugamos otra vez!",
+                "cheer": "¡Tú puedes!",
+                "haha": "¡Jajaja!",
                 "good-game": "¡Buena partida!",
                 "your-move": "Te toca.",
                 "rematch": "¿Revancha?"
@@ -2588,47 +2588,47 @@
                 "symbols": "Símbolos",
                 "send": "Enviar"
             },
-            "open": "Open chat",
-            "openUnread": "Open chat, {{unread}} unread",
-            "title": "Team Chat",
+            "open": "Abrir el chat",
+            "openUnread": "Abrir el chat, {{unread}} sin leer",
+            "title": "Chat del equipo",
             "help": "Ayuda del chat",
             "dungeonTitle": "Registro de mazmorra y chat",
-            "close": "Close chat",
-            "quick": "Quick Chat",
-            "quickTitle": "Quick Chat phrases",
-            "empty": "No messages yet. Quick Chat reaches everyone in the party.",
-            "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
-            "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
-            "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "on": "On",
-            "off": "Off",
+            "close": "Cerrar el chat",
+            "quick": "Chat rápido",
+            "quickTitle": "Frases del chat rápido",
+            "empty": "Aún no hay mensajes. El chat rápido llega a todo el grupo.",
+            "emptySolo": "Aún no hay mensajes. Lo que digas aparecerá flotando sobre tu Pokémon.",
+            "sessionNotice": "El chat solo existe en esta sesión: no se guarda nada y no hay sistema de denuncias. Toca una línea para silenciar a quien la envió.",
+            "mutedChip": "silenciado",
+            "mute": "silenciar a este jugador",
+            "unmute": "dejar de silenciar a este jugador",
+            "on": "Activado",
+            "off": "Desactivado",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, no report system — mute anyone with one tap, or switch it off here.",
+            "settingsHint": "Charla del equipo es el chat de texto libre. En un grupo llega a todos los de la sala; a solas, tus palabras siguen flotando sobre tu Pokémon y nada sale de este dispositivo. Nunca se guarda y no hay sistema de denuncias: silencia a quien quieras con un toque o desactívalo aquí.",
             "groups": {
-                "context": "Right now",
-                "navigation": "Navigation",
-                "combat": "Combat",
-                "items": "Items",
+                "context": "Ahora mismo",
+                "navigation": "Movimiento",
+                "combat": "Combate",
+                "items": "Objetos",
                 "social": "Social"
             },
             "teamtalk": {
-                "label": "Team Talk (free text)",
-                "placeholder": "Message your team…",
-                "placeholderSolo": "Say something…",
-                "send": "Send",
-                "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
+                "label": "Charla del equipo (texto libre)",
+                "placeholder": "Escribe a tu equipo…",
+                "placeholderSolo": "Di algo…",
+                "send": "Enviar",
+                "offNotice": "La charla del equipo está desactivada: vuelve a activarla en Ajustes ▸ Chat."
             },
             "pill": "Chat",
             "hint": "Pulsa {{key}} para abrir el chat.",
             "hintToggle": "Pulsa {{key}} para abrir o cerrar el chat.",
             "hintToggleEnter": "Pulsa {{key}} o Intro para chatear, {{key}} o Esc para cerrar.",
-            "hintTouch": "Tap the chat bubble any time.",
-            "solo": "You are talking to yourself — start a party to be heard.",
-            "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
-            "openNoParty": "Open chat — you are talking to yourself",
-            "startParty": "Play Together…",
+            "hintTouch": "Toca la burbuja del chat cuando quieras.",
+            "solo": "Estás hablando solo: forma un grupo para que te oigan.",
+            "soloHint": "Estás hablando solo: forma un grupo para que te oigan. Los demás se unen desde Jugar juntos: comparte tu código de grupo de 6 caracteres o introduce el de un amigo en «Join with code».",
+            "openNoParty": "Abrir el chat: estás hablando solo",
+            "startParty": "Jugar juntos…",
             "move": {
                 "label": "Mover el panel de chat",
                 "hint": "Arrastra para mover el panel de chat, o usa las teclas de flecha mientras este tirador tiene el foco. Mantén Mayús para moverlo más lejos; pulsa Inicio para devolverlo a su esquina habitual."
@@ -2658,7 +2658,7 @@
                 "north": "Recinto del Gremio",
                 "south": "El Embarcadero",
                 "club": "El Estadio",
-                "floor": "B{{floor}}F",
+                "floor": "S{{floor}}",
                 "restaurant": "Café de Spinda"
             },
             "in-scene": "🎬 en una escena",
@@ -2820,7 +2820,7 @@
                 },
                 "chip": {
                     "connected": "{{ms}} ms",
-                    "measuring": "ping…",
+                    "measuring": "midiendo…",
                     "unavailable": "sin ping",
                     "stale": "{{ms}} ms?",
                     "disconnected": "fuera"
@@ -2829,14 +2829,14 @@
         },
         "settings": {
             "interface": {
-                "title": "Interface",
-                "scaleLabel": "UI size",
-                "scaleHint": "Makes the whole interface — HUD, menus and dialogs — larger or smaller. Applies straight away and is remembered.",
+                "title": "Interfaz",
+                "scaleLabel": "Tamaño de la interfaz",
+                "scaleHint": "Agranda o reduce toda la interfaz: HUD, menús y diálogos. Se aplica al momento y se recuerda.",
                 "scaleValue": "{{pct}}%",
-                "scaleValueDefault": "{{pct}}% (default)",
-                "scaleAnnounce": "UI size {{pct}} percent",
-                "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default",
+                "scaleValueDefault": "{{pct}}% (predeterminado)",
+                "scaleAnnounce": "Tamaño de la interfaz: {{pct}} por ciento",
+                "scaleAnnounceDefault": "Tamaño de la interfaz: {{pct}} por ciento, el predeterminado",
+                "scaleReset": "Restablecer valor predeterminado",
                 "motionLabel": "Reducir el movimiento",
                 "motionHint": "Desactiva los destellos de impacto de pantalla completa. Parte de la configuración de tu sistema; si lo cambias aquí, se recuerda.",
                 "motionOn": "Sí",
@@ -3163,11 +3163,11 @@
                 "you": "(tú)",
                 "hp": "PS {{current}}/{{max}}",
                 "hp-full": "PS ya al máximo",
-                "pp": "{{current}}/{{max}} PP",
+                "pp": "PP {{current}}/{{max}}",
                 "pp-full": "PP ya al máximo",
                 "status": "{{count}} por curar",
                 "status-none": "nada que curar",
-                "stat": "{{stat}} {{value}}",
+                "stat": "{{stat}}: {{value}}",
                 "level": "Nv {{level}}",
                 "level-min": "Nv 1 — no puede bajar más",
                 "iq": "CI {{iq}}",
@@ -3261,8 +3261,8 @@
                 "return": "Volver"
             },
             "floorCard": {
-                "floor": "B{{floor}}F",
-                "announce": "{{dungeon}} — B{{floor}}F"
+                "floor": "Piso S{{floor}}",
+                "announce": "{{dungeon}} — Piso S{{floor}}"
             },
             "wind": {
                 "stirring": "Algo se agita…",
@@ -3490,178 +3490,178 @@
             }
         },
         "relearner": {
-            "station": "Electivire — Move Tutor",
-            "title": "Electivire's Counter",
-            "purse": "Poké: {{money}}",
-            "back": "Back",
-            "leave": "Leave",
-            "no-party": "Nobody is on your team yet.",
+            "station": "Electivire: tutor de movimientos",
+            "title": "Mostrador de Electivire",
+            "purse": "Dinero: {{money}} Poké",
+            "back": "Atrás",
+            "leave": "Salir",
+            "no-party": "Todavía no hay nadie en tu equipo.",
             "hint": {
-                "member": "Whose moves are we talking about?",
-                "page": "What can I do for {{name}}?",
-                "relearn": "Moves it could already have learned. Pick one and it comes back.",
-                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "member": "¿De los movimientos de quién hablamos?",
+                "page": "¿Qué puedo hacer por {{name}}?",
+                "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
+                "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
+                "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?"
             },
             "page": {
-                "relearn": "Relearn a move",
-                "egg": "Egg moves",
-                "relearn-row": "Relearn a move — {{cost}} Poké",
-                "egg-row": "Egg move — {{cost}} Poké",
-                "egg-locked": "Egg moves — Silver rank teams only"
+                "relearn": "Recordar un movimiento",
+                "egg": "Movimientos huevo",
+                "relearn-row": "Recordar un movimiento: {{cost}} Poké",
+                "egg-row": "Movimiento huevo: {{cost}} Poké",
+                "egg-locked": "Movimientos huevo: solo equipos de rango Plata"
             },
             "rank": {
-                "needed": "Silver"
+                "needed": "Plata"
             },
             "move": {
-                "row": "{{move}} — {{cost}} Poké",
-                "known": "{{move}} — already knows it",
-                "none": "Nothing here for this one."
+                "row": "{{move}}: {{cost}} Poké",
+                "known": "{{move}}: ya lo conoce",
+                "none": "Aquí no hay nada para este Pokémon."
             },
             "done": {
-                "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "learn": "¡{{name}} recordó {{move}}!",
+                "swap": "¡{{name}} olvidó {{forgot}} y recordó {{move}}!"
             },
             "refused": {
-                "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked — nothing was charged."
+                "poor": "No llevas tantos Poké encima.",
+                "stale": "Sus movimientos cambiaron mientras hablábamos; no se ha cobrado nada."
             }
         },
         "moves": {
             "link": {
-                "open": "Link moves ▸",
-                "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP — and every one of them is a little less accurate.",
-                "linked": "Linked",
-                "unlinked": "Not linked",
-                "too-long": "A chain can hold at most {{max}} moves.",
-                "cost": "Each new link spends one {{item}} — you have {{count}}. Breaking a link is free.",
-                "needs-box": "Needs a {{item}}",
-                "no-box": "There is no {{item}} in the bag to link with.",
+                "open": "Enlazar movimientos ▸",
+                "title": "Enlazar movimientos",
+                "hint": "Los movimientos enlazados se ejecutan todos en el mismo turno, cada uno gastando sus propios PP, y todos son un poco menos precisos.",
+                "linked": "Enlazado",
+                "unlinked": "Sin enlazar",
+                "too-long": "Una cadena puede tener como máximo {{max}} movimientos.",
+                "cost": "Cada nuevo enlace gasta un {{item}}; tienes {{count}}. Romper un enlace es gratis.",
+                "needs-box": "Necesita un {{item}}",
+                "no-box": "No hay ningún {{item}} en la bolsa para enlazar.",
                 "aria": {
-                    "chain": "Chain {{first}} into {{second}}",
-                    "needs-box": "Chain {{first}} into {{second}} — needs a {{item}}",
-                    "break": "Break the chain between {{first}} and {{second}}",
-                    "in-chain": "part of a linked chain",
-                    "sealed": "sealed"
+                    "chain": "Enlazar {{first}} con {{second}}",
+                    "needs-box": "Enlazar {{first}} con {{second}}: necesita un {{item}}",
+                    "break": "Romper el enlace entre {{first}} y {{second}}",
+                    "in-chain": "forma parte de una cadena enlazada",
+                    "sealed": "sellado"
                 }
             }
         },
         "status": {
-            "title": "Status",
-            "open": "Status",
-            "close": "Close",
-            "aria": "Status: stat stages, action speed and every active modifier",
-            "subtitle": "{{name}} · Lv {{level}}",
-            "hp": "{{hp}} / {{max}} HP",
+            "title": "Estado",
+            "open": "Estado",
+            "close": "Cerrar",
+            "aria": "Estado: niveles de características, velocidad de acción y todos los modificadores activos",
+            "subtitle": "{{name}} · Nv. {{level}}",
+            "hp": "{{hp}} / {{max}} PS",
             "section": {
-                "stats": "Stats",
-                "stages": "Stat stages",
-                "speed": "Action speed",
-                "modifiers": "Active modifiers"
+                "stats": "Características",
+                "stages": "Niveles de características",
+                "speed": "Velocidad de acción",
+                "modifiers": "Modificadores activos"
             },
             "stages": {
-                "none": "Every stat is at its normal level."
+                "none": "Todas las características están en su nivel normal."
             },
             "stage": {
-                "up": "+{{stage}} (x{{multiplier}})",
-                "down": "-{{stage}} (x{{multiplier}})",
-                "neutral": "normal"
+                "up": "+{{stage}} (×{{multiplier}})",
+                "down": "-{{stage}} (×{{multiplier}})",
+                "neutral": "sin cambios"
             },
             "speed": {
-                "level": "Speed level {{level}}",
-                "half": "Acts every other turn.",
-                "normal": "Acts once per turn.",
-                "double": "Acts twice per turn — the extra turn is movement only.",
-                "triple": "Acts three times per turn — the extra turns are movement only.",
-                "quad": "Acts four times per turn — the extra turns are movement only."
+                "level": "Nivel de velocidad {{level}}",
+                "half": "Actúa un turno sí y otro no.",
+                "normal": "Actúa una vez por turno.",
+                "double": "Actúa dos veces por turno; el turno extra es solo para moverse.",
+                "triple": "Actúa tres veces por turno; los turnos extra son solo para moverse.",
+                "quad": "Actúa cuatro veces por turno; los turnos extra son solo para moverse."
             },
             "modifiers": {
-                "none": "Nothing is affecting this Pokémon right now."
+                "none": "Ahora mismo nada afecta a este Pokémon."
             },
-            "turns": "{{turns}} turns left",
-            "turns-one": "1 turn left",
+            "turns": "Quedan {{turns}} turnos",
+            "turns-one": "Queda 1 turno",
             "source": {
-                "item": "Held item",
-                "status": "Statuses",
-                "weather": "Weather",
-                "ability": "Ability",
-                "iq": "IQ"
+                "item": "Objeto equipado",
+                "status": "Estados",
+                "weather": "Tiempo",
+                "ability": "Habilidad",
+                "iq": "CI"
             },
             "item": {
                 "stat": "{{stat}} +{{amount}}",
-                "immune": "Blocks {{status}}.",
-                "recruit": "Recruit chance +{{percent}}%.",
-                "xp": "+{{amount}} XP for every point of damage taken.",
-                "reveal": "Reveals {{what}} on the map.",
-                "zoom": "The dungeon camera can be zoomed.",
-                "pierce": "Everything it throws travels the whole line.",
-                "none": "No passive effect while held.",
-                "sticky": "Stuck fast — only a Cleanse Orb gets it off."
+                "immune": "Bloquea {{status}}.",
+                "recruit": "Probabilidad de reclutar +{{percent}}%.",
+                "xp": "+{{amount}} Exp. por cada punto de daño recibido.",
+                "reveal": "Muestra {{what}} en el mapa.",
+                "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
+                "pierce": "Todo lo que lanza recorre la línea entera.",
+                "none": "Sin efecto pasivo mientras se lleva equipado.",
+                "sticky": "Bien pegado: solo un Orbe Limpieza lo despega."
             },
             "reveal": {
-                "items": "items",
-                "foes": "foes"
+                "items": "los objetos",
+                "foes": "los enemigos"
             },
             "weather": {
-                "sunny": "Fire moves hit harder; Water moves hit softer.",
-                "rain": "Water moves hit harder; Fire moves hit softer.",
-                "sandstorm": "{{damage}} HP every {{turns}} turns, unless Rock, Ground or Steel.",
-                "hail": "{{damage}} HP every {{turns}} turns, unless Ice.",
-                "snow": "{{damage}} HP every {{turns}} turns, unless Ice.",
-                "cloudy": "Every move that is not Normal deals x{{scalar}}.",
-                "fog": "Electric moves deal x{{scalar}}, and foes see half as far.",
-                "immune": "This type line shrugs off the chip damage."
+                "sunny": "Los movimientos de tipo Fuego pegan más fuerte; los de tipo Agua, más flojo.",
+                "rain": "Los movimientos de tipo Agua pegan más fuerte; los de tipo Fuego, más flojo.",
+                "sandstorm": "{{damage}} PS cada {{turns}} turnos, salvo los tipos Roca, Tierra o Acero.",
+                "hail": "{{damage}} PS cada {{turns}} turnos, salvo el tipo Hielo.",
+                "snow": "{{damage}} PS cada {{turns}} turnos, salvo el tipo Hielo.",
+                "cloudy": "Todos los movimientos que no son de tipo Normal hacen ×{{scalar}}.",
+                "fog": "Los movimientos de tipo Eléctrico hacen ×{{scalar}} y los enemigos ven la mitad de lejos.",
+                "immune": "Su tipo lo protege del daño del tiempo."
             },
             "ability": {
                 "desc": "{{desc}}",
-                "unknown": "No battle effect in this engine."
+                "unknown": "Sin efecto en combate en este juego."
             },
             "iq": {
-                "points": "{{iq}} IQ, group {{group}}.",
-                "points-ungrouped": "{{iq}} IQ.",
-                "brick-tough": "+{{amount}} max HP.",
-                "aggressor": "Attack and Sp. Atk x{{up}}; Defense and Sp. Def x{{down}}.",
-                "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
-                "time-tripper": "+{{levels}} action-speed level.",
-                "all-terrain-hiker": "Crosses water and lava.",
-                "absolute-mover": "Walks through walls."
+                "points": "{{iq}} de CI, grupo {{group}}.",
+                "points-ungrouped": "{{iq}} de CI.",
+                "brick-tough": "+{{amount}} PS máximos.",
+                "aggressor": "Ataque y At. Esp. ×{{up}}; Defensa y Def. Esp. ×{{down}}.",
+                "defender": "Defensa y Def. Esp. ×{{up}}; Ataque y At. Esp. ×{{down}}.",
+                "time-tripper": "+{{levels}} nivel de velocidad de acción.",
+                "all-terrain-hiker": "Cruza el agua y la lava.",
+                "absolute-mover": "Atraviesa las paredes."
             },
             "state": {
-                "sleep": "Cannot act until it wakes.",
-                "poison": "{{damage}} HP every {{turns}} turns.",
-                "badPoison": "{{damage}} HP every {{turns}} turns.",
-                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
-                "paralysis": "{{percent}}% chance to lose the turn.",
-                "freeze": "Cannot act until it thaws.",
-                "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
-                "yawn": "Falls asleep when this runs out.",
-                "cringe": "Loses this turn.",
-                "recharging": "Loses this turn.",
-                "petrified": "Cannot act at all.",
-                "immobilized": "Cannot move away.",
-                "protect": "Blocks all damage and any status a move would inflict.",
-                "reflect": "Physical damage taken x{{scalar}}.",
-                "lightScreen": "Special damage taken x{{scalar}}.",
-                "safeguard": "No new major status can land.",
-                "mist": "Foes cannot lower its stat stages.",
-                "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
-                "curse": "{{damage}} HP every {{turns}} turns.",
-                "taunt": "Damaging moves only — every status move is refused.",
-                "encore": "Locked into {{move}}.",
-                "infatuation": "{{percent}}% chance to skip the turn.",
-                "ingrain": "Rooted in place, and heals {{heal}} HP every {{turns}} turns.",
-                "perishSong": "Faints when the count reaches zero.",
-                "torment": "Cannot use the same move twice running.",
-                "disable": "{{move}} is sealed.",
-                "napping": "Asleep, and wakes at full HP with every status healed.",
-                "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
-                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
-                "terrified": "Too frightened to attack — status moves only.",
-                "muzzled": "Cannot eat. Belly keeps falling.",
-                "exposed": "Seen — no longer walks through walls.",
-                "invisible": "Enemies cannot pick it as a target.",
-                "magnetRise": "Ground-type moves pass underneath.",
+                "sleep": "No puede actuar hasta que despierte.",
+                "poison": "{{damage}} PS cada {{turns}} turnos.",
+                "badPoison": "{{damage}} PS cada {{turns}} turnos.",
+                "burn": "{{damage}} PS cada {{turns}} turnos, y los movimientos físicos hacen ×{{scalar}}.",
+                "paralysis": "{{percent}}% de probabilidad de perder el turno.",
+                "freeze": "No puede actuar hasta que se descongele.",
+                "confusion": "{{percent}}% de probabilidad de que la acción elegida vaya a otra parte.",
+                "yawn": "Se dormirá cuando se acabe.",
+                "cringe": "Pierde este turno.",
+                "recharging": "Pierde este turno.",
+                "petrified": "No puede hacer nada.",
+                "immobilized": "No puede alejarse.",
+                "protect": "Bloquea todo el daño y cualquier estado que fuera a causar un movimiento.",
+                "reflect": "Daño físico recibido ×{{scalar}}.",
+                "lightScreen": "Daño especial recibido ×{{scalar}}.",
+                "safeguard": "No le puede afectar ningún nuevo problema de estado.",
+                "mist": "Los enemigos no pueden bajar sus características.",
+                "leechSeed": "{{damage}} PS para quien lo sembró cada {{turns}} turnos mientras esté cerca.",
+                "curse": "{{damage}} PS cada {{turns}} turnos.",
+                "taunt": "Solo movimientos de daño: rechaza cualquier movimiento de estado.",
+                "encore": "Obligado a usar {{move}}.",
+                "infatuation": "{{percent}}% de probabilidad de saltarse el turno.",
+                "ingrain": "Echa raíces y recupera {{heal}} PS cada {{turns}} turnos.",
+                "perishSong": "Se debilita cuando la cuenta llega a cero.",
+                "torment": "No puede usar el mismo movimiento dos veces seguidas.",
+                "disable": "{{move}} está sellado.",
+                "napping": "Dormido; se despertará con los PS al máximo y sin problemas de estado.",
+                "nightmare": "Dormido y perdiendo {{damage}} PS cada {{turns}} turnos.",
+                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
+                "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
+                "muzzled": "No puede comer. La barriga sigue bajando.",
+                "exposed": "Descubierto: ya no atraviesa las paredes.",
+                "invisible": "Los enemigos no pueden elegirlo como objetivo.",
+                "magnetRise": "Los movimientos de tipo Tierra pasan por debajo.",
                 "whiffer": "Sus movimientos y ataques aciertan solo un {{percent}}% de las veces.",
                 "sleepless": "No puede dormirse ni adormecerse.",
                 "embargo": "No puede usar ni lanzar objetos. Su objeto equipado sigue funcionando."
@@ -3785,7 +3785,7 @@
                 },
                 "quality": {
                     "label": "Detalle",
-                    "auto": "Auto",
+                    "auto": "Automático",
                     "full": "Completo",
                     "light": "Ligero",
                     "hint": "Auto mide este dispositivo al iniciar. Completo conserva todos los detalles; Ligero quita decoración y reduce la densidad de píxeles.",
@@ -4022,7 +4022,7 @@
                 "tab": {
                     "blueprint": "Plano",
                     "menu": "Menú",
-                    "chefs": "Chefs",
+                    "chefs": "Cocineros",
                     "continue": "Continuar"
                 },
                 "status": {
@@ -4075,7 +4075,7 @@
                 "sit": "Sentarse",
                 "stand": "Levantarse",
                 "spectate": "Mirar",
-                "solo": "Solo",
+                "solo": "En solitario",
                 "together": "Cocinar en equipo",
                 "readyUp": "Listo",
                 "unready": "No estoy listo",
@@ -4705,7 +4705,7 @@
                 "arrowLeft": "Flecha izquierda",
                 "arrowRight": "Flecha derecha",
                 "enter": "Intro",
-                "escape": "Escape",
+                "escape": "Esc",
                 "space": "Espacio",
                 "backspace": "Retroceso",
                 "tab": "Tabulador",
@@ -4714,7 +4714,7 @@
                 "home": "Inicio",
                 "end": "Fin",
                 "delete": "Supr",
-                "insert": "Insert",
+                "insert": "Insertar",
                 "ctrl": "Ctrl",
                 "alt": "Alt",
                 "shift": "Mayús"
@@ -4728,8 +4728,8 @@
                 "rb": "Botón superior derecho (RB)",
                 "lt": "Gatillo izquierdo (LT)",
                 "rt": "Gatillo derecho (RT)",
-                "select": "Select",
-                "start": "Start",
+                "select": "Botón Select",
+                "start": "Botón Start",
                 "l3": "Pulsar stick izquierdo (L3)",
                 "r3": "Pulsar stick derecho (R3)",
                 "dpadUp": "Cruceta arriba",

@@ -291,48 +291,48 @@
             }
         },
         "bazaar": {
-            "purse": "You have {{money}} Poké.",
-            "leave": "Leave the stall",
-            "nothing": "There is nothing here they will take.",
+            "purse": "もちがね：{{money}}ポケ",
+            "leave": "みせを はなれる",
+            "nothing": "ここには ひきとって もらえる ものが ない。",
             "heal": {
-                "title": "Kirlia's stall",
-                "lede": "Kirlia holds her hands out over the counter. “You look like you have been through something.”"
+                "title": "キルリアの みせ",
+                "lede": "キルリアが カウンターごしに てを かざす。「たいへんな めに あってきたみたいね。」"
             },
             "belly": {
-                "title": "Mime Jr.'s stall",
-                "lede": "Mime Jr. is already miming a bowl. “Hungry? Hungry!”"
+                "title": "マネネの みせ",
+                "lede": "マネネは もう おわんを もつ まねを している。「おなか すいた？ おなか すいた！」"
             },
             "escape": {
-                "title": "Shedinja's stall",
-                "lede": "Shedinja hangs perfectly still. Behind it, the air looks thin."
+                "title": "ヌケニンの みせ",
+                "lede": "ヌケニンは ぴくりとも うごかず うかんでいる。その うしろの くうきは うすく みえる。"
             },
             "wares": {
-                "title": "Ursaring's stall",
-                "lede": "Ursaring nudges a crate forward with one claw. “Take your pick.”"
+                "title": "リングマの みせ",
+                "lede": "リングマが ツメ いっぽんで はこを おしだす。「すきなのを えらびな。」"
             },
             "trade": {
-                "title": "Swalot's stall",
-                "lede": "Swalot opens his mouth expectantly. Something rattles down there."
+                "title": "マルノームの みせ",
+                "lede": "マルノームが きたいして くちを あける。おくで なにかが カラカラ なっている。"
             },
             "offer": {
-                "heal": "Heal the whole team",
-                "belly": "Fill your Belly",
-                "escape": "Leave the dungeon, keeping everything",
-                "buy": "Buy the {{item}}",
-                "buyMany": "Buy the {{item}} ×{{count}}",
-                "swap": "Feed him the {{item}}",
-                "sell": "Sell the {{item}}"
+                "heal": "チームぜんいんを かいふくする",
+                "belly": "おなかを いっぱいにする",
+                "escape": "なにも うしなわずに ダンジョンを でる",
+                "buy": "{{item}}を かう",
+                "buyMany": "{{item}} ×{{count}}を かう",
+                "swap": "{{item}}を たべさせる",
+                "sell": "{{item}}を うる"
             },
             "why": {
-                "broke": "You cannot afford that.",
-                "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "broke": "おかねが たりない。",
+                "unhurt": "ケガを している なかまは いない。",
+                "full": "おなかは いっぱいだ。"
             }
         },
         "box": {
-            "label": "Story dialogue",
-            "advance": "Continue",
-            "choices": "Choose a reply"
+            "label": "ストーリーの かいわ",
+            "advance": "つぎへ",
+            "choices": "へんじを えらぶ"
         },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ — コインは空中に…",
@@ -391,7 +391,7 @@
         },
         "common": {
             "castswap": {
-                "1": "Oh! You look different today. Still you, though — I'd know you anywhere."
+                "1": "あら！ きょうは なんだか ちがって みえるね。でも やっぱり きみだ。どこに いたって わかるよ。"
             },
             "tabs": {
                 "hint": "{{prev}} で前のタブ、{{next}} で次のタブに切り替えます。"
@@ -1365,25 +1365,25 @@
                 "refused_mint": "ギルド登録簿が保留中の登録を拒否したため（HTTP {{status}}）、待ち行列から取り下げました。そのポケモンはチームに残り、印がなくても使えます。",
                 "refused_release": "ギルド登録簿が保留中のはなす手続きを拒否したため（HTTP {{status}}）、待ち行列から取り下げました。ローカルのポケモンに変更はありません。"
             },
-            "title": "Team & Guild Register",
-            "tabs_label": "Team desk sections",
+            "title": "チームと ギルド登録簿",
+            "tabs_label": "チームカウンターの メニュー",
             "tab": {
-                "team": "Team",
-                "register": "Register"
+                "team": "チーム",
+                "register": "登録簿"
             },
             "hint": {
-                "team": "Leader + up to 2 members enter dungeons together.",
-                "register": "Registered Pokémon carry the guild seal — only they can battle other players."
+                "team": "リーダーと なかま 2ひきまでが いっしょに ダンジョンへ はいる。",
+                "register": "登録された ポケモンには ギルドの しるしが つく。ほかの プレイヤーと たたかえるのは その ポケモン だけ。"
             },
-            "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
-            "empty": "No Pokémon match this page.",
+            "guest": "ログインすると ギルドが ポケモンを 登録してくれる。それ いがいは いまと まったく おなじように つかえる。",
+            "empty": "この ページに あてはまる ポケモンは いない。",
             "seal": {
-                "registered": "Registered",
-                "unregistered": "Unregistered"
+                "registered": "登録ずみ",
+                "unregistered": "みとうろく"
             },
             "row": {
-                "sealed": "{{origin}} · sealed {{date}}",
-                "unsealed": "{{origin}} · joined {{date}}",
+                "sealed": "{{origin}} · {{date}} 登録",
+                "unsealed": "{{origin}} · {{date}} なかまいり",
                 "slot_lead": "リーダー",
                 "slot_party": "なかま {{slot}}",
                 "slot_rest": "おやすみちゅう",
@@ -1391,7 +1391,7 @@
                 "actions_aria": "{{species}}、レベル {{level}}、{{slot}}、{{seal}}。{{held}} アクションメニューをひらく。"
             },
             "menu": {
-                "title": "{{species}} · Lv {{level}}",
+                "title": "{{species}}・Lv {{level}}",
                 "info": "じょうほう",
                 "info_hint": "タイプ・とくせい・わざ・IQ",
                 "lead": "リーダーにする",
@@ -1411,90 +1411,90 @@
                 "feed_hint": "IQがあがる"
             },
             "origin": {
-                "quiz": "Quiz starter",
-                "partner": "Partner",
-                "wild": "Wild recruit",
-                "boss": "Boss recruit",
-                "raid": "Raid prize",
+                "quiz": "しんだんで えらんだ ポケモン",
+                "partner": "パートナー",
+                "wild": "やせいで なかまに",
+                "boss": "ボスが なかまに",
+                "raid": "レイドの ごほうび",
                 "brobot": "brobot から",
-                "unfiled": "Unfiled",
+                "unfiled": "みぶんるい",
                 "pond": "池の釣果",
                 "vault": "Trade Post から"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
-                "meter_aria": "{{used}} of {{cap}} roster places used.",
-                "full_hint": "Roster full — set some Pokémon free to make space.",
-                "wild": "{{species}} would have joined, but your roster is full ({{cap}}). Set some Pokémon free at the team desk.",
-                "boss": "{{species}} offered to join, but your roster is full ({{cap}}). Set some Pokémon free and it may ask again.",
-                "raid_held": "Your roster is full ({{cap}}), so the shiny {{species}} is waiting for you at the Guild Register. Make space and claim it there.",
-                "prize_held": "Your roster is full ({{cap}}) — the shiny {{species}} is waiting at the Guild Register. Set some Pokémon free and claim it there."
+                "meter_aria": "なかまの リスト {{cap}}わく中 {{used}}わく しよう中。",
+                "full_hint": "リストが いっぱい——ポケモンを にがして あきを つくろう。",
+                "wild": "{{species}}が なかまに なりたそうだったが、リストが いっぱいだ（{{cap}}）。チームカウンターで ポケモンを にがそう。",
+                "boss": "{{species}}が なかまに なろうと したが、リストが いっぱいだ（{{cap}}）。ポケモンを にがせば また たのんでくるかも しれない。",
+                "raid_held": "リストが いっぱいなので（{{cap}}）、いろちがいの {{species}}は ギルド登録簿で まっている。あきを つくって そこで うけとろう。",
+                "prize_held": "リストが いっぱいだ（{{cap}}）——いろちがいの {{species}}は ギルド登録簿で まっている。ポケモンを にがして そこで うけとろう。"
             },
             "page": {
-                "label": "Page {{page}} / {{pages}}",
-                "prev": "Previous page",
-                "next": "Next page",
-                "announce": "Page {{page}} of {{pages}}. {{count}} Pokémon match."
+                "label": "{{page}} / {{pages}}ページ",
+                "prev": "まえの ページ",
+                "next": "つぎの ページ",
+                "announce": "{{pages}}ページ中 {{page}}ページめ。あてはまる ポケモンは {{count}}ひき。"
             },
             "filter": {
-                "species": "Species",
-                "type": "Type",
-                "seal": "Seal",
-                "seal_any": "Any",
-                "seal_registered": "Registered",
-                "seal_unregistered": "Unregistered",
-                "origin": "Origin",
-                "level_min": "Lv min",
-                "level_max": "Lv max",
-                "shiny": "Shiny only",
-                "sort": "Sort",
-                "any": "Any",
-                "clear": "Clear filters",
-                "toggle": "Filters",
-                "toggle_active": "Filters ({{count}})",
-                "panel_label": "Roster filters"
+                "species": "しゅるい",
+                "type": "タイプ",
+                "seal": "登録",
+                "seal_any": "すべて",
+                "seal_registered": "登録ずみ",
+                "seal_unregistered": "みとうろく",
+                "origin": "であい",
+                "level_min": "Lv さいしょう",
+                "level_max": "Lv さいだい",
+                "shiny": "いろちがい だけ",
+                "sort": "ならびかえ",
+                "any": "すべて",
+                "clear": "しぼりこみを リセット",
+                "toggle": "しぼりこみ",
+                "toggle_active": "しぼりこみ（{{count}}）",
+                "panel_label": "リストの しぼりこみ"
             },
             "sort": {
-                "registered-first": "Registered first",
-                "recruited-desc": "Newest first",
-                "recruited-asc": "Oldest first",
-                "level-desc": "Level, high to low",
-                "level-asc": "Level, low to high",
-                "species-asc": "Name A–Z",
-                "dex-asc": "Dex number"
+                "registered-first": "登録ずみを さきに",
+                "recruited-desc": "あたらしい じゅん",
+                "recruited-asc": "ふるい じゅん",
+                "level-desc": "レベルの たかい じゅん",
+                "level-asc": "レベルの ひくい じゅん",
+                "species-asc": "なまえ じゅん",
+                "dex-asc": "ずかん ばんごう じゅん"
             },
             "free": {
-                "button": "Set free",
-                "selected": "{{count}} selected",
-                "select_aria": "Select {{species}} (Lv {{level}}) to set free",
-                "anchor_aria": "{{species}} anchors your story and cannot be set free",
-                "confirm_title": "Set them free?",
-                "confirm_body": "Set {{count}} Pokémon free? They leave your team for good.",
-                "confirm_body_sealed": "Set {{count}} Pokémon free? {{sealed}} of them carry the guild seal, and a released Pokémon loses its seal for good — it cannot be registered again.",
-                "confirm_yes": "Set them free",
-                "confirm_no": "Keep them",
-                "done": "{{count}} Pokémon set free.",
-                "cancelled": "Nobody was set free.",
-                "refused_hero": "Your partner in this story cannot be set free — you woke up in that body.",
-                "refused_partner": "Your Partner cannot be set free. Some bonds are the story itself."
+                "button": "にがす",
+                "selected": "{{count}}ひき えらんだ",
+                "select_aria": "{{species}}（Lv {{level}}）を にがす ポケモンに えらぶ",
+                "anchor_aria": "{{species}}は ものがたりの ちゅうしんなので にがせない",
+                "confirm_title": "にがしますか？",
+                "confirm_body": "{{count}}ひきの ポケモンを にがしますか？ チームには もう もどってきません。",
+                "confirm_body_sealed": "{{count}}ひきの ポケモンを にがしますか？ そのうち {{sealed}}ひきには ギルドの しるしが あります。にがした ポケモンの しるしは えいきゅうに きえ、もう いちど 登録する ことは できません。",
+                "confirm_yes": "にがす",
+                "confirm_no": "にがさない",
+                "done": "{{count}}ひきの ポケモンを にがした。",
+                "cancelled": "だれも にがさなかった。",
+                "refused_hero": "この ものがたりで きみと ともに ある ポケモンは にがせない——きみは その からだで めを さましたのだから。",
+                "refused_partner": "パートナーは にがせない。ものがたり そのものと いえる きずなも ある。"
             },
             "prize": {
-                "held": "A shiny {{species}} is waiting at the register for a free roster place.",
-                "claim": "Claim",
-                "claim_aria": "Claim the shiny {{species}} waiting at the register",
-                "claimed": "✨ {{species}} was sent to Kangaskhan Storage.",
-                "no_room": "Your roster is still full — {{species}} will keep waiting."
+                "held": "いろちがいの {{species}}が リストの あきを 登録簿で まっている。",
+                "claim": "うけとる",
+                "claim_aria": "登録簿で まっている いろちがいの {{species}}を うけとる",
+                "claimed": "✨ {{species}}を ガルーラの そうこへ おくった。",
+                "no_room": "リストは まだ いっぱいだ——{{species}}は まちつづける。"
             },
-            "list_label": "Roster rows. Up and down move between Pokémon, left and right between that row's controls.",
+            "list_label": "なかまの リスト。うえ・したで ポケモンを えらび、ひだり・みぎで その ぎょうの ボタンを えらぶ。",
             "panel": {
-                "back": "Back to the list"
+                "back": "リストに もどる"
             },
             "details": {
-                "title": "{{species}} — details"
+                "title": "{{species}}の くわしい じょうほう"
             },
             "give": {
-                "title": "Give a held item to {{species}}",
-                "empty": "No held items in the bag."
+                "title": "{{species}}に どうぐを もたせる",
+                "empty": "バッグに もたせられる どうぐが ない。"
             }
         },
         "yard": {
@@ -2304,20 +2304,20 @@
         },
         "fishing": {
             "msg": {
-                "cast": "You cast the line out over the pond…",
-                "bite": "Something bites!",
-                "reel": "Hold steady — reel it in, ease off when it pulls!",
-                "missed": "It slipped the hook. The ripples settle.",
-                "escaped": "The line snapped free — it got away!",
-                "landed": "Landed a {{species}}! ({{size}} cm)",
-                "shiny": "✨ Its coat glitters — a shiny!",
-                "tickets": "Whiscash hands over {{n}} pond ticket(s).",
-                "contest": "Today's contest catch — a {{species}}! Bonus {{n}} tickets!",
-                "storageFull": "The {{species}} thrashes free — the team storage is full, so Whiscash releases it gently.",
-                "linesComplete": "That was the last of Whiscash's lost lines. The old story-well is whole again.",
+                "cast": "いけに つりいとを なげた…",
+                "bite": "なにかが くいついた！",
+                "reel": "おちついて！ まきあげて、ひかれたら ゆるめよう！",
+                "missed": "はりから はずれた。はもんが しずまっていく。",
+                "escaped": "いとが きれた——にげられた！",
+                "landed": "{{species}}を つりあげた！（{{size}} cm）",
+                "shiny": "✨ からだが キラキラ かがやいている——いろちがいだ！",
+                "tickets": "ナマズンが いけの チケットを {{n}}まい くれた。",
+                "contest": "きょうの たいかいの おだい——{{species}}だ！ ボーナスで チケット {{n}}まい！",
+                "storageFull": "{{species}}が あばれて はなれた——チームの あずかりが いっぱいなので、ナマズンが そっと にがしてあげた。",
+                "linesComplete": "これで ナマズンの なくした つりいとは ぜんぶだ。ふるい「物語の井戸」が もとどおりに なった。",
                 "rodUnlocked": {
-                    "good": "Whiscash nods slowly. \"Take the Good Rod. The deeper water is yours now.\"",
-                    "super": "Whiscash surfaces fully for the first time. \"The Super Rod. Whatever sleeps out there… it can hear you now.\""
+                    "good": "ナマズンが ゆっくり うなずく。「いいつりざおを もっていけ。ふかい みずも もう おまえさんの ものじゃ。」",
+                    "super": "ナマズンが はじめて すがたを ぜんぶ あらわした。「すごいつりざおじゃ。あそこで ねむっている ものは…… もう おまえさんの こえが きこえておる。」"
                 },
                 "lake": {
                     "hooked": "かかった!あばれている——逆方向に竿を引こう。",
@@ -2333,79 +2333,79 @@
                 }
             },
             "junk": {
-                "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
-                "bigPearl": "A big pearl! Whiscash trades it for {{n}} Poké, whiskers twitching.",
-                "berry": "You fished up a {{item}}! It goes in the bag.",
-                "berryStored": "You fished up a {{item}}! The bag is full, so it goes to Kangaskhan Storage.",
+                "pearl": "しんじゅだ！ ナマズンが その ばで {{n}}ポケと こうかんしてくれた。",
+                "bigPearl": "おおきなしんじゅだ！ ナマズンが ヒゲを ふるわせながら {{n}}ポケと こうかんしてくれた。",
+                "berry": "{{item}}を つりあげた！ バッグに いれた。",
+                "berryStored": "{{item}}を つりあげた！ バッグが いっぱいなので ガルーラの そうこへ おくった。",
                 "furniture": {
-                    "hauled": "You haul up a {{item}} — waterlogged but sound. Whiscash dries it off and it goes in your bag.",
-                    "stored": "You haul up a {{item}} — waterlogged but sound. Your bag is full, so Whiscash dries it off and sends it to Kangaskhan Storage."
+                    "hauled": "{{item}}を ひきあげた——みずびたしだけど こわれていない。ナマズンが かわかして バッグに いれてくれた。",
+                    "stored": "{{item}}を ひきあげた——みずびたしだけど こわれていない。バッグが いっぱいなので、ナマズンが かわかして ガルーラの そうこへ おくってくれた。"
                 },
-                "furnitureDup": "More flotsam you already own — Whiscash trades it for {{n}} Poké.",
-                "lines": "A tangle of old line — one of Whiscash's! ({{n}}/{{total}} found)",
-                "held": "You fished up a {{item}}, but your bag and storage are both full — Whiscash is holding it for you. Make room and it's yours."
+                "furnitureDup": "もう もっている ひょうりゅうぶつだ——ナマズンが {{n}}ポケと こうかんしてくれた。",
+                "lines": "からまった ふるい つりいと——ナマズンの ものだ！（{{n}}/{{total}} みつけた）",
+                "held": "{{item}}を つりあげたけど、バッグも そうこも いっぱいだ——ナマズンが あずかってくれている。あきを つくれば うけとれる。"
             },
             "rod": {
                 "old": {
-                    "name": "Old Rod",
-                    "desc": "Whiscash's returned keepsake. Common and uncommon water dwellers bite.",
-                    "gate": "Open the pond"
+                    "name": "ボロのつりざお",
+                    "desc": "ナマズンに かえした おもいでの しな。よくいる ポケモンと めずらしい ポケモンが かかる。",
+                    "gate": "いけを ひらく"
                 },
                 "good": {
-                    "name": "Good Rod",
-                    "desc": "Deeper casts. Rare and very rare pools open up.",
-                    "gate": "Reach rank tier 3, or land 25 catches"
+                    "name": "いいつりざお",
+                    "desc": "もっと ふかくまで なげられる。レアと とてもレアの ばしょが ひらく。",
+                    "gate": "ランクだんかい3に なるか、25ひき つりあげる"
                 },
                 "super": {
-                    "name": "Super Rod",
-                    "desc": "The story-well's depths. Freed legendary Keepers may answer.",
-                    "gate": "Return all of Whiscash's lines and land 100 catches"
+                    "name": "すごいつりざお",
+                    "desc": "「物語の井戸」の ふかみ。ときはなたれた でんせつの ばんにんたちが こたえるかも しれない。",
+                    "gate": "ナマズンの つりいとを ぜんぶ かえし、100ぴき つりあげる"
                 }
             },
             "prize": {
-                "skinReed": "Reed-wrapped rod skin",
-                "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium"
+                "skinReed": "アシまきの つりざお スキン",
+                "skinGilded": "きんぱくの つりざお スキン",
+                "aquarium": "すいそう"
             },
             "ui": {
                 "active": "つり中",
-                "title": "Whiscash Pond",
-                "tickets": "tickets",
-                "blurb": "The old story-well. Cast a line — every Water-type in the world has drifted through here once.",
-                "currentRod": "Rod",
-                "contestToday": "Today's contest catch: {{species}}",
+                "title": "ナマズンの いけ",
+                "tickets": "チケット",
+                "blurb": "ふるい「物語の井戸」。つりいとを たらしてみよう——せかいじゅうの みずタイプは みんな いちどは ここを ただよってきた。",
+                "currentRod": "つりざお",
+                "contestToday": "きょうの たいかいの おだい：{{species}}",
                 "patient": "のんびりつり",
                 "patientHint": "ボタンを押すまでアタリが続きます。確率は同じで、時間制限はありません。",
-                "simpleReel": "Simple reel",
-                "simpleReelHint": "One press lands the catch — no hold-and-release timing.",
-                "totalCatches": "{{n}} total catches",
-                "linesFound": "lines found {{n}}/{{total}}",
-                "shinyCaught": "shiny caught",
-                "unlocked": "Unlocked",
-                "prizes": "Prizes",
-                "owned": "Owned",
-                "bought": "Whiscash wraps it in wet leaves. Yours.",
-                "boughtFurniture": "Whiscash wraps it in wet leaves — it is in your bag, ready to place at home.",
-                "boughtOwed": "Yours — but your bag and storeroom are both full. Whiscash holds it until you have room.",
-                "held": "Whiscash is holding {{items}} for you. Make room in your bag or at Kangaskhan Storage and it's yours.",
-                "cannotAfford": "Not enough tickets yet.",
-                "cast": "Cast your line",
-                "leave": "Leave",
-                "castAgain": "Cast again",
-                "progress": "Reel progress",
-                "tension": "Line tension",
-                "release": "It's pulling — let go!",
-                "log": "Pond log",
+                "simpleReel": "かんたん まきあげ",
+                "simpleReelHint": "1かい おすだけで つりあげる。ながおしや はなす タイミングは いらない。",
+                "totalCatches": "つりあげた かず {{n}}",
+                "linesFound": "みつけた つりいと {{n}}/{{total}}",
+                "shinyCaught": "いろちがいを つった",
+                "unlocked": "かいほうずみ",
+                "prizes": "けいひん",
+                "owned": "もっている",
+                "bought": "ナマズンが ぬれた はっぱで つつんでくれた。きみの ものだ。",
+                "boughtFurniture": "ナマズンが ぬれた はっぱで つつんでくれた——バッグに はいっているので、いえに かざれるよ。",
+                "boughtOwed": "きみの ものだ——でも バッグも そうこも いっぱい。あきが できるまで ナマズンが あずかってくれる。",
+                "held": "ナマズンが {{items}}を あずかってくれている。バッグか ガルーラの そうこに あきを つくれば うけとれる。",
+                "cannotAfford": "チケットが まだ たりない。",
+                "cast": "つりいとを なげる",
+                "leave": "でる",
+                "castAgain": "もういちど なげる",
+                "progress": "まきあげの すすみぐあい",
+                "tension": "いとの はりぐあい",
+                "release": "ひいている——はなして！",
+                "log": "いけの きろく",
                 "hint": "{{strike}}：合わせる・巻く · 長押しで巻き、引かれたら離す · {{leave}}：終了",
                 "resultHint": "{{again}}：もう一度投げる · {{leave}}：終了",
-                "holdReel": "Hold to reel",
-                "strike": "Strike!",
+                "holdReel": "ながおしで まきあげ",
+                "strike": "あわせる！",
                 "sizeCm": "{{n}} cm",
                 "shinyBadge": "色違い",
                 "landedIn": {
-                    "bag": "Put in your bag",
-                    "storage": "Sent to Kangaskhan Storage",
-                    "held": "Whiscash is holding it for you"
+                    "bag": "バッグに いれた",
+                    "storage": "ガルーラの そうこへ おくった",
+                    "held": "ナマズンが あずかっている"
                 },
                 "catch": {
                     "pearl": "しんじゅ",
@@ -2422,25 +2422,25 @@
                 },
                 "phase": {
                     "starting": "つりの準備中…",
-                    "wait": "The bobber drifts…",
-                    "bite": "NOW! Set the hook!",
-                    "reel": "Reel it in!",
-                    "landed": "Caught it!",
-                    "missed": "It got away…",
-                    "escaped": "The line snapped…"
+                    "wait": "ウキが ただよっている…",
+                    "bite": "いまだ！ あわせろ！",
+                    "reel": "まきあげろ！",
+                    "landed": "つりあげた！",
+                    "missed": "にげられた…",
+                    "escaped": "いとが きれた…"
                 },
                 "how": {
-                    "1": "Cast, then watch the bobber. Something down there is making up its mind.",
+                    "1": "なげたら ウキを みていよう。みずの なかで なにかが まよっている。",
                     "2": "沈んだら「合わせる」ボタンで合わせよう。",
-                    "3": "Then hold the same button to reel — and let go the instant the line pulls, or it snaps.",
-                    "4": "What you land is recorded in the Log, and pays a pond ticket.",
-                    "title": "How to fish"
+                    "3": "つぎに おなじ ボタンを ながおしして まきあげる。いとが ひかれたら すぐ はなそう。でないと きれてしまう。",
+                    "4": "つりあげた ものは きろくに のこり、いけの チケットが もらえる。",
+                    "title": "つりかた"
                 },
-                "ticketsHelp": "Tickets: {{perCatch}} for every Pokémon you land, up to {{cap}} a day, and {{bonus}} more the first time you land today's contest catch. Spend them under Rods & Prizes.",
-                "currentRodHint": "You always fish with the best rod you have opened. Rods & Prizes lists the rest.",
-                "rods": "Rods",
-                "rodsHelp": "A better rod reaches deeper pools. You fish with the best one you have opened. The line beside each locked rod is what opens it.",
-                "prizesHelp": "Bought with pond tickets — one per catch you land.",
+                "ticketsHelp": "チケット：ポケモンを 1ぴき つりあげるごとに {{perCatch}}まい（1日 {{cap}}まいまで）。きょうの たいかいの おだいを はじめて つりあげると さらに {{bonus}}まい。「竿と景品」で つかえる。",
+                "currentRodHint": "いつも ひらいた なかで いちばん いい つりざおを つかう。ほかの つりざおは「竿と景品」に のっている。",
+                "rods": "つりざお",
+                "rodsHelp": "いい つりざおほど ふかい ばしょに とどく。ひらいた なかで いちばん いい ものを つかう。まだ つかえない つりざおの よこに、ひらく じょうけんが かいてある。",
+                "prizesHelp": "いけの チケットで こうかんできる。1ぴき つるごとに 1まい。",
                 "lake": {
                     "loading": "湖を準備しています…",
                     "loadFailed": "3Dの湖を読み込めませんでした。池を閉じて、もう一度お試しください。",
@@ -2509,70 +2509,70 @@
         },
         "quickchat": {
             "context": {
-                "stairs-here": "Stairs here!",
-                "wait": "Wait!",
-                "follow-me": "Follow me!",
-                "ready": "Ready!",
-                "not-yet": "Not yet!",
-                "rest-here": "Let's rest here."
+                "stairs-here": "かいだんは ここだよ！",
+                "wait": "まって！",
+                "follow-me": "ついてきて！",
+                "ready": "じゅんび OK！",
+                "not-yet": "まだだよ！",
+                "rest-here": "ここで やすもう。"
             },
             "navigation": {
-                "over-here": "Over here!",
-                "this-way": "This way!",
-                "wait-up": "Wait up!",
-                "go-ahead": "Go ahead.",
-                "coming": "Coming!",
-                "on-my-way": "On my way!",
-                "im-lost": "I'm lost…",
-                "hold-position": "Hold position.",
-                "lets-move-on": "Let's move on.",
-                "explore-more": "Let's explore some more.",
-                "back-to-town": "Let's head back to town.",
-                "lets-split-up": "Let's split up."
+                "over-here": "こっちだよ！",
+                "this-way": "こっちの みち！",
+                "wait-up": "おいてかないで！",
+                "go-ahead": "さきに いって。",
+                "coming": "いま いく！",
+                "on-my-way": "むかってるよ！",
+                "im-lost": "まよっちゃった…",
+                "hold-position": "そこで まってて。",
+                "lets-move-on": "さきへ すすもう。",
+                "explore-more": "もうすこし たんけんしよう。",
+                "back-to-town": "まちに もどろう。",
+                "lets-split-up": "てわけして さがそう。"
             },
             "combat": {
-                "attack": "Attack!",
-                "help-me": "Help me!",
-                "in-trouble": "I'm in trouble!",
-                "watch-out": "Watch out!",
-                "focus-this-one": "Focus this one!",
-                "low-hp": "My HP is low…",
-                "healing-up": "Healing up.",
-                "boss-ahead": "Boss ahead!",
-                "monster-house": "It's a Monster House!",
-                "retreat": "Retreat!",
-                "nice-hit": "Nice hit!",
-                "got-it": "Got it!"
+                "attack": "こうげきだ！",
+                "help-me": "たすけて！",
+                "in-trouble": "ピンチだよ！",
+                "watch-out": "あぶない！",
+                "focus-this-one": "こいつを ねらって！",
+                "low-hp": "HPが すくない…",
+                "healing-up": "かいふくするね。",
+                "boss-ahead": "このさき ボスが いるよ！",
+                "monster-house": "モンスターハウスだ！",
+                "retreat": "にげよう！",
+                "nice-hit": "ナイス こうげき！",
+                "got-it": "りょうかい！"
             },
             "items": {
-                "need-oran": "I need an Oran Berry.",
-                "need-apple": "I need an Apple.",
-                "take-this": "Take this!",
-                "item-here": "There's an item here.",
-                "bag-full": "My bag is full.",
-                "save-your-items": "Save your items.",
-                "found-something": "I found something!",
-                "trap-here": "There's a trap here!",
-                "shop-visit": "Let's visit the shop.",
-                "sharing-loot": "I'll share the loot."
+                "need-oran": "オレンのみが ほしい。",
+                "need-apple": "リンゴが ほしい。",
+                "take-this": "これ どうぞ！",
+                "item-here": "ここに どうぐが あるよ。",
+                "bag-full": "バッグが いっぱいだ。",
+                "save-your-items": "どうぐは とっておいて。",
+                "found-something": "なにか みつけた！",
+                "trap-here": "ここに ワナが あるよ！",
+                "shop-visit": "おみせに よろう。",
+                "sharing-loot": "てにいれた ものは わけるね。"
             },
             "social": {
-                "hello": "Hello!",
-                "goodbye": "Goodbye!",
-                "thanks": "Thank you!",
-                "sorry": "Sorry!",
-                "yes": "Yes!",
-                "no": "No.",
-                "good-job": "Good job!",
-                "no-problem": "No problem!",
-                "one-moment": "One moment…",
-                "im-back": "I'm back!",
-                "gotta-go": "I've got to go.",
-                "welcome": "Welcome!",
-                "nice-to-meet-you": "Nice to meet you!",
-                "lets-play-again": "Let's play again sometime!",
-                "cheer": "You can do it!",
-                "haha": "Hahaha!",
+                "hello": "こんにちは！",
+                "goodbye": "さようなら！",
+                "thanks": "ありがとう！",
+                "sorry": "ごめんね！",
+                "yes": "うん！",
+                "no": "ううん。",
+                "good-job": "よくやったね！",
+                "no-problem": "だいじょうぶ！",
+                "one-moment": "ちょっと まって…",
+                "im-back": "ただいま！",
+                "gotta-go": "そろそろ いかなきゃ。",
+                "welcome": "ようこそ！",
+                "nice-to-meet-you": "よろしくね！",
+                "lets-play-again": "また いっしょに あそぼうね！",
+                "cheer": "きみなら できる！",
+                "haha": "あはは！",
                 "good-game": "いい しょうぶだった!",
                 "your-move": "きみの ばんだよ。",
                 "rematch": "もう いっかい?"
@@ -2588,47 +2588,47 @@
                 "symbols": "記号",
                 "send": "送信"
             },
-            "open": "Open chat",
-            "openUnread": "Open chat, {{unread}} unread",
-            "title": "Team Chat",
+            "open": "チャットを ひらく",
+            "openUnread": "チャットを ひらく（みどく {{unread}}けん）",
+            "title": "チームチャット",
             "help": "チャットのヘルプ",
             "dungeonTitle": "ダンジョンログとチャット",
-            "close": "Close chat",
-            "quick": "Quick Chat",
-            "quickTitle": "Quick Chat phrases",
-            "empty": "No messages yet. Quick Chat reaches everyone in the party.",
-            "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
-            "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
-            "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "on": "On",
-            "off": "Off",
-            "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, no report system — mute anyone with one tap, or switch it off here.",
+            "close": "チャットを とじる",
+            "quick": "クイックチャット",
+            "quickTitle": "クイックチャットの ことば",
+            "empty": "まだ メッセージは ない。クイックチャットは パーティ ぜんいんに とどく。",
+            "emptySolo": "まだ メッセージは ない。はなした ことは ポケモンの うえに うかぶ。",
+            "sessionNotice": "チャットは この セッションの あいだ だけ。なにも ほぞんされず、つうほう きのうも ない。メッセージを タップすると その ひとを ミュートできる。",
+            "mutedChip": "ミュート中",
+            "mute": "この プレイヤーを ミュート",
+            "unmute": "この プレイヤーの ミュートを かいじょ",
+            "on": "オン",
+            "off": "オフ",
+            "settingsTitle": "チャット",
+            "settingsHint": "チームトークは じゆうに かける チャット。パーティでは へやの ぜんいんに とどき、ひとりの ときも ことばは ポケモンの うえに うかぶが、この たんまつの そとへは でない。ほぞんされず、つうほう きのうも ない——タップ ひとつで だれでも ミュートできるし、ここで オフにも できる。",
             "groups": {
-                "context": "Right now",
-                "navigation": "Navigation",
-                "combat": "Combat",
-                "items": "Items",
-                "social": "Social"
+                "context": "いま",
+                "navigation": "いどう",
+                "combat": "バトル",
+                "items": "どうぐ",
+                "social": "あいさつ"
             },
             "teamtalk": {
-                "label": "Team Talk (free text)",
-                "placeholder": "Message your team…",
-                "placeholderSolo": "Say something…",
-                "send": "Send",
-                "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
+                "label": "チームトーク（じゆう にゅうりょく）",
+                "placeholder": "チームに メッセージ…",
+                "placeholderSolo": "なにか いってみよう…",
+                "send": "そうしん",
+                "offNotice": "チームトークは オフに なっている——「せってい ▸ チャット」で オンに もどせる。"
             },
-            "pill": "Chat",
+            "pill": "チャット",
             "hint": "{{key}}でチャットを開きます。",
             "hintToggle": "{{key}}でチャットを開閉できます。",
             "hintToggleEnter": "{{key}} または Enter でチャット、{{key}} または Esc で閉じます。",
-            "hintTouch": "Tap the chat bubble any time.",
-            "solo": "You are talking to yourself — start a party to be heard.",
-            "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
-            "openNoParty": "Open chat — you are talking to yourself",
-            "startParty": "Play Together…",
+            "hintTouch": "いつでも チャットの ふきだしを タップしてね。",
+            "solo": "ひとりごとを いっている——パーティを つくれば みんなに とどく。",
+            "soloHint": "ひとりごとを いっている——パーティを つくれば みんなに とどく。ほかの ひとは「いっしょに あそぶ」から さんかする。6もじの パーティコードを おしえるか、ともだちの コードを「Join with code」に いれよう。",
+            "openNoParty": "チャットを ひらく（ひとりごと）",
+            "startParty": "いっしょに あそぶ…",
             "move": {
                 "label": "チャットパネルを移動",
                 "hint": "ドラッグしてチャットパネルを移動できます。このハンドルにフォーカスがあるときは矢印キーでも移動できます。Shift を押しながらで大きく移動し、Home で元の位置に戻ります。"
@@ -2819,24 +2819,24 @@
                     "disconnected": "せつだん"
                 },
                 "chip": {
-                    "connected": "{{ms}}ms",
+                    "connected": "{{ms}} ms",
                     "measuring": "そくてい…",
                     "unavailable": "Pingなし",
-                    "stale": "{{ms}}ms?",
+                    "stale": "{{ms}} ms?",
                     "disconnected": "せつだん"
                 }
             }
         },
         "settings": {
             "interface": {
-                "title": "Interface",
-                "scaleLabel": "UI size",
-                "scaleHint": "Makes the whole interface — HUD, menus and dialogs — larger or smaller. Applies straight away and is remembered.",
+                "title": "インターフェース",
+                "scaleLabel": "UIの大きさ",
+                "scaleHint": "HUD・メニュー・ダイアログなど、インターフェース全体を大きく、または小さくします。すぐに反映され、設定は保存されます。",
                 "scaleValue": "{{pct}}%",
-                "scaleValueDefault": "{{pct}}% (default)",
-                "scaleAnnounce": "UI size {{pct}} percent",
-                "scaleAnnounceDefault": "UI size {{pct}} percent, the default",
-                "scaleReset": "Reset to default",
+                "scaleValueDefault": "{{pct}}%（初期設定）",
+                "scaleAnnounce": "UIの大きさ {{pct}}パーセント",
+                "scaleAnnounceDefault": "UIの大きさ {{pct}}パーセント（初期設定）",
+                "scaleReset": "初期設定に戻す",
                 "motionLabel": "画面の動きをおさえる",
                 "motionHint": "画面全体の衝撃フラッシュを止めます。はじめはシステムの設定にしたがい、ここで変えると記憶されます。",
                 "motionOn": "オン",
@@ -3167,7 +3167,7 @@
                 "pp-full": "PPは まんたんだ",
                 "status": "なおせる じょうたい {{count}}",
                 "status-none": "なおすものが ない",
-                "stat": "{{stat}} {{value}}",
+                "stat": "{{stat}}：{{value}}",
                 "level": "Lv {{level}}",
                 "level-min": "Lv1 これいじょう さがらない",
                 "iq": "IQ {{iq}}",
@@ -3490,178 +3490,178 @@
             }
         },
         "relearner": {
-            "station": "Electivire — Move Tutor",
-            "title": "Electivire's Counter",
-            "purse": "Poké: {{money}}",
-            "back": "Back",
-            "leave": "Leave",
-            "no-party": "Nobody is on your team yet.",
+            "station": "エレキブル — わざおしえ",
+            "title": "エレキブルの カウンター",
+            "purse": "おかね：{{money}}ポケ",
+            "back": "もどる",
+            "leave": "でる",
+            "no-party": "まだ チームに だれも いない。",
             "hint": {
-                "member": "Whose moves are we talking about?",
-                "page": "What can I do for {{name}}?",
-                "relearn": "Moves it could already have learned. Pick one and it comes back.",
-                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
-                "forget": "It already knows four. What should it forget to make room for {{move}}?"
+                "member": "だれの わざの はなしだ？",
+                "page": "{{name}}に なにを してやろうか？",
+                "relearn": "もう おぼえられた はずの わざだ。えらべば おもいだすぞ。",
+                "egg": "{{base}}が うまれつき しっている わざだ。じぶんでは けっして おぼえない。",
+                "forget": "もう 4つ おぼえている。{{move}}の ために どれを わすれさせる？"
             },
             "page": {
-                "relearn": "Relearn a move",
-                "egg": "Egg moves",
-                "relearn-row": "Relearn a move — {{cost}} Poké",
-                "egg-row": "Egg move — {{cost}} Poké",
-                "egg-locked": "Egg moves — Silver rank teams only"
+                "relearn": "わざを おもいだす",
+                "egg": "タマゴわざ",
+                "relearn-row": "わざを おもいだす — {{cost}}ポケ",
+                "egg-row": "タマゴわざ — {{cost}}ポケ",
+                "egg-locked": "タマゴわざ — シルバーランクの チーム だけ"
             },
             "rank": {
-                "needed": "Silver"
+                "needed": "シルバー"
             },
             "move": {
-                "row": "{{move}} — {{cost}} Poké",
-                "known": "{{move}} — already knows it",
-                "none": "Nothing here for this one."
+                "row": "{{move}} — {{cost}}ポケ",
+                "known": "{{move}} — もう おぼえている",
+                "none": "この ポケモンに おしえられる ものは ない。"
             },
             "done": {
-                "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "learn": "{{name}}は {{move}}を おもいだした！",
+                "swap": "{{name}}は {{forgot}}を わすれて {{move}}を おもいだした！"
             },
             "refused": {
-                "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked — nothing was charged."
+                "poor": "もっている おかねが たりない。",
+                "stale": "はなしている あいだに わざが かわった——おかねは もらっていない。"
             }
         },
         "moves": {
             "link": {
-                "open": "Link moves ▸",
-                "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP — and every one of them is a little less accurate.",
-                "linked": "Linked",
-                "unlinked": "Not linked",
-                "too-long": "A chain can hold at most {{max}} moves.",
-                "cost": "Each new link spends one {{item}} — you have {{count}}. Breaking a link is free.",
-                "needs-box": "Needs a {{item}}",
-                "no-box": "There is no {{item}} in the bag to link with.",
+                "open": "わざを れんけつ ▸",
+                "title": "わざの れんけつ",
+                "hint": "れんけつした わざは 1ターンで まとめて でる。PPは それぞれ へるし、どの わざも すこし あたりにくくなる。",
+                "linked": "れんけつ中",
+                "unlinked": "れんけつなし",
+                "too-long": "れんけつできる わざは {{max}}つまで。",
+                "cost": "あたらしく れんけつする たびに {{item}}を 1こ つかう（いま {{count}}こ）。れんけつを はずすのは ただ。",
+                "needs-box": "{{item}}が ひつよう",
+                "no-box": "れんけつに つかう {{item}}が バッグに ない。",
                 "aria": {
-                    "chain": "Chain {{first}} into {{second}}",
-                    "needs-box": "Chain {{first}} into {{second}} — needs a {{item}}",
-                    "break": "Break the chain between {{first}} and {{second}}",
-                    "in-chain": "part of a linked chain",
-                    "sealed": "sealed"
+                    "chain": "{{first}}と {{second}}を れんけつする",
+                    "needs-box": "{{first}}と {{second}}を れんけつする（{{item}}が ひつよう）",
+                    "break": "{{first}}と {{second}}の れんけつを はずす",
+                    "in-chain": "れんけつの いちぶ",
+                    "sealed": "ふうじられている"
                 }
             }
         },
         "status": {
-            "title": "Status",
-            "open": "Status",
-            "close": "Close",
-            "aria": "Status: stat stages, action speed and every active modifier",
-            "subtitle": "{{name}} · Lv {{level}}",
-            "hp": "{{hp}} / {{max}} HP",
+            "title": "ステータス",
+            "open": "ステータス",
+            "close": "とじる",
+            "aria": "ステータス：のうりょくの ランク、こうどうの はやさ、はたらいている すべての こうか",
+            "subtitle": "{{name}}・Lv {{level}}",
+            "hp": "HP {{hp}} / {{max}}",
             "section": {
-                "stats": "Stats",
-                "stages": "Stat stages",
-                "speed": "Action speed",
-                "modifiers": "Active modifiers"
+                "stats": "のうりょく",
+                "stages": "のうりょくの ランク",
+                "speed": "こうどうの はやさ",
+                "modifiers": "はたらいている こうか"
             },
             "stages": {
-                "none": "Every stat is at its normal level."
+                "none": "どの のうりょくも ふつうの ランク。"
             },
             "stage": {
-                "up": "+{{stage}} (x{{multiplier}})",
-                "down": "-{{stage}} (x{{multiplier}})",
-                "neutral": "normal"
+                "up": "+{{stage}}（×{{multiplier}}）",
+                "down": "-{{stage}}（×{{multiplier}}）",
+                "neutral": "ふつう"
             },
             "speed": {
-                "level": "Speed level {{level}}",
-                "half": "Acts every other turn.",
-                "normal": "Acts once per turn.",
-                "double": "Acts twice per turn — the extra turn is movement only.",
-                "triple": "Acts three times per turn — the extra turns are movement only.",
-                "quad": "Acts four times per turn — the extra turns are movement only."
+                "level": "はやさ レベル{{level}}",
+                "half": "2ターンに 1かい こうどうする。",
+                "normal": "1ターンに 1かい こうどうする。",
+                "double": "1ターンに 2かい こうどうする。ふえた ぶんは いどう だけ。",
+                "triple": "1ターンに 3かい こうどうする。ふえた ぶんは いどう だけ。",
+                "quad": "1ターンに 4かい こうどうする。ふえた ぶんは いどう だけ。"
             },
             "modifiers": {
-                "none": "Nothing is affecting this Pokémon right now."
+                "none": "いまは この ポケモンに なにも えいきょうして いない。"
             },
-            "turns": "{{turns}} turns left",
-            "turns-one": "1 turn left",
+            "turns": "のこり {{turns}}ターン",
+            "turns-one": "のこり 1ターン",
             "source": {
-                "item": "Held item",
-                "status": "Statuses",
-                "weather": "Weather",
-                "ability": "Ability",
+                "item": "もちもの",
+                "status": "じょうたい",
+                "weather": "てんき",
+                "ability": "とくせい",
                 "iq": "IQ"
             },
             "item": {
                 "stat": "{{stat}} +{{amount}}",
-                "immune": "Blocks {{status}}.",
-                "recruit": "Recruit chance +{{percent}}%.",
-                "xp": "+{{amount}} XP for every point of damage taken.",
-                "reveal": "Reveals {{what}} on the map.",
-                "zoom": "The dungeon camera can be zoomed.",
-                "pierce": "Everything it throws travels the whole line.",
-                "none": "No passive effect while held.",
-                "sticky": "Stuck fast — only a Cleanse Orb gets it off."
+                "immune": "{{status}}を ふせぐ。",
+                "recruit": "なかまに なる かくりつ +{{percent}}%。",
+                "xp": "うけた ダメージ 1ごとに けいけんち +{{amount}}。",
+                "reveal": "マップに {{what}}を ひょうじする。",
+                "zoom": "ダンジョンの カメラを ズーム できる。",
+                "pierce": "なげた ものが まっすぐ さいごまで とんでいく。",
+                "none": "もっていても とくに こうかは ない。",
+                "sticky": "くっついている。キレイだまでしか はがせない。"
             },
             "reveal": {
-                "items": "items",
-                "foes": "foes"
+                "items": "どうぐ",
+                "foes": "てき"
             },
             "weather": {
-                "sunny": "Fire moves hit harder; Water moves hit softer.",
-                "rain": "Water moves hit harder; Fire moves hit softer.",
-                "sandstorm": "{{damage}} HP every {{turns}} turns, unless Rock, Ground or Steel.",
-                "hail": "{{damage}} HP every {{turns}} turns, unless Ice.",
-                "snow": "{{damage}} HP every {{turns}} turns, unless Ice.",
-                "cloudy": "Every move that is not Normal deals x{{scalar}}.",
-                "fog": "Electric moves deal x{{scalar}}, and foes see half as far.",
-                "immune": "This type line shrugs off the chip damage."
+                "sunny": "ほのおタイプの わざが つよくなり、みずタイプの わざが よわくなる。",
+                "rain": "みずタイプの わざが つよくなり、ほのおタイプの わざが よわくなる。",
+                "sandstorm": "{{turns}}ターンごとに HPが {{damage}} へる。いわ・じめん・はがねタイプは へいき。",
+                "hail": "{{turns}}ターンごとに HPが {{damage}} へる。こおりタイプは へいき。",
+                "snow": "{{turns}}ターンごとに HPが {{damage}} へる。こおりタイプは へいき。",
+                "cloudy": "ノーマルタイプ いがいの わざの いりょくが ×{{scalar}}。",
+                "fog": "でんきタイプの わざの いりょくが ×{{scalar}}。てきの みえる はんいが はんぶんに なる。",
+                "immune": "この タイプは てんきの ダメージを うけない。"
             },
             "ability": {
                 "desc": "{{desc}}",
-                "unknown": "No battle effect in this engine."
+                "unknown": "この ゲームでは たたかいに えいきょうしない。"
             },
             "iq": {
-                "points": "{{iq}} IQ, group {{group}}.",
-                "points-ungrouped": "{{iq}} IQ.",
-                "brick-tough": "+{{amount}} max HP.",
-                "aggressor": "Attack and Sp. Atk x{{up}}; Defense and Sp. Def x{{down}}.",
-                "defender": "Defense and Sp. Def x{{up}}; Attack and Sp. Atk x{{down}}.",
-                "time-tripper": "+{{levels}} action-speed level.",
-                "all-terrain-hiker": "Crosses water and lava.",
-                "absolute-mover": "Walks through walls."
+                "points": "IQ {{iq}}・グループ{{group}}。",
+                "points-ungrouped": "IQ {{iq}}。",
+                "brick-tough": "さいだいHP +{{amount}}。",
+                "aggressor": "こうげきと とくこう ×{{up}}、ぼうぎょと とくぼう ×{{down}}。",
+                "defender": "ぼうぎょと とくぼう ×{{up}}、こうげきと とくこう ×{{down}}。",
+                "time-tripper": "こうどうの はやさ +{{levels}}レベル。",
+                "all-terrain-hiker": "みずや マグマの うえを わたれる。",
+                "absolute-mover": "かべの なかを すすめる。"
             },
             "state": {
-                "sleep": "Cannot act until it wakes.",
-                "poison": "{{damage}} HP every {{turns}} turns.",
-                "badPoison": "{{damage}} HP every {{turns}} turns.",
-                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
-                "paralysis": "{{percent}}% chance to lose the turn.",
-                "freeze": "Cannot act until it thaws.",
-                "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
-                "yawn": "Falls asleep when this runs out.",
-                "cringe": "Loses this turn.",
-                "recharging": "Loses this turn.",
-                "petrified": "Cannot act at all.",
-                "immobilized": "Cannot move away.",
-                "protect": "Blocks all damage and any status a move would inflict.",
-                "reflect": "Physical damage taken x{{scalar}}.",
-                "lightScreen": "Special damage taken x{{scalar}}.",
-                "safeguard": "No new major status can land.",
-                "mist": "Foes cannot lower its stat stages.",
-                "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
-                "curse": "{{damage}} HP every {{turns}} turns.",
-                "taunt": "Damaging moves only — every status move is refused.",
-                "encore": "Locked into {{move}}.",
-                "infatuation": "{{percent}}% chance to skip the turn.",
-                "ingrain": "Rooted in place, and heals {{heal}} HP every {{turns}} turns.",
-                "perishSong": "Faints when the count reaches zero.",
-                "torment": "Cannot use the same move twice running.",
-                "disable": "{{move}} is sealed.",
-                "napping": "Asleep, and wakes at full HP with every status healed.",
-                "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
-                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
-                "terrified": "Too frightened to attack — status moves only.",
-                "muzzled": "Cannot eat. Belly keeps falling.",
-                "exposed": "Seen — no longer walks through walls.",
-                "invisible": "Enemies cannot pick it as a target.",
-                "magnetRise": "Ground-type moves pass underneath.",
+                "sleep": "めが さめるまで こうどう できない。",
+                "poison": "{{turns}}ターンごとに HPが {{damage}} へる。",
+                "badPoison": "{{turns}}ターンごとに HPが {{damage}} へる。",
+                "burn": "{{turns}}ターンごとに HPが {{damage}} へり、ぶつりわざの いりょくが ×{{scalar}}。",
+                "paralysis": "{{percent}}%の かくりつで ターンを うしなう。",
+                "freeze": "こおりが とけるまで こうどう できない。",
+                "confusion": "{{percent}}%の かくりつで えらんだ こうどうが べつの ほうこうへ いく。",
+                "yawn": "これが きれると ねむってしまう。",
+                "cringe": "この ターンは こうどう できない。",
+                "recharging": "この ターンは こうどう できない。",
+                "petrified": "まったく こうどう できない。",
+                "immobilized": "その ばから うごけない。",
+                "protect": "わざの ダメージも じょうたいいじょうも すべて ふせぐ。",
+                "reflect": "うける ぶつりダメージ ×{{scalar}}。",
+                "lightScreen": "うける とくしゅダメージ ×{{scalar}}。",
+                "safeguard": "あたらしい じょうたいいじょうに ならない。",
+                "mist": "てきに のうりょくを さげられない。",
+                "leechSeed": "ちかくに いる あいだ、{{turns}}ターンごとに HPを {{damage}} すいとられる。",
+                "curse": "{{turns}}ターンごとに HPが {{damage}} へる。",
+                "taunt": "こうげきわざ しか つかえない。へんかわざは だせない。",
+                "encore": "{{move}}しか だせない。",
+                "infatuation": "{{percent}}%の かくりつで ターンを とばす。",
+                "ingrain": "ねを はって うごけないが、{{turns}}ターンごとに HPが {{heal}} かいふくする。",
+                "perishSong": "カウントが 0に なると ひんしに なる。",
+                "torment": "おなじ わざを 2かい つづけて だせない。",
+                "disable": "{{move}}が ふうじられている。",
+                "napping": "ねむっている。めが さめると HPが まんたんに なり、じょうたいいじょうも なおる。",
+                "nightmare": "ねむったまま {{turns}}ターンごとに HPが {{damage}} へる。",
+                "blinker": "まわり {{tiles}}マス しか みえず、マップも みられない。",
+                "terrified": "こわくて こうげき できない。へんかわざ だけ だせる。",
+                "muzzled": "たべられない。おなかは へりつづける。",
+                "exposed": "みやぶられた。もう かべの なかを すすめない。",
+                "invisible": "てきに ねらわれない。",
+                "magnetRise": "じめんタイプの わざが あたらない。",
                 "whiffer": "わざも こうげきも {{percent}}%しか あたらない。",
                 "sleepless": "ねむりにも ねむけにも ならない。",
                 "embargo": "どうぐを つかえず なげられない。もちものは そのまま はたらく。"
@@ -4704,20 +4704,20 @@
                 "arrowDown": "下矢印",
                 "arrowLeft": "左矢印",
                 "arrowRight": "右矢印",
-                "enter": "Enter",
-                "escape": "Escape",
+                "enter": "Enterキー",
+                "escape": "Escキー",
                 "space": "スペース",
-                "backspace": "Backspace",
-                "tab": "Tab",
-                "pageUp": "Page Up",
-                "pageDown": "Page Down",
-                "home": "Home",
-                "end": "End",
-                "delete": "Delete",
-                "insert": "Insert",
-                "ctrl": "Ctrl",
-                "alt": "Alt",
-                "shift": "Shift"
+                "backspace": "Backspaceキー",
+                "tab": "Tabキー",
+                "pageUp": "Page Upキー",
+                "pageDown": "Page Downキー",
+                "home": "Homeキー",
+                "end": "Endキー",
+                "delete": "Deleteキー",
+                "insert": "Insertキー",
+                "ctrl": "Ctrlキー",
+                "alt": "Altキー",
+                "shift": "Shiftキー"
             },
             "pad": {
                 "a": "Aボタン",
@@ -4728,8 +4728,8 @@
                 "rb": "右バンパー（RB）",
                 "lt": "左トリガー（LT）",
                 "rt": "右トリガー（RT）",
-                "select": "Select",
-                "start": "Start",
+                "select": "セレクトボタン",
+                "start": "スタートボタン",
                 "l3": "左スティック押しこみ（L3）",
                 "r3": "右スティック押しこみ（R3）",
                 "dpadUp": "十字キー上",
