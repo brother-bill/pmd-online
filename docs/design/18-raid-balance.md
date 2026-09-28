@@ -49,6 +49,10 @@
 > mechanic… Doc 18 §4 stays unbuilt."* So the **mixed-level question this
 > document was written to answer is still open**, and choosing between A/B/C
 > (or a fourth thing, or nothing) remains an **owner decision**.
+>
+> Owner decision (2026-09-28): **not now — stability first.** None of A / B /
+> C is to be built. The shipped entry gate (`BALANCE.raidMinLevel = 50`,
+> #243) is the answer for now; this document stays as analysis for later.
 
 ## Problem
 
@@ -541,6 +545,10 @@ desync. A is bucket 1 and a fallback split there generates different enemies.
 > built (#207) and reverted (#239); A and C were never started. **The choice
 > is an owner decision and it is still open.** What follows is the original
 > argument, unedited, so the reasoning survives for whoever makes that call.
+>
+> Owner decision (2026-09-28): **not now — stability first.** Neither B nor
+> A nor C is to be built; the #243 entry gate (`BALANCE.raidMinLevel = 50`)
+> stands as the answer for now.
 
 **Ship B. Follow with C. Keep A on file.**
 
@@ -692,6 +700,9 @@ raidSummitHpMultipliers: [0.6, 0.8, 1.0],
 > a work order — PR #207 — for a design the owner had not approved. It is
 > retained only so the revert is legible. **Nothing here is to be picked up
 > without an explicit owner decision recorded in this document.**
+>
+> Owner decision (2026-09-28): the one recorded so far is **"not now"**
+> (see the banner at the top), so there is still nothing here to pick up.
 
 The implementation PR touches: `shared/config/balance.config.ts` (the five knobs
 above), `shared/config/raid-config.ts` (`raidBoonLevel`), the raid entity

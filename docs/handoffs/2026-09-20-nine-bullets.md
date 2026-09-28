@@ -104,6 +104,9 @@ They are free now.
   `scripts/beatmap.py`; do NOT hand-edit the JSON. Lane spread is up-heavy
   (98/69/48/30) and is a generator change too.
 
+  > Owner decision (2026-09-28): the chart tempo is **known and parked** —
+  > not now, stability first. Do not hand-edit the chart JSON.
+
 ## Gotchas learned today (expensive to rediscover)
 
 - **A resumed fleet job must run on the account that owns its session.** Session
