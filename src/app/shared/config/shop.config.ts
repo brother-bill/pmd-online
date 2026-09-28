@@ -165,7 +165,7 @@ export type ShopKind = 'items' | 'tms' | 'megas' | 'wares';
  * sees the same rotation (doc 08 §3). `rankTier` grows stock size later
  * (doc 04); tier 0 = 6–10 entries.
  *
- * @param dateUtc - e.g. '2026-07-04' (new Date().toISOString().slice(0, 10))
+ * @param dateUtc - e.g. '2026-07-04' (`utcDayKey(new Date())`, pmd-contracts)
  * @param rankTier - Player rank tier (0–5); higher tiers get bigger stock
  * @param kind - Which shop counter (items/tms/megas/wares)
  * @param refreshCount - How many times the shop was refreshed today (default 0)

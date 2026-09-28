@@ -2,7 +2,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
@@ -1445,7 +1445,7 @@ export class TestApiService {
              * the state machine applies (false = refused).
              */
             completeMission: (id: string) => this.save.completeMission(id, {}),
-            todaysBoard: () => generateDailyBoard(new Date().toISOString().slice(0, 10)),
+            todaysBoard: () => generateDailyBoard(utcDayKey(new Date())),
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
