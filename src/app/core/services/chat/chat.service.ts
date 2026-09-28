@@ -2,6 +2,8 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
+import { FeatureGateService } from '../town/feature-gate.service';
+import { TownRecordsService } from '../town-records/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -58,9 +60,13 @@ const SETTING_MUTES = 'chatMutedNameHashes';
  */
 const PENDING_PRESENCE_MS = 10_000;
 const PENDING_PER_PEER = 8;
-// TODO(T0): move to pmdTownRecords.quickChatUnlocked once the town-records
-// collection lands — profile.settings is the documented interim home.
-const SETTING_UNLOCKED = 'quickChatUnlocked';
+/**
+ * Where Quick Chat unlocks lived before `pmdTownRecords.quickChatUnlocked`:
+ * a comma-joined string in profile.settings. Read on every load and never
+ * written again — a save from before the move keeps its unlocks without a
+ * schema bump or a migration, and the next load copies them across.
+ */
+const LEGACY_SETTING_UNLOCKED = 'quickChatUnlocked';
 
 /**
  * Party chat state (doc 23): one service owns the session log, the Team
@@ -79,10 +85,24 @@ export class ChatService {
     private readonly session = inject(PartySessionService);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly gates = inject(FeatureGateService);
+    private readonly records = inject(TownRecordsService);
 
-    /** Chat feature gate — flips to FeatureGateService.isRemembered('chat')
-     *  when T0 lands (BALANCE.chatEnabled is the interim switch). */
-    readonly chatEnabled = BALANCE.chatEnabled;
+    /**
+     * The chat feature gate: the Charter's 'chat' row (doc 19 §3.1 row 1 —
+     * guild induction, or Bronze rank), so every chat surface, the Charter
+     * page and the Guildmaster agree on whether the team has chat.
+     *
+     * A signal rather than `isRemembered()` itself because the surfaces read
+     * it synchronously (templates, `computed`s, the send guards). It is
+     * `FeatureGateService.remembered()`, which every `isRemembered()` /
+     * `refresh()` keeps current — the constructor asks once, the square asks
+     * on every entry and after the induction, the doors ask on every walk-up.
+     * It reads false until the first evaluation lands, so a surface appears
+     * a moment after boot rather than flashing away; and remembering is
+     * one-way, so once open it cannot close under a player mid-sentence.
+     */
+    readonly chatEnabled = computed(() => this.gates.remembered().chat);
 
     private readonly log = new ChatLog(
         phraseId => this.trans.instant(quickChatKey(phraseId)) as string,
@@ -164,6 +184,9 @@ export class ChatService {
             .then(m => void (this.bus = m))
             .catch(() => undefined);
         this.session.onChat = (payload, fromPeerId) => this.receive(payload, fromPeerId);
+        // Evaluates the Charter, which is what `chatEnabled` follows. Total:
+        // an unreadable save leaves chat shut, never throws.
+        void this.gates.isRemembered('chat');
         void this.loadSettings();
 
         // Session log only (doc 23): joining/leaving a party wipes the log —
@@ -231,7 +254,7 @@ export class ChatService {
 
     /** Send a Quick Chat phrase ('context.wait'). False = not sent. */
     sendQuickChat(phraseId: string): boolean {
-        if (!this.chatEnabled) return false;
+        if (!this.chatEnabled()) return false;
         if (!findQuickChatGroup(phraseId)) return false;
         if (!this.unlockedPhraseIds().has(phraseId)) return false;
         const now = Date.now();
@@ -268,7 +291,7 @@ export class ChatService {
      * your own Pokemon.
      */
     sendTeamTalk(text: string, force = false): boolean {
-        if (!this.chatEnabled) return false;
+        if (!this.chatEnabled()) return false;
         if (!this.teamTalkOn() && !force) return false;
         const trimmed = text.trim().slice(0, BALANCE.chatMaxChars);
         if (!trimmed) return false;
@@ -304,7 +327,7 @@ export class ChatService {
      * registry check is what protects a receiver.
      */
     sendEmote(emoteId: string): boolean {
-        if (!this.chatEnabled) return false;
+        if (!this.chatEnabled()) return false;
         if (!getEmoteDef(emoteId)) return false;
         const now = Date.now();
         // One throttle for all three kinds — an emote spammer is a chat
@@ -331,7 +354,7 @@ export class ChatService {
      * (e2e — `__pmdTestApi.chatReady`)? Asking does not spend the budget.
      */
     canSend(): boolean {
-        return this.chatEnabled && this.throttle.ready(Date.now());
+        return this.chatEnabled() && this.throttle.ready(Date.now());
     }
 
     /**
@@ -360,7 +383,7 @@ export class ChatService {
     // ─── receiving ───
 
     private receive(payload: ChatPayload, fromPeerId: string): void {
-        if (!this.chatEnabled) return;
+        if (!this.chatEnabled()) return;
         const peer = this.session.peers().find(p => p.peerId === fromPeerId);
         // Presence hasn't landed yet — no name means no mute check is
         // possible, so this cannot render YET. Park it (see
@@ -459,35 +482,48 @@ export class ChatService {
     // ─── phrase unlocks ───
 
     readonly quickChatReady = computed(
-        () => this.chatEnabled && this.unlockedPhraseIds().size > 0,
+        () => this.chatEnabled() && this.unlockedPhraseIds().size > 0,
     );
 
     /**
      * Base set + everything the rank ladder has granted so far, unioned
-     * into the stored list (unlocks are one-way; a future unlock source
-     * that isn't rank-derivable lands in the same stored set).
+     * into the stored list in `pmdTownRecords.quickChatUnlocked` (unlocks
+     * are one-way; a future unlock source that isn't rank-derivable lands
+     * in the same stored set).
+     *
+     * The base set is not gated on `chatEnabled`: owning a phrase and having
+     * chat are separate questions, and the gate is asked where a phrase is
+     * USED (`quickChatReady`, `sendQuickChat`).
      */
     private async refreshUnlocks(): Promise<void> {
         try {
-            const profile = await this.save.getProfile();
-            const stored = String(profile.settings?.[SETTING_UNLOCKED] ?? '')
-                .split(',')
-                .filter(Boolean);
-            const unlocked = new Set<string>(this.chatEnabled ? baseQuickChatIds() : []);
+            const [profile, stored] = await Promise.all([
+                this.save.getProfile(),
+                // An unreadable records doc still leaves the profile's half.
+                this.records.quickChatUnlocked().catch(() => [] as string[]),
+            ]);
+            const unlocked = new Set<string>(baseQuickChatIds());
             for (const id of stored) unlocked.add(id);
+            // Read-through of the pre-town-records home (see
+            // LEGACY_SETTING_UNLOCKED): an old save keeps what it had.
+            for (const id of String(profile.settings?.[LEGACY_SETTING_UNLOCKED] ?? '')
+                .split(',')
+                .filter(Boolean)) {
+                unlocked.add(id);
+            }
             for (const tier of RANK_TIERS) {
                 if (tier.rpNeeded <= profile.rankPoints) {
                     for (const id of tier.unlocksPhrases ?? []) unlocked.add(id);
                 }
             }
             this.unlockedPhraseIds.set(unlocked);
-            const serialised = [...unlocked].sort().join(',');
-            if (serialised !== String(profile.settings?.[SETTING_UNLOCKED] ?? '')) {
-                await this.patchSettings({ [SETTING_UNLOCKED]: serialised });
-            }
+            // Writes only when something is new to the stored list.
+            await this.records.addQuickChatUnlocks(unlocked).catch(() => {
+                /* write failed — in-memory unlocks still apply */
+            });
         } catch {
             /* offline-safe default: base set only */
-            this.unlockedPhraseIds.set(new Set(this.chatEnabled ? baseQuickChatIds() : []));
+            this.unlockedPhraseIds.set(new Set(baseQuickChatIds()));
         }
     }
 

@@ -639,6 +639,10 @@ export class HubWorldScene extends DistrictScene {
                 case 'act1.guild-induction':
                     await this.playGuildInduction(script);
                     await this.recordStoryBeat(due, beat);
+                    // The induction opens chat's Charter row, and chat has no
+                    // station to wait for the next square entry: re-evaluate
+                    // now so the widget is up before the badge line.
+                    void this.featureGates.refresh().catch(() => undefined);
                     return;
                 case 'square.chat-intro':
                     // Chat badge beat (doc 23 §7): once, the Guildmaster

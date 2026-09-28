@@ -628,7 +628,7 @@ export class EmoteWheelComponent {
      * title card is noise, not an affordance.
      */
     private tryOpen(): void {
-        if (this.open() || !this.emotes.enabled) return;
+        if (this.open() || !this.emotes.enabled()) return;
         if (this.dialogService.hasOpenDialogs()) return;
         if (this.turnStore.moveWheelOpen() || this.turnStore.groundMenuOpen()) return;
         const scene = this.sceneService.getCurrentScene()?.scene?.key;
