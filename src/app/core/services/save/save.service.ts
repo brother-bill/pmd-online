@@ -690,7 +690,7 @@ export class SaveService {
             },
             result: null,
         }));
-        const entry = await this.addToRoster(starterSpecies, 5, { origin: 'quiz' });
+        const entry = await this.addToRoster(starterSpecies, BALANCE.starterLevel, { origin: 'quiz' });
         // Re-checked inside the lock rather than against the snapshot above:
         // the roster insert sits between the two, and the anchor is exactly
         // the kind of never-re-stamped field a lost update would overwrite.
@@ -707,7 +707,7 @@ export class SaveService {
      * is recorded as the story Partner. Never re-stamped.
      */
     async recruitPartner(species: string): Promise<PmdRosterEntry> {
-        const entry = await this.addToRoster(species, 5, { origin: 'partner' });
+        const entry = await this.addToRoster(species, BALANCE.starterLevel, { origin: 'partner' });
         await this.mutateProfile(current =>
             current.partnerRosterId
                 ? { patch: {}, result: null }
