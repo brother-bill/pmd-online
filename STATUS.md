@@ -136,8 +136,8 @@ object layer).
   `floor-host.ts`/`floor-state.ts` (both untouched; the combat golden is green).
   Six `tbl*` Trystero channels on `PartySessionService` (`tblIntent`,
   `tblEvent`, `tblHello`, `tblBye`, `tblSnapReq`, `tblSnap`), opener-hosts with
-  lowest-peerId migration, `stateHash` every `TABLE_HASH_INTERVAL` (8) moves,
-  snapshot on gap, resign, `TABLE_LEAVE_GRACE_MS` (20s) leave grace, seats by
+  lowest-peerId migration, `stateHash` every `BALANCE.yardHashEvery` (8) moves,
+  snapshot on gap, resign, `BALANCE.yardLeaveGraceMs` (20s) leave grace, seats by
   join order, spectators receive events only.
 - **Launch games** — chess (full rules; perft matches published counts to
   depth 3 on five standard positions), Gummi Drop (connect-four with gummi
