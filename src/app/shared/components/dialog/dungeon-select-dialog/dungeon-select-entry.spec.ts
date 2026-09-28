@@ -122,8 +122,8 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     useValue: {
                         getProfile: async () => ({ rankPoints: 0, storyFlags: {} }),
                         getParty: async () => [
-                            { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0 },
-                            { id: 'b', species: 'Turtwig', level: 2, partySlot: 1 },
+                            { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
+                            { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
                         ],
                         getBag: async () => [{ qty: 3 }],
                         getBagCap: async () => 24,
@@ -272,6 +272,58 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
             expect(factValue('dungeon_select.info.label.boss')).toContain('???');
             expect(factValue('dungeon_select.info.label.boss_type')).toBeUndefined();
             expect(info()!.textContent).not.toContain(TINY_WOODS.boss.species);
+        });
+    });
+
+    describe('the first-clear cap (doc 02 §3.1)', () => {
+        const rules = () => [...pane().querySelectorAll('.rules li')].map(li => li.textContent?.trim());
+        const partyRows = () => [...pane().querySelectorAll('.rows .row')].map(li => li.textContent ?? '');
+
+        it('before the first clear, states the cap and who it touches, in words', async () => {
+            cleared = false;
+            const cap = dungeonLevel(TINY_WOODS.index);
+            await open();
+            row(/tiny woods/i).click();
+            await settle();
+
+            expect(rules()).toEqual([
+                fill('dungeon_select.info.first_clear.rule', { level: cap }),
+                fill('dungeon_select.info.first_clear.affects', {
+                    level: cap,
+                    names: fill('dungeon_select.info.first_clear.member', {
+                        species: 'Piplup',
+                        level: 20,
+                    }),
+                }),
+                fill('dungeon_select.info.first_clear.terms'),
+            ]);
+            expect(rules()[0]).toBe(`First clear: party capped to Lv ${cap}`);
+            // The party list says it per member: Piplup capped, Turtwig (Lv 2) not
+            const [piplup, turtwig] = partyRows();
+            expect(piplup).toContain(
+                fill('dungeon_select.info.member_level_capped', { level: 20, cap }),
+            );
+            expect(turtwig).toContain(fill('dungeon_select.info.member_level', { level: 2 }));
+            expect(turtwig).not.toContain('capped');
+        });
+
+        it('says so when nobody in the party is over the cap', async () => {
+            cleared = false;
+            partyLevel = 1;
+            await open();
+            row(/tiny woods/i).click();
+            await settle();
+
+            expect(rules()).toContain(fill('dungeon_select.info.first_clear.affects_none'));
+        });
+
+        it('once cleared, says nothing about a cap', async () => {
+            await open();
+            row(/tiny woods/i).click();
+            await settle();
+
+            expect(pane().querySelector('.rules')).toBeNull();
+            expect(info()!.textContent).not.toContain('capped');
         });
     });
 
