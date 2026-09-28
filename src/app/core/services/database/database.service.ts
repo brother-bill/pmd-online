@@ -531,6 +531,164 @@ type MyDatabase = RxDatabase<DatabaseCollections>;
  */
 export type OpaqueCollection = RxCollection<Record<string, unknown>>;
 
+/**
+ * Every save collection, its schema and its migrations. Exported so
+ * database.schema-migrations.spec.ts can hold each collection to the rule RxDB
+ * enforces only at runtime, on a player's machine: a schema at version N needs a
+ * strategy for every version 1..N. v6 of pmdTownRecords shipped without one on
+ * 2026-09-28 and no existing save could open (RxDB DM4).
+ */
+export function saveCollections(logger: Pick<LoggerService, 'info'>) {
+    return {
+        quizAnswers: {
+            schema: quizAnswerSchema,
+            migrationStrategies: {
+                // Add strategies when you increment schema version
+                1: (oldDoc: unknown) => {
+                    logger.info('Migrating document from v0 to v1:', oldDoc);
+                    return oldDoc;
+                },
+            },
+            // Set to false to handle migrations manually
+            autoMigrate: false,
+        },
+        pmdProgress: {
+            schema: pmdProgressSchema,
+            // v1 added optional firstClearedAt; v2 added optional
+            // unlockedIds + arrivedRegionIds (doc 21 §3.5) — both
+            // backfilled lazily on first read by ProgressService, so
+            // both steps are the identity transform.
+            migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+        },
+        pmdProfile: {
+            schema: pmdProfileSchema,
+            // v1 added optional settings; v2 added optional bankMoney (absent = 0);
+            // v3 added optional story/heroRosterId/partnerRosterId (backfilled
+            // lazily by StoryStateService.cast()); v4 added optional
+            // activityTickets (absent = nothing spent today); v5 added
+            // optional deedPurchase (absent = no deed loan in flight, which
+            // is what every save that predates the receipt means) — all
+            // optional, so every step is the identity transform.
+            migrationStrategies: {
+                1: (d: unknown) => d,
+                2: (d: unknown) => d,
+                3: (d: unknown) => d,
+                4: (d: unknown) => d,
+                5: (d: unknown) => d,
+                6: (d: unknown) => d,
+            },
+        },
+        pmdRoster: {
+            schema: pmdRosterSchema,
+            // v1 pp … v8 moveLinks — every step optional and every
+            // strategy the identity; see `pmdRosterMigrations` for
+            // which version added what and why none of them reshape
+            // a stored Pokémon.
+            migrationStrategies: pmdRosterMigrations,
+        },
+        pmdTownRecords: {
+            schema: pmdTownRecordsSchema,
+            // v1 added optional `daily` (the coin flip's mirrored
+            // claim row). Absent = never flipped, which is exactly
+            // what a save that predates the daily cycle means, so
+            // the identity transform IS the migration.
+            // v2 added optional `home` (doc 31 §2.3: the day you last
+            // slept in your own bed). Absent = never slept, which is
+            // what every save that predates the bed means — identity
+            // again.
+            // v3 added optional `shopRefreshes` (doc 08 §3.1). Absent =
+            // no refresh taken today — identity once more. This one
+            // was missed when the feature shipped and cost a day of
+            // rejected writes; see the schema comment.
+            // v4 added optional `restaurant` (doc 45 §7.3). Absent =
+            // never cooked — identity.
+            // v5 added optional `wardrobe` (doc 45 §16.7). Absent =
+            // no earned accessory owned — identity.
+            // v6 added optional `shopSales` (the Kecleon sold ledger,
+            // 2026-09-27). Absent = nothing sold today — identity.
+            migrationStrategies: {
+                1: (d: unknown) => d,
+                2: (d: unknown) => d,
+                3: (d: unknown) => d,
+                4: (d: unknown) => d,
+                5: (d: unknown) => d,
+                6: (d: unknown) => d,
+            },
+        },
+        pmdBag: {
+            schema: pmdBagSchema,
+            // v1 added optional stickyQty (doc 30 §1.4) — see
+            // `pmdBagMigrations` for why it is the identity.
+            migrationStrategies: pmdBagMigrations,
+        },
+        pmdStorage: {
+            schema: pmdStorageSchema,
+            // v1 added optional lockedQty (over-cap deliveries)
+            migrationStrategies: { 1: (d: unknown) => d },
+        },
+        pmdMissions: {
+            schema: pmdMissionSchema,
+        },
+        // New collection, version 0 — nothing to migrate. A save
+        // that predates it simply arrives with no owed grants,
+        // which is exactly what it had.
+        pmdPendingGrants: {
+            schema: pmdPendingGrantSchema,
+        },
+        // New at version 0 too. A save that predates the unlock audit
+        // ledger arrives with an empty outbox, which is exactly right:
+        // what it already unlocked is what the one-time `baseline`
+        // event states, not a backlog to invent rows for.
+        pmdUnlockLedger: {
+            schema: pmdUnlockLedgerSchema,
+        },
+        // Also new at version 0: a save that predates it arrives with
+        // no in-flight transfers, which is what it had.
+        pmdFurnitureTransfers: {
+            schema: pmdFurnitureTransferSchema,
+        },
+        pmdHome: {
+            schema: pmdHomeSchema,
+            // v1 (T2b) retyped `residents` from records to roster
+            // ids. Nothing had written the field yet, so the
+            // identity passthrough every other collection uses is
+            // the whole migration.
+            // v2 (W5a) added optional `terrain`/`house`. Absent = the
+            // player has never been asked which ground they want,
+            // which is exactly what every save that predates the
+            // deed's question means — identity again, and the
+            // registries' defaults do the rest.
+            migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+        },
+        pmdRunState: {
+            schema: pmdRunStateSchema,
+            // v1 added optional party vitals + turnCount;
+            // v2 added optional mode + pitParty (multi-run parking);
+            // v3 added optional lootedTiles (no floor-loot respawn);
+            // v4 added optional rescueRewardItem (SOS thank-you);
+            // v5 added optional raidWeekKey (weekly raid staleness);
+            // v6 added optional turnsOnFloor (floor turn limit, G6);
+            // v7 added optional shopHostile (keep retaliation on resume);
+            // v8 added optional shopTheftValue (keep the run-end rank penalty);
+            // v9 added optional rescueCode (an SOS posted as a shareable
+            // code rather than to the board — absent means the run was
+            // frozen before codes existed, i.e. a board SOS, which is
+            // exactly what those saves are)
+            migrationStrategies: {
+                1: (d: unknown) => d,
+                2: (d: unknown) => d,
+                3: (d: unknown) => d,
+                4: (d: unknown) => d,
+                5: (d: unknown) => d,
+                6: (d: unknown) => d,
+                7: (d: unknown) => d,
+                8: (d: unknown) => d,
+                9: (d: unknown) => d,
+            },
+        },
+    };
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -578,153 +736,7 @@ export class DatabaseService {
                 allowSlowCount: true,
             });
 
-            await this.database.addCollections({
-                quizAnswers: {
-                    schema: quizAnswerSchema,
-                    migrationStrategies: {
-                        // Add strategies when you increment schema version
-                        1: oldDoc => {
-                            this.logger.info('Migrating document from v0 to v1:', oldDoc);
-                            return oldDoc;
-                        },
-                    },
-                    // Set to false to handle migrations manually
-                    autoMigrate: false,
-                },
-                pmdProgress: {
-                    schema: pmdProgressSchema,
-                    // v1 added optional firstClearedAt; v2 added optional
-                    // unlockedIds + arrivedRegionIds (doc 21 §3.5) — both
-                    // backfilled lazily on first read by ProgressService, so
-                    // both steps are the identity transform.
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
-                },
-                pmdProfile: {
-                    schema: pmdProfileSchema,
-                    // v1 added optional settings; v2 added optional bankMoney (absent = 0);
-                    // v3 added optional story/heroRosterId/partnerRosterId (backfilled
-                    // lazily by StoryStateService.cast()); v4 added optional
-                    // activityTickets (absent = nothing spent today); v5 added
-                    // optional deedPurchase (absent = no deed loan in flight, which
-                    // is what every save that predates the receipt means) — all
-                    // optional, so every step is the identity transform.
-                    migrationStrategies: {
-                        1: (d: unknown) => d,
-                        2: (d: unknown) => d,
-                        3: (d: unknown) => d,
-                        4: (d: unknown) => d,
-                        5: (d: unknown) => d,
-                        6: (d: unknown) => d,
-                    },
-                },
-                pmdRoster: {
-                    schema: pmdRosterSchema,
-                    // v1 pp … v8 moveLinks — every step optional and every
-                    // strategy the identity; see `pmdRosterMigrations` for
-                    // which version added what and why none of them reshape
-                    // a stored Pokémon.
-                    migrationStrategies: pmdRosterMigrations,
-                },
-                pmdTownRecords: {
-                    schema: pmdTownRecordsSchema,
-                    // v1 added optional `daily` (the coin flip's mirrored
-                    // claim row). Absent = never flipped, which is exactly
-                    // what a save that predates the daily cycle means, so
-                    // the identity transform IS the migration.
-                    // v2 added optional `home` (doc 31 §2.3: the day you last
-                    // slept in your own bed). Absent = never slept, which is
-                    // what every save that predates the bed means — identity
-                    // again.
-                    // v3 added optional `shopRefreshes` (doc 08 §3.1). Absent =
-                    // no refresh taken today — identity once more. This one
-                    // was missed when the feature shipped and cost a day of
-                    // rejected writes; see the schema comment.
-                    // v4 added optional `restaurant` (doc 45 §7.3). Absent =
-                    // never cooked — identity.
-                    // v5 added optional `wardrobe` (doc 45 §16.7). Absent =
-                    // no earned accessory owned — identity.
-                    // v6 added optional `shopSales` (the Kecleon sold ledger,
-                    // 2026-09-27). Absent = nothing sold today — identity.
-                    migrationStrategies: {
-                        1: (d: unknown) => d,
-                        2: (d: unknown) => d,
-                        3: (d: unknown) => d,
-                        4: (d: unknown) => d,
-                        5: (d: unknown) => d,
-                    },
-                },
-                pmdBag: {
-                    schema: pmdBagSchema,
-                    // v1 added optional stickyQty (doc 30 §1.4) — see
-                    // `pmdBagMigrations` for why it is the identity.
-                    migrationStrategies: pmdBagMigrations,
-                },
-                pmdStorage: {
-                    schema: pmdStorageSchema,
-                    // v1 added optional lockedQty (over-cap deliveries)
-                    migrationStrategies: { 1: (d: unknown) => d },
-                },
-                pmdMissions: {
-                    schema: pmdMissionSchema,
-                },
-                // New collection, version 0 — nothing to migrate. A save
-                // that predates it simply arrives with no owed grants,
-                // which is exactly what it had.
-                pmdPendingGrants: {
-                    schema: pmdPendingGrantSchema,
-                },
-                // New at version 0 too. A save that predates the unlock audit
-                // ledger arrives with an empty outbox, which is exactly right:
-                // what it already unlocked is what the one-time `baseline`
-                // event states, not a backlog to invent rows for.
-                pmdUnlockLedger: {
-                    schema: pmdUnlockLedgerSchema,
-                },
-                // Also new at version 0: a save that predates it arrives with
-                // no in-flight transfers, which is what it had.
-                pmdFurnitureTransfers: {
-                    schema: pmdFurnitureTransferSchema,
-                },
-                pmdHome: {
-                    schema: pmdHomeSchema,
-                    // v1 (T2b) retyped `residents` from records to roster
-                    // ids. Nothing had written the field yet, so the
-                    // identity passthrough every other collection uses is
-                    // the whole migration.
-                    // v2 (W5a) added optional `terrain`/`house`. Absent = the
-                    // player has never been asked which ground they want,
-                    // which is exactly what every save that predates the
-                    // deed's question means — identity again, and the
-                    // registries' defaults do the rest.
-                    migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
-                },
-                pmdRunState: {
-                    schema: pmdRunStateSchema,
-                    // v1 added optional party vitals + turnCount;
-                    // v2 added optional mode + pitParty (multi-run parking);
-                    // v3 added optional lootedTiles (no floor-loot respawn);
-                    // v4 added optional rescueRewardItem (SOS thank-you);
-                    // v5 added optional raidWeekKey (weekly raid staleness);
-                    // v6 added optional turnsOnFloor (floor turn limit, G6);
-                    // v7 added optional shopHostile (keep retaliation on resume);
-                    // v8 added optional shopTheftValue (keep the run-end rank penalty);
-                    // v9 added optional rescueCode (an SOS posted as a shareable
-                    // code rather than to the board — absent means the run was
-                    // frozen before codes existed, i.e. a board SOS, which is
-                    // exactly what those saves are)
-                    migrationStrategies: {
-                        1: (d: unknown) => d,
-                        2: (d: unknown) => d,
-                        3: (d: unknown) => d,
-                        4: (d: unknown) => d,
-                        5: (d: unknown) => d,
-                        6: (d: unknown) => d,
-                        7: (d: unknown) => d,
-                        8: (d: unknown) => d,
-                        9: (d: unknown) => d,
-                    },
-                },
-            });
+            await this.database.addCollections(saveCollections(this.logger));
 
             // Check if migration is needed
             const collection = this.database.quizAnswers;
