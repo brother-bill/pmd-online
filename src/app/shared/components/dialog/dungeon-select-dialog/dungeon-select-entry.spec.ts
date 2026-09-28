@@ -164,7 +164,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     }
 
     interface Opened {
-        ref: DialogRef<DungeonSelectDialogComponent>;
+        ref: DialogRef<unknown, DungeonSelectDialogComponent>;
         closed: ReturnType<typeof vi.fn>;
     }
 
