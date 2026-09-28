@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { FISHING_3D as F, type LakePalette, type LakeQuality, type Rgb } from '../../shared/config/fishing-3d.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import {
@@ -15,7 +16,6 @@ import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, t
 import type { OrbitPose } from './lakeside-camera';
 import { LakesideTackle } from './lakeside-tackle';
 import {
-    mulberry32,
     paintLakeTextures,
     pixelLambert,
     worldBoxUv,
