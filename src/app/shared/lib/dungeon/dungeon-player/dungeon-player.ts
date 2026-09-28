@@ -13,7 +13,7 @@ import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
 import { KeyTapLatch } from '../../input/key-tap-latch';
-import { DIRECTION_OFFSETS, manhattan, pmdDirIndex } from '../grid-util';
+import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex } from '../grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
     clampStepDurationMs,
@@ -917,19 +917,7 @@ export class DungeonPlayer {
         this.targetCycleIndex++;
 
         // Snap to the octant closest to the actual angle toward the target
-        const octantDirs = [
-            'right',
-            'down-right',
-            'down',
-            'down-left',
-            'left',
-            'up-left',
-            'up',
-            'up-right',
-        ] as const;
-        const angle = Math.atan2(target.y - py, target.x - px);
-        const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
-        this.currentDirection = octantDirs[octant];
+        this.currentDirection = angleToDir8(Math.atan2(target.y - py, target.x - px));
 
         if (this.animationDriver) {
             this.animationDriver.setIdle(this.currentDirection as Direction8);

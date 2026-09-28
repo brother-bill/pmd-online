@@ -5,6 +5,7 @@ import { AssetService } from '../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
+import { angleToDir8 } from '../lib/dungeon/grid-util';
 import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
@@ -286,23 +287,8 @@ export class HubWorldPlayer {
         const { x, y } = this.velocity;
         if (x === 0 && y === 0) return;
 
-        // Snap the analog vector to the nearest octant so every direction
-        // gets an equal 45° arc. The old sign-per-axis mapping gave the
-        // cardinals a ~0° arc on a pad — an analog axis is never exactly 0,
-        // so any tilt read as a diagonal (2026-07-21).
-        const octantDirs: Direction8[] = [
-            'right',
-            'down-right',
-            'down',
-            'down-left',
-            'left',
-            'up-left',
-            'up',
-            'up-right',
-        ];
-        const angle = Math.atan2(y, x);
-        const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
-        this.currentDirection = octantDirs[octant];
+        // Nearest octant, equal 45° arcs (see angleToDir8 for why not sign-per-axis)
+        this.currentDirection = angleToDir8(Math.atan2(y, x));
     }
 
     private playWalk() {
