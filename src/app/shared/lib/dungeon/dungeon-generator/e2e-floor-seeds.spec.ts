@@ -83,7 +83,7 @@ describe('the floors the dungeon e2e specs pin', () => {
                 'reachable TERRAIN_SECONDARY and update src/testing/e2e-floor-seeds.ts — ' +
                 'do NOT hand the e2e more floors to hunt through.',
         ).toBeGreaterThan(0);
-    }, 120_000);
+    });
 
     it('turn-pacing: still gives the walk room to produce rounds', () => {
         const { tiles, spawn, stairs } = floorOne(TURN_PACING_RUN_SEED);
@@ -110,5 +110,5 @@ describe('the floors the dungeon e2e specs pin', () => {
                 'Scan run seeds for a floor with clear ground both ways and update ' +
                 'src/testing/e2e-floor-seeds.ts.',
         ).toBeGreaterThan(TURN_PACING_LEG + 4);
-    }, 120_000);
+    });
 });

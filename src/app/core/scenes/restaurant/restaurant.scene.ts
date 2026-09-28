@@ -347,7 +347,7 @@ export class RestaurantScene extends DistrictScene {
     /** The run whose snapshot this client is waiting on, to spectate it. */
     private joiningRun?: string;
     /** The title card while it is up — a running service found on walking in closes it. */
-    private titleRef?: DialogRef<RestaurantTitleComponent>;
+    private titleRef?: DialogRef<unknown, RestaurantTitleComponent>;
 
     private roomObjects: Phaser.GameObjects.GameObject[] = [];
     private recordsBoard?: Phaser.GameObjects.Graphics;
@@ -411,7 +411,7 @@ export class RestaurantScene extends DistrictScene {
     /** The run day whose intro card has been shown (`runId:day`): a restart does not show it twice. */
     private dayCardKey?: string;
     /** The open day card — closed for the player when the countdown ends, solo or party (R20). */
-    private dayCardRef?: DialogRef<RestaurantDayCardComponent>;
+    private dayCardRef?: DialogRef<unknown, RestaurantDayCardComponent>;
     /** The day card or the pause menu is holding the runner — a tab coming back must not release it. */
     private holdRunner = false;
     /** The newest checkpoint of the run on screen — what *Save & leave* mid-service leaves on (§13.4). */
