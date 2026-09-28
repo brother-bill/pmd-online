@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { TownRecordsService } from '../town-records/town-records.service';
@@ -133,6 +133,14 @@ export class DojoSessionService {
      * fresh it adopts the list the previous host hands it (`onPeerJoined`).
      */
     private freshHost = true;
+
+    constructor() {
+        // The sweep interval only stops itself once nothing is unacked, so an
+        // injector torn down mid-handshake (a spec's TestBed reset, an app
+        // teardown) left it firing against a dead session — which is how it
+        // threw inside an unrelated spec file and held the pointer bump.
+        inject(DestroyRef).onDestroy(() => this.stopSweep());
+    }
 
     /**
      * Spendable tickets — the dojo's ONE balance, the same number the Mazes

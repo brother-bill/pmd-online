@@ -40,6 +40,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
             active: () => true,
             pool: () => ({ id: 'pool', host: 'a-host', phase: 'open' }),
             lock: () => 'pool',
+            cancel: vi.fn(),
         } },
         { provide: TownRecordsService, useValue: {
             dojo: async () => record,
