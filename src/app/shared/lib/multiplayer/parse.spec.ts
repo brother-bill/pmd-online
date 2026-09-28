@@ -773,4 +773,40 @@ describe('parse gate — tables (doc 26 §2)', () => {
             parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, seats: null } }),
         ).toBeNull();
     });
+
+    it('carries the intent-delivery seq and watermark (doc 39 §2.10), and tolerates their absence', () => {
+        const envelope: TableIntentEnvelope = {
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'sit' },
+            seq: 3,
+        };
+        expect(parseTableIntentEnvelope(JSON.parse(JSON.stringify(envelope)))).toEqual(envelope);
+        // An older build's envelope has no seq, and still parses.
+        expect(parseTableIntentEnvelope({ ...envelope, seq: undefined })).toEqual({
+            tableId: 'yard:chess',
+            from: 'peer-b',
+            intent: { kind: 'sit' },
+        });
+        for (const seq of [0, -1, 1.5, '3', null]) {
+            expect(parseTableIntentEnvelope({ ...envelope, seq })).toBeNull();
+        }
+
+        const ack: TableEvent = {
+            tableId: 'yard:chess',
+            seq: 6,
+            body: { kind: 'intentsSeen', through: { 'peer-b': 3, gone: 0 } },
+        };
+        expect(parseTableEvent(JSON.parse(JSON.stringify(ack)))).toEqual(ack);
+        expect(parseTableEvent({ ...ack, body: { kind: 'intentsSeen', through: {} } })).toBeNull();
+        expect(
+            parseTableEvent({ ...ack, body: { kind: 'intentsSeen', through: { 'peer-b': -1 } } }),
+        ).toBeNull();
+
+        const state = { ...initialTableState('yard:chess', 'chess', 'aaa'), intentSeen: { aaa: 2 } };
+        expect(parseTableSnapshot({ tableId: 'yard:chess', state })?.state.intentSeen).toEqual({ aaa: 2 });
+        expect(
+            parseTableSnapshot({ tableId: 'yard:chess', state: { ...state, intentSeen: { aaa: 0 } } }),
+        ).toBeNull();
+    });
 });

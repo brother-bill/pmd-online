@@ -382,6 +382,11 @@ F1/F2/F3.**
 
 ### F6 — Lost peer→host intents: the floor has two partial answers, the table has none, the dojo has none.
 
+> **Status, 2026-09-28 — fixed on all three channels.** The floor since
+> 2026-09-25, the dojo lobby in #466, and the table channel on 2026-09-28
+> (doc 39 §2.10's note says what was built and where it departs from the
+> floor). The 2026-09-21 status below is kept as history.
+
 > **Status, 2026-09-21 — still open; a design now exists.**
 > [Doc 39 — Intent reliability](../design/39-intent-reliability.md) (PR #240,
 > **design only, nothing under `src/` changed**) is the answer to this
