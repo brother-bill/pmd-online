@@ -178,7 +178,7 @@
       "sha256": "aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb"
     },
     {
-      "path": "feature/district/north-v2.png",
+      "path": "feature/district/north-v3.png",
       "kind": "art",
       "contributors": [],
       "missingRoles": [
@@ -186,8 +186,8 @@
         "map editor",
         "conversion author"
       ],
-      "provenance": "PMDODump ground-map conversion; docs/design/32-town-districts.md and docs/design/33-the-west.md",
-      "sha256": "1cda950fe01268516c2d4da155c649374a7f1cdf278a826a6ce08e47e3697473"
+      "provenance": "PMDODump ground-map conversion, regenerated with the collision-only entrance carve (operator ticket #626; differs from north-v2.png only in x 112-208, y 624-696); docs/design/32-town-districts.md and docs/design/33-the-west.md",
+      "sha256": "13af34a687e11b9055c7aa5ad2b114ca1c4f267f27bc96ff6443893facb3627d"
     },
     {
       "path": "feature/district/south.png",

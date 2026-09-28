@@ -399,7 +399,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     // In-repo like the plot's: agents cannot upload to the CDN's
     // hand-managed `feature/` prefix, and the converter wrote it here.
     mapJson: 'maps/north.json',
-    image: 'feature/district/north-v2.png',
+    image: 'feature/district/north-v3.png',
     zoom: 3,
     bgm: NORTH_BGM,
     presence: 'north',
