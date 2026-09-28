@@ -170,6 +170,9 @@ import {
 } from '../../../shared/lib/dungeon/weather/weather-overlay';
 import { canTarget, DarknessLayer } from '../../../shared/lib/dungeon/visibility';
 import { StoryStateService } from '../../services/story/story-state.service';
+import { StoryDirectorService } from '../../services/story/story-director.service';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import type { StoryMomentKind } from '../../../shared/lib/story/campaign';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../services/progress/progress.service';
@@ -404,6 +407,7 @@ export class DungeonScene extends BaseScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
+    private readonly storyDirector = inject(StoryDirectorService);
     private readonly guildRegistry = inject(RegistryService);
     private readonly trans = inject(TranslationService);
 
@@ -612,6 +616,13 @@ export class DungeonScene extends BaseScene {
      * replay it or respawn fresh bosses.
      */
     private bossIntroDone = false;
+    /**
+     * The story beat this boss-floor visit is (doc 35 §2.1 `boss-floor`),
+     * asked of the director when the intro starts and played when the
+     * guardian falls. Lives as long as `bossIntroDone`, so a mid-fight
+     * rebuild keeps the answer rather than asking again.
+     */
+    private bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
     /**
@@ -3474,6 +3485,9 @@ export class DungeonScene extends BaseScene {
         // exactly once per visit: mid-fight rebuilds skip straight to combat
         if (bossFloor && !this.bossIntroDone) {
             if (cinematicBoss) {
+                // Not awaited: the director's read must not hold the curtain.
+                // The answer is only needed when the guardian falls.
+                this.bossStoryBeat = this.raiseBossFloorMoment();
                 await this.runBossIntroCinematic(enemyPool, spawnOptions);
             } else {
                 this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
@@ -8285,6 +8299,7 @@ export class DungeonScene extends BaseScene {
         this.captureCarryOver();
         this.run.enterBossFloor();
         this.bossIntroDone = false;
+        this.bossStoryBeat = null;
         this.bossCarry = null;
         this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.cleanupTurnSystem(true);
@@ -8794,9 +8809,11 @@ export class DungeonScene extends BaseScene {
         ) {
             return;
         }
-        if (this.run.dungeon()?.id !== 'mt-thunder') return;
-        if (this.dungeonTurnStore.floorNumber() !== 3) return;
-        if (await this.storyState.hasBeat('act1.first-graypatch')) return;
+        // The director decides whether this floor is the beat's home (Mt.
+        // Thunder B3F) and whether it has played; this is the one beat a
+        // floor can hold today.
+        const due = await this.raiseDungeonMoment('floor-enter');
+        if (due?.beat.id !== 'act1.first-graypatch') return;
 
         const room = chooseGraypatchRoom(pos => this.roomIndexAt(pos), spawn, {
             width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
@@ -8841,7 +8858,7 @@ export class DungeonScene extends BaseScene {
                         ...STORY_DIALOG_BACKDROP,
                     });
                     await firstValueFrom(ref.closed);
-                    await this.storyState.markBeat('act1.first-graypatch');
+                    await this.storyDirector.played(due);
                     this.graypatch = undefined;
                 },
             },
@@ -9140,7 +9157,7 @@ export class DungeonScene extends BaseScene {
                     await this.storyState.setChoice(BIDOOF_SAVINGS_CHOICE_ID, savings);
                 }
             }
-            await this.recordBossStoryBeats(ctx.dungeonId);
+            await this.recordBossStoryBeat();
             await shared.run.complete();
         } catch (error) {
             shared.run.cancel(this.floorSync.isHosting());
@@ -9270,23 +9287,48 @@ export class DungeonScene extends BaseScene {
         return party;
     }
 
-    /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
-    private async recordBossStoryBeats(dungeonId: string): Promise<void> {
+    /**
+     * Raise a dungeon story moment (doc 35 §2.1) and keep only a beat whose
+     * HOME this is. The director also offers beats as pushes (Act 1's boss
+     * beats declare `pushAt: ['boss-floor']`, the graypatch room
+     * `['floor-enter']`), but a pushed Mewtwo in Tiny Woods or a graypatch
+     * room on B1F is nothing this scene can play — the beat IS that floor —
+     * so a push is left unplayed, exactly as nothing played there before.
+     */
+    private async raiseDungeonMoment(kind: StoryMomentKind): Promise<DueStoryBeat | null> {
+        const dungeonId = this.run.dungeon()?.id;
+        if (!dungeonId) return null;
+        const { due } = await this.storyDirector.moment({
+            kind,
+            where: dungeonId,
+            floor: this.dungeonTurnStore.floorNumber(),
+        });
+        return due?.delivery === 'home' ? due : null;
+    }
+
+    /** The `boss-floor` moment, for a guardian whose fall is a story beat. */
+    private raiseBossFloorMoment(): Promise<DueStoryBeat | null> {
         // A raid wears a real dungeon's id so it can borrow the tileset and
         // spawn table — but it is NOT that dungeon's story guardian. Without
         // this gate, clearing the Mewtwo or Lugia raid would mark Act 1 beats
         // (and 'act1.complete') for a player who never met them in the story.
-        if (this.run.isRaid()) return;
-        switch (dungeonId) {
-            case 'tiny-woods':
-                await this.storyState.markBeat('act1.bidoof');
+        // The pit's guardian descends rather than clears, and never had one.
+        if (this.run.isRaid() || this.run.isPit()) return Promise.resolve(null);
+        return this.raiseDungeonMoment('boss-floor');
+    }
+
+    /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
+    private async recordBossStoryBeat(): Promise<void> {
+        const due = await this.bossStoryBeat;
+        this.bossStoryBeat = null;
+        switch (due?.beat.id) {
+            case 'act1.bidoof':
+            case 'act1.mewtwo':
+                // Uxie reads act1.mewtwo at 23–25: "So the proud one told you that much."
+                await this.storyDirector.played(due);
                 return;
-            case 'western-cave':
-                // Uxie reads this at 23–25: "So the proud one told you that much."
-                await this.storyState.markBeat('act1.mewtwo');
-                return;
-            case 'surrounded-sea':
-                await this.storyState.markBeat('act1.lugia');
+            case 'act1.lugia':
+                await this.storyDirector.played(due);
                 await this.storyState.markBeat('act1.complete');
                 return;
         }
@@ -9448,6 +9490,7 @@ export class DungeonScene extends BaseScene {
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
         this.bossIntroDone = false;
+        this.bossStoryBeat = null;
         this.bossCarry = null;
         this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.setGraypatch(false);
