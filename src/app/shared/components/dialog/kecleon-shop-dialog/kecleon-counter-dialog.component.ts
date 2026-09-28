@@ -31,18 +31,6 @@ export const COUNTER_STYLES = `
         max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
     }
 
-    /* The title is i18n-keyed and ja.json renders it in kana, which the
-       80-codepoint game font does not carry — so the heading is sized by a
-       fallback face and must state its own line box rather than inherit the
-       global h2.title 0.625 (= the game font's own). 1.2 is the value the
-       other fallback-sized headings use, and unlike line-height:normal it
-       stays proportional through the pane zoom. Specificity (0,2,2) beats
-       the global rule outright rather than betting on stylesheet order;
-       ui-scale.config.spec.ts fails if a title skips this. */
-    app-pmd-dialog-frame h2.title {
-        line-height: 1.2;
-    }
-
     .title {
         margin: 0 0 8px;
         font-size: calc(16px * var(--ui-font-scale, 1));

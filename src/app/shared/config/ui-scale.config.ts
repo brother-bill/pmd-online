@@ -468,12 +468,41 @@ function round2(value: number): number {
  * also a latent problem of its own — those layouts are currently sized by
  * *which characters happen to be missing from the game font* — but resizing
  * them is a design decision, not a scaling bug fix, so it is deliberately
- * left alone. `h2.title` is the bounded, checkable slice: one idiom, 23
- * dialogs, all-game-font text in 22 of them (the exception,
- * `luminous-spring-dialog`, states its own emoji-sized box next to the
- * emoji).
+ * left alone. `h2.title` is the bounded, checkable slice: one idiom, and
+ * the headings whose text is NOT all game font get `UI_FALLBACK_LINE_HEIGHT`
+ * instead, from one rule (below).
  */
 export const UI_FONT_LINE_HEIGHT = 0.625;
+
+/**
+ * The dialog heading's line box when its text is set in a FALLBACK face.
+ *
+ * Pokemon-MD carries 80 codepoints. A title with a glyph outside them
+ * (kana, an accent, an inverted question mark, an ampersand, an emoji) is
+ * drawn by a fallback face whose box is roughly twice as tall, and that
+ * glyph sizes the line; `UI_FONT_LINE_HEIGHT` on it halves the heading
+ * (measured 63 -> 33.75 device px at 1080p). 1.2 lands within ~2 device px
+ * of what `line-height: normal` produced for those headings, and unlike
+ * `normal` it stays proportional through the pane zoom.
+ *
+ * ONE rule in styles.scss applies it, next to the 0.625 one, and it is keyed
+ * two ways:
+ *
+ * - by document language, for every pack but English (`:lang(es)`,
+ *   `:lang(ja)`): a translated title is drawn in the fallback face whenever
+ *   it has one glyph the game font lacks, which in es and ja is nearly all
+ *   of them. `<html lang>` follows the active pack (`provideDocumentLanguage`).
+ * - by the `fallback-face` class, for the few ENGLISH titles that carry such
+ *   a glyph ("Team & Guild Register", the Luminous Spring's sparkle, the
+ *   Wardrobe's em dash). The class goes on the heading, next to the text
+ *   that needs it.
+ *
+ * English titles in the game font keep `UI_FONT_LINE_HEIGHT` exactly. Before
+ * this, each es/ja translation pass pasted its own copy of the override into
+ * the dialog it touched (fifteen by 2026-09-28); `ui-scale.config.spec.ts`
+ * now fails on a copy, and on a title the rule does not reach.
+ */
+export const UI_FALLBACK_LINE_HEIGHT = 1.2;
 
 /**
  * Every custom property the magnification model owns, in one list so that

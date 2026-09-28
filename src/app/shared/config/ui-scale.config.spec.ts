@@ -8,6 +8,7 @@ import {
     UI_DESIGN_WIDTH,
     UI_DIALOG_WIDTH_FRACTION,
     UI_DIALOG_HEIGHT_FRACTION,
+    UI_FALLBACK_LINE_HEIGHT,
     UI_FONT_LINE_HEIGHT,
     UI_OVERSIZE_TRACKING,
     UI_REFLOW_WIDTH,
@@ -548,31 +549,89 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect((ascender - descender + lineGap) / unitsPerEm).toBe(UI_FONT_LINE_HEIGHT);
     });
 
-    it('gives every h2.title with a non-game-font glyph its own line box', () => {
-        // The precondition of the global `h2.title { line-height: 0.625 }`
-        // rule, enforced rather than trusted.
-        //
-        // 0.625 is the GAME font's line box. A title string containing a
-        // glyph this 80-codepoint face does not carry ('&', an emoji, any
-        // CJK) is rendered by a fallback face whose box is roughly twice as
-        // tall, and today that fallback is what sizes the line — so applying
-        // 0.625 to it would halve the heading (measured: 63 -> 33.75 device
-        // px at 1080p). Two titles are in that position and both state their
-        // own taller box next to the text that needs it. A third would be a
-        // silent regression the day someone adds an emoji to a heading, or
-        // translates one of the i18n-bound ones into Japanese — ja.json
-        // already carries CJK elsewhere, these keys just happen to still be
-        // English.
+    /**
+     * The fallback-face heading rule in styles.scss: its selectors, and the
+     * line-height it declares. One rule, so one match.
+     */
+    function fallbackTitleRule() {
+        const rules = [
+            ...globalStyles.matchAll(
+                /((?:\.pmd-dialog-pane\s+h2\.title[^\s,{][^,{]*,\s*)*\.pmd-dialog-pane\s+h2\.title[^\s,{][^,{]*)\{([^}]*)\}/g,
+            ),
+        ];
+        expect(rules, 'one fallback-face h2.title rule in styles.scss').toHaveLength(1);
+        const [, selectorList, body] = rules[0];
+        return {
+            selectors: selectorList.split(',').map(selector => selector.trim()),
+            lineHeight: /line-height:\s*([\d.]+)\s*;/.exec(body)?.[1],
+        };
+    }
+
+    it('gives fallback-face titles one global line box, keyed on language', () => {
+        // 0.625 is the GAME font's line box. A title containing a glyph this
+        // 80-codepoint face does not carry (kana, an accent, an inverted
+        // question mark, an emoji) is drawn by a fallback face whose box is
+        // roughly twice as tall, and 0.625 halves it. es and ja titles are
+        // that almost without exception, so the box is keyed on the document
+        // language — every pack but English — and not re-declared per dialog
+        // (fifteen copies had piled up by 2026-09-28, one per translation
+        // pass). A new pack in public/i18n fails here until it is listed.
+        const { selectors, lineHeight } = fallbackTitleRule();
+        expect(Number(lineHeight)).toBe(UI_FALLBACK_LINE_HEIGHT);
+        expect(UI_FALLBACK_LINE_HEIGHT).toBeGreaterThan(UI_FONT_LINE_HEIGHT);
+
+        const packs = readdirSync(join(APP_ROOT, 'public/i18n'))
+            .filter(name => name.endsWith('.json'))
+            .map(name => name.replace(/\.json$/, ''))
+            .sort();
+        expect(packs).toContain('en');
+        const langs = selectors
+            .map(selector => /^\.pmd-dialog-pane\s+h2\.title:lang\((\w+)\)$/.exec(selector)?.[1])
+            .filter((lang): lang is string => lang !== undefined)
+            .sort();
+        expect(langs, 'every non-English pack, and not English').toEqual(
+            packs.filter(pack => pack !== 'en'),
+        );
+        // The per-title opt-in, for English text with a fallback glyph.
+        expect(selectors).toContain('.pmd-dialog-pane h2.title.fallback-face');
+        expect(selectors).toHaveLength(langs.length + 1);
+    });
+
+    it('lets no dialog re-declare the heading line box', () => {
+        // The global rules above are the only place it is stated. A dialog
+        // component that sets its own line-height on the heading has either
+        // copied the fallback override (which the global rule already
+        // applies) or moved an English title off the game font's box.
+        const files = readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true })
+            .map(String)
+            .filter(name => name.endsWith('.component.ts'));
+        expect(files.length, 'dialog components found').toBeGreaterThan(20);
+        const offenders = files.filter(file =>
+            [...read(join(DIALOG_DIR, file)).matchAll(/([^{}]*)\{([^{}]*)\}/g)].some(
+                ([, selector, body]) =>
+                    /\.title(?![-\w])/.test(selector.split('*/').pop()!) &&
+                    /line-height:/.test(body),
+            ),
+        );
+        expect(offenders, 'line-height on a dialog heading; styles.scss owns it').toEqual([]);
+    });
+
+    it('marks every English title the game font cannot draw, and only those', () => {
+        // The half the language cannot key: an ENGLISH title with a fallback
+        // glyph in it ("Team & Guild Register", the Luminous Spring's
+        // sparkle, the Wardrobe's em dash). Those carry class="title
+        // fallback-face" so the global rule reaches them; a title that is all
+        // game font must not, because English titles keep UI_FONT_LINE_HEIGHT
+        // exactly. Another one would otherwise be a silent regression the day
+        // someone adds an emoji to a heading.
         //
         // Interpolations that are not `t('key')` (a dialog title passed in as
         // data, a species name) cannot be resolved here and are skipped; this
-        // covers the literal and i18n-keyed text, which is all 23 of them.
+        // covers the literal and i18n-keyed text.
         const covered = uiFontCodepoints();
-        const locales = ['en', 'es', 'ja'].map(
-            locale => JSON.parse(read(`public/i18n/${locale}.json`)) as Record<string, unknown>,
-        );
-        const lookup = (bundle: Record<string, unknown>, key: string) => {
-            let node: unknown = bundle;
+        const en = JSON.parse(read('public/i18n/en.json')) as Record<string, unknown>;
+        const lookup = (key: string) => {
+            let node: unknown = en;
             for (const part of key.split('.')) {
                 if (typeof node !== 'object' || node === null) return undefined;
                 node = (node as Record<string, unknown>)[part];
@@ -583,35 +642,39 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         const files = readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true })
             .map(String)
             .filter(name => name.endsWith('.component.ts'));
-        expect(files.length, 'dialog components found').toBeGreaterThan(20);
-
-        const offenders: string[] = [];
+        const unmarked: string[] = [];
+        const needless: string[] = [];
+        let marked = 0;
         for (const file of files) {
             const source = read(join(DIALOG_DIR, file));
-            const declaresOwnBox = /h2\.title\s*\{[^}]*line-height:/.test(source);
-            for (const [, body] of source.matchAll(/<h2 class="title"[^>]*>([\s\S]*?)<\/h2>/g)) {
+            for (const [, classes, body] of source.matchAll(
+                /<h2 class="(title(?: [^"]*)?)"[^>]*>([\s\S]*?)<\/h2>/g,
+            )) {
                 const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '')];
                 for (const [, key] of body.matchAll(/t\('([^']+)'\)/g)) {
-                    for (const bundle of locales) {
-                        const value = lookup(bundle, key);
-                        if (value !== undefined) strings.push(value);
-                    }
+                    const value = lookup(key);
+                    if (value !== undefined) strings.push(value);
                 }
-                for (const text of strings) {
-                    const missing = [...text.trim()].filter(
+                const missing = strings.flatMap(text =>
+                    [...text.trim()].filter(
                         character =>
                             !/\s/.test(character) && !covered.has(character.codePointAt(0)!),
-                    );
-                    if (missing.length > 0 && !declaresOwnBox) {
-                        offenders.push(`${file}: ${JSON.stringify(text.trim())} -> ${missing}`);
-                    }
+                    ),
+                );
+                const fallbackFace = classes.split(' ').includes('fallback-face');
+                if (fallbackFace) marked++;
+                const text = JSON.stringify(strings.join(' ').trim());
+                if (missing.length > 0 && !fallbackFace) {
+                    unmarked.push(`${file}: ${text} -> ${missing}`);
                 }
+                if (missing.length === 0 && fallbackFace) needless.push(`${file}: ${text}`);
             }
         }
-        expect(
-            offenders,
-            'these headings are sized by a fallback face and must state their own line-height',
-        ).toEqual([]);
+        expect(marked, 'the known English fallback titles').toBeGreaterThanOrEqual(3);
+        expect(unmarked, 'English titles drawn by a fallback face need fallback-face').toEqual(
+            [],
+        );
+        expect(needless, 'all-game-font titles keep UI_FONT_LINE_HEIGHT').toEqual([]);
     });
 
     it('magnifies the screen-space chat widget from --ui-magnification itself', () => {

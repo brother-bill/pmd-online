@@ -1376,6 +1376,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   before widening it: a line whose text contains a glyph Pokemon-MD lacks
   (`💰 × · 🎟 ✨`) is currently sized by the *fallback* face and needs a
   bigger box, which is why this is not declared pane-wide.
+  For a dialog TITLE that bigger box is `UI_FALLBACK_LINE_HEIGHT` (1.2),
+  and it is declared ONCE, in styles.scss next to the 0.625 rule: keyed on
+  `:lang(es)`/`:lang(ja)` (`<html lang>` follows the active pack via
+  `provideDocumentLanguage`), plus `class="title fallback-face"` on an
+  ENGLISH title that carries such a glyph. A translation pass adds nothing
+  to a dialog's styles; `ui-scale.config.spec.ts` fails on a component that
+  re-declares a heading line-height, on an unmarked English fallback title,
+  and on a new language pack the rule does not list.
 
 ## Content rules
 
