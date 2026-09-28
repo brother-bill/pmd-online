@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
-    BLOCKED_MOVES, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
+    BLOCKED_MOVES, DUNGEON_SCALE_TABLE, FOOD_TABLE, HELD_TABLE, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
     MOVE_SUPPORT, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
     SPECS_TABLE, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TRAP_TABLE_WIKI,
     TYPE_CHART, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE, XRAY_ITEMS,
@@ -13,7 +13,7 @@ import { calculatePMDDamage } from '../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../shared/config/balance.config';
 import { ITEM_REGISTRY, canZoomDungeon, minimapRevealsFor } from '../../shared/config/item-registry';
 import { RANK_TIERS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { REGIONS, THREADS } from '../../shared/config/regions.config';
 import { TOWN_FEATURES } from '../../shared/config/town-features';
 import { TRAP_DEFS } from '../../shared/config/trap-table';
@@ -321,5 +321,14 @@ describe('player wiki derived tables', () => {
             .toEqual(RANK_TIERS.map(tier => String(stallSlotsForTier(tier.tier))));
         expect(RANK_TABLE.rows[0][stalls]).toBe('3');
         expect(RANK_TABLE.rows[RANK_TABLE.rows.length - 1][stalls]).toBe('10');
+    });
+
+    it('reads the dungeon-scale floor band from the floor ramp, same numbers as before', () => {
+        for (const row of DUNGEON_SCALE_TABLE.rows) {
+            const dl = dungeonLevel(Number(row[0].slice(1)));
+            // What this column printed while it was a bare `Math.min(100, dl + span)`.
+            const top = Math.min(100, dl + BALANCE.dungeonFloorLevelSpan);
+            expect(row[3], row[0]).toBe(dl === top ? String(dl) : `${dl}–${top}`);
+        }
     });
 });

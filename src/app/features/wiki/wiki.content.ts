@@ -3,7 +3,7 @@ import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
-    bossLevel, dungeonLevel, floorsForDungeon, rankBand,
+    bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand,
 } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
 import type { ItemDef } from '../../shared/config/item-registry';
@@ -565,11 +565,12 @@ export const DUNGEON_SCALE_TABLE: WikiTable = {
     rows: SCALE_SAMPLES.map(index => {
         const def = DUNGEON_REGISTRY[index - 1];
         const dl = dungeonLevel(index);
-        const top = Math.min(100, dl + BALANCE.dungeonFloorLevelSpan);
+        const floors = floorsForDungeon(index);
+        const top = enemyLevelForFloor(dl, floors, floors);
         return [
             `#${index}`,
             def?.displayName ?? '—',
-            String(floorsForDungeon(index)),
+            String(floors),
             dl === top ? String(dl) : `${dl}–${top}`,
             String(bossLevel(dl)),
             rankBand(index),
