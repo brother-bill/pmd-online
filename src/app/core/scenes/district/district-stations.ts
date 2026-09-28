@@ -119,10 +119,10 @@ export interface DistrictStationDef<Key extends string = string> {
     sitter?: StationSitter;
     /**
      * Town feature owning this station (doc 19). Declared, not enforced: a
-     * station's real gate is the scene's `stationForgotten()`, which reads
-     * whatever the station read before it moved (`dojoDoorsOpen` for the
-     * dojo, the `square.pond` beat for the pond). H2/H3 are moves, so what is
-     * gated is exactly what was gated in the square.
+     * station's real gate is the scene's `stationForgotten()`. Where a scene
+     * gates one (the dojo, the pond, the café) it reads this feature's row
+     * through `FeatureGateService.isRemembered()`, the read the Charter page
+     * renders; the trade post declares its feature but is not gated.
      */
     feature?: TownFeatureId;
     /**

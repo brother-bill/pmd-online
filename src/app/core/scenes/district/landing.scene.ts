@@ -20,13 +20,12 @@ import { ChatService } from '../../services/chat/chat.service';
 import { FishingService } from '../../services/fishing/fishing.service';
 import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
-import { ProgressService } from '../../services/progress/progress.service';
+import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -60,13 +59,17 @@ export class LandingScene extends DistrictScene {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly battleSfx = inject(BattleSfxService);
-    private readonly progress = inject(ProgressService);
+    private readonly featureGates = inject(FeatureGateService);
     private readonly sheetLoader = inject(SheetLoaderService);
 
     private decorations?: DistrictPropSet;
     private ambientNpcs: { destroy(): void }[] = [];
     private sea?: MountedAnimLayer;
-    /** `square.pond` beat, resolved per visit: the pond's own Gate. */
+    /**
+     * The pond's town-feature row (doc 19 §3.1 row 2), resolved per visit
+     * through the read the Charter page renders: the door, the gray tint and
+     * the walk-up line all follow it.
+     */
     private pondUnlocked = false;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
@@ -117,9 +120,9 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
-        // The pond keeps the Gate it had in the square (doc 27 §1), re-read
-        // per visit: the unlock scene below can open it mid-walk.
-        this.pondUnlocked = await this.hasPondBeat();
+        // The pond's Gate (doc 27 §1), re-read per visit: a clear or a rank-up
+        // since the last one can open it.
+        this.pondUnlocked = await this.isPondOpen();
         if (!this.scene.isActive()) return;
         await this.createStations();
         this.createPierDeck();
@@ -269,7 +272,7 @@ export class LandingScene extends DistrictScene {
     /** A dialog closed: re-read the pond's Gate, then the labels it colours. */
     protected override onUiClosed(): void {
         super.onUiClosed();
-        void this.hasPondBeat().then(unlocked => {
+        void this.isPondOpen().then(unlocked => {
             if (!this.scene.isActive() || unlocked === this.pondUnlocked) return;
             this.pondUnlocked = unlocked;
             this.refreshStationTints();
@@ -278,6 +281,21 @@ export class LandingScene extends DistrictScene {
 
     // ─── Whiscash Pond (doc 27) ───
 
+    /**
+     * The pond's door: its town-feature row, through `FeatureGateService` —
+     * one predicate for the pier, the Charter page and the square's south
+     * signpost. Total: an unreadable save is a shut pond.
+     */
+    private isPondOpen(): Promise<boolean> {
+        return this.featureGates.isRemembered('pond');
+    }
+
+    /**
+     * Has the unlock scene played? NOT the door — the door opens the moment
+     * the gate passes, which is exactly when this scene is still due. The
+     * beat is the scene's own "already played" guard and it is the beat's
+     * only writer (audit 2026-09-11 §F2).
+     */
     private async hasPondBeat(): Promise<boolean> {
         try {
             return await this.storyState.hasBeat('square.pond');
@@ -288,8 +306,8 @@ export class LandingScene extends DistrictScene {
     }
 
     /**
-     * A closed line while the pond is forgotten (`square.pond` unset), the
-     * full-view lake once the unlock scene has played. The walker is held
+     * A closed line while the pond is forgotten, the full-view lake once it
+     * is remembered. The walker is held
      * (`dialogBusy`) until the pond has closed and its lake has let Phaser go.
      */
     private async openPondStation(): Promise<void> {
@@ -326,22 +344,18 @@ export class LandingScene extends DistrictScene {
      * pier the player is standing on, and the grudge he nods at (Manaphy's
      * spring, "next door") is genuinely next door, 152px up the path.
      *
-     * The gates are the square's, unchanged: first-graypatch + Tiny Woods
-     * cleared, or the rank tier as the slow path. They are NOT the gates the
-     * campaign registry declares for `square.pond` (the charter + Frosty
-     * Forest), so the scene keeps them: the beat is recorded through the
-     * director when this arrival's answer was the pond, and straight onto the
-     * save when only the scene's own gate opened it.
+     * It plays when the pond's DOOR is open and the scene has not played yet
+     * — the door being the pond's town-feature row (first graypatch + Tiny
+     * Woods cleared, or Bronze rank). That is NOT the gate the campaign
+     * registry declares for `square.pond` (the charter + Frosty Forest), so
+     * the beat is recorded through the director when this arrival's answer
+     * was the pond, and straight onto the save when only the door opened it.
      */
     private async maybePlayPondUnlock(due: DueStoryBeat | null): Promise<void> {
-        if (!BALANCE.fishingEnabled || this.pondUnlocked || !this.scene.isActive()) return;
+        if (!this.scene.isActive()) return;
         try {
-            const profile = await this.save.getProfile();
-            const fastPath =
-                (await this.storyState.hasBeat('act1.first-graypatch')) &&
-                this.progress.isCleared('tiny-woods');
-            const slowPath = rankForRp(profile.rankPoints).tier >= BALANCE.fishPondRankTier;
-            if (!fastPath && !slowPath) return;
+            if (await this.hasPondBeat()) return;
+            if (!(await this.isPondOpen())) return;
             const script =
                 (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
             if (!script || !this.scene.isActive()) return;

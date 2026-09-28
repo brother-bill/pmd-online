@@ -22,15 +22,23 @@ import type { Gate, GateSnapshot } from '../lib/progression/gate';
  * (audit 2026-09-11 §F1/§F2). Nothing is lost: every gate input here is
  * monotonic, so a gate that has passed cannot later fail.
  *
+ * A row is also its station's DOOR: every station that enforces a gate
+ * (the pond, the dojo, the café, the square's feature stations) asks
+ * `FeatureGateService.isRemembered()`, the same read the Charter page
+ * renders, so the place and the ledger cannot tell the player two things
+ * (audit 2026-09-11 §F3/§F4). The pond and dojo rows used to disagree with
+ * their doors; they now carry the doors' own predicates, which is also
+ * what doc 19 §3.1 asks for.
+ *
  * ── The ladder (anchors are RECOMMENDATIONS — the story team moves them
  *    by editing this table; nothing else changes) ─────────────────────────
  *
  * | feature | opens on (unlock)                          | slow path (§4.1) |
  * |---------|--------------------------------------------|------------------|
  * | chat    | guild induction (`act1.guild-induction`)   | Bronze rank      |
- * | pond    | charter + Frosty Forest cleared            | Silver rank      |
+ * | pond    | first graypatch + Tiny Woods cleared       | Bronze rank      |
  * | yard    | charter + Mt. Thunder cleared              | Silver rank      |
- * | dojo    | charter + Mt. Blaze cleared                | Gold rank        |
+ * | dojo    | Act 1 finished (`act1.lugia`)              | Silver rank      |
  * | plot    | charter + Silver rank                      | Western Cave     |
  * | post    | charter + Gold rank                        | Buried Relic     |
  * | restaurant | charter + Tiny Woods cleared            | Bronze rank      |
@@ -94,16 +102,24 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         slowPath: { kind: 'rank', tier: 2 },
     },
     {
+        // The pond's door (doc 19 §3.1 row 2, doc 27 §1): the first graypatch
+        // plus Tiny Woods, or Bronze rank. Doc 19 wants Tiny Woods cleared
+        // TWICE (the second visit finds the Old Rod), which clear counts
+        // cannot say until doc 21 M-E persists them — so it is once, here and
+        // in the unlock scene alike, because the scene reads this row.
         id: 'pond',
         station: 'pond',
         unlock: {
             kind: 'all',
-            of: [CHARTER, { kind: 'cleared', dungeonId: 'frosty-forest' }],
+            of: [
+                { kind: 'beat', beat: 'act1.first-graypatch' },
+                { kind: 'cleared', dungeonId: 'tiny-woods' },
+            ],
         },
         beat: 'square.pond',
         keyBase: 'story.square.pond',
         keeper: 'Manaphy',
-        slowPath: { kind: 'rank', tier: 3 },
+        slowPath: { kind: 'rank', tier: 2 },
     },
     {
         id: 'yard',
@@ -118,16 +134,17 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         slowPath: { kind: 'rank', tier: 3 },
     },
     {
+        // The dojo's door (doc 19 §3.1 row 5, owner 2026-09-28): Act 1
+        // finished, or Silver rank for a player who never finished it but
+        // has clearly earned the invitation. Tier numbers are RANK_TIERS'
+        // own (Normal 1 … Guildmaster 10).
         id: 'dojo',
         station: 'dojo',
-        unlock: {
-            kind: 'all',
-            of: [CHARTER, { kind: 'cleared', dungeonId: 'mt-blaze' }],
-        },
+        unlock: { kind: 'beat', beat: 'act1.lugia' },
         beat: 'square.dojo',
         keyBase: 'story.square.dojo',
         keeper: 'Ampharos',
-        slowPath: { kind: 'rank', tier: 4 },
+        slowPath: { kind: 'rank', tier: 3 },
     },
     {
         id: 'plot',

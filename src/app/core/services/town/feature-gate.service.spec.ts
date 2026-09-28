@@ -77,9 +77,9 @@ describe('FeatureGateService', () => {
 
     it('an anchor coming true remembers the feature WITHOUT marking its beat', async () => {
         const { service, markedBeats } = configure({
-            beats: { 'spine.square.charter': true },
+            beats: { 'spine.act1.first-graypatch': true },
             rankPoints: 0,
-            clearedIds: ['frosty-forest'],
+            clearedIds: ['tiny-woods'],
         });
         expect(await service.isRemembered('pond')).toBe(true);
         // The beat stays the unlock scene's to write — stamping it here is
@@ -93,10 +93,10 @@ describe('FeatureGateService', () => {
     it('the slow path opens the same door without the anchor', async () => {
         const { service } = configure({
             beats: {},
-            rankPoints: rpFor(3),
+            rankPoints: rpFor(2),
             clearedIds: [],
         });
-        // pond's slow path is Silver rank — no charter, nothing cleared
+        // pond's slow path is Bronze rank — no story beat, nothing cleared
         expect(await service.isRemembered('pond')).toBe(true);
     });
 
@@ -122,6 +122,8 @@ describe('FeatureGateService', () => {
         const beats = {
             'spine.square.charter': true,
             'spine.act1.guild-induction': true,
+            'spine.act1.first-graypatch': true,
+            'spine.act1.lugia': true,
         };
         const { service, markedBeats, saveWrites } = configure({
             beats,
