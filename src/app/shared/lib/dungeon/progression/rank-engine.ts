@@ -1,13 +1,14 @@
+import { rankTierForRp } from '@singularity/pmd-contracts';
 import type { RankTier } from '../../../config/rank.config';
 import { RANK_TIERS, RP_AWARDS } from '../../../config/rank.config';
 
-/** The tier reached with `rp` cumulative rank points. */
+/**
+ * The tier reached with `rp` cumulative rank points — the server's own
+ * `rankTierForRp`, so the client can never name a different tier than the
+ * one api-time attests.
+ */
 export function rankForRp(rp: number): RankTier {
-    let current = RANK_TIERS[0];
-    for (const tier of RANK_TIERS) {
-        if (rp >= tier.rpNeeded) current = tier;
-    }
-    return current;
+    return RANK_TIERS[rankTierForRp(rp) - 1];
 }
 
 export interface RankProgress {

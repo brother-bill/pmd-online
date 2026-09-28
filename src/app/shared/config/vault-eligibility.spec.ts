@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRADE_RULES, isVaultEligible, priceBoundsFor } from '@singularity/pmd-contracts';
+import { TRADE_RULES, isVaultEligible, priceBoundsFor, stallSlotsForTier } from '@singularity/pmd-contracts';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from './item-registry';
 import { RANK_TIERS } from './rank.config';
 
@@ -67,16 +67,17 @@ describe('vault eligibility (doc 24 §5)', () => {
     });
 });
 
-describe('stall slots (doc 24 §6)', () => {
-    it('every rank tier declares one', () => {
+describe('stall slots (doc 24 §6) — the Post\'s own rule, stallSlotsForTier', () => {
+    it('every rank tier gets at least one', () => {
         for (const tier of RANK_TIERS) {
-            expect(tier.stallSlots).toBeGreaterThanOrEqual(1);
+            expect(stallSlotsForTier(tier.tier)).toBeGreaterThanOrEqual(1);
         }
     });
 
     it('never shrinks as the team ranks up', () => {
         for (let i = 1; i < RANK_TIERS.length; i++) {
-            expect(RANK_TIERS[i].stallSlots).toBeGreaterThanOrEqual(RANK_TIERS[i - 1].stallSlots);
+            expect(stallSlotsForTier(RANK_TIERS[i].tier))
+                .toBeGreaterThanOrEqual(stallSlotsForTier(RANK_TIERS[i - 1].tier));
         }
     });
 });
