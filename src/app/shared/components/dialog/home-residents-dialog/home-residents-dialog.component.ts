@@ -310,6 +310,14 @@ type ResidentSide = 'here' | 'waiting';
                rather than a second state of the dialog (see .panel below).
                Nothing here sizes the frame itself, so there is no
                :not(.size-full) rule to keep in step with the modifier. */
+            /* Its own line box: the Japanese title is CJK, which the game
+               font does not carry, so the fallback face sizes the line and
+               the global h2.title 0.625 would halve it. Specificity (0,2,2)
+               beats the global rule outright (ui-scale.config.spec.ts). */
+            app-pmd-dialog-frame h2.title {
+                line-height: 1.2;
+            }
+
             .title {
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
