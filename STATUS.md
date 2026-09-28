@@ -18,7 +18,7 @@ line** (added 2026-09-21) before building from it — "written by a fleet job
 as a proposal" is not a decision, and doc 18 is the cautionary tale.
 
 **Size as of 2026-09-28** (recounted by listing the tree and loading the
-registries): 579 unit spec files under `src/`, 38 Playwright specs under
+registries): 595 unit spec files under `src/`, 38 Playwright specs under
 `e2e/tests/` (down from 53 — the 2026-09-22 consolidation moved engine-only
 specs into unit specs), 104 dungeons (`dungeon-registry.spec.ts:16` pins the
 length), 26 story quests (`STORY_QUESTS`), 526 `ITEM_REGISTRY` entries (313
@@ -95,6 +95,30 @@ One line per merged pmd-online PR, from `git log origin/main` (UTC day, so
 - **#465** feat(controls): a Controls dialog remaps keyboard and pad bindings from the hub menu
 - **#466** feat(spar): the lobby's seating is replicated and its ready/start handshake is sequenced, acked and resent (doc 39 §2.11)
 - **#467** fix(ui): `--pmd-info` / `--pmd-ok` / `--pmd-warn` tokens; no `--pmd-menu-border` inside a border shorthand
+- **#468** docs: design-doc status passthrough; this section's first half
+- **#469** feat(status): Whiffer, Sleepless and Embargo, each off the move that causes it (doc 30 §1.1)
+- **#470** fix(multiplayer): one `electHost` (`shared/lib/multiplayer/host-election.ts`) for the floor, Play Yard tables, dojo lobby, restaurant and spar betting pool; the 8-player party cap is enforced on join (`partyFull`, and `admittedOnly` drops the joiner's traffic)
+- **#471** perf(minimap): the wall layer is cached; a blink redraws markers only
+- **#472** fix(errors): unhandled rejections reach `CrashReportService`; the dungeon's fire-and-forget save writes `.catch(reportRejection(where))`
+- **#473** fix(multiplayer): Play Yard table intents are sequenced, acked and resent (doc 39 §2.10)
+- **#474** feat(yard): Munchlax's prize wall — play tickets buy tables and phrases (doc 26 §5)
+- **#475** fix(a11y): partner select is an icon grid — arrows/d-pad move, Enter/A picks, strings keyed
+- **#476** fix(a11y): the dungeon HUD's inline English is keyed; spokes and done jobs say their state
+- **#477** fix(multiplayer): a host promoted mid-floor spawns reinforcements — the gate reads the live `isPuppet()`
+- **#478** fix(multiplayer): stairs votes, table hello/bye/snapReq and presence go through `parse.ts` validators like every other party channel (MP-1)
+- **#479** docs: AGENTS.md regenerated
+- **#480** test(dungeon): `tile-interaction-handler` spec — Poké pile, shop hold, full bag, stairs > item > trap
+- **#481** i18n: the personality quiz and natures in es and ja
+- **#482** refactor(dungeon): `RETURN_TO_HUB` settlement becomes `returnToHub()` plus a pure expedition-settlement module
+- **#483** i18n: the combat log (`dungeon.log.*`) in es and ja
+- **#485** test(unit): generator/move-offer spec timeouts cut, one reachability sweep, no real-timer sleeps
+- **#486** types(dialog): `DialogService.open<T, D, R>` returns a typed `DialogRef<R, T>`; the 16 `closed as unknown as` casts are gone
+- **#487**, **#491**, **#493**, **#495** i18n: every `story.*` namespace in es and ja (what still matches English is proper names)
+- **#488** docs: the owner's "not now — stability first" decisions (see Known gaps)
+- **#489** feat(dungeon): the first-clear cap never goes below `BALANCE.starterLevel` (5), now the one starting level
+- **#490** refactor(mp): multiplayer timings (`partyPresenceIntervalMs`, `floorHashIntervalMs`, `yard*`, `homeVisitHostTickMs`) live in `BALANCE`; `protocol.ts` keeps only wire constants
+- **#492** fix(unlock-ledger): `prizeSource` is set by the prize-granting paths, so an ordinary boss recruit no longer writes a Pit-trial row
+- **#494** feat(dojo): 'kit' spars hand out `DOJO_KIT`; a loss or draw pays 1 ticket
 
 ## Completed (design plan M0–M9)
 
@@ -187,8 +211,8 @@ cast (the story-production pass writes the rest).
   one bubble at a time; never opens a dialog, never takes focus or input, and
   yields to cutscenes, dialogs, the menu, the chat panel and fishing.
 - **Seed content** — 32 entries / 79 lines across all 14 station NPCs, keyed
-  `story.chatter.*` + `story.cast.*` in en/es/ja (es/ja carry English, the
-  documented launch policy), in doc 20 §3's register: the Kecleon eighty-Poké
+  `story.chatter.*` + `story.cast.*` in en/es/ja (translated 2026-09-28,
+  #487/#495; they carried English at launch), in doc 20 §3's register: the Kecleon eighty-Poké
   feud, Persian vs Chansey's filing, Ampharos's lamp list, five rank bands
   talking about your team, and both `bidoof-savings` outcomes.
 - **A11y** — the Team Log's Town page is now "Overheard in the square", a
