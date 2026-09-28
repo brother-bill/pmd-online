@@ -216,7 +216,15 @@ interface ParkableLoop {
         .interaction-target span { color: var(--pmd-gold, #ffd54a); font-weight: bold; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; text-align: center; background: #17130f; }
         .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .deck { flex: 0 1 auto; max-height: 45%; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8)); border-top: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25)); }
+        .deck { flex: 0 1 auto; max-height: 45%; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(12px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)) calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8)); border-top: 1px solid rgba(255, 255, 255, 0.5); }
+        /* The deck's rule line (UI audit 2026-09-11 #6). It used to read
+           var(--pmd-menu-border), which is a border-IMAGE value (url(...) 8):
+           inside a border shorthand the declaration is invalid at
+           computed-value time, so the line vanished once the CDN asset
+           loaded. Not var(--hud-panel-border) either: its white at 0.28
+           alpha is only about 2.3:1 over --hud-panel-bg, under the 3:1 a
+           visible boundary needs (WCAG 1.4.11). White at 0.5 alpha is 4.4:1
+           or better over that panel whatever the stage behind it shows. */
         .deck-info { flex: 1 1 calc(220px * var(--ui-dialog-zoom-inv, 0.3333)); min-width: 0; }
         .verbs { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .quality { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
