@@ -212,6 +212,20 @@ the entry's `species`/`shiny`/`dexNo` disagree with the row (a client tried to
 re-skin a registered Pokémon). A roster entry claiming a register uuid the
 user does not hold is stripped from the accepted blob and logged.
 
+**Evolution is not a re-skin** (2026-09-28). Evolving at the Luminous Spring
+(doc 12) is the one legitimate way a registered Pokémon's species changes,
+and the register learns it from the next synced save: a species that the
+row's species evolves into — forward only, one step or several, along the
+Spring's own edges — moves the row's `species`/`dexNo` to the evolved form,
+with the dex number from the shared table. The edges are
+`EVOLUTION_EDGES` in `libs/pmd-contracts`, generated from the client's
+`evolutionTargets` (`pnpm run generate:evolution-edges`); `evolution.spec.ts`
+fails when the two disagree. Backwards, across a branch, or off the line is
+still the keyed 400. What was minted stays in `provenance`, which is never
+edited. Until this landed the register did not know about evolution at all,
+so a player who evolved a registered Pokémon had **every** save refused —
+boot and checkpoint alike — and the server kept the last save from before it.
+
 **Cap.** `PmdSaveBlobSchema.roster` gets `.max(BALANCE.rosterCap)` (1000) in
 `libs/pmd-contracts`, and the register enforces `count(user, status active)
 ≤ 1000` on every mint (§6).
