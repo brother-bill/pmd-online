@@ -607,7 +607,7 @@ type ResidentSide = 'here' | 'waiting';
                 margin: 6px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
         `,
     ],

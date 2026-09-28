@@ -185,7 +185,7 @@ export interface ExpeditionResultsData {
             .subtitle {
                 margin: 2px 0 10px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .lines {

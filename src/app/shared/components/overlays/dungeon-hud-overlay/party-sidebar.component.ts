@@ -267,11 +267,11 @@ import { locationKeyFor } from '../../../config/scene-registry';
 
             .turn-banner {
                 background: var(--hud-panel-bg);
-                border: 2px solid #80d8ff;
+                border: 2px solid var(--pmd-info);
                 border-radius: 4px;
                 padding: 5px 8px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: #80d8ff;
+                color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 text-align: center;
             }
@@ -283,7 +283,7 @@ import { locationKeyFor } from '../../../config/scene-registry';
 
             .turn-banner.roam {
                 border-color: #81c784;
-                color: #a5d6a7;
+                color: var(--pmd-ok);
             }
 
             .round-no {

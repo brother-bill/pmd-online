@@ -756,7 +756,7 @@ advantage.
 - [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
 - [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`core/services/home/home-editor.store.ts`, `shared/components/overlays/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
-- [ ] Residents from storage-slot roster entries; lines keyed with species variants
+- [x] Residents from storage-slot roster entries; lines keyed with species variants — shipped (`home-residents.service.ts:63` filters `partySlot === -1`; `lineKey`/`speciesVariantKey` at `:120,128` over `story.home.resident.*`)
 - [ ] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT)
 - [ ] Offline face: "the road is quiet" + model homes; nothing in §1–§5, §7 touches the network
 - [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green

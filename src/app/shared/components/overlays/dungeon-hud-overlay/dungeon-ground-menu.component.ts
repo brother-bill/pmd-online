@@ -507,7 +507,7 @@ const PAD_ACTIONS = {
             /* Room-wide moves hit teammates too (canon) — flag it in the
                list, and brighten it when someone is in the blast right now. */
             .ally-warn {
-                color: #ffcc80;
+                color: var(--pmd-warn);
             }
 
             .ally-warn.armed {
@@ -545,7 +545,7 @@ const PAD_ACTIONS = {
 
             .sticky-mark {
                 margin-left: 6px;
-                color: #ffcc80;
+                color: var(--pmd-warn);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
             }

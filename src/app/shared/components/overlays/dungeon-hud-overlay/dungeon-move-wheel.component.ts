@@ -213,7 +213,7 @@ const PAD = {
                 box-sizing: border-box;
                 padding: 0.45em 0.5em;
                 background: var(--hud-panel-bg);
-                border: max(2px, 0.06em) solid #80d8ff;
+                border: max(2px, 0.06em) solid var(--pmd-info);
                 border-radius: 0.25em;
                 color: white;
                 text-align: center;
@@ -276,7 +276,7 @@ const PAD = {
                and light it up when someone is actually in the blast. */
             .ally-warn {
                 font-size: 0.7em;
-                color: #ffcc80;
+                color: var(--pmd-warn);
                 line-height: 1.15;
             }
             .ally-warn.armed {

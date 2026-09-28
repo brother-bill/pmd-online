@@ -338,7 +338,13 @@ interface Hole {
                 box-sizing: border-box;
                 width: var(--dig-cell);
                 height: var(--dig-cell);
-                border: 2px solid var(--pmd-menu-border, #6b5433);
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
+                   frame's navy and this element's own fill (WCAG 1.4.11);
+                   --hud-panel-border, at 0.28, is only 2.5:1. */
+                border: 2px solid rgba(255, 255, 255, 0.5);
                 border-radius: 6px;
                 background: color-mix(in srgb, var(--hud-panel-bg, #2b2118) 85%, black);
                 cursor: pointer;

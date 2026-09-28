@@ -102,7 +102,7 @@ export interface DojoResultsData {
             .announce {
                 margin: 0 0 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .lines {

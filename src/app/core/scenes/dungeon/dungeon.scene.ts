@@ -2043,6 +2043,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The opener called this match off before it began (doc 39 §2.11 part
+     * 3): a seat never received the start. Leave the mat WITHOUT the
+     * forfeit `leaveSparArena` submits — an abort is not a forfeit, not a
+     * draw and not a loss, so nothing about this match may reach a result.
+     */
+    abortSparArena(): void {
+        if (!this.run.sparring()) return;
+        this.floorSync.onMatchEnded = undefined;
+        this.closeSparResult();
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        this.dojoArena = undefined;
+        this.dungeonTurnStore.endDungeon();
+        this.changeScene();
+    }
+
+    /**
      * Sparring result (doc 25 §6). Offered to everyone — fighters and
      * spectators alike — but only the host can actually open the next game
      * of a series, so only the host is shown Rematch.

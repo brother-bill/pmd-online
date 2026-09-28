@@ -11,6 +11,7 @@ import {
     earnDojoTickets,
     emptyDojoRecord,
     spendDojoTickets,
+    refundDojoTickets,
     ticketsEarnableToday,
     type PmdDojoRecord,
 } from '../../../shared/lib/economy/dojo-tickets';
@@ -156,6 +157,23 @@ export class TownRecordsService {
             // Declining writes nothing at all: the refusal IS the record
             // coming back unchanged.
             return { patch: spent ? { dojo: record } : {}, result: { record, spent } };
+        });
+    }
+
+    /**
+     * Credit back a spend whose match never happened (doc 39 §2.11 — the
+     * opener's `dojoStart` was never acknowledged, so the spar aborted).
+     * Same ledger as `spendDojoTickets`: the compensating half of the one
+     * invariant that a ticket is spent BEFORE any match can exist.
+     */
+    async refundDojoTickets(count = 1, now = new Date()): Promise<PmdDojoRecord> {
+        return this.save.mutateTownRecords<PmdDojoRecord>(current => {
+            const dojo = dojoRecordForDay(
+                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
+                now,
+            );
+            const record = refundDojoTickets(dojo, count);
+            return { patch: record === dojo ? {} : { dojo: record }, result: record };
         });
     }
 

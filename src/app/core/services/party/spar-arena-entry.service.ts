@@ -38,5 +38,15 @@ export class SparArenaEntryService {
                 void scene.transitionTo(Scenes.Dungeon, DungeonScene);
             });
         });
+        // A start that some seat never acknowledged is called off (doc 39
+        // §2.11): whoever already stands on that mat leaves it, result-free.
+        effect(() => {
+            const aborted = this.dojo.abortedStart();
+            const scene = this.scene();
+            if (!aborted || !(scene instanceof DungeonScene)) return;
+            untracked(() => {
+                if (this.run.sparring()?.seed === aborted.seed) scene.abortSparArena();
+            });
+        });
     }
 }
