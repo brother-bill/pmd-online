@@ -13,6 +13,7 @@
  * which is erased before it runs. If a future script needs the VALUES, check
  * that chain before adding a fourth link to it.
  */
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from './balance.config';
 import { emotePrizeId, fishingEmotes } from './emote-registry';
 
@@ -333,33 +334,14 @@ export function fishingOwnables(): readonly FishingOwnable[] {
 // ─── Daily contest ───
 
 /**
- * FNV-1a + mulberry32, duplicated from rng.ts on purpose (established
- * pattern: scripts and seeded day-key pickers stay off the gameplay RNG
- * stream so a contest lookup can never consume a gameplay draw).
- */
-function hashString(input: string): number {
-    let h = 2166136261;
-    for (let i = 0; i < input.length; i++) {
-        h ^= input.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
-}
-
-function mulberry32(seed: number): () => number {
-    let a = seed | 0;
-    return () => {
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-/**
  * The day's contest species — one seeded pick over common + uncommon, keyed
  * on `hash(dayKey + 'fish')` so every client (and an offline one) agrees.
  * Uses the same UTC day key as the daily board (`utcDayKey`, pmd-contracts).
+ *
+ * Draws from its own stream, never the gameplay RNG (established pattern:
+ * seeded day-key pickers stay off it so a contest lookup can never consume a
+ * gameplay draw). The shared `mulberry32` is a factory — every call returns
+ * an independent generator — so using pmd-contracts' copy keeps that.
  */
 export function contestSpeciesForDayKey(
     dayKey: string,

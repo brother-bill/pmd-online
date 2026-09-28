@@ -101,10 +101,7 @@ interface VisitRow {
         AutoScrollOverflowDirective,
     ],
     template: `
-        <app-pmd-dialog-frame
-            role="dialog"
-            [attr.aria-label]="t('story.home.visit.title')"
-            scroll="none">
+        <app-pmd-dialog-frame [label]="t('story.home.visit.title')" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.home.visit.title') }}</h2>
 
             <app-pmd-tab-strip
