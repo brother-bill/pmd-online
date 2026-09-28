@@ -215,6 +215,30 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         expect((failure as SaveDatabaseOpenError).detail).toContain('IndexedDB API missing');
     });
 
+    it('a migration that never finishes (a tab holding the leader election) ends in a reported failure', async () => {
+        const name = uniqueDbName('stuck');
+        await (await saveFromV5Build(name)).close();
+        const stuck = creators();
+        stuck[TOWN] = {
+            ...stuck[TOWN],
+            // Stands in for the leader election a failed #444 tab never
+            // gives up: this tab's migration simply never gets to run.
+            migrationStrategies: { ...strategies1to5, 6: () => new Promise(() => undefined) },
+        };
+        const failure = await openSaveDatabase({
+            name,
+            storage: saveTestStorage(),
+            collections: stuck,
+            lock: noLock,
+            multiInstance: false,
+            migrationTimeoutMs: 50,
+        }).then(
+            () => null,
+            (error: unknown) => error,
+        );
+        expect(failure).toMatchObject({ code: 'MIGRATION_TIMEOUT', collection: TOWN });
+    });
+
     it('(a) is not it: a tab still open on the old build does not break the new tab\'s migration — the new tab breaks IT', async () => {
         const name = uniqueDbName('two-tabs');
         // Tab 1, the v5 build, stays open with the player's save in it.

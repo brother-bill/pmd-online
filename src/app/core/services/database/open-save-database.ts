@@ -83,6 +83,33 @@ export const webLock: SaveDatabaseLock = async (name, work) => {
 export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
 
 /**
+ * How long one collection's migration may take before the open gives up.
+ *
+ * Not for slow migrations — a thousand-Pokémon roster migrates in seconds.
+ * For the one that never STARTS: RxDB runs a migration only in the tab that
+ * wins that collection's leader election, and a tab that failed its own
+ * migration keeps its leadership until it is closed (the error path never
+ * closes the election's channel). A tab still open on #444's build is such a
+ * tab. Without a bound, this tab would wait for it forever, holding the open
+ * lock, with no dialog — the dead Play button again.
+ */
+export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
+
+export const MIGRATION_TIMEOUT_CODE = 'MIGRATION_TIMEOUT';
+
+/** Codes whose likeliest cause is another tab of the game; the dialog says so. */
+export const OTHER_TAB_CODES: readonly string[] = [LOCK_TIMEOUT_CODE, MIGRATION_TIMEOUT_CODE];
+
+/** `work`, or `onTimeout()`'s error once `ms` have passed without it settling. */
+function bounded<T>(work: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expiry = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(onTimeout()), ms);
+    });
+    return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Why the save database would not open, in the two facts support needs:
  * RxDB's error code (`DM4`, `DB6`, …; `LOCK_TIMEOUT` for the wait above) and
  * the collection it happened in (null when it was not collection-specific).
@@ -196,6 +223,8 @@ export interface OpenSaveDatabaseOptions {
     multiInstance?: boolean;
     /** Told about every stale ERROR cleared, before the retry runs. */
     onMigrationReset?: (reset: ResetMigration) => void;
+    /** Defaults to `SAVE_MIGRATION_TIMEOUT_MS`. */
+    migrationTimeoutMs?: number;
 }
 
 /** The lock every tab of this build queues on to open `name`. */
@@ -246,7 +275,17 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             for (const name of Object.keys(options.collections)) {
                 current = name;
                 const collection = database.collections[name];
-                if (await collection.migrationNeeded()) await collection.migratePromise(10);
+                if (!(await collection.migrationNeeded())) continue;
+                await bounded(
+                    collection.migratePromise(10),
+                    options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
+                    () =>
+                        new SaveDatabaseOpenError(
+                            MIGRATION_TIMEOUT_CODE,
+                            name,
+                            'the migration did not finish; another tab may be holding it',
+                        ),
+                );
             }
             return database;
         } catch (error) {

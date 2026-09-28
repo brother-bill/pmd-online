@@ -16,7 +16,10 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import type { SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
+import {
+    OTHER_TAB_CODES,
+    type SaveDatabaseOpenError,
+} from '../../../../core/services/database/open-save-database';
 
 /**
  * Reloads the page. A token rather than a bare `location.reload()`, because a
@@ -91,6 +94,12 @@ export type RecoveryStep =
                     <span> ({{ failure.collection }})</span>
                 }
             </p>
+            @if (otherTab) {
+                <p class="body">
+                    The game may be open in another tab or window. Close the others, then
+                    reload.
+                </p>
+            }
             <details class="details">
                 <summary>Technical details</summary>
                 <p class="detail-text">{{ failure.detail }}</p>
@@ -249,6 +258,7 @@ export type RecoveryStep =
 })
 export class SaveDatabaseFailureDialogComponent {
     protected readonly failure = inject<SaveDatabaseOpenError>(DIALOG_DATA);
+    protected readonly otherTab = OTHER_TAB_CODES.includes(this.failure.code);
     protected readonly auth = inject(PmdAuthService);
     private readonly sync = inject(SyncService);
     private readonly db = inject(DatabaseService);

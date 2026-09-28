@@ -21,7 +21,14 @@ const CLOUD = {
     savedAt: '2026-09-27T12:00:00.000Z',
 } as unknown as PmdSaveBlob;
 
-async function render(options: { signedIn?: boolean; cloud?: PmdSaveBlob | null; restores?: boolean } = {}) {
+async function render(
+    options: {
+        signedIn?: boolean;
+        cloud?: PmdSaveBlob | null;
+        restores?: boolean;
+        failure?: SaveDatabaseOpenError;
+    } = {},
+) {
     const signedIn = signal(options.signedIn ?? true);
     const reload = vi.fn();
     const pullSnapshot = vi.fn(async () => (options.cloud === undefined ? CLOUD : options.cloud));
@@ -32,7 +39,7 @@ async function render(options: { signedIn?: boolean; cloud?: PmdSaveBlob | null;
         imports: [SaveDatabaseFailureDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close: vi.fn() } },
-            { provide: DIALOG_DATA, useValue: FAILURE },
+            { provide: DIALOG_DATA, useValue: options.failure ?? FAILURE },
             { provide: PAGE_RELOAD, useValue: reload },
             { provide: SyncService, useValue: { pullSnapshot, restoreIntoRecreatedDatabase } },
             { provide: DatabaseService, useValue: { openFailure } },
@@ -75,6 +82,15 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         expect(text).toContain('Error code: DM4');
         expect(text).toContain('(pmdTownRecords)');
         expect(el.querySelector('details')?.textContent).toContain('RxStorageInstanceDexie is closed');
+    });
+
+    it('points at other tabs only when another tab is the likely cause', async () => {
+        expect((await render()).el.textContent).not.toContain('another tab');
+        TestBed.resetTestingModule();
+        const stuck = new SaveDatabaseOpenError('MIGRATION_TIMEOUT', 'pmdTownRecords', 'waited');
+        expect((await render({ failure: stuck })).el.textContent).toContain(
+            'The game may be open in another tab or window. Close the others, then reload.',
+        );
     });
 
     it('offers exactly the two ways out, and Reload reloads', async () => {
