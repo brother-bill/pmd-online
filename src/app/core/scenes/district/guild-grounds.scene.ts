@@ -64,6 +64,7 @@ import type {
 } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
 import { dojoDoorsOpen, getDojoBout, getDojoRuleset } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
 import { previewLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import {
     YARD_OPENING_BEAT,
@@ -122,6 +123,13 @@ export class GuildGroundsScene extends DistrictScene {
     private dojoUnlocked = false;
     /** A dungeon-select-style dialog owns the scene (the dojo's mat list). */
     private selectOpen = false;
+    /**
+     * This visit's arrival moment (doc 35 §2.1 `hub-enter` at this district),
+     * asked on arrival and read when the Play Yard's opening plays — the
+     * registry homes `square.yard` here, but Munchlax still opens it at the
+     * yard's own table.
+     */
+    private arrivalBeat: Promise<DueStoryBeat | null> = Promise.resolve(null);
 
     constructor() {
         super(NORTH_DESCRIPTOR);
@@ -143,6 +151,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.marquee = undefined;
         this.cafe = undefined;
         this.selectOpen = false;
+        this.arrivalBeat = Promise.resolve(null);
     }
 
     protected override districtStations(): readonly DistrictStationDef[] {
@@ -205,6 +214,21 @@ export class GuildGroundsScene extends DistrictScene {
         // flower, and each sheet is a separate atlas fetch — holding the
         // fade-in on them would trade a visible delay for a lawn.
         void this.createSetDressing();
+
+        this.raiseArrivalMoment();
+    }
+
+    /**
+     * Arriving here is a story moment: `hub-enter` at this district (doc 35
+     * §2.1). Nothing plays on arrival — the one beat the registry homes on
+     * this district waits for the Play Yard's table — so the answer is only
+     * held for `openPlayYard`.
+     */
+    private raiseArrivalMoment(): void {
+        this.arrivalBeat = this.raiseStoryMoment({
+            kind: 'hub-enter',
+            where: this.descriptor.key,
+        });
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -760,7 +784,11 @@ export class GuildGroundsScene extends DistrictScene {
                             }),
                         yardOpeningAnimations(),
                     );
-                    await this.storyState.markBeat(YARD_OPENING_BEAT);
+                    // Through the director when this visit's arrival was
+                    // handed the yard; the table has always opened it with
+                    // no gate but the beat, while the registry waits for the
+                    // charter and Mt. Thunder.
+                    await this.recordStoryBeat(await this.arrivalBeat, YARD_OPENING_BEAT);
                 }
             }
         } catch (error) {
