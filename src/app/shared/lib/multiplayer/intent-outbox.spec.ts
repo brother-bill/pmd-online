@@ -6,6 +6,7 @@ import {
     dueAt,
     giveUpAt,
     reanchorOutbox,
+    rebaseOutbox,
     retireThrough,
     supersede,
 } from './intent-outbox';
@@ -122,5 +123,38 @@ describe('intent-outbox', () => {
         const fresh = reanchorOutbox(createOutbox<Msg>(), 12);
         expect(fresh.seq).toBe(12);
         expect(allocate(fresh, { kind: 'ia', n: 1 }, 0).entry.seq).toBe(13);
+    });
+
+    describe('rebaseOutbox (a host that buffers nothing past a hole, doc 39 §2.10)', () => {
+        const seqs = (box: Outbox<Msg>) => box.entries.map(e => [e.seq, e.payload.n]);
+
+        it('is a no-op when the pending run already follows the watermark', () => {
+            const box = fill(3);
+            expect(rebaseOutbox(box, 0)).toBe(box);
+            const retired = rebaseOutbox(box, 1);
+            expect(retired.seq).toBe(3);
+            expect(seqs(retired)).toEqual([[2, 2], [3, 3]]);
+        });
+
+        it('closes a given-up hole by renumbering what queued behind it', () => {
+            // #2 was given up: the host, at 1, would drop #3 and #4 forever.
+            const box = { ...fill(4), entries: fill(4).entries.filter(e => e.seq !== 2) };
+            const rebased = rebaseOutbox(box, 1);
+            expect(seqs(rebased)).toEqual([[2, 3], [3, 4]]);
+            expect(rebased.seq).toBe(3);
+        });
+
+        it('winds the counter back to a host that never saw it (we hosted alone, then merged)', () => {
+            const rebased = rebaseOutbox(createOutbox<Msg>(4), 0);
+            expect(rebased).toEqual({ seq: 0, entries: [] });
+            expect(allocate(rebased, { kind: 'ia', n: 9 }, 0).entry.seq).toBe(1);
+        });
+
+        it('renumbers past a host that remembers more of us than we ever sent', () => {
+            // Those were taken for duplicates, never applied — so never retired.
+            const rebased = rebaseOutbox(fill(2), 7);
+            expect(seqs(rebased)).toEqual([[8, 1], [9, 2]]);
+            expect(rebased.seq).toBe(9);
+        });
     });
 });

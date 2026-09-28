@@ -136,3 +136,30 @@ export function reanchorOutbox<T>(box: Outbox<T>, seenOfSelf: number): Outbox<T>
     const retired = retireThrough(box, seenOfSelf);
     return seenOfSelf > retired.seq ? { seq: seenOfSelf, entries: retired.entries } : retired;
 }
+
+/**
+ * After adopting a snapshot from a host that buffers NOTHING past a hole
+ * (the table's `TableHost.receive`): make the outbox continue exactly where
+ * the host's watermark for us stands. Entries it saw are retired; the rest
+ * are renumbered `seenOfSelf + 1, + 2, …` in their original order, and the
+ * counter follows them.
+ *
+ * That is safe only for such a host, because every entry above its watermark
+ * is then one it provably never applied — so a new number cannot make it
+ * land twice. And it is what heals the cases `reanchorOutbox` cannot: a
+ * given-up entry's hole (the host would drop every later seq forever), a
+ * counter that ran on at a table we were hosting alone before a merge, and a
+ * host that remembers more of us than this client ever sent (entries it
+ * took for duplicates are renumbered past its memory, not retired).
+ */
+export function rebaseOutbox<T>(box: Outbox<T>, seenOfSelf: number): Outbox<T> {
+    const pending =
+        seenOfSelf > box.seq ? box.entries : box.entries.filter(entry => entry.seq > seenOfSelf);
+    if (seenOfSelf + pending.length === box.seq && pending.every((entry, i) => entry.seq === seenOfSelf + 1 + i)) {
+        return pending.length === box.entries.length ? box : { seq: box.seq, entries: pending };
+    }
+    return {
+        seq: seenOfSelf + pending.length,
+        entries: pending.map((entry, i) => ({ ...entry, seq: seenOfSelf + 1 + i })),
+    };
+}

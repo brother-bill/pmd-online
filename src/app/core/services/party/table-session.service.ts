@@ -28,6 +28,20 @@ import {
     tableStateHash,
 } from '../../../shared/lib/multiplayer/seq-table';
 import { electHost } from '../../../shared/lib/multiplayer/host-election';
+import {
+    allocate,
+    createOutbox,
+    dueAt,
+    giveUpAt,
+    rebaseOutbox,
+    retireThrough,
+} from '../../../shared/lib/multiplayer/intent-outbox';
+import type { Outbox, OutboxEntry, OutboxTiming } from '../../../shared/lib/multiplayer/intent-outbox';
+import {
+    INTENT_RESEND_INTERVAL_MS,
+    INTENT_RESEND_MAX_TRIES,
+} from '../../../shared/lib/multiplayer/protocol';
+import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -55,7 +69,21 @@ import { SaveService } from '../save/save.service';
  * solo game, and the daily ticket cap bounds even that; yard tickets buy only
  * cosmetics. A NEW payout on this channel that is worth more than its solo
  * equivalent has to validate the outcome itself (audit 2026-09-11 F10).
+ *
+ * **Delivery (doc 39 §2.10).** Every intent — the host's own included — is
+ * numbered and held in `outbox` until the log's `intentsSeen` covers it; the
+ * sweep resends what is unacked (the floor's 2 s × 10) and, past that,
+ * drops it and asks for a snapshot, whose watermark `rebaseOutbox` then
+ * continues from. A host that has never acked anybody (an older build: its
+ * state carries no `intentSeen`) gets unsequenced intents and no resends,
+ * because it would apply every resend.
  */
+/** The floor's resend cadence and give-up bound (doc 39 §2.5, owner Q6). */
+const TABLE_INTENT_TIMING: OutboxTiming = {
+    intervalMs: INTENT_RESEND_INTERVAL_MS,
+    maxTries: INTENT_RESEND_MAX_TRIES,
+};
+
 @Injectable({ providedIn: 'root' })
 export class TableSessionService {
     private readonly session = inject(PartySessionService);
@@ -81,6 +109,8 @@ export class TableSessionService {
     /** Pending persona move (see maybeTakeNpcTurn) — cleared when the table closes. */
     private npcTimer?: ReturnType<typeof setTimeout>;
     private paidOut = false;
+    /** Our sequenced intents the host has not acked yet (doc 39 §2.10). */
+    private outbox: Outbox<TableIntent> = createOutbox();
 
     private readonly _state = signal<TableState | null>(null);
     private readonly _gameId = signal<string | null>(null);
@@ -182,6 +212,7 @@ export class TableSessionService {
             this.npcTimer = undefined;
         }
         this.clearHandlers();
+        this.outbox = createOutbox();
         this.def = null;
         this.host = null;
         this.hostOptions = {};
@@ -263,26 +294,117 @@ export class TableSessionService {
     private submit(intent: TableIntent): void {
         const state = this._state();
         if (!state) return;
+        if (!this.sequenced(state)) {
+            // An older host: it would apply a resend as a second intent.
+            this.session.sendTableIntent({ tableId: state.tableId, from: this.session.selfId, intent });
+            return;
+        }
+        const allocated = allocate(this.outbox, intent, Date.now());
+        this.outbox = allocated.box;
+        this.deliver(allocated.entry);
+    }
+
+    /**
+     * Does this table's host ack intents? Ours does; another host has acked
+     * its own `sit` by the time anyone can see its table, so an empty book
+     * means a host that never will.
+     */
+    private sequenced(state: TableState): boolean {
+        return state.hostId === this.session.selfId || Object.keys(state.intentSeen ?? {}).length > 0;
+    }
+
+    /**
+     * One send of an outbox entry — the first or a resend. A resend is a
+     * network event, never a game one (doc 39 Q4): it goes to the transport,
+     * or, when we host, straight to our own receipt.
+     */
+    private deliver(entry: OutboxEntry<TableIntent>): void {
+        const state = this._state();
+        if (!state) return;
         if (state.hostId === this.session.selfId) {
-            this.hostValidate(this.session.selfId, intent);
+            this.hostReceive(this.session.selfId, entry.payload, entry.seq);
         } else {
             this.session.sendTableIntent({
                 tableId: state.tableId,
                 from: this.session.selfId,
-                intent,
+                intent: entry.payload,
+                seq: entry.seq,
             });
         }
     }
 
-    /** Host path: validate, broadcast, and apply locally through the reducer. */
-    private hostValidate(from: string, intent: TableIntent): void {
+    /**
+     * Host path: dedupe, validate, broadcast, and apply locally through the
+     * reducer. `seq` absent = an older peer's intent, or a persona's move the
+     * host makes itself — neither is acked.
+     */
+    private hostReceive(from: string, intent: TableIntent, seq?: number): void {
         const state = this._state();
         if (!state || !this.host) return;
-        const events = this.host.validate(state, from, intent);
-        if (events.length === 0) return;
-        this.session.broadcastTableEvents(events);
-        for (const event of events) this.applyLocal(event);
+        const receipt = this.host.receive(state, from, intent, seq);
+        if (receipt.verdict === 'duplicate' && from !== this.session.selfId) {
+            // Heard before: our ack went missing, or the sender's count
+            // restarted under our memory of it. The snapshot carries our
+            // watermark, which settles either (`rebaseOutbox`).
+            mplog('table', `duplicate #${seq} from ${from}: answering with a snapshot`);
+            this.session.sendTableSnapshot({ tableId: state.tableId, state }, from);
+        }
+        if (receipt.events.length === 0) return;
+        this.session.broadcastTableEvents(receipt.events);
+        for (const event of receipt.events) this.applyLocal(event);
         this.maybeTakeNpcTurn();
+    }
+
+    /** The log says the host has heard us through `through`. */
+    private retireAcked(through: number | undefined): void {
+        // Above our own count it is a previous incarnation's watermark, which
+        // is the snapshot's to reconcile, not a reason to retire fresh entries.
+        if (through === undefined || through > this.outbox.seq) return;
+        this.outbox = retireThrough(this.outbox, through);
+    }
+
+    /**
+     * Continue the outbox from an adopted state's watermark. Entries whose
+     * numbers moved are sent again at once (the host drops the old numbers);
+     * `resendAll` sends every one, for a newly elected host receiving its own.
+     */
+    private rebase(state: TableState, resendAll = false): void {
+        if (!this.sequenced(state)) {
+            this.outbox = createOutbox();
+            return;
+        }
+        const before = this.outbox.seq;
+        this.outbox = rebaseOutbox(this.outbox, state.intentSeen?.[this.session.selfId] ?? 0);
+        if (!resendAll && this.outbox.seq === before) return;
+        for (const entry of this.outbox.entries) this.deliver(entry);
+    }
+
+    /** Resend what is due; drop what has run out of tries and resync. */
+    private sweepOutbox(now: number): void {
+        const state = this._state();
+        if (!state || this.outbox.entries.length === 0) return;
+        this.retireAcked(state.intentSeen?.[this.session.selfId]);
+        const retry = dueAt(this.outbox, now, TABLE_INTENT_TIMING);
+        this.outbox = retry.box;
+        for (const entry of retry.due) this.deliver(entry);
+        const expired = giveUpAt(this.outbox, now, TABLE_INTENT_TIMING);
+        if (expired.given.length === 0) return;
+        // The snapshot shows the board as the host has it — a move that never
+        // landed is simply still to be made — and its watermark renumbers
+        // whatever is still queued past the hole this leaves.
+        this.outbox = expired.box;
+        mplog('table', `gave up on ${expired.given.length} unacked intent(s): requesting a snapshot`);
+        this.session.requestTableSnapshot(state.tableId);
+    }
+
+    /** Host: a sender left — its next count starts at 1, so forget the last one. */
+    private forgetSender(peerId: string): void {
+        const state = this._state();
+        if (!state || !this.host || state.hostId !== this.session.selfId) return;
+        if (state.intentSeen?.[peerId] === undefined) return;
+        const event = this.host.intentsSeen({ [peerId]: 0 });
+        this.session.broadcastTableEvents([event]);
+        this.applyLocal(event);
     }
 
     private applyLocal(event: TableEvent): void {
@@ -295,6 +417,7 @@ export class TableSessionService {
         const next = applyTableEvent(this.def, state, event);
         if (next === state) return;
         this._state.set(next);
+        if (event.body.kind === 'intentsSeen') this.retireAcked(event.body.through[this.session.selfId]);
         if (next.phase === 'over' && this.paysYard) void this.payOut(next);
     }
 
@@ -318,7 +441,7 @@ export class TableSessionService {
             if (state.hostId !== this.session.selfId) return;
             // `from` is the transport's identity, not the envelope's claim —
             // otherwise any peer could act as any seat.
-            this.hostValidate(from, envelope.intent);
+            this.hostReceive(from, envelope.intent, envelope.seq);
         };
 
         this.session.onTableHello = (payload, from) => {
@@ -346,8 +469,10 @@ export class TableSessionService {
             if (!state || payload.tableId !== state.tableId) return;
             this.members.delete(from);
             this.missingSince.delete(from);
-            if (state.hostId === this.session.selfId) this.releaseSeat(from);
-            else this.reelectHost();
+            if (state.hostId === this.session.selfId) {
+                this.releaseSeat(from);
+                this.forgetSender(from);
+            } else this.reelectHost();
         };
 
         this.session.onTableSnapshotRequest = (tableId, from) => {
@@ -369,6 +494,7 @@ export class TableSessionService {
             this._state.set(snapshot.state);
             this._desynced.set(false);
             this.host?.resumeFrom(snapshot.state.seq);
+            this.rebase(snapshot.state);
             // A merge: the host's table did not have us in it (we were
             // sitting at a table of our own until we heard of theirs).
             const self = this.session.selfId;
@@ -409,6 +535,9 @@ export class TableSessionService {
             const announce = this.host.announceHost(elected);
             this.session.broadcastTableEvents([announce]);
             this.applyLocal(announce);
+            // What we sent the old host and never heard back about is ours
+            // to receive now; the log's watermark says which of it landed.
+            this.rebase(this._state()!, true);
             this.maybeTakeNpcTurn();
         } else if (wasHost) {
             // We were hosting a table of our own until we heard of this one:
@@ -430,12 +559,15 @@ export class TableSessionService {
     }
 
     /**
-     * Presence sweep. A peer who vanishes keeps their seat for
+     * The table's one timer: the intent outbox (doc 39 §2.10), then the
+     * presence sweep. A peer who vanishes keeps their seat for
      * TABLE_LEAVE_GRACE_MS — long enough to survive a refresh, short enough
      * that the table isn't hostage to someone who closed the tab.
      */
     private startSweep(): void {
         this.sweep = setInterval(() => {
+            const now = Date.now();
+            this.sweepOutbox(now);
             const state = this._state();
             if (!state) return;
             if (state.hostId !== this.session.selfId) return;
@@ -443,7 +575,6 @@ export class TableSessionService {
                 this.session.selfId,
                 ...this.session.peers().map(peer => peer.peerId),
             ]);
-            const now = Date.now();
             for (const seat of state.seats) {
                 if (seat.kind === 'npc' || present.has(seat.id)) {
                     this.missingSince.delete(seat.id);
@@ -455,6 +586,7 @@ export class TableSessionService {
                     this.missingSince.delete(seat.id);
                     this.members.delete(seat.id);
                     this.releaseSeat(seat.id);
+                    this.forgetSender(seat.id);
                 }
             }
         }, 2_000);
@@ -498,7 +630,7 @@ export class TableSessionService {
                 current.moveCount,
             );
             if (move === null) return;
-            this.hostValidate(persona.id, { kind: 'move', move });
+            this.hostReceive(persona.id, { kind: 'move', move });
         }, BALANCE.yardNpcMoveDelayMs);
     }
 

@@ -1,6 +1,7 @@
 import type { MinigameDef, MinigameOutcome } from '../minigames/minigame-def';
 import { hashSerializable, isLegalMove, moveKey } from '../minigames/minigame-def';
 import { withSeededRng } from '../dungeon/rng';
+import { record } from './intent-seen';
 
 /**
  * `SeqTable` — the shared-table protocol (design doc 26 §2).
@@ -56,6 +57,24 @@ import { withSeededRng } from '../dungeon/rng';
  * All four state fields are OPTIONAL and absent on a table that never
  * proposes, and `tableStateHash` skips undefined fields — so a chess
  * table's hash is exactly what it was before any of this existed.
+ *
+ * ## Intent delivery: seq, watermark, resend (doc 39 §2.10)
+ *
+ * A lost `tblIntent` used to stall a table forever with every detector
+ * quiet: it produces no event, so there is no seq gap; both sides are
+ * identically behind, so the hash agrees; and there is no round timer. So a
+ * sender numbers its own intents (`TableIntentEnvelope.seq`, per sender, per
+ * table, the host's own included) and holds each in the shared outbox
+ * (`intent-outbox.ts`) until the host says it has heard it. The host's word
+ * is an ordered `intentsSeen` event reduced into `TableState.intentSeen` —
+ * the same watermark the floor keeps (`intent-seen.ts`) — so the ack rides
+ * the reliable event log, survives a host migration and a snapshot, and is
+ * in `tableStateHash`, which makes a divergence in the dedupe layer itself
+ * visible. `TableHost.receive` is the host half: an intent is applied only
+ * when it is exactly the next one, a duplicate is dropped (and never reaches
+ * `validate`, so a resent move cannot land twice), and receipt is acked
+ * whether or not the intent was accepted. An envelope with no `seq` is an
+ * older build's: applied as before, never deduped, never acked.
  */
 
 /** Humans hold a peerId; personas (doc 26 §4) hold their persona id. */
@@ -97,6 +116,14 @@ export interface TableState<S = unknown> {
     vetoSpent?: string[];
     /** What `start` carried beyond the seed — the game's own start payload. */
     setup?: unknown;
+    /**
+     * Intent delivery watermarks (doc 39 §2.10): sender id → the highest seq
+     * from that sender the host has received CONTIGUOUSLY, whatever it then
+     * decided to do about it. Advanced only by the `intentsSeen` event, so
+     * every peer — including whoever hosts next — holds the host's dedupe
+     * table. Absent on a table (or an older host) that never sequenced.
+     */
+    intentSeen?: Record<string, number>;
 }
 
 // ─── intents (anyone → host) ───
@@ -121,6 +148,12 @@ export interface TableIntentEnvelope<M = unknown> {
     tableId: string;
     from: string;
     intent: TableIntent<M>;
+    /**
+     * Per-sender, per-table counter (1-based) — doc 39 §2.10. The host
+     * dedupes on it and acks it through `intentsSeen`. Absent = an older
+     * build: applied as it arrives, never deduped, never acked.
+     */
+    seq?: number;
 }
 
 // ─── events (host → everyone, ordered) ───
@@ -138,7 +171,13 @@ export type TableEventBody<M = unknown> =
     | { kind: 'drawCleared' }
     | { kind: 'ended'; outcome: MinigameOutcome }
     | { kind: 'hostChanged'; hostId: string }
-    | { kind: 'stateHash'; hash: number };
+    | { kind: 'stateHash'; hash: number }
+    /**
+     * "I have heard you through here" (doc 39 §2.10). `0` forgets a sender
+     * who said goodbye, so the same client re-opening the table numbers
+     * from 1 again without being taken for its own old resends.
+     */
+    | { kind: 'intentsSeen'; through: Record<string, number> };
 
 export interface TableEvent<M = unknown> {
     tableId: string;
@@ -332,6 +371,16 @@ export function applyTableEvent<S, M>(
         case 'hostChanged':
             next.hostId = body.hostId;
             return next;
+
+        case 'intentsSeen': {
+            const seen = { ...(next.intentSeen ?? {}) };
+            for (const [id, through] of Object.entries(body.through)) {
+                if (through > 0) seen[id] = through;
+                else delete seen[id];
+            }
+            next.intentSeen = seen;
+            return next;
+        }
     }
 }
 
@@ -356,7 +405,31 @@ export function tableStateHash(state: TableState): number {
         vetoes: state.vetoes?.length ? state.vetoes : undefined,
         vetoSpent: state.vetoSpent?.length ? state.vetoSpent : undefined,
         setup: state.setup,
+        // Mixed only once somebody has sequenced (doc 39 §2.10), so a table
+        // with an older host hashes as it always did. Keys are sorted by the
+        // canonical form, so two peers' insertion orders cannot differ.
+        intentSeen:
+            state.intentSeen && Object.keys(state.intentSeen).length > 0
+                ? state.intentSeen
+                : undefined,
     });
+}
+
+/** What `TableHost.receive` made of one envelope. */
+export type TableReceiptVerdict =
+    /** No `seq` (an older build): validated as it arrived, not acked. */
+    | 'unsequenced'
+    /** Exactly the next seq: validated, then acked — accepted or refused. */
+    | 'applied'
+    /** Already applied: nothing to do but tell the sender again. */
+    | 'duplicate'
+    /** Past a hole: dropped unapplied. The sender resends in seq order. */
+    | 'early';
+
+export interface TableReceipt<M = unknown> {
+    verdict: TableReceiptVerdict;
+    /** Ordered events to broadcast — the intent's effects, then the ack. */
+    events: TableEvent<M>[];
 }
 
 /** Host-side hooks for a table whose lobby proposes a configuration (doc 45 §3.8). */
@@ -398,11 +471,41 @@ export class TableHost<S, M> {
     }
 
     /**
+     * Receive one intent envelope (doc 39 §2.10): dedupe, validate, ack.
+     *
+     * The watermark is `state.intentSeen` itself — the host acks in the same
+     * batch as the effects, so its own book and the shared one never differ,
+     * and a migrated host inherits the dedupe table with the log. Nothing is
+     * buffered past a hole (`record`'s ahead bound is 0): the channel is
+     * ordered, so an early seq only follows a lost one, and the sender's
+     * outbox resends both, oldest first.
+     *
+     * The ack comes LAST, after any `stateHash` `validate` emitted, because
+     * that fingerprint was taken before the ack and every peer checks it at
+     * the same point in the log.
+     */
+    receive(state: TableState<S>, from: string, intent: TableIntent<M>, seq?: number): TableReceipt<M> {
+        if (seq === undefined) return { verdict: 'unsequenced', events: this.validate(state, from, intent) };
+        const seen = record(state.intentSeen ?? {}, {}, from, seq, 0);
+        if (seen.verdict === 'duplicate') return { verdict: 'duplicate', events: [] };
+        if (seen.verdict !== 'next') return { verdict: 'early', events: [] };
+        const events = this.validate(state, from, intent);
+        events.push(this.intentsSeen({ [from]: seq }));
+        return { verdict: 'applied', events };
+    }
+
+    /** The ordered ack (or, at `0`, the goodbye) for `receive`'s watermark. */
+    intentsSeen(through: Record<string, number>): TableEvent<M> {
+        return this.emit({ kind: 'intentsSeen', through });
+    }
+
+    /**
      * Validate an intent against the authoritative state; returns the ordered
      * events to broadcast, or [] when rejected. Rejection is silent by
      * design — a table intent that loses arbitration has no optimistic local
      * effect to roll back (unlike a dungeon step), so there is nothing to
-     * tell the sender.
+     * tell the sender. Rejection is silent; RECEIPT is not — `receive` acks
+     * a refused intent like any other, so its sender stops resending.
      */
     validate(state: TableState<S>, from: string, intent: TableIntent<M>): TableEvent<M>[] {
         switch (intent.kind) {

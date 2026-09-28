@@ -303,6 +303,15 @@ describe('TableSessionService — two clients merge into one table', () => {
     class Bus {
         readonly peers = new Map<string, BusSession>();
         readonly queue: (() => void)[] = [];
+        /** What the network does to one `tblIntent` (doc 39 §2.10's faults). */
+        intentFate: (envelope: { from: string; intent: { kind: string }; seq?: number }) =>
+            'deliver' | 'drop' | 'late-copy' = () => 'deliver';
+        /** Stale copies held back by `late-copy`, for the spec to release. */
+        readonly held: (() => void)[] = [];
+        release(): void {
+            this.queue.push(...this.held.splice(0));
+            this.flush();
+        }
         flush(): void {
             for (let guard = 0; this.queue.length > 0 && guard < 10_000; guard++) this.queue.shift()!();
         }
@@ -331,8 +340,15 @@ describe('TableSessionService — two clients merge into one table', () => {
             this.post(this.bus.others(this.selfId), peer => peer.onTableHello?.({ tableId, gameId, hostId, seq }, this.selfId));
         leaveTable = (tableId: string) =>
             this.post(this.bus.others(this.selfId), peer => peer.onTableBye?.({ tableId }, this.selfId));
-        sendTableIntent = (envelope: unknown) =>
+        sendTableIntent = (envelope: { from: string; intent: { kind: string }; seq?: number }) => {
+            const fate = this.bus.intentFate(envelope);
+            if (fate === 'drop') return;
             this.post(this.bus.others(this.selfId), peer => peer.onTableIntent?.(envelope, this.selfId));
+            if (fate !== 'late-copy') return;
+            for (const peer of this.bus.others(this.selfId)) {
+                this.bus.held.push(() => peer.onTableIntent?.(envelope, this.selfId));
+            }
+        };
         broadcastTableEvents = (events: unknown[]) =>
             this.post(this.bus.others(this.selfId), peer => {
                 for (const event of events) peer.onTableEvent?.(event, this.selfId);
@@ -377,4 +393,111 @@ describe('TableSessionService — two clients merge into one table', () => {
             for (const table of Object.values(tables)) table.close();
         });
     }
+
+    /**
+     * Doc 39 §2.10 through the real service: a lost `tblIntent` used to stall
+     * the table forever (no event, so no gap; both sides equally behind, so
+     * no hash mismatch). Now the table's own sweep resends it.
+     */
+    describe('intent delivery (doc 39 §2.10)', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        /** Two clients at one Gummi Drop table, both seated and ready, started. */
+        function startedTable(bus: Bus): { aaa: TableSessionService; bbb: TableSessionService } {
+            const aaa = client('aaa', bus);
+            const bbb = client('bbb', bus);
+            aaa.open('gummi-drop');
+            bus.flush();
+            bbb.open('gummi-drop');
+            bus.flush();
+            aaa.setReady(true);
+            bbb.setReady(true);
+            bus.flush();
+            aaa.start(4);
+            bus.flush();
+            return { aaa, bbb };
+        }
+
+        /** One sweep tick past the resend interval, then let the bus drain. */
+        function sweep(bus: Bus, times = 1): void {
+            for (let i = 0; i < times; i++) {
+                vi.advanceTimersByTime(2_000);
+                bus.flush();
+            }
+        }
+
+        const dropOnce = (kind: string) => {
+            let dropped = false;
+            return (envelope: { from: string; intent: { kind: string } }) => {
+                if (dropped || envelope.from !== 'bbb' || envelope.intent.kind !== kind) return 'deliver' as const;
+                dropped = true;
+                return 'drop' as const;
+            };
+        };
+
+        it('a lost ready is resent by the sweep, and the lobby can start', () => {
+            const bus = new Bus();
+            const aaa = client('aaa', bus);
+            const bbb = client('bbb', bus);
+            aaa.open('gummi-drop');
+            bus.flush();
+            bbb.open('gummi-drop');
+            bus.flush();
+            bus.intentFate = dropOnce('ready');
+            aaa.setReady(true);
+            bbb.setReady(true);
+            bus.flush();
+            expect(aaa.canStart()).toBe(false);
+
+            sweep(bus, 2);
+            expect(aaa.state()!.seats.every(seat => seat.ready)).toBe(true);
+            expect(aaa.canStart()).toBe(true);
+            expect(bbb.state()).toEqual(aaa.state());
+            aaa.close();
+            bbb.close();
+        });
+
+        it('a lost move is resent, lands once, and both boards agree', () => {
+            const bus = new Bus();
+            const { aaa, bbb } = startedTable(bus);
+            expect(bbb.state()!.phase).toBe('playing');
+            aaa.play({ col: 0 });
+            bus.flush();
+            bus.intentFate = dropOnce('move');
+            bbb.play({ col: 1 });
+            bus.flush();
+            expect(aaa.state()!.moveCount).toBe(1);
+
+            sweep(bus, 2);
+            expect(aaa.state()!.moveCount).toBe(2);
+            expect(bbb.state()).toEqual(aaa.state());
+            expect(aaa.state()!.intentSeen?.['bbb']).toBeGreaterThan(0);
+            expect(aaa.desynced() || bbb.desynced()).toBe(false);
+            aaa.close();
+            bbb.close();
+        });
+
+        it('a late duplicate of a move is not applied a second time', () => {
+            const bus = new Bus();
+            const { aaa, bbb } = startedTable(bus);
+            aaa.play({ col: 0 });
+            bus.flush();
+            bus.intentFate = envelope => (envelope.intent.kind === 'move' ? 'late-copy' : 'deliver');
+            bbb.play({ col: 0 });
+            bus.flush();
+            aaa.play({ col: 2 });
+            bus.flush();
+            expect(aaa.state()!.moveCount).toBe(3);
+            // The stale copy turns up when it is bbb's turn again, and the
+            // column is still open — without the seq it would be a legal move.
+            bus.release();
+            expect(aaa.state()!.moveCount).toBe(3);
+            sweep(bus, 3);
+            expect(aaa.state()!.moveCount).toBe(3);
+            expect(bbb.state()).toEqual(aaa.state());
+            aaa.close();
+            bbb.close();
+        });
+    });
 });
