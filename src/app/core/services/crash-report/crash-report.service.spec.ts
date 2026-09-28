@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { CrashReportService } from './crash-report.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
  * No tracker is configured in any environment today, so a report must cost
@@ -52,5 +53,53 @@ describe('CrashReportService', () => {
         // Loaded: later reports go straight through, and no second script.
         reports.captureException(failure, context);
         expect(sentry.captureException).toHaveBeenCalledTimes(2);
+    });
+
+    describe('the deduplicated paths', () => {
+        it('sends a rejected write once, tagged with where it came from, and never rethrows', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const reports = TestBed.inject(CrashReportService);
+            const capture = vi.spyOn(reports, 'captureException');
+            const failure = new Error('write refused');
+
+            // The handler swallows: both chains settle as resolved.
+            await Promise.reject(failure).catch(reports.reportRejection('dungeon/quicksave'));
+            await Promise.reject(new Error('write refused')).catch(
+                reports.reportRejection('dungeon/quicksave'),
+            );
+
+            expect(capture).toHaveBeenCalledOnce();
+            expect(capture).toHaveBeenCalledWith(failure, {
+                tags: { where: 'dungeon/quicksave' },
+                fingerprint: ['rejection', 'dungeon/quicksave'],
+            });
+        });
+
+        it('treats the same message from a different write, or a different message, as new', () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const reports = TestBed.inject(CrashReportService);
+            const capture = vi.spyOn(reports, 'captureException');
+            reports.reportRejection('dungeon/quicksave')(new Error('refused'));
+            reports.reportRejection('dungeon/persist-leader')(new Error('refused'));
+            reports.captureUnhandled(new Error('refused'));
+            reports.captureUnhandled(new TypeError('refused'));
+            reports.captureUnhandled('a thrown string');
+            reports.captureUnhandled(Object.create(null));
+            expect(capture).toHaveBeenCalledTimes(6);
+        });
+
+        it('stops sending after the session bound, and still logs what it holds back', () => {
+            const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const reports = TestBed.inject(CrashReportService);
+            const capture = vi.spyOn(reports, 'captureException');
+            const bound = BALANCE.crashReportMaxDistinctPerSession;
+            for (let i = 0; i <= bound; i++) reports.captureUnhandled(new Error(`frame ${i}`));
+            expect(capture).toHaveBeenCalledTimes(bound);
+            expect(error).toHaveBeenLastCalledWith(
+                '[crash-report] (not re-sent)',
+                { where: 'unhandled' },
+                expect.objectContaining({ message: `frame ${bound}` }),
+            );
+        });
     });
 });

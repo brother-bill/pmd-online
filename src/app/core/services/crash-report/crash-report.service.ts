@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /** What a report is filed under: searchable tags plus free-form context. */
 export interface CrashReportContext {
@@ -41,6 +42,8 @@ type Pending = (sentry: SentryLike) => void;
 export class CrashReportService {
     private readonly document = inject(DOCUMENT);
     private loading: Pending[] | null = null;
+    /** `where|message` of every failure already sent by the deduplicated paths. */
+    private readonly sent = new Set<string>();
 
     captureException(error: unknown, context: CrashReportContext): void {
         console.error('[crash-report]', context.tags, error);
@@ -51,6 +54,41 @@ export class CrashReportService {
         const log = context.level === 'warning' ? console.warn : console.error;
         log('[crash-report]', message, context.tags);
         this.withSentry(sentry => sentry.captureMessage(message, context));
+    }
+
+    /**
+     * A `.catch` handler for a write nobody awaits — a quicksave, a roster
+     * write-back — so a rejection is reported instead of vanishing, and the
+     * caller carries on (nothing is rethrown into Phaser's loop).
+     *
+     *     void this.quicksaveRun().catch(this.crashReports.reportRejection('dungeon/quicksave'));
+     *
+     * `where` becomes the `where` tag and the fingerprint, so every failure of
+     * one write groups together whatever its message. Deduplicated like
+     * `captureUnhandled`: a write that fails on every floor is sent once.
+     */
+    reportRejection(where: string): (error: unknown) => void {
+        return error => this.captureDeduplicated(error, where, ['rejection', where]);
+    }
+
+    /**
+     * What reached the window unhandled — an uncaught throw or a rejected
+     * promise nobody caught — via `CrashReportingErrorHandler`. Sent once per
+     * distinct message: the same throw from every Phaser frame is one report.
+     */
+    captureUnhandled(error: unknown): void {
+        this.captureDeduplicated(error, 'unhandled');
+    }
+
+    private captureDeduplicated(error: unknown, where: string, fingerprint?: string[]): void {
+        const key = `${where}|${describeError(error)}`;
+        if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {
+            // Already sent, or over the session's bound: devtools still sees it.
+            console.error('[crash-report] (not re-sent)', { where }, error);
+            return;
+        }
+        this.sent.add(key);
+        this.captureException(error, { tags: { where }, ...(fingerprint ? { fingerprint } : {}) });
     }
 
     private withSentry(send: Pending): void {
@@ -82,5 +120,16 @@ export class CrashReportService {
             this.loading = null;
         };
         this.document.head.appendChild(script);
+    }
+}
+
+/** The identity two reports share when they are the same failure. */
+function describeError(error: unknown): string {
+    if (error instanceof Error) return `${error.name}: ${error.message}`;
+    try {
+        return String(error);
+    } catch {
+        // `Object.create(null)` and friends have no toString at all.
+        return typeof error;
     }
 }
