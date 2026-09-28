@@ -5,7 +5,7 @@ import { GUMMI_DROP } from '../minigames/gummi-drop';
 import type { MinigameDef } from '../minigames/minigame-def';
 import { isLegalMove, moveKey } from '../minigames/minigame-def';
 import { personaMove } from '../minigames/yard-games';
-import type { TableEvent, TableState } from './seq-table';
+import type { TableEvent, TableIntent, TableState } from './seq-table';
 import {
     TABLE_HASH_INTERVAL,
     TableHost,
@@ -15,6 +15,9 @@ import {
     tableStateHash,
 } from './seq-table';
 import { electHost } from './host-election';
+import type { Outbox, OutboxEntry } from './intent-outbox';
+import { allocate, createOutbox, dueAt, retireThrough } from './intent-outbox';
+import { INTENT_RESEND_INTERVAL_MS, INTENT_RESEND_MAX_TRIES } from './protocol';
 
 /**
  * The table protocol's sim test — the sibling of `floor-sim.spec.ts` and the
@@ -197,6 +200,311 @@ describe('SeqTable convergence (doc 26 §2)', () => {
         const announce = migrated.announceHost(PEER);
         expect(announce.seq).toBe(state.seq + 1);
         expect(hasTableGap(state, announce)).toBe(false);
+    });
+});
+
+/**
+ * What the network does to one send of `from`'s intent #`seq` (its
+ * `attempt`th try): deliver it, lose it, or deliver it AND a stale copy
+ * that turns up after the next intent anyone sends — a late resend, which is
+ * the duplicate that can actually hurt (by then it may be that seat's turn
+ * again).
+ */
+type Fate = 'deliver' | 'drop' | 'late-copy';
+type Network = (from: string, seq: number, attempt: number) => Fate;
+const CLEAN: Network = () => 'deliver';
+
+interface Wire {
+    from: string;
+    intent: TableIntent;
+    seq?: number;
+}
+
+/**
+ * Doc 39 §2.10 end to end, without Angular: every sender (the host too) holds
+ * its intents in the shared outbox, the host receives through
+ * `TableHost.receive`, a second peer reduces the broadcast log, and a sweep
+ * resends on the table's cadence. `sequenced: false` is the build before
+ * this — no seq, no outbox — kept as the control that proves each fault
+ * really does break a table.
+ */
+class DeliverySim {
+    readonly host: TableHost<unknown, unknown>;
+    authority: TableState;
+    replica: TableState;
+    readonly log: TableEvent[] = [];
+    /** Sends the network did something other than deliver. */
+    faults = 0;
+    private readonly outboxes = new Map<string, Outbox<TableIntent>>();
+    private readonly late: Wire[] = [];
+    private now = 0;
+
+    constructor(
+        private readonly def: AnyDef,
+        gameId: string,
+        private readonly network: Network,
+        private readonly sequenced = true,
+    ) {
+        this.host = new TableHost(def, 'table-1');
+        this.authority = initialTableState('table-1', gameId, HOST);
+        this.replica = initialTableState('table-1', gameId, HOST);
+    }
+
+    submit(from: string, intent: TableIntent): void {
+        const due = this.late.splice(0);
+        if (!this.sequenced) {
+            this.send({ from, intent }, 1);
+        } else {
+            const allocated = allocate(this.outboxes.get(from) ?? createOutbox<TableIntent>(), intent, this.now);
+            this.outboxes.set(from, allocated.box);
+            this.send(this.wire(from, allocated.entry), 1);
+        }
+        for (const copy of due) this.receive(copy);
+    }
+
+    /** One sweep tick later: resend whatever is due. True when nothing is left unacked. */
+    sweep(): boolean {
+        this.now += INTENT_RESEND_INTERVAL_MS;
+        for (const [from, box] of this.outboxes) {
+            const retry = dueAt(box, this.now, { intervalMs: INTENT_RESEND_INTERVAL_MS, maxTries: INTENT_RESEND_MAX_TRIES });
+            this.outboxes.set(from, retry.box);
+            for (const entry of retry.due) this.send(this.wire(from, entry), entry.tries);
+        }
+        return [...this.outboxes.values()].every(box => box.entries.length === 0);
+    }
+
+    pending(from: string): number {
+        return this.outboxes.get(from)?.entries.length ?? 0;
+    }
+
+    private wire(from: string, entry: OutboxEntry<TableIntent>): Wire {
+        return { from, intent: entry.payload, seq: entry.seq };
+    }
+
+    private send(wire: Wire, attempt: number): void {
+        // The host's own intents never cross the network.
+        const fate = wire.from === HOST ? 'deliver' : this.network(wire.from, wire.seq ?? 0, attempt);
+        if (fate !== 'deliver') this.faults++;
+        if (fate === 'drop') return;
+        this.receive(wire);
+        if (fate === 'late-copy') this.late.push(wire);
+    }
+
+    private receive(wire: Wire): void {
+        const { events } = this.host.receive(this.authority, wire.from, wire.intent, wire.seq);
+        for (const event of events) {
+            if (event.body.kind === 'stateHash') {
+                // Every fingerprint the host sends must match the replica at that point in the log.
+                expect(tableStateHash(this.replica)).toBe(event.body.hash);
+                continue;
+            }
+            this.log.push(event);
+            this.authority = applyTableEvent(this.def, this.authority, event);
+            this.replica = applyTableEvent(this.def, this.replica, event);
+            if (event.body.kind !== 'intentsSeen') continue;
+            for (const [id, through] of Object.entries(event.body.through)) {
+                const box = this.outboxes.get(id);
+                if (box) this.outboxes.set(id, retireThrough(box, through));
+            }
+        }
+    }
+}
+
+interface DeliveryRun {
+    state: TableState;
+    replica: TableState;
+    log: TableEvent[];
+    faults: number;
+    /** The intent that never landed, when the table stalled. */
+    stalledOn: string | null;
+}
+
+/** Sweeps a player waits for an answer before we call the table stalled (~1 min). */
+const PATIENCE = 30;
+
+/**
+ * `playOut` over a `DeliverySim`: every seat a persona, every intent sent as
+ * a client would send it — once — and then waited on. A client never
+ * re-submits a move it has not seen land; it waits, which is exactly why a
+ * lost intent used to be forever.
+ */
+function playDelivered(
+    def: AnyDef,
+    gameId: string,
+    seatIds: string[],
+    seed: number,
+    network: Network,
+    sequenced = true,
+): DeliveryRun {
+    const sim = new DeliverySim(def, gameId, network, sequenced);
+    const result = (stalledOn: string | null): DeliveryRun => ({
+        state: sim.authority,
+        replica: sim.replica,
+        log: sim.log,
+        faults: sim.faults,
+        stalledOn,
+    });
+    /** Send, then wait until it has visibly landed. */
+    const act = (from: string, intent: TableIntent, landed: () => boolean): boolean => {
+        sim.submit(from, intent);
+        for (let tick = 0; tick < PATIENCE && !landed(); tick++) sim.sweep();
+        return landed();
+    };
+    for (const id of seatIds) {
+        const seats = () => sim.authority.seats;
+        if (!act(id, { kind: 'sit' }, () => seats().some(seat => seat.id === id))) return result(`${id} sit`);
+        const ready = () => seats().some(seat => seat.id === id && seat.ready);
+        if (!act(id, { kind: 'ready', ready: true }, ready)) return result(`${id} ready`);
+    }
+    if (!act(HOST, { kind: 'start', seed }, () => sim.authority.phase === 'playing')) return result('start');
+
+    const brains = seatIds.map(
+        (_, index) => SIM_BRAINS.filter(persona => persona.games.includes(gameId))[index % 3],
+    );
+    for (let ply = 0; ply < 600 && sim.authority.phase === 'playing'; ply++) {
+        const state = sim.authority;
+        const seat = state.seats.findIndex((_, index) => def.legal(state.game, index).length > 0);
+        if (seat < 0) break;
+        const move = personaMove(brains[seat], def, state.game, seat, state.seed, state.moveCount);
+        if (move === null) break;
+        const before = state.moveCount;
+        const id = state.seats[seat].id;
+        const landed = () => sim.authority.moveCount > before || sim.authority.phase !== 'playing';
+        if (!act(id, { kind: 'move', move }, landed)) return result(`${id} move ${before + 1}`);
+    }
+    // Let the last acks land, so both books are settled before comparing.
+    for (let tick = 0; tick < PATIENCE && !sim.sweep(); tick++);
+    return result(null);
+}
+
+/** PEER's #n, lost on its first try only. */
+const dropFirstTry = (n: number): Network => (from, seq, attempt) =>
+    from === PEER && seq === n && attempt === 1 ? 'drop' : 'deliver';
+/** PEER's #n, delivered and then delivered again after the next intent. */
+const lateCopyOf = (n: number): Network => (from, seq) =>
+    from === PEER && seq === n ? 'late-copy' : 'deliver';
+
+describe('SeqTable intent delivery (doc 39 §2.10)', () => {
+    // PEER's #1 and #2 are its sit and ready; #6 is well into the game.
+    for (const { id, def, seats } of DEFS) {
+        const seatIds = [HOST, PEER, WATCHER].slice(0, seats);
+        let cleanRun: DeliveryRun | undefined;
+        const cleanOf = () => (cleanRun ??= playDelivered(def, id, seatIds, 0x7ab1e, CLEAN));
+
+        it(`${id}: a clean run finishes, and both peers agree on it`, () => {
+            const clean = cleanOf();
+            expect(clean.stalledOn).toBeNull();
+            expect(clean.state.phase).toBe('over');
+            expect(tableStateHash(clean.replica)).toBe(tableStateHash(clean.state));
+            // Every sender's watermark is in the shared state — and so in the hash.
+            expect(Object.keys(clean.state.intentSeen ?? {}).sort()).toEqual([...seatIds].sort());
+        });
+
+        for (const [label, network] of [
+            ['a lost lobby intent (sit)', dropFirstTry(1)],
+            ['a lost move', dropFirstTry(6)],
+            ['a lost move, then its first two resends too', ((from, seq, attempt) =>
+                from === PEER && seq === 6 && attempt <= 3 ? 'drop' : 'deliver') as Network],
+            ['a duplicated move arriving late', lateCopyOf(6)],
+            ['a duplicated lobby intent arriving late', lateCopyOf(2)],
+        ] as const) {
+            it(`${id}: ${label} — the game completes exactly as the clean run did`, () => {
+                const clean = cleanOf();
+                const run = playDelivered(def, id, seatIds, 0x7ab1e, network);
+                // The fault really happened (a game too short to reach it proves nothing).
+                expect(run.faults).toBeGreaterThan(0);
+                expect(run.stalledOn).toBeNull();
+                expect(run.state.phase).toBe('over');
+                expect(run.state.outcome).toEqual(clean.state.outcome);
+                // Not just the same result: the same log, event for event, so
+                // the same board, the same hash and the same watermarks.
+                expect(run.log).toEqual(clean.log);
+                expect(tableStateHash(run.state)).toBe(tableStateHash(clean.state));
+                expect(tableStateHash(run.replica)).toBe(tableStateHash(run.state));
+            });
+        }
+    }
+
+    // The controls: the build before this, where a send carries no number.
+    // PEER's third send is its first move (after its sit and ready).
+    const peersThirdSend = (fate: Fate): Network => {
+        let sends = 0;
+        return from => (from === PEER && ++sends === 3 ? fate : 'deliver');
+    };
+
+    it('control: without a seq, a lost move stalls the table for good', () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const run = playDelivered(def, 'gummi-drop', [HOST, PEER], 0x7ab1e, peersThirdSend('drop'), false);
+        expect(run.faults).toBe(1);
+        // Seat 0 opens, so PEER's first move is the game's second.
+        expect(run.stalledOn).toBe(`${PEER} move 2`);
+        expect(run.state.phase).toBe('playing');
+    });
+
+    it('control: without a seq, a late duplicate is applied as a second move', () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const legacyClean = playDelivered(def, 'gummi-drop', [HOST, PEER], 0x7ab1e, CLEAN, false);
+        const run = playDelivered(def, 'gummi-drop', [HOST, PEER], 0x7ab1e, peersThirdSend('late-copy'), false);
+        expect(run.faults).toBe(1);
+        const moves = (log: TableEvent[]) => log.filter(event => event.body.kind === 'moved');
+        // Host, PEER, host — and then PEER's first move a second time.
+        expect(moves(run.log)[3].body).toEqual(moves(run.log)[1].body);
+        expect(run.log).not.toEqual(legacyClean.log);
+    });
+
+    it("an older peer's unsequenced intent is still applied — and not acked", () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const host = new TableHost(def, 'table-1');
+        const state = initialTableState('table-1', 'gummi-drop', HOST);
+        const receipt = host.receive(state, PEER, { kind: 'sit' });
+        expect(receipt.verdict).toBe('unsequenced');
+        expect(receipt.events.map(event => event.body.kind)).toEqual(['seated']);
+        const seated = applyTableEvent(def, state, receipt.events[0]);
+        expect(seated.intentSeen).toBeUndefined();
+        // …and its hash is the one a table before doc 39 had.
+        expect(tableStateHash(seated)).toBe(tableStateHash({ ...seated, intentSeen: {} }));
+    });
+
+    it('receipt is acked even when the intent is refused, so the sender stops resending', () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const host = new TableHost(def, 'table-1');
+        const state = initialTableState('table-1', 'gummi-drop', HOST);
+        // Nobody may move in the lobby.
+        const receipt = host.receive(state, PEER, { kind: 'move', move: { col: 3 } }, 1);
+        expect(receipt.verdict).toBe('applied');
+        expect(receipt.events.map(event => event.body)).toEqual([
+            { kind: 'intentsSeen', through: { [PEER]: 1 } },
+        ]);
+    });
+
+    it('a duplicate and an early seq are dropped unapplied', () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const host = new TableHost(def, 'table-1');
+        let state = initialTableState('table-1', 'gummi-drop', HOST);
+        for (const event of host.receive(state, PEER, { kind: 'sit' }, 1).events) {
+            state = applyTableEvent(def, state, event);
+        }
+        expect(state.intentSeen).toEqual({ [PEER]: 1 });
+        expect(host.receive(state, PEER, { kind: 'sit' }, 1)).toEqual({ verdict: 'duplicate', events: [] });
+        expect(host.receive(state, PEER, { kind: 'stand' }, 3)).toEqual({ verdict: 'early', events: [] });
+    });
+
+    it('the watermark is in the hash, so a divergence in it is caught like any other', () => {
+        const base = initialTableState('table-1', 'chess', HOST);
+        const a = { ...base, intentSeen: { [HOST]: 2, [PEER]: 1 } };
+        expect(tableStateHash(a)).not.toBe(tableStateHash(base));
+        expect(tableStateHash(a)).not.toBe(tableStateHash({ ...a, intentSeen: { [HOST]: 2, [PEER]: 2 } }));
+        // Insertion order is not state.
+        expect(tableStateHash(a)).toBe(tableStateHash({ ...base, intentSeen: { [PEER]: 1, [HOST]: 2 } }));
+    });
+
+    it('a goodbye (through 0) forgets the sender, so its next count starts at 1', () => {
+        const def = GUMMI_DROP as unknown as AnyDef;
+        const host = new TableHost(def, 'table-1');
+        let state: TableState = { ...initialTableState('table-1', 'gummi-drop', HOST), intentSeen: { [PEER]: 9 } };
+        state = applyTableEvent(def, state, host.intentsSeen({ [PEER]: 0 }));
+        expect(state.intentSeen).toEqual({});
+        expect(host.receive(state, PEER, { kind: 'sit' }, 1).verdict).toBe('applied');
     });
 });
 

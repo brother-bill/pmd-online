@@ -221,6 +221,16 @@ export const BALANCE = {
     dungeonBossLevelOffset: 5,
 
     /**
+     * How many DISTINCT failures one session may send to the error tracker
+     * through the deduplicated paths (`CrashReportService.reportRejection`
+     * and the global error handler). A repeat of a failure already sent is
+     * logged and never re-sent, so this bounds the other flood: a broken
+     * build throwing a different message from every frame. Not balance — a
+     * give-up bound, kept here because every number is.
+     */
+    crashReportMaxDistinctPerSession: 20,
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is

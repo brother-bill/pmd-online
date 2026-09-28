@@ -14,9 +14,13 @@ import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
+import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 
 export const appConfig: ApplicationConfig = {
     providers: [
+        // Uncaught throws and unhandled rejections go to the tracker, each
+        // distinct message once (CrashReportService.captureUnhandled).
+        provideCrashReporting(),
         provideZonelessChangeDetection(),
         provideCheckNoChangesConfig({
             interval: 2500, // run change detection every

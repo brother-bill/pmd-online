@@ -186,6 +186,28 @@ describe('DungeonSelectDialogComponent', () => {
         expect(raidRow!.textContent).toContain(expected);
     });
 
+    it.each([
+        ['the week lookup', 'resolve'],
+        ['the claim read', 'hasClaimedRaid'],
+    ] as const)('still renders the raid row when %s rejects, just without "claimed"', async (_, which) => {
+        const refused = async () => {
+            throw new Error('offline');
+        };
+        if (which === 'resolve') {
+            TestBed.overrideProvider(RaidScheduleService, {
+                useValue: { current: () => week, localWeek: () => week, resolve: refused },
+            });
+        } else {
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'hasClaimedRaid').mockImplementation(refused);
+        }
+        // An unhandled rejection here would fail the run on its own.
+        const el = await render();
+        const raidRow = el.querySelector('.raid-row');
+        expect(raidRow).not.toBeNull();
+        expect(raidRow!.textContent).toContain('Kyogre Raid');
+    });
+
     it('shows each dungeon row’s floor ramp and boss level from the registry curve', async () => {
         const el = await render();
         const firstRow = el.querySelector(GATE_ROW);

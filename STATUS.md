@@ -338,12 +338,13 @@ exists.
   claimed rescue leaves the job locked until the 48h expiry
 - MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
   migration keeps reinforcement suppression until next floor
-- ~~**MP: peer→host intents have no ack or retry.**~~ **Mostly closed**
-  (re-checked 2026-09-28): the dungeon-floor channel is sequenced, acked and
+- ~~**MP: peer→host intents have no ack or retry.**~~ **Closed**
+  (2026-09-28): the dungeon-floor channel is sequenced, acked and
   resent since 2026-09-25 (`cd75f766`; `shared/lib/multiplayer/intent-outbox.ts`,
-  `intent-seen.ts`, `floor-sync.service.ts:62-63`), and the dojo lobby since
-  #466 (`core/services/party/spar-lobby-link.ts`). Still open: the Play Yard
-  table channel. Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
+  `intent-seen.ts`, `floor-sync.service.ts:62-63`), the dojo lobby since
+  #466 (`core/services/party/spar-lobby-link.ts`), and the Play Yard table
+  channel since 2026-09-28 (`TableHost.receive` in `seq-table.ts`, the outbox
+  in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
 - **Raid difficulty for mixed-level parties is unsolved** — though entry is

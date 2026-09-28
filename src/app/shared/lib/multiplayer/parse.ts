@@ -1471,8 +1471,15 @@ export function parseTableIntentEnvelope(raw: unknown): TableIntentEnvelope | nu
     const tableId = id(raw['tableId']);
     const from = text(raw['from']);
     const intent = parseTableIntent(raw['intent']);
-    if (!tableId || from === null || !intent) return null;
-    return { tableId, from, intent };
+    // Doc 39 §2.10: a positive integer, or absent (an older build — applied unsequenced).
+    const seq = optional(raw['seq'], value => int(value, 1, Number.MAX_SAFE_INTEGER));
+    if (!tableId || from === null || !intent || bad(seq)) return null;
+    return seq === undefined ? { tableId, from, intent } : { tableId, from, intent, seq };
+}
+
+/** A table watermark map; `0` is only meaningful on the event (a goodbye). */
+function tableWatermarks(value: unknown, min: 0 | 1): Record<string, number> | null {
+    return map(value, MAX_PEERS_IN_SNAPSHOT, entry => int(entry, min, Number.MAX_SAFE_INTEGER));
 }
 
 function outcome(value: unknown): MinigameOutcome | null {
@@ -1551,6 +1558,11 @@ function parseTableEventBody(raw: unknown): TableEventBody | null {
             if (hash === null) return null;
             return { kind: 'stateHash', hash };
         }
+        case 'intentsSeen': {
+            const through = tableWatermarks(raw['through'], 0);
+            if (!through || Object.keys(through).length === 0) return null;
+            return { kind: 'intentsSeen', through };
+        }
         default:
             return null;
     }
@@ -1599,9 +1611,10 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
     const result = nullable(rawState['outcome'], outcome);
     const vetoes = optional(rawState['vetoes'], v => list(v, MAX_SEATS, entry => id(entry)));
     const vetoSpent = optional(rawState['vetoSpent'], v => list(v, MAX_SEATS, entry => id(entry)));
+    const intentSeen = optional(rawState['intentSeen'], v => tableWatermarks(v, 1));
     if (!stateTableId || !gameId || seq === null || hostId === null || seed === null) return null;
     if (!seats || !spectators || !phase || moveCount === null) return null;
-    if (broken(drawOfferSeat) || broken(result) || bad(vetoes) || bad(vetoSpent)) return null;
+    if (broken(drawOfferSeat) || broken(result) || bad(vetoes) || bad(vetoSpent) || bad(intentSeen)) return null;
     // A snapshot that names a different table than its envelope is not a
     // payload this build can place.
     if (stateTableId !== tableId) return null;
@@ -1626,6 +1639,7 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
     if (vetoes) state.vetoes = vetoes;
     if (vetoSpent) state.vetoSpent = vetoSpent;
     if (rawState['setup'] !== undefined) state.setup = rawState['setup'];
+    if (intentSeen) state.intentSeen = intentSeen;
     return { tableId, state };
 }
 
