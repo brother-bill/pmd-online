@@ -3,15 +3,23 @@ import { join } from 'node:path';
 
 /**
  * T3 acceptance guard (doc 27 / doc 10 bucket 2): fishing is
- * owner-authoritative and rides presence ONLY. This spec pins two facts:
+ * owner-authoritative and rides presence ONLY. This spec pins three facts:
  *
  * 1. protocol.ts declares exactly the kinds listed below — the floor
  *    protocol is multiplayer-load-bearing, so growth has to be a
  *    deliberate edit here rather than a side effect somewhere else.
  *    Fishing added none; sparring (T5b) added six, listed and explained.
- * 2. The presence payload carries the optional `fs` pose (0/1/2) with a
- *    0 default, and the public PeerPresence mirrors it as optional so
- *    older peers read as "not fishing".
+ * 2. seq-table.ts (the Play Yard / café / dojo-lobby table protocol, doc 26
+ *    §2) declares exactly its own pinned intent and event kinds — the app's
+ *    SECOND wire protocol, which grew for a year outside this guard (audit
+ *    2026-09-11 §3). Two of its kinds, `hostChanged` and `stateHash`, share a
+ *    name with floor kinds and carry different payloads, so the two lists
+ *    are pinned separately, never merged.
+ * 3. The presence payload carries its flat numeric flags — the `fs` pose
+ *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) — with a
+ *    0 default, and the public PeerPresence mirrors each as optional so an
+ *    older peer reads as "no". Presence is a fixed-shape record older peers
+ *    must keep parsing; a rename here is a silent wire break.
  *
  * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
  * kinds are type-level unions with no runtime value to import.
@@ -85,6 +93,35 @@ const PROTOCOL_KINDS = [
     'intentsSeen',
 ].sort();
 
+const TABLE_INTENT_KINDS = [
+    'sit', 'stand', 'spectate', 'ready', 'addNpc', 'removeNpc',
+    // Generic lobby configuration (doc 45 §3.8) — the café's menu pick.
+    'propose', 'veto',
+    'start', 'move', 'resign', 'offerDraw', 'acceptDraw', 'leave',
+].sort();
+
+const TABLE_EVENT_KINDS = [
+    'seated', 'stood', 'spectating', 'readySet',
+    // The ordered answers to `propose` / `veto` (doc 45 §3.8).
+    'configured', 'vetoed',
+    'started', 'moved', 'drawOffered', 'drawCleared', 'ended', 'hostChanged', 'stateHash',
+].sort();
+
+/**
+ * Flat numeric presence fields pinned on the wire. `fs` is 0/1/2, the other
+ * two 0/1 (see `PeerPresence`). Add a new flag HERE when it is added there.
+ */
+const PRESENCE_FLAGS = ['fs', 'rc', 'vf'] as const;
+
+/** The `kind: '…'` literals between two markers of a source file. */
+function kindsBetween(source: string, from: string, to: string): string[] {
+    const start = source.indexOf(from);
+    const end = source.indexOf(to, start);
+    expect(start, `marker not found: ${from}`).toBeGreaterThanOrEqual(0);
+    expect(end, `marker not found: ${to}`).toBeGreaterThan(start);
+    return [...source.slice(start, end).matchAll(/kind: '([a-zA-Z]+)'/g)].map(m => m[1]).sort();
+}
+
 describe('multiplayer surface (pinned protocol growth)', () => {
     it('protocol.ts still declares exactly the pinned intent/event kinds', () => {
         const source = readFileSync(
@@ -95,27 +132,40 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(kinds).toEqual(PROTOCOL_KINDS);
     });
 
-    it('the presence payload carries the fs pose with a not-fishing default', () => {
+    it('seq-table.ts still declares exactly the pinned table intent/event kinds', () => {
+        const source = readFileSync(join(SRC, 'shared/lib/multiplayer/seq-table.ts'), 'utf8');
+        expect(
+            kindsBetween(source, 'export type TableIntent<', 'export interface TableIntentEnvelope'),
+        ).toEqual(TABLE_INTENT_KINDS);
+        expect(
+            kindsBetween(source, 'export type TableEventBody<', 'export interface TableEvent<'),
+        ).toEqual(TABLE_EVENT_KINDS);
+    });
+
+    it.each(PRESENCE_FLAGS)('the presence payload carries %s with a 0 default', flag => {
         const source = readFileSync(
             join(SRC, 'core/services/party/party-session.service.ts'),
             'utf8',
         );
         // Wire shape: required numeric field on PresencePayload…
-        const payload = source.slice(source.indexOf('interface PresencePayload'));
-        expect(payload).toMatch(/fs: number;/);
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).toMatch(new RegExp(`\\b${flag}: number;`));
         // …defaulted to 0 in the local status template…
         const defaults = source.slice(
             source.indexOf('private localStatus: PresencePayload'),
             source.indexOf('private readonly _shareCode'),
         );
-        expect(defaults).toMatch(/fs: 0,/);
+        expect(defaults).toMatch(new RegExp(`\\b${flag}: 0,`));
         // …and optional on the public PeerPresence (older peers = absent).
         const peer = source.slice(
             source.indexOf('export interface PeerPresence'),
             source.indexOf('interface PresencePayload'),
         );
-        expect(peer).toMatch(/fs\?: number;/);
+        expect(peer).toMatch(new RegExp(`\\b${flag}\\?: number;`));
         // The scene can actually send it.
-        expect(source).toMatch(/\| 'fs'/);
+        expect(source).toMatch(new RegExp(`\\| '${flag}'`));
     });
 });

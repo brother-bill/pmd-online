@@ -12,7 +12,7 @@ import {
     teamsForSeats,
 } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
-import { electTableHost } from '../../../shared/lib/multiplayer/seq-table';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import {
     canSpendDojoTickets,
     emptyDojoRecord,
@@ -54,7 +54,7 @@ interface StartInFlight {
  *
  * SEATING IS REPLICATED (audit F5). The seat list has one owner, the LOBBY
  * HOST — the lowest peer id in the party, the same deterministic election
- * the Play Yard tables (`electTableHost`) and the betting pool use, so every
+ * the Play Yard tables (`electHost`) and the betting pool use, so every
  * client agrees on who it is without a message and a departure migrates it
  * for free. Taking or leaving a seat is a REQUEST to the host, which grants
  * or refuses it in arrival order and sends every peer its list; clients
@@ -168,7 +168,7 @@ export class DojoSessionService {
 
     /** The peer whose seat list everyone renders. */
     lobbyHost(): string {
-        return electTableHost([this.session.selfId, ...this.session.peers().map(p => p.peerId)]);
+        return electHost([this.session.selfId, ...this.session.peers().map(p => p.peerId)]);
     }
 
     /**

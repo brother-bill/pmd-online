@@ -17,7 +17,8 @@ import { withSeededRng } from '../dungeon/rng';
  *   seq-numbered EVENTS. Everyone — host included — applies events through
  *   the same pure reducer, so identical logs give identical states.
  * - The opener hosts. Migration is the same deterministic lowest-peerId
- *   election (`electTableHost`), so a host leaving mid-game costs one event.
+ *   election (`electHost` in `host-election.ts`), so a host leaving
+ *   mid-game costs one event.
  * - A `stateHash` fingerprint every `TABLE_HASH_INTERVAL` moves catches
  *   divergence; a seq GAP triggers a snapshot request rather than a guess.
  * - Everything here is plain JSON, free of Angular, Phaser and the clock.
@@ -182,11 +183,6 @@ export function initialTableState<S>(
     };
 }
 
-/** Deterministic host election — lowest id present, same rule as the floor. */
-export function electTableHost(peerIds: readonly string[]): string {
-    return [...peerIds].sort()[0] ?? '';
-}
-
 /**
  * Vetoes that reject a proposal: ⌈seated / 2⌉ (doc 45 §3.8). Two chefs — the
  * other one's word is enough; four — two of the three who are not the host.
@@ -206,6 +202,7 @@ export function seatIndexOf(state: TableState, id: string): number {
 
 /** True when `event` skips ahead of our state — request a snapshot, don't guess. */
 export function hasTableGap(state: TableState, event: TableEvent): boolean {
+    // A hash carries the last ordered seq, not a new one (protocol.ts header).
     if (event.body.kind === 'stateHash') return false;
     return event.seq > state.seq + 1;
 }
@@ -223,7 +220,7 @@ export function applyTableEvent<S, M>(
     event: TableEvent<M>,
 ): TableState<S> {
     if (event.tableId !== state.tableId) return state;
-    // stateHash is a fingerprint, not a state change (and carries no new seq)
+    // A fingerprint, not a state change, and it consumes no seq (protocol.ts header)
     if (event.body.kind === 'stateHash') return state;
     if (event.seq !== state.seq + 1) return state;
 
@@ -570,9 +567,8 @@ export class TableHost<S, M> {
     }
 
     /**
-     * Fingerprint event. Like `FloorHost.stateHashEvent` it does NOT consume
-     * a seq number — a seq-bearing hash reads as a lost event to the gap
-     * detector and starts an endless snapshot loop.
+     * Fingerprint event. Consumes no seq, like `FloorHost.stateHashEvent` —
+     * see `protocol.ts`'s header ("a fingerprint consumes no seq").
      */
     hashEvent(hash: number): TableEvent<M> {
         return { tableId: this.tableId, seq: this.nextSeq - 1, body: { kind: 'stateHash', hash } };
