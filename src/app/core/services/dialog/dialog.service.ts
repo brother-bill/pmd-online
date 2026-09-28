@@ -765,15 +765,16 @@ export class DialogService {
      * owners — an `appPmdCursorList`, whose cursor drives its own window
      * (docs/design/29-retro-lists.md).
      *
-     * ⚠ Do NOT widen this to `[role="listbox"]`. `partner-select-dialog`
-     * declares that role with no arrow handling at all and depends entirely
-     * on this walk to be reachable: matching listbox would make this
-     * listener bail, nothing else would handle the keys, and every partner
-     * card would become keyboard-unreachable — a 2.1.1 failure on the
-     * character-creation flow. Owning arrows is a claim a widget makes for
-     * itself, which is what the attribute is. (`story-text-dialog` used to
-     * be the second example and stopped claiming the role at all, for the
-     * same reason: a listbox it was not.)
+     * ⚠ Do NOT widen this to `[role="listbox"]`. A listbox that declares
+     * the role with no arrow handling of its own depends entirely on this
+     * walk to be reachable: matching listbox would make this listener bail,
+     * nothing else would handle the keys, and every option would become
+     * keyboard-unreachable — a 2.1.1 failure. `partner-select-dialog` was
+     * exactly that, on the character-creation flow, until it moved onto
+     * `appPmdIconGrid` (a real `role="grid"`, matched above). Owning arrows
+     * is a claim a widget makes for itself, which is what the attribute is.
+     * (`story-text-dialog` stopped claiming the role at all, for the same
+     * reason: a listbox it was not.)
      */
     private arrowOwner(element: Element | null): HTMLElement | null {
         return element?.closest<HTMLElement>(ARROW_OWNER_SELECTOR) ?? null;
