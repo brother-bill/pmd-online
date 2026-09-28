@@ -9,6 +9,9 @@ import type { TableSnapshot } from '../../../shared/lib/multiplayer/seq-table';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { TableSessionService } from './table-session.service';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { homeTableOpening } from '../../../shared/lib/home/home-interact';
+import type { PlacedItem } from '../../../shared/lib/home/placement';
 import {
     RESTAURANT_GAME_ID,
     RESTAURANT_TABLE_DEF,
@@ -393,6 +396,35 @@ describe('TableSessionService — two clients merge into one table', () => {
             for (const table of Object.values(tables)) table.close();
         });
     }
+
+    /**
+     * A prize table in somebody's house (doc 26 §5): the owner and a live
+     * visitor each walk up to the same piece and press. Both build the id from
+     * the HOUSE (`plotKey`, the owner's peer id on both sides), so they land at
+     * one board — the host's table — with no handshake beyond the yard's own.
+     */
+    it('an owner and a visitor at the same home table sit at one board', () => {
+        const bus = new Bus();
+        const owner = client('bbb', bus);
+        const visitor = client('aaa', bus);
+        const def = getFurnitureDef('chess_table')!;
+        const item: PlacedItem = { instanceId: 'chess_table-1', furnitureId: 'chess_table', x: 1, y: 1, rot: 0, layer: 'object' };
+        const opening = homeTableOpening(def, item, 'bbb')!;
+
+        owner.open(opening.gameId, opening.tableId);
+        bus.flush();
+        visitor.open(opening.gameId, opening.tableId);
+        bus.flush();
+
+        const [o, v] = [owner.state()!, visitor.state()!];
+        expect(o.tableId).toBe('home:bbb:chess_table-1');
+        expect(v.tableId).toBe(o.tableId);
+        expect(v.hostId).toBe(o.hostId);
+        expect(o.seats.map(seat => seat.id).sort()).toEqual(['aaa', 'bbb']);
+        expect(v.seats).toEqual(o.seats);
+        owner.close();
+        visitor.close();
+    });
 
     /**
      * Doc 39 §2.10 through the real service: a lost `tblIntent` used to stall

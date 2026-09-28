@@ -90,7 +90,7 @@ import type {
 // ─── primitives ───
 
 /** Peer ids, item keys, species names, i18n keys: labels, not payloads. */
-const MAX_ID_CHARS = 64;
+export const MAX_ID_CHARS = 64;
 /**
  * Tile-coordinate ceiling. The largest floor this build generates is 136×78
  * (`DungeonConfig.TILE.PATCHED`) and the dojo mat is far smaller, so this is
