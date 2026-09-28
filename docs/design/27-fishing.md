@@ -756,9 +756,9 @@ are invisible to CI.
 - [x] `pond` station, gray prop and closed line; unlock gate in `town-features.ts` as §1.2 — shipped (the pond now lives on the Landing, doc 32; `e2e/tests/landing-round-trip.spec.ts`, with the pier walk in `district-lane-reach.spec.ts`)
 - [x] `fishing.config.ts` (spots, rods, junk table, prices) + `fishing-pools.generated.ts` + the generator script with its spec — shipped (`scripts/generate-fishing-pools.ts`, `fishing-pools.spec.ts`, `fishing.config.spec.ts`)
 - [x] Bite roll and shared landing effects — `FishingService` owns rewards and records; `FishingMachine3d` owns the timed bite and single strike (#822)
-- [ ] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec
-- [ ] Level-5 catches via `addToRoster(..., {toStorage: true})` with `origin: 'pond'`; storage-full refusal; roster release path
-- [ ] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor
+- [x] Freed-Keeper rule enforced by a local `cleared` check; the eight Water Keepers verified against the registry in a spec — shipped (`fishing.service.ts:434` passes `progress.isCleared` as `isKeeperFreed`, applied at `fishing-roll.ts:53`; `fishing-pools.spec.ts:59` "pins the eight Water-typed Keepers of the registry")
+- [x] Level-5 catches via `addToRoster(..., {toStorage: true})` with `origin: 'pond'`; storage-full refusal; roster release path — shipped (`fishing.service.ts:545-561`; `fishing.service.spec.ts:127,149`; release is the generic `SaveService.removeFromRoster`, `save.service.ts:879`, from the team dialog)
+- [x] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor — shipped (`fishing-roll.ts:89-95`: 1/1024, floored at `fishShinyChanceSuperRod` 1/512 for the Super Rod or the contest species, `balance.config.ts:1848-1849`; `fishing-roll.spec.ts:94,112`)
 - [x] `pmdTownRecords.fishing`, the log tab, the prize wall, pond tickets with the day cap — shipped; #214 made the pond prizes placeable objects rather than receipts
 - [ ] Daily contest species from a `pmd-contracts` pure function over the day key; identical offline
 - [ ] Presence `fs` field and ghost poses; no new protocol events
