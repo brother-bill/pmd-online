@@ -2,6 +2,7 @@ import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/co
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { utcDayKey } from '@singularity/pmd-contracts';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { Scenes } from '../../../shared/enums/scenes';
 import { roomDescriptor, roomMap, roomColliders, safeRoomCell, tentRoom, atRoomDoor } from './room-map';
@@ -3121,7 +3122,7 @@ export class PlotScene extends DistrictScene {
         this.residentTalkBusy = true;
         void (async () => {
             try {
-                const dayKey = new Date().toISOString().slice(0, 10);
+                const dayKey = utcDayKey(new Date());
                 const base = this.residentsService.lineKey(
                     { id: resident.id, species: resident.name } as never,
                     dayKey,
