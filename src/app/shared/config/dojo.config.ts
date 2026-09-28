@@ -86,15 +86,27 @@ export interface DojoRuleset {
     /** Mirror-symmetric traps from DOJO_TRAP_POOL. */
     traps: boolean;
     /**
-     * The fixed kit every entrant is handed. Empty everywhere today: the
-     * dojo is bagless by design (item depth is the dungeon's subject, not
-     * the dojo's), and the field exists so a later belt can open a kitted
-     * ruleset without another mode flag.
+     * The fixed kit every entrant is handed. Empty for every solo maze: the
+     * ladder is bagless by design (item depth is the dungeon's subject, not
+     * the dojo's). A spar under `items: 'kit'` gets `DOJO_KIT` here instead
+     * (`DungeonRunService.dojoArenaRules`).
      */
     kit: readonly { itemId: string; qty: number }[];
     /** Belt required to fight under this ruleset (null = open to all). */
     requiresBelt: DojoBelt | null;
 }
+
+/**
+ * The matching kit a spar under `items: 'kit'` hands every fighter at bout
+ * start (doc 25 §2.3, owner's call 2026-09-28): two Oran Berries and one
+ * Reviver Seed — enough to turn one exchange, not to outlast a fight. It
+ * lives only in the run inventory: it is discarded on exit with the rest of
+ * the mat and never enters `pmdBag`.
+ */
+export const DOJO_KIT: readonly { itemId: string; qty: number }[] = [
+    { itemId: 'oran_berry', qty: 2 },
+    { itemId: 'reviver_seed', qty: 1 },
+];
 
 export const DOJO_RULESETS: Record<string, DojoRuleset> = {
     /** The bare mat: no hazards, nothing to hide behind. */

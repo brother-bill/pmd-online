@@ -153,7 +153,7 @@ Everything a maze pays goes through one function so the cap is one number:
 
 | Reward | Source | Key (balance.config) | Cap |
 |---|---|---|---|
-| Dojo tickets | any win | `dojoTicketsPerWin: 3` (first clear ×2) | `dojoTicketCapPerDay: 12` per day key, **shared with sparring** (§4.6) |
+| Dojo tickets | any win; a loss or draw pays less (§5.3) | `dojoTicketsPerWin: 3` (first clear ×2) — shipped as 2, no first-clear multiplier; `dojoTicketsPerLoss: 1` | `dojoTicketCapPerDay: 12` per day key, **shared with sparring** (§4.6) |
 | Belt | all mazes of a belt won | — (beat) | once |
 | First-clear item | `firstClearItem` | — | once per maze |
 | Prize wall | tickets → cosmetics: a dojo headband held-item skin, three furniture pieces (the mats, the wall, the training dummy — doc 22 §5's catalogue), titles for the player card (doc 19 §4) | `dojoPrizes[]` in `dojo.config.ts` | — |
@@ -180,7 +180,7 @@ Pit, because the Pit still awards XP and the dojo awards none:
 | XP, level-ups, move learning | **off** — `CombatResolver`'s XP-per-damage path (`combat-resolver.ts:871`) is gated on `!run.isDojo()` |
 | Wild / boss recruits | off (same hook as the Pit, `dungeon.scene.ts:1559`) |
 | Belly | frozen at max; no hunger tick |
-| Bag | not carried. `items: 'none'` rulesets give nothing; `items: 'kit'` rulesets give a fixed dojo kit (proposed as `DOJO_KIT` in `dojo.config.ts`: 2 Oran, 1 Reviver). **Half-built, 2026-09-21:** `'kit'` is a real `DojoItems` value, it validates, and the spar lobby cycles to it (`spar-lobby.component.ts:428`) — but **`DOJO_KIT` itself does not exist**, so there is no list of what the kit contains and nothing hands it out. Choosing `kit` in the lobby currently promises items that never arrive. What goes in it is a balance call, so it is flagged, not decided that is discarded on exit and never enters `pmdBag` |
+| Bag | not carried. `items: 'none'` rulesets give nothing; `items: 'kit'` rulesets give a fixed dojo kit that is discarded on exit and never enters `pmdBag`. **Decided and built (owner's call, 2026-09-28):** `DOJO_KIT` is 2 Oran Berries + 1 Reviver Seed (`dojo.config.ts:106`); a spar whose lobby chose `kit` (`spar-lobby.component.ts:427`) gets it from `DungeonRunService.dojoArenaRules()` (`dungeon-run.service.ts:394`), and `stockDojoBag` (`carry-bag.ts:71`, called at `dungeon.scene.ts:2484`) puts it in each fighter's RUN inventory at bout start — made from nothing, the home bag only ever read. Every solo maze ruleset keeps `kit: []`. `dojo-kit.spec.ts` pins the contents, `kit`-only, gone after the bout and absent from `pmdBag`; `dojo-writes-nothing.spec.ts` audits that `stockDojoBag` and the spar exits have no bag write |
 | Held items | per ruleset (§4.2); the roster entry is read, never written |
 | HP / PP / statuses / stat stages | restored to entry values on exit — the bout runs on a *copy* of the party's `EntityStats` |
 | Money | nothing dropped, nothing lost |
@@ -523,7 +523,16 @@ word "rank" for sparring.
 Exactly what §2.2 pays a maze win — `dojoTicketsPerWin`, into the same
 `dojoTicketCapPerDay`, with losses paying `dojoTicketsPerLoss: 1` so nobody
 throws to farm and nobody is punished for losing to a friend. Records
-(`sparring.wins/losses/draws`) are local and cosmetic. Nothing here is a
+(`sparring.wins/losses/draws`) are local and cosmetic.
+
+**As built (2026-09-28).** Each client pays ITSELF per game, when the
+host's `matchEnded` reaches it: `DungeonScene.paySparGame`
+(`dungeon.scene.ts:2125`) reads the result from our side with `sparOutcome`
+and calls `TownRecordsService.recordDojoOutcome` (`town-records.service.ts:157`),
+once per `seed:game`. A spectator is paid nothing, and the result sheet
+shows what the ledger granted (or what the cap withheld) with the same
+`story.dojo.results.tickets*` lines the maze results use. The
+`sparring.wins/losses/draws` record is still not built. Nothing here is a
 `Gate` input; the Charter page shows belts, never spar records.
 
 ---
@@ -618,14 +627,24 @@ counter from round 1 so a stall is visible.
 *Ties.* Equal HP% at the limit, or a double KO in one round, is `draw`
 (`winnerTeam: null`); a draw pays `dojoTicketsPerLoss` to both.
 
-> **⚠ FLAGGED, owner decision (2026-09-21).** `dojoTicketsPerLoss` was
-> never added to `BALANCE`. As shipped, only a WIN pays
-> (`dojoTicketsPerWin: 2` — also not the 3 proposed here), so a loss and a
-> draw pay nothing at all, and the "nobody walks away empty-handed" promise
-> in §5.4 is not kept. Adding the knob is a balance decision (does losing
-> earn?), so this pass records the divergence rather than closing it.
-> `dojoTicketCapPerDay: 12` is real, and `dojo-tickets.spec.ts` pins it to
-> exactly six wins.
+> **Decided (owner's call, 2026-09-28), resolving the 2026-09-21 flag.**
+> Losing earns. `BALANCE.dojoTicketsPerLoss: 1` (`balance.config.ts:503`);
+> a loss and a draw each pay it, a win stays at the shipped
+> `dojoTicketsPerWin: 2` (not the 3 proposed here — the challenge stays in
+> winning), and all three earn into the one `dojoTicketCapPerDay: 12`.
+> `dojoTicketsFor(outcome)` (`dojo-tickets.ts:42`) is the single
+> outcome → amount rule; a lost maze pays through
+> `recordDojoOutcome('loss')` in `finishDojoBout` (`dungeon.scene.ts:9256`),
+> a spar game as in §4.6. Pinned by `dojo-tickets.spec.ts` (win 2, loss 1,
+> draw 1, a mixed day stops at the cap) and `dojo-writes-nothing.spec.ts`
+> (the service pays tickets and writes nothing else; a capped day pays 0).
+>
+> **Decided by the implementing pass, not the owner: a forfeit is not a
+> loss.** Walking off the mat — Rest in a maze (`dojoWalkedOut`,
+> `dungeon.scene.ts:4221`), Leave in a spar (`leaveSparArena` drops the
+> result callback before it forfeits) — pays nothing. Otherwise a loss would
+> cost one click, and twelve clicks would fill the day's cap faster than six
+> wins. The open mat still pays nothing either way (§5.1).
 
 ### 5.4 Balance keys
 
@@ -633,11 +652,10 @@ All in `balance.config.ts`, per house rule:
 
 ```ts
 dojoTicketsPerWin: 3, dojoTicketsPerLoss: 1, dojoTicketCapPerDay: 12,
-// ^ AS SHIPPED (2026-09-21 check): dojoTicketsPerWin is 2, not 3;
+// ^ AS SHIPPED: dojoTicketsPerWin is 2, not 3 (kept, owner 2026-09-28);
+//   dojoTicketsPerLoss is 1 (added 2026-09-28, §5.3's decision);
 //   dojoTicketCapPerDay is 12 and `dojo-tickets.spec.ts` pins it at
-//   6 x dojoTicketsPerWin; `dojoTicketsPerLoss` DOES NOT EXIST — a loss and
-//   a draw currently pay nothing. Paying for a loss is an OWNER DECISION
-//   (see the flag in §5.4 below), not a missing line.
+//   6 x dojoTicketsPerWin.
 dojoFirstClearMultiplier: 2, dojoMinDamage: 1,
 dojoRoundTimerMs: 60_000,       // reuse ROUND_TIMER_MS unless tuned separately
 dojoSoloRoundTimerMs: 0,        // solo: no timer (§8)
@@ -798,7 +816,7 @@ thread; the dojo only inherits the belt.
 ## Definition of done
 
 - [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
-- [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped, minus `DOJO_KIT` and `dojoTicketsPerLoss`**, and with the arena as chances rather than tables (see §5.4's box)
+- [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped; `DOJO_KIT` and `dojoTicketsPerLoss` followed on 2026-09-28** (§2.3, §5.3), and with the arena as chances rather than tables (see §5.4's box)
 - [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
 - [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
@@ -806,7 +824,7 @@ thread; the dojo only inherits the belt.
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
 - [ ] Level cap + stat reset on capped copies; presence carries capped stats
 - [ ] Sidebar team grouping, round counter, results dialog variant
-- [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`shared/lib/economy/dojo-tickets.ts` over `localDayKey`). ⚠ But only a WIN pays: `dojoTicketsPerLoss` was never added (see §5.4's flag)
+- [x] Tickets shared across solo and sparring under one day-key cap; records marked *claimed* — shipped (`shared/lib/economy/dojo-tickets.ts` over `localDayKey`). A loss and a draw pay `dojoTicketsPerLoss` since 2026-09-28, and a spar game pays its fighters (§4.6, §5.3)
 - [ ] §8 accessibility list verified on keyboard, pad and touch
 - [ ] Offline face: mazes fully playable, Spar tab degrades to one line
 

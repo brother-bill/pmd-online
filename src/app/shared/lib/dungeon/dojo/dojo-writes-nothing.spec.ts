@@ -49,6 +49,7 @@ import { BALANCE } from '../../../config/balance.config';
 // Specs are bundled for the browser but execute in Node (vitest/jsdom).
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SCENE_SRC = join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/dungeon/dungeon.scene.ts');
+const CARRY_SRC = join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/dungeon/carry-bag.ts');
 
 /** A plain combat entity, enough for one resolved hit. */
 function makeCombatEntity(
@@ -388,6 +389,42 @@ describe('a dojo bout persists only its own records', () => {
         );
     });
 
+    it.each([
+        ['loss', BALANCE.dojoTicketsPerLoss],
+        ['draw', BALANCE.dojoTicketsPerLoss],
+        ['win', BALANCE.dojoTicketsPerWin],
+    ] as const)('a %s pays %i ticket(s) — tickets only, nothing else', async (outcome, pay) => {
+        const { save, touched, read } = makeSave();
+        const service = makeService(save);
+
+        const credit = await service.recordDojoOutcome(outcome, new Date('2026-09-09T10:00:00Z'));
+        expect(credit).toEqual({ ticketsEarned: pay, ticketsCapped: 0 });
+
+        const dojo = read().dojo!;
+        expect(dojo.tickets).toBe(pay);
+        expect(dojo.ticketsToday).toBe(pay);
+        // No belt, no clear, no Marowak — those are a won MAZE's
+        expect(dojo.belts).toEqual([]);
+        expect(dojo.clears).toEqual({});
+        expect(dojo.marowakResident).toBe(false);
+        expect(new Set(touched)).toEqual(new Set(['townRecords:read', 'townRecords:write']));
+    });
+
+    it('a loss pays into the one daily cap a win fills', async () => {
+        const { save, read } = makeSave();
+        const service = makeService(save);
+        const bout = getDojoBout('marowak-first')!;
+        const day = new Date('2026-09-09T10:00:00Z');
+        const wins = Math.ceil(BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerWin);
+
+        for (let i = 0; i < wins; i++) await service.recordDojoWin(bout, day);
+        const loss = await service.recordDojoOutcome('loss', day);
+        expect(loss).toEqual({ ticketsEarned: 0, ticketsCapped: BALANCE.dojoTicketsPerLoss });
+        const draw = await service.recordDojoOutcome('draw', day);
+        expect(draw.ticketsEarned).toBe(0);
+        expect(read().dojo!.tickets).toBe(BALANCE.dojoTicketCapPerDay);
+    });
+
     it('starts every profile unbelted and ticketless', () => {
         const fresh = emptyDojoRecord();
         expect(fresh.belts).toEqual([]);
@@ -482,30 +519,67 @@ describe('the scene keeps the dojo out of every write path', () => {
         expect(body).toContain('recordDojoWin');
     });
 
-    it('pays nothing at all for an open-mat win', () => {
+    it('pays nothing at all for an open-mat bout, won or lost', () => {
         // The open mat (doc 25 §5.1) runs with no level sync and your own
         // bag, so a win there says nothing about the fighter: belts,
         // tickets and the first-clear prize all sit behind the SAME gate as
-        // `won`, and the mode is read before endRun() clears it.
+        // `won`, a loss's ticket behind the same `!unrestricted`, and the
+        // mode is read before endRun() clears it.
         const body = methodBody('finishDojoBout');
         expect(body).toMatch(/const unrestricted = this\.run\.dojoUnrestricted\(\)/);
         expect(body).toMatch(/if \(won && !unrestricted\)/);
+        expect(body).toMatch(/else if \(!won && !unrestricted && !walkedOut\)/);
         expect(body.indexOf('dojoUnrestricted()')).toBeLessThan(body.indexOf('recordDojoWin'));
+        expect(body.indexOf('dojoUnrestricted()')).toBeLessThan(body.indexOf('recordDojoOutcome'));
         expect(body.indexOf('dojoUnrestricted()')).toBeLessThan(body.indexOf('this.run.endRun()'));
     });
 
+    it("pays a lost maze dojoTicketsPerLoss — but never a walk-out (Rest)", () => {
+        // Owner's call 2026-09-28: a loss earns. A forfeit is not a loss —
+        // one click would otherwise reach the daily cap faster than winning.
+        const body = methodBody('finishDojoBout');
+        expect(body).toContain("recordDojoOutcome('loss')");
+        expect(body.indexOf('this.dojoWalkedOut')).toBeLessThan(body.indexOf('recordDojoOutcome'));
+        const rest = source.slice(source.indexOf('AppEvents.SUSPEND_RUN'));
+        expect(rest.indexOf('this.dojoWalkedOut = true')).toBeGreaterThan(rest.indexOf('isDojo()'));
+        expect(rest.indexOf('this.dojoWalkedOut = true')).toBeLessThan(
+            rest.indexOf("setEndReason('defeat')"),
+        );
+    });
+
     it('takes a COPY of the bag on the open mat, and never writes it back', () => {
-        // An open-mat bout carries your bag, but the home bag is untouched:
-        // items are added to the run inventory only, with no
-        // removeFromBag under the dojo branch to strand them.
+        // An open-mat bout carries your bag, and a kit spar its kit, but the
+        // home bag is only READ: `stockDojoBag` is handed nothing that can
+        // write it, and the scene's dojo branch calls nothing else.
+        const carry = readFileSync(CARRY_SRC, 'utf-8');
+        const stock = carry.slice(carry.indexOf('export async function stockDojoBag('));
+        expect(stock).toContain("save: Pick<CarrySave, 'getBag'>");
+        expect(stock).toContain('dojoUsesBag()');
+        expect(stock).not.toContain('removeFromBag');
+        expect(stock).not.toContain('addToBag');
         const dojoBag = source.slice(
             source.indexOf('if (this.run.isDojo()) {'),
             source.indexOf('} else {', source.indexOf('if (this.run.isDojo()) {')),
         );
-        expect(dojoBag).toContain('dojoUsesBag()');
-        expect(dojoBag).toContain('getBag()');
+        expect(dojoBag).toContain('stockDojoBag(');
         expect(dojoBag).not.toContain('removeFromBag');
+        expect(dojoBag).not.toContain('addToBag');
     });
+
+    it.each(['leaveSparArena', 'abortSparArena'])(
+        '%s leaves the mat without writing the run bag home',
+        name => {
+            // A kit (or a bag copy) lives in the run inventory only; the
+            // spar's exits drop it with the mat — no settlement, no bag write.
+            const start = source.search(new RegExp(`\\n\\s+(private )?${name}\\(\\): void \\{`));
+            expect(start).toBeGreaterThan(-1);
+            const body = source.slice(start, source.indexOf('\n    }\n', start));
+            for (const forbidden of ['addToBag', 'returnLootToBag', 'bankToStorage', 'collapseStacks']) {
+                expect(body).not.toContain(forbidden);
+            }
+            expect(body).toContain('this.run.endRun()');
+        },
+    );
 
     it('drops the mat when a real floor is built (Phaser reuses the scene)', () => {
         // Without this, the next expedition's turn system would read the

@@ -22,7 +22,7 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
 import { DialogDungeonGeneratorComponent } from '../../../shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component';
 import { DialogPokemonSelectorComponent } from '../../../shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component';
-import { inject } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { BaseScene } from '../index';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -106,8 +106,8 @@ import {
     type CappedRosterEntry,
 } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
-import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
-import { carryBagIntoRun } from './carry-bag';
+import { collapseStacks } from '../../../shared/lib/items/item-stacking';
+import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { deliverPrompt } from './deliver-prompt';
 import {
@@ -219,6 +219,8 @@ import { SecretBazaarDialogComponent } from '../../../shared/components/dialog/s
 import { secondaryTerrainFor } from '../../../shared/config/secondary-terrain.config';
 import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
+import type { DojoTicketCredit } from '../../services/town-records/town-records.service';
+import { sparOutcome } from '../../../shared/lib/economy/dojo-tickets';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
@@ -590,6 +592,17 @@ export class DungeonScene extends BaseScene {
     private bossArena?: BossArena;
     /** The Marowak Dojo's symmetric mat while a bout plays (dojo-config). */
     private dojoArena?: DojoArena;
+    /**
+     * The fighter walked off a solo maze (Rest) rather than being beaten.
+     * A forfeit reads as a defeat on screen but pays no loss ticket — see
+     * `finishDojoBout`. Cleared there, the bout's one exit.
+     */
+    private dojoWalkedOut = false;
+    /**
+     * `seed:game` of the last spar game this client was paid for, so a
+     * repeated `matchEnded` callback can never pay the same game twice.
+     */
+    private sparPaidGame: string | null = null;
     /**
      * The hand-built detour floor while it plays (doc 30 §1.3) — the
      * treasure room, the Secret Bazaar or a sealed chamber; all three are
@@ -2010,7 +2023,7 @@ export class DungeonScene extends BaseScene {
             hp: this.playerAdapter?.stats.hp ?? 0,
             maxHp: this.playerAdapter?.stats.maxHp ?? 0,
         });
-        this.floorSync.onMatchEnded = result => void this.showSparResult(result);
+        this.floorSync.onMatchEnded = (result, game) => void this.showSparResult(result, game);
         this.floorSync.onMatchRestarted = () => this.restartSparGame();
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
@@ -2068,10 +2081,15 @@ export class DungeonScene extends BaseScene {
      * spectators alike — but only the host can actually open the next game
      * of a series, so only the host is shown Rematch.
      */
-    private async showSparResult(result: DojoMatchResult): Promise<void> {
+    private async showSparResult(result: DojoMatchResult, game: number): Promise<void> {
         const match = this.floorSync.match();
         if (!match) return;
         this.closeSparResult();
+        // The sheet opens NOW and the payout line fills in when the write
+        // lands, so a restart that arrives meanwhile still finds a sheet to
+        // dismiss.
+        const tickets = signal<DojoTicketCredit | undefined>(undefined);
+        void this.paySparGame(result, game).then(credit => tickets.set(credit));
         const ref = this.dialogService.open<
             SparResultDialogComponent,
             SparResultData,
@@ -2083,6 +2101,7 @@ export class DungeonScene extends BaseScene {
                 match,
                 myTeam: this.floorSync.myTeam(),
                 canRematch: this.floorSync.isHosting(),
+                tickets: tickets.asReadonly(),
             },
         });
         this.sparResultDialog = ref;
@@ -2093,6 +2112,34 @@ export class DungeonScene extends BaseScene {
         this.sparResultDialog = undefined;
         if (choice === 'rematch') this.floorSync.requestRematch();
         else if (this.run.sparring()) this.leaveSparArena();
+    }
+
+    /**
+     * Pay one spar game from OUR side (owner's call, 2026-09-28): a win
+     * `dojoTicketsPerWin`, a loss or a draw `dojoTicketsPerLoss`, all under
+     * the one daily cap the mazes earn into. Every client pays only itself —
+     * tickets are a local ledger — and a spectator fought nothing, so is
+     * paid nothing. The forfeiter is never here: `leaveSparArena` drops this
+     * callback before it forfeits, so walking out pays nothing, as in a maze.
+     */
+    private async paySparGame(
+        result: DojoMatchResult,
+        game: number,
+    ): Promise<DojoTicketCredit | undefined> {
+        const spar = this.run.sparring();
+        if (!spar || this.floorSync.isSpectator()) return undefined;
+        const key = `${spar.seed}:${game}`;
+        if (this.sparPaidGame === key) return undefined;
+        this.sparPaidGame = key;
+        try {
+            return await this.townRecords.recordDojoOutcome(
+                sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
+            );
+        } catch (error) {
+            // A failed write must not hold the result sheet shut.
+            console.error('[Dojo] failed to record the spar', error);
+            return undefined;
+        }
     }
 
     private closeSparResult(): void {
@@ -2429,42 +2476,12 @@ export class DungeonScene extends BaseScene {
                     });
                 }
                 // Carry the persisted bag into the run (doc 08 §3/§4) — the
-                // items MOVE with the team (`carryBagIntoRun`).
-                //
-                // The dojo takes NO bag. Its rulesets each declare a fixed
-                // kit (empty everywhere today), which is the whole point:
-                // a belt has to say something about the fighter, and a
-                // pocketful of Reviver Seeds says something about the shop.
+                // items MOVE with the team (`carryBagIntoRun`). A dojo bout
+                // takes no bag: a fixed kit, or on the open mat a COPY that
+                // is never written back (`stockDojoBag`).
                 if (this.run.isDojo()) {
-                    if (this.run.dojoUsesBag()) {
-                        // The OPEN MAT takes your bag — as a copy. Nothing is
-                        // removed from the home bag and nothing is written
-                        // back, so a Reviver Seed spent here is spent out of a
-                        // duplicate: the mode that earns nothing also costs
-                        // nothing, and "a bout writes nothing" stays true in
-                        // both directions.
-                        try {
-                            for (const entry of await this.saveService.getBag()) {
-                                for (const stack of splitIntoStacks(
-                                    entry.itemId,
-                                    entry.qty,
-                                    entry.stickyQty,
-                                )) {
-                                    this.dungeonTurnStore.addInventoryStack(
-                                        stack.itemKey,
-                                        stack.count,
-                                        stack.sticky,
-                                    );
-                                }
-                            }
-                        } catch {
-                            /* no bag yet */
-                        }
-                    } else {
-                        for (const item of this.run.dojoArenaRules().kit) {
-                            this.dungeonTurnStore.addToInventory(item.itemId, item.qty);
-                        }
-                    }
+                    this.dojoWalkedOut = false;
+                    await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
                 } else {
                     try {
                         await carryBagIntoRun(
@@ -4201,6 +4218,7 @@ export class DungeonScene extends BaseScene {
                 return;
             }
             if (this.run.isDojo()) {
+                this.dojoWalkedOut = true;
                 // Same order the engine's own defeat uses: set the reason,
                 // THEN stop — stopping first would leave the fight running
                 // under the defeat screen, so a forfeit could be un-forfeited
@@ -9178,7 +9196,10 @@ export class DungeonScene extends BaseScene {
      *
      * What a won bout writes: the dojo's own records (belt, clear count,
      * tickets under the shared daily cap) and, on a first clear, the prize
-     * item. What it writes on a loss: nothing at all. What NEITHER writes,
+     * item. What a loss writes: `dojoTicketsPerLoss` under the same cap and
+     * nothing else (owner's call, 2026-09-28). A forfeit — walking out by
+     * Rest — writes nothing: it is not a loss, or a loss would cost one
+     * click and farm the cap faster than winning. What NONE of them writes,
      * ever: roster levels/XP/moves/PP, recruits, bag, storage, money, RP,
      * dungeon clears, run state. The party that walks out is the party that
      * walked in, at full health — because the fighters on the mat were
@@ -9186,6 +9207,8 @@ export class DungeonScene extends BaseScene {
      */
     private async finishDojoBout(bout: DojoBout): Promise<void> {
         const won = this.dungeonTurnStore.endReason() === 'clear';
+        const walkedOut = this.dojoWalkedOut;
+        this.dojoWalkedOut = false;
         // The open mat is off the record by construction: no sync means the
         // win says nothing about the fighter, so it pays no belt, no ticket
         // and no first-clear prize. Read BEFORE endRun() clears the mode.
@@ -9226,6 +9249,14 @@ export class DungeonScene extends BaseScene {
             } catch (error) {
                 // A records write that fails must not strand the player in
                 // an ended bout — the fight happened, the door still opens.
+                console.error('[Dojo] failed to record the bout', error);
+            }
+        } else if (!won && !unrestricted && !walkedOut) {
+            try {
+                const credit = await this.townRecords.recordDojoOutcome('loss');
+                results.ticketsEarned = credit.ticketsEarned;
+                results.ticketsCapped = credit.ticketsCapped;
+            } catch (error) {
                 console.error('[Dojo] failed to record the bout', error);
             }
         }
