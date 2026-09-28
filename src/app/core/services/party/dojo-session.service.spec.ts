@@ -121,11 +121,15 @@ function fakeBetting() {
 
 interface Client {
     id: string;
+    injector: EnvironmentInjector;
     dojo: DojoSessionService;
     session: FakeSession;
     records: ReturnType<typeof fakeRecords>;
     betting: ReturnType<typeof fakeBetting>;
 }
+
+/** Every client's injector, destroyed after each test so no lobby outlives it. */
+const injectors: EnvironmentInjector[] = [];
 
 /** A party: every client connected to every other, each with its own lobby. */
 function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: (id: string) => Client } {
@@ -145,9 +149,10 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
             ],
             TestBed.inject(EnvironmentInjector),
         );
+        injectors.push(injector);
         const dojo = injector.get(DojoSessionService);
         dojo.listen();
-        return (c[id] = { id, dojo, session, records, betting });
+        return (c[id] = { id, injector, dojo, session, records, betting });
     };
     for (const id of ids) make(id);
     for (const a of ids) for (const b of ids) if (a !== b) c[a].session.connected.add(b);
@@ -191,6 +196,7 @@ async function seatAndReady(net: { c: Record<string, Client> }, seated: string[]
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
+    for (const injector of injectors.splice(0)) if (!injector.destroyed) injector.destroy();
     vi.useRealTimers();
     TestBed.resetTestingModule();
 });
@@ -510,5 +516,45 @@ describe('betting freezes the spar lobby', () => {
         expect(s.dojo.pendingStart()).toBeNull();
         receive(payload, 'peer');
         expect(s.dojo.consumePendingStart()).toEqual(payload);
+    });
+});
+
+describe('a destroyed lobby lets go of its timer', () => {
+    it('clears the sweep on destroy, and nothing it still holds can fire or re-arm it', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        c['a'].betting.pool.set({ id: 'pool', host: 'a', phase: 'open' });
+        c['a'].betting.active.set(true);
+        // `b` never acks: the start stays in flight and the sweep stays armed.
+        net.drop = packet => packet.action === 'dojoStart';
+        expect(await c['a'].dojo.start(77)).not.toBeNull();
+        const before = vi.getTimerCount();
+        const { dojo, session, injector } = c['a'];
+
+        injector.destroy();
+        expect(vi.getTimerCount()).toBe(before - 1);
+        expect(session.onSparLobby).toBeUndefined();
+        expect(session.onSparAck).toBeUndefined();
+        expect(session.onSparLobbyPeer).toBeUndefined();
+
+        // Past the give-up: an armed timer would have aborted and refunded.
+        await settle(GIVE_UP_MS);
+        dojo.sweep(Date.now() + GIVE_UP_MS);
+        const sent = net.wire.length;
+        dojo.setSelfReady(false);
+        expect(net.wire).toHaveLength(sent);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(c['a'].betting.cancel).not.toHaveBeenCalled();
+        expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
+        expect(dojo.abortedStart()).toBeNull();
+    });
+
+    it('stops sweeping when we leave the party', async () => {
+        const { net, c } = party(['a', 'b']);
+        net.drop = () => true;
+        c['a'].dojo.setSelfReady(true);
+        expect(vi.getTimerCount()).toBeGreaterThan(0);
+        c['a'].session.onSparLobbyPeer?.('a', false);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });

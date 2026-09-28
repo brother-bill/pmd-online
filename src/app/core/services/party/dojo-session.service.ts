@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { TownRecordsService } from '../town-records/town-records.service';
@@ -123,6 +123,12 @@ export class DojoSessionService {
         ack: (to, ack) => this.session.sendSparAck(ack, to),
     });
     private sweepTimer: ReturnType<typeof setInterval> | null = null;
+    /**
+     * Our injector is gone. The sweep timer is cleared with it, and nothing
+     * may re-arm it: a timer outliving its service resends (and aborts) on
+     * behalf of a lobby nobody owns any more.
+     */
+    private disposed = false;
     private inFlight: StartInFlight | null = null;
     /** Seeds of starts we received, so an abort for one we never saw is ignored. */
     private readonly heardStarts = new Set<number>();
@@ -148,6 +154,10 @@ export class DojoSessionService {
      * what moves it, exactly like the dojo dialog's own snapshot.
      */
     readonly ticketsEarnableToday = computed(() => ticketsEarnableToday(this._tickets()));
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.dispose());
+    }
 
     /** Party peers with no seat — they watch, they never fight (doc 25 §6). */
     readonly spectators = computed(() => {
@@ -183,14 +193,21 @@ export class DojoSessionService {
 
     /** Wire the lobby channels. Safe to call repeatedly (idempotent). */
     listen(): void {
-        this.session.onSparLobby = (message, stamp, from) => this.receive(message, stamp, from);
-        this.session.onSparAck = (ack, from) => this.acked(from, ack);
-        this.session.onSparLobbyPeer = (peerId, joined) => {
-            if (peerId === this.session.selfId) this.leftParty();
-            else if (joined) this.onPeerJoined(peerId);
-            else this.onPeerLeft(peerId);
-        };
+        if (this.disposed) return;
+        this.session.onSparLobby = this.onLobby;
+        this.session.onSparAck = this.onAck;
+        this.session.onSparLobbyPeer = this.onLobbyPeer;
     }
+
+    private readonly onLobby: NonNullable<PartySessionService['onSparLobby']> = (message, stamp, from) =>
+        this.receive(message, stamp, from);
+    private readonly onAck: NonNullable<PartySessionService['onSparAck']> = (ack, from) =>
+        this.acked(from, ack);
+    private readonly onLobbyPeer: NonNullable<PartySessionService['onSparLobbyPeer']> = (peerId, joined) => {
+        if (peerId === this.session.selfId) this.leftParty();
+        else if (joined) this.onPeerJoined(peerId);
+        else this.onPeerLeft(peerId);
+    };
 
     /** Refresh the ledger from the save (Spar tab open, match end). */
     async refreshTickets(now = new Date()): Promise<void> {
@@ -319,6 +336,7 @@ export class DojoSessionService {
      * drive it with its own clock.
      */
     sweep(now = Date.now()): void {
+        if (this.disposed) return;
         this.handleUndelivered(this.links.sweep(now));
         if (!this.links.hasPending()) this.stopSweep();
     }
@@ -499,6 +517,7 @@ export class DojoSessionService {
     // ─── delivery ───
 
     private sendTo(to: string, message: SparLobbyMessage, now = Date.now()): number | null {
+        if (this.disposed) return null;
         const seq = this.links.send(to, message, now);
         if (seq !== null) this.startSweep();
         return seq;
@@ -535,7 +554,23 @@ export class DojoSessionService {
         void this.records.refundDojoTickets().then(record => this._tickets.set(record));
     }
 
+    /**
+     * Our injector was destroyed: stop the timer, drop the outbox and let go
+     * of the session's lobby channels (only if they are still ours — a newer
+     * lobby may have taken them).
+     */
+    private dispose(): void {
+        this.disposed = true;
+        this.stopSweep();
+        this.links.reset();
+        this.inFlight = null;
+        if (this.session.onSparLobby === this.onLobby) this.session.onSparLobby = undefined;
+        if (this.session.onSparAck === this.onAck) this.session.onSparAck = undefined;
+        if (this.session.onSparLobbyPeer === this.onLobbyPeer) this.session.onSparLobbyPeer = undefined;
+    }
+
     private startSweep(): void {
+        if (this.disposed) return;
         this.sweepTimer ??= setInterval(() => this.sweep(), SPAR_LOBBY_SWEEP_MS);
     }
 
