@@ -154,7 +154,7 @@ interface EvolutionRow {
             }
 
             .types {
-                color: #80d8ff;
+                color: var(--pmd-info);
                 margin-left: 4px;
             }
 
@@ -171,7 +171,7 @@ interface EvolutionRow {
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
         `,
     ],

@@ -56,6 +56,21 @@
     --pmd-gold: #ffd76a;
     --pmd-gold-bright: #ffd54f;
 
+    // Status accents — gold's counterparts, one MEANING each. Components
+    // must use these vars, never the literals (UI audit 2026-09-11 #9).
+    // Canvas text cannot read a CSS var: its mirror is ui-colours.config.ts,
+    // and ui-colours.config.spec.ts holds the two to the same value.
+    //   --pmd-info  neutral information: a peer's name, a notice, a count,
+    //               the selected-but-not-committed row. Gold says "this
+    //               matters"; info says "this is so".
+    //   --pmd-ok    done / accepted / clear to go: an objective met, a
+    //               mission taken, the free-roam turn.
+    //   --pmd-warn  caution short of failure: an ally in the blast, a
+    //               sticky item, a guest who cannot stay.
+    --pmd-info: #80d8ff;
+    --pmd-ok: #a5d6a7;
+    --pmd-warn: #ffcc80;
+
     // HUD panel chrome shared by the dungeon/hub overlays (status panel,
     // ground menu, sidebars, logs) — one dark translucent panel language.
     --hud-panel-bg: rgba(0, 0, 0, 0.8);

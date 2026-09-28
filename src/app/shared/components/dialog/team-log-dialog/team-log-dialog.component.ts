@@ -260,7 +260,7 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
             .feature-keeper {
                 margin-top: 2px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .feature-line {
@@ -344,7 +344,7 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 /* Screen space: an explicit line box, never the normal keyword */
                 line-height: 1.4;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .overheard-text {

@@ -21,7 +21,7 @@ import type {
 } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { isMuzzled, statusBeamKey } from './status-engine';
+import { isEmbargoed, isMuzzled, statusBeamKey } from './status-engine';
 import {
     iqHealMultiplier,
     iqSurvivalist,
@@ -165,6 +165,20 @@ export class ItemUseHandler {
 
         if (isThrowOnlyItem(def)) return false;
 
+        // Embargo (doc 30 §1.1): the USER's state, where Muzzled below is
+        // the eater's — "can't use items" is a fact about whose hand is in
+        // the bag. So an embargoed leader cannot feed its partner either,
+        // and a leader feeding an embargoed partner is not refused: that
+        // partner is not the one using anything. Same refusal shape as the
+        // muzzle: no item spent, no turn spent.
+        if (isEmbargoed(entity)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: entity.speciesName,
+                item: def.name,
+            });
+            return false;
+        }
+
         const target = this.resolveUseTarget(def, entity, context, targetId);
         if (!target) return false;
 
@@ -249,6 +263,18 @@ export class ItemUseHandler {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def) return false;
+
+        // Embargo covers the throw as well (doc 30 §1.1): a throw is the
+        // other half of the bag menu's "use", and a Blast Seed hurled at a
+        // foe is exactly the item use the move exists to shut. Checked
+        // before the flight is even computed, so nothing is spent.
+        if (isEmbargoed(entity)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: entity.speciesName,
+                item: def.name,
+            });
+            return false;
+        }
 
         const itemName = def.name;
         // Three ways to pierce, ORed: the ammunition's own shape, the Pierce
@@ -471,15 +497,28 @@ export class ItemUseHandler {
      * `throwItem` already takes: the seed goes in the TEAMMATE's mouth, and a
      * muzzle on your own face has nothing to say about that. `useItem` is the
      * path that means "eat this yourself", and that is where the gate lives.
+     *
+     * Embargo DOES gate it: that one is about the hand in the bag, not the
+     * mouth, and `user` is whose hand it is. Optional because the leader is
+     * the only one who can reach this path, and a caller that does not say
+     * so is simply not asking.
      */
     useReviveOnTeammate(
         itemKey: string,
         peerId: string,
         context: TurnEngineContext,
+        user?: DungeonEntity,
     ): boolean {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def || def.effect.kind !== 'revive') return false;
+        if (user && isEmbargoed(user)) {
+            context.addMessage('dungeon.log.status.embargo.blocked', {
+                name: user.speciesName,
+                item: def.name,
+            });
+            return false;
+        }
         const body = this.store.downedTeammates().find(p => p.peerId === peerId);
         if (!body) return false;
         this.store.removeFromInventory(itemKey);

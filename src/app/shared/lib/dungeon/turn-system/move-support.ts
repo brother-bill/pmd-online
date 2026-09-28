@@ -118,6 +118,41 @@ export const INGRAIN_MOVE = 'Ingrain';
 export const NAPPING_MOVE = 'Rest';
 
 /**
+ * Moves whose Explorers of Sky effect is a status the dex entry does not
+ * carry (doc 30 §1.1) — the producers of the last three exotics. Like
+ * DEFENSIVE_STATUS_MOVES this is the single source of truth: the resolver's
+ * status path lays exactly these, `isMoveImplemented` whitelists exactly
+ * these, and the enemy AI reads its granted state from here.
+ *
+ * Each REPLACES its dex entry rather than adding to it, and each for the
+ * reason the shipped description gives:
+ *
+ *  - **Smokescreen** is `boosts: { accuracy: -1 }` in the dex, and "afflicts
+ *    the targeted enemy with a Whiffer status" in EoS. It used to ride the
+ *    boosts path; it no longer lowers a stage as well.
+ *  - **Worry Seed** is an ability swap (to Insomnia) in an `onHit` we do not
+ *    run, so it was blocked outright. EoS makes the target Sleepless, and
+ *    "doesn't affect a Pokémon with the Truant ability" — the resolver keeps
+ *    that exception.
+ *  - **Uproar** is a 90-power Special attack in the dex, which with its
+ *    canon "user and team members in the room" range meant it HIT the
+ *    caster's own team. EoS's Uproar deals no damage: it makes the user and
+ *    the room's team Sleepless and wakes whoever was asleep. Its category is
+ *    corrected to Status in `PMD_MOVE_OVERRIDES` so every reader of
+ *    `getPMDMove` — the resolver, the AI, the menu — agrees.
+ *
+ * Embargo is not here: its dex volatile maps (`mapDexStatus`).
+ */
+export const MOVE_INFLICTED_STATUSES: Readonly<Record<string, StatusType>> = {
+    Smokescreen: 'whiffer',
+    'Worry Seed': 'sleepless',
+    Uproar: 'sleepless',
+};
+
+/** Uproar, named for the enemy AI, which has no model for a room-wide wake. */
+export const UPROAR_MOVE = 'Uproar';
+
+/**
  * Non-Ghost Curse's mainline spread, in the dex's own `boosts` shape so it
  * drops straight into `applyStatStages` (which then maps `spe` onto the PMD
  * travel-speed level, as it does for every other Speed change).
@@ -139,9 +174,9 @@ export const NON_GHOST_CURSE_BOOSTS: Record<string, number> = { atk: 1, def: 1, 
  *    a floor weather the engine models (WEATHER_SETTING_MOVES), or they
  *    grant one of the defensive states (DEFENSIVE_STATUS_MOVES), or they are
  *    one of the four moves the dex can't describe (CURSE_MOVE, DECOY_MOVE,
- *    PERISH_SONG_MOVE, NAPPING_MOVE). Hazards, cures, side-wide buffs and
- *    the like are
- *    still not modelled → still blocked.
+ *    PERISH_SONG_MOVE, NAPPING_MOVE), or they inflict a status the dex
+ *    does not describe (MOVE_INFLICTED_STATUSES). Hazards, cures,
+ *    side-wide buffs and the like are still not modelled → still blocked.
  *
  * Runtime keeps its own honesty net for legacy saved movesets: an
  * unimplemented status move that still reaches the resolver prints
@@ -156,6 +191,7 @@ export function isMoveImplemented(moveName: string, genNum = 9): boolean {
     if (DEFENSIVE_STATUS_MOVES[moveName]) return true;
     if (moveName === CURSE_MOVE || moveName === DECOY_MOVE) return true;
     if (moveName === PERISH_SONG_MOVE || moveName === NAPPING_MOVE) return true;
+    if (MOVE_INFLICTED_STATUSES[moveName]) return true;
     return !!(
         move.boosts ||
         (move.status && mapDexStatus(String(move.status))) ||

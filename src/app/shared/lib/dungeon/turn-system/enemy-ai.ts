@@ -28,8 +28,10 @@ import {
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
     INGRAIN_MOVE,
+    MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     PERISH_SONG_MOVE,
+    UPROAR_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
 import {
@@ -115,6 +117,8 @@ function grantedStateOf(moveName: string): GrantedState | null {
     if (moveName === DECOY_MOVE) return 'decoy';
     if (moveName === CURSE_MOVE) return 'curse';
     if (moveName === PERISH_SONG_MOVE) return 'perishSong';
+    const inflicted = MOVE_INFLICTED_STATUSES[moveName];
+    if (inflicted) return inflicted;
     const dex = pmdGenerations.get(9).moves.get(moveName);
     if (!dex) return null;
     if (dex.volatileStatus) return mapDexStatus(String(dex.volatileStatus));
@@ -239,6 +243,16 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         terrified: undefined,
         muzzled: undefined,
         invisible: undefined,
+
+        // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
+        // are plain afflictions aimed at a foe, and scored as the plain ones
+        // are — by the generic "is the target already suffering" read, the
+        // same heuristic Smokescreen's old stat drop was scored by. Uproar,
+        // the other Sleepless producer, is kept out of the AI's hands
+        // altogether (see `pickBestMove`), so this row never scores it.
+        whiffer: undefined,
+        sleepless: undefined,
+        embargo: undefined,
 
         // The plain afflictions are scored by the generic heuristic, not here.
         sleep: undefined,
@@ -1110,6 +1124,11 @@ export class EnemyAI {
                 continue;
             }
             if (move.category === 'Status') {
+                // Uproar lays Sleepless on the CASTER'S team (doc 30 §1.1), and
+                // the scorer below only ever looks at foes — it would read a
+                // room of unafflicted foes as a reason to keep its own team
+                // awake. With no model for "a teammate is asleep", declined.
+                if (moveName === UPROAR_MOVE) continue;
                 // A weather-setter is wasted while its weather is already up
                 const setsWeather = WEATHER_SETTING_MOVES[moveName];
                 if (setsWeather && context?.getWeather?.() === setsWeather) continue;

@@ -626,7 +626,7 @@ interface EntryInfo {
             .region-line {
                 min-width: 0;
                 white-space: nowrap;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .region-note.shut .region-line {
@@ -887,7 +887,7 @@ interface EntryInfo {
             }
 
             .level {
-                color: #80d8ff;
+                color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
@@ -907,7 +907,7 @@ interface EntryInfo {
             }
 
             .missions {
-                color: #a5d6a7;
+                color: var(--pmd-ok);
             }
 
             /* The short-viewport row (job 607).
@@ -1000,7 +1000,7 @@ interface EntryInfo {
             }
 
             .slot {
-                color: #80d8ff;
+                color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
@@ -1027,7 +1027,7 @@ interface EntryInfo {
 
             .fact dd {
                 margin: 0;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .rules {
@@ -1054,7 +1054,7 @@ interface EntryInfo {
             .story-quests small {
                 display: block;
                 margin-top: 2px;
-                color: #80d8ff;
+                color: var(--pmd-info);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
@@ -1098,7 +1098,7 @@ interface EntryInfo {
 
             .story-notice {
                 margin: 0 0 8px;
-                color: #80d8ff;
+                color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }

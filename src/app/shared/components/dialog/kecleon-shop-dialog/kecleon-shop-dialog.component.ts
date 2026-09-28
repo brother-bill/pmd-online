@@ -748,7 +748,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 overflow: hidden;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             /* Same pane, same two reserved lines, one row higher up: between
@@ -783,7 +783,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
         `,
     ],

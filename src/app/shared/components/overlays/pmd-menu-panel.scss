@@ -88,7 +88,7 @@
     border-top: 1px solid rgba(255, 255, 255, 0.2);
     font-size: calc(11px * var(--ui-font-scale, 1));
     line-height: 1.35;
-    color: #80d8ff;
+    color: var(--pmd-info);
     /* Reserve 4 lines: swapping descriptions must not change the
        menu height (see template comment) */
     height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);

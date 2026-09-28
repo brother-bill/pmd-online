@@ -171,7 +171,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
             }
 
             .peer.self {
-                border-color: #80d8ff;
+                border-color: var(--pmd-info);
             }
 
             .peer.waiting {
@@ -211,7 +211,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
             .notice {
                 margin: 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
         `,
     ],
