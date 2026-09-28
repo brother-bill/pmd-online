@@ -19,6 +19,13 @@ cooking, rewards, and hats on every Pokémon — with tickets R10–R16 and
 amendments to R3–R5 and R7–R9. Where it changes §1–§11, those sections carry
 a one-line pointer and are otherwise as written._
 
+_Status (2026-09-28): **built.** The "design only" line above is this
+document's provenance and stays as written; the café has since shipped as
+`core/scenes/restaurant/` (R1 `10a7562c`, R2 `a0a002f3`, both 2026-09-23),
+gated by the `restaurant` row of `TOWN_FEATURES`, with a 3D door in
+`features/cafe-3d` ([doc 48](48-cafe-3d.md)). No owner ruling on D1–D5 is
+recorded here; the build follows the recommendations for D1 and D3._
+
 Links: [doc 10](10-multiplayer.md) (Trystero rooms, host = lowest peer id,
 authority buckets §2.1) · [doc 39](39-intent-reliability.md) (per-sender seq,
 the host's "seen through N" watermark, one outbox timer — designed, not built)

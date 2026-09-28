@@ -1,6 +1,6 @@
 # pmd-online — app instructions
 
-Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 3,
+Multiplayer Pokémon Mystery Dungeon game: Angular 21 zoneless + Phaser 4 (4.2.1),
 Trystero P2P multiplayer (**no backend in the live session loop** — there IS
 a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
 the daily board, `pmd/registry` (the Guild Register), the Post Vault market
