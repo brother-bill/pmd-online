@@ -379,7 +379,8 @@ exists.
   item tiles roll a DL-scaled Poké pile (`dungeon-state.ts:146-152`), and
   stepping on one credits run money without touching the bag
   (`tile-interaction-handler.ts:204`; the seeding is pinned by
-  `money-piles.spec.ts`, the pickup itself has no spec). What is still
+  `money-piles.spec.ts`, and the pickup — full bag included — by
+  `tile-interaction-handler.spec.ts`, 2026-09-28). What is still
   absent is only the `money` category: the pile is the `poke_money` def,
   filed as `throwable` (`item-registry.ts:312`).
 - ~~Weather overlays + status icons: `bg/` … and `icon/` … are uploaded but
