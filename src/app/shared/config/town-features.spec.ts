@@ -105,6 +105,40 @@ describe('TOWN_FEATURES', () => {
         expect(isFeatureRemembered(cafe, snapshot({ rankTier: 2 }))).toBe(true);
     });
 
+    it('the dojo row is its door: Act 1 finished OR Silver rank (owner 2026-09-28)', () => {
+        const dojo = TOWN_FEATURES.find(f => f.id === 'dojo')!;
+        const lugia = new Set(['act1.lugia']);
+        expect(isFeatureRemembered(dojo, snapshot({ rankTier: 2 }))).toBe(false);
+        expect(isFeatureRemembered(dojo, snapshot({ beats: lugia }))).toBe(true);
+        expect(isFeatureRemembered(dojo, snapshot({ rankTier: 3 }))).toBe(true);
+        expect(isFeatureRemembered(dojo, snapshot({ beats: lugia, rankTier: 3 }))).toBe(true);
+        // The row it replaced — charter + Mt. Blaze, Gold — opens nothing now
+        const oldAnchor = snapshot({
+            beats: new Set(['square.charter']),
+            clearedCounts: { 'mt-blaze': 1 },
+            rankTier: 2,
+        });
+        expect(isFeatureRemembered(dojo, oldAnchor)).toBe(false);
+    });
+
+    it('the pond row is its door: first graypatch + Tiny Woods OR Bronze rank', () => {
+        const pond = TOWN_FEATURES.find(f => f.id === 'pond')!;
+        const graypatch = new Set(['act1.first-graypatch']);
+        const woods = { 'tiny-woods': 1 };
+        expect(isFeatureRemembered(pond, snapshot({ clearedCounts: woods }))).toBe(false);
+        expect(isFeatureRemembered(pond, snapshot({ beats: graypatch }))).toBe(false);
+        expect(
+            isFeatureRemembered(pond, snapshot({ beats: graypatch, clearedCounts: woods })),
+        ).toBe(true);
+        expect(isFeatureRemembered(pond, snapshot({ rankTier: 2 }))).toBe(true);
+        // The row it replaced — charter + Frosty Forest, Silver — opens nothing now
+        const oldAnchor = snapshot({
+            beats: new Set(['square.charter']),
+            clearedCounts: { 'frosty-forest': 1 },
+        });
+        expect(isFeatureRemembered(pond, oldAnchor)).toBe(false);
+    });
+
     it('a remembered feature stays remembered when its gate would now fail', () => {
         for (const f of TOWN_FEATURES) {
             // Only the grandfather beat — no anchor, no rank, nothing cleared

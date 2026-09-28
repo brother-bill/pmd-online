@@ -4,6 +4,9 @@ import { GuildGroundsScene } from './guild-grounds.scene';
 import { LandingScene } from './landing.scene';
 import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
+import { getTownFeature, isFeatureRemembered } from '../../../shared/config/town-features';
+import type { TownFeatureId } from '../../../shared/config/town-features';
+import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
 
 /**
  * Arrival on the two painted districts is a story moment: `hub-enter` with
@@ -46,6 +49,15 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
         },
         progress: { isCleared: (id: string) => director.cleared.has(id) },
         save: { getProfile: async () => ({ rankPoints: 0 }) },
+        // The door reads the town-feature row over the director's save.
+        featureGates: {
+            isRemembered: async (id: TownFeatureId) =>
+                isFeatureRemembered(getTownFeature(id), {
+                    ...emptyGateSnapshot(),
+                    beats: new Set(director.beats),
+                    clearedCounts: Object.fromEntries([...director.cleared].map(c => [c, 1])),
+                }),
+        },
         buildStoryScript: async () => script,
         buildLeaderStandInScript: async () => script,
         // Which cast was staged is enough: the scene bodies are unchanged code.
@@ -65,9 +77,8 @@ function call(proto: object, scene: object, method: string, ...args: unknown[]):
 }
 
 describe('LandingScene arrival moment — the pond', () => {
-    const arrive = (options: Options, pondUnlocked = false) => {
+    const arrive = (options: Options) => {
         const made = standIn(LandingScene.prototype, Scenes.DistrictSouth, options);
-        Object.assign(made.scene, { pondUnlocked });
         return {
             ...made,
             run: () => call(LandingScene.prototype, made.scene, 'raiseArrivalMoment'),
@@ -88,9 +99,10 @@ describe('LandingScene arrival moment — the pond', () => {
         expect(marked).toEqual([]);
     });
 
-    it('still opens the pond on its own gates where the registry would wait', async () => {
-        // First graypatch + Tiny Woods is the scene's fast path; the registry
-        // wants the charter and Frosty Forest. The scene's gate still rules.
+    it('still opens the pond on its door where the campaign would wait', async () => {
+        // First graypatch + Tiny Woods is the pond's town-feature row (its
+        // door); the campaign registry wants the charter and Frosty Forest.
+        // The door rules, and the beat goes straight onto the save.
         const { run, director, marked, scenes } = arrive({
             held: ['act1.first-graypatch'],
             cleared: ['tiny-woods'],
@@ -118,11 +130,14 @@ describe('LandingScene arrival moment — the pond', () => {
         expect(marked).toEqual([]);
     });
 
-    it('plays nothing once the pond is open, but the arrival is still a moment', async () => {
-        const { run, director, scenes } = arrive(
-            { held: ['act1.first-graypatch'], cleared: ['tiny-woods'] },
-            true,
-        );
+    it('plays nothing once the unlock scene has played, but the arrival is still a moment', async () => {
+        // The door being open is NOT "already played": the door opens the
+        // moment the gate passes, which is when the scene is due. Only its
+        // own beat stops it (audit 2026-09-11 §F2).
+        const { run, director, scenes } = arrive({
+            held: ['act1.first-graypatch', 'square.pond'],
+            cleared: ['tiny-woods'],
+        });
 
         await run();
 

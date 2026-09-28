@@ -367,7 +367,7 @@ The catch dialog afterwards is doc 27 §5.4's, unchanged.
 F3D-4 adds these, in the fishing block, beside doc 27's:
 
 ```ts
-fish3dEnabled: false,                 // master switch, like fishingEnabled
+fish3dEnabled: false,                 // master switch
 fish3dDayNightBlendMs: 1_200,
 fish3dWrangleSegments: 6,             // pre-drawn at the cast (fixed draw count)
 fish3dWrangleSegmentMs: { common: 1_400, uncommon: 1_200, rare: 1_000, veryRare: 850, legendary: 700 },

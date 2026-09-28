@@ -1788,13 +1788,6 @@ export const BALANCE = {
     rpsRevealMs: 550,
     // ─── Whiscash Pond fishing (fishing.config, fishing lib, T3) ───
     /**
-     * Master switch for the pond station. The T3 brief ships fishing gated
-     * on the `square.pond` beat because the T0 forgotten-place/Gate web has
-     * not merged; when it does, this flag and the ad-hoc beat check in the
-     * hub scene collapse into a real `Gate` and this can be deleted.
-     */
-    fishingEnabled: true,
-    /**
      * Master switch for the pond's 3D lake (doc 44, F3D-1).
      * Off leaves the pond explaining that the lake is unavailable; on still
      * needs the device to pass the
@@ -1854,11 +1847,6 @@ export const BALANCE = {
      */
     fishShinyChance: 1 / 1024,
     fishShinyChanceSuperRod: 1 / 512,
-    /**
-     * Slow-path rank tier that opens the pond without the story gate
-     * (doc 19 §3.1: the web always leaves a patient road in).
-     */
-    fishPondRankTier: 2,
     /** Catches needed to unlock the Good Rod (or rank tier 3 — either works). */
     fishGoodRodCatches: 25,
     /** Rank tier that also unlocks the Good Rod without the catch count. */
