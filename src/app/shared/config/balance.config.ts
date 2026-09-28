@@ -475,6 +475,12 @@ export const BALANCE = {
 
     // ─── Weekly raids (raid-config) ───
     /**
+     * Levels a raid's floor ramp climbs from its first floor to its last
+     * (`enemyLevelForFloor`'s span), on top of RAID_DUNGEON_LEVEL. The boss
+     * sits RAID_BOSS_LEVEL_BONUS above the top of it.
+     */
+    raidLevelSpan: 8,
+    /**
      * Raid bosses are a different class of wall from story guardians. The
      * base multiplier is what a SOLO player faces; every extra body on the
      * floor adds raidBossHpPerExtraMember on top, so a full party fights a

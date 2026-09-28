@@ -45,6 +45,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/dungeon/progression';
 import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
+import { MAX_LEVEL } from '../../../types/pokemon';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import { activeFilterCount, originOf } from '../../../lib/roster/roster-query';
 import type { RosterSort } from '../../../lib/roster/roster-query';
@@ -418,7 +419,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         type="number"
                         class="filter-input"
                         min="1"
-                        max="100"
+                        [max]="maxLevel"
                         [value]="store.filters().levelMin ?? ''"
                         (change)="onLevelFilter('levelMin', $event)" />
                 </label>
@@ -428,7 +429,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         type="number"
                         class="filter-input"
                         min="1"
-                        max="100"
+                        [max]="maxLevel"
                         [value]="store.filters().levelMax ?? ''"
                         (change)="onLevelFilter('levelMax', $event)" />
                 </label>
@@ -1224,6 +1225,7 @@ export class TeamManagementDialogComponent {
     private readonly gridWindow = viewChild(PmdGridWindowDirective);
 
     protected readonly columnCount = COLUMN_COUNT;
+    protected readonly maxLevel = MAX_LEVEL;
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<TeamTab>[] = (['team', 'register'] as const).map(
@@ -1633,7 +1635,7 @@ export class TeamManagementDialogComponent {
 
     protected async onLevelFilter(key: 'levelMin' | 'levelMax', event: Event): Promise<void> {
         const raw = this.inputValue(event).trim();
-        const value = raw === '' ? null : Math.max(1, Math.min(100, Number(raw)));
+        const value = raw === '' ? null : Math.max(1, Math.min(MAX_LEVEL, Number(raw)));
         await this.store.patchFilters({
             [key]: value !== null && Number.isFinite(value) ? value : null,
         });
@@ -1911,7 +1913,7 @@ export class TeamManagementDialogComponent {
             ? getPMDAbilityDesc(abilityName) ?? gen.abilities.get(abilityName)?.shortDesc
             : undefined;
 
-        const nextXp = member.level >= 100 ? null : xpForLevel(member.level + 1);
+        const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
         const xp =
             nextXp === null
                 ? `${member.xp} · max level`
