@@ -835,6 +835,22 @@ Playwright `install-deps` steps), the resource picture, the pnpm-store caching
 that beats `actions/cache` on a self-hosted box, and the one-command rollback
 are in [`guidelines/workflow/self-hosted-runner.md`](../../guidelines/workflow/self-hosted-runner.md).
 
+## Where CI secrets come from
+
+Since 2026-09-28 the tahatime lane's CI credentials live in 1Password and are
+read when a job runs, not hand-synced into GitHub secrets. A job calls
+`.github/actions/load-ci-secrets` once per tier (`ci`, `ci-release`,
+`ci-deploy`), each with its own read-only service-account token
+(`OP_SA_TOKEN_CI`, `_RELEASE`, `_DEPLOY`), and gets the items it names as
+masked step outputs. Rotating a credential means editing its 1Password item.
+
+When a workflow needs a new credential, add it to that action's catalogue and
+load it. Do not add a `secrets.X` for it. Loaded values go into one step's
+`with:` or `env:`: never into the job environment, `git config` or a file, on
+the self-hosted runner above all. Design, the owner's setup and the rollback:
+[`guidelines/workflow/ci-secrets-1password.md`](../../guidelines/workflow/ci-secrets-1password.md).
+The apexbio lane's secrets are not part of it.
+
 ## Guidelines Structure
 
 ```
