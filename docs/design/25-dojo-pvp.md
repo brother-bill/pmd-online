@@ -797,7 +797,7 @@ thread; the dojo only inherits the belt.
 
 ## Definition of done
 
-- [ ] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec)
+- [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped, minus `DOJO_KIT` and `dojoTicketsPerLoss`**, and with the arena as chances rather than tables (see §5.4's box)
 - [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
 - [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**

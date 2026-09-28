@@ -3,7 +3,11 @@
 _Provenance: **written by the owner** (2026-07-17, `ffa468c`). Fleet jobs have since edited it in place as each part shipped._
 
 **Status: WEATHER OVERLAYS SHIPPED 2026-09-14 (A3), moved onto the shared
-sheet loader the same day (A7). Status icons (`icon/`) still unbuilt.**
+sheet loader the same day (A7). Status icons (`icon/`) SHIPPED 2026-09-14 (A2, #84)** —
+`STATUS_META[type].icon` (`turn-system/status-engine.ts:103`, e.g. `Burn.None`
+at `:211`), arrows and aggro markers in `dungeon/badges/status-badge-icons.ts`,
+drawn by `status-badge-rig.ts:311`; `status-badge-icons.spec.ts` holds every key
+against the manifest.
 Designed 2026-07-17; the overlay half of this doc is now live and the
 sections below are marked per-part. What shipped:
 
@@ -43,7 +47,7 @@ The M5 weather engine was fully mechanical but invisible: `WeatherType`
 ticked turns, modified damage, and expired — with zero visual feedback. The
 PMDO weather/backdrop overlays sat uploaded and unused at
 `https://assets.tahatime.com/bg/<Name>.<frames>.png`. That gap is closed
-for weather; `icon/` is still waiting.
+for weather, and for `icon/` since A2 (2026-09-14, #84 — see Status above).
 
 ## Assets available (25, all on CDN under `bg/`)
 
@@ -160,7 +164,7 @@ Ice defender +50% Def, which is mainline, not EoS.
 Theme pools (`dungeon-registry.ts`) were widened to roll the two new skies:
 `ice → hail|snow`, `sky/spooky/mountain` picked up `cloudy`.
 
-## Status icons (`icon/`, 109 files, uploaded 2026-07-16, still unused)
+## Status icons (`icon/`, 109 files, uploaded 2026-07-16 — in use since A2, 2026-09-14)
 
 `icon/<Name>_<Color>.None.png` — arrows, status glyphs (Burn/Sleep/Confuse/
 Freeze/Yawn), Exclaim/Question bubbles, Shield/Sword/Skull/X markers.
@@ -191,7 +195,8 @@ dungeon scene's `preload`.
 - [x] e2e: `weather-overlay.spec.ts` forces each sky through
       `__pmdTestApi.setWeather` and reads the layer back off `sceneSprites`.
 - [x] Status badges render for at least burn/sleep/confuse/freeze (the
-      `icon/` half — not started).
+      `icon/` half — shipped 2026-09-14, A2 #84: `status-engine.ts:180,211,232,243`,
+      `status-badge-rig.ts:311`, `status-badge-icons.spec.ts`).
 
 ### Knobs
 

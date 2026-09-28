@@ -2,22 +2,30 @@
 
 Multiplayer Pokemon Mystery Dungeon game built with Angular 21 + Phaser 3.
 
-**Last updated: 2026-09-21** (docs passthrough — see
-[`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md)).
+**Last updated: 2026-09-28** (status passthrough: design-doc boxes ticked
+with file evidence, known gaps re-checked against the code, and the
+2026-09-28 landings below). The previous passthrough is
+[`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md).
 
 The original 12-document design plan (`docs/design/`, M0–M9) is **fully
 implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
-(below). `docs/design/` is now **38 documents**, not 12: docs 12–17 grew out
-of the plan, 19–28 are the town-feature set, 29–35 and 38 are later passes,
-and 39 is an unapproved design proposal. Read each document's **provenance
+(below). `docs/design/` is now **47 numbered documents** (01–35, 38–49;
+recounted 2026-09-28), not 12: docs 12–17 grew out of the plan, 19–28 are the
+town-feature set, 29–35 and 38 are later passes, 39 began as a proposal and
+is now partly built (floor channel and dojo lobby — its own Status line), and
+40–49 were added after 2026-09-21. Read each document's **provenance
 line** (added 2026-09-21) before building from it — "written by a fleet job
 as a proposal" is not a decision, and doc 18 is the cautionary tale.
 
-**Size as of 2026-09-21** (file counts, verified by listing the tree):
-373 unit spec files under `src/`, 53 Playwright specs under `e2e/`,
-104 dungeons (`dungeon-registry.spec.ts` pins the length), 26 story quests,
-~110 item defs, 2 committed golden fixtures. **Pass/fail is CI's answer, not
-this file's** — earlier revisions of this line quoted a test count from the
+**Size as of 2026-09-28** (recounted by listing the tree and loading the
+registries): 579 unit spec files under `src/`, 38 Playwright specs under
+`e2e/tests/` (down from 53 — the 2026-09-22 consolidation moved engine-only
+specs into unit specs), 104 dungeons (`dungeon-registry.spec.ts:16` pins the
+length), 26 story quests (`STORY_QUESTS`), 526 `ITEM_REGISTRY` entries (313
+furniture/swatch rows + 213 bag items, of which 38 TMs and 48 mega stones),
+2 committed golden fixtures. The old "~110 item defs" could not be
+reproduced — the registry already held 526 entries at the 2026-09-21 commit.
+**Pass/fail is CI's answer, not this file's** — earlier revisions of this line quoted a test count from the
 day they were written ("152 unit tests across 28 files") and it was wrong
 within a week. Check the last CI run.
 
@@ -39,7 +47,7 @@ within a week. Check the last CI run.
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**
-- `docs/design/` — the 38 design docs; each cites its milestone, its
+- `docs/design/` — the 47 design docs; each cites its milestone, its
   definition of done and (since 2026-09-21) its provenance
 - `src/app/core/scenes/` — Phaser scenes: `boot`, `preloader`, `main-menu`,
   `personality-quiz`, `hub-world`, `dungeon`, plus the outdoor maps added
@@ -48,17 +56,45 @@ within a week. Check the last CI run.
 - `src/app/shared/lib/dungeon/turn-system/` — turn engine, combat, status, AI, items
 - `src/app/shared/lib/dungeon/progression/` — XP, level-up, recruitment, rank, evolution
 - `src/app/shared/lib/multiplayer/` — pure floor-host protocol (reducer + validator + hash)
-- `src/app/shared/config/` — dungeon registry (104), items (~110), shops, story
+- `src/app/shared/config/` — dungeon registry (104), items (526, of which 313 furniture), shops, story
   quests (26), regions, raids, balance, and the generated tables
   (`dungeon-spawn-tables.generated.ts`, `fishing-pools.generated.ts`)
 - `src/app/core/services/` — save, sync, auth, rescue, party/floor-sync, dungeon-run, test-api
 - `src/testing/goldens/` — committed JSON golden fixtures (`pnpm test:goldens:update`)
-- `e2e/` — 53 Playwright specs driven through `window.__pmdTestApi`. They run
+- `e2e/` — 38 Playwright specs driven through `window.__pmdTestApi`. They run
   from `e2e/` (from the app root, playwright discovers the vitest `*.spec.ts`
   instead) and gate the deploy in CI; **fleet jobs do not run them**
 - `../api-time/src/app-modules/pmd/` — save/board/rescue endpoints (separate submodule)
 
 ---
+
+## Landed 2026-09-28
+
+One line per merged pmd-online PR, from `git log origin/main` (UTC day, so
+#444/#445 — committed late on 2026-09-27 US Eastern — are included).
+
+- **#444** fix(save): `pmdTownRecords` v6 gets its migration strategy — #436 had bumped it without one, and every existing save failed to open (DM4)
+- **#445** fix(save): a migration stored as ERROR is retried instead of replayed on every boot (superseded by #447)
+- **#446** fix(raid,daily): the raid/daily/board clock reads are public in api-time — no token, no 401 (client half of api-time #155)
+- **#447** fix(save): the save opens through one guarded path, `openSaveDatabase` — failed migrations reset, a Web Lock so one tab migrates, bounded per-collection migration, a recoverable error dialog
+- **#448** fix(registry): an evolution updates its Guild Register row, so the boot-time save upload is no longer refused
+- **#450** feat(dungeon): first-clear level cap — the party enters an uncleared dungeon capped to its recommended level (owner request)
+- **#451** test(cafe-3d): TestBed no longer imports the whole kitchen to compile the café overlay (first test 1.6s → 138ms)
+- **#452** fix(save): `getTownRecords` queues its first-use create, so two fresh-save reads no longer both insert `main`
+- **#453** refactor(home): one `clampHomeTier` / `HOME_TIER_COUNT` for every home table
+- **#455** feat(dungeon): floor-enter and boss-floor story beats are raised through `StoryDirectorService` (doc 35 §2.1)
+- **#456** refactor(rng): shop, fishing, kecleon-shop and lakeside textures use pmd-contracts' `mulberry32` / `hashString`
+- **#457** fix(a11y): the café deck rule draws with a real colour; the home-visit dialog no longer nests a dialog role
+- **#458** refactor(rng): one `weightedIndex()` in `dungeon/rng.ts` for the fishing, spawner and move-choice roulettes
+- **#459** feat(story): hub-enter and station moments (square, guild desk, board, Landing, Guild Grounds) are raised through `StoryDirectorService`
+- **#460** docs: AGENTS.md regenerated (two more un-numbered regenerations landed the same day)
+- **#461** fix(town): dojo and pond doors read their Charter rows through `FeatureGateService`; `BALANCE.fishingEnabled` deleted
+- **#462** build: cached lint (eslint, content strategy) and a new incremental `typecheck` script
+- **#463** feat(rescue-code): mission codes are minted by the standard rescue-code encoder and can start a run on their seed
+- **#464** feat(chat): chat, emotes and quick chat follow the Charter's chat row; quick-chat unlocks live in `pmdTownRecords`; `BALANCE.chatEnabled` deleted
+- **#465** feat(controls): a Controls dialog remaps keyboard and pad bindings from the hub menu
+- **#466** feat(spar): the lobby's seating is replicated and its ready/start handshake is sequenced, acked and resent (doc 39 §2.11)
+- **#467** fix(ui): `--pmd-info` / `--pmd-ok` / `--pmd-warn` tokens; no `--pmd-menu-border` inside a border shorthand
 
 ## Completed (design plan M0–M9)
 
@@ -302,11 +338,13 @@ exists.
   claimed rescue leaves the job locked until the 48h expiry
 - MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
   migration keeps reinforcement suppression until next floor
-- **MP: peer→host intents have no ack or retry.** A lost intent is a
-  split-brain the 5s state hash structurally cannot see. Four narrow
-  back-stops cover four intent kinds; everything else is uncovered. Finding:
-  [audit F6](docs/audit/2026-09-11-p2p-plumbing.md); design:
-  [doc 39](docs/design/39-intent-reliability.md) (**design only, unapproved**)
+- ~~**MP: peer→host intents have no ack or retry.**~~ **Mostly closed**
+  (re-checked 2026-09-28): the dungeon-floor channel is sequenced, acked and
+  resent since 2026-09-25 (`cd75f766`; `shared/lib/multiplayer/intent-outbox.ts`,
+  `intent-seen.ts`, `floor-sync.service.ts:62-63`), and the dojo lobby since
+  #466 (`core/services/party/spar-lobby-link.ts`). Still open: the Play Yard
+  table channel. Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
+  design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
 - **Raid difficulty for mixed-level parties is unsolved** — though entry is
   now gated. The fight is still a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs
@@ -321,7 +359,11 @@ exists.
 - ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
   **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
   EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /
-  Light Screen / Safeguard / Mist. Counter itself is still unmodelled
+  Light Screen / Safeguard / Mist. ~~Counter itself is still unmodelled~~ —
+  wrong (corrected 2026-09-28): Counter and Mirror Coat have been modelled
+  since 2026-07-19 (`2a1c56c6`) as 2× the last hit of the matching category,
+  Ghost/Dark immune (`combat-resolver.ts:394-398`,
+  `resolveCounterMove` at `:2206`; `dropped-mechanics.spec.ts:334`)
 - ~~Audio: menu/fanfare SFX only — no dungeon music, no per-move SFX~~ —
   **dungeon music shipped**: `music-registry.ts` maps a BGM per theme with
   per-dungeon overrides (`bgmForDungeon`), plus hub, plot, the eight camp
@@ -331,8 +373,14 @@ exists.
   (corrected 2026-09-21): `key` and `box` shipped as real item categories in
   doc 30's G9 (2026-09-21), and `poke_money` exists as a def using
   `Money_Yellow.None`. There is still **no `money` category** — Poké rides the
-  Vault as a `poke` good rather than as an item — so floor Poké pickup is the
-  remaining piece.
+  Vault as a `poke` good rather than as an item. ~~Floor Poké pickup is the
+  remaining piece~~ — **also shipped** (re-checked 2026-09-28): a share of
+  item tiles roll a DL-scaled Poké pile (`dungeon-state.ts:146-152`), and
+  stepping on one credits run money without touching the bag
+  (`tile-interaction-handler.ts:204`; the seeding is pinned by
+  `money-piles.spec.ts`, the pickup itself has no spec). What is still
+  absent is only the `money` category: the pile is the `poke_money` def,
+  filed as `throwable` (`item-registry.ts:312`).
 - ~~Weather overlays + status icons: `bg/` … and `icon/` … are uploaded but
   nothing loads them — the M5 weather engine is invisible.~~ **Both shipped
   2026-09-14** (doc 30 A2/A3/A7): `shared/lib/dungeon/weather/weather-overlay.ts`

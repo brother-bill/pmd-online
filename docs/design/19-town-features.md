@@ -413,8 +413,8 @@ key, both of which fall back to the local day key identically.
 ## Definition of done (umbrella)
 
 - [x] `town-features.ts` + `FeatureGateService` + Gate evaluator, with the ladder in §3.1 as data — shipped (`shared/config/town-features.ts`, `town-features.spec.ts`, `progression/gate.ts`, `offline-gates.spec.ts`)
-- [ ] Team Log dialog with the Charter page; forgotten-place hub props with closed lines
-- [ ] `square.charter` scene shipped and i18n-keyed in en/es/ja; `validate-story-keys` reads `keyBase` values
+- [x] Team Log dialog with the Charter page; forgotten-place hub props with closed lines — shipped (`team-log-dialog.component.ts:81,386`; forgotten tint `district.scene.ts:880-918`, closed line `hub-world.scene.ts:607`)
+- [x] `square.charter` scene shipped and i18n-keyed in en/es/ja; `validate-story-keys` reads `keyBase` values — shipped (`charter-cutscene.ts:80`, played from `hub-world.scene.ts:1966`; `story.square.charter.*` in all three packs; `scripts/validate-story-keys.ts:182-190`)
 - [x] `pmdTownRecords` collection; save-blob fields added after M-A — both shipped (`database.schema.ts:692`; `townRecords` in `libs/pmd-contracts/src/save-schema.ts:233`)
 - [x] `PresenceLocation` extended; party sidebar names the location — shipped; the filter is the generic `peersIn(location)`
 - [ ] Player card + friend code routes; friends entity — **not built** (no `PlayerCardService` anywhere in the client as of 2026-09-21)
