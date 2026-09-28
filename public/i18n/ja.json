@@ -1170,6 +1170,7 @@
                 "seats": "Seats",
                 "seats-empty": "No one has sat down yet.",
                 "take-seat": "Take a seat",
+                "seat-asking": "ロビーのホストに席をたのんでいます…",
                 "leave-seat": "Leave seat",
                 "seat-you": "You",
                 "spectators": "Watching",
@@ -1185,6 +1186,8 @@
                 "blocked-betting-host": "この試合を開始できるのはホストだけです。開始は1回のみです。",
                 "blocked-no-party": "Sparring needs a party. Create or join one first.",
                 "blocked-seats": "That is not a full match yet — fill every seat.",
+                "blocked-seats-over": "このモードには席が多すぎます。だれかが席を立ってください。",
+                "blocked-opener": "試合を始めるのは最初の席の人です。",
                 "blocked-not-ready": "Waiting for everyone to say they are ready.",
                 "blocked-tickets": "No tickets left. Win a bout in the training mazes to earn more.",
                 "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
@@ -1226,7 +1229,8 @@
                 "forfeited-gone": "{{name}} lost the connection and bowed out.",
                 "forfeit": "Bow out",
                 "forfeit-confirm": "Bow out of this match? Your friend takes the win.",
-                "spectating": "You are watching this match."
+                "spectating": "You are watching this match.",
+                "aborted": "一つの席に開始が届かなかったため、試合は始まる前に中止されました。チケットは払い戻され、記録は残りません。"
             },
             "result": {
                 "win-team": "Team {{team}} takes it!",

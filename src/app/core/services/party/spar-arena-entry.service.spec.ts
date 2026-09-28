@@ -28,8 +28,8 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         peers: () => ['a-host', 'b-peer', 'c-spectator'].filter(id => id !== selfId)
             .map(peerId => ({ peerId, location: 'hub', floor: 0 })),
         peersOnFloor: () => [],
-        sendSparReady: vi.fn(),
-        broadcastDojoStart: vi.fn(),
+        sendSparLobby: vi.fn(),
+        sendSparAck: vi.fn(),
         onSparArenaState: vi.fn(),
     };
     const record = { ...emptyDojoRecord(), tickets: 2 };
@@ -44,6 +44,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         { provide: TownRecordsService, useValue: {
             dojo: async () => record,
             spendDojoTickets: async () => ({ record, spent: true }),
+            refundDojoTickets: async () => record,
         } },
         { provide: DialogService, useValue: dialogs },
     ] });
@@ -68,7 +69,8 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     const dojo = TestBed.inject(DojoSessionService);
     const payload = { seed: 123, ruleset: DOJO_DEFAULT_RULESET,
         seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };
-    const receive = () => (session as unknown as PartySessionService).onDojoStart!(payload, 'a-host');
+    const receive = () => (session as unknown as PartySessionService)
+        .onSparLobby!({ k: 'start', start: payload }, null, 'a-host');
     return { dojo, run, sync, session, dialogs, transition, payload, receive };
 }
 
@@ -105,15 +107,23 @@ describe('spar lobby to arena', () => {
         // Seating is frozen by the pool; install the agreed seats before opening it.
         const betting = TestBed.inject(SparBettingService);
         vi.spyOn(betting, 'active').mockReturnValue(false);
-        s.dojo.takeSeat('a-host');
-        s.dojo.takeSeat('b-peer');
+        const lobby = (s.session as unknown as PartySessionService).onSparLobby!;
+        // `a-host` is the lobby host (lowest id): it seats itself, and
+        // b-peer's take and ready arrive as stamped requests.
+        s.dojo.takeSeat();
+        lobby({ k: 'seat', take: true }, { ep: 1, seq: 1 }, 'b-peer');
         vi.mocked(betting.active).mockReturnValue(true);
         await s.dojo.refreshTickets();
         s.dojo.setSelfReady(true);
-        (s.session as unknown as PartySessionService).onSparReady!(true, 'b-peer');
+        lobby({ k: 'rdy', ready: true }, { ep: 1, seq: 2 }, 'b-peer');
+        s.session.sendSparLobby.mockClear();
         await s.dojo.start(123);
         TestBed.tick();
-        expect(s.session.broadcastDojoStart).toHaveBeenCalledExactlyOnceWith(s.payload);
+        const starts = s.session.sendSparLobby.mock.calls.filter(([message]) => message.k === 'start');
+        expect(starts.map(([message, , to]) => [message, to])).toEqual([
+            [{ k: 'start', start: s.payload }, 'b-peer'],
+            [{ k: 'start', start: s.payload }, 'c-spectator'],
+        ]);
         expect(s.run.sparring()).toEqual(s.payload);
         expect(s.sync.isHosting()).toBe(true);
         expect(s.dojo.isReady('a-host')).toBe(false);
@@ -136,6 +146,27 @@ describe('spar lobby to arena', () => {
         TestBed.tick();
         expect(s.transition).not.toHaveBeenCalled();
         expect(s.dojo.pendingStart()).toBeNull();
+    });
+
+    it('tears down a mat whose start the opener called off, without a forfeit', () => {
+        const s = setup('b-peer', Scenes.Dungeon);
+        const scene = Object.assign(Object.create(DungeonScene.prototype) as DungeonScene, {
+            scene: { key: Scenes.Dungeon },
+            abortSparArena: vi.fn(),
+        });
+        TestBed.inject(SceneService).setCurrentScene(scene);
+        s.run.startSparring(s.payload);
+        const lobby = (s.session as unknown as PartySessionService).onSparLobby!;
+        lobby({ k: 'start', start: s.payload }, { ep: 1, seq: 1 }, 'a-host');
+        TestBed.tick();
+        expect(scene.abortSparArena).not.toHaveBeenCalled();
+        // A different match's abort is not ours.
+        lobby({ k: 'abort', seed: 999 }, { ep: 1, seq: 2 }, 'a-host');
+        TestBed.tick();
+        expect(scene.abortSparArena).not.toHaveBeenCalled();
+        lobby({ k: 'abort', seed: 123 }, { ep: 1, seq: 3 }, 'a-host');
+        TestBed.tick();
+        expect(scene.abortSparArena).toHaveBeenCalledOnce();
     });
 
     it('builds a seeded mat, uses agreed level and bag rules, and clears sparring on exit', () => {
