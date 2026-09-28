@@ -44,7 +44,6 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { runDisplayName } from '../../../shared/config/run-display-name';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
@@ -62,7 +61,7 @@ import type {
     LevelSyncBriefRow,
     LevelSyncData,
 } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
-import { dojoDoorsOpen, getDojoBout, getDojoRuleset } from '../../../shared/config/dojo.config';
+import { getDojoBout, getDojoRuleset } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
 import { previewLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
@@ -183,8 +182,8 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
-        // The dojo keeps its own Gate (doc 19 §3.1 row 5), re-read per visit:
-        // a player can finish Act 1 and walk straight up the road.
+        // The dojo's Gate (doc 19 §3.1 row 5), re-read per visit: a player
+        // can finish Act 1 and walk straight up the road.
         this.dojoUnlocked = await this.isDojoUnlocked();
         // The café's gate (doc 45 D3) is a plain town feature — one local
         // read, re-taken per visit like the dojo's.
@@ -273,13 +272,9 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── Spinda's Café (doc 45 §5) ───
 
-    private async isCafeOpen(): Promise<boolean> {
-        try {
-            return await this.featureGates.isRemembered('restaurant');
-        } catch {
-            // An unreadable save is a shut café, never a dead scene.
-            return false;
-        }
+    /** An unreadable save is a shut café, never a dead scene (the read is total). */
+    private isCafeOpen(): Promise<boolean> {
+        return this.featureGates.isRemembered('restaurant');
     }
 
     /**
@@ -631,21 +626,14 @@ export class GuildGroundsScene extends DistrictScene {
     // ─── the Marowak Dojo (doc 19 §1, dojo-config) ───
 
     /**
-     * The dojo Gate: Act 1 complete, or Silver rank as the slow path. Both
-     * reads are LOCAL — no Gate may touch the network (doc 21 §6 OFF-1), so
-     * the doors behave identically offline.
+     * The dojo Gate is its town-feature row (doc 19 §3.1 row 5: Act 1
+     * complete, or Silver rank), read through the service the Charter page
+     * reads — so the door and the ledger give one answer. Every read is
+     * LOCAL (doc 21 §6 OFF-1), so the doors behave identically offline, and
+     * an unreadable save is shut, never crashed open.
      */
-    private async isDojoUnlocked(): Promise<boolean> {
-        try {
-            const [beatenLugia, profile] = await Promise.all([
-                this.storyState.hasBeat('act1.lugia'),
-                this.save.getProfile(),
-            ]);
-            return dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
-        } catch {
-            // Fresh install / unreadable profile: closed, never crashed open
-            return false;
-        }
+    private isDojoUnlocked(): Promise<boolean> {
+        return this.featureGates.isRemembered('dojo');
     }
 
     /**

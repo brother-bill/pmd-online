@@ -133,8 +133,6 @@ import type { PmdRosterEntry, PmdRunState } from '../../services/database/databa
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { rankForRp } from '../../../shared/lib/dungeon/progression';
-import { dojoDoorsOpen } from '../../../shared/config/dojo.config';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -1100,37 +1098,26 @@ export class HubWorldScene extends DistrictScene {
      * the Marowak dojo. The Play Yard's feature gate is declared in
      * `town-features.ts` and not yet checked at the station — on the square
      * it never was either — so the sign does not claim it is closed. Read
-     * through the SAME pure gate the station reads (`dojoDoorsOpen`), and
-     * an unreadable save keeps the sign honest by saying "shut".
+     * through the SAME read the station and the Charter page make (the
+     * dojo's town-feature row), and an unreadable save keeps the sign honest
+     * by saying "shut".
      */
     async isNorthGateShut(): Promise<boolean> {
-        try {
-            const [beatenLugia, profile] = await Promise.all([
-                this.storyState.hasBeat('act1.lugia'),
-                this.save.getProfile(),
-            ]);
-            return !dojoDoorsOpen(beatenLugia, rankForRp(profile.rankPoints).tier);
-        } catch {
-            return true;
-        }
+        return !(await this.featureGates.isRemembered('dojo'));
     }
 
     /**
      * Is anything down the south road still shut? (doc 32 §4's locked line.)
      *
-     * One of the three that moved south has a gate: Whiscash's pond, which
-     * opens on the `square.pond` beat its own unlock scene stamps — the same
-     * flag `LandingScene` reads to decide whether the elder is awake or gray
-     * in the mud, so the sign cannot claim a closed pier that is open. The
-     * trade post and the spring have never been gated at the station. An
-     * unreadable save keeps the sign honest by saying "shut".
+     * One of the three that moved south has a gate: Whiscash's pond, read
+     * through its town-feature row — the same read `LandingScene` makes to
+     * decide whether the elder is awake or gray in the mud, so the sign
+     * cannot claim a closed pier that is open. The trade post and the spring
+     * have never been gated at the station. An unreadable save keeps the
+     * sign honest by saying "shut".
      */
     async isSouthGateShut(): Promise<boolean> {
-        try {
-            return !(await this.storyState.hasBeat('square.pond'));
-        } catch {
-            return true;
-        }
+        return !(await this.featureGates.isRemembered('pond'));
     }
 
     /** Persian's grant just played — the road opens without a scene reload. */
