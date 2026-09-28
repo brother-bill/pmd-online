@@ -1,4 +1,5 @@
 import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
+import { MAX_LEVEL } from '../types/pokemon';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
@@ -35,12 +36,12 @@ export function pitSegmentDef(floor: number): DungeonDef {
  * them outpace this ramp early and converge near it deep down. Tunable.
  */
 export function pitEnemyLevel(floor: number): number {
-    return Math.min(100, 2 + Math.round(floor * 0.8));
+    return Math.min(MAX_LEVEL, 2 + Math.round(floor * 0.8));
 }
 
 /** Pit "dungeon level" (map size growth, AI budget, penalty scaling). */
 export function pitDungeonLevel(floor: number): number {
-    return Math.min(100, 3 + Math.floor(floor * 0.75));
+    return Math.min(MAX_LEVEL, 3 + Math.floor(floor * 0.75));
 }
 
 /** Boss arenas land exactly on interval multiples (50, 100, …). */

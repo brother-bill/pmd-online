@@ -7,6 +7,7 @@ import type {
     RoomEffect,
 } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
+import { MAX_LEVEL } from '../../../types/pokemon';
 import { itemNeedsPartyTarget } from '../../items/item-target';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now, so the bag menu's "can't
@@ -802,7 +803,7 @@ export class ItemUseHandler {
                     const cap = target.stats.levelCap!;
                     const real = Math.max(
                         1,
-                        Math.min(100, bankedLevel(target.stats) + effect.delta),
+                        Math.min(MAX_LEVEL, bankedLevel(target.stats) + effect.delta),
                     );
                     target.stats.xp = xpForLevel(real);
                     if (real <= cap) {
