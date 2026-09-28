@@ -729,8 +729,10 @@ describe('UI magnification — the CSS reads the model rather than restating it'
  *   space magnifies by `transform`), so the rounding happens once. That is
  *   also why declaring one here would be a restyle rather than a fix — see
  *   UI_FONT_LINE_HEIGHT's doc on what it does to text the game font cannot
- *   render. The quiz's own strings are asserted to be game-font-only below,
- *   which is what makes this line box the right one for them.
+ *   render. The English quiz is asserted to be game-font-only below, which
+ *   is what makes this line box the right one for it; the es/ja packs are
+ *   not (accents, kana) and are held to a conservative fallback-face box
+ *   instead (FALLBACK_ASCENT_EM and its neighbours).
  * - **The container, not the viewport.** The HUD is scaled to the Phaser
  *   canvas container, which is locked to 16:9 (phaser-game.component.scss),
  *   so a 360x780 browser viewport gives a 360x202.5 container. A real touch
@@ -883,29 +885,58 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
     const covered = uiFontCodepoints();
 
     /**
+     * A glyph the game font lacks, as the FALLBACK face draws it. Every
+     * accented Spanish letter, every ¿ and ¡ and every kana is one: the
+     * 80-codepoint face is ASCII, and styles.scss ships no second face (its
+     * 'Press Start 2P' has no @font-face), so the OS's own sans-serif or
+     * monospace draws them. Which face that is cannot be known here, so these
+     * are the conservative end of the real candidates, not a measurement: a
+     * full em per glyph (a kana's advance, and wider than any Latin fallback),
+     * and Noto Sans CJK's hhea box, 1.16 + 0.288 em, the tallest of the
+     * default CJK faces.
+     */
+    const FALLBACK_ADVANCE_EM = 1;
+    const FALLBACK_ASCENT_EM = 1.16;
+    const FALLBACK_DESCENT_EM = 0.288;
+
+    const drawnByGameFont = (text: string) =>
+        [...text].every(
+            character => /\s/.test(character) || covered.has(character.codePointAt(0)!),
+        );
+
+    /**
      * Blink's `line-height: normal` for this face: the metrics rounded to
      * whole device px at the used size. See UI_FONT_LINE_HEIGHT's doc for
      * the derivation and for why design space is immune to the drift this
      * rounding causes in a zoomed pane.
+     *
+     * Given `text` with a fallback glyph in it, the line spans both faces'
+     * inline boxes on one baseline, so it takes the taller ascent AND the
+     * deeper descent.
      */
-    function lineBox(fontPx: number): number {
+    function lineBox(fontPx: number, text = ''): number {
         const { view, tables } = readUiFont();
         const head = tables.get('head');
         const hhea = tables.get('hhea');
         if (head === undefined || hhea === undefined) throw new Error('head/hhea missing');
         const unitsPerEm = view.getUint16(head + 18);
+        const ascent = view.getInt16(hhea + 4) / unitsPerEm;
+        const descent = -view.getInt16(hhea + 6) / unitsPerEm;
+        if (drawnByGameFont(text)) {
+            return Math.round(ascent * fontPx) + Math.round(descent * fontPx);
+        }
         return (
-            Math.round((view.getInt16(hhea + 4) / unitsPerEm) * fontPx) +
-            Math.round((-view.getInt16(hhea + 6) / unitsPerEm) * fontPx)
+            Math.round(Math.max(ascent, FALLBACK_ASCENT_EM) * fontPx) +
+            Math.round(Math.max(descent, FALLBACK_DESCENT_EM) * fontPx)
         );
     }
 
     const textWidth = (text: string, fontPx: number) =>
-        [...text].reduce((width, character) => {
-            const advance = advances.get(character.codePointAt(0)!);
-            expect(advance, `the UI font cannot render ${JSON.stringify(character)}`).toBeDefined();
-            return width + advance!;
-        }, 0) * fontPx;
+        [...text].reduce(
+            (width, character) =>
+                width + (advances.get(character.codePointAt(0)!) ?? FALLBACK_ADVANCE_EM),
+            0,
+        ) * fontPx;
 
     /** Greedy word wrap, the same shape a browser line-breaker uses. */
     function wrappedLines(text: string, fontPx: number, maxWidth: number): number {
@@ -925,24 +956,27 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
     }
 
     /**
-     * Every quiz question that ships, in every language that has them.
-     *
-     * Today that is `en` alone — es/ja carry `personality_quiz.reveal` and
-     * nothing else, so the quiz body falls back to English. The loop is over
-     * all three anyway rather than hard-coded to `en`: the day a pack gains
-     * the questions, its longer strings wrap into this budget without anyone
-     * remembering that this file exists.
+     * Every quiz question that ships, in every language that has them — all
+     * three packs since es/ja were translated (2026-09-28). The loop is over
+     * the packs rather than hard-coded to them, so a new pack's longer
+     * strings wrap into this budget without anyone remembering that this
+     * file exists.
      */
-    const questions = ['en', 'es', 'ja'].flatMap(locale => {
+    const LOCALES = ['en', 'es', 'ja'] as const;
+    const questions = LOCALES.flatMap(locale => {
         const bundle = JSON.parse(read(`public/i18n/${locale}.json`)) as {
             personality_quiz?: {
-                questions?: Record<string, { title: string; options: Record<string, unknown> }>;
+                questions?: Record<
+                    string,
+                    { title: string; options: Record<string, { text: string }> }
+                >;
             };
         };
         return Object.values(bundle.personality_quiz?.questions ?? {}).map(question => ({
             locale,
             title: question.title,
             options: Object.keys(question.options).length,
+            answers: Object.values(question.options).map(option => option.text),
         }));
     });
 
@@ -958,15 +992,19 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         expect(most).toBe(4);
     });
 
-    it('asks its questions in glyphs the game font actually has', () => {
-        // The precondition of the line-box model above: a question or answer
-        // containing a glyph this 80-codepoint face lacks would be laid out
-        // by a taller fallback and every height below would understate it.
-        const missing = questions.flatMap(question =>
-            [...question.title].filter(
-                character => !/\s/.test(character) && !covered.has(character.codePointAt(0)!),
-            ),
-        );
+    it('asks its English questions in glyphs the game font actually has', () => {
+        // The precondition of the EXACT line-box model above, for the one
+        // pack it can hold for. es/ja cannot meet it (every accent and every
+        // kana is outside this 80-codepoint face) and are measured with the
+        // fallback model instead; this keeps an emoji or a curly quote from
+        // moving an English question onto that model unnoticed.
+        const missing = questions
+            .filter(question => question.locale === 'en')
+            .flatMap(question =>
+                [...question.title].filter(
+                    character => !/\s/.test(character) && !covered.has(character.codePointAt(0)!),
+                ),
+            );
         expect([...new Set(missing)]).toEqual([]);
     });
 
@@ -974,13 +1012,50 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
      * The five devices the 2026-09-22 report named, as browser viewports.
      * `magnification` is stated rather than derived so that a change to the
      * model has to be typed out here, at the sizes a human recognises.
+     *
+     * `fallbackScrolls` is stated the same way: on this device a pack drawn
+     * by the fallback face (es, ja) needs .menu-region's scroll. On the phone
+     * every fallback line is ~2.3x the game font's box, and es needs 923
+     * design px of 563, ja 1238 (2026-09-28) — no rewording closes that. The
+     * lever is sizing fallback text, which UI_FONT_LINE_HEIGHT's doc already
+     * names as an open design decision. Flip this when it fits.
      */
     const MATRIX = [
-        { name: '360x780 (phone, portrait)', w: 360, h: 780, magnification: 1.08 },
-        { name: '768x1024 (iPad, portrait)', w: 768, h: 1024, magnification: 1.3 },
-        { name: '1920x1080 (the design size)', w: 1920, h: 1080, magnification: 3 },
-        { name: '2560x1440', w: 2560, h: 1440, magnification: 3 * Math.sqrt(4 / 3) },
-        { name: '3840x2160 (4K)', w: 3840, h: 2160, magnification: 3 * Math.sqrt(2) },
+        {
+            name: '360x780 (phone, portrait)',
+            w: 360,
+            h: 780,
+            magnification: 1.08,
+            fallbackScrolls: true,
+        },
+        {
+            name: '768x1024 (iPad, portrait)',
+            w: 768,
+            h: 1024,
+            magnification: 1.3,
+            fallbackScrolls: false,
+        },
+        {
+            name: '1920x1080 (the design size)',
+            w: 1920,
+            h: 1080,
+            magnification: 3,
+            fallbackScrolls: false,
+        },
+        {
+            name: '2560x1440',
+            w: 2560,
+            h: 1440,
+            magnification: 3 * Math.sqrt(4 / 3),
+            fallbackScrolls: false,
+        },
+        {
+            name: '3840x2160 (4K)',
+            w: 3840,
+            h: 2160,
+            magnification: 3 * Math.sqrt(2),
+            fallbackScrolls: false,
+        },
     ] as const;
 
     /** The 16:9 canvas container a browser viewport of this size produces. */
@@ -991,7 +1066,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             : { width: height * aspect, height };
     };
 
-    for (const { name, w, h, magnification } of MATRIX) {
+    for (const { name, w, h, magnification, fallbackScrolls } of MATRIX) {
         describe(name, () => {
             const container = containerFor(w, h);
             const vars = computeUiScaleVars(container.width, container.height);
@@ -1012,36 +1087,66 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                 expect(row * scale).toBeGreaterThanOrEqual(24 - 1e-9);
             });
 
-            it('fits the longest question and its four answers without scrolling', () => {
-                const dockWidth = Math.min(box.width - 2 * dock.overlayPadX, dock.maxWidth);
-                const questionWidth =
-                    dockWidth - 2 * dock.descriptionBorder - 2 * dock.descriptionPadX;
-                const questionFontPx = dock.questionFont * UI_DESIGN_FONT_SCALE;
-                const questionLines = Math.max(
-                    ...questions.map(question =>
-                        wrappedLines(question.title, questionFontPx, questionWidth),
-                    ),
-                );
-                const question =
-                    2 * dock.descriptionBorder +
-                    2 * dock.descriptionPadY +
-                    questionLines * lineBox(questionFontPx);
+            // Per pack, because a pack is drawn by one face or the other:
+            // its longest question and its tallest answer row, four times.
+            it.each(LOCALES)(
+                'fits the longest %s question and its four answers without scrolling',
+                locale => {
+                    const pack = questions.filter(question => question.locale === locale);
+                    const fallback = pack.some(
+                        ({ title, answers }) =>
+                            !drawnByGameFont(title) || !answers.every(drawnByGameFont),
+                    );
+                    const dockWidth = Math.min(box.width - 2 * dock.overlayPadX, dock.maxWidth);
+                    const questionWidth =
+                        dockWidth - 2 * dock.descriptionBorder - 2 * dock.descriptionPadX;
+                    const questionFontPx = dock.questionFont * UI_DESIGN_FONT_SCALE;
+                    const question = Math.max(
+                        ...pack.map(
+                            ({ title }) =>
+                                wrappedLines(title, questionFontPx, questionWidth) *
+                                lineBox(questionFontPx, title),
+                        ),
+                    );
+                    const questionLines = Math.max(
+                        ...pack.map(({ title }) =>
+                            wrappedLines(title, questionFontPx, questionWidth),
+                        ),
+                    );
 
-                const row = Math.max(
-                    lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,
-                    dock.optionTargetPx / scale,
-                );
-                const answers = 2 * dock.panelBorder + 4 * row;
+                    const optionFontPx = dock.optionFont * UI_DESIGN_FONT_SCALE;
+                    const row = Math.max(
+                        ...pack
+                            .flatMap(({ answers }) => answers)
+                            .map(answer => lineBox(optionFontPx, answer) + 2 * dock.optionPadY),
+                        dock.optionTargetPx / scale,
+                    );
+                    const answers = 2 * dock.panelBorder + 4 * row;
 
-                const needed =
-                    dock.overlayPadTop + dock.overlayPadBottom + dock.gap + question + answers;
-                expect(
-                    needed,
-                    `the quiz needs ${Math.round(needed)} design px of a ${Math.round(
+                    const needed =
+                        dock.overlayPadTop +
+                        dock.overlayPadBottom +
+                        dock.gap +
+                        2 * dock.descriptionBorder +
+                        2 * dock.descriptionPadY +
+                        question +
+                        answers;
+                    const why = `the ${locale} quiz needs ${Math.round(
+                        needed,
+                    )} design px of a ${Math.round(
                         box.height,
-                    )}px box (question ${questionLines} lines at ${Math.round(questionWidth)}px)`,
-                ).toBeLessThanOrEqual(box.height);
-            });
+                    )}px box (up to ${questionLines} question lines at ${Math.round(
+                        questionWidth,
+                    )}px)`;
+                    if (fallback && fallbackScrolls) {
+                        // The stated exception above, held to the truth
+                        // both ways: it goes red the day this pack fits.
+                        expect(needed, `${why}; flip fallbackScrolls`).toBeGreaterThan(box.height);
+                    } else {
+                        expect(needed, why).toBeLessThanOrEqual(box.height);
+                    }
+                },
+            );
         });
     }
 

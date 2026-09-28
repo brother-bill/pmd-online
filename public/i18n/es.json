@@ -4790,7 +4790,884 @@
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú"
     },
+    "natures": {
+        "Hardy": "Fuerte",
+        "Brave": "Audaz",
+        "Quirky": "Rara",
+        "Bold": "Osada",
+        "Docile": "Dócil",
+        "Impish": "Agitada",
+        "Sassy": "Grosera",
+        "Calm": "Serena",
+        "Timid": "Miedosa",
+        "Lonely": "Huraña",
+        "Hasty": "Activa",
+        "Jolly": "Alegre",
+        "Naive": "Ingenua",
+        "Rash": "Alocada",
+        "Quiet": "Mansa",
+        "Relaxed": "Plácida"
+    },
     "personality_quiz": {
+        "modes": {
+            "normal": "Test normal",
+            "normal_count": "10 preguntas",
+            "full": "Test completo",
+            "full_count": "64 preguntas"
+        },
+        "nature_descriptions": {
+            "Hardy": "Parece que tu naturaleza es... ¡Fuerte!-¡Tienes muchísima determinación! No te quejas ni te lamentas, y nunca necesitas ayuda con nada. Además, tienes un gran sentido de la responsabilidad. Avanzas hacia tus metas con constancia y sin reclamar la atención de nadie por el camino. Tu espíritu incansable es lo único que necesitas para llegar hasta ellas. Pero ¡cuidado! Si trabajas demasiado tiempo por tu cuenta, podrías agotarte. Recuerda que a veces necesitas la ayuda de tus amigos. Así que una persona fuerte y decidida como tú...",
+            "Docile": "Parece que tu naturaleza es... ¡Dócil!-¡Eres muy sensible a los demás! Escuchas con atención y respeto, y lo captas todo al vuelo. Como sabes escuchar tan bien, ¿no te pasa que tus amigos te cuentan a menudo sus problemas y preocupaciones? Quizá a veces se rían de ti por tomártelo todo tan en serio y no pillar las bromas. Eso te pilla por sorpresa y te da un poco de vergüenza... ¡y luego te ríes de ello con toda sinceridad! Así que una persona dócil y sensible como tú...",
+            "Brave": "Parece que tu naturaleza es... ¡Audaz!-¡No sabes lo que es el miedo! No te asusta seguir adelante ante el peligro. También tienes un gran sentido de la justicia y no puedes hacer la vista gorda si alguien está en apuros. Pero a veces defiendes tu propia idea de la justicia con demasiado empeño. ¡Procura no imponerte demasiado! Así que una persona audaz como tú...",
+            "Jolly": "Parece que tu naturaleza es... ¡Alegre!-Tienes un gran sentido del humor y mucho corazón. Siempre haces reír a quienes te rodean. Ves la vida con optimismo y tienes una vitalidad capaz de levantar hasta los ánimos más por los suelos. Aun así, con toda tu alegría, también tienes la lágrima fácil... ¡pero pasas de la risa al llanto en un abrir y cerrar de ojos! ¡Qué aventura debe de ser la vida para ti, con tantos vaivenes cada día! Así que una persona alegre como tú...",
+            "Impish": "Parece que tu naturaleza es... ¡Agitada!-¡Te encanta jugar! ¡Y también comer! Te chiflan las competiciones, pero odias perder. Los demás ven tu personalidad con total claridad: contigo, lo que ves es lo que hay. Alegras a todo el mundo con tu sonrisa deslumbrante. Pero quizá te dé miedo mostrar lo que llevas dentro y enseñar cómo eres de verdad. No te guardes tus preocupaciones. Nadie es perfecto, así que pide consejo a tus amigos cuando lo necesites. Así que una persona agitada como tú...",
+            "Naive": "Parece que tu naturaleza es... ¡Ingenua!-¡Qué franqueza y qué inocencia! ¡Y qué curiosidad tan grande! Das tu opinión sin filtros y dices exactamente lo que piensas. ¡Además, tienes un alma de artista que no se deja atar por las convenciones! Sorprendes a la gente con tu espontaneidad y tu imaginación. Pero cuando te pasas, a los demás les cuesta seguirte el ritmo... ¿Has notado que a veces te miran raro? ¿Como si no hubiera ningún motivo? Así que una persona ingenua e inocente como tú...",
+            "Timid": "Parece que tu naturaleza es... ¡Miedosa!-¡Tienes un carácter muy tierno! A veces te cuesta un poco lanzarte a lo nuevo, ¿verdad? ¿Te pierdes experiencias porque te preocupa enfrentarte a algo desconocido? Claro que la prudencia también tiene grandes ventajas, ¿no? ¡Al fin y al cabo, te mantiene a salvo! Vives a tu ritmo, ¡sin prisas y sin preocupaciones! Así que una persona miedosa y tierna como tú...",
+            "Hasty": "Parece que tu naturaleza es... ¡Activa!-¡Hablas rápido! ¡Comes rápido! ¡Caminas rápido! Como siempre te mueves a toda velocidad, la gente suele pensar que trabajas muchísimo. Pero ¡cuidado! Si siempre vas con tantas prisas, puede que te equivoques más que los demás. ¡Y sería una pena! ¡De vez en cuando, para y respira hondo! Así que una persona activa como tú...",
+            "Sassy": "Parece que tu naturaleza es... ¡Grosera!-¡O al menos un poquito! No te gusta recibir órdenes. Tienes algo de rebeldía y te encanta llevar la contraria. ¡Vas por libre! Prefieres mantenerte lejos de los grupos y hacer las cosas a tu manera. Puede que a los mayores les parezcas insoportable, e incluso egoísta. ¡Pero quienes son más jóvenes que tú suelen admirarte muchísimo! Así que una persona grosera como tú...",
+            "Calm": "Parece que tu naturaleza es... ¡Serena!-Tienes muchísima compasión y consideración, y antepones a tus amigos a ti. Tienes un corazón tan grande y generoso que, cuando tus amigos se equivocan, puedes reírte, perdonar y olvidar. ¡Pero ten en cuenta que a veces tu compasión puede jugarte en contra y dejarte muy por detrás de los demás! Así que una persona serena como tú...",
+            "Relaxed": "Parece que tu naturaleza es... ¡Plácida!-Te lo tomas todo con calma, sin prisas y sin preocupaciones. No te agobias ni te estresas, y nada te quita el sueño. ¡Te encanta sentarte y poner los pies en alto! Tienes un carácter muy tranquilo y no te preocupas por los detalles. La gente se acerca a ti de forma natural porque te ve como un espíritu libre, ¡y eso resulta muy refrescante! Así que una persona plácida como tú...",
+            "Lonely": "Parece que tu naturaleza es... ¡Huraña!-¡Al menos un poquito! Puede que te sorprenda, pero ¿no crees que tiene algo de verdad? Aunque ya sabes lo que se dice... ¡todo el mundo se siente un poco solo de vez en cuando! Aun así, seguramente te lo guardas para ti. Pero si hay algo que nos une a todos... ¡es la necesidad de ir por libre! Así que una persona huraña y solitaria como tú...",
+            "Quirky": "Parece que tu naturaleza es... ¡Rara!-¡Quieres estar siempre a la última! Quieres tener todas las novedades, ¿verdad? ¡Pero te aburres de lo viejo y solo te gusta lo nuevo! Eres fiel a tus emociones y sigues tus deseos. A la gente le cuesta seguirte porque cambias muy deprisa. Quizá te convenga pensar en cómo afectan tus palabras y tus actos a los demás. Así que una persona rara como tú...",
+            "Quiet": "Parece que tu naturaleza es... ¡Mansa!-¡Y tienes muchísima calma! Se te dan genial los números y analizas la información antes de decidir. Rara vez te equivocas, porque decides con calma y con lógica. Puede que te cueste adivinar lo que piensan los demás, y que a veces tu trato les parezca un pelín frío. No hace falta que te guardes tus sentimientos tan a menudo. Así que una persona mansa y tranquila como tú...",
+            "Rash": "Parece que tu naturaleza es... ¡Alocada!-¡Hasta parece que a veces vas con demasiadas prisas! Puede que alguna vez salgas de casa y te olvides de cerrar con llave. Y que te dejes cosas como el paraguas cuando te vas de algún sitio. ¡Quizá hasta salgas a la calle en zapatillas de vez en cuando! ¡O lleves siempre las camisetas del revés! Ay, ¿eso ya es exagerar? ¡Perdón! Pero que sepas que a tus amigos tus pequeños despistes les parecen adorables. ¡Ah, espera! ¡Una cosa más! A veces se te escapan sin querer los secretos de tus amigos, ¿a que sí? Lo siento. ¡Había que decirlo! Así que, sin más preámbulos... una persona alocada y atolondrada como tú...",
+            "Bold": "Parece que tu naturaleza es... ¡Osada!-¡Tienes muchísimo valor y nunca te echas atrás! ¡Y además tienes un descaro y un desparpajo que los demás no tienen! No te da ninguna vergüenza pedir que te pongan las sobras para llevar en un restaurante, ¿verdad? Si alguien te invita a cenar, ¡no tienes problema en pedir un montón de cosas ricas! Y no te inmutas al hacer cosas que la mayoría se pensaría dos veces. ¡Puede que ni siquiera notes cuando alguien se enfada contigo! ¿Sabes? Tienes madera para llegar a ser alguien realmente grande... ¡porque serás quien quede en pie al final! Así que una persona osada como tú..."
+        },
+        "questions": {
+            "0": {
+                "title": "Estás corriendo una maratón y, nada más salir, ¡te caes de bruces! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Aún no me rindo!"
+                    },
+                    "1": {
+                        "text": "Me rindo y ya."
+                    },
+                    "2": {
+                        "text": "Gritar: «¡QUE SE REPITA LA SALIDA!»"
+                    }
+                }
+            },
+            "1": {
+                "title": "Estás en el cine. ¿Qué has venido a ver?",
+                "options": {
+                    "0": {
+                        "text": "Una película de acción."
+                    },
+                    "1": {
+                        "text": "Un drama."
+                    },
+                    "2": {
+                        "text": "Una película romántica."
+                    }
+                }
+            },
+            "2": {
+                "title": "¿Cómo estudias?",
+                "options": {
+                    "0": {
+                        "text": "Mucho y todos los días."
+                    },
+                    "1": {
+                        "text": "Si me acuerdo..."
+                    },
+                    "2": {
+                        "text": "Solo lo justo y necesario."
+                    },
+                    "3": {
+                        "text": "Sin ayuda no me sale..."
+                    }
+                }
+            },
+            "3": {
+                "title": "Te han pedido que hagas una tarea difícil. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "La hago yo."
+                    },
+                    "1": {
+                        "text": "Pido ayuda a alguien."
+                    },
+                    "2": {
+                        "text": "¡Hago que la haga otra persona!"
+                    }
+                }
+            },
+            "4": {
+                "title": "Cuando pides perdón, ¿lo sientes de verdad?",
+                "options": {
+                    "0": {
+                        "text": "Claro."
+                    },
+                    "1": {
+                        "text": "¡Eso no es fácil de admitir!"
+                    }
+                }
+            },
+            "5": {
+                "title": "¿Crees que tienes buenos hábitos de estudio?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    },
+                    "2": {
+                        "text": "Bueno, ¡en deportes nunca pierdo!"
+                    }
+                }
+            },
+            "6": {
+                "title": "¡Corre el rumor de que un fantasma ronda los baños del colegio! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Qué miedo... los baños!"
+                    },
+                    "1": {
+                        "text": "Entro de todas formas."
+                    }
+                }
+            },
+            "7": {
+                "title": "Todo el mundo está compartiendo un postre y sobra un trozo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "No se lo digo a nadie."
+                    },
+                    "1": {
+                        "text": "Aviso a todo el mundo."
+                    },
+                    "2": {
+                        "text": "¡Para quien llegue antes!"
+                    }
+                }
+            },
+            "8": {
+                "title": "¿Cómo son tus mañanas?",
+                "options": {
+                    "0": {
+                        "text": "¡Siempre con prisas!"
+                    },
+                    "1": {
+                        "text": "Siempre perfectas."
+                    },
+                    "2": {
+                        "text": "Normales."
+                    }
+                }
+            },
+            "9": {
+                "title": "Todo el mundo a tu alrededor se ríe a carcajadas de algo que a ti te parece bastante aburrido. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Nada, la verdad."
+                    },
+                    "1": {
+                        "text": "Me río con los demás."
+                    },
+                    "2": {
+                        "text": "Depende de la situación."
+                    }
+                }
+            },
+            "10": {
+                "title": "¡Quieres demostrarle a alguien que te gusta muchísimo! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Lo dejo caer un poco jugando juntos."
+                    },
+                    "1": {
+                        "text": "Lo dejo clarísimo... ¡gastándole una broma!"
+                    },
+                    "2": {
+                        "text": "¡Lo digo bien alto para que lo oiga todo el mundo!"
+                    },
+                    "3": {
+                        "text": "¡Me lo guardo! ¡Es demasiado arriesgado!"
+                    }
+                }
+            },
+            "11": {
+                "title": "Vas de paseo cuando un equipo de la tele se te echa encima para entrevistarte. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Salir corriendo! ¡Qué vergüenza!"
+                    },
+                    "1": {
+                        "text": "Responder a las preguntas como es debido."
+                    },
+                    "2": {
+                        "text": "¡A lucirse! ¡Yuju! ¡Salgo en la tele!"
+                    }
+                }
+            },
+            "12": {
+                "title": "¿Te gustan las fiestas animadas?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "13": {
+                "title": "En la mesa de al lado le están cantando el cumpleaños feliz a alguien. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Me quedo al margen."
+                    },
+                    "1": {
+                        "text": "¡Me uno a la canción!"
+                    },
+                    "2": {
+                        "text": "Me voy."
+                    }
+                }
+            },
+            "14": {
+                "title": "Estás en una asamblea en completo silencio cuando, de repente, ¡alguien se tira un pedo! ¿Cómo reaccionas?",
+                "options": {
+                    "0": {
+                        "text": "¡Me muero de risa!"
+                    },
+                    "1": {
+                        "text": "Hago como si nada..."
+                    },
+                    "2": {
+                        "text": "¡¿Quién ha sido?!"
+                    }
+                }
+            },
+            "15": {
+                "title": "¿Te gusta el karaoke?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "16": {
+                "title": "¿Prefieres jugar al aire libre antes que dentro de casa?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "17": {
+                "title": "Ves una cama grande y comodísima. Lo primero que haces es...",
+                "options": {
+                    "0": {
+                        "text": "¡Saltar encima!"
+                    },
+                    "1": {
+                        "text": "¡Tirarme en plancha!"
+                    },
+                    "2": {
+                        "text": "Hacerme un ovillo."
+                    }
+                }
+            },
+            "18": {
+                "title": "Subes por una montaña y llegas a un cruce de caminos. ¿Cuál tomas?",
+                "options": {
+                    "0": {
+                        "text": "El estrecho."
+                    },
+                    "1": {
+                        "text": "El ancho."
+                    }
+                }
+            },
+            "19": {
+                "title": "En unas ruinas encuentras un cofre del tesoro de aspecto destartalado. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Abrirlo!"
+                    },
+                    "1": {
+                        "text": "Pedir ayuda para abrirlo."
+                    }
+                }
+            },
+            "20": {
+                "title": "¡Tu amigo se da un tortazo espectacular! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Ayudarle a levantarse!"
+                    },
+                    "1": {
+                        "text": "¡Reírme! ¡Es demasiado gracioso!"
+                    }
+                }
+            },
+            "21": {
+                "title": "Estás en las nubes... ¡cuando tu amigo te echa agua! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Enfadarme!"
+                    },
+                    "1": {
+                        "text": "Ponerme triste."
+                    },
+                    "2": {
+                        "text": "¡Yuju! ¡Guerra de agua!"
+                    }
+                }
+            },
+            "22": {
+                "title": "¿Alguna vez has pensado que, si cavaras en el jardín, podrías encontrar un tesoro enterrado?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "23": {
+                "title": "¿Alguna vez has contado un chiste que no ha hecho ninguna gracia?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "24": {
+                "title": "Oye, ¿qué es eso? ¡Hay alguien detrás de ti! Entonces... ¿has mirado?",
+                "options": {
+                    "0": {
+                        "text": "¡No hagas eso! ¡Qué susto!"
+                    },
+                    "1": {
+                        "text": "Vale, lo admito. Me has pillado."
+                    },
+                    "2": {
+                        "text": "Qué va. No he picado."
+                    },
+                    "3": {
+                        "text": "¿Eh? ¿Qué?"
+                    }
+                }
+            },
+            "25": {
+                "title": "Tu amigo ha cocinado algo que sabe fatal. Te pregunta: «¿Qué tal está?». Tú respondes...",
+                "options": {
+                    "0": {
+                        "text": "«¡Horrible!»"
+                    },
+                    "1": {
+                        "text": "Sonrío y ya."
+                    },
+                    "2": {
+                        "text": "«Eh... está... bueno.»"
+                    }
+                }
+            },
+            "26": {
+                "title": "Te cruzas con alguien con quien apenas has hablado antes. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Charlar un poco."
+                    },
+                    "1": {
+                        "text": "¡No decir nada!"
+                    },
+                    "2": {
+                        "text": "¡Poner una excusa para escaparme!"
+                    }
+                }
+            },
+            "27": {
+                "title": "Una buena noticia y una mala... ¿Cuál quieres oír primero?",
+                "options": {
+                    "0": {
+                        "text": "La buena."
+                    },
+                    "1": {
+                        "text": "La mala."
+                    },
+                    "2": {
+                        "text": "No quiero oír ninguna."
+                    }
+                }
+            },
+            "28": {
+                "title": "¿Alguna vez te has dado cuenta de que estabas acaparando la conversación?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "29": {
+                "title": "Cuando ves un interruptor, ¿sientes unas ganas irresistibles de pulsarlo?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "30": {
+                "title": "¡Encuentras algo a precio de ganga! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Comprarlo al momento!"
+                    },
+                    "1": {
+                        "text": "Pensar si de verdad lo necesito."
+                    },
+                    "2": {
+                        "text": "¡Exigir un descuento todavía mayor!"
+                    }
+                }
+            },
+            "31": {
+                "title": "Estás preparando la merienda de tu clase para una excursión cuando te entra hambre. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Comer solo un poquitín."
+                    },
+                    "1": {
+                        "text": "Aguantarme y guardarlo todo."
+                    },
+                    "2": {
+                        "text": "¿Qué merienda? ¡Ya está en mi barriga!"
+                    }
+                }
+            },
+            "32": {
+                "title": "¿Te gustaría crecer más algún día?",
+                "options": {
+                    "0": {
+                        "text": "¡Muchísimo!"
+                    },
+                    "1": {
+                        "text": "¡Claro que no!"
+                    }
+                }
+            },
+            "33": {
+                "title": "¿Crees que es importante aspirar siempre a lo más alto?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "34": {
+                "title": "¿Alguna vez te has mirado al espejo y has pensado: «¡Qué persona tan genial!»?",
+                "options": {
+                    "0": {
+                        "text": "¡Pues claro!"
+                    },
+                    "1": {
+                        "text": "Bueno, la verdad es que no..."
+                    }
+                }
+            },
+            "35": {
+                "title": "Si vieras a alguien portándose mal, ¿serías capaz de regañarle?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "La verdad es que no."
+                    }
+                }
+            },
+            "36": {
+                "title": "¿Prefieres tener mucho que hacer o mucho tiempo libre?",
+                "options": {
+                    "0": {
+                        "text": "Mucho que hacer."
+                    },
+                    "1": {
+                        "text": "¡Tiempo libre!"
+                    },
+                    "2": {
+                        "text": "Un término medio."
+                    }
+                }
+            },
+            "37": {
+                "title": "Vas a comprar un juego muy popular, ¡pero alguien se lleva el último! ¿Cómo te sientes?",
+                "options": {
+                    "0": {
+                        "text": "Me da igual."
+                    },
+                    "1": {
+                        "text": "Me fastidia. ¡Yo llegué antes!"
+                    },
+                    "2": {
+                        "text": "Se me escapa alguna lágrima."
+                    }
+                }
+            },
+            "38": {
+                "title": "¡El juguete que compraste ayer a precio completo hoy está a mitad de precio! ¿Cómo te sientes?",
+                "options": {
+                    "0": {
+                        "text": "Con el corazón roto..."
+                    },
+                    "1": {
+                        "text": "¡Aaarggh!"
+                    },
+                    "2": {
+                        "text": "Mala suerte, supongo..."
+                    }
+                }
+            },
+            "39": {
+                "title": "Tu amigo llega un poco tarde a vuestra cita. ¿Te parece bien?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "¡Para nada!"
+                    }
+                }
+            },
+            "40": {
+                "title": "Acabas de darte un buen atracón cuando llega un postre buenísimo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Comérmelo. ¿Qué más da no tener hueco?"
+                    },
+                    "1": {
+                        "text": "Rechazarlo. ¡Engorda demasiado!"
+                    },
+                    "2": {
+                        "text": "¡Ñam! ¡El postre es lo que más me gusta!"
+                    }
+                }
+            },
+            "41": {
+                "title": "¡Mañana tienes un examen importantísimo! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Estudiar toda la noche."
+                    },
+                    "1": {
+                        "text": "¡Improvisar! ¡Seguro que sale bien!"
+                    },
+                    "2": {
+                        "text": "¡¿Examen?! Creo que tengo fiebre..."
+                    }
+                }
+            },
+            "42": {
+                "title": "Te han invitado a una fiesta estupenda. Ya es la hora de empezar, ¡pero no hay nadie! Piensas...",
+                "options": {
+                    "0": {
+                        "text": "¿Habrá pasado algo?"
+                    },
+                    "1": {
+                        "text": "¿Me habré equivocado de día?"
+                    },
+                    "2": {
+                        "text": "¡Que empiece la fiesta!"
+                    }
+                }
+            },
+            "43": {
+                "title": "¿Crees que, pase lo que pase, la vida sigue?",
+                "options": {
+                    "0": {
+                        "text": "¡Siempre!"
+                    },
+                    "1": {
+                        "text": "Nunca."
+                    }
+                }
+            },
+            "44": {
+                "title": "¡Suena el teléfono! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Contestar enseguida!"
+                    },
+                    "1": {
+                        "text": "Esperar un poco antes de contestar."
+                    },
+                    "2": {
+                        "text": "Ignorarlo y dejar que suene."
+                    }
+                }
+            },
+            "45": {
+                "title": "Parece que tus amigos están haciendo planes para quedar, justo donde no alcanzas a oírlos. Piensas...",
+                "options": {
+                    "0": {
+                        "text": "¡Yo también quiero ir!"
+                    },
+                    "1": {
+                        "text": "No pasa nada."
+                    },
+                    "2": {
+                        "text": "¿Me invitarán?"
+                    }
+                }
+            },
+            "46": {
+                "title": "¿Te gustaría tener fama?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "47": {
+                "title": "Te han regalado una bolsa grande como recuerdo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Esperar a llegar a casa para abrirla."
+                    },
+                    "1": {
+                        "text": "¡Agitarla!"
+                    },
+                    "2": {
+                        "text": "¡Abrirla!"
+                    },
+                    "3": {
+                        "text": "Es más pequeña que la de los demás..."
+                    }
+                }
+            },
+            "48": {
+                "title": "¿Alguna vez has olvidado que ya habías comprado algo y has comprado otro?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "49": {
+                "title": "Cuando decides algo, ¿lo llevas hasta el final?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "50": {
+                "title": "¿Alguna vez le has dicho «mucho gusto» a alguien a quien ya conocías?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "51": {
+                "title": "¿Te hiciste algún propósito de Año Nuevo?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "Qué va."
+                    },
+                    "2": {
+                        "text": "¿Y eso qué es?"
+                    }
+                }
+            },
+            "52": {
+                "title": "¿Crees que llegar un poco tarde queda elegante?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    },
+                    "2": {
+                        "text": "No lo sé."
+                    }
+                }
+            },
+            "53": {
+                "title": "¡Te ha tocado un premio gordo en una rifa! Dices...",
+                "options": {
+                    "0": {
+                        "text": "¡Yujuuu!"
+                    },
+                    "1": {
+                        "text": "No me lo puedo creer..."
+                    },
+                    "2": {
+                        "text": "Esto queda en secreto."
+                    }
+                }
+            },
+            "54": {
+                "title": "¿Crees que a veces es necesario echarle a otro la culpa de algo que hiciste tú?",
+                "options": {
+                    "0": {
+                        "text": "¡Claro!"
+                    },
+                    "1": {
+                        "text": "¡Ni hablar!"
+                    }
+                }
+            },
+            "55": {
+                "title": "De repente tu amigo no te hace caso, cuando ayer todo iba bien. ¿Qué ha pasado?",
+                "options": {
+                    "0": {
+                        "text": "A lo mejor está enfermo."
+                    },
+                    "1": {
+                        "text": "Está absorto en sus pensamientos."
+                    },
+                    "2": {
+                        "text": "¡¿Qué?! ¡¿Por qué?!"
+                    }
+                }
+            },
+            "56": {
+                "title": "¡Te quitas los zapatos y ves que llevas un calcetín de cada color! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Qué vergüenza!"
+                    },
+                    "1": {
+                        "text": "¡¿Otra vez?!"
+                    },
+                    "2": {
+                        "text": "¡Lo he hecho a propósito!"
+                    }
+                }
+            },
+            "57": {
+                "title": "¡Has fracasado estrepitosamente! Todo el mundo se ha enterado y les has decepcionado... ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Intentar esconderme."
+                    },
+                    "1": {
+                        "text": "Pensar una excusa."
+                    },
+                    "2": {
+                        "text": "¡Tirarme al suelo y hacerme el muerto!"
+                    }
+                }
+            },
+            "58": {
+                "title": "¿Alguna vez has llamado sin querer «mamá» o «papá» a un profesor?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "59": {
+                "title": "¿Alguna vez has soltado algo sin pensar antes en las consecuencias?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "60": {
+                "title": "Estás en clase cuando te das cuenta de que necesitas ir al baño urgentemente. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Pedir permiso para salir."
+                    },
+                    "1": {
+                        "text": "Escaparme a escondidas."
+                    },
+                    "2": {
+                        "text": "¡Aguantarme hasta que acabe la clase!"
+                    }
+                }
+            },
+            "61": {
+                "title": "Tu amigo se ofrece a invitarte a cenar. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Allí estaré!"
+                    },
+                    "1": {
+                        "text": "No, invito yo."
+                    },
+                    "2": {
+                        "text": "Gracias..."
+                    }
+                }
+            },
+            "62": {
+                "title": "Ves un pastel que ha caducado, pero solo por un día. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Sin problema! ¡A comer!"
+                    },
+                    "1": {
+                        "text": "Me lo pienso un momento y luego decido."
+                    },
+                    "2": {
+                        "text": "Que lo pruebe otro primero."
+                    }
+                }
+            },
+            "63": {
+                "title": "Estás en un restaurante muy elegante, famoso por su comida. ¿Qué plato eliges?",
+                "options": {
+                    "0": {
+                        "text": "Un filete a la brasa."
+                    },
+                    "1": {
+                        "text": "Un pescado saludable."
+                    },
+                    "2": {
+                        "text": "¡Lo que sea! ¡Todo está buenísimo!"
+                    }
+                }
+            }
+        },
         "reveal": {
             "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
             "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
