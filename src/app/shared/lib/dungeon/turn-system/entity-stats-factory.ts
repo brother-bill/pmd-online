@@ -23,6 +23,12 @@ export interface RosterStatSource {
     iq?: number;
     gender?: 'M' | 'F';
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    /**
+     * Set only on a first-clear entrant COPY (`firstClearEntrant`), never on
+     * a saved entry: `level` is then the cap, and the stats built here carry
+     * the mark so the engine banks XP instead of levelling the body.
+     */
+    levelCap?: number;
 }
 
 /**
@@ -125,6 +131,7 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
 export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.species): EntityStats {
     const stats = createEntityStats(statsSpecies, entry.level);
     if (entry.xp > 0) stats.xp = entry.xp;
+    if (entry.levelCap !== undefined) stats.levelCap = entry.levelCap;
     stats.iq = entry.iq ?? 0;
     stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
     stats.gender = entry.gender;

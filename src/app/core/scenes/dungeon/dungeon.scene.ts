@@ -93,7 +93,18 @@ import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
-import { bossDropItem, bossRecruitChance, firstClearItem, firstClearRp, normalizeMoveLinks, rankForRp } from '../../../shared/lib/dungeon/progression';
+import {
+    bankedLevel,
+    bossDropItem,
+    bossRecruitChance,
+    firstClearEntrant,
+    firstClearItem,
+    firstClearLevelCap,
+    firstClearRp,
+    normalizeMoveLinks,
+    rankForRp,
+    type CappedRosterEntry,
+} from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { carryBagIntoRun } from './carry-bag';
@@ -541,6 +552,13 @@ export class DungeonScene extends BaseScene {
     private leaderEntry?: PmdRosterEntry;
     /** Pit-resume copy snapshot, captured pre-consume (see onPreload). */
     private pitResumeParty: RunResume['pitParty'] | null = null;
+    /**
+     * The first-clear level cap (doc 02 §3.1), latched once per scene entry
+     * from THIS client's clear record; null = none. Latched rather than read
+     * live because the clear is recorded while the capped run is closing.
+     * Every party body over it enters as `firstClearEntrant`'s copy.
+     */
+    private firstClearCap: number | null = null;
     /** Roster entries backing the active allies, keyed by entity/roster id. */
     private allyRoster = new Map<string, PmdRosterEntry>();
     /** Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume). */
@@ -678,6 +696,10 @@ export class DungeonScene extends BaseScene {
         // the resume payload (initTurnSystem does, ahead of ally spawns)
         this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
 
+        // Latched before the roster read, so a failed read never leaves the
+        // previous visit's cap standing.
+        this.firstClearCap = await this.resolveFirstClearCap();
+
         // The saved leader decides which sprite/species the player runs as
         try {
             this.leaderEntry = await this.saveService.getLeader();
@@ -691,6 +713,11 @@ export class DungeonScene extends BaseScene {
                 // Same shape in the dojo: a level-capped copy (dojo-config).
                 // `dojoLevelCap()` is null on the open mat — nothing to clamp.
                 this.leaderEntry = this.dojoCopyOf(this.leaderEntry, this.run.dojoLevelCap());
+            }
+            if (this.leaderEntry) {
+                // A dungeon not cleared yet: over the cap, the leader enters
+                // at it (a no-op when there is no cap or it is under it).
+                this.leaderEntry = firstClearEntrant(this.leaderEntry, this.firstClearCap);
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -2459,6 +2486,8 @@ export class DungeonScene extends BaseScene {
             );
         } else if (this.leaderEntry && this.leaderEntry.xp > 0) {
             this.playerAdapter.stats.xp = this.leaderEntry.xp;
+            const levelCap = (this.leaderEntry as CappedRosterEntry).levelCap;
+            if (levelCap !== undefined) this.playerAdapter.stats.levelCap = levelCap;
         }
         this.playerAdapter.heldItem = this.leaderEntry?.heldItem ?? null;
         // Stickiness rides in from the roster entry (doc 30 §1.4), so a
@@ -5873,6 +5902,8 @@ export class DungeonScene extends BaseScene {
             const levelCap = this.run.dojoLevelCap();
             party = party.map(m => this.dojoCopyOf(m, levelCap));
         }
+        // First-clear cap (doc 02 §3.1) — the same rule the leader took.
+        party = party.map(m => firstClearEntrant(m, this.firstClearCap));
         for (const member of party) {
             // Mid-run rebuilds (floor advance, leader swap): only allies that
             // survived the previous floor return — fainted allies sit out the
@@ -6027,7 +6058,12 @@ export class DungeonScene extends BaseScene {
                 // `partySlot > 0`, which is how the old leader comes back as
                 // an ally and the new one stops being spawned as one.
                 await this.saveService.setLeader(allyId);
-                this.leaderEntry = (await this.saveService.getLeader()) ?? this.leaderEntry;
+                const promoted = await this.saveService.getLeader();
+                // The save hands back the REAL entry; the run goes on under
+                // the cap it entered with (the carried stats already are).
+                this.leaderEntry = promoted
+                    ? firstClearEntrant(promoted, this.firstClearCap)
+                    : this.leaderEntry;
                 // Presence describes the leader, and only `loadLocalIdentity`
                 // ever writes its species — the 100ms status beat below cannot
                 // (see `updateLocalStatus`'s allowlist). Without this, peers
@@ -7280,6 +7316,9 @@ export class DungeonScene extends BaseScene {
         const megaStats = createEntityStats(forme.megaSpecies, adapter.stats.level);
         megaStats.hp = Math.max(1, Math.round(megaStats.maxHp * (oldHp / oldMax)));
         megaStats.xp = adapter.stats.xp;
+        // A capped body stays capped in mega form (doc 02 §3.1) — without the
+        // mark its banked XP would read as twenty levels owed at once.
+        if (adapter.stats.levelCap !== undefined) megaStats.levelCap = adapter.stats.levelCap;
         megaStats.statStages = adapter.stats.statStages;
         adapter.stats = megaStats;
         adapter.megaForme = forme.forme;
@@ -7948,6 +7987,28 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * This run's first-clear cap (doc 02 §3.1), from THIS client's own clear
+     * record — in a party every client caps its own team, so a veteran
+     * helping a newcomer plays uncapped and the newcomer does not. The host
+     * sees the capped body through presence like any other stat.
+     */
+    private async resolveFirstClearCap(): Promise<number | null> {
+        const def = this.run.dungeon();
+        if (!def) return null;
+        try {
+            await this.progress.whenLoaded();
+        } catch {
+            // No record to read is no record of a clear — but refusing to
+            // enter over it would be worse than an uncapped run.
+            return null;
+        }
+        return firstClearLevelCap(def, {
+            kind: this.run.capRunKind(),
+            cleared: this.progress.isCleared(def.id),
+        });
+    }
+
+    /**
      * The bout's authored team, on the mat's EAST spawn slots — the mirror
      * of the entrant's west ones, which is the whole fairness promise of
      * dojo-arena-builder made concrete. Opponents are ordinary enemies (not
@@ -8013,7 +8074,10 @@ export class DungeonScene extends BaseScene {
             // player arranged on B2F is still arranged next time they enter.
             const moveLinks = this.turnEngine?.getMoveLinks();
             await this.saveService.updateRosterEntry(this.leaderEntry.id, {
-                level: this.playerAdapter.stats.level,
+                // `bankedLevel`, never `stats.level`: a first-clear-capped
+                // body fights at the cap, and the roster keeps its REAL level
+                // plus whatever XP it banked (doc 02 §3.1).
+                level: bankedLevel(this.playerAdapter.stats),
                 xp: this.playerAdapter.stats.xp ?? 0,
                 moves: [...this.playerAdapter.moves],
                 ...(pp ? { pp } : {}),
@@ -8024,7 +8088,7 @@ export class DungeonScene extends BaseScene {
             if (!this.allyRoster.has(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
             await this.saveService.updateRosterEntry(ally.id, {
-                level: ally.stats.level,
+                level: bankedLevel(ally.stats),
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
                 ...(pp ? { pp } : {}),

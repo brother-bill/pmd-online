@@ -1,5 +1,13 @@
 export { xpYield, shareXp, xpForLevel, levelForXp } from './xp-engine';
 export { applyLevelUps } from './level-up';
+export {
+    bankedLevel,
+    firstClearEntrant,
+    firstClearLevelCap,
+    isLevelCapped,
+    strictestLevelCap,
+} from './first-clear-cap';
+export type { CapRunKind, CappedRosterEntry } from './first-clear-cap';
 export type { LevelUpResult } from './level-up';
 export {
     movesLearnedAtLevel,
