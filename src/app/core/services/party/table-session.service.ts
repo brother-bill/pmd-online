@@ -22,12 +22,12 @@ import {
     TABLE_LEAVE_GRACE_MS,
     TableHost,
     applyTableEvent,
-    electTableHost,
     hasTableGap,
     initialTableState,
     seatIndexOf,
     tableStateHash,
 } from '../../../shared/lib/multiplayer/seq-table';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -46,8 +46,15 @@ import { SaveService } from '../save/save.service';
  * dialog because a table could not reach anyone — the authored offline face
  * of the Play Yard is a game against the townsfolk, which is a real game.
  *
- * **MP-1**: results are recorded from the state THIS client reduced from the
- * ordered event log. A peer cannot assert "you lost" into your save.
+ * **MP-1** holds here because of the economics, NOT because the result is
+ * recomputed locally. The `ended` event's outcome is the HOST's word: the
+ * reducer applies it verbatim and `payOut` records it, so a host can assert a
+ * loss (your `played` count rises, no tickets) or a win — and any peer who
+ * says `tblHello` is an election candidate, so becoming host is not hard.
+ * What bounds that is doc 26 §5: a P2P result earns no more than an honest
+ * solo game, and the daily ticket cap bounds even that; yard tickets buy only
+ * cosmetics. A NEW payout on this channel that is worth more than its solo
+ * equivalent has to validate the outcome itself (audit 2026-09-11 F10).
  */
 @Injectable({ providedIn: 'root' })
 export class TableSessionService {
@@ -393,7 +400,7 @@ export class TableSessionService {
     private reelectHost(): void {
         const state = this._state();
         if (!state) return;
-        const elected = electTableHost([...this.members, this.session.selfId]);
+        const elected = electHost([...this.members, this.session.selfId]);
         if (elected === state.hostId) return;
         const wasHost = state.hostId === this.session.selfId;
         this._state.set({ ...state, hostId: elected });

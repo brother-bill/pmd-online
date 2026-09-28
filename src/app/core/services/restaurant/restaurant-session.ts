@@ -23,7 +23,7 @@ import {
     retireThrough,
     supersede,
 } from '../../../shared/lib/multiplayer/intent-outbox';
-import { electTableHost } from '../../../shared/lib/multiplayer/seq-table';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import { moveKey } from '../../../shared/lib/minigames/minigame-def';
 import type { KitchenMessage, KitchenTransport } from './kitchen-transport';
 
@@ -259,7 +259,7 @@ export class KitchenSession {
             this.state = initKitchen(options.setup);
             this.prev = this.state;
             this.run = kitchenRunId(options.setup.seed);
-            this.hostId = options.hostId ?? electTableHost(options.setup.chefs.map(chef => chef.peer));
+            this.hostId = options.hostId ?? electHost(options.setup.chefs.map(chef => chef.peer));
         } else {
             if (!options.runId) throw new Error('KitchenSession: a late joiner needs a runId');
             this.run = options.runId;
@@ -626,7 +626,7 @@ export class KitchenSession {
         this.present.delete(peer);
         this.log('ck:depart', peer);
         if (this.isHost && this.state) this.parkIfChef(peer, this.clock());
-        if (peer === this.hostId) this.electHost();
+        if (peer === this.hostId) this.reelectHost();
     }
 
     private onFrame(frame: CkFramePayload, from: string): void {
@@ -1004,13 +1004,13 @@ export class KitchenSession {
         }
     }
 
-    private electHost(): void {
+    private reelectHost(): void {
         if (!this.state) return;
         const chefs = this.state.chefs.map(chef => chef.peer).filter(peer => !this.departed.has(peer));
         const fresh = chefs.filter(peer => !this.yielded.has(peer));
         // Spectators host only when no chef is left (§3.6).
         const pool = fresh.length > 0 ? fresh : chefs.length > 0 ? chefs : [...this.present];
-        const next = electTableHost(pool);
+        const next = electHost(pool);
         if (next) this.setHost(next, true);
     }
 
@@ -1019,7 +1019,7 @@ export class KitchenSession {
         const pool = this.state.chefs
             .map(chef => chef.peer)
             .filter(peer => peer !== this.selfId && !this.departed.has(peer) && !this.yielded.has(peer));
-        return pool.length > 0 ? electTableHost(pool) : null;
+        return pool.length > 0 ? electHost(pool) : null;
     }
 
     /** Who may claim to host: a seated chef still here, or anyone once none is. */

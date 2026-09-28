@@ -10,11 +10,11 @@ import {
     TABLE_HASH_INTERVAL,
     TableHost,
     applyTableEvent,
-    electTableHost,
     hasTableGap,
     initialTableState,
     tableStateHash,
 } from './seq-table';
+import { electHost } from './host-election';
 
 /**
  * The table protocol's sim test — the sibling of `floor-sim.spec.ts` and the
@@ -181,9 +181,9 @@ describe('SeqTable convergence (doc 26 §2)', () => {
     });
 
     it('host election is deterministic and lowest-id-wins', () => {
-        expect(electTableHost([PEER, HOST, WATCHER])).toBe(HOST);
-        expect(electTableHost([WATCHER, PEER])).toBe(PEER);
-        expect(electTableHost([])).toBe('');
+        expect(electHost([PEER, HOST, WATCHER])).toBe(HOST);
+        expect(electHost([WATCHER, PEER])).toBe(PEER);
+        expect(electHost([])).toBe('');
     });
 
     it('a migrated host resumes the seq counter without leaving a gap', () => {

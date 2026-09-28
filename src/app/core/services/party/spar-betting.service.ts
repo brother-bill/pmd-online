@@ -6,6 +6,7 @@ import type { PmdProfile } from '../database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { validBet } from '../../../shared/lib/minigames/casino';
 import { isSparWager, sameWager } from '../../../shared/lib/multiplayer/spar-betting';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import type {
     SparBetMessage,
     SparPool,
@@ -64,7 +65,7 @@ export class SparBettingService {
     readonly isHost = computed(
         () =>
             this.session.isActive() &&
-            [this.session.selfId, ...this.session.peers().map(p => p.peerId)].sort()[0] ===
+            electHost([this.session.selfId, ...this.session.peers().map(p => p.peerId)]) ===
                 this.session.selfId,
     );
     readonly active = computed(() => {
@@ -266,10 +267,10 @@ export class SparBettingService {
             )
                 return;
         } else {
-            const host = [
+            const host = electHost([
                 this.session.selfId,
                 ...this.session.peers().map(p => p.peerId),
-            ].sort()[0];
+            ]);
             if (this.active() || next.phase !== 'open' || from !== host) return;
             this.install(next);
         }
