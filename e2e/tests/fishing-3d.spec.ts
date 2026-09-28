@@ -49,8 +49,11 @@ test('the pond opens the lake in full view, at rest, and a Cast is announced', a
     await expect(lake).toBeVisible({ timeout: 30_000 });
 
     // Full view: the surface covers the viewport, and the lake most of it.
+    // The surface is the dialog itself (`FullViewComponent`'s root, as in
+    // `cafe-3d`), never `app-pond-overlay`: that host is display: contents,
+    // which has no box, so measuring it reads null.
     const viewport = page.viewportSize()!;
-    const surface = (await page.locator('app-pond-overlay').boundingBox())!;
+    const surface = (await pond.boundingBox())!;
     expect(surface.width).toBeGreaterThan(viewport.width * 0.99);
     expect(surface.height).toBeGreaterThan(viewport.height * 0.99);
     expect((await lake.boundingBox())!.width).toBeGreaterThan(viewport.width * 0.95);
