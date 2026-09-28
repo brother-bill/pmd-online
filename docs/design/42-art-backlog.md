@@ -125,7 +125,8 @@ carpentry.
 | `trophy_shelf` | Trophy Shelf | 2×1 | `{ w: 32, h: 48 }` | no | warm wood + brass | Prize wall · Storage · 3 surface slots; judge the top-shelf line in the gallery before committing the height |
 | `driftwood_table` | Driftwood Table | 2×2 | — (k=0) | no | pale driftwood (warm wood, desaturated) | Whiscash Pond prize · Tables · 2 surface slots |
 | `chess_table` | Chess Table | 2×2 | — (k=0) | no | warm wood + stone grey | Play Yard prize · `table: 'chess'` (doc 26) — the board must read at 32×32 world px |
-| `card_table` | Card Table | 2×2 | — (k=0) | no | cloth green + wood | Play Yard prize · `table: 'cards'` |
+| `card_table` | Card Table | 2×2 | — (k=0) | no | cloth green + wood | Play Yard prize · `table: 'concentration'` (the yard's card game; it said `'cards'`, which named no game) |
+| `gummi_table` | Gummi Drop Table | 2×2 | — (k=0) | no | warm wood + gummi purple | Play Yard prize · `table: 'gummi-drop'` (added 2026-09-28 with the prize wall; no prompt below yet) |
 | `punching_bag` | Punching Bag | 1×1 | `{ w: 16, h: 32 }` | no | leather brown + iron dark | Marowak Dojo prize · Statues shelf (standing ornaments, doc 31's broad sense) |
 
 ```

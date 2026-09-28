@@ -142,8 +142,8 @@ id outside `furniture-registry.ts`, `model-homes.ts` and specs finds nothing:
 | --- | --- | --- | --- |
 | `punching_bag` | prize | Marowak Dojo prize | — |
 | `trophy_shelf` | prize | prize wall | — |
-| `chess_table` | prize | Play Yard prize (`table: 'chess'`) | — (`YARD_PRIZES`' `yard-table-chess` is its own id, not this row) |
-| `card_table` | prize | Play Yard prize (`table: 'cards'`) | — |
+| `chess_table` | prize | Play Yard prize (`table: 'chess'`) | — (`YARD_PRIZES`' `yard-table-chess` is its own id, not this row). **2026-09-28:** now the Play Yard prize wall, `yard-table-chess` → `furnitureId` (`yard-prize.service.ts`) |
+| `card_table` | prize | Play Yard prize (`table: 'cards'`) | —. **2026-09-28:** now the Play Yard prize wall, as the Concentration table (`table: 'concentration'`) |
 | `bell` | prize | prize | — |
 | `lantern_paper` | prize | prize | — |
 | `lantern_stone` | prize | prize | — |

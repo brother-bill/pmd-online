@@ -3,7 +3,8 @@
  * chat everyone has, with nothing typeable. Content is data-only: adding a
  * phrase means a row here plus `story.quickchat.<group>.<id>` in the three
  * language packs. Rank tiers unlock extra rows via `unlocksPhrases` on
- * RankTier (rank.config.ts) — those list full phrase ids ('social.cheer').
+ * RankTier (rank.config.ts) — those list full phrase ids ('social.cheer') —
+ * and the Play Yard prize wall sells three more (`YARD_PRIZES.phraseId`).
  */
 export interface QuickChatPhrase {
     /** Id inside the group; the i18n key is story.quickchat.<group>.<id>. */
@@ -107,6 +108,11 @@ export const QUICK_CHAT_GROUPS: readonly QuickChatGroup[] = [
             p('lets-play-again', false),
             p('cheer', false),
             p('haha', false),
+            // The Play Yard prize wall's phrases (doc 26 §5): bought with
+            // play tickets, never rank-granted (`YARD_PRIZES.phraseId`).
+            p('good-game', false),
+            p('your-move', false),
+            p('rematch', false),
         ],
     },
 ];

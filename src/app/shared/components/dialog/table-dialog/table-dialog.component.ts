@@ -15,7 +15,13 @@ import { YARD_GAMES, YARD_GAME_IDS } from '../../../lib/minigames/yard-games';
 import type { MinigameArt, MinigameView } from '../../../lib/minigames/minigame-def';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
+import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { BoardGridComponent, artKey } from './board-grid.component';
+import { YardPrizeWallComponent } from './yard-prize-wall.component';
+
+/** Munchlax's two tabs (doc 26 §5): the tables, and the prize wall. */
+type YardTab = 'tables' | 'prizes';
 
 export interface TableDialogData {
     /** Open straight into a game (a yard prop / a `table:` home object). */
@@ -50,33 +56,60 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
  * - **The dialog holds the SELECTION; the game holds the state.** Tap-tap
  *   chess needs a "piece picked up" that must never be shared or hashed, so
  *   it lives here and is fed back through `pick()`.
+ * - **The prize wall is the picker's second tab** (doc 26 §5, "Munchlax's
+ *   second dialog tab"). The strip lives in the picker branch, not in the
+ *   frame header: once a table is picked the lobby and the board own the
+ *   dialog, and a prize tab over a live game would be a way to walk away
+ *   from one. A yard prop opens straight into its game and so has no strip.
  */
 @Component({
     selector: 'app-table-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, BoardGridComponent],
+    imports: [
+        PmdDialogFrameComponent,
+        PmdTabStripComponent,
+        BoardGridComponent,
+        YardPrizeWallComponent,
+    ],
     template: `
         <app-pmd-dialog-frame
-            scroll="body"
+            [scroll]="onPrizeWall() ? 'none' : 'body'"
             [size]="onBoard() ? 'full' : 'auto'"
             [title]="t('story.yard.dialog.title')"
             [subtitle]="subtitle()">
             @if (!gameId()) {
-                <!-- Table picker: which board are we sitting at? -->
-                <ul class="games">
-                    @for (id of gameIds; track id) {
-                        <li>
-                            <button
-                                type="button"
-                                class="pmd-button game"
-                                (click)="openGame(id)">
-                                <span class="game-name">{{ t(games[id].nameKey) }}</span>
-                                <span class="game-blurb">{{ t(games[id].blurbKey) }}</span>
-                            </button>
-                        </li>
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="tabs"
+                    [tabs]="tabs"
+                    [selected]="tab()"
+                    (selectedChange)="tab.set($event)"
+                    [ariaLabel]="t('story.yard.dialog.title')" />
+                <div
+                    class="tab-panel"
+                    role="tabpanel"
+                    [id]="strip.panelId(tab())"
+                    [attr.aria-labelledby]="strip.tabId(tab())">
+                    @if (tab() === 'tables') {
+                        <!-- Table picker: which board are we sitting at? -->
+                        <ul class="games">
+                            @for (id of gameIds; track id) {
+                                <li>
+                                    <button
+                                        type="button"
+                                        class="pmd-button game"
+                                        (click)="openGame(id)">
+                                        <span class="game-name">{{ t(games[id].nameKey) }}</span>
+                                        <span class="game-blurb">{{ t(games[id].blurbKey) }}</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    } @else {
+                        <app-yard-prize-wall />
                     }
-                </ul>
+                </div>
             } @else if (phase() === 'lobby') {
                 <!-- Lobby: seats, personas, ready, start -->
                 <h3 class="section">{{ t('story.yard.lobby.seats') }}</h3>
@@ -286,6 +319,20 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 min-width: 0;
             }
 
+            .tabs {
+                display: block;
+                margin-bottom: 8px;
+            }
+
+            /* The prize wall's cursor list sizes itself to the space left,
+               so the panel has to hand that space down as a flex column. */
+            .tab-panel {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+
             .section {
                 margin: 10px 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -423,6 +470,12 @@ export class TableDialogComponent {
     protected readonly games = YARD_GAMES;
     protected readonly gameIds = YARD_GAME_IDS;
     protected readonly clockPresets = CLOCK_PRESETS;
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<YardTab>[] = [
+        { key: 'tables', label: this.t('story.yard.dialog.tab-tables') },
+        { key: 'prizes', label: this.t('story.yard.dialog.tab-prizes') },
+    ];
+    protected readonly tab = signal<YardTab>('tables');
     /**
      * Draw-claim labels as a LITERAL map. Building the key by concatenation
      * would hide it from `scripts/validate-story-keys.ts`, whose whole value
@@ -483,6 +536,11 @@ export class TableDialogComponent {
         () => !!this.gameId() && this.phase() !== 'lobby' && !!this.view(),
     );
     protected readonly artUrls = this.artUrlMap.asReadonly();
+    /**
+     * The wall is a windowed cursor list, which scrolls nothing (doc 29):
+     * the frame body is told so, and every other state keeps `body`.
+     */
+    protected readonly onPrizeWall = computed(() => !this.gameId() && this.tab() === 'prizes');
 
     constructor() {
         if (this.data?.gameId) this.table.open(this.data.gameId, this.data.tableId);
@@ -518,7 +576,10 @@ export class TableDialogComponent {
 
     protected subtitle(): string {
         const id = this.gameId();
-        return id ? this.t(YARD_GAMES[id].nameKey) : this.t('story.yard.dialog.pick');
+        if (id) return this.t(YARD_GAMES[id].nameKey);
+        return this.tab() === 'prizes'
+            ? this.t('story.yard.prizes.subtitle')
+            : this.t('story.yard.dialog.pick');
     }
 
     protected openGame(id: string): void {
