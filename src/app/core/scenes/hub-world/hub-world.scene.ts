@@ -125,6 +125,7 @@ import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import type { TownFeatureId } from '../../../shared/config/town-features';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../services/database/database.service';
@@ -620,6 +621,10 @@ export class HubWorldScene extends DistrictScene {
      * Lampkeepers' Guild (doc 15 A1-4): the induction plays once the town
      * has seen a real team walk through (A1-3); before that the desk is
      * closed, after it the Guildmaster has a standing line.
+     *
+     * The desk is a story moment (`station` / `guild`, doc 35 §2.1), and the
+     * two beats whose home it is — the induction and the Quick Chat badge —
+     * play when the director hands them out.
      */
     private async openGuildStation(): Promise<void> {
         try {
@@ -630,57 +635,82 @@ export class HubWorldScene extends DistrictScene {
                 dexNo: 181,
                 name: this.storyState.speciesName('Ampharos'),
             });
-            if (!(await this.storyState.hasBeat('act1.alakazam-sighting'))) {
+            const due = await this.raiseStoryMoment({ kind: 'station', where: 'guild' });
+            const beat = due?.beat.id ?? (await this.guildBeatWithoutDirector());
+            switch (beat) {
+                case 'act1.guild-induction':
+                    await this.playGuildInduction(script);
+                    await this.recordStoryBeat(due, beat);
+                    return;
+                case 'square.chat-intro':
+                    // Chat badge beat (doc 23 §7): once, the Guildmaster
+                    // hands the team its Quick Chat words.
+                    await this.sayStory([master('story.square.chat.badge')]);
+                    await this.recordStoryBeat(due, beat);
+                    return;
+            }
+            // Nothing due: the induction needs A1-3, so a desk with no
+            // induction behind it is still closed…
+            if (!(await this.storyState.hasBeat('act1.guild-induction'))) {
                 await this.sayStory([master('story.act1.guild.closed.1')]);
                 return;
             }
-            if (await this.storyState.hasBeat('act1.guild-induction')) {
-                // Chat badge beat (doc 23 §7): once, the Guildmaster hands
-                // the team its Quick Chat words; afterwards the standing
-                // line rotates with two chat-flavored ambient lines.
-                if (!(await this.storyState.hasBeat('square.chat-intro'))) {
-                    await this.sayStory([master('story.square.chat.badge')]);
-                    await this.storyState.markBeat('square.chat-intro');
-                    return;
-                }
-                const standingLines = [
-                    'story.act1.guild.done.1',
-                    'story.square.chat.ambient.1',
-                    'story.square.chat.ambient.2',
-                ] as const;
-                await this.sayStory([
-                    master(standingLines[this.guildLineCursor++ % standingLines.length]),
-                ]);
-                return;
-            }
-            await this.runStoryScene(
-                script,
-                [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () =>
-                    playGuildInduction({
-                        scene: this,
-                        stage: this.sceneStage!,
-                        director: this.sceneDirector!,
-                        script,
-                        speciesName: s => this.storyState.speciesName(s),
-                        say: lines => this.sayStory(lines),
-                        setPlayerVisible: v => this.setPlayerVisible(v),
-                        playerSprite: this.player.sprite,
-                        playSfx: key => void this.battleSfx.play(key),
-                        playGuildTheme: () =>
-                            this.musicService.play(STORY_BGM.guild, {
-                                fadeInMs: 800,
-                                crossfadeMs: 500,
-                            }),
-                        crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
-                        restoreCamera: () => this.restoreCameraFollow(),
-                    }),
-                guildInductionAnimations(script),
-            );
-            await this.storyState.markBeat('act1.guild-induction');
+            // …and after it the standing line rotates with two chat-flavored
+            // ambient lines.
+            const standingLines = [
+                'story.act1.guild.done.1',
+                'story.square.chat.ambient.1',
+                'story.square.chat.ambient.2',
+            ] as const;
+            await this.sayStory([
+                master(standingLines[this.guildLineCursor++ % standingLines.length]),
+            ]);
         } catch (error) {
             console.error('[Story] guild induction failed', error);
         }
+    }
+
+    /**
+     * The chat badge the desk hands over whether or not the director does.
+     *
+     * The registry has `square.chat-intro` wait for `square.charter`, which
+     * plays on the NEXT square entry after the induction; the desk has always
+     * handed the badge over from the induction on, so a second word with the
+     * Guildmaster before leaving the square still gets it. Kept until the
+     * owner says which order is meant.
+     */
+    private async guildBeatWithoutDirector(): Promise<string | null> {
+        if (!(await this.storyState.hasBeat('act1.guild-induction'))) return null;
+        if (await this.storyState.hasBeat('square.chat-intro')) return null;
+        return 'square.chat-intro';
+    }
+
+    /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
+    private async playGuildInduction(script: StoryScript): Promise<void> {
+        await this.runStoryScene(
+            script,
+            [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+            () =>
+                playGuildInduction({
+                    scene: this,
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    setPlayerVisible: v => this.setPlayerVisible(v),
+                    playerSprite: this.player.sprite,
+                    playSfx: key => void this.battleSfx.play(key),
+                    playGuildTheme: () =>
+                        this.musicService.play(STORY_BGM.guild, {
+                            fadeInMs: 800,
+                            crossfadeMs: 500,
+                        }),
+                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            guildInductionAnimations(script),
+        );
     }
 
     private openSimpleDialog(
@@ -1756,6 +1786,13 @@ export class HubWorldScene extends DistrictScene {
      * One-shot hub story beats (doc 15 Act 1), highest-priority first and
      * ONE per hub entry — the square breathes between scenes, and vignettes
      * never stack onto plot beats.
+     *
+     * Which beat is next is the story director's call (doc 35 §2): the square
+     * raises `hub-enter` and plays the beat it is handed, if that beat's home
+     * is here. The campaign registry declares the same order the old `if`
+     * chain had (awakening, Team Alakazam, the bell, the charter, the plot).
+     * What stays with the scene is what the registry cannot express: whether
+     * there is a cast to stage a beat with, and the Team Alakazam story flag.
      */
     private async maybePlayStoryCutscenes(): Promise<void> {
         try {
@@ -1763,181 +1800,215 @@ export class HubWorldScene extends DistrictScene {
             // Full cast (hero + Partner). Null pre-quiz or on partner-less
             // legacy saves — partner-driven scenes wait for it.
             const castScript = await this.buildStoryScript();
+            // Without a Partner the director is not asked. Its first answer
+            // would be `act1.awakening` (priority 100, and it has no gate the
+            // registry can write for "the Partner exists"), which cannot be
+            // staged — and one answer per moment means asking would hold back
+            // the two beats the leader stand-in plays here today.
+            const due = castScript ? await this.raiseStoryMoment({ kind: 'hub-enter' }) : null;
+            const beat = castScript ? due?.beat.id : await this.castlessHubBeat();
+            const script = castScript ?? (await this.buildLeaderStandInScript());
+            if (!beat || !script) return;
 
-            // A1-1 awakening: first hub entry with quiz + partner pick done
-            if (castScript && !(await this.storyState.hasBeat('act1.awakening'))) {
-                // The one scene ABOUT the recorded pair: the human wakes up
-                // as the quiz starter and the post-quiz pick finds them, so
-                // it casts `original` even if the party has moved on since.
-                const script = (await this.buildStoryScript('original')) ?? castScript;
-                const picks = await this.runStoryScene(
-                    script,
-                    [script.cast.hero.dexNo, script.cast.partner.dexNo],
-                    () =>
-                        playAwakeningScene({
-                            scene: this,
-                            stage: this.sceneStage!,
-                            director: this.sceneDirector!,
-                            script,
-                            say: lines => this.sayStory(lines),
-                            hold: work => this.storySay.hold(work),
-                            waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
-                            setPlayerVisible: v => this.setPlayerVisible(v),
-                            playerSprite: this.player.sprite,
-                            stopMusic: () => void this.musicService.stop(400),
-                            playDuskTheme: () =>
-                                this.musicService.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
-                            crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1500),
-                            restoreCamera: () => this.restoreCameraFollow(),
-                        }),
-                    awakeningAnimations(script),
-                );
-                const tone = picks?.[AWAKENING_CHOICE_ID];
-                if (tone) await this.storyState.setChoice(AWAKENING_CHOICE_ID, tone);
-                await this.storyState.markBeat('act1.awakening');
-                return;
-            }
-
-            // A1-3 Team Alakazam: after Tiny Woods falls. No Partner lines
-            // in the scene, so partner-less legacy saves still get it — the
-            // leader stands in for the cast slots the template never reads.
-            const alakazamScript = castScript ?? (await this.buildLeaderStandInScript());
-            if (
-                alakazamScript &&
-                this.progress.isCleared('tiny-woods') &&
-                !(await this.save.getStoryFlag('team-alakazam-intro'))
-            ) {
-                const script = alakazamScript;
-                await this.runStoryScene(script, TEAM_ALAKAZAM_DEX_NOS, () =>
-                    playTeamAlakazamIntro({
-                        stage: this.sceneStage!,
-                        director: this.sceneDirector!,
-                        script,
-                        speciesName: s => this.storyState.speciesName(s),
-                        say: lines => this.sayStory(lines),
-                        waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
-                        npcAt: key => this.stationNpcAt(key),
-                        playerSprite: this.player.sprite,
-                        playSfx: key => void this.battleSfx.play(key),
-                        playSting: () =>
-                            this.musicService.play(STORY_BGM.teamCharm, {
-                                fadeInMs: 600,
-                                crossfadeMs: 400,
-                            }),
-                        endSting: () => this.musicService.crossfadeTo(HUB_BGM, 900),
-                        restoreCamera: () => this.restoreCameraFollow(),
-                    }),
-                    teamAlakazamAnimations(),
-                );
-                await this.save.setStoryFlag('team-alakazam-intro');
-                await this.storyState.markBeat('act1.alakazam-sighting');
-                return;
-            }
-
-            // A1-6 vignette #1: hub entry after dungeon 4, plays once
-            if (
-                castScript &&
-                this.progress.isCleared('mt-blaze') &&
-                !(await this.storyState.hasBeat('act1.vignette-bell'))
-            ) {
-                const script = castScript;
-                const picks = await this.runStoryScene(
-                    script,
-                    [script.cast.hero.dexNo, script.cast.partner.dexNo],
-                    () =>
-                        playVignetteBell({
-                            scene: this,
-                            stage: this.sceneStage!,
-                            director: this.sceneDirector!,
-                            script,
-                            say: lines => this.sayStory(lines),
-                            hillWaypoint: () => ({ ...this.hillPoint }),
-                            setPlayerVisible: v => this.setPlayerVisible(v),
-                            playEveningTheme: () =>
-                                this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
-                            crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
-                            restoreCamera: () => this.restoreCameraFollow(),
-                        }),
-                    vignetteBellAnimations(script),
-                );
-                const tone = picks?.[BELL_CHOICE_ID];
-                if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
-                await this.storyState.markBeat('act1.vignette-bell');
-                return;
-            }
-
-            // The `square.pond` unlock scene went south with the pond (doc
-            // 32 §6 H3): it stages Whiscash at his own station, and that
-            // station is on the Landing's pier now, so `LandingScene` plays
-            // it on arrival there. Same gates, same beat, same lines.
-
-            // square.charter (doc 19): once the team is inducted, Ampharos
-            // finally asks Kangaskhan for the founding ledger. No cast
-            // lines, so the leader stand-in covers partner-less saves.
-            const charterScript = castScript ?? (await this.buildLeaderStandInScript());
-            if (
-                charterScript &&
-                (await this.storyState.hasBeat('act1.guild-induction')) &&
-                !(await this.storyState.hasBeat('square.charter'))
-            ) {
-                const script = charterScript;
-                await this.runStoryScene(script, CHARTER_DEX_NOS, () =>
-                    playCharterScene({
-                        stage: this.sceneStage!,
-                        director: this.sceneDirector!,
-                        script,
-                        speciesName: s => this.storyState.speciesName(s),
-                        say: lines => this.sayStory(lines),
-                        npcAt: key => this.stationNpcAt(key),
-                        setStationNpcVisible: (key, visible) =>
-                            this.setStationNpcVisible(key, visible),
-                        playSfx: key => void this.battleSfx.play(key),
-                        restoreCamera: () => this.restoreCameraFollow(),
-                    }),
-                    charterAnimations(),
-                );
-                await this.storyState.markBeat('square.charter');
-                // The recovered charter opens the Team Log, once, right here
-                this.openSimpleDialog(TeamLogDialogComponent);
-                return;
-            }
-
-            // square.plot (doc 22 §2): Persian grants the west-road plot.
-            // Gated on act1.guild-induction because T0 (the Charter page)
-            // has not merged — re-gate on 'square.charter' when it lands.
-            if (
-                castScript &&
-                (await this.storyState.hasBeat('act1.guild-induction')) &&
-                !(await this.storyState.hasBeat('square.plot'))
-            ) {
-                const script = castScript;
-                await this.runStoryScene(
-                    script,
-                    [...PLOT_GRANT_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                    () =>
-                        playPlotGrant({
-                            director: this.sceneDirector!,
-                            script,
-                            speciesName: s => this.storyState.speciesName(s),
-                            say: lines => this.sayStory(lines),
-                            npcAt: key => this.stationNpcAt(key),
-                            playerSprite: this.player.sprite,
-                            playSfx: key => void this.battleSfx.play(key),
-                            restoreCamera: () => this.restoreCameraFollow(),
-                        }),
-                );
-                await this.storyState.markBeat('square.plot');
-                // The campsite exists from this moment (home.config tier 0).
-                // Through HomeDeedsService because the stamp is no longer one
-                // write: it carries an unlock-ledger row with it, and the heal
-                // path has to produce the identical save.
-                await this.homeDeeds.grantPlot();
-                this.openPlotRoad();
-                return;
+            switch (beat) {
+                case 'act1.awakening':
+                    await this.playAwakening(script);
+                    await this.recordStoryBeat(due, beat);
+                    return;
+                case 'act1.alakazam-sighting':
+                    // The scene's own one-shot flag predates the beat and is
+                    // still the gate it has always checked.
+                    if (await this.save.getStoryFlag('team-alakazam-intro')) return;
+                    await this.playTeamAlakazam(script);
+                    await this.save.setStoryFlag('team-alakazam-intro');
+                    await this.recordStoryBeat(due, beat);
+                    return;
+                case 'act1.vignette-bell':
+                    await this.playVignetteBell(script);
+                    await this.recordStoryBeat(due, beat);
+                    return;
+                case 'square.charter':
+                    await this.playCharter(script);
+                    await this.recordStoryBeat(due, beat);
+                    // The recovered charter opens the Team Log, once, right here
+                    this.openSimpleDialog(TeamLogDialogComponent);
+                    return;
+                case 'square.plot':
+                    await this.playPlotGrant(script);
+                    await this.recordStoryBeat(due, beat);
+                    // The campsite exists from this moment (home.config tier 0).
+                    // Through HomeDeedsService because the stamp is no longer one
+                    // write: it carries an unlock-ledger row with it, and the heal
+                    // path has to produce the identical save.
+                    await this.homeDeeds.grantPlot();
+                    this.openPlotRoad();
+                    return;
+                // The `square.pond` unlock scene went south with the pond (doc
+                // 32 §6 H3): it stages Whiscash at his own station, and that
+                // station is on the Landing's pier now, so `LandingScene` plays
+                // it on arrival there. Its home is that district, so the
+                // director never hands it to the square.
             }
         } catch (error) {
             console.error('[Story] cutscene failed', error);
         }
+    }
+
+    /**
+     * The one beat a Partner-less square plays (see `maybePlayStoryCutscenes`):
+     * the two whose scenes have no Partner lines, so the leader stands in for
+     * both cast slots — under exactly the gates they had before the director.
+     */
+    private async castlessHubBeat(): Promise<string | null> {
+        // A1-3 Team Alakazam: after Tiny Woods falls.
+        if (
+            this.progress.isCleared('tiny-woods') &&
+            !(await this.save.getStoryFlag('team-alakazam-intro'))
+        ) {
+            return 'act1.alakazam-sighting';
+        }
+        // square.charter (doc 19): once the team is inducted.
+        if (
+            (await this.storyState.hasBeat('act1.guild-induction')) &&
+            !(await this.storyState.hasBeat('square.charter'))
+        ) {
+            return 'square.charter';
+        }
+        return null;
+    }
+
+    /** A1-1 awakening: first hub entry with quiz + partner pick done. */
+    private async playAwakening(castScript: StoryScript): Promise<void> {
+        // The one scene ABOUT the recorded pair: the human wakes up
+        // as the quiz starter and the post-quiz pick finds them, so
+        // it casts `original` even if the party has moved on since.
+        const script = (await this.buildStoryScript('original')) ?? castScript;
+        const picks = await this.runStoryScene(
+            script,
+            [script.cast.hero.dexNo, script.cast.partner.dexNo],
+            () =>
+                playAwakeningScene({
+                    scene: this,
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    say: lines => this.sayStory(lines),
+                    hold: work => this.storySay.hold(work),
+                    waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                    setPlayerVisible: v => this.setPlayerVisible(v),
+                    playerSprite: this.player.sprite,
+                    stopMusic: () => void this.musicService.stop(400),
+                    playDuskTheme: () =>
+                        this.musicService.play(STORY_BGM.duskBeach, { fadeInMs: 2000 }),
+                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1500),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            awakeningAnimations(script),
+        );
+        const tone = picks?.[AWAKENING_CHOICE_ID];
+        if (tone) await this.storyState.setChoice(AWAKENING_CHOICE_ID, tone);
+    }
+
+    /**
+     * A1-3 Team Alakazam: after Tiny Woods falls. No Partner lines in the
+     * scene, so partner-less legacy saves still get it — the leader stands
+     * in for the cast slots the template never reads.
+     */
+    private async playTeamAlakazam(script: StoryScript): Promise<void> {
+        await this.runStoryScene(
+            script,
+            TEAM_ALAKAZAM_DEX_NOS,
+            () =>
+                playTeamAlakazamIntro({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                    npcAt: key => this.stationNpcAt(key),
+                    playerSprite: this.player.sprite,
+                    playSfx: key => void this.battleSfx.play(key),
+                    playSting: () =>
+                        this.musicService.play(STORY_BGM.teamCharm, {
+                            fadeInMs: 600,
+                            crossfadeMs: 400,
+                        }),
+                    endSting: () => this.musicService.crossfadeTo(HUB_BGM, 900),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            teamAlakazamAnimations(),
+        );
+    }
+
+    /** A1-6 vignette #1: hub entry after dungeon 4, plays once. */
+    private async playVignetteBell(script: StoryScript): Promise<void> {
+        const picks = await this.runStoryScene(
+            script,
+            [script.cast.hero.dexNo, script.cast.partner.dexNo],
+            () =>
+                playVignetteBell({
+                    scene: this,
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    say: lines => this.sayStory(lines),
+                    hillWaypoint: () => ({ ...this.hillPoint }),
+                    setPlayerVisible: v => this.setPlayerVisible(v),
+                    playEveningTheme: () =>
+                        this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
+                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            vignetteBellAnimations(script),
+        );
+        const tone = picks?.[BELL_CHOICE_ID];
+        if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
+    }
+
+    /**
+     * square.charter (doc 19): once the team is inducted, Ampharos finally
+     * asks Kangaskhan for the founding ledger. No cast lines, so the leader
+     * stand-in covers partner-less saves.
+     */
+    private async playCharter(script: StoryScript): Promise<void> {
+        await this.runStoryScene(
+            script,
+            CHARTER_DEX_NOS,
+            () =>
+                playCharterScene({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    npcAt: key => this.stationNpcAt(key),
+                    setStationNpcVisible: (key, visible) =>
+                        this.setStationNpcVisible(key, visible),
+                    playSfx: key => void this.battleSfx.play(key),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            charterAnimations(),
+        );
+    }
+
+    /** square.plot (doc 22 §2): Persian grants the west-road plot. */
+    private async playPlotGrant(script: StoryScript): Promise<void> {
+        await this.runStoryScene(
+            script,
+            [...PLOT_GRANT_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+            () =>
+                playPlotGrant({
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    npcAt: key => this.stationNpcAt(key),
+                    playerSprite: this.player.sprite,
+                    playSfx: key => void this.battleSfx.play(key),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+        );
     }
 
     // ─── expeditions: parking, resuming and settling (doc 05 §4) ───
