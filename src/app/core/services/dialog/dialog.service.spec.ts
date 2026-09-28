@@ -41,8 +41,8 @@ class PlainDialogComponent {}
 class CursorListDialogComponent {}
 
 /**
- * A listbox that does NOT handle arrows — partner-select-dialog and
- * story-text-dialog are exactly this, and they depend on the walk.
+ * A listbox that does NOT handle arrows — partner-select-dialog was exactly
+ * this until it became an icon grid, and any such dialog depends on the walk.
  */
 @Component({
     standalone: true,
@@ -192,12 +192,12 @@ describe('DialogService', () => {
         });
 
         it('still walks focus inside a plain role="listbox" that owns no arrows', () => {
-            // THE fence on arrowOwner. partner-select-dialog declares
-            // role="listbox" with no keydown handler of its own: inferring
-            // arrow ownership from the ROLE instead of the explicit
-            // attribute would make this walk bail, leave nobody handling the
-            // keys, and turn every partner card keyboard-unreachable (2.1.1)
-            // on character creation.
+            // THE fence on arrowOwner. A dialog that declares
+            // role="listbox" with no keydown handler of its own (the partner
+            // pick was one, on character creation): inferring arrow
+            // ownership from the ROLE instead of the explicit attribute
+            // would make this walk bail, leave nobody handling the keys, and
+            // turn every option keyboard-unreachable (2.1.1).
             service.open(PlainListboxDialogComponent);
             const card = document.querySelector('.card-a')!;
             (card as HTMLElement).focus();

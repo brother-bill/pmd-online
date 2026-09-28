@@ -5623,6 +5623,13 @@
                 "dpadRight": "D-pad right",
                 "other": "Button {{n}}"
             }
+        },
+        "partner_select": {
+            "title": "Choose your partner!",
+            "subtitle": "A partner walks beside you through every dungeon. Choose well — this bond is for the whole journey.",
+            "candidates": "Partner candidates",
+            "confirm": "Team up with {{name}}!",
+            "prompt": "Pick a partner…"
         }
     },
     "species": {
