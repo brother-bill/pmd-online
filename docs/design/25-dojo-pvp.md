@@ -639,8 +639,9 @@ counter from round 1 so a stall is visible.
 > draw 1, a mixed day stops at the cap) and `dojo-writes-nothing.spec.ts`
 > (the service pays tickets and writes nothing else; a capped day pays 0).
 >
-> **Decided by the implementing pass, not the owner: a forfeit is not a
-> loss.** Walking off the mat — Rest in a maze (`dojoWalkedOut`,
+> **Decided (owner's call via the operator, 2026-09-28): a forfeit is not
+> a loss.** Only a bout actually fought and lost (or drawn) pays
+> `dojoTicketsPerLoss`. Walking off the mat — Rest in a maze (`dojoWalkedOut`,
 > `dungeon.scene.ts:4221`), Leave in a spar (`leaveSparArena` drops the
 > result callback before it forfeits) — pays nothing. Otherwise a loss would
 > cost one click, and twelve clicks would fill the day's cap faster than six
