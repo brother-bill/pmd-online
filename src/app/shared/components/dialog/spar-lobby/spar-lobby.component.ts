@@ -12,10 +12,11 @@ import { BALANCE } from '../../../config/balance.config';
  * Sparring lobby (design doc 25 §6, doc 26 §3): seats, ready flags,
  * spectators, the ruleset, and Start.
  *
- * SCOPE NOTE — T4's `SeqTable` lobby and T5a's ruleset builder are not on
- * this branch. Per the brief this ships the minimal version: the seat list
- * IS the party roster with seats on it, and the ruleset is a compact set of
- * cycling controls rather than T5a's full builder. Both are drop-in
+ * SCOPE NOTE — T5a's ruleset builder is not on this branch. The seat list
+ * is the lobby host's replicated list (DojoSessionService, audit F5): Take
+ * a seat is a request the host answers, so this view renders what the host
+ * decided rather than what this client guessed. The ruleset is a compact
+ * set of cycling controls rather than T5a's full builder, drop-in
  * replaceable — everything below reads DojoSessionService, so a richer
  * lobby swaps the view without touching the match.
  *
@@ -62,7 +63,7 @@ import { BALANCE } from '../../../config/balance.config';
             <div class="row">
                 @if (dojo.isSeated(session.selfId)) {
                 <button
-                    [disabled]="dojo.betting.active()"
+                    [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
                     class="pmd-button"
                     (click)="leaveSeat()">
@@ -78,7 +79,7 @@ import { BALANCE } from '../../../config/balance.config';
                 </button>
                 } @else {
                 <button
-                    [disabled]="dojo.betting.active()"
+                    [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
                     class="pmd-button"
                     (click)="takeSeat()">
@@ -86,21 +87,19 @@ import { BALANCE } from '../../../config/balance.config';
                 </button>
                 }
             </div>
+            <!-- The lobby host decides every seat; until it answers, say so -->
+            @if (dojo.seatRequestPending()) {
+            <p class="hint" role="status">{{ t('story.dojo.lobby.seat-asking') }}</p>
+            }
 
-            <!-- Unseated party peers watch; they never join the fight -->
+            <!-- Unseated party peers watch; they never join the fight. Each
+                 one takes their own seat: nobody is seated on their behalf. -->
             <h3 class="section">{{ t('story.dojo.lobby.spectators') }}</h3>
             <ul class="seat-list">
                 @for (peer of unseated(); track peer.peerId) {
                 <li class="seat watching">
                     <span aria-hidden="true">👁</span>
                     <span class="seat-name">{{ peer.name }}</span>
-                    <button
-                        [disabled]="dojo.betting.active()"
-                        type="button"
-                        class="pmd-button tiny"
-                        (click)="seatPeer(peer.peerId)">
-                        {{ t('story.dojo.lobby.take-seat') }}
-                    </button>
                 </li>
                 } @empty {
                 <li class="seat empty">{{ t('story.dojo.lobby.spectators-none') }}</li>
@@ -210,6 +209,10 @@ import { BALANCE } from '../../../config/balance.config';
             <!-- The refusal is announced, not merely shown: a greyed-out
                  button that will not explain itself is the failure mode -->
             <p class="notice" role="status">{{ blockedMessage() }}</p>
+            <!-- A start some seat never received is called off, not decided -->
+            @if (dojo.abortedStart()) {
+            <p class="notice" role="status">{{ t('story.dojo.match.aborted') }}</p>
+            }
         </div>
     `,
     styles: [
@@ -400,17 +403,13 @@ export class SparLobbyComponent {
     }
 
     protected takeSeat(): void {
-        this.seatPeer(this.session.selfId);
-    }
-
-    protected seatPeer(peerId: string): void {
-        this.dojo.takeSeat(peerId);
+        this.dojo.takeSeat();
         this.revision.update(n => n + 1);
     }
 
+    /** Standing up also un-readies: ready means "ready in this seat". */
     protected leaveSeat(): void {
-        this.dojo.leaveSeat(this.session.selfId);
-        this.dojo.setSelfReady(false);
+        this.dojo.leaveSeat();
         this.revision.update(n => n + 1);
     }
 
