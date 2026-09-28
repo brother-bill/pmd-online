@@ -1,0 +1,178 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { DatabaseService } from '../../../../core/services/database/database.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
+import { PAGE_RELOAD, SaveDatabaseFailureDialogComponent } from './save-database-failure-dialog.component';
+
+/**
+ * The screen that replaced a dead Play button (2026-09-28). What it owes a
+ * player: say what happened with the code support needs, and never delete
+ * this device's save until a cloud save is actually in hand AND the player has
+ * seen whose it is and said yes.
+ */
+
+const FAILURE = new SaveDatabaseOpenError('DM4', 'pmdTownRecords', 'RxStorageInstanceDexie is closed');
+const CLOUD = {
+    profile: { teamName: 'Team Cloud' },
+    savedAt: '2026-09-27T12:00:00.000Z',
+} as unknown as PmdSaveBlob;
+
+async function render(
+    options: {
+        signedIn?: boolean;
+        cloud?: PmdSaveBlob | null;
+        restores?: boolean;
+        failure?: SaveDatabaseOpenError;
+    } = {},
+) {
+    const signedIn = signal(options.signedIn ?? true);
+    const reload = vi.fn();
+    const pullSnapshot = vi.fn(async () => (options.cloud === undefined ? CLOUD : options.cloud));
+    const restoreIntoRecreatedDatabase = vi.fn(async () => options.restores ?? true);
+    const renderSignInButton = vi.fn(async () => true);
+    const openFailure = signal<SaveDatabaseOpenError | null>(null);
+    await TestBed.configureTestingModule({
+        imports: [SaveDatabaseFailureDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: DIALOG_DATA, useValue: options.failure ?? FAILURE },
+            { provide: PAGE_RELOAD, useValue: reload },
+            { provide: SyncService, useValue: { pullSnapshot, restoreIntoRecreatedDatabase } },
+            { provide: DatabaseService, useValue: { openFailure } },
+            {
+                provide: PmdAuthService,
+                useValue: { isSignedIn: signedIn, signInAvailable: true, renderSignInButton },
+            },
+        ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(SaveDatabaseFailureDialogComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const settle = async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
+    const button = (label: RegExp) =>
+        [...el.querySelectorAll('button')].find(b => label.test(b.textContent ?? '')) ?? null;
+    return {
+        fixture,
+        el,
+        settle,
+        button,
+        reload,
+        pullSnapshot,
+        restoreIntoRecreatedDatabase,
+        renderSignInButton,
+        signedIn,
+        openFailure,
+    };
+}
+
+describe('SaveDatabaseFailureDialogComponent', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('says the save could not be opened, with the error code and the collection', async () => {
+        const { el } = await render();
+        const text = el.textContent ?? '';
+        expect(text).toContain("Your save couldn't be opened");
+        expect(text).toContain('Error code: DM4');
+        expect(text).toContain('(pmdTownRecords)');
+        expect(el.querySelector('details')?.textContent).toContain('RxStorageInstanceDexie is closed');
+    });
+
+    it('points at other tabs only when another tab is the likely cause', async () => {
+        expect((await render()).el.textContent).not.toContain('another tab');
+        TestBed.resetTestingModule();
+        const stuck = new SaveDatabaseOpenError('MIGRATION_TIMEOUT', 'pmdTownRecords', 'waited');
+        expect((await render({ failure: stuck })).el.textContent).toContain(
+            'The game may be open in another tab or window. Close the others, then reload.',
+        );
+    });
+
+    it('offers exactly the two ways out, and Reload reloads', async () => {
+        const { button, reload } = await render();
+        expect(button(/^\s*Reload\s*$/)).not.toBeNull();
+        expect(button(/Restore from your cloud save/)).not.toBeNull();
+        button(/^\s*Reload\s*$/)!.click();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('fetches the cloud save first and asks before replacing anything', async () => {
+        const { button, settle, el, pullSnapshot, restoreIntoRecreatedDatabase, reload } = await render();
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+
+        expect(pullSnapshot).toHaveBeenCalledTimes(1);
+        expect(restoreIntoRecreatedDatabase).not.toHaveBeenCalled();
+        const text = el.textContent ?? '';
+        expect(text).toContain('Team Cloud');
+        expect(text).toContain(new Date(CLOUD.savedAt).toLocaleString());
+        expect(text).toContain('Anything played on this device since then is lost');
+
+        button(/Replace this device's save/)!.click();
+        await settle();
+        expect(restoreIntoRecreatedDatabase).toHaveBeenCalledWith(CLOUD);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('Back from the confirmation deletes nothing', async () => {
+        const { button, settle, restoreIntoRecreatedDatabase } = await render();
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        button(/^\s*Back\s*$/)!.click();
+        await settle();
+        expect(restoreIntoRecreatedDatabase).not.toHaveBeenCalled();
+        expect(button(/Restore from your cloud save/)).not.toBeNull();
+    });
+
+    it('with no cloud save to fetch, says so and touches nothing', async () => {
+        const { button, settle, el, restoreIntoRecreatedDatabase } = await render({ cloud: null });
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        expect(el.textContent).toContain('No cloud save could be fetched');
+        expect(restoreIntoRecreatedDatabase).not.toHaveBeenCalled();
+        expect(button(/Try the cloud save again/)).not.toBeNull();
+    });
+
+    it('signed out: offers sign-in in place, then carries on to the fetch once signed in', async () => {
+        const { button, settle, el, renderSignInButton, signedIn, pullSnapshot } = await render({
+            signedIn: false,
+        });
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        expect(el.textContent).toContain('Sign in to restore it');
+        expect(renderSignInButton).toHaveBeenCalledTimes(1);
+        expect(pullSnapshot).not.toHaveBeenCalled();
+
+        signedIn.set(true);
+        await settle();
+        await settle();
+        expect(pullSnapshot).toHaveBeenCalledTimes(1);
+        expect(el.textContent).toContain('Team Cloud');
+    });
+
+    it('a restore that fails says so with the new code, and does not reload', async () => {
+        const { button, settle, el, reload, openFailure } = await render({ restores: false });
+        openFailure.set(new SaveDatabaseOpenError('DB6', 'pmdRoster', 'schema hash'));
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        button(/Replace this device's save/)!.click();
+        await settle();
+        expect(el.textContent).toContain("The restore didn't finish (error code DB6)");
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('announces each step in a live region and moves focus to its first action', async () => {
+        const { button, settle, el } = await render();
+        const status = el.querySelector('[role="status"]');
+        expect(status?.getAttribute('aria-live')).toBe('polite');
+        button(/Restore from your cloud save/)!.click();
+        await settle();
+        expect(status?.textContent).toContain('Team Cloud');
+        expect(document.activeElement?.textContent).toMatch(/Replace this device's save/);
+    });
+});

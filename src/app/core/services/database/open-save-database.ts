@@ -1,0 +1,317 @@
+import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
+import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import {
+    INTERNAL_CONTEXT_MIGRATION_STATUS,
+    addRxPlugin,
+    createRevision,
+    createRxDatabase,
+    getPrimaryKeyOfInternalDocument,
+    getSingleDocument,
+    now,
+    writeSingle,
+} from 'rxdb';
+
+/**
+ * Opening the save database — everything a boot does before `ready`, and the
+ * three things 2026-09-28 taught about it.
+ *
+ * 1. **A failed migration must not stay failed.** RxDB records each
+ *    collection's migration in a status document keyed by the TARGET version
+ *    (`pmdTownRecords-v-6`), and `migratePromise()` races the fresh run
+ *    against whatever that document already says. #436 shipped v6 without
+ *    strategy 6, every returning save wrote `status: ERROR` there, and #444's
+ *    strategy could never run: the next boot read the old ERROR before its
+ *    own attempt got anywhere and threw DM4 again. Worse, the throw makes
+ *    `createRxCollection` close the collection's storage while that attempt
+ *    is still writing into it, so the attempt fails with "RxStorageInstanceDexie
+ *    is closed" and writes a NEW ERROR — the failure feeds itself on every
+ *    reload, forever (`database.migration-recovery.spec.ts` reproduces the
+ *    loop). `resetFailedMigrations` puts such a document back to RUNNING
+ *    before the collections open, so every boot retries from scratch and an
+ *    error it reports is this boot's own.
+ * 2. **Migrations run one collection at a time, and we await each.**
+ *    Collections are added with `autoMigrate: false` and migrated in order
+ *    here, so a failure names the exact collection, and nothing is still
+ *    migrating in the background when a failed database is closed (which is
+ *    how a storage gets closed under a running migration in the first place).
+ * 3. **One tab opens the database at a time.** The whole open — create,
+ *    reset, add, migrate — runs inside the `lock` (a Web Lock in the app).
+ *    A second tab of the same build waits and then finds nothing to migrate,
+ *    instead of racing the first through RxDB's per-collection leader
+ *    election. A tab still running an OLDER build takes no lock and cannot be
+ *    made to; see `DatabaseService` for what that means.
+ */
+
+// `migrationNeeded`/`migratePromise` below are this plugin's. RxDB ignores a
+// second registration of the same plugin, so it is safe at module level.
+addRxPlugin(RxDBMigrationSchemaPlugin);
+
+/** Runs `work` while holding the named exclusive lock. */
+export type SaveDatabaseLock = <T>(name: string, work: () => Promise<T>) => Promise<T>;
+
+/**
+ * How long a tab waits for another tab's open before giving up and showing
+ * the recovery screen. A real open-and-migrate is well under a second; a lock
+ * still held after this long belongs to a tab that is stuck, and a player
+ * looking at a dead title screen is the outcome this whole module exists to
+ * prevent.
+ */
+export const SAVE_DATABASE_LOCK_TIMEOUT_MS = 60_000;
+
+/**
+ * The Web Locks API, where the browser has it; otherwise the work runs
+ * unlocked (RxDB's own per-collection leader election is still underneath).
+ */
+export const webLock: SaveDatabaseLock = async (name, work) => {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    if (!locks) return work();
+    try {
+        return await locks.request(
+            name,
+            { mode: 'exclusive', signal: AbortSignal.timeout(SAVE_DATABASE_LOCK_TIMEOUT_MS) },
+            () => work(),
+        );
+    } catch (error) {
+        // Only the WAIT can time out; the signal is ignored once the lock is held.
+        if (error instanceof DOMException && error.name === 'TimeoutError') {
+            throw new SaveDatabaseOpenError(LOCK_TIMEOUT_CODE, null, 'another tab held the save open', error);
+        }
+        throw error;
+    }
+};
+
+export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
+
+/**
+ * How long one collection's migration may take before the open gives up.
+ *
+ * Not for slow migrations — a thousand-Pokémon roster migrates in seconds.
+ * For the one that never STARTS: RxDB runs a migration only in the tab that
+ * wins that collection's leader election, and a tab that failed its own
+ * migration keeps its leadership until it is closed (the error path never
+ * closes the election's channel). A tab still open on #444's build is such a
+ * tab. Without a bound, this tab would wait for it forever, holding the open
+ * lock, with no dialog — the dead Play button again.
+ */
+export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
+
+export const MIGRATION_TIMEOUT_CODE = 'MIGRATION_TIMEOUT';
+
+/** Codes whose likeliest cause is another tab of the game; the dialog says so. */
+export const OTHER_TAB_CODES: readonly string[] = [LOCK_TIMEOUT_CODE, MIGRATION_TIMEOUT_CODE];
+
+/** `work`, or `onTimeout()`'s error once `ms` have passed without it settling. */
+function bounded<T>(work: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expiry = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(onTimeout()), ms);
+    });
+    return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Why the save database would not open, in the two facts support needs:
+ * RxDB's error code (`DM4`, `DB6`, …; `LOCK_TIMEOUT` for the wait above) and
+ * the collection it happened in (null when it was not collection-specific).
+ */
+export class SaveDatabaseOpenError extends Error {
+    constructor(
+        readonly code: string,
+        readonly collection: string | null,
+        readonly detail: string,
+        /** The error as RxDB threw it. */
+        readonly source?: unknown,
+    ) {
+        super(`Save database failed to open: ${code}${collection ? ` in ${collection}` : ''} — ${detail}`);
+        this.name = 'SaveDatabaseOpenError';
+    }
+}
+
+/** RxDB's error code, else the error's name — never empty. */
+function errorCode(error: unknown): string {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === 'string' && code) return code;
+    if (error instanceof Error && error.name) return error.name;
+    return 'UNKNOWN';
+}
+
+/** The innermost message: DM4 carries the migration's own error as plain JSON. */
+function errorDetail(error: unknown): string {
+    const inner = (error as { parameters?: { error?: { message?: unknown } } } | null)?.parameters?.error;
+    if (typeof inner?.message === 'string') return inner.message;
+    if (error instanceof Error) return error.message;
+    return String(error);
+}
+
+export function toSaveDatabaseOpenError(error: unknown, collection: string | null): SaveDatabaseOpenError {
+    if (error instanceof SaveDatabaseOpenError) return error;
+    const named = (error as { parameters?: { collection?: unknown } } | null)?.parameters?.collection;
+    return new SaveDatabaseOpenError(
+        errorCode(error),
+        typeof named === 'string' ? named : collection,
+        errorDetail(error),
+        error,
+    );
+}
+
+/** The shape RxDB stores a migration's status in (`RxMigrationStatus`). */
+interface MigrationStatusDoc {
+    id: string;
+    key: string;
+    context: string;
+    data: {
+        collectionName: string;
+        status: 'RUNNING' | 'DONE' | 'ERROR';
+        error?: unknown;
+        count: { total: number; handled: number; percent: number };
+    };
+}
+
+/** A status document this boot found in ERROR and put back to RUNNING. */
+export interface ResetMigration {
+    collection: string;
+    version: number;
+    /** What the failed run recorded — the error that used to be replayed. */
+    error: unknown;
+}
+
+/**
+ * Put every migration left in ERROR back to a fresh RUNNING state, for the
+ * versions this build is about to open. Rewritten rather than deleted: RxDB
+ * inserts a missing status doc with no `previous`, and an insert over a
+ * DELETED doc is a 409 its status writer retries forever.
+ */
+export async function resetFailedMigrations(
+    database: RxDatabase,
+    creators: Record<string, RxCollectionCreator>,
+): Promise<ResetMigration[]> {
+    const reset: ResetMigration[] = [];
+    for (const [collection, creator] of Object.entries(creators)) {
+        const version = creator.schema.version;
+        if (version === 0) continue;
+        const id = getPrimaryKeyOfInternalDocument(
+            [collection, 'v', version].join('-'),
+            INTERNAL_CONTEXT_MIGRATION_STATUS,
+        );
+        const previous = (await getSingleDocument(database.internalStore, id)) as
+            | RxDocumentData<MigrationStatusDoc>
+            | undefined;
+        if (previous?.data.status !== 'ERROR') continue;
+        const document: RxDocumentData<MigrationStatusDoc> = {
+            ...previous,
+            data: {
+                collectionName: collection,
+                status: 'RUNNING',
+                count: { total: 0, handled: 0, percent: 0 },
+            },
+            _meta: { ...previous._meta, lwt: now() },
+            _rev: createRevision(database.token, previous),
+        };
+        await writeSingle(database.internalStore, { previous, document }, 'pmd-reset-failed-migration');
+        reset.push({ collection, version, error: previous.data.error });
+    }
+    return reset;
+}
+
+export interface OpenSaveDatabaseOptions {
+    name: string;
+    storage: RxStorage<unknown, unknown>;
+    collections: Record<string, RxCollectionCreator>;
+    /** Defaults to `webLock`. */
+    lock?: SaveDatabaseLock;
+    /** Defaults to RxDB's own default (true): tabs share the database. */
+    multiInstance?: boolean;
+    /** Told about every stale ERROR cleared, before the retry runs. */
+    onMigrationReset?: (reset: ResetMigration) => void;
+    /** Defaults to `SAVE_MIGRATION_TIMEOUT_MS`. */
+    migrationTimeoutMs?: number;
+}
+
+/** The lock every tab of this build queues on to open `name`. */
+export function openLockName(name: string): string {
+    return `${name}:open`;
+}
+
+/**
+ * Open (creating, resetting, migrating) the save database. Resolves with a
+ * database whose every collection is at this build's version; rejects with a
+ * `SaveDatabaseOpenError` after closing whatever it opened, so the name is
+ * free for a retry or a `removeRxDatabase`.
+ */
+export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promise<RxDatabase> {
+    const lock = options.lock ?? webLock;
+    return lock(openLockName(options.name), async () => {
+        let database: RxDatabase | null = null;
+        let current: string | null = null;
+        try {
+            database = await createRxDatabase({
+                name: options.name,
+                storage: options.storage,
+                multiInstance: options.multiInstance,
+                /**
+                 * The roster query counts a FILTERED set to page it (doc 28
+                 * §7): "how many Pokémon match" is what the page count and the
+                 * cap meter are made of. RxDB otherwise throws QU14 on any
+                 * `.count()` whose selector no index satisfies, and none of
+                 * these collections carries an index beyond its primary key.
+                 *
+                 * A "slow" count here is a scan of at most `BALANCE.rosterCap`
+                 * (1000) local documents — the guard exists for server-scale
+                 * collections, and indexing `registered`/`level`/`species`
+                 * would cost a schema migration to buy back microseconds.
+                 */
+                allowSlowCount: true,
+            });
+            for (const reset of await resetFailedMigrations(database, options.collections)) {
+                options.onMigrationReset?.(reset);
+            }
+            const manual = Object.fromEntries(
+                Object.entries(options.collections).map(([name, creator]) => [
+                    name,
+                    { ...creator, autoMigrate: false },
+                ]),
+            );
+            await database.addCollections(manual);
+            for (const name of Object.keys(options.collections)) {
+                current = name;
+                const collection = database.collections[name];
+                if (!(await collection.migrationNeeded())) continue;
+                await bounded(
+                    collection.migratePromise(10),
+                    options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
+                    () =>
+                        new SaveDatabaseOpenError(
+                            MIGRATION_TIMEOUT_CODE,
+                            name,
+                            'the migration did not finish; another tab may be holding it',
+                        ),
+                );
+            }
+            return database;
+        } catch (error) {
+            if (database) await closeUnlessStorageFailed(database);
+            throw toSaveDatabaseOpenError(error, current);
+        }
+    });
+}
+
+/**
+ * Close a database that failed to open — unless its storage never came up.
+ *
+ * RxDB's `close()` does its teardown in a detached async block and resolves
+ * its promise only at the end of it. When the storage itself failed (no
+ * IndexedDB: a private window, a blocked or corrupt profile), closing the
+ * internal store rejects inside that block, so the rejection is unhandled and
+ * the promise `close()` returned NEVER settles. Awaiting it would hang the
+ * failure path, and a failure that is never reported is the dead Play button
+ * this module exists to remove. Such a database holds nothing open to close.
+ *
+ * `storageToken` always settles (RxDB catches into `startupErrors`), and its
+ * write is the first thing any storage is asked to do, so a non-empty
+ * `startupErrors` means exactly "this storage never worked".
+ */
+async function closeUnlessStorageFailed(database: RxDatabase): Promise<void> {
+    await database.storageToken;
+    if (database.startupErrors.length > 0) return;
+    await database.close().catch(() => undefined);
+}

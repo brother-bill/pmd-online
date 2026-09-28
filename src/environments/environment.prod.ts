@@ -7,4 +7,6 @@ export const environment = {
     assetBaseUrl: 'https://assets.tahatime.com',
     /** Never true in a shipped build — see `environment.ts` for the why. */
     debugHooks: false,
+    /** Empty until the app has a Sentry project — see `CrashReportService`. */
+    sentryLoaderUrl: '',
 };
