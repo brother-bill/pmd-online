@@ -1,5 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { MintResponseSchema, ReleaseResponseSchema } from '@singularity/pmd-contracts';
+import {
+    MintResponseSchema,
+    ReleaseResponseSchema,
+    type PrizeSource,
+} from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
@@ -29,6 +33,18 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import type { PmdRosterEntry, RosterOrigin } from '../database/database.service';
+
+/**
+ * The prize rule a held prize from before `PendingPrize.prizeSource` existed
+ * was won under. Read ONLY for those: only the two prize paths ever hold one
+ * (the raid legendary and the Pit's arena — an ordinary boss recruit is
+ * refused at the cap, never held), so on the register `boss` can only have
+ * been a Pit trial. Everywhere else `origin` says nothing about a prize.
+ */
+const LEGACY_HELD_PRIZE_SOURCE: Record<PendingPrize['origin'], PrizeSource> = {
+    boss: 'pit-trial',
+    raid: 'weekly-raid',
+};
 
 /** Where an answer came from, carried through like RaidScheduleService. */
 export type RegistrySource = 'server' | 'local';
@@ -681,7 +697,9 @@ export class RegistryService {
      * the week is NOT marked claimed — the prize waits on the register and
      * the Register page hands it over once space exists.
      */
-    async holdPrize(prize: Omit<PendingPrize, 'id' | 'wonAt'>): Promise<PendingPrize> {
+    async holdPrize(
+        prize: Omit<PendingPrize, 'id' | 'wonAt' | 'prizeSource'> & { prizeSource: PrizeSource },
+    ): Promise<PendingPrize> {
         const held: PendingPrize = {
             ...prize,
             id: newIdempotencyKey(),
@@ -713,6 +731,7 @@ export class RegistryService {
             shiny: prize.shiny,
             toStorage: true,
             origin: prize.origin,
+            prizeSource: prize.prizeSource ?? LEGACY_HELD_PRIZE_SOURCE[prize.origin],
             // The run it was WON in, not the moment it was collected — the
             // ledger's floor rule is about where the prize came from.
             ...(prize.run ? { run: prize.run } : {}),
