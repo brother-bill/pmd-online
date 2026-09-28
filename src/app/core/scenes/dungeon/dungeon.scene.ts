@@ -3176,9 +3176,9 @@ export class DungeonScene extends BaseScene {
                 return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
             };
             // Enemy lifecycle replication (doc 10 §2): the host announces
-            // reinforcements; every peer mirrors ordered kills. (A mid-floor
-            // host migration keeps suppression until the next floor build.)
-            this.turnEngine.suppressReinforcements = !this.floorSync.isHosting();
+            // reinforcements; every peer mirrors ordered kills. Who spawns is
+            // `puppetEnemyPhase` below, read live every turn, so a mid-floor
+            // host migration hands the reinforcement clock over with it.
             this.turnEngine.onReinforcementSpawned = enemy =>
                 this.floorSync.hostAnnounceReinforcement(
                     enemy.id,
