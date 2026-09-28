@@ -3,9 +3,15 @@ import { RescueCodeService, dexNoForSpecies } from './rescue-code.service';
 import { RESCUE_REWARD_RP, rescueCodeFrom, rescueJobIdFrom } from './rescue.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
+import type { PmdMissionDoc } from '../database/database.service';
+import { DialogService } from '../dialog/dialog.service';
+import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { ProgressService } from '../progress/progress.service';
 import { SaveService } from '../save/save.service';
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { SceneService } from '../scene/scene.service';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { encodeRescueCode } from '../../../shared/lib/rescue-code/rescue-code';
+import { fingerprintFloor } from '../../../../testing/floor-fingerprint';
 import type { Mission } from '@singularity/pmd-contracts';
 
 /**
@@ -31,9 +37,21 @@ function runState(overrides: Partial<PmdRunState> = {}): PmdRunState {
 }
 
 /** A save with a run parked, missions accepted, and a progress row. */
-function harness(seed: { states?: PmdRunState[]; unlocked?: number } = {}) {
+function harness(
+    seed: {
+        states?: PmdRunState[];
+        unlocked?: number;
+        /** Accepted mission docs already on the save. */
+        carried?: PmdMissionDoc[];
+        /** The live scene: the square (can launch) unless told otherwise. */
+        inTown?: boolean;
+        /** A run already under way (a floor, not the square). */
+        runActive?: boolean;
+    } = {},
+) {
     const states = [...(seed.states ?? [])];
     const missions: Mission[] = [];
+    const unlocked = seed.unlocked ?? 104;
     let acceptResult: 'accepted' | 'full' | 'duplicate' | 'expedition' = 'accepted';
 
     const db = {
@@ -51,7 +69,31 @@ function harness(seed: { states?: PmdRunState[]; unlocked?: number } = {}) {
             if (acceptResult === 'accepted') missions.push(mission);
             return acceptResult;
         },
+        getMissions: async () => [...(seed.carried ?? [])],
     };
+    const progress = {
+        whenLoaded: async () => undefined,
+        isUnlocked: (id: string) => (getDungeonById(id)?.index ?? Infinity) <= unlocked,
+    };
+    // The run service's seed pin, for real: the launch below reads it the
+    // way `launchRun` → `startRun` does, so a spec sees the seed the run
+    // would actually have been started on.
+    let pinned: number | null = null;
+    const run = {
+        isActive: () => seed.runActive ?? false,
+        pinNextRunSeed: (next: number | null) => (pinned = next),
+    };
+    /** Every run the square was asked to launch, with the seed it would take. */
+    const launches: { dungeonId: string; seed: number | null }[] = [];
+    const square = {
+        openDebugRun: async (dungeonId: string) => {
+            launches.push({ dungeonId, seed: pinned });
+            pinned = null;
+            return true;
+        },
+    };
+    const scenes = { getCurrentScene: () => ((seed.inTown ?? true) ? square : { scene: {} }) };
+    const dialogs = { closeAll: vi.fn() };
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -59,12 +101,19 @@ function harness(seed: { states?: PmdRunState[]; unlocked?: number } = {}) {
             RescueCodeService,
             { provide: DatabaseService, useValue: db },
             { provide: SaveService, useValue: save },
+            { provide: ProgressService, useValue: progress },
+            { provide: DungeonRunService, useValue: run },
+            { provide: SceneService, useValue: scenes },
+            { provide: DialogService, useValue: dialogs },
         ],
     });
     return {
         codes: TestBed.inject(RescueCodeService),
         states,
         missions,
+        launches,
+        dialogs,
+        pinned: () => pinned,
         refuseWith: (result: typeof acceptResult) => (acceptResult = result),
     };
 }
@@ -238,6 +287,149 @@ describe('the all-clear brings the team home', () => {
         const sos = kit.codes.read(kit.codes.sosCodeFor(runState(), 'Lucario')!);
         if (!sos.ok) throw new Error('unreadable');
         expect(await kit.codes.redeemAokCode(sos)).toBe('wrong-kind');
+    });
+});
+
+describe('mission codes: a run on a shared seed', () => {
+    /** An accepted mission doc, as `SaveService.getMissions` returns one. */
+    function carried(id: string, dungeonId: string): PmdMissionDoc {
+        return {
+            id,
+            boardDate: '2026-09-28',
+            missionJson: { id, dungeonId } as Record<string, unknown>,
+            status: 'accepted',
+            progress: {},
+            acceptedAt: '2026-09-28T00:00:00.000Z',
+        };
+    }
+
+    function missionReading(kit: ReturnType<typeof harness>, dungeonId = MT_THUNDER.id, seed = 0x2c0ffee) {
+        const reading = kit.codes.read(kit.codes.missionCodeFor(dungeonId, seed)!);
+        if (!reading.ok) throw new Error(`unreadable: ${reading.error}`);
+        return reading;
+    }
+
+    it('mints through the standard encoder: floor 1, no species, the seed given', () => {
+        const kit = harness();
+        const code = kit.codes.missionCodeFor(MT_THUNDER.id, -987654321)!;
+        const reading = kit.codes.read(code);
+        expect(reading.ok).toBe(true);
+        if (!reading.ok) return;
+        expect(reading.code.kind).toBe('mission');
+        expect(reading.dungeon.id).toBe(MT_THUNDER.id);
+        expect(reading.code.floor).toBe(1);
+        expect(reading.code.species).toBe(0);
+        expect(reading.seed).toBe(-987654321);
+    });
+
+    it('will not mint for somewhere a code cannot name', () => {
+        expect(harness().codes.missionCodeFor('the-pit', 1)).toBeNull();
+    });
+
+    it('rolls seeds in the range a fresh run rolls', () => {
+        const { codes } = harness();
+        for (let i = 0; i < 50; i++) {
+            const seed = codes.freshMissionSeed();
+            expect(Number.isInteger(seed)).toBe(true);
+            expect(seed).toBeGreaterThanOrEqual(0);
+            expect(seed).toBeLessThanOrEqual(0x7fffffff);
+        }
+    });
+
+    it('gives two different saves the same floors', () => {
+        // The issuer's save: early in the chain, one run parked elsewhere.
+        const issuer = harness({ unlocked: 20, states: [runState({ dungeonId: 'tiny-woods', status: 'active' })] });
+        const code = issuer.codes.missionCodeFor(MT_THUNDER.id, 0x51ab1e)!;
+        // The friend's save: everything open, nothing in common.
+        const friend = harness({ unlocked: 104 });
+        const a = issuer.codes.read(code);
+        const b = friend.codes.read(code);
+        if (!a.ok || !b.ok) throw new Error('unreadable');
+        expect(b.dungeon.id).toBe(a.dungeon.id);
+        expect(b.seed).toBe(a.seed);
+        for (const floor of [1, 2]) {
+            expect(fingerprintFloor(b.dungeon.id, floor, b.seed)).toEqual(
+                fingerprintFloor(a.dungeon.id, floor, a.seed),
+            );
+        }
+    });
+
+    it('starts the run through the square, on the code’s seed, and drops the pin', async () => {
+        const kit = harness();
+        const reading = missionReading(kit);
+        expect(await kit.codes.startMissionRun(reading)).toBe('started');
+        expect(kit.launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: 0x2c0ffee }]);
+        // Every dialog closes before the handoff, as the hub's own do.
+        expect(kit.dialogs.closeAll).toHaveBeenCalledTimes(1);
+        expect(kit.pinned()).toBeNull();
+    });
+
+    it('drops the pin even when the square declines to launch', async () => {
+        const kit = harness();
+        const reading = missionReading(kit);
+        const square = TestBed.inject(SceneService).getCurrentScene() as unknown as {
+            openDebugRun: (id: string) => Promise<boolean>;
+        };
+        square.openDebugRun = async () => false;
+        await kit.codes.startMissionRun(reading);
+        expect(kit.pinned()).toBeNull();
+    });
+
+    it('will not start a run in a dungeon this save has not reached', async () => {
+        const kit = harness({ unlocked: MT_THUNDER.index - 1 });
+        expect(await kit.codes.startMissionRun(missionReading(kit))).toBe('locked');
+        expect(kit.launches).toHaveLength(0);
+        expect(kit.dialogs.closeAll).not.toHaveBeenCalled();
+    });
+
+    it('says why, for every run the hub would refuse or re-seed', async () => {
+        const cases: [Parameters<typeof harness>[0], string][] = [
+            [{ runActive: true }, 'in-run'],
+            [{ inTown: false }, 'not-in-town'],
+            [{ states: [runState({ dungeonId: 'tiny-woods' })] }, 'sos'],
+            [{ states: [runState({ status: 'active' })] }, 'parked'],
+            [{ carried: [carried('player-rescue-code-ABCDE', MT_THUNDER.id)] }, 'rescue-here'],
+            [{ carried: [carried('player-rescue-42', MT_THUNDER.id)] }, 'rescue-here'],
+        ];
+        for (const [save, refusal] of cases) {
+            const kit = harness(save);
+            expect(await kit.codes.startMissionRun(missionReading(kit))).toBe(refusal);
+            expect(kit.launches).toHaveLength(0);
+        }
+        // A rescue carried somewhere ELSE does not stand in the way.
+        const elsewhere = harness({ carried: [carried('player-rescue-42', 'tiny-woods')] });
+        expect(await elsewhere.codes.startMissionRun(missionReading(elsewhere))).toBe('started');
+    });
+
+    it('refuses to start a run from a code that is not a mission', async () => {
+        const kit = harness();
+        const sos = kit.codes.read(kit.codes.sosCodeFor(runState(), 'Lucario')!);
+        if (!sos.ok) throw new Error('unreadable');
+        expect(await kit.codes.startMissionRun(sos)).toBe('wrong-kind');
+        expect(kit.launches).toHaveLength(0);
+    });
+
+    it('rejects a corrupted mission code with a message', () => {
+        const kit = harness();
+        const code = kit.codes.missionCodeFor(MT_THUNDER.id, 77)!;
+        const typo = code.slice(0, 4) + (code[4] === 'Z' ? 'Y' : 'Z') + code.slice(5);
+        const reading = kit.codes.read(typo);
+        expect(reading.ok).toBe(false);
+        if (reading.ok) return;
+        expect(reading.error).toBe('checksum');
+        expect(reading.message.length).toBeGreaterThan(10);
+    });
+
+    it('names a dungeon this game does not have, with its number', () => {
+        const kit = harness();
+        const past = DUNGEON_REGISTRY.length + 5;
+        const reading = kit.codes.read(
+            encodeRescueCode({ kind: 'mission', dungeonIndex: past, floor: 1, seed: 1 }),
+        );
+        expect(reading.ok).toBe(false);
+        if (reading.ok) return;
+        expect(reading.error).toBe('unknown-dungeon');
+        expect(reading.params).toEqual({ index: past });
     });
 });
 

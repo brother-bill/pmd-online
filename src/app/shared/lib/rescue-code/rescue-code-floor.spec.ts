@@ -91,3 +91,52 @@ describe('a code entered on a second client reproduces the floor', () => {
         }
     });
 });
+
+describe('a mission code gives every save the same run', () => {
+    afterEach(() => resetGameplayRng());
+
+    it('generates the same floors, top to bottom, on two different clients', () => {
+        // ── the issuer: picks Mt. Thunder, rolls a seed, mints the code ──
+        const def = getDungeonById('mt-thunder')!;
+        const runSeed = 0x2c0ffee;
+        const code = encodeRescueCode({
+            kind: 'mission',
+            dungeonIndex: def.index,
+            floor: 1,
+            seed: runSeed,
+        });
+        seedGameplayRng(1);
+        const issuer = [1, 2, 3].map(floor => fingerprintFloor(def.id, floor, runSeed));
+
+        // ── the friend: another save, another session history ──
+        seedGameplayRng(90210);
+        for (let i = 0; i < 17; i++) randInt(11);
+        fingerprintFloor('tiny-woods', 3, 12345);
+        for (let i = 0; i < 9; i++) gameplayRng();
+
+        const read = decodeRescueCode(code);
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        expect(read.code.kind).toBe('mission');
+        const there = getDungeonByIndex(read.code.dungeonIndex)!;
+        expect(there.id).toBe(def.id);
+        const friend = [1, 2, 3].map(floor => fingerprintFloor(there.id, floor, seedFor(read.code)));
+
+        expect(friend).toEqual(issuer);
+        // Not vacuous: three real, distinct floors.
+        expect(new Set(friend.map(f => JSON.stringify(f))).size).toBe(3);
+        for (const floor of friend) expect(floor.walkable).toBeGreaterThan(50);
+    });
+
+    it('a different seed is a different run', () => {
+        const def = getDungeonById('mt-thunder')!;
+        const a = encodeRescueCode({ kind: 'mission', dungeonIndex: def.index, floor: 1, seed: 11 });
+        const b = encodeRescueCode({ kind: 'mission', dungeonIndex: def.index, floor: 1, seed: 12 });
+        const floorOf = (code: string) => {
+            const read = decodeRescueCode(code);
+            if (!read.ok) throw new Error(read.error);
+            return fingerprintFloor(def.id, 1, seedFor(read.code));
+        };
+        expect(floorOf(a)).not.toEqual(floorOf(b));
+    });
+});

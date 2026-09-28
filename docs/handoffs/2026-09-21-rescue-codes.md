@@ -134,11 +134,8 @@ doc's recommendation as the default. Say the word and any of them moves.
    cannot reconstruct the level-5 copies, a raid def wears a borrowed
    dungeon's id, and a bout is not a place anyone can be sent to. The dojo
    case is newly guarded here; the other two already were.
-5. **`mission` is in the format but does nothing yet.** Doc 16 names
-   "mission share" as a kind, so it has a wire value and decodes, but there
-   is no flow that starts a run from someone else's seed — the dialog says
-   what the code is and stops. *It would be a small follow-up: `startRun`
-   already takes a seed.*
+5. **~~`mission` is in the format but does nothing yet.~~ Done
+   2026-09-28** — see "Mission codes" below.
 6. **The mission-type taxonomy is NOT in this change.** Doc 16 §SOS asks
    for it "if it falls out naturally"; it does not — it shares nothing with
    the code format and belongs with the bulletin board's generator. Doc 16
@@ -148,3 +145,38 @@ doc's recommendation as the default. Say the word and any of them moves.
    is a format-version bump, not a tune), and the payout deliberately
    reuses `RESCUE_REWARD_RP` / `RESCUE_REWARD_ITEMS` so an offline rescue is
    worth exactly what a board one is.
+
+## Mission codes (2026-09-28)
+
+Owner decision: a mission code is minted by the standard code system — the
+same encoder, alphabet and checksum as the other kinds. No new format, no
+server round trip. The wire format of every kind is unchanged.
+
+- **Issue.** The rescue-code dialog's *Share an expedition* section mints
+  `kind: 'mission'`, floor 1, no species, for an open dungeon (Previous /
+  Next buttons, not a native select, because a pad's A opens a select's OS
+  dropdown and cannot drive it) and a seed rolled like a fresh run's
+  (`RescueCodeService.missionCodeFor` / `freshMissionSeed`). *New seed*
+  rerolls; the issuer can start on it too.
+- **Redeem.** A typed mission code turns Use into *Start run on this seed*.
+  `RescueCodeService.startMissionRun` closes every dialog, pins the seed
+  (`DungeonRunService.pinNextRunSeed`) and calls the square's own
+  `launchRun` through `HubWorldScene.openDebugRun`, reached structurally
+  through `SceneService` the way the test API reaches it. The pin is
+  dropped afterwards either way.
+- **Gates, said up front in words.** In a run, not in the square, dungeon
+  not unlocked (`ProgressService.isUnlocked`), a frozen SOS run, a parked
+  expedition in that dungeon (the hub would resume it on ITS seed), or a
+  carried rescue there (its seed would win over the pin). Each is a keyed
+  sentence in the status line.
+- **i18n.** The mission copy and every decode error are keyed under the
+  story packs' `rescue_code` block (en/es/ja). `decodeRescueCode` failures
+  now carry `params` for that. The dialog's older SOS / A-OK copy is still
+  inline English.
+
+Known warts, both outside this change's lane:
+
+- `openDebugRun` is a player path now, under a debug-sounding name. It
+  has always been exactly `launchRun` without the gate dialog. Renaming it
+  means editing the hub scene.
+- `DungeonRunService.pinNextRunSeed`'s doc still says "e2e only".

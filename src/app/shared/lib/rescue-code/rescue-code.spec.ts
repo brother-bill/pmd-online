@@ -208,3 +208,54 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(decoded(encodeRescueCode(SAMPLE)).generator).toBe(GENERATOR_VERSION);
     });
 });
+
+describe('mission codes ride the same format', () => {
+    // What `RescueCodeService.missionCodeFor` mints: floor 1, no species.
+    const MISSION: RescueCodeFields = { kind: 'mission', dungeonIndex: 12, floor: 1, seed: 0x2468ace };
+
+    it('round-trips a mission code field for field', () => {
+        const text = encodeRescueCode(MISSION);
+        expect(text).toHaveLength(RESCUE_CODE_LENGTH);
+        expect(decoded(text)).toEqual({
+            format: RESCUE_CODE_FORMAT_VERSION,
+            generator: GENERATOR_VERSION,
+            kind: 'mission',
+            dungeonIndex: 12,
+            floor: 1,
+            seed: 0x2468ace,
+            species: 0,
+        });
+        // …and through the grouped form a player actually copies.
+        expect(decoded(formatRescueCode(text).toLowerCase()).kind).toBe('mission');
+    });
+
+    it('is only a kind — the same place and seed as an SOS, one field apart', () => {
+        const mission = decoded(encodeRescueCode(MISSION));
+        const sos = decoded(encodeRescueCode({ ...MISSION, kind: 'sos' }));
+        expect({ ...mission, kind: 'sos' }).toEqual(sos);
+        expect(encodeRescueCode(MISSION)).not.toBe(encodeRescueCode({ ...MISSION, kind: 'sos' }));
+    });
+
+    it('keeps a negative int32 run seed exactly', () => {
+        const seed = -123456789;
+        const code = decoded(encodeRescueCode({ ...MISSION, seed }));
+        expect(seedFor(code)).toBe(seed);
+    });
+
+    it('rejects a corrupted mission code with a sentence and its numbers', () => {
+        const text = encodeRescueCode(MISSION);
+        const at = 9;
+        const wrong = RESCUE_CODE_ALPHABET[(RESCUE_CODE_ALPHABET.indexOf(text[at]) + 5) % 32];
+        const result = decodeRescueCode(text.slice(0, at) + wrong + text.slice(at + 1));
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('checksum');
+        expect(result.message).toMatch(/didn't check out/);
+
+        const short = decodeRescueCode(text.slice(0, 17));
+        expect(short.ok).toBe(false);
+        if (short.ok) return;
+        expect(short.error).toBe('length');
+        expect(short.params).toEqual({ expected: RESCUE_CODE_LENGTH, count: 17 });
+    });
+});

@@ -6,15 +6,21 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
+import type { ElementRef, WritableSignal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { RescueCodeService } from '../../../../core/services/rescue/rescue-code.service';
 import type {
+    MissionRunRefusal,
     RescueCodeOutboxEntry,
+    RescueCodeReading,
+    RescueCodeRejection,
     RescueCodeResultOf,
 } from '../../../../core/services/rescue/rescue-code.service';
+import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,
@@ -63,6 +69,18 @@ const KEYS_PER_ROW = 8;
  * who entered the grid could not leave it if the actions sat outside; with
  * them inside, everything the entry flow needs is reachable from where the
  * d-pad already is, and "Done" hands focus back to the field.
+ *
+ * ## Mission codes (doc 16 "mission share")
+ *
+ * "Share an expedition" mints a `mission` code — a dungeon and the seed a
+ * run there will use — through the same encoder as every other kind. The
+ * dungeon is picked with Previous / Next buttons rather than a native
+ * select, because a controller's A opens a select's OS dropdown and then
+ * cannot drive it. Typing a mission code in turns Use into "Start run on
+ * this seed", which launches through the square's own entry path
+ * (`RescueCodeService.startMissionRun`); a refusal is a keyed sentence in
+ * the status line, never a colour. The mission copy and the decode errors
+ * are i18n-keyed, in the rescue_code block of the story packs.
  */
 @Component({
     selector: 'app-rescue-code-dialog',
@@ -113,9 +131,9 @@ const KEYS_PER_ROW = 8;
                     <button
                         type="button"
                         class="pmd-button"
-                        [disabled]="!complete()"
+                        [disabled]="!complete() || starting()"
                         (click)="use()">
-                        Use code
+                        {{ useLabel() }}
                     </button>
                 </div>
 
@@ -171,7 +189,7 @@ const KEYS_PER_ROW = 8;
                                 type="button"
                                 class="pmd-button key"
                                 ngGridCellWidget
-                                [disabled]="!complete()"
+                                [disabled]="!complete() || starting()"
                                 (click)="use()">
                                 Use
                             </button>
@@ -187,6 +205,77 @@ const KEYS_PER_ROW = 8;
                         </span>
                     </div>
                 </div>
+            </section>
+
+            <section class="share" aria-labelledby="pmd-rescue-share-title">
+                <h3 class="section" id="pmd-rescue-share-title">
+                    {{ t('story.rescue_code.mission.share_title') }}
+                </h3>
+                @if (shareDungeon(); as dungeon) {
+                <p class="body">{{ t('story.rescue_code.mission.share_body') }}</p>
+                <div class="field-row stepper" role="group" aria-labelledby="pmd-rescue-share-pick">
+                    <span class="pick-label" id="pmd-rescue-share-pick">{{
+                        t('story.rescue_code.mission.dungeon_label')
+                    }}</span>
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        [attr.aria-label]="t('story.rescue_code.mission.prev_aria')"
+                        (click)="stepShare(-1)">
+                        {{ t('story.rescue_code.mission.prev') }}
+                    </button>
+                    <span class="pick-value" aria-live="polite">{{
+                        t('story.rescue_code.mission.dungeon_value', {
+                            dungeon: dungeon.displayName,
+                            position: shareIndex() + 1,
+                            total: shareable().length,
+                        })
+                    }}</span>
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        [attr.aria-label]="t('story.rescue_code.mission.next_aria')"
+                        (click)="stepShare(1)">
+                        {{ t('story.rescue_code.mission.next') }}
+                    </button>
+                </div>
+                <div class="field-row">
+                    <label class="sr-only" for="pmd-rescue-share-out">{{
+                        t('story.rescue_code.mission.code_label', { dungeon: dungeon.displayName })
+                    }}</label>
+                    <input
+                        id="pmd-rescue-share-out"
+                        class="code-field"
+                        type="text"
+                        readonly
+                        spellcheck="false"
+                        [attr.aria-describedby]="'pmd-rescue-share-status'"
+                        [value]="prettyShare()"
+                        (focus)="selectAll($event)" />
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        [attr.aria-label]="t('story.rescue_code.mission.copy_aria')"
+                        (click)="copyShare()">
+                        {{ t('story.rescue_code.mission.copy') }}
+                    </button>
+                </div>
+                <div class="field-row actions-row">
+                    <button type="button" class="pmd-button" (click)="rerollShare()">
+                        {{ t('story.rescue_code.mission.reroll') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        [disabled]="starting()"
+                        (click)="startShared()">
+                        {{ t('story.rescue_code.mission.start') }}
+                    </button>
+                </div>
+                <p class="status" id="pmd-rescue-share-status" role="status">{{ shareNotice() }}</p>
+                } @else {
+                <p class="body">{{ t('story.rescue_code.mission.none_open') }}</p>
+                }
             </section>
 
             @if (outbox().length) {
@@ -346,6 +435,29 @@ const KEYS_PER_ROW = 8;
                 align-self: flex-end;
             }
 
+            .stepper {
+                align-items: center;
+                margin-bottom: 8px;
+            }
+
+            .pick-label {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .pick-value {
+                flex: 1;
+                min-width: 0;
+                text-align: center;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .actions-row {
+                justify-content: flex-end;
+                margin-top: 8px;
+            }
+
             /* Visible to assistive tech, not to the eye — the fields carry
                their own visible headings, so a second on-screen label would
                only repeat them. */
@@ -366,6 +478,8 @@ export class RescueCodeDialogComponent {
     protected readonly dialogRef = inject<DialogRef<RescueCodeDialogResult>>(DialogRef);
     protected readonly data = inject<RescueCodeDialogData>(DIALOG_DATA, { optional: true }) ?? {};
     private readonly codes = inject(RescueCodeService);
+    private readonly trans = inject(TranslationService);
+    private readonly progress = inject(ProgressService);
 
     private readonly entry = viewChild<ElementRef<HTMLInputElement>>('entry');
 
@@ -373,6 +487,27 @@ export class RescueCodeDialogComponent {
     protected readonly typed = signal('');
     protected readonly notice = signal('');
     protected readonly outbox = signal<RescueCodeOutboxEntry[]>(this.codes.outbox());
+    /** A mission launch is in flight — Use and Start stay down until it answers. */
+    protected readonly starting = signal(false);
+
+    // ─── sharing an expedition (mission codes) ───
+
+    /** Registry dungeons this save can enter — the only ones worth sharing. */
+    protected readonly shareable = computed(() =>
+        DUNGEON_REGISTRY.filter(dungeon => this.progress.isUnlocked(dungeon.id)),
+    );
+    protected readonly shareIndex = signal(0);
+    protected readonly shareDungeon = computed(() => {
+        const list = this.shareable();
+        return list.length ? list[Math.min(this.shareIndex(), list.length - 1)] : null;
+    });
+    /** The seed the shared run will use; rolled once, rerolled on request. */
+    private readonly shareSeed = signal(this.codes.freshMissionSeed());
+    protected readonly shareCode = computed(() => {
+        const dungeon = this.shareDungeon();
+        return dungeon ? this.codes.missionCodeFor(dungeon.id, this.shareSeed()) : null;
+    });
+    protected readonly shareNotice = signal('');
 
     protected readonly keyRows: string[][] = Array.from(
         { length: Math.ceil(RESCUE_CODE_ALPHABET.length / KEYS_PER_ROW) },
@@ -380,6 +515,14 @@ export class RescueCodeDialogComponent {
     );
 
     protected readonly complete = computed(() => this.typed().length === RESCUE_CODE_LENGTH);
+
+    /** Use says what it will DO — for a mission code, start the run. */
+    protected readonly useLabel = computed(() => {
+        const reading = this.reading();
+        return reading?.ok && reading.code.kind === 'mission'
+            ? this.t('story.rescue_code.mission.start')
+            : 'Use code';
+    });
 
     /** The reading of whatever is typed — the status line's source. */
     private readonly reading = computed<RescueCodeResultOf | null>(() =>
@@ -395,7 +538,7 @@ export class RescueCodeDialogComponent {
         }
         const reading = this.reading();
         if (!reading) return `${typed.length} of ${RESCUE_CODE_LENGTH}…`;
-        if (!reading.ok) return reading.message;
+        if (!reading.ok) return this.rejection(reading);
         const who = reading.speciesName ? `${reading.speciesName}'s team` : 'A team';
         switch (reading.code.kind) {
             case 'sos':
@@ -405,9 +548,17 @@ export class RescueCodeDialogComponent {
             case 'thank-you':
                 return `A thank-you from ${reading.dungeon.displayName}. They made it home.`;
             case 'mission':
-                return `A shared expedition: ${reading.dungeon.displayName}, floor ${reading.code.floor}. Start a run there on this seed to walk the same floors.`;
+                return this.t('story.rescue_code.mission.reading', {
+                    dungeon: reading.dungeon.displayName,
+                });
         }
     });
+
+    /** One keyed string; a missing key renders as the key (StoryScript rule). */
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value: unknown = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
 
     protected prettyHandout(): string {
         return this.data.show ? formatRescueCode(this.data.show.code) : '';
@@ -450,16 +601,43 @@ export class RescueCodeDialogComponent {
     }
 
     protected async copy(code: string): Promise<void> {
-        const text = formatRescueCode(code);
-        try {
-            await navigator.clipboard.writeText(text);
-            this.notice.set('Copied — paste it to whoever needs it.');
-        } catch {
-            // No clipboard permission (or no clipboard at all): the code is
-            // on screen and selectable, which is the fallback that always
-            // works. Say so rather than failing silently.
-            this.notice.set(`Couldn't reach the clipboard — the code is ${text}.`);
-        }
+        this.notice.set(await copyCode(code));
+    }
+
+    protected prettyShare(): string {
+        const code = this.shareCode();
+        return code ? formatRescueCode(code) : '';
+    }
+
+    /** Previous / Next through the open dungeons, wrapping both ways. */
+    protected stepShare(direction: 1 | -1): void {
+        const count = this.shareable().length;
+        if (!count) return;
+        this.shareIndex.set((this.shareIndex() + direction + count) % count);
+        this.shareNotice.set('');
+    }
+
+    protected rerollShare(): void {
+        this.shareSeed.set(this.codes.freshMissionSeed());
+        const dungeon = this.shareDungeon();
+        this.shareNotice.set(
+            dungeon
+                ? this.t('story.rescue_code.mission.rerolled', { dungeon: dungeon.displayName })
+                : '',
+        );
+    }
+
+    protected async copyShare(): Promise<void> {
+        const code = this.shareCode();
+        if (code) this.shareNotice.set(await copyCode(code));
+    }
+
+    /** The issuer walks their own code's floors — the same start a friend's does. */
+    protected async startShared(): Promise<void> {
+        const code = this.shareCode();
+        if (!code) return;
+        const reading = this.codes.read(code);
+        if (reading.ok) await this.startMission(reading, this.shareNotice);
     }
 
     protected sent(entry: RescueCodeOutboxEntry): void {
@@ -472,7 +650,7 @@ export class RescueCodeDialogComponent {
         const reading = this.reading();
         if (!reading) return;
         if (!reading.ok) {
-            this.notice.set(reading.message);
+            this.notice.set(this.rejection(reading));
             return;
         }
         switch (reading.code.kind) {
@@ -515,11 +693,35 @@ export class RescueCodeDialogComponent {
                 return;
             }
             case 'mission':
-                this.notice.set(
-                    `Noted: ${reading.dungeon.displayName} on a shared seed. Start a run there together to walk the same floors.`,
-                );
+                await this.startMission(reading, this.notice);
                 return;
         }
+    }
+
+    /**
+     * Start a run on a mission code's seed. On success the launch closes
+     * every dialog (this one included) on its way into the dungeon, so only
+     * a refusal ever comes back here — as a sentence on `line`.
+     */
+    private async startMission(
+        reading: RescueCodeReading,
+        line: WritableSignal<string>,
+    ): Promise<void> {
+        if (this.starting()) return;
+        const dungeon = reading.dungeon.displayName;
+        this.starting.set(true);
+        line.set(this.t('story.rescue_code.mission.starting', { dungeon }));
+        try {
+            const outcome = await this.codes.startMissionRun(reading);
+            if (outcome !== 'started') line.set(this.t(MISSION_REFUSALS[outcome], { dungeon }));
+        } finally {
+            this.starting.set(false);
+        }
+    }
+
+    /** A code that did not read, in the player's language. */
+    private rejection(reading: RescueCodeRejection): string {
+        return this.t(REJECTIONS[reading.error], { ...reading.params });
     }
 
     private set(code: string): void {
@@ -532,6 +734,46 @@ export class RescueCodeDialogComponent {
         if (field) field.value = this.pretty();
     }
 }
+
+/**
+ * Copy a code in its grouped form, and say what happened. No clipboard
+ * permission (or no clipboard at all) still leaves the code on screen and
+ * selectable, which is the fallback that always works — so say that rather
+ * than failing silently.
+ */
+async function copyCode(code: string): Promise<string> {
+    const text = formatRescueCode(code);
+    try {
+        await navigator.clipboard.writeText(text);
+        return 'Copied — paste it to whoever needs it.';
+    } catch {
+        return `Couldn't reach the clipboard — the code is ${text}.`;
+    }
+}
+
+/** One keyed sentence per way a typed code can fail to read. */
+const REJECTIONS: Record<RescueCodeRejection['error'], string> = {
+    empty: 'story.rescue_code.error.empty',
+    length: 'story.rescue_code.error.length',
+    charset: 'story.rescue_code.error.charset',
+    checksum: 'story.rescue_code.error.checksum',
+    format: 'story.rescue_code.error.format',
+    reserved: 'story.rescue_code.error.reserved',
+    field: 'story.rescue_code.error.field',
+    generator: 'story.rescue_code.error.generator',
+    'unknown-dungeon': 'story.rescue_code.error.unknown_dungeon',
+};
+
+/** One keyed sentence per way a mission code's run can be refused. */
+const MISSION_REFUSALS: Record<MissionRunRefusal, string> = {
+    'wrong-kind': 'story.rescue_code.mission.refusal.wrong_kind',
+    'in-run': 'story.rescue_code.mission.refusal.in_run',
+    'not-in-town': 'story.rescue_code.mission.refusal.not_in_town',
+    locked: 'story.rescue_code.mission.refusal.locked',
+    sos: 'story.rescue_code.mission.refusal.sos',
+    parked: 'story.rescue_code.mission.refusal.parked',
+    'rescue-here': 'story.rescue_code.mission.refusal.rescue_here',
+};
 
 /** One sentence per way an SOS code can be refused. */
 const ACCEPT_NOTICES: Record<string, string> = {
