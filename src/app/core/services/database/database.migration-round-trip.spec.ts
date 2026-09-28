@@ -3,39 +3,47 @@ import { createRxDatabase, type RxCollectionCreator, type RxJsonSchema } from 'r
 import { saveCollections } from './database.service';
 import { openSaveDatabase } from './open-save-database';
 import { noLock, saveTestStorage, uniqueDbName } from './save-database.testing';
-import { SAVE_SCHEMA_HISTORY, type HistoricalSchema } from './save-schema-history.fixture';
+import { SAVE_SCHEMA_FIXTURE, type SaveSchemaFixtureEntry } from './save-schema.fixture';
+import { schemaFingerprint } from './schema-fingerprint';
 
 /**
- * What a returning player does: a save written by an OLD build, opened by
- * THIS one.
+ * What a returning player does the day a schema version ships: a save written
+ * by the PREVIOUS build, opened by this one.
  *
- * `database.schema-migrations.spec.ts` checks that a strategy exists for
- * every version. This checks that it WORKS: for every schema each save
- * collection has ever shipped (`save-schema-history.fixture.ts`, read out of
- * git), a document is written with that schema into a real RxDB, and the
- * database is then opened exactly the way `DatabaseService` opens it — with
- * today's `saveCollections()`, through `openSaveDatabase`. It must open,
- * migrate, and hand back the document with its data intact.
+ * `database.schema-migrations.spec.ts` checks a strategy EXISTS for every
+ * version. This checks the newest one WORKS: for each save collection, a
+ * document is written with the previous version's schema (as committed — git
+ * is read by `pnpm run generate:save-schema-fixture`) into a real RxDB, and
+ * the database is opened exactly the way `DatabaseService` opens it, with
+ * today's `saveCollections()` through `openSaveDatabase`. It must open,
+ * migrate, and hand the document back intact. With pmdTownRecords' strategy 6
+ * removed (#436), its case fails with DM4.
  *
- * Had this existed on 2026-09-27, #436 (pmdTownRecords v6, no strategy 6)
- * would have failed here with DM4 instead of on every returning player's
- * machine.
+ * Only the latest step is covered, on purpose (owner 2026-09-28: no real
+ * users yet, so guard the latest and future migrations without a fixture of
+ * every schema ever shipped). The first case is what makes it cover the
+ * FUTURE ones: change a schema and it fails until the fixture is regenerated,
+ * which moves "previous" to the version just shipped — so the new migration
+ * is under test with no further work. The generator refuses a schema changed
+ * without a version bump (RxDB DB6 for every existing save).
  *
- * Every current strategy is the identity (each version only ADDED optional
- * fields), so "intact" means equal. A strategy that genuinely reshapes a
- * document will need its expected value written out below — that is the
- * point at which this spec should grow, not be loosened.
+ * Every strategy today is the identity (each version only ADDED optional
+ * fields), so "intact" means equal. A migration that genuinely reshapes a
+ * document needs its expected value written out here — the spec should grow
+ * at that point, not be loosened.
  */
 
 const logger = { info: () => undefined };
 const creators = saveCollections(logger) as unknown as Record<string, RxCollectionCreator>;
 
 type Doc = Record<string, unknown>;
+type PreviousSchema = NonNullable<SaveSchemaFixtureEntry['previous']>['schema'];
 
 /**
- * One document per collection, carrying (at least) every field today's schema
- * declares. Older versions get this with the fields their schema did not have
- * yet taken out — a save from back then simply could not hold them.
+ * One document per collection, carrying every field today's schema declares.
+ * The previous version's save gets it with the fields that version did not
+ * have yet taken out — a save from back then simply could not hold them.
+ * A new collection needs a row here; the spec says so.
  */
 const SAMPLES: Record<string, Doc> = {
     quizAnswers: {
@@ -188,55 +196,22 @@ const SAMPLES: Record<string, Doc> = {
     },
 };
 
-/**
- * The one field whose TYPE changed between versions rather than being added:
- * pmdHome v0 declared `residents` as records, v1 retyped it to roster ids
- * with an identity strategy, on the grounds that nothing had written the
- * field yet (see `saveCollections`). A v0 save therefore has no residents,
- * and that is the save this builds — a v0 save that DID hold records would
- * fail v1's validation mid-migration, which is the claim that comment makes.
- */
-const WITHOUT_AT_VERSION: Record<string, Record<number, string[]>> = {
-    pmdHome: { 0: ['residents'] },
-};
-
 /** The sample as a save written with `schema` could have held it. */
-function docFor(collection: string, schema: HistoricalSchema['schema']): Doc {
-    const absent = WITHOUT_AT_VERSION[collection]?.[schema.version] ?? [];
+function docFor(collection: string, schema: PreviousSchema): Doc {
     return Object.fromEntries(
-        Object.entries(SAMPLES[collection]).filter(
-            ([key]) => key in schema.properties && !absent.includes(key),
-        ),
+        Object.entries(SAMPLES[collection]).filter(([key]) => key in schema.properties),
     );
 }
-
-/** Every (collection, version, shape) the history holds, oldest first. */
-const CASES = Object.entries(SAVE_SCHEMA_HISTORY).flatMap(([collection, byVersion]) =>
-    Object.entries(byVersion).flatMap(([version, shapes]) =>
-        shapes.map((shape, index) => ({
-            label: `${collection} v${version}${shapes.length > 1 ? ` (shape ${index + 1}/${shapes.length}, ${shape.commit})` : ''}`,
-            collection,
-            version: Number(version),
-            shape,
-        })),
-    ),
-);
 
 function identityStrategies(version: number): Record<number, (doc: Doc) => Doc> {
     return Object.fromEntries(Array.from({ length: version }, (_, i) => [i + 1, (doc: Doc) => doc]));
 }
 
 /**
- * Write `doc` into `collection` exactly as a build at that version did: a
- * database holding the historical schema, closed again the way a closed tab
- * leaves it.
+ * Write `doc` into `collection` exactly as the previous build did: a database
+ * holding that version's schema, closed again the way a closed tab leaves it.
  */
-async function writeWithOldBuild(
-    name: string,
-    collection: string,
-    schema: HistoricalSchema['schema'],
-    doc: Doc,
-): Promise<void> {
+async function writeWithPreviousBuild(name: string, collection: string, schema: PreviousSchema, doc: Doc) {
     const old = await createRxDatabase({ name, storage: saveTestStorage(), multiInstance: false });
     await old.addCollections({
         [collection]: {
@@ -253,46 +228,40 @@ async function writeWithOldBuild(
     await old.close();
 }
 
-describe('save migrations: every historical schema opens with today\'s build', () => {
-    it('the history fixture is current — its newest shape of every collection IS today\'s schema', () => {
-        // If this fails, a schema changed and the fixture was not rebuilt:
-        //   pnpm run generate:save-schema-history
-        // (and if the change kept its version number, the round trip for
-        // the older shape will fail next with DB6 — which is the real bug).
-        for (const [collection, creator] of Object.entries(creators)) {
-            const byVersion = SAVE_SCHEMA_HISTORY[collection];
-            expect(byVersion, `${collection} is missing from the history fixture`).toBeDefined();
-            const versions = Object.keys(byVersion).map(Number);
-            const newest = Math.max(...versions);
-            const shapes = byVersion[newest];
-            expect(newest, collection).toBe(creator.schema.version);
-            expect(JSON.parse(JSON.stringify(creator.schema)), collection).toEqual(
-                shapes[shapes.length - 1].schema,
-            );
-        }
+/** Every collection that has a previous version to come from. */
+const CASES = Object.entries(SAVE_SCHEMA_FIXTURE)
+    .filter(([, entry]) => entry.previous !== null)
+    .map(([collection, entry]) => ({
+        label: `${collection} v${entry.previous!.version} → v${entry.version}`,
+        collection,
+        previous: entry.previous!.schema,
+    }));
+
+describe("save migrations: the previous version of every save opens with today's build", () => {
+    it('the fixture matches today\'s schemas (else: pnpm run generate:save-schema-fixture)', () => {
+        const stale = Object.entries(creators)
+            .filter(([collection, creator]) => {
+                const entry = SAVE_SCHEMA_FIXTURE[collection];
+                return (
+                    !entry ||
+                    entry.version !== creator.schema.version ||
+                    entry.fingerprint !== schemaFingerprint(creator.schema)
+                );
+            })
+            .map(([collection]) => collection);
+        // A schema changed. Regenerate the fixture — which also puts the new
+        // migration under test, and refuses a change that kept its version.
+        expect(stale).toEqual([]);
     });
 
-    it('the history covers the versions the ticket names: every one for pmdTownRecords and pmdProfile, current-1 for the rest', () => {
-        for (const collection of ['pmdTownRecords', 'pmdProfile']) {
-            const version = creators[collection].schema.version;
-            const held = Object.keys(SAVE_SCHEMA_HISTORY[collection]).map(Number);
-            expect(held, collection).toEqual(Array.from({ length: version + 1 }, (_, v) => v));
-        }
-        for (const [collection, creator] of Object.entries(creators)) {
-            const version = creator.schema.version;
-            if (version === 0) continue;
-            // quizAnswers reached v1 before this repository's history begins.
-            if (collection === 'quizAnswers') continue;
-            // pmdRoster went v3 -> v5 in one commit; no build ever shipped v4.
-            const previous = collection === 'pmdRoster' && version === 5 ? 3 : version - 1;
-            expect(SAVE_SCHEMA_HISTORY[collection][previous], `${collection} v${previous}`).toBeDefined();
-        }
+    it('every collection has a sample document', () => {
+        expect(Object.keys(creators).filter(collection => !SAMPLES[collection])).toEqual([]);
     });
 
-    it.each(CASES)('$label → opens, migrates and reads back intact', async ({ collection, shape }) => {
+    it.each(CASES)('$label: opens, migrates and reads back intact', async ({ collection, previous }) => {
         const name = uniqueDbName(`rt-${collection}`);
-        const doc = docFor(collection, shape.schema);
-        await writeWithOldBuild(name, collection, shape.schema, doc);
+        const doc = docFor(collection, previous);
+        await writeWithPreviousBuild(name, collection, previous, doc);
 
         const reset: unknown[] = [];
         const database = await openSaveDatabase({
@@ -306,7 +275,7 @@ describe('save migrations: every historical schema opens with today\'s build', (
         try {
             const current = database.collections[collection];
             expect(await current.migrationNeeded()).toBe(false);
-            const found = await current.findOne(String(doc[shape.schema.primaryKey])).exec();
+            const found = await current.findOne(String(doc[previous.primaryKey])).exec();
             expect(found, 'the document survived the migration').not.toBeNull();
             expect(found!.toJSON()).toEqual(doc);
             expect(reset).toEqual([]);

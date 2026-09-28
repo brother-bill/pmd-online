@@ -15,7 +15,7 @@ import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { saveCollections } from './database.service';
 import { SaveDatabaseOpenError, openSaveDatabase, type ResetMigration } from './open-save-database';
 import { inProcessLock, noLock, saveTestStorage, uniqueDbName, unopenableStorage } from './save-database.testing';
-import { SAVE_SCHEMA_HISTORY } from './save-schema-history.fixture';
+import { SAVE_SCHEMA_FIXTURE } from './save-schema.fixture';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
@@ -46,21 +46,31 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
 
 const logger = { info: () => undefined };
 const TOWN = 'pmdTownRecords';
-const townV5 = SAVE_SCHEMA_HISTORY[TOWN][5][0].schema as RxJsonSchema<Record<string, unknown>>;
-const townV6 = saveCollections(logger).pmdTownRecords.schema as RxJsonSchema<Record<string, unknown>>;
+/**
+ * The incident was v5 → v6. The spec runs on whatever pmdTownRecords' latest
+ * step is (the fixture's previous schema → today's), so its next bump does not
+ * break it: the mechanism is the same at any version.
+ */
+const townPrevious = SAVE_SCHEMA_FIXTURE[TOWN].previous!.schema as unknown as RxJsonSchema<Record<string, unknown>>;
+const townCurrent = saveCollections(logger).pmdTownRecords.schema as RxJsonSchema<Record<string, unknown>>;
+const CURRENT = townCurrent.version;
 const identity = (d: unknown) => d;
-const strategies1to5 = { 1: identity, 2: identity, 3: identity, 4: identity, 5: identity };
+function identityStrategies(upTo: number): Record<number, typeof identity> {
+    return Object.fromEntries(Array.from({ length: upTo }, (_, i) => [i + 1, identity]));
+}
+/** What the previous build registered its collection with. */
+const strategiesPrevious = identityStrategies(townPrevious.version);
 const RETURNING_SAVE = { id: 'main', tickets: { dojo: 3 }, pendingRegistrations: [], updatedAt: '2026-09-26T00:00:00.000Z' };
 
 function creators(): Record<string, RxCollectionCreator> {
     return saveCollections(logger) as unknown as Record<string, RxCollectionCreator>;
 }
 
-/** A player's save as the v5 build left it: one town-records document. */
-async function saveFromV5Build(name: string, storage: RxStorage<unknown, unknown> = saveTestStorage()) {
+/** A player's save as the previous build left it: one town-records document. */
+async function saveFromPreviousBuild(name: string, storage: RxStorage<unknown, unknown> = saveTestStorage()) {
     const db = await createRxDatabase({ name, storage, multiInstance: false });
     await db.addCollections({
-        [TOWN]: { schema: structuredClone(townV5), migrationStrategies: strategies1to5, autoMigrate: false },
+        [TOWN]: { schema: structuredClone(townPrevious), migrationStrategies: strategiesPrevious, autoMigrate: false },
     });
     await db.collections[TOWN].insert(RETURNING_SAVE);
     return db;
@@ -73,12 +83,12 @@ async function saveFromV5Build(name: string, storage: RxStorage<unknown, unknown
 async function bootTheOldWay(name: string, strategies: Record<number, typeof identity>) {
     const db = await createRxDatabase({ name, storage: saveTestStorage(), multiInstance: false });
     const failure = await db
-        .addCollections({ [TOWN]: { schema: structuredClone(townV6), migrationStrategies: strategies } })
+        .addCollections({ [TOWN]: { schema: structuredClone(townCurrent), migrationStrategies: strategies } })
         .then(() => null, (error: unknown) => error as { code?: string; parameters?: { error?: { message?: string } } });
     return { db, failure };
 }
 
-const STATUS_ID = getPrimaryKeyOfInternalDocument(`${TOWN}-v-6`, INTERNAL_CONTEXT_MIGRATION_STATUS);
+const STATUS_ID = getPrimaryKeyOfInternalDocument(`${TOWN}-v-${CURRENT}`, INTERNAL_CONTEXT_MIGRATION_STATUS);
 
 interface StatusDoc {
     data: { status: string; error?: { message?: string } };
@@ -97,32 +107,36 @@ function statusWhen(db: RxDatabase, until: (data: StatusDoc['data']) => boolean)
 
 
 /**
- * #436's build, which had no strategy 6 at all. In production that fails
- * INSIDE the migration, as RxDB calls `migrationStrategies[6]`, with the
+ * #436's build, which had no strategy for its new version at all. In
+ * production that fails INSIDE the migration, as RxDB calls the missing
+ * `migrationStrategies[version]`, with the
  * TypeError below. Here it is a strategy that throws that TypeError, because
  * RxDB's dev-mode — registered in this worker or not, depending on which spec
  * ran first — rejects a MISSING strategy up front (COL12) and would never get
  * as far as the failure being reproduced.
  */
-const missingStrategy6 = () => {
+const missingStrategy = () => {
     throw new TypeError('collection.migrationStrategies[version] is not a function');
 };
-const strategies436 = { ...strategies1to5, 6: missingStrategy6 };
-const strategies1to6 = { ...strategies1to5, 6: identity };
+/** #436: every strategy but the newest. */
+const strategies436 = { ...identityStrategies(CURRENT - 1), [CURRENT]: missingStrategy };
+/** #444: the strategy added. */
+const strategiesFixed = identityStrategies(CURRENT);
 
 describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot loop', () => {
     it('(b) reproduces it: after #436 failed, #444 fails too, and re-arms the failure as "is closed" for the next boot', async () => {
         const name = uniqueDbName('loop');
-        await (await saveFromV5Build(name)).close();
+        await (await saveFromPreviousBuild(name)).close();
 
-        // The #436 build: v6, no strategy 6. DM4, as every returning player saw.
+        // The #436 build: the new version, no strategy for it. DM4, as every
+        // returning player saw.
         const first = await bootTheOldWay(name, strategies436);
         expect(first.failure?.code).toBe('DM4');
         await first.db.close();
 
         // The #444 build: the strategy is there — and it still fails, straight
         // away, with #436's error replayed out of the status document.
-        const second = await bootTheOldWay(name, strategies1to6);
+        const second = await bootTheOldWay(name, strategiesFixed);
         expect(second.failure?.code).toBe('DM4');
         expect(second.failure?.parameters?.error?.message).toContain('migrationStrategies[version] is not a function');
         // …and the run it had started dies in the storage the failure closed,
@@ -148,7 +162,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
             onMigrationReset: r => reset.push(r),
         });
         try {
-            expect(reset.map(r => `${r.collection} v${r.version}`)).toEqual([`${TOWN} v6`]);
+            expect(reset.map(r => `${r.collection} v${r.version}`)).toEqual([`${TOWN} v${CURRENT}`]);
             const doc = await fixed.collections[TOWN].findOne('main').exec();
             expect(doc?.toJSON()).toEqual(RETURNING_SAVE);
             const status = await statusWhen(fixed, s => s.status === 'DONE');
@@ -160,7 +174,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
 
     it('a genuine failure is reported with its code and collection, closes the database, and the next boot retries from scratch', async () => {
         const name = uniqueDbName('genuine');
-        await (await saveFromV5Build(name)).close();
+        await (await saveFromPreviousBuild(name)).close();
 
         const broken = creators();
         broken[TOWN] = { ...broken[TOWN], migrationStrategies: strategies436 };
@@ -217,13 +231,13 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
 
     it('a migration that never finishes (a tab holding the leader election) ends in a reported failure', async () => {
         const name = uniqueDbName('stuck');
-        await (await saveFromV5Build(name)).close();
+        await (await saveFromPreviousBuild(name)).close();
         const stuck = creators();
         stuck[TOWN] = {
             ...stuck[TOWN],
             // Stands in for the leader election a failed #444 tab never
             // gives up: this tab's migration simply never gets to run.
-            migrationStrategies: { ...strategies1to5, 6: () => new Promise(() => undefined) },
+            migrationStrategies: { ...identityStrategies(CURRENT - 1), [CURRENT]: () => new Promise(() => undefined) },
         };
         const failure = await openSaveDatabase({
             name,
@@ -242,7 +256,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
     it('(a) is not it: a tab still open on the old build does not break the new tab\'s migration — the new tab breaks IT', async () => {
         const name = uniqueDbName('two-tabs');
         // Tab 1, the v5 build, stays open with the player's save in it.
-        const oldTab = await saveFromV5Build(name, saveTestStorage('old-build'));
+        const oldTab = await saveFromPreviousBuild(name, saveTestStorage('old-build'));
 
         // Tab 2, this build, opens the same database and migrates it.
         const newTab = await openSaveDatabase({
@@ -266,7 +280,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
 
     it('two tabs of this build: one migrates while the other waits on the lock, then finds nothing to do', async () => {
         const name = uniqueDbName('same-build');
-        await (await saveFromV5Build(name)).close();
+        await (await saveFromPreviousBuild(name)).close();
 
         let migrated = 0;
         // Town records only: two tabs of all thirteen collections would be 26
@@ -279,7 +293,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
                     ...town,
                     migrationStrategies: {
                         ...strategies,
-                        6: (doc: unknown) => {
+                        [CURRENT]: (doc: unknown) => {
                             migrated += 1;
                             return doc;
                         },
