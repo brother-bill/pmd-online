@@ -79,6 +79,7 @@ import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { FeatureGateService } from '../town/feature-gate.service';
 import { AssetGalleryService } from '../gallery/asset-gallery.service';
 import type {
     GalleryKind,
@@ -279,6 +280,7 @@ export class TestApiService {
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly featureGates = inject(FeatureGateService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
@@ -377,6 +379,10 @@ export class TestApiService {
             await this.save.completeQuiz(opts.starter.nature, opts.starter.species);
         }
         await this.progression.refresh();
+        // The Charter's rows as a SIGNAL (chat's gate reads it): the square
+        // only re-evaluates on entry, and a reset that leaves the player
+        // standing in it would hand the next test the previous save's gates.
+        await this.featureGates.refresh();
     }
 
     /**

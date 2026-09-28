@@ -54,8 +54,13 @@ export const DEFAULT_STARTER = { nature: 'Docile', species: 'Charmander' } as co
  * The hub's own ENTRY cutscenes, which own the input while they run and eat
  * the keys a probe is pressing. Spending them up front is what every spec
  * that drives the square used to do by hand, one `markStoryBeat` at a time.
+ *
+ * `square.chat` is not a cutscene: it remembers chat's Charter row, which a
+ * fresh save does not have until the guild induction. Spending it keeps the
+ * chat widget, the emote wheel and `sendChat` up for every spec, as they were
+ * before chat was gated; a spec about the gate itself passes its own beats.
  */
-export const HUB_ENTRY_BEATS = ['square.pond', 'act1.awakening'] as const;
+export const HUB_ENTRY_BEATS = ['square.pond', 'act1.awakening', 'square.chat'] as const;
 
 export interface BootOptions {
     /** Extra query parameters; `title=0` always comes along. */

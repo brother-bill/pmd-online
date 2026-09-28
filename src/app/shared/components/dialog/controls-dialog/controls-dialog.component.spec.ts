@@ -1,0 +1,415 @@
+import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import {
+    ALL_INPUT_ACTIONS,
+    DEFAULT_INPUT_BINDINGS,
+    HOME_EDITOR_ACTIONS,
+    INPUT_ACTIONS,
+    INPUT_ACTION_GROUPS,
+    findBindingConflict,
+} from '../../../config/input-bindings.config';
+import type { InputAction } from '../../../config/input-bindings.config';
+import { ControlsDialogComponent } from './controls-dialog.component';
+
+/**
+ * The Controls dialog is the only way a PLAYER reaches `InputBindingsService`
+ * (before it, only `__pmdTestApi.remapInput` could). So every assertion here
+ * goes through the dialog the way a player would — a click on Change, then a
+ * real keydown or a pad press — and then asks the SERVICE what it now
+ * answers, since `actionFor()` is what the editor, the plot and the pond
+ * read.
+ */
+
+const STORAGE_KEY = 'pmd:input-bindings';
+
+/** The real en.json, so a missing key fails here too. */
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(p => join(process.cwd(), p))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function lookup(key: string): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) {
+        node = (node as Record<string, unknown> | undefined)?.[part];
+    }
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node;
+}
+
+const transStub = {
+    instant: (key: string, params?: Record<string, string | number>) => {
+        let text = lookup(key);
+        for (const [name, value] of Object.entries(params ?? {})) {
+            text = text.split(`{{${name}}}`).join(String(value));
+        }
+        return text;
+    },
+};
+
+interface Harness {
+    fixture: ComponentFixture<ControlsDialogComponent>;
+    el: HTMLElement;
+    bindings: InputBindingsService;
+    gamepad: LibGamepadService;
+    close: ReturnType<typeof vi.fn>;
+    /** The row for an action, by its visible name. */
+    row(name: string): HTMLElement;
+    change(name: string): HTMLButtonElement;
+    reset(name: string): HTMLButtonElement;
+    notice(): string;
+    /** A key pressed on whatever holds focus, as a browser dispatches it. */
+    press(key: string, init?: KeyboardEventInit): KeyboardEvent;
+    pad(button: number): void;
+}
+
+function render(): Harness {
+    const close = vi.fn();
+    TestBed.configureTestingModule({
+        imports: [ControlsDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close } },
+            { provide: TranslationService, useValue: transStub },
+        ],
+    });
+    const fixture = TestBed.createComponent(ControlsDialogComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const row = (name: string) => {
+        const found = [...el.querySelectorAll<HTMLElement>('.binding')].find(
+            li => li.querySelector('.action-name')?.textContent?.trim() === name,
+        );
+        if (!found) throw new Error(`no row named ${name}`);
+        return found;
+    };
+    const buttons = (name: string) => row(name).querySelectorAll<HTMLButtonElement>('button');
+    return {
+        fixture,
+        el,
+        bindings: TestBed.inject(InputBindingsService),
+        gamepad: TestBed.inject(LibGamepadService),
+        close,
+        row,
+        change: name => buttons(name)[0],
+        reset: name => buttons(name)[1],
+        notice: () => el.querySelector('.notice')?.textContent?.trim() ?? '',
+        press(key, init = {}) {
+            const target = (document.activeElement as HTMLElement | null) ?? document.body;
+            const event = new KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            target.dispatchEvent(event);
+            target.dispatchEvent(
+                new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true, ...init }),
+            );
+            fixture.detectChanges();
+            return event;
+        },
+        pad(button) {
+            const gamepad = TestBed.inject(LibGamepadService);
+            gamepad.setVirtualButton(button, true);
+            fixture.detectChanges();
+            gamepad.setVirtualButton(button, false);
+            fixture.detectChanges();
+        },
+    };
+}
+
+function keydown(key: string): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key });
+}
+
+function startCapture(h: Harness, name: string): void {
+    const change = h.change(name);
+    change.focus();
+    change.click();
+    h.fixture.detectChanges();
+}
+
+describe('ControlsDialogComponent', () => {
+    let h: Harness | undefined;
+
+    beforeEach(() => localStorage.removeItem(STORAGE_KEY));
+    afterEach(() => {
+        h?.fixture.destroy();
+        (h?.fixture.nativeElement as HTMLElement | undefined)?.remove();
+        h = undefined;
+        TestBed.resetTestingModule();
+        localStorage.removeItem(STORAGE_KEY);
+    });
+
+    it('lists every action once, under its surface, with its routes in words', () => {
+        h = render();
+        const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
+        expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
+        const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
+        expect(headings).toEqual(['Home editor', 'Home plot', 'Menus and dialogs', 'Fishing']);
+        const rotate = h.row('Rotate').textContent ?? '';
+        expect(rotate).toContain('Keyboard: R');
+        expect(rotate).toContain('Controller: X button');
+        expect(h.row('Talk or use a door').textContent).toContain('Keyboard: E, Space');
+        expect(h.row('Done decorating').textContent).toContain('Keyboard: none');
+        // Every control has a name that contains its visible text (2.5.3).
+        expect(h.change('Rotate').getAttribute('aria-label')).toBe('Change Rotate');
+        expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
+    });
+
+    it('puts every action the service knows into some group', () => {
+        for (const action of ALL_INPUT_ACTIONS) {
+            expect(
+                INPUT_ACTION_GROUPS.some(group => group.actions.includes(action)),
+                `${action} is in no group, so the dialog cannot list it`,
+            ).toBe(true);
+        }
+    });
+
+    it('saves a captured key, and actionFor() answers to it', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        expect(h.notice()).toContain('Press a key or controller button for Rotate');
+        expect(h.change('Rotate').textContent?.trim()).toBe('Cancel');
+
+        const press = h.press('k');
+
+        expect(press.defaultPrevented).toBe(true);
+        expect(h.bindings.actionFor(keydown('k'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
+        );
+        expect(h.bindings.actionFor(keydown('r'), HOME_EDITOR_ACTIONS)).toBeNull();
+        // Only the keyboard side changed.
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
+        expect(h.row('Rotate').textContent).toContain('Keyboard: K');
+        expect(h.notice()).toBe('Rotate is now K.');
+        expect(h.change('Rotate').textContent?.trim()).toBe('Change');
+    });
+
+    it('takes the key before Phaser, DialogService or the CDK dialog can act on it', () => {
+        h = render();
+        // Phaser's KeyboardManager listens on window in the bubble phase.
+        const phaser: string[] = [];
+        const onKey = (event: KeyboardEvent) => phaser.push(`${event.type}:${event.key}`);
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('keyup', onKey);
+        try {
+            startCapture(h, 'Move up');
+            h.press('ArrowLeft');
+            // ArrowLeft is Move left's already — refused, and focus did not move.
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UP)).toEqual(['arrowup']);
+            expect(document.activeElement).toBe(h.change('Move up'));
+            h.press('w');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UP)).toEqual(['w']);
+            // The keydowns stopped; the keyups still arrive, so no key sticks.
+            expect(phaser).toEqual(['keyup:ArrowLeft', 'keyup:w']);
+        } finally {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keyup', onKey);
+        }
+    });
+
+    it('binds a key with its modifier, and waits through a bare modifier', () => {
+        h = render();
+        startCapture(h, 'Undo');
+        h.press('Shift', { shiftKey: true });
+        expect(h.change('Undo').textContent?.trim()).toBe('Cancel');
+        h.press('Z', { shiftKey: true });
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['shift+z']);
+        expect(h.row('Undo').textContent).toContain('Keyboard: Shift + Z');
+    });
+
+    it('refuses a key another action on the same surface uses, and says which', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        h.press('h');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+        expect(h.notice()).toContain('H is already Next room in Home editor');
+        // Still capturing: the next press is the next try.
+        expect(h.change('Rotate').textContent?.trim()).toBe('Cancel');
+        h.press('j');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['j']);
+    });
+
+    it('lets a key another SURFACE uses through — the pond is not the editor', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        // Space is Strike's (fishing) and Interact's (plot), neither of
+        // which is live in the editor.
+        h.press(' ');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['space']);
+    });
+
+    it('cancels on Escape without closing the dialog or changing anything', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        const escape = h.press('Escape');
+        expect(escape.defaultPrevented).toBe(true);
+        expect(h.close).not.toHaveBeenCalled();
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+        expect(h.change('Rotate').textContent?.trim()).toBe('Change');
+        expect(h.notice()).toBe('Rotate was not changed.');
+    });
+
+    it('leaves Tab alone, so a capture is never a keyboard trap', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        const tab = h.press('Tab');
+        expect(tab.defaultPrevented).toBe(false);
+        expect(h.change('Rotate').textContent?.trim()).toBe('Change');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+    });
+
+    it('cancels from the row button — the way out for a mouse or a finger', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        h.change('Rotate').click();
+        h.fixture.detectChanges();
+        expect(h.change('Rotate').textContent?.trim()).toBe('Change');
+        h.pad(LibGamepadButton.LB);
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
+    });
+
+    it('saves a captured pad button, including A, without clicking anything', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        h.pad(LibGamepadButton.LB);
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.LB]);
+        expect(h.bindings.actionForButton(LibGamepadButton.LB, HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
+        );
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
+        expect(h.row('Rotate').textContent).toContain('Controller: Left bumper (LB)');
+
+        // A is the dialog's own "click" — during a capture it is a binding,
+        // and the focused Change must not be pressed by it.
+        startCapture(h, 'Strike');
+        h.pad(LibGamepadButton.X);
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE)).toEqual([LibGamepadButton.X]);
+        startCapture(h, 'Strike');
+        h.pad(LibGamepadButton.A);
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE)).toEqual([LibGamepadButton.A]);
+        expect(h.change('Strike').textContent?.trim()).toBe('Change');
+    });
+
+    it('cancels on B, and refuses a pad button the surface already uses', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        h.pad(LibGamepadButton.B);
+        expect(h.change('Rotate').textContent?.trim()).toBe('Change');
+        expect(h.close).not.toHaveBeenCalled();
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
+
+        startCapture(h, 'Rotate');
+        h.pad(LibGamepadButton.Y);
+        expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
+        expect(h.notice()).toContain('Y button is already Next room in Home editor');
+    });
+
+    it('lets a shipped overlap be put back — Y both opens the editor and walks its rooms', () => {
+        const map = { ...DEFAULT_INPUT_BINDINGS };
+        const route = { button: LibGamepadButton.Y };
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_EDITOR, route)).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, route)).toEqual({
+            action: INPUT_ACTIONS.HOME_ROOM_NEXT,
+            group: 'homeEditor',
+        });
+        // The tab and page pairs are one surface.
+        expect(
+            findBindingConflict(map, INPUT_ACTIONS.DIALOG_PAGE_NEXT, { key: 'E' }),
+        ).toEqual({ action: INPUT_ACTIONS.DIALOG_TAB_NEXT, group: 'dialogs' });
+    });
+
+    it('"Reset" restores one action and hands focus back to its row', () => {
+        h = render();
+        expect(h.reset('Rotate').disabled).toBe(true);
+        startCapture(h, 'Rotate');
+        h.press('k');
+        startCapture(h, 'Undo');
+        h.press('u');
+        expect(h.reset('Rotate').disabled).toBe(false);
+
+        h.reset('Rotate').click();
+        h.fixture.detectChanges();
+
+        expect(h.bindings.binding(INPUT_ACTIONS.HOME_ROTATE)).toEqual(
+            DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_ROTATE],
+        );
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['u']);
+        expect(h.reset('Rotate').disabled).toBe(true);
+        expect(document.activeElement).toBe(h.change('Rotate'));
+        expect(h.notice()).toBe('Rotate is back to its default.');
+    });
+
+    it('"Reset all" asks first, and only a yes restores every default', async () => {
+        h = render();
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm');
+        startCapture(h, 'Rotate');
+        h.press('k');
+        startCapture(h, 'Next page');
+        h.pad(LibGamepadButton.RB);
+        // RB is Next tab's: refused. SELECT is free.
+        h.pad(LibGamepadButton.SELECT);
+        expect(h.bindings.customized()).toBe(true);
+        const resetAll = [...h.el.querySelectorAll<HTMLButtonElement>('.actions button')][0];
+
+        confirm.mockResolvedValueOnce(false);
+        resetAll.click();
+        await confirm.mock.results.at(-1)!.value;
+        await Promise.resolve();
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel' }));
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['k']);
+
+        confirm.mockResolvedValueOnce(true);
+        resetAll.click();
+        await vi.waitFor(() => expect(h!.bindings.customized()).toBe(false));
+        h.fixture.detectChanges();
+        expect(h.bindings.bindings()).toEqual(DEFAULT_INPUT_BINDINGS);
+        expect(resetAll.disabled).toBe(true);
+        expect(h.notice()).toBe('All controls are back to their defaults.');
+    });
+
+    it('persists a remap made here across a new service instance (a reload)', () => {
+        h = render();
+        startCapture(h, 'Rotate');
+        h.press('k');
+        startCapture(h, 'Leave the lake');
+        h.pad(LibGamepadButton.SELECT);
+        h.fixture.destroy();
+        (h.fixture.nativeElement as HTMLElement).remove();
+        h = undefined;
+
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({});
+        const reloaded = TestBed.inject(InputBindingsService);
+        const expected: Partial<Record<InputAction, unknown>> = {
+            [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['k'], buttons: [LibGamepadButton.X] },
+            [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['escape'], buttons: [LibGamepadButton.SELECT] },
+        };
+        for (const [action, binding] of Object.entries(expected)) {
+            expect(reloaded.binding(action as InputAction)).toEqual(binding);
+        }
+        expect(reloaded.actionFor(keydown('k'), HOME_EDITOR_ACTIONS)).toBe(
+            INPUT_ACTIONS.HOME_ROTATE,
+        );
+    });
+
+    it('lets go of the pad when it closes mid-capture', () => {
+        h = render();
+        const unregister = vi.spyOn(h.gamepad, 'unregisterAction');
+        startCapture(h, 'Rotate');
+        h.fixture.destroy();
+        (h.fixture.nativeElement as HTMLElement).remove();
+        h = undefined;
+        expect(unregister).toHaveBeenCalledWith('controlsCapture');
+    });
+});

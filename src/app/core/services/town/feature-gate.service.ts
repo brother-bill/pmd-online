@@ -62,9 +62,20 @@ export class FeatureGateService {
         return this.inFlight;
     }
 
-    /** Async remembered read (fresh evaluation; never writes). */
+    /**
+     * THE door read: every gated station, and every signpost naming one,
+     * asks this — the same evaluation the Charter page renders — so a door
+     * and its Charter row cannot disagree (audit 2026-09-11 §F3/§F4).
+     *
+     * Fresh evaluation, never writes, and total: a save that cannot be read
+     * is a shut door, never a crash and never an open one.
+     */
     async isRemembered(id: TownFeatureId): Promise<boolean> {
-        return (await this.refresh())[id];
+        try {
+            return (await this.refresh())[id];
+        } catch {
+            return false;
+        }
     }
 
     /** The Charter page's rows, in registry order. */

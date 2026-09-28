@@ -348,4 +348,28 @@ export class TownRecordsService {
             return { patch: rec === before ? {} : { fishing: rec }, result };
         });
     }
+
+    // ─── Quick Chat (doc 23 §5) ───
+
+    /** The Quick Chat phrase ids this save has unlocked. Read-only. */
+    async quickChatUnlocked(): Promise<string[]> {
+        return [...((await this.save.getTownRecords()).quickChatUnlocked ?? [])];
+    }
+
+    /**
+     * Union phrase ids into the stored unlock list, inside one serialised
+     * mutation. Unlocks are one-way, so nothing is ever removed, and a set
+     * that adds nothing new writes nothing at all. Returns the stored list.
+     */
+    async addQuickChatUnlocks(ids: Iterable<string>): Promise<string[]> {
+        return this.save.mutateTownRecords(current => {
+            const before = current.quickChatUnlocked ?? [];
+            const merged = new Set(before);
+            const added = [...ids].filter(id => !merged.has(id));
+            if (added.length === 0) return { patch: {}, result: [...before] };
+            for (const id of added) merged.add(id);
+            const next = [...merged].sort();
+            return { patch: { quickChatUnlocked: next }, result: next };
+        });
+    }
 }

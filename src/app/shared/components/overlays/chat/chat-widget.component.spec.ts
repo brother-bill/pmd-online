@@ -11,6 +11,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { FeatureGateService } from '../../../../core/services/town/feature-gate.service';
+import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../config/balance.config';
 import { MIN_UI_MAGNIFICATION } from '../../../config/ui-scale.config';
@@ -61,6 +63,19 @@ class FakeSave {
         this.profile = { ...this.profile, ...patch };
         return null as never;
     }
+
+    /** Quick Chat unlocks live here (`pmdTownRecords.quickChatUnlocked`). */
+    townRecords: Record<string, unknown> = { id: 'main' };
+
+    async getTownRecords() {
+        return this.townRecords as never;
+    }
+
+    async mutateTownRecords(fn: (current: never) => { patch: object; result: unknown }) {
+        const { patch, result } = fn(this.townRecords as never);
+        this.townRecords = { ...this.townRecords, ...patch };
+        return result as never;
+    }
 }
 
 /** Only the surface ChatService + the widget actually touch. */
@@ -110,9 +125,10 @@ class FakePad {
     }
 }
 
-async function setup(scene: string = Scenes.HubWorld) {
+async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } = {}) {
     const session = new FakeSession();
     const save = new FakeSave();
+    const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
     const scene$ = new BehaviorSubject<unknown>({ scene: { key: scene } });
     const canvas = document.createElement('canvas');
     const opened: unknown[] = [];
@@ -123,6 +139,7 @@ async function setup(scene: string = Scenes.HubWorld) {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: SaveService, useValue: save },
+            { provide: FeatureGateService, useValue: gates },
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: LibGamepadService, useValue: new FakePad() },
             {
@@ -164,6 +181,7 @@ async function setup(scene: string = Scenes.HubWorld) {
         chat,
         session,
         save,
+        gates,
         opened,
         scene$,
         pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
@@ -212,6 +230,20 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
     it('names the pill in words, not in an emoji alone', async () => {
         const ui = await setup();
         expect(ui.pill()?.textContent).toContain('story.chat.pill');
+    });
+
+    it('is not there at all until chat is on the Charter', async () => {
+        // The gate is the Charter's chat row (guild induction, or Bronze
+        // rank): a fresh save has no pill, no panel and no shortcut.
+        const ui = await setup(Scenes.HubWorld, { chatRemembered: false });
+        expect(ui.pill()).toBeNull();
+        ui.press('Enter');
+        expect(ui.panel()).toBeNull();
+
+        // Remembered mid-visit (the induction just played): up, no reload.
+        ui.gates.set('chat', true);
+        ui.detect();
+        expect(ui.pill()).not.toBeNull();
     });
 
     it('stays out of the pre-game scenes', async () => {

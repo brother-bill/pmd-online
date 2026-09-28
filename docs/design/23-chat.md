@@ -686,7 +686,7 @@ on disk, so the union is idempotent, survives a reload, cannot be missed by a
 code path that forgot to call a grant, and — the point — adds no new record
 anywhere. **No RxDB version bump:** `profile.settings` is
 `Record<string, string | number | boolean>` and already carries
-`quickChatUnlocked` and the mute list (`database.service.ts:60`); the two new
+the mute list (`database.service.ts:60`); the two new
 keys are `emotesOwned` and `emoteSlots`, both comma-joined strings.
 
 **The starter set** (free, from the first time chat exists): three text
@@ -776,6 +776,15 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 **Lands:** everything in the Definition of done. Ships behind `FeatureGateService.isRemembered('chat')` when T0 has
 landed, else behind a `BALANCE.chatEnabled` flag defaulting to `true` in dev
 and gated on the Charter once T0 merges (say so in the PR).
+
+> **As shipped (2026-09-28):** T0 landed first and the interim flag has
+> been deleted. `ChatService.chatEnabled` is the Charter's `chat` row
+> (`FeatureGateService.remembered().chat` — guild induction, or Bronze rank),
+> so a fresh save has no chat until the induction; every surface, the send
+> guards and `EmoteService.enabled` follow it. Quick Chat unlocks are read
+> from and written to `pmdTownRecords.quickChatUnlocked`, with the old
+> `profile.settings.quickChatUnlocked` string still read (never written) so a
+> save from before the move keeps its phrases.
 
 **Touches (narrow, so it serialises only where it must):**
 `src/app/core/services/party/party-session.service.ts`,
