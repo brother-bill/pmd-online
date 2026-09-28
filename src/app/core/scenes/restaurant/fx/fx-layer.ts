@@ -1,17 +1,20 @@
 import type Phaser from 'phaser';
+import { KITCHEN_SFX } from '../../../../shared/config/kitchen-sfx.config';
+import type { KitchenSfx, KitchenSoundKey } from '../../../../shared/config/kitchen-sfx.config';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
-import type { UiSfxKey } from '../../../../shared/config/ui-sfx.config';
 import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
+import type { KitchenIntent } from '../../../../shared/lib/kitchen/kitchen-protocol';
 import { DISTRICT_DEPTHS } from '../../district/district-plumbing';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX, cellCentre } from '../restaurant-map';
 import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from './fx-cues';
 import type { FxCue } from './fx-cues';
+import { kitchenSoundCues } from './kitchen-sound-cues';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
 
-/** Plays one UI blip — `LibSoundFxService.play`, handed in by the scene. */
-export type FxSound = (key: UiSfxKey, volume: number) => void;
+/** Plays one sound — a UI blip or a kitchen sound — through `LibSoundFxService.play`, handed in by the scene. */
+export type FxSound = (key: KitchenSoundKey, volume: number) => void;
 
 const PX = ROOM_CELL_PX;
 /** Over the stations' rows and every chef, under the prompts and labels. */
@@ -26,8 +29,11 @@ const FLOURISH_MS = 900;
 const SHAKE_MS = 160;
 const SHAKE_INTENSITY = 0.004;
 /**
- * At most one blip this often. A frame that catches up several ticks can
- * cue three stoves at once; three blips on one frame are one noise.
+ * At most one sound per CHANNEL this often. A frame that catches up several
+ * ticks can cue three stoves at once, and three blips on one frame are one
+ * noise — so the stove stages share one channel, and each kitchen sound is
+ * its own (a chop does not silence the bell). Held chopping rises every
+ * tick, and this is also what turns it into a rhythm.
  */
 const SFX_GAP_MS = 250;
 
@@ -44,7 +50,12 @@ const SFX_GAP_MS = 250;
  *   table that earned it. Off under reduced motion.
  * - **A burn** gives the camera a small shake. Off under reduced motion.
  * - **Sound**: a stove's done, warning and burn each play the blip
- *   `VESSEL_SIGNALS` names, from the UI set until OP's kitchen SFX land.
+ *   `VESSEL_SIGNALS` names, and the room's work plays the kitchen's nine
+ *   sounds (`KITCHEN_SFX`, stand-ins from the PMDO rip): chop, sizzle, boil,
+ *   pour, plate clink, wash, the order bell, a customer happy or cross —
+ *   diffed out of the state by `kitchenSoundCues`, except this client's own
+ *   knife strokes, which sound at the stroke edge (`submitted`), before the
+ *   round trip.
  *
  * Coin pops over a paid table are R5's (`customer-layer.ts`), which already
  * holds them still under reduced motion; this layer does not draw a second.
@@ -55,7 +66,8 @@ export class FxLayer implements KitchenLayer {
     private readonly flourishes = new Set<Phaser.GameObjects.Text>();
     private readonly stoves: Map<number, number>;
     private lastDiffed?: KitchenState;
-    private lastSfxAt = -Infinity;
+    /** When each channel last sounded (see `SFX_GAP_MS`). */
+    private readonly lastSfxAt = new Map<string, number>();
     private destroyed = false;
 
     constructor(
@@ -72,11 +84,19 @@ export class FxLayer implements KitchenLayer {
         if (state !== this.lastDiffed) {
             // Diffed against the last state SEEN (the customer layer's rule):
             // a frame that caught up several ticks still cues each change once.
-            const cues = kitchenFxCues(this.context.grid, this.lastDiffed ?? prev, state);
+            const since = this.lastDiffed ?? prev;
+            const cues = kitchenFxCues(this.context.grid, since, state);
+            const sounds = kitchenSoundCues(this.context.grid, since, state, this.context.self);
             this.lastDiffed = state;
             for (const cue of cues) this.play(cue);
+            for (const sound of sounds) this.kitchenSound(sound);
         }
         this.drawStoves(state);
+    }
+
+    /** A local intent just went out: a knife stroke is heard on the press, not a round trip later (§3.5). */
+    submitted(intent: KitchenIntent): void {
+        if (!this.destroyed && intent.kind === 'st') this.kitchenSound('chop');
     }
 
     destroy(): void {
@@ -92,16 +112,23 @@ export class FxLayer implements KitchenLayer {
             return;
         }
         const signal = VESSEL_SIGNALS[cue.stage];
-        if (signal.sfx) this.blip(signal.sfx, cue.stage === 'done' ? UI_SFX_VOLUME.textConfirm : UI_SFX_VOLUME.menuNav);
+        if (signal.sfx) {
+            this.blip('stove', signal.sfx, cue.stage === 'done' ? UI_SFX_VOLUME.textConfirm : UI_SFX_VOLUME.menuNav);
+        }
         if (cue.stage === 'burnt' && !this.context.reducedMotion) {
             this.scene.cameras.main.shake(SHAKE_MS, SHAKE_INTENSITY);
         }
     }
 
-    private blip(key: UiSfxKey, volume: number): void {
+    private kitchenSound(sfx: KitchenSfx): void {
+        const row = KITCHEN_SFX[sfx];
+        this.blip(sfx, row.key, row.volume);
+    }
+
+    private blip(channel: string, key: KitchenSoundKey, volume: number): void {
         const now = this.scene.time.now;
-        if (now - this.lastSfxAt < SFX_GAP_MS) return;
-        this.lastSfxAt = now;
+        if (now - (this.lastSfxAt.get(channel) ?? -Infinity) < SFX_GAP_MS) return;
+        this.lastSfxAt.set(channel, now);
         this.sound(key, volume);
     }
 

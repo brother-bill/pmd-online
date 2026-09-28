@@ -2,6 +2,177 @@
   "schemaVersion": 1,
   "assets": [
     {
+      "path": "sound/battle/_UNK_DUN_Splash.ogg",
+      "title": "_UNK_DUN_Splash",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "f639e3695101312f0e4a1090704a31c8e2812e05c44b2e7c9fad34fe1798cdef",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/_UNK_DUN_Splash.ogg",
+        "use": "Café kitchen \"wash\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/_UNK_DUN_Twinkle.ogg",
+      "title": "_UNK_DUN_Twinkle",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "68c2423706564893ac538b327f3068e26e2dc29262d139d41bf1cae7e9ad85a2",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/_UNK_DUN_Twinkle.ogg",
+        "use": "Café kitchen \"customer happy\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/DUN_Bubble.ogg",
+      "title": "DUN_Bubble",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "cf351fb1f07f9e33b19daeb1bd1a6386528663a6f404882d462a104e28bba7a8",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Bubble.ogg",
+        "use": "Café kitchen \"boil bubble\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/DUN_Cut.ogg",
+      "title": "DUN_Cut",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "bad62b94ee23bd9fcc6d4468f48c6797a82f01f674244d11eba545f6f89e70e2",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Cut.ogg",
+        "use": "Café kitchen \"chop\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/DUN_Ember.ogg",
+      "title": "DUN_Ember",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "1699701df5b9a5efc28655f26bc6e9a20bc92233f02096fdc7e71b92d0c1e832",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Ember.ogg",
+        "use": "Café kitchen \"sizzle\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/DUN_Water_Sport.ogg",
+      "title": "DUN_Water_Sport",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "a0bb38d2eecb8c1a62df97ac09f66b5b69840f5a8517b55e1d7b7ee418e5c2e8",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Water_Sport.ogg",
+        "use": "Café kitchen \"pour\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/EVT_Assembly_Bell.ogg",
+      "title": "EVT_Assembly_Bell",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "8c57893883c093df17402c1cc81c73004003a8304c719260d05b68ea304a396e",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/EVT_Assembly_Bell.ogg",
+        "use": "Café kitchen \"order bell\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/EVT_CH02_Item_Place.ogg",
+      "title": "EVT_CH02_Item_Place",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "1711246ed159ddfcec41511abbfbf172d586a5e8d83d5c2ea7f63bf0ffeb1275",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/EVT_CH02_Item_Place.ogg",
+        "use": "Café kitchen \"plate clink\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/EVT_Emote_Complain_2.ogg",
+      "title": "EVT_Emote_Complain_2",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "fb631fdd259e76e004bc254a39abc2332fb0dc11d436e9987b8d643656ca8486",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/EVT_Emote_Complain_2.ogg",
+        "use": "Café kitchen \"customer cross\" stand-in (src/app/shared/config/kitchen-sfx.config.ts; owner-approved stand-ins, #873)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-09-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
       "path": "sound/blue_rescue_team/1-1-intro.mp3",
       "title": "Intro",
       "kind": "music",

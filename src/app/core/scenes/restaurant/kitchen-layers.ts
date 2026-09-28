@@ -60,6 +60,12 @@ export interface KitchenLayer {
      * grips a knife, doc 45 §16.2) hands back what is still a step.
      */
     filterMove?(dir: KitchenDir): KitchenDir;
+    /**
+     * One of the local chef's intents just went out through `submit` — the
+     * press itself, a round trip before the state shows it. R8's FX layer
+     * sounds a knife stroke here (doc 45 §3.5: "sound on the press").
+     */
+    submitted?(intent: KitchenIntent): void;
     destroy(): void;
 }
 

@@ -186,6 +186,14 @@ for (let offset = 0; offset < audio.length; offset += 8) {
     }));
 }
 
+// Rows recorded by hand — evidence other than the CDN sound manifest, such as
+// the café kitchen's sound/battle stand-ins — are carried over, not swept.
+try {
+    const previous = JSON.parse(await readFile(`${OUT}/audio.json`, 'utf8')) as { assets: typeof audio };
+    audio.push(...previous.assets.filter(row => row.evidence !== 'sound/manifest.json'));
+    audio.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+} catch { /* first capture */ }
+
 // Write only after every fetch/parse succeeds. A failed capture must not replace
 // a reviewed inventory with a partial network sweep.
 await mkdir(OUT, { recursive: true });

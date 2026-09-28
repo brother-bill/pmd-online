@@ -5,6 +5,7 @@ import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { WALKER_FEET_DY } from './district-plumbing';
 import {
     RESTAURANT_FACADE,
+    RESTAURANT_FACADE_TEXTURE,
     facadeLayout,
     picnicBaskets,
     smokePuffs,
@@ -13,10 +14,11 @@ import {
 } from './restaurant-facade';
 
 /**
- * Spinda's Café from outside (doc 45 §5.2): the shapes are where the
- * placement said they would be — a ~96×72 front standing on Spinda's post,
- * clear of every townsfolk and prop the map places — and the moving parts
- * (the smoke, the walk-behind fade) behave.
+ * Spinda's Café from outside (doc 45 §5.2): the front is where the
+ * placement said it would be — a 120×80 painting standing on Spinda's post,
+ * clear of every townsfolk and prop the map places, with the text, spiral,
+ * doorways and smoke over the places the painting drew them — and the
+ * moving parts (the smoke, the walk-behind fade) behave.
  */
 
 const FIXTURE = NORTH_OBSTACLES as ObstacleFixture;
@@ -43,6 +45,28 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         const { sign, signText, spiral } = LAYOUT;
         expect(signText.x - half).toBeGreaterThanOrEqual(spiral.x + RESTAURANT_FACADE.spiralRadius);
         expect(signText.x + half).toBeLessThanOrEqual(sign.x + sign.w);
+    });
+
+    it('sits the painting’s own features where the painting drew them (facade-v1, #873)', () => {
+        const x = (p: { x: number }) => p.x - ANCHOR.x;
+        const dy = (p: { y: number }) => p.y - LAYOUT.baseY;
+        // The painting (origin 0.5, 1 at anchor.x, baseY) covers exactly the eaves and the chimney's cap.
+        expect(LAYOUT.roof.eavesLeft).toBe(ANCHOR.x - RESTAURANT_FACADE_TEXTURE.width / 2);
+        expect(LAYOUT.roof.eavesRight).toBe(ANCHOR.x + RESTAURANT_FACADE_TEXTURE.width / 2);
+        expect(dy(LAYOUT.chimney)).toBe(-RESTAURANT_FACADE_TEXTURE.height);
+        // The name on the blank board, the special on the chalkboard, smoke out of the stone chimney.
+        expect(dy(LAYOUT.signText)).toBe(-50);
+        expect({ x: x(LAYOUT.chalkText), y: dy(LAYOUT.chalkText) }).toEqual({ x: -20, y: -20 });
+        expect(RESTAURANT_FACADE.chalkTextMaxWidth).toBe(20);
+        expect({ x: x(LAYOUT.flue), y: dy(LAYOUT.flue) }).toEqual({ x: 42, y: -80 });
+        expect(LAYOUT.chimney.w).toBe(10);
+        // The two painted doorways sit inside the doors the stations stand at.
+        const [first, second] = LAYOUT.doorways;
+        expect(first.x).toBeGreaterThanOrEqual(LAYOUT.door.x);
+        expect(first.x + first.w).toBeLessThanOrEqual(LAYOUT.door.x + LAYOUT.door.w);
+        expect(second.x).toBeGreaterThanOrEqual(LAYOUT.cafe3dDoor.x);
+        expect(second.x + second.w).toBeLessThanOrEqual(LAYOUT.cafe3dDoor.x + LAYOUT.cafe3dDoor.w);
+        expect(first.y + first.h).toBeLessThan(LAYOUT.baseY);
     });
 
     it('is a two-door front standing on Spinda’s post, with the 3D door to its right', () => {
