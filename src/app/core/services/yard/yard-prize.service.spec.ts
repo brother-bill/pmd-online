@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DatabaseService } from '../database/database.service';
+import type { PmdPendingGrant, PmdTownRecords } from '../database/database.service';
+import { fakeDatabaseService } from '../database/database.testing';
+import { DialogService } from '../dialog/dialog.service';
+import { ChatService } from '../chat/chat.service';
+import { YardPrizeService } from './yard-prize.service';
+import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { getYardPrize, yardPrizeGrantId } from '../../../shared/config/yard-prizes';
+
+/**
+ * The prize wall end to end, over the real save layer: `SaveService`'s
+ * serialised town-records mutation for the payment, the real
+ * `ItemGrantService` for a table, the real `TownRecordsService` unlock list
+ * for a phrase. Only the chat is a stand-in — its unlock set is the one
+ * thing read here, and the real service boots the whole party layer.
+ */
+
+const NOW = new Date(2026, 8, 28, 12);
+const CHESS = 'yard-table-chess';
+const GOOD_GAME = 'yard-phrase-good-game';
+const REGULAR = 'yard-title-regular';
+
+function setup(yard: Partial<YardRecords> = {}) {
+    const fake = fakeDatabaseService({
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        townRecords: [
+            {
+                id: 'main',
+                pendingRegistrations: [],
+                pendingReleases: [],
+                pendingRunReports: [],
+                pendingPrizes: [],
+                collectedIds: [],
+                updatedAt: '',
+                yard: { ...emptyYardRecords(), ...yard },
+            },
+        ],
+    });
+    const unlocked = signal<ReadonlySet<string>>(new Set(['social.hello']));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: DatabaseService, useValue: fake.service },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: DialogService, useValue: { open: () => { throw new Error('no panel'); } } },
+            { provide: ChatService, useValue: { unlockedPhraseIds: unlocked } },
+        ],
+    });
+    const c = fake.collections;
+    return {
+        wall: TestBed.inject(YardPrizeService),
+        unlocked,
+        town: () => c.pmdTownRecords.rows[0] as unknown as PmdTownRecords,
+        bag: () => c.pmdBag.rows as { itemId: string; qty: number }[],
+        grants: () => c.pmdPendingGrants.rows as unknown as PmdPendingGrant[],
+    };
+}
+
+describe('YardPrizeService — buying (doc 26 §5)', () => {
+    it('a table: spends the tickets and hands the piece over to the bag', async () => {
+        const h = setup({ tickets: 35 });
+
+        const bought = await h.wall.buy(CHESS, NOW);
+
+        expect(bought).toMatchObject({ ok: true, delivery: 'bag' });
+        expect(h.town().yard).toMatchObject({ tickets: 5, prizes: [CHESS] });
+        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+        expect(h.grants()).toEqual([
+            expect.objectContaining({ id: yardPrizeGrantId(CHESS), status: 'settled', source: 'yard' }),
+        ]);
+    });
+
+    it('a phrase: spends the tickets, stores the unlock, and puts it on the menu now', async () => {
+        const h = setup({ tickets: 6 });
+
+        const bought = await h.wall.buy(GOOD_GAME, NOW);
+
+        expect(bought).toMatchObject({ ok: true, delivery: 'unlocked' });
+        expect(h.town().yard).toMatchObject({ tickets: 0, prizes: [GOOD_GAME] });
+        expect(h.town().quickChatUnlocked).toEqual(['social.good-game']);
+        expect(h.unlocked().has('social.good-game')).toBe(true);
+        expect(h.unlocked().has('social.hello')).toBe(true);
+        expect(h.bag()).toEqual([]);
+    });
+
+    it('a title: refused as not on sale, with nothing spent — nothing can hand one over yet', async () => {
+        const h = setup({ tickets: 50 });
+
+        const refused = await h.wall.buy(REGULAR, NOW);
+
+        expect(refused).toMatchObject({ ok: false, reason: 'not-on-sale', short: 0 });
+        expect(h.town().yard).toMatchObject({ tickets: 50, prizes: [] });
+    });
+
+    it('refuses when the tickets are short, says by how many, and writes nothing', async () => {
+        const h = setup({ tickets: 25 });
+        const before = h.town().updatedAt;
+
+        const refused = await h.wall.buy(CHESS, NOW);
+
+        expect(refused).toMatchObject({ ok: false, reason: 'short', short: 5 });
+        expect(h.town().yard).toMatchObject({ tickets: 25, prizes: [] });
+        expect(h.town().updatedAt).toBe(before);
+        expect(h.bag()).toEqual([]);
+        expect(h.grants()).toEqual([]);
+    });
+
+    it('refuses a second buy of a one-time prize, and charges nothing for it', async () => {
+        const h = setup({ tickets: 20 });
+        await h.wall.buy(GOOD_GAME, NOW);
+
+        const again = await h.wall.buy(GOOD_GAME, NOW);
+
+        expect(again).toMatchObject({ ok: false, reason: 'owned' });
+        expect(h.town().yard).toMatchObject({ tickets: 14, prizes: [GOOD_GAME] });
+    });
+
+    it('two presses racing each other buy the prize once', async () => {
+        const h = setup({ tickets: 70 });
+
+        const [first, second] = await Promise.all([h.wall.buy(CHESS, NOW), h.wall.buy(CHESS, NOW)]);
+
+        expect([first.ok, second.ok].sort()).toEqual([false, true]);
+        expect(h.town().yard).toMatchObject({ tickets: 40, prizes: [CHESS] });
+        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+    });
+
+    it('refuses an id the wall does not carry', async () => {
+        const h = setup({ tickets: 99 });
+        await expect(h.wall.buy('yard-nothing', NOW)).resolves.toMatchObject({
+            ok: false,
+            reason: 'unknown',
+        });
+        expect(h.town().yard?.tickets).toBe(99);
+    });
+});
+
+describe('YardPrizeService — reconcile', () => {
+    it('delivers what was paid for but never handed over, once', async () => {
+        // A tab that died between the payment and the delivery.
+        const h = setup({ tickets: 0, prizes: [CHESS, GOOD_GAME] });
+
+        const ledger = await h.wall.reconcile(NOW);
+        await h.wall.reconcile(NOW);
+
+        expect(ledger.prizes).toEqual([CHESS, GOOD_GAME]);
+        expect(h.bag()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
+        expect(h.town().quickChatUnlocked).toEqual(['social.good-game']);
+        expect(getYardPrize(CHESS)?.furnitureId).toBe('chess_table');
+    });
+});
