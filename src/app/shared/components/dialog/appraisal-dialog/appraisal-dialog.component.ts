@@ -30,15 +30,6 @@ const APPRAISAL_STYLES = `
         max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333));
     }
 
-    /* The title is i18n-keyed and ja.json renders it in kana, which the
-       80-codepoint game font does not carry — so the heading is sized by a
-       fallback face and must state its own line box rather than inherit the
-       global h2.title 0.625. Same rule, same reason, as the Kecleon
-       counter's; ui-scale.config.spec.ts fails if a title skips it. */
-    app-pmd-dialog-frame h2.title {
-        line-height: 1.2;
-    }
-
     .title {
         margin: 0 0 8px;
         font-size: calc(16px * var(--ui-font-scale, 1));

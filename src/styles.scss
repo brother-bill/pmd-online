@@ -155,6 +155,18 @@
     line-height: 0.625;
 }
 
+// ...except where the title is set in a FALLBACK face, which 0.625 halves:
+// every pack but English (<html lang> follows the active pack), and the
+// English titles that carry a glyph the game font lacks, which say so with
+// class="title fallback-face". This is the ONE place that box is declared —
+// a dialog does not re-declare it. Value, reasoning and the guard:
+// UI_FALLBACK_LINE_HEIGHT in shared/config/ui-scale.config.ts.
+.pmd-dialog-pane h2.title:lang(es),
+.pmd-dialog-pane h2.title:lang(ja),
+.pmd-dialog-pane h2.title.fallback-face {
+    line-height: 1.2;
+}
+
 // The one dialog/overlay action button. ~15 dialogs used to paste this
 // exact rgba-white block into their component styles; keep the look here
 // and give templates class="pmd-button" (+ --primary for the filled CTA).

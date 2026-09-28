@@ -221,7 +221,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                  body measuring exactly zero. -->
             <div class="board-head" pmdDialogHeader>
                 <div class="head-row">
-                    <h2 class="title">{{ t('story.register.title') }}</h2>
+                    <h2 class="title fallback-face">{{ t('story.register.title') }}</h2>
                     <app-pmd-tab-strip
                         #strip="pmdTabStrip"
                         class="tabs"
@@ -686,21 +686,6 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             app-pmd-dialog-frame.panelled {
                 height: auto;
-            }
-
-            /* "Team & Guild Register" — the ampersand is one of the glyphs
-               PKMN-Mystery-Dungeon.ttf does not carry (it has 80 codepoints),
-               so a fallback face with much taller metrics renders it and it
-               is the ampersand that sizes this line box. Override the global
-               h2.title box (styles.scss, 0.625 = the game font's own) with
-               one the fallback fits: 1.2 lands within ~2 device px of what
-               line-height:normal was already producing here, and unlike
-               normal it stays proportional through the pane zoom.
-               Specificity (0,2,2) beats the global rule outright rather than
-               betting on stylesheet order. ui-scale.config.spec.ts fails if a
-               title picks up a non-font glyph without doing this. */
-            app-pmd-dialog-frame h2.title {
-                line-height: 1.2;
             }
 
             /* The whole header, as two wrapping rows. Every child states

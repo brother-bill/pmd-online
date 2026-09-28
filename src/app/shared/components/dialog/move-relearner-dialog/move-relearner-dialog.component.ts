@@ -104,14 +104,6 @@ type Step = 'member' | 'page' | 'move' | 'forget';
                 max-height: calc(78dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            /* Its own line box: the Japanese title is CJK, which the game
-               font does not carry, so the fallback face sizes the line and
-               the global h2.title 0.625 would halve it. Specificity (0,2,2)
-               beats the global rule outright (ui-scale.config.spec.ts). */
-            app-pmd-dialog-frame h2.title {
-                line-height: 1.2;
-            }
-
             .title {
                 margin: 0 0 2px;
                 font-size: calc(18px * var(--ui-font-scale, 1));

@@ -34,7 +34,7 @@ export interface HomeRoomsData {
     `,
     styles: [`
         app-pmd-dialog-frame { width: 320px; }
-        h2.title { line-height: 1.3; margin: 0 0 8px; font-size: calc(16px * var(--ui-font-scale, 1)); }
+        h2.title { margin: 0 0 8px; font-size: calc(16px * var(--ui-font-scale, 1)); }
         button { margin: 4px 0; padding: 8px 12px;
             font-size: calc(12px * var(--ui-font-scale, 1)); line-height: 1.3; }
     `],

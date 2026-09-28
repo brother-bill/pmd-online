@@ -55,7 +55,7 @@ function previewOf(def: AccessoryDefinition): Preview {
     imports: [PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('title')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('title') }} — {{ data.species }}</h2>
+            <h2 class="title fallback-face" pmdDialogHeader>{{ t('title') }} — {{ data.species }}</h2>
             <div class="pane">
                 <p class="hint">{{ t('hint') }}</p>
                 <ul class="choices" [appPmdCursorList]="choices" pageSize="auto"
@@ -101,7 +101,6 @@ function previewOf(def: AccessoryDefinition): Preview {
     `,
     styles: [`
         app-pmd-dialog-frame { width: 320px; }
-        app-pmd-dialog-frame h2.title { line-height: 1.2; }
         .pane { display: flex; flex-direction: column; height: 180px; max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
         .choices { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; }
         .hint { margin: 0 0 6px; }
