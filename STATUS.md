@@ -336,8 +336,13 @@ exists.
 - Rescue server lifecycle: claims never expire (doc suggests a 2h lock);
   thank-you item mail (`PmdRescueThanks` entity exists, no UI); abandoning a
   claimed rescue leaves the job locked until the 48h expiry
-- MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
-  migration keeps reinforcement suppression until next floor
+- MP: per-enemy pathing not host-replicated (cosmetic drift)
+- ~~**MP: a mid-floor host migration keeps reinforcement suppression until
+  next floor.**~~ **Closed** (2026-09-28): the boot-time
+  `suppressReinforcements` boolean is gone; the reinforcement gate reads the
+  live `isPuppet()` (`puppetEnemyPhase`), so a promoted host spawns on the
+  next interval and a demoted one stops
+  (`shared/lib/dungeon/turn-system/reinforcement-authority.spec.ts`).
 - ~~**MP: peer→host intents have no ack or retry.**~~ **Closed**
   (2026-09-28): the dungeon-floor channel is sequenced, acked and
   resent since 2026-09-25 (`cd75f766`; `shared/lib/multiplayer/intent-outbox.ts`,
