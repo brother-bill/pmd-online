@@ -771,7 +771,12 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 transform: translateX(-50%);
                 padding: 6px 12px;
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                border: 2px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.5));
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
+                   (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
+                border: 2px solid rgba(255, 255, 255, 0.5);
                 border-radius: 6px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
@@ -799,7 +804,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 box-sizing: border-box;
                 padding: 12px 18px;
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                border: 3px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.5));
+                border: 3px solid rgba(255, 255, 255, 0.5);
                 border-radius: 9px;
                 pointer-events: none;
             }

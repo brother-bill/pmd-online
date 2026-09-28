@@ -374,7 +374,7 @@ interface VisitRow {
                 margin: 0;
                 min-height: calc(13px * var(--ui-font-scale, 1));
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .actions {

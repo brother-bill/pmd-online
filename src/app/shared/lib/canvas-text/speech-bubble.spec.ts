@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { createSpeechBubble } from './speech-bubble';
 import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
 import { addWorldText, worldTextRasterOf } from './canvas-text';
+import { PMD_INFO } from '../../config/ui-colours.config';
 import {
     RENDER_SCALE_CHANGED,
     installDevicePixelCanvas,
@@ -682,7 +683,7 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
             };
             // …and a name label, at the sprite's own (fractional) x.
             const label = addWorldText(scene, zoom, 583.72, 318.4 - 26, 'Pikachu', 8, {
-                color: '#80d8ff',
+                color: PMD_INFO,
             }) as unknown as typeof bubbleText;
             label.world = {
                 left: 583.72 - (label.width * label.scaleX) / 2,

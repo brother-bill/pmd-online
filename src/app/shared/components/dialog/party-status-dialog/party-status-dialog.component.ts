@@ -237,7 +237,7 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
             }
 
             .member.self {
-                border-color: #80d8ff;
+                border-color: var(--pmd-info);
             }
 
             /* A second, non-colour cue for a gone member: the dashed edge.

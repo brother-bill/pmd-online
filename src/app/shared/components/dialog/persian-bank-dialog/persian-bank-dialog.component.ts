@@ -140,7 +140,7 @@ import type { TerrainId } from '../../../config/terrain-registry';
             }
 
             .balance.banked {
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .hint {
@@ -190,7 +190,7 @@ import type { TerrainId } from '../../../config/terrain-registry';
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .deeds {

@@ -387,7 +387,13 @@ interface ParkableLoop {
                 gap: 6px;
                 padding: 8px 10px;
                 background: rgba(8, 14, 28, 0.92);
-                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 over this panel's rgba(8, 14, 28,
+                   >= 0.85) is >= 4.4:1 (WCAG 1.4.11); --hud-panel-border, at
+                   0.28, is only 2.4:1. */
+                border: 1px solid rgba(255, 255, 255, 0.5);
             }
             .controls-panel[hidden] {
                 display: none;
@@ -478,7 +484,7 @@ interface ParkableLoop {
                 max-width: 80%;
                 padding: 6px 10px;
                 background: rgba(8, 14, 28, 0.85);
-                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+                border: 1px solid rgba(255, 255, 255, 0.5);
                 text-align: center;
             }
             .result-head,

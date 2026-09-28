@@ -870,7 +870,7 @@ function resolveItemId(text: string): string {
             .hint,
             .page-label {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .reference {
@@ -931,7 +931,7 @@ function resolveItemId(text: string): string {
                 margin: 0;
                 min-height: calc(14px * var(--ui-font-scale, 1));
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .delayed {

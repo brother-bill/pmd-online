@@ -189,7 +189,7 @@ export type RescueRewardResult = RescueRewardOption | null;
 
             .source {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .action {
