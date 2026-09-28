@@ -145,6 +145,10 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     let releaseSession: () => void;
     /** url → the response the next fetch of it gets. */
     let routes: Map<string, () => Response>;
+    /** Whether the recovery screen has thrown the local database away. */
+    let recreated: boolean;
+    /** Whether that fresh database then opened. */
+    let recreateOpens: boolean;
 
     function json(status: number, body: unknown): Response {
         return new Response(JSON.stringify(body), {
@@ -175,7 +179,15 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                     provide: DatabaseService,
                     // Progress lives outside SaveService but inside the same
                     // save, so it reads back from the same fixture state.
-                    useValue: { getProgress: () => Promise.resolve(save.state.progress) },
+                    useValue: {
+                        getProgress: () => Promise.resolve(save.state.progress),
+                        // The save-database recovery screen's half.
+                        recreated: () => recreated,
+                        recreate: () => {
+                            recreated = true;
+                            return Promise.resolve(recreateOpens);
+                        },
+                    },
                 },
                 {
                     provide: PmdAuthService,
@@ -225,6 +237,8 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         save = fakeSave();
         calls = [];
         signedIn = true;
+        recreated = false;
+        recreateOpens = true;
         routes = new Map();
         sessionReady = new Promise<void>(resolve => (releaseSession = resolve));
 
@@ -569,5 +583,47 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         expect(await sync.pushSnapshot()).toBe(false);
         expect(saveCalls()).toHaveLength(0);
         expect(sync.conflict()).toBeNull();
+    });
+
+    // ─── The save-database recovery screen (2026-09-28) ───
+
+    it('the recovery restore imports the cloud save into a recreated database and pushes nothing', async () => {
+        serveCloud(serverBlob());
+        const sync = makeService();
+        releaseSession();
+        await settle();
+        calls = [];
+
+        expect(await sync.restoreIntoRecreatedDatabase(serverBlob())).toBe(true);
+        expect(recreated).toBe(true);
+        expect(save.state.profile.teamName).toBe('Team Cloud');
+        expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
+    });
+
+    it('does not import when the fresh database would not open either', async () => {
+        recreateOpens = false;
+        const sync = makeService();
+        releaseSession();
+        await settle();
+        const before = save.state.profile.teamName;
+
+        expect(await sync.restoreIntoRecreatedDatabase(serverBlob())).toBe(false);
+        expect(save.state.profile.teamName).toBe(before);
+    });
+
+    it('a boot pass that waited out a failed open decides nothing about the recreated, empty save', async () => {
+        // The boot pull came back empty (offline at boot, say) — on its own
+        // that means "push this device's save". But the database this pass
+        // was waiting on is the one the recovery screen just threw away; its
+        // "fresh install" is the gap before the cloud save is imported, and
+        // pushing it would overwrite the save being restored.
+        const sync = makeService();
+        recreated = true;
+        releaseSession();
+        await settle();
+
+        expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
+        expect(await sync.pushSnapshot()).toBe(false);
+        expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
     });
 });

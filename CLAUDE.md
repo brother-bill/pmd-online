@@ -224,6 +224,21 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - RNG: `chance()/randInt()/pick()` in `shared/lib/dungeon/rng.ts`; each
   consumes exactly one seeded draw (determinism).
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts`.
+- Save schemas (`database.schema.ts`): a version bump needs exactly one
+  strategy per version in `saveCollections()` — a missing one is DM4 on every
+  returning player's boot (#436), an extra one is COL12 under RxDB dev-mode —
+  AND `pnpm run generate:save-schema-fixture`. That records today's
+  fingerprints and the PREVIOUS version of each schema from git, and refuses
+  a schema edited without a bump (RxDB hashes the whole schema, descriptions
+  too: same version + different hash = DB6 for every existing save).
+  `database.migration-round-trip.spec.ts` fails until you regenerate, then
+  opens a previous-version save with today's build — so the new migration is
+  tested with no further work. Only the latest step per collection is kept,
+  by the owner's call (2026-09-28). The database is opened only through
+  `openSaveDatabase` (Web Lock, stale-ERROR reset, bounded per-collection
+  migration); a failed open is `DatabaseService.openFailure`, which the
+  recovery dialog shows — never a bare `logger.error` behind a `ready` that
+  never resolves.
 - Tile→pixel: `tileToWorld()/worldToTile()` next to DungeonConfig.
 - Keyboard defaults: Phaser's `KeyboardManager` listens on **window** and
   `preventDefault()`s every captured key — and `createCursorKeys()` /

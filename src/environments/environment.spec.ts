@@ -18,6 +18,13 @@ describe('environments', () => {
         expect(dev.debugHooks).toBe(false);
     });
 
+    it('only a shipped build may report to the error tracker', () => {
+        // A developer's broken local save, or the suite's deliberate ones,
+        // must never land in the tracker next to players' real failures.
+        expect(dev.sentryLoaderUrl).toBe('');
+        expect(e2e.sentryLoaderUrl).toBe('');
+    });
+
     it('the e2e build skips the password gate and keeps the real CDN', () => {
         // `password-gate.ts` returns early when production is false; a gate
         // in front of the suite would fail every spec at the first goto.

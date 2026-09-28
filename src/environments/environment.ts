@@ -25,4 +25,11 @@ export const environment = {
      * the hooks and nothing else.
      */
     debugHooks: false,
+    /**
+     * Sentry's Loader Script for this app (`https://js.sentry-cdn.com/<public
+     * key>.min.js`); empty = reports go to the console only. Loaded on the
+     * first report, never at boot — see `CrashReportService`. Dev and e2e stay
+     * empty (`environment.spec.ts`).
+     */
+    sentryLoaderUrl: '',
 };

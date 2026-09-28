@@ -260,6 +260,10 @@ export class SyncService {
      * offer instead of being swallowed as a failed push.
      */
     private async putSnapshot(options: { fork?: boolean } = {}): Promise<boolean> {
+        // A session that threw its local save away (the recovery screen) holds
+        // an empty database until the restore lands, and reloads straight
+        // after it. Nothing it could send is a save anybody played.
+        if (this.db.recreated()) return false;
         const token = await this.auth.getValidAccessToken();
         if (!token) return false;
         try {
@@ -418,6 +422,13 @@ export class SyncService {
             this.save.getProfile(),
             this.save.isFreshInstall(),
         ]);
+        // Those reads wait on `DatabaseService.ready`. If the database failed
+        // to open, the boot pass sat here until the recovery screen recreated
+        // it — and what it would now read as "a fresh install" is the empty
+        // database that screen's own restore is about to fill. Deciding
+        // anything from it (a push, from a pull that failed at boot) could
+        // overwrite the cloud save being restored.
+        if (this.db.recreated()) return { action: 'offline', done: true };
         const stamp = this.acceptedStamp();
 
         const action: SyncAction = decideSyncAction({
@@ -515,6 +526,26 @@ export class SyncService {
         } finally {
             this.lease.release();
         }
+    }
+
+    /**
+     * The save-database recovery screen's restore: throw the local database
+     * away, open a fresh one and import `blob` into it — fetched by the
+     * caller FIRST (`pullSnapshot`), so nothing is deleted on the strength of
+     * a cloud save that is not there. Holds the push gate throughout.
+     *
+     * Resolves true once the snapshot is in; the caller reloads the page, so
+     * every service starts again from the restored save rather than from
+     * whatever it read out of the empty database in between.
+     */
+    async restoreIntoRecreatedDatabase(blob: PmdSaveBlob): Promise<boolean> {
+        return this.hold(
+            (async () => {
+                if (!(await this.db.recreate())) return false;
+                await this.restoreFromServer(blob);
+                return true;
+            })(),
+        );
     }
 
     async restoreFromServer(blob: PmdSaveBlob): Promise<void> {

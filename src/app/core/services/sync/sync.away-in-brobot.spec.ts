@@ -81,7 +81,10 @@ describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
                         dropAwayInBrobot,
                     },
                 },
-                { provide: DatabaseService, useValue: { getProgress: async () => state.progress } },
+                {
+                    provide: DatabaseService,
+                    useValue: { getProgress: async () => state.progress, recreated: () => false },
+                },
                 {
                     provide: PmdAuthService,
                     useValue: {

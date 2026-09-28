@@ -28,4 +28,6 @@ export const environment = {
     // the real ones.
     assetBaseUrl: 'https://assets.tahatime.com',
     debugHooks: true,
+    /** Never report from the suite — see `CrashReportService`. */
+    sentryLoaderUrl: '',
 };
