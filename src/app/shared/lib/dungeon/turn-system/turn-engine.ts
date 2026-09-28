@@ -17,7 +17,15 @@ import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../kecleon-shop';
 import { dungeonBuyPrice, dungeonSellPrice } from '../../../config/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
-import { ALL_OFFSETS, chebyshev, deltaToDir, dirToDelta, DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import {
+    ALL_OFFSETS,
+    chebyshev,
+    deltaToDir,
+    dirToDelta,
+    DIRECTION_OFFSETS,
+    manhattan,
+    ROW_MAJOR_OFFSETS,
+} from '../grid-util';
 import { clampStepDurationMs, defaultStepDurationMs } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
 import { isEnemy } from './entity-queries';
@@ -189,13 +197,6 @@ export interface TurnPacingReport {
  * 'all' is solo/classic; a party splits the personal and shared clocks.
  */
 export type WorldPhaseScope = 'all' | 'shared' | 'personal';
-
-/** The 8 adjacent tile offsets — Synchronize / Aftermath area effects. */
-const NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
-    [-1, -1], [0, -1], [1, -1],
-    [-1, 0], [1, 0],
-    [-1, 1], [0, 1], [1, 1],
-];
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -3650,8 +3651,8 @@ export class TurnEngine implements TurnEngineContext {
             return;
         }
         const sourceIsTeam = source.isPlayer || source.isAlly;
-        for (const [dx, dy] of NEIGHBOR_OFFSETS) {
-            const foe = this.getEntityAt({ x: source.position.x + dx, y: source.position.y + dy });
+        for (const d of ROW_MAJOR_OFFSETS) {
+            const foe = this.getEntityAt({ x: source.position.x + d.x, y: source.position.y + d.y });
             if (!foe || foe.stats.hp <= 0 || foe.isRemotePeer) continue;
             if ((foe.isPlayer || foe.isAlly) === sourceIsTeam) continue; // same side
             if (this.statusEngine.apply(foe, status, (key, params) => this.addMessage(key, params))) {
@@ -3680,8 +3681,8 @@ export class TurnEngine implements TurnEngineContext {
         }
         const dmg = Math.max(1, Math.round(defeated.stats.maxHp * 0.25));
         let hit = false;
-        for (const [dx, dy] of NEIGHBOR_OFFSETS) {
-            const e = this.getEntityAt({ x: defeated.position.x + dx, y: defeated.position.y + dy });
+        for (const d of ROW_MAJOR_OFFSETS) {
+            const e = this.getEntityAt({ x: defeated.position.x + d.x, y: defeated.position.y + d.y });
             if (!e || e.stats.hp <= 0 || e.id === defeated.id || e.isRemotePeer) continue;
             this.recordFatalDamage(e, { source: defeated.speciesName, move: 'Aftermath', damage: dmg });
             e.stats.hp = Math.max(0, e.stats.hp - dmg);
@@ -4904,8 +4905,7 @@ export class TurnEngine implements TurnEngineContext {
     private revealAdjacentHiddenStairs(pos: GridPosition): void {
         for (const stair of this.dungeonState.getStairLocations()) {
             if (!stair.hidden || stair.seen) continue;
-            const cheb = Math.max(Math.abs(stair.x - pos.x), Math.abs(stair.y - pos.y));
-            if (cheb > 1) continue;
+            if (chebyshev(stair, pos) > 1) continue;
             if (this.dungeonState.revealHiddenStairs(stair.x, stair.y)) {
                 this.addMessage('dungeon.log.stairs.hidden-revealed');
                 EventBus.emit(AppEvents.HIDDEN_STAIRS_REVEALED, { x: stair.x, y: stair.y });
