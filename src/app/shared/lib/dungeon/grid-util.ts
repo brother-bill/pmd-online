@@ -60,6 +60,29 @@ export function pmdDirIndex(dir: string): number {
 /** All 8 neighbor deltas, in DIR_ORDER. */
 export const ALL_OFFSETS: readonly GridPosition[] = DIR_ORDER.map(d => DIRECTION_OFFSETS[d]);
 
+/*
+ * The same 8 deltas in two other orders. A loop that draws RNG, emits, or
+ * stops early per neighbour is keyed to its walk order, so these are NOT
+ * interchangeable with ALL_OFFSETS — pick the one the call site always used.
+ */
+
+/**
+ * Reading order: top row left→right, then the middle, then the bottom row.
+ * Synchronize / Aftermath walk it, so it decides whose log line comes first.
+ */
+export const ROW_MAJOR_OFFSETS: readonly GridPosition[] = (
+    ['up-left', 'up', 'up-right', 'left', 'right', 'down-left', 'down', 'down-right'] as const
+).map(d => DIRECTION_OFFSETS[d]);
+
+/**
+ * The four cardinals clockwise from 'up', then the four diagonals clockwise
+ * from 'up-right'. The party-spawn BFS walks it, so it decides which peer
+ * gets which tile on every client.
+ */
+export const CARDINAL_FIRST_OFFSETS: readonly GridPosition[] = (
+    ['up', 'right', 'down', 'left', 'up-right', 'down-right', 'down-left', 'up-left'] as const
+).map(d => DIRECTION_OFFSETS[d]);
+
 export function dirToDelta(dir: Direction8): GridPosition {
     return DIRECTION_OFFSETS[dir];
 }
