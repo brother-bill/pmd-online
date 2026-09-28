@@ -377,6 +377,17 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
             return { heal: BALANCE.ingrainHeal, turns: BALANCE.ingrainEveryTurns };
         case 'blinker':
             return { tiles: BALANCE.blinkerSightTiles };
+        case 'whiffer':
+            // The share of an ordinary roll that still lands, off the same
+            // stage table the accuracy check reads — so the sentence moves
+            // with the row in STATUS_META, never with a copy of its number.
+            return {
+                percent: Math.round(
+                    stageToMultiplier(
+                        Math.max(0, 10 + (STATUS_META.whiffer.accuracyStages ?? 0)),
+                    ) * 100,
+                ),
+            };
         case 'encore':
         case 'disable':
             return { move: status.data?.moveName ?? '' };

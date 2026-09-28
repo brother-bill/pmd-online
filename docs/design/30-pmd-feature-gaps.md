@@ -33,13 +33,14 @@ the next audit can diff against it rather than re-read the tree.
 Status key: **done** · **partial** · **missing**. Evidence is a file, and a
 line where it helps.
 
-### 1.1 Status conditions (34 of ~39)
+### 1.1 Status conditions (37 of ~39)
 
 _The count is `StatusType` rows: the 12 the launch engine had, plus G4a's
 five defensive states, G4b's five utility ones, **G4c's four (#216) and
 G4d's eight (#241)**. Recounted 2026-09-22 against
 `entity-types.ts` — `StatusType` has 34 members. The heading read "22 of
-~35" until then, which was two whole passes out of date._
+~35" until then, which was two whole passes out of date. **2026-09-28:** 37,
+with Whiffer, Sleepless and Embargo (row below)._
 
 _The denominator moved too, and upward: G4d's audit of the shipped move
 descriptions named **three EoS conditions nobody had listed** — Whiffer
@@ -49,7 +50,8 @@ Smokescreen causes Whiffer, not Blinker, and Embargo is its own condition,
 not Muzzled, so neither move was pressed into service for a state it does
 not cause. Still missing, then: **Cross-Eyed, Transformed, Whiffer, Embargo,
 Sleepless** — five, two of which (Cross-Eyed, Transformed) G4d withheld
-rather than half-build because it could not find them a producer._
+rather than half-build because it could not find them a producer. The other
+three landed 2026-09-28, so two remain._
 
 | Condition | Status | Evidence |
 |---|---|---|
@@ -64,6 +66,7 @@ rather than half-build because it could not find them a producer._
 | Ingrain, Perish Song | done (corrected 2026-09-22 — **#216**, G4c) | `move-support.ts` unhid them and `move-support.spec.ts` now pins them the other way; `'ingrain'` / `'perishSong'` are `StatusType` rows |
 | Torment, Disable | done (corrected 2026-09-22 — **#216**, G4c) | `'torment'` / `'disable'` are `StatusType` rows. The whitelist reasoning below still stands and is why they needed a pass of their own: their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
 | Nightmare, Napping, Blinker, Terrified, Invisible, Exposed, Muzzled, Magnet Rise | done (**#241**, G4d, 2026-09-21) | Eight `StatusType` rows, each shipped **with the producer it was missing** — the shipped PMD move descriptions turned out to be the specification (Rest → Napping, Nightmare → Nightmare, Foresight/Odor Sleuth → Exposed, Magnet Rise → Magnet Rise), and where no move caused the state a new item does: the **Blinker Seed** and its answer the **Eyedrop Seed**, and the **Invisify Orb** (§1.4). Knobs in `balance.config.ts` (`nappingTurns`, `nightmareTurns`/`nightmareDamage`, `blinkerTurns`/`blinkerSightTiles`, `terrifiedTurns`, `muzzledTurns`, `invisibleTurns`, `magnetRiseTurns`, `stenchTerrifyChance`, `runAwayHpFraction`) + AI weights; `exotic-statuses.spec.ts` |
+| Whiffer, Sleepless, Embargo | done (2026-09-28) | Three `StatusType` rows, each off a MOVE. Embargo rides its dex volatile (`mapDexStatus('embargo')`); the other two come from `MOVE_INFLICTED_STATUSES` (`move-support.ts`), which REPLACES the dex entry: Smokescreen → Whiffer (no longer an accuracy-stage drop), Worry Seed → Sleepless (not an ability swap; Truant is refused, per its description), Uproar → Sleepless on the user and its room team — Uproar's category is corrected to Status in `PMD_MOVE_OVERRIDES` (`pmdCategory`), because as the dex's 90-power Special attack with its canon party range it had been hitting the caster's own team. **Whiffer** is `accuracyStages: -10` on its `STATUS_META` row, added at `checkAccuracy` beside Compound Eyes (sure-hit moves stay sure). **Sleepless** refuses the sleep family plus Yawn (`SLEEPLESS_BLOCKS`) and, laid on a sleeper, wakes it — EoS keeps all of these in one slot. **Embargo** refuses use, throw and a peer revive by the afflicted in `ItemUseHandler`; held items keep working. Durations are table rows (10 turns each), boss-capped like the exotic eight; the enemy AI does not cast Uproar. `exotic-statuses.spec.ts` |
 | Cross-Eyed, Transformed | **missing** | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
 | **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
@@ -823,7 +826,8 @@ Gap track (pure code, can run now):
   Rise.~~ Done 2026-09-21 (**#241**) — §1.1. What it does NOT do,
   deliberately: Cross-Eyed and Transformed are withheld for want of a
   producer, and the three conditions its audit newly named (Whiffer,
-  Embargo, Sleepless) are recorded in §1.1 but not built. It also bumped
+  Embargo, Sleepless) are recorded in §1.1 but not built — since built,
+  2026-09-28 (§1.1). It also bumped
   `GENERATOR_VERSION` to **4**, because its three new floor-loot items
   remapped the seeded loot draw (§1.4).
 - **G9** the Secret Bazaar, sealed chambers + keys, deposit boxes. Done

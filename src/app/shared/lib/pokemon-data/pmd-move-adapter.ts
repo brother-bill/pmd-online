@@ -177,7 +177,8 @@ function adaptMove(move: Move): PMDMove {
     const range = override?.range ?? inferred.range;
     const target = override?.target ?? inferred.target;
     const cutsCorners = override?.cutsCorners ?? inferred.cutsCorners;
-    const animationType = override?.animationType ?? inferAnimationType(move.category, range);
+    const category = override?.pmdCategory ?? move.category;
+    const animationType = override?.animationType ?? inferAnimationType(category, range);
     // A typeless move is cast AS Normal, so it also looks Normal — the
     // fallback follows the resolved type, not the dex one.
     const type = (override?.isTypeless ? 'Normal' : move.type) as TypeName;
@@ -186,7 +187,7 @@ function adaptMove(move: Move): PMDMove {
         id: move.id,
         name: move.name,
         type,
-        category: move.category,
+        category,
         basePower: override?.pmdPower ?? move.basePower,
         accuracy: override?.pmdAccuracy ?? (move.accuracy === true ? 100 : move.accuracy),
         pp: override?.pmdPp ?? move.pp,

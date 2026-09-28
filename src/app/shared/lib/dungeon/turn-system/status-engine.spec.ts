@@ -322,6 +322,13 @@ describe('StatusEngine', () => {
                 'blinker',
                 'terrified',
                 'muzzled',
+                // The last three, all timed. Sleepless is here even when
+                // Uproar put it on your own side: it is not `beneficial`
+                // (Worry Seed is its other producer), so a tile reads it as
+                // the status problem it is on a foe.
+                'whiffer',
+                'sleepless',
+                'embargo',
             ]);
         });
 

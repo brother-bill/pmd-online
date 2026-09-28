@@ -937,6 +937,7 @@ export class TurnEngine implements TurnEngineContext {
                         playerAction.itemKey,
                         playerAction.targetPeerId,
                         this,
+                        this.playerAdapter,
                     );
                 } else {
                     // targetId: the party member the picker chose, or

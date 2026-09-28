@@ -238,7 +238,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
             'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
             'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
             'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
-            'invisible', 'magnetRise',
+            'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
         ]),
     ),
     'story.party.tactics.*.label': one(ALLY_TACTICS),

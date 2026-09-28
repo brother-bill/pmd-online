@@ -4512,7 +4512,10 @@
                 "muzzled": "Cannot eat. Belly keeps falling.",
                 "exposed": "Seen — no longer walks through walls.",
                 "invisible": "Enemies cannot pick it as a target.",
-                "magnetRise": "Ground-type moves pass underneath."
+                "magnetRise": "Ground-type moves pass underneath.",
+                "whiffer": "Its moves and attacks land only {{percent}}% as often.",
+                "sleepless": "Cannot fall asleep or grow drowsy.",
+                "embargo": "Cannot use or throw items. Its held item still works."
             }
         },
         "wiki": {
@@ -6035,6 +6038,20 @@
                     "applied": "{{name}} levitated on electromagnetism!",
                     "expired": "{{name}} settled back down.",
                     "floated": "It passed harmlessly under {{name}}!"
+                },
+                "whiffer": {
+                    "applied": "{{name}} was shrouded in smoke! Its moves will go wide!",
+                    "expired": "{{name}}'s aim came back."
+                },
+                "sleepless": {
+                    "applied": "{{name}} became sleepless!",
+                    "expired": "{{name}} can sleep again.",
+                    "woke": "{{name}} was roused and can't get back to sleep!"
+                },
+                "embargo": {
+                    "applied": "{{name}} was placed under an Embargo!",
+                    "expired": "{{name}}'s Embargo was lifted.",
+                    "blocked": "{{name}} is under an Embargo and can't use the {{item}}!"
                 }
             },
             "move": {
