@@ -86,3 +86,25 @@ export function randInt(n: number, rng: () => number = gameplayRng): number {
 export function pick<T>(arr: readonly T[], rng: () => number = gameplayRng): T {
     return arr[randInt(arr.length, rng)];
 }
+
+/**
+ * Weighted roulette: index `i` with probability weights[i] / total (one
+ * draw). The roll walks down the weights and stops at the first index that
+ * takes it to `<= 0`, so a roll landing exactly on a boundary belongs to the
+ * LOWER entry, and an all-zero list always answers 0. Only a roll the walk
+ * never absorbs (float residue, a NaN weight) reaches the last-index
+ * fallback. Callers compute their own weights (clamping, defaults) — this
+ * only rolls; an empty list answers -1.
+ */
+export function weightedIndex(
+    weights: readonly number[],
+    rng: () => number = gameplayRng,
+): number {
+    const total = weights.reduce((a, b) => a + b, 0);
+    let roll = rng() * total;
+    for (let i = 0; i < weights.length; i++) {
+        roll -= weights[i];
+        if (roll <= 0) return i;
+    }
+    return weights.length - 1;
+}
