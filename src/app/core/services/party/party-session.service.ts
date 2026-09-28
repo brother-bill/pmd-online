@@ -382,7 +382,6 @@ const MAX_PEERS = 7;
 
 /** The share code `stagePeer` marks a roomless session with (see there). */
 const STAGED_PARTY_CODE = 'STAGED';
-const PRESENCE_INTERVAL_MS = 3000;
 
 /**
  * Trystero party session (design doc 10 §2): serverless WebRTC rooms keyed
@@ -1136,7 +1135,7 @@ export class PartySessionService {
                       }
                     : null,
             );
-        }, PRESENCE_INTERVAL_MS);
+        }, BALANCE.partyPresenceIntervalMs);
         this.rttTimer = setInterval(() => this.pingTick(), BALANCE.partyPingProbeMs);
         return true;
     }

@@ -19,7 +19,6 @@ import type {
     TableState,
 } from '../../../shared/lib/multiplayer/seq-table';
 import {
-    TABLE_LEAVE_GRACE_MS,
     TableHost,
     applyTableEvent,
     hasTableGap,
@@ -97,7 +96,7 @@ export class TableSessionService {
     private paysYard = true;
     /** Peers who have said hello at this table (host election candidates). */
     private members = new Set<string>();
-    /** peerId → first sweep that missed them; drives TABLE_LEAVE_GRACE_MS. */
+    /** peerId → first sweep that missed them; drives `BALANCE.yardLeaveGraceMs`. */
     private missingSince = new Map<string, number>();
     /**
      * This client means to hold a seat (it opened the table, or pressed Sit
@@ -561,7 +560,7 @@ export class TableSessionService {
     /**
      * The table's one timer: the intent outbox (doc 39 §2.10), then the
      * presence sweep. A peer who vanishes keeps their seat for
-     * TABLE_LEAVE_GRACE_MS — long enough to survive a refresh, short enough
+     * `BALANCE.yardLeaveGraceMs` — long enough to survive a refresh, short enough
      * that the table isn't hostage to someone who closed the tab.
      */
     private startSweep(): void {
@@ -582,14 +581,14 @@ export class TableSessionService {
                 }
                 const since = this.missingSince.get(seat.id) ?? now;
                 this.missingSince.set(seat.id, since);
-                if (now - since >= TABLE_LEAVE_GRACE_MS) {
+                if (now - since >= BALANCE.yardLeaveGraceMs) {
                     this.missingSince.delete(seat.id);
                     this.members.delete(seat.id);
                     this.releaseSeat(seat.id);
                     this.forgetSender(seat.id);
                 }
             }
-        }, 2_000);
+        }, BALANCE.yardTableSweepMs);
     }
 
     /**

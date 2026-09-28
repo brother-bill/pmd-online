@@ -61,9 +61,6 @@ export interface VisitState {
     snapshot: HomeSnapshot | null;
 }
 
-/** How often the owner re-checks who is standing on their plot. */
-const HOST_TICK_MS = 1500;
-
 @Injectable({ providedIn: 'root' })
 export class HomeVisitStore {
     private readonly session = inject(PartySessionService);
@@ -104,7 +101,7 @@ export class HomeVisitStore {
     installHost(): void {
         if (this.hostTimer) return;
         this.session.onHomeSnap = (payload, fromPeerId) => this.receiveSnap(payload, fromPeerId);
-        this.hostTimer = setInterval(() => void this.serveVisitors(), HOST_TICK_MS);
+        this.hostTimer = setInterval(() => void this.serveVisitors(), BALANCE.homeVisitHostTickMs);
     }
 
     /** Test seam and teardown — stops the tick and forgets who we served. */
