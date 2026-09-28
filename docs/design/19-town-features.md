@@ -206,6 +206,9 @@ a stable 8-character code derived from `User.id` with a keyed hash; it is what
 players exchange out of band to add each other, exactly as party codes are
 exchanged today.
 
+> Owner decision (2026-09-28): the player card and friend code (with the
+> friends list below) are **parked** — not now, stability first.
+
 **The Guild Register** — the owner's verified/unverified split
 ([doc 28](28-guild-register.md)): a *registered* Pokémon or item is a
 server-authoritative record (starters, partners, raid prizes, vault goods);
@@ -417,7 +420,7 @@ key, both of which fall back to the local day key identically.
 - [x] `square.charter` scene shipped and i18n-keyed in en/es/ja; `validate-story-keys` reads `keyBase` values — shipped (`charter-cutscene.ts:80`, played from `hub-world.scene.ts:1966`; `story.square.charter.*` in all three packs; `scripts/validate-story-keys.ts:182-190`)
 - [x] `pmdTownRecords` collection; save-blob fields added after M-A — both shipped (`database.schema.ts:692`; `townRecords` in `libs/pmd-contracts/src/save-schema.ts:233`)
 - [x] `PresenceLocation` extended; party sidebar names the location — shipped; the filter is the generic `peersIn(location)`
-- [ ] Player card + friend code routes; friends entity — **not built** (no `PlayerCardService` anywhere in the client as of 2026-09-21)
+- [ ] Player card + friend code routes; friends entity — **not built** (no `PlayerCardService` anywhere in the client as of 2026-09-21) — **parked by the owner (2026-09-28): not now, stability first**
 - [ ] Every feature document's offline face implemented, not just handled
 - [ ] No feature writes progression from a P2P claim (spec-enforced where a reducer exists)
 - [ ] WCAG 2.2 AA on every new surface, all three input worlds

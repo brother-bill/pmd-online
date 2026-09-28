@@ -33,7 +33,7 @@ the next audit can diff against it rather than re-read the tree.
 Status key: **done** · **partial** · **missing**. Evidence is a file, and a
 line where it helps.
 
-### 1.1 Status conditions (37 of ~39)
+### 1.1 Status conditions (37 of ~39; the other two deliberately omitted)
 
 _The count is `StatusType` rows: the 12 the launch engine had, plus G4a's
 five defensive states, G4b's five utility ones, **G4c's four (#216) and
@@ -53,6 +53,10 @@ Sleepless** — five, two of which (Cross-Eyed, Transformed) G4d withheld
 rather than half-build because it could not find them a producer. The other
 three landed 2026-09-28, so two remain._
 
+> Owner decision (2026-09-28): Cross-Eyed and Transformed **stay unbuilt** —
+> no move or item in this game produces them, so they are deliberately
+> omitted, not missing. Stability first.
+
 | Condition | Status | Evidence |
 |---|---|---|
 | Sleep, Yawning, Burn, Poison, Bad Poison, Paralysis, Frozen, Confusion, Cringe, Petrified, Recharging | done | `turn-system/status-engine.ts:31-148`; `entity-types.ts:12-25` |
@@ -67,7 +71,7 @@ three landed 2026-09-28, so two remain._
 | Torment, Disable | done (corrected 2026-09-22 — **#216**, G4c) | `'torment'` / `'disable'` are `StatusType` rows. The whitelist reasoning below still stands and is why they needed a pass of their own: their dex volatiles look exactly like Taunt's and Encore's, which is why `mapDexStatus` is a whitelist and not a passthrough |
 | Nightmare, Napping, Blinker, Terrified, Invisible, Exposed, Muzzled, Magnet Rise | done (**#241**, G4d, 2026-09-21) | Eight `StatusType` rows, each shipped **with the producer it was missing** — the shipped PMD move descriptions turned out to be the specification (Rest → Napping, Nightmare → Nightmare, Foresight/Odor Sleuth → Exposed, Magnet Rise → Magnet Rise), and where no move caused the state a new item does: the **Blinker Seed** and its answer the **Eyedrop Seed**, and the **Invisify Orb** (§1.4). Knobs in `balance.config.ts` (`nappingTurns`, `nightmareTurns`/`nightmareDamage`, `blinkerTurns`/`blinkerSightTiles`, `terrifiedTurns`, `muzzledTurns`, `invisibleTurns`, `magnetRiseTurns`, `stenchTerrifyChance`, `runAwayHpFraction`) + AI weights; `exotic-statuses.spec.ts` |
 | Whiffer, Sleepless, Embargo | done (2026-09-28) | Three `StatusType` rows, each off a MOVE. Embargo rides its dex volatile (`mapDexStatus('embargo')`); the other two come from `MOVE_INFLICTED_STATUSES` (`move-support.ts`), which REPLACES the dex entry: Smokescreen → Whiffer (no longer an accuracy-stage drop), Worry Seed → Sleepless (not an ability swap; Truant is refused, per its description), Uproar → Sleepless on the user and its room team — Uproar's category is corrected to Status in `PMD_MOVE_OVERRIDES` (`pmdCategory`), because as the dex's 90-power Special attack with its canon party range it had been hitting the caster's own team. **Whiffer** is `accuracyStages: -10` on its `STATUS_META` row, added at `checkAccuracy` beside Compound Eyes (sure-hit moves stay sure). **Sleepless** refuses the sleep family plus Yawn (`SLEEPLESS_BLOCKS`) and, laid on a sleeper, wakes it — EoS keeps all of these in one slot. **Embargo** refuses use, throw and a peer revive by the afflicted in `ItemUseHandler`; held items keep working. Durations are table rows (10 turns each), boss-capped like the exotic eight; the enemy AI does not cast Uproar. `exotic-statuses.spec.ts` |
-| Cross-Eyed, Transformed | **missing** | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
+| Cross-Eyed, Transformed | **deliberately omitted** (owner decision, 2026-09-28) | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
 | **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
 `move-support.ts` enforces the gaps that remain by making the unmodelled
@@ -329,12 +333,15 @@ a transaction, and the consumed box IS its record.
 | Category | Status | Evidence |
 |---|---|---|
 | Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
-| Wands / Wonder Orbs family | missing | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
+| Wands / Wonder Orbs family | missing — **parked** (owner decision, 2026-09-28) | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
 | Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
 | **Stacking** | done (G5, 2026-09-14) | `shared/lib/items/item-stacking.ts` — 99/stack (`BALANCE.itemStackCap`), overflow opens a slot, non-stackables one per slot; the home bag's cap counts stacks |
 | **Sticky items** | done (G5, 2026-09-14) | `sticky` per bag slot; unusable/unthrowable/ungivable/undroppable/unsellable/undepositable, survives a save (`pmdBag` v1 `stickyQty`) and a collapse. Cleanse Orb ships. The Sticky Trap (§1.2) is the producer and is wired: the trap sticks one SLOT off the seeded stream (`stickableSlots()` + `makeInventorySlotSticky()`). A stuck Kecleon ware can't be put back either — it stays owed (`kecleon-shop.ts`) |
 | Sticky HELD items | done (G5b, 2026-09-21) | `DungeonEntity.heldItemSticky` + `PmdRosterEntry.heldItemSticky` (`pmdRoster` v7, identity migration; `PmdRosterEntrySchema` declares it so sync cannot strip it). Producer: the Sticky Trap's roll (§1.2). Refused by: the in-dungeon give/swap (`turn-engine.giveHeldItem`), the give-target menu, the Trip Trap's `dropHeldItem`, and the team dialog — where the refusal speaks that dialog's own new idiom since #203: the row menu's Take goes soft-disabled with `story.register.menu.take_refused` under it, exactly as the leader's two impossible actions do, and `take()`/`give()` keep their own guards (`story.bag.sticky.heldBlocked`) for the give panel's swap-back. Cure: the Cleanse Orb, which now sweeps the team as well as the bag. Persisted the instant it changes (`HELD_ITEM_STICKY` → `dungeon.scene`), which is what makes it survive a reload, a collapse and a cloud round-trip without a run-quicksave field. **Not** fixed: `types/pokemon.ts` `createDefaultPokemonData` — that legacy `DungeonPokemon` shape has zero callers and is not the live model |
+
+> Owner decision (2026-09-28): wands are **parked** — not now, stability
+> first. The row stays open on purpose; do not build the family from it.
 
 ### 1.5 Character systems
 
@@ -843,6 +850,9 @@ Parked with the owner: ~~Wonder Mail codes (doc 16 tier 3)~~ (shipped
 ~~egg moves/relearner~~ (both shipped 2026-09-21, **#222** — §1.5/§1.6).
 **Still parked: wands / the Wonder Orb family** (§1.4 — no item category for
 them), and the Mystery Part / Secret Slab, which stay enum-only on purpose.
+
+> Owner decision (2026-09-28): wands stay **parked** — not now, stability
+> first.
 
 **Chests/keys came off this list on 2026-09-21** (G9) with the EoS defaults
 behind `balance.config.ts` knobs, per the brief's "do not park on it" rule —

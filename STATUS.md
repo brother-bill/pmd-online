@@ -352,6 +352,20 @@ exists.
   in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
 - Two-context MP e2e untested (Trystero needs public relays — flaky in CI)
+- **Parked by the owner (2026-09-28), all "not now — stability first".**
+  These were open questions; they are decided, and the answer is "not yet":
+  - Wands ([doc 30 §1.4](docs/design/30-pmd-feature-gaps.md); passthrough F-H).
+  - Player card / friend code ([doc 19 §4](docs/design/19-town-features.md);
+    passthrough F-F).
+  - Cross-Eyed and Transformed stay unbuilt — nothing in this game produces
+    them, so doc 30 §1.1 counts them as deliberately omitted, not missing.
+  - Rhythm chart tempo (the generator's sub-harmonic, 83.35 BPM —
+    [nine-bullets handoff](docs/handoffs/2026-09-20-nine-bullets.md)): known;
+    do not hand-edit the chart JSON.
+  - Raid scaling for mixed-level parties (the entry below).
+- Font glyphs: the game font is ASCII-only, so es/ja accents, `¿ ¡` and kana
+  render in the OS fallback face (see `ui-scale.config.spec.ts`).
+  > Owner decision (2026-09-28): accepted for now.
 - **Raid difficulty for mixed-level parties is unsolved** — though entry is
   now gated. The fight is still a flat wall (`RAID_DUNGEON_LEVEL = 60`, mobs
   60→68, boss 78, nothing scales to the party), but since **#243** the row is
@@ -361,7 +375,9 @@ exists.
   together. [Doc 18](docs/design/18-raid-balance.md) measures the gap and
   lays out three options; its recommendation was built (#207) and reverted
   (#239), and #243 states plainly that "doc 18 §4 stays unbuilt".
-  **Owner decision, still open**
+  > Owner decision (2026-09-28): **not now — stability first.** A / B / C
+  > are not to be built; the #243 entry gate is the answer for now and doc
+  > 18 stays as analysis for later.
 - ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
   **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
   EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /
