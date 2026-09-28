@@ -107,6 +107,9 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         // TWICE (the second visit finds the Old Rod), which clear counts
         // cannot say until doc 21 M-E persists them — so it is once, here and
         // in the unlock scene alike, because the scene reads this row.
+        // The Bronze road is a fresh rank read and rank can fall (thievery),
+        // so it is `square.pond` — the unlock scene's beat, read first by
+        // `isFeatureRemembered` — that keeps a pier once seen open, open.
         id: 'pond',
         station: 'pond',
         unlock: {

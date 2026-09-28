@@ -285,6 +285,10 @@ export class LandingScene extends DistrictScene {
      * The pond's door: its town-feature row, through `FeatureGateService` —
      * one predicate for the pier, the Charter page and the square's south
      * signpost. Total: an unreadable save is a shut pond.
+     *
+     * Once the unlock scene has played the pier stays open for good: the
+     * slow path is a fresh rank read and `penalizeRp` can drop below it, but
+     * `isFeatureRemembered` reads the `square.pond` beat before either gate.
      */
     private isPondOpen(): Promise<boolean> {
         return this.featureGates.isRemembered('pond');
