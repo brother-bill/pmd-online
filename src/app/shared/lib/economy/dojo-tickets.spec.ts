@@ -3,9 +3,11 @@ import { BALANCE } from '../../config/balance.config';
 import {
     canSpendDojoTickets,
     dojoRecordForDay,
+    dojoTicketsFor,
     earnDojoTickets,
     emptyDojoRecord,
     refundDojoTickets,
+    sparOutcome,
     spendDojoTickets,
     ticketsEarnableToday,
 } from './dojo-tickets';
@@ -147,5 +149,55 @@ describe('dojo tickets — one ledger, one cap, one meaning (audit F3)', () => {
         // A refund was never EARNED: today's earn counter does not move.
         expect(refunded.ticketsToday).toBe(full.ticketsToday);
         expect(refundDojoTickets(spent, 0)).toBe(spent);
+    });
+});
+
+describe('what a bout pays (owner decision 2026-09-28, doc 25 §5.3)', () => {
+    it('a win pays 2, a loss and a draw pay 1', () => {
+        expect(BALANCE.dojoTicketsPerWin).toBe(2);
+        expect(BALANCE.dojoTicketsPerLoss).toBe(1);
+        expect(dojoTicketsFor('win')).toBe(BALANCE.dojoTicketsPerWin);
+        expect(dojoTicketsFor('loss')).toBe(BALANCE.dojoTicketsPerLoss);
+        expect(dojoTicketsFor('draw')).toBe(BALANCE.dojoTicketsPerLoss);
+    });
+
+    it('keeps the challenge in winning: a loss always pays less than a win', () => {
+        expect(BALANCE.dojoTicketsPerLoss).toBeGreaterThan(0);
+        expect(BALANCE.dojoTicketsPerLoss).toBeLessThan(BALANCE.dojoTicketsPerWin);
+    });
+
+    it('reads a spar result from one fighter’s side', () => {
+        expect(sparOutcome('a', 'a')).toBe('win');
+        expect(sparOutcome('b', 'a')).toBe('loss');
+        expect(sparOutcome(null, 'a')).toBe('draw');
+        expect(sparOutcome(null, 'b')).toBe('draw');
+    });
+
+    it('pays losses and draws into the SAME daily cap as wins', () => {
+        let record = emptyDojoRecord();
+        const losses = BALANCE.dojoTicketCapPerDay / BALANCE.dojoTicketsPerLoss;
+        for (let i = 0; i < losses; i++) {
+            const award = earnDojoTickets(record, dojoTicketsFor(i % 2 ? 'loss' : 'draw'), MORNING);
+            expect(award.granted).toBe(BALANCE.dojoTicketsPerLoss);
+            record = award.record;
+        }
+        expect(record.tickets).toBe(BALANCE.dojoTicketCapPerDay);
+        expect(ticketsEarnableToday(record, MORNING)).toBe(0);
+
+        const capped = earnDojoTickets(record, dojoTicketsFor('loss'), MORNING);
+        expect(capped.granted).toBe(0);
+        expect(capped.capped).toBe(BALANCE.dojoTicketsPerLoss);
+        // …and a win is no way round it
+        expect(earnDojoTickets(record, dojoTicketsFor('win'), EVENING).granted).toBe(0);
+    });
+
+    it('a mixed day stops exactly at the cap, however it got there', () => {
+        // 5 wins (10) + 1 loss (11) + a win that only 1 of fits
+        let record = winStreak(emptyDojoRecord(), 5);
+        record = earnDojoTickets(record, dojoTicketsFor('loss'), MORNING).record;
+        const last = earnDojoTickets(record, dojoTicketsFor('win'), MORNING);
+        expect(last.granted).toBe(BALANCE.dojoTicketCapPerDay - 11);
+        expect(last.capped).toBe(BALANCE.dojoTicketsPerWin - (BALANCE.dojoTicketCapPerDay - 11));
+        expect(last.record.tickets).toBe(BALANCE.dojoTicketCapPerDay);
     });
 });

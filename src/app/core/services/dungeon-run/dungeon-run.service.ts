@@ -36,6 +36,7 @@ import type { ResolvedRaidWeek } from '../raid/raid-schedule.service';
 import {
     dojoDungeonDef,
     getDojoBout,
+    DOJO_KIT,
     getDojoRuleset,
     type DojoBout,
 } from '../../../shared/config/dojo.config';
@@ -378,14 +379,19 @@ export class DungeonRunService {
         this._sparring.set(payload);
     }
 
-    /** Arena geometry uses the solo dojo builder with the lobby's hazards. */
+    /**
+     * Arena geometry uses the solo dojo builder with the lobby's hazards, and
+     * a `'kit'` spar hands every fighter `DOJO_KIT` — the one ruleset that
+     * gives items rather than taking them away.
+     */
     dojoArenaRules(): ArenaRuleset {
         const spar = this._sparring();
         if (!spar) return getDojoRuleset(this.dojoBout()?.ruleset ?? '');
-        const { hazards, levelCap } = spar.ruleset;
+        const { hazards, levelCap, items } = spar.ruleset;
         return {
             ...getDojoRuleset('bare'),
             levelCap,
+            kit: items === 'kit' ? DOJO_KIT : [],
             pillars: hazards === 'terrain' || hazards === 'both',
             water: hazards === 'terrain' || hazards === 'both',
             traps: hazards === 'traps' || hazards === 'both',
