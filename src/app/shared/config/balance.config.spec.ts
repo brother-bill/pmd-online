@@ -5,8 +5,28 @@ import {
     isMeleeRange,
     isMoveBpAllowedForEnemy,
 } from './balance.config';
+import { HOME_TIER_COUNT } from './home.config';
 
 describe('balance.config', () => {
+    it('sizes every home *ByTier table to the tiers HOME_TIERS defines', () => {
+        const byTier = Object.keys(BALANCE).filter(key => key.endsWith('ByTier'));
+        // A new *ByTier table is a home-tier table until someone says
+        // otherwise here — found by name, so it cannot be left out.
+        expect(byTier.sort()).toEqual(
+            [
+                'homeExteriorSlotsByTier',
+                'homeResidentsByTier',
+                'homeRoomsByTier',
+                'homeSlotsByTier',
+                'yardRadiusByTier',
+            ].sort(),
+        );
+        for (const key of byTier) {
+            const table = BALANCE[key as keyof typeof BALANCE] as readonly unknown[];
+            expect(table.length, key).toBe(HOME_TIER_COUNT);
+        }
+    });
+
     it('bounds the previous expedition log kept on this device', () => {
         expect(BALANCE.lastRunLogLines).toBe(120);
         expect(BALANCE.lastRunLogMaxChars).toBe(48_000);

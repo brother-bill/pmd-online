@@ -1,5 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import { HOME_TIER_COUNT } from '../../config/home.config';
 import { MODEL_HOMES } from '../../config/model-homes';
 import {
     DEFAULT_SWATCH_FPS,
@@ -282,7 +283,7 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             tier: 99,
             visibility: 'everyone-forever',
         })!;
-        expect(out.tier).toBe(BALANCE.homeSlotsByTier.length - 1);
+        expect(out.tier).toBe(HOME_TIER_COUNT - 1);
         expect(out.visibility).toBe('private');
     });
 });

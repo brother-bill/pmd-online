@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { sanitizeTerrainId } from '../../config/terrain-registry';
 import type { TerrainId } from '../../config/terrain-registry';
@@ -242,7 +243,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
 
     const tier = int(raw['tier'], 0);
     return {
-        tier: Math.max(0, Math.min(BALANCE.homeSlotsByTier.length - 1, tier)),
+        tier: clampHomeTier(tier),
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
         // a camp or a structure we do not ship gets the defaults, because
         // both ids are only ever used to pick a row out of a table — never to

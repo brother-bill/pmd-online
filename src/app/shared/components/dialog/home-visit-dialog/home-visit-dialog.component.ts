@@ -21,7 +21,7 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { HOME_VISIBILITIES } from '../../../lib/home/home-snapshot';
 import type { HomeVisibility } from '../../../lib/home/home-snapshot';
-import { HOME_TIERS } from '../../../config/home.config';
+import { HOME_TIERS, clampHomeTier } from '../../../config/home.config';
 import { rankBadgeView } from '../../../config/rank.config';
 import type { RankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
@@ -594,7 +594,7 @@ export class HomeVisitDialogComponent {
     }
 
     protected tierName(tier: number): string {
-        const def = HOME_TIERS[Math.max(0, Math.min(HOME_TIERS.length - 1, tier))];
+        const def = HOME_TIERS[clampHomeTier(tier)];
         return this.t(def.nameKey);
     }
 
