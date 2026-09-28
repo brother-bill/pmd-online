@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { saveCollections } from './database.service';
+
+/**
+ * RxDB checks migration strategies only when an existing save opens, which is
+ * on a player's machine, after the deploy. A schema at version N needs a
+ * strategy for every version 1..N; one missing fails the whole database with
+ * DM4 and the game never starts. That happened on 2026-09-28: pmdTownRecords
+ * went to v6 (the Kecleon sold ledger) without a `6:` strategy.
+ */
+describe('save collections: migration strategies', () => {
+    const collections = Object.entries(saveCollections({ info: () => undefined })) as [
+        string,
+        { schema: { version: number }; migrationStrategies?: Record<number, unknown> },
+    ][];
+
+    it.each(collections)('%s has a strategy for every schema version', (_name, collection) => {
+        const version = collection.schema.version;
+        const strategies = collection.migrationStrategies ?? {};
+        const expected = Array.from({ length: version }, (_, i) => i + 1);
+        // Extra keys are ignored by RxDB outside dev-mode; a MISSING one is DM4.
+        const missing = expected.filter(v => typeof strategies[v] !== 'function');
+        expect(missing).toEqual([]);
+    });
+});
