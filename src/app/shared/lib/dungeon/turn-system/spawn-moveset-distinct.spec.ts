@@ -123,7 +123,9 @@ describe('spawn movesets are sets, never a wasted slot (#238 follow-up)', () => 
         }
 
         expect(offenders).toEqual([]);
-    }, 120_000);
+        // ~0.4s alone on the fleet box, and the widest walk in the unit
+        // suite: the ceiling is headroom for a loaded runner, not a budget.
+    }, 30_000);
 
     it('still fills all four slots when the learnset has four distinct moves', async () => {
         // Deduping must reach BACK for a replacement, not shrink the kit:
