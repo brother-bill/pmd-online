@@ -315,6 +315,12 @@ a *presentation projection* of the roll the landing is already resolving
 deleting it would change no rule, which is the property that keeps it
 presentation.
 
+> **Status 2026-09-28 (docs audit):** true when written, not today.
+> `fishing-machine.ts` and `fishing-machine.spec.ts` were deleted in
+> `cc4b24a1` (2026-09-25, "make pond 3d-only"). The machine is now `shared/lib/fishing/fishing-machine-3d.ts`,
+> pinned by `fishing-machine-3d.spec.ts`; `fishing-roll.spec.ts` is still
+> there.
+
 **Three defects the screenshots found, which reasoning had not.** They are
 listed because each was invisible in the code and obvious in a picture:
 
@@ -666,6 +672,12 @@ the player must release, evolve, trade (doc 24) or rank up. Releasing is a
 roster removal — the `removeFromRoster` path that does not exist today
 (persistence report) is needed here first, and doc 24 needs it too; it is
 part of T3 with a confirm dialog and a "Whiscash keeps it" line.
+
+> **Status 2026-09-28 (docs audit):** `removeFromRoster` exists now —
+> `SaveService.removeFromRoster(ids)` at `core/services/save/save.service.ts:891`,
+> added in `73cf1c0a` (2026-09-11, #24, "roster cap + Set free"). The Set free
+> action calls it from `team-management-dialog.component.ts:1738`, and
+> `brobot-transfer.service.ts:214` is a second caller.
 
 ---
 
