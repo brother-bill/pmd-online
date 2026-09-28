@@ -94,6 +94,51 @@ are gone; the numbers say the same thing in the space of one line. If a
 readiness signal ever comes back, it belongs next to the party (which knows
 its own levels) rather than on every row of a 104-entry list.
 
+### §3.1 The first-clear level cap (owner, 2026-09-28)
+
+> "When first going through a dungeon, the party's pokemon level should be
+> capped to the recommended dungeon level on first clear … on subsequent
+> runs, the level cap is lifted."
+
+- **Rule.** An expedition into a dungeon this save has NOT cleared: every
+  party Pokémon above `recommendedLevel` enters AT it. At or under it,
+  untouched. Once cleared, never again. Code:
+  `shared/lib/dungeon/progression/first-clear-cap.ts`; the level comes from
+  `recommendedLevel()` above and nowhere else.
+- **It is the dojo's level sync on a real run.** `firstClearEntrant` is built
+  on `dojo/level-sync.ts`'s `levelSyncRow`: the copy drops to the cap, keeps
+  its OWN four moves (even ones learned above the cap), and `createRosterStats`
+  rebuilds its stats for the cap — the same numbers as a Pokémon natively at
+  that level, vitamins and IQ layered back on as they would be for it.
+- **Only the run is capped.** The save's level, stats and XP are never
+  written down. The capped body carries the Pokémon's REAL total XP
+  (`stats.xp`) and a `stats.levelCap` mark:
+  - XP it earns banks on the real Pokémon, as it always has; the yield is
+    scaled by the level it FIGHTS at (it is the body in the fight).
+  - The body does not level mid-run. When the banked XP crosses a real
+    level the log says so (`dungeon.log.exp.level-up-banked`); nothing is
+    learned for those levels mid-run — the move relearner has them.
+  - A Joy/Golden Seed raises the REAL level; a Doom Seed lowers it, and one
+    that brings it down to the cap ends the cap.
+  - `persistLeader` writes `bankedLevel(stats)`, never `stats.level`.
+- **Decided once, at entry, per client.** `DungeonScene` latches it from
+  THIS client's clear record. In a party each client caps its own team: a
+  veteran helping a newcomer plays uncapped, the newcomer is capped. The
+  host's mirror of a teammate is rebuilt from the owner's presence beat
+  (level, HP, attack/defence), so host-authoritative combat sees the
+  capped body. Rescue runs are expeditions and follow the same rule.
+- **Other rules still govern.** The Pit (Lv 5 copies), raids and dojo bouts
+  are exempt (`capRunKind()`); their own entry rule decides, and a pit
+  segment never brings its dungeon's cap in (Tiny Woods' Lv 3 would
+  otherwise undercut the pit's Lv 5). `strictestLevelCap` is the combinator
+  if a map ever carries a cap of its own; none does today.
+- **Seen before and during.** The gate's info pane lists
+  "First clear: party capped to Lv N", who it touches, and each capped
+  member as "Lv 30 → Lv 20 (capped)". In the run the HUD shows the capped
+  level with a "Capped" tag, in words.
+- **Consequence worth knowing:** Tiny Woods is recommended for Lv 3 and the
+  starters are Lv 5, so a new save's first dungeon is played at Lv 3.
+
 Display grouping: dungeons are badged by team-rank bands (doc 04) —
 1–10 Normal, 11–25 Bronze, 26–40 Silver, 41–55 Gold, 56–70 Diamond,
 71–85 Super, 86–95 Ultra, 96–104 Master — purely cosmetic labels that make
