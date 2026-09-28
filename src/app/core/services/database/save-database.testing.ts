@@ -1,3 +1,4 @@
+import { Subject } from 'rxjs';
 import type { RxStorage, RxStorageInstance } from 'rxdb';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
@@ -119,4 +120,35 @@ export function inProcessLock(): SaveDatabaseLock & { held: string[] } {
     }) as SaveDatabaseLock & { held: string[] };
     lock.held = held;
     return lock;
+}
+
+/**
+ * A storage that never opens — what Dexie is on a browser with no usable
+ * IndexedDB (a private window, a blocked or corrupt profile; and jsdom). Every
+ * call rejects, `close()` included, the way Dexie's does when its open failed.
+ */
+export function unopenableStorage(): RxStorage<unknown, unknown> {
+    const failure = () => {
+        const error = new Error('IndexedDB API missing.');
+        error.name = 'MissingAPIError';
+        return error;
+    };
+    return {
+        name: 'unopenable',
+        rxdbVersion: getRxStorageMemory().rxdbVersion,
+        createStorageInstance(params) {
+            const instance = new Proxy(
+                { databaseName: params.databaseName, collectionName: params.collectionName, schema: params.schema },
+                {
+                    get(target, prop) {
+                        if (prop in target) return target[prop as keyof typeof target];
+                        if (prop === 'then') return undefined;
+                        if (prop === 'changeStream') return () => new Subject().asObservable();
+                        return () => Promise.reject(failure());
+                    },
+                },
+            );
+            return Promise.resolve(instance as unknown as RxStorageInstance<unknown, unknown, unknown>);
+        },
+    } as RxStorage<unknown, unknown>;
 }

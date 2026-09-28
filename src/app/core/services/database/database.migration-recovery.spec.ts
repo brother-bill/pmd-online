@@ -14,7 +14,7 @@ import {
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { saveCollections } from './database.service';
 import { SaveDatabaseOpenError, openSaveDatabase, type ResetMigration } from './open-save-database';
-import { inProcessLock, noLock, saveTestStorage, uniqueDbName } from './save-database.testing';
+import { inProcessLock, noLock, saveTestStorage, uniqueDbName, unopenableStorage } from './save-database.testing';
 import { SAVE_SCHEMA_HISTORY } from './save-schema-history.fixture';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
@@ -195,6 +195,24 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         } finally {
             await retried.close();
         }
+    });
+
+    it('a storage that never opens still ends in a reported failure, not a hang', async () => {
+        // RxDB's close() of such a database never settles (see
+        // closeUnlessStorageFailed); awaiting it here once meant the failure
+        // was never reported — the dead Play button, by another route.
+        const failure = await openSaveDatabase({
+            name: uniqueDbName('unopenable'),
+            storage: unopenableStorage(),
+            collections: creators(),
+            lock: noLock,
+            multiInstance: false,
+        }).then(
+            () => null,
+            (error: unknown) => error,
+        );
+        expect(failure).toBeInstanceOf(SaveDatabaseOpenError);
+        expect((failure as SaveDatabaseOpenError).detail).toContain('IndexedDB API missing');
     });
 
     it('(a) is not it: a tab still open on the old build does not break the new tab\'s migration — the new tab breaks IT', async () => {

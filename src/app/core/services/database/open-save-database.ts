@@ -250,8 +250,29 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             }
             return database;
         } catch (error) {
-            await database?.close().catch(() => undefined);
+            if (database) await closeUnlessStorageFailed(database);
             throw toSaveDatabaseOpenError(error, current);
         }
     });
+}
+
+/**
+ * Close a database that failed to open — unless its storage never came up.
+ *
+ * RxDB's `close()` does its teardown in a detached async block and resolves
+ * its promise only at the end of it. When the storage itself failed (no
+ * IndexedDB: a private window, a blocked or corrupt profile), closing the
+ * internal store rejects inside that block, so the rejection is unhandled and
+ * the promise `close()` returned NEVER settles. Awaiting it would hang the
+ * failure path, and a failure that is never reported is the dead Play button
+ * this module exists to remove. Such a database holds nothing open to close.
+ *
+ * `storageToken` always settles (RxDB catches into `startupErrors`), and its
+ * write is the first thing any storage is asked to do, so a non-empty
+ * `startupErrors` means exactly "this storage never worked".
+ */
+async function closeUnlessStorageFailed(database: RxDatabase): Promise<void> {
+    await database.storageToken;
+    if (database.startupErrors.length > 0) return;
+    await database.close().catch(() => undefined);
 }
