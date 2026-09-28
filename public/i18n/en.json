@@ -146,6 +146,7 @@
             "slot_you": "You",
             "slot_online": "Online",
             "member_level": "Lv {{level}}",
+            "member_level_capped": "Lv {{level}} → Lv {{cap}} (capped)",
             "bag_heading": "Bag",
             "bag_summary": "{{used}}/{{cap}} slots used · {{items}} items carried",
             "story_quests_heading": "Story quests here",
@@ -185,6 +186,13 @@
                 "copies": "Your team goes in as Lv {{level}} copies — levels gained inside do not come back out.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run."
+            },
+            "first_clear": {
+                "rule": "First clear: party capped to Lv {{level}}",
+                "affects": "Entering at Lv {{level}}: {{names}}",
+                "member": "{{species}} (Lv {{level}})",
+                "affects_none": "Nobody in your party is above it.",
+                "terms": "Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts."
             },
             "raid_rule": {
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
@@ -5697,6 +5705,8 @@
                 "vitamin": "{{name}} drank the {{item}}! Its power grew!",
                 "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "level-up-banked": "{{name}} ate the {{item}}! Its real level grew to {{level}}.",
+                "level-down-banked": "{{name}} ate the {{item}}... Its real level fell to {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
@@ -5984,7 +5994,8 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
-                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
+                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
+                "level-up-banked": "{{name}}'s real level rose to {{level}}! (Capped here until the first clear.)"
             },
             "bazaar": {
                 "broke": "You cannot afford that.",
@@ -6020,6 +6031,9 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!"
             }
+        },
+        "hud": {
+            "level_capped": "Capped"
         }
     },
     "title": {

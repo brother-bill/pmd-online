@@ -165,10 +165,12 @@ export class DailyCycleService {
     }
 
     /**
-     * Bearer header when we have one. `GET /pmd/daily` sits behind the PMD
-     * controller's guard today, so a guest's read 401s and lands on the local
-     * computation — which is the identical content. Sending the token when
-     * there is one is what lets a signed-in player's clock skew be corrected.
+     * Bearer header when we have one. `GET /pmd/daily` is `@Public()` in
+     * api-time (doc 21 §4.2), so a guest gets the server's day too; the token
+     * only lets the route's throttle count a signed-in player by account
+     * rather than by IP. Until 2026-09-28 the route was guarded, and a read
+     * sent without a token — a guest, or a refresh that could not reach
+     * api-time — 401'd onto the local computation.
      */
     private async authHeaders(): Promise<Record<string, string>> {
         const token = await this.auth.getValidAccessToken().catch(() => null);

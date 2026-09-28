@@ -50,7 +50,11 @@ Snapshot-based, coarse, conflict-simple:
 ## §3 api-time `pmd` module (new)
 
 Follow the `goals` module template (`src/app-modules/goals/`). All routes
-`@UseGuards(JwtAuthGuard)`, user from `@AuthUser()`. Existing Google-OAuth
+`@UseGuards(JwtAuthGuard)`, user from `@AuthUser()` — **except** reads whose
+answer is the same for every player and which guests must reach: the clock
+reads (`board`, `raid`, `daily`, doc 21 §4.2), the home and player-card reads
+(doc 22 §6.2) and the market board. Those carry `@Public()` and a named
+throttle, and must never need a token. Existing Google-OAuth
 JWT + shared `user` table — zero auth changes; pmd-online authenticates via
 `POST /api/auth/google/id-token` (bearer tokens, avoids cross-site cookie
 pain) and refreshes like the other clients.

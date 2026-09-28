@@ -2,6 +2,9 @@ import type { TypeName } from '@pkmn/data';
 import type { DungeonDef } from '../../../config/dungeon-registry';
 import { recommendedLevel } from '../../../config/dungeon-registry';
 import { RAID_DUNGEON_LEVEL } from '../../../config/raid-config';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { previewLevelSync } from '../../../lib/dungeon/dojo/level-sync';
+import { firstClearLevelCap } from '../../../lib/dungeon/progression/first-clear-cap';
 import { pmdGenerations } from '../../../lib/pokemon-data/pmd-generations';
 import { getPMDSpecies } from '../../../lib/pokemon-data/pmd-species-adapter';
 import { calcPMDTypeEffectiveness } from '../../../lib/pokemon-data/pmd-type-effectiveness';
@@ -33,6 +36,33 @@ export function recommendedLevelFor(def: DungeonDef): number {
 
 export function raidRecommendedLevel(): number {
     return RAID_DUNGEON_LEVEL;
+}
+
+/** The first-clear cap as the gate states it (doc 02 §3.1). */
+export interface FirstClearCapPreview {
+    /** The level every member above it enters at — the recommended level. */
+    readonly level: number;
+    /** The members it touches, in party order, with their own levels. */
+    readonly affected: readonly { readonly species: string; readonly ownLevel: number }[];
+}
+
+/**
+ * What the first-clear cap will do to this party in this dungeon, or null
+ * when there is no cap (the dungeon has been cleared). The cap itself and
+ * who it touches come from the same functions the dungeon scene builds its
+ * entrants with, so the pane cannot promise a rule the run then breaks.
+ */
+export function firstClearCapPreview(
+    def: DungeonDef,
+    cleared: boolean,
+    party: readonly PmdRosterEntry[],
+): FirstClearCapPreview | null {
+    const level = firstClearLevelCap(def, { kind: 'expedition', cleared });
+    if (level === null) return null;
+    const affected = previewLevelSync(party, level)
+        .filter(row => row.levelSynced)
+        .map(row => ({ species: row.species, ownLevel: row.ownLevel }));
+    return { level, affected };
 }
 
 /**
