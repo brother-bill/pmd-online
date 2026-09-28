@@ -49,6 +49,7 @@ const TOWN = 'pmdTownRecords';
 const townV5 = SAVE_SCHEMA_HISTORY[TOWN][5][0].schema as RxJsonSchema<Record<string, unknown>>;
 const townV6 = saveCollections(logger).pmdTownRecords.schema as RxJsonSchema<Record<string, unknown>>;
 const identity = (d: unknown) => d;
+const strategies1to5 = { 1: identity, 2: identity, 3: identity, 4: identity, 5: identity };
 const RETURNING_SAVE = { id: 'main', tickets: { dojo: 3 }, pendingRegistrations: [], updatedAt: '2026-09-26T00:00:00.000Z' };
 
 function creators(): Record<string, RxCollectionCreator> {
@@ -58,7 +59,9 @@ function creators(): Record<string, RxCollectionCreator> {
 /** A player's save as the v5 build left it: one town-records document. */
 async function saveFromV5Build(name: string, storage: RxStorage<unknown, unknown> = saveTestStorage()) {
     const db = await createRxDatabase({ name, storage, multiInstance: false });
-    await db.addCollections({ [TOWN]: { schema: structuredClone(townV5), autoMigrate: false } });
+    await db.addCollections({
+        [TOWN]: { schema: structuredClone(townV5), migrationStrategies: strategies1to5, autoMigrate: false },
+    });
     await db.collections[TOWN].insert(RETURNING_SAVE);
     return db;
 }
@@ -93,7 +96,18 @@ function statusWhen(db: RxDatabase, until: (data: StatusDoc['data']) => boolean)
 
 
 
-const strategies1to5 = { 1: identity, 2: identity, 3: identity, 4: identity, 5: identity };
+/**
+ * #436's build, which had no strategy 6 at all. In production that fails
+ * INSIDE the migration, as RxDB calls `migrationStrategies[6]`, with the
+ * TypeError below. Here it is a strategy that throws that TypeError, because
+ * RxDB's dev-mode — registered in this worker or not, depending on which spec
+ * ran first — rejects a MISSING strategy up front (COL12) and would never get
+ * as far as the failure being reproduced.
+ */
+const missingStrategy6 = () => {
+    throw new TypeError('collection.migrationStrategies[version] is not a function');
+};
+const strategies436 = { ...strategies1to5, 6: missingStrategy6 };
 const strategies1to6 = { ...strategies1to5, 6: identity };
 
 describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot loop', () => {
@@ -102,7 +116,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         await (await saveFromV5Build(name)).close();
 
         // The #436 build: v6, no strategy 6. DM4, as every returning player saw.
-        const first = await bootTheOldWay(name, strategies1to5);
+        const first = await bootTheOldWay(name, strategies436);
         expect(first.failure?.code).toBe('DM4');
         await first.db.close();
 
@@ -149,7 +163,7 @@ describe('save migration recovery: the "RxStorageInstanceDexie is closed" boot l
         await (await saveFromV5Build(name)).close();
 
         const broken = creators();
-        broken[TOWN] = { ...broken[TOWN], migrationStrategies: strategies1to5 };
+        broken[TOWN] = { ...broken[TOWN], migrationStrategies: strategies436 };
         const failure = await openSaveDatabase({
             name,
             storage: saveTestStorage(),

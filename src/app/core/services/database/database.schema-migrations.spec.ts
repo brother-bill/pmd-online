@@ -18,8 +18,19 @@ describe('save collections: migration strategies', () => {
         const version = collection.schema.version;
         const strategies = collection.migrationStrategies ?? {};
         const expected = Array.from({ length: version }, (_, i) => i + 1);
-        // Extra keys are ignored by RxDB outside dev-mode; a MISSING one is DM4.
         const missing = expected.filter(v => typeof strategies[v] !== 'function');
         expect(missing).toEqual([]);
+    });
+
+    // A missing strategy is DM4 on a player's machine. An EXTRA one is ignored
+    // in production but is COL12 under RxDB's dev-mode, which fails the whole
+    // database in `ng serve` — and it is usually a strategy that was meant for
+    // a different collection: #436 put pmdTownRecords' `6:` on pmdProfile.
+    it.each(collections)('%s has no strategy past its schema version', (_name, collection) => {
+        const version = collection.schema.version;
+        const extra = Object.keys(collection.migrationStrategies ?? {})
+            .map(Number)
+            .filter(v => !(v >= 1 && v <= version));
+        expect(extra).toEqual([]);
     });
 });

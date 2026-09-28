@@ -577,13 +577,16 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // optional deedPurchase (absent = no deed loan in flight, which
             // is what every save that predates the receipt means) — all
             // optional, so every step is the identity transform.
+            // (#436 added a `6:` here, meant for pmdTownRecords. Production
+            // ignores a strategy past the schema's version; RxDB's dev-mode
+            // rejects the whole collection for it (COL12), and so does
+            // database.schema-migrations.spec.ts now.)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
                 3: (d: unknown) => d,
                 4: (d: unknown) => d,
                 5: (d: unknown) => d,
-                6: (d: unknown) => d,
             },
         },
         pmdRoster: {

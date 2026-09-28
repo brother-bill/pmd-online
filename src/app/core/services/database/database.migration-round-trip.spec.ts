@@ -222,6 +222,10 @@ const CASES = Object.entries(SAVE_SCHEMA_HISTORY).flatMap(([collection, byVersio
     ),
 );
 
+function identityStrategies(version: number): Record<number, (doc: Doc) => Doc> {
+    return Object.fromEntries(Array.from({ length: version }, (_, i) => [i + 1, (doc: Doc) => doc]));
+}
+
 /**
  * Write `doc` into `collection` exactly as a build at that version did: a
  * database holding the historical schema, closed again the way a closed tab
@@ -235,8 +239,15 @@ async function writeWithOldBuild(
 ): Promise<void> {
     const old = await createRxDatabase({ name, storage: saveTestStorage(), multiInstance: false });
     await old.addCollections({
-        // No strategies and no migration: at the time, this WAS the newest version.
-        [collection]: { schema: structuredClone(schema) as RxJsonSchema<Doc>, autoMigrate: false },
+        [collection]: {
+            schema: structuredClone(schema) as RxJsonSchema<Doc>,
+            // Nothing migrates: at the time, this WAS the newest version. The
+            // strategies are there because RxDB's dev-mode refuses a collection
+            // without exactly one per version (COL12), and whether dev-mode is
+            // registered in this worker depends on which spec ran first.
+            migrationStrategies: identityStrategies(schema.version),
+            autoMigrate: false,
+        },
     });
     await old.collections[collection].insert(doc);
     await old.close();
