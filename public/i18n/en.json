@@ -3492,6 +3492,7 @@
             }
         },
         "party": {
+            "full": "Party {{code}} is full — it already has {{max}} players. Try again when someone leaves.",
             "sidebar": {
                 "solo": "Combat status",
                 "match": "Sparring match",

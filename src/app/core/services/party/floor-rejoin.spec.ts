@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { electHost } from '../../../shared/lib/multiplayer/floor-host';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
 import { initialFloorState } from '../../../shared/lib/multiplayer/floor-state';
 import type { FloorSimState } from '../../../shared/lib/multiplayer/floor-state';

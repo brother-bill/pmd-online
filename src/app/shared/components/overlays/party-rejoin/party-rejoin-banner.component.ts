@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PartyRejoinService } from '../../../../core/services/party/party-rejoin.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 
 /**
  * "Rejoining ABC123…" (owner, 2026-09-21).
@@ -77,6 +79,8 @@ import { PartyRejoinService } from '../../../../core/services/party/party-rejoin
 })
 export class PartyRejoinBannerComponent {
     protected readonly rejoin = inject(PartyRejoinService);
+    private readonly session = inject(PartySessionService);
+    private readonly trans = inject(TranslationService);
 
     protected message(): string {
         const code = this.rejoin.code() ?? '';
@@ -98,6 +102,11 @@ export class PartyRejoinBannerComponent {
                 );
             case 'offline':
                 return 'Could not reach the signaling network — your party is still saved.';
+            case 'full':
+                return this.trans.instant('story.party.full', {
+                    code,
+                    max: this.session.maxPlayers,
+                });
             default:
                 return '';
         }

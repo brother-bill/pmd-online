@@ -23,6 +23,18 @@
 > `shared/lib/economy/dojo-tickets.ts`, and `table-session.ts` is
 > `core/services/party/table-session.service.ts`.
 
+> **Follow-up, 2026-09-28:** **F7, F8, F10 and worklist item 7 are done.**
+> F7: one `electHost` in `shared/lib/multiplayer/host-election.ts` (its own
+> module — neither protocol file owns the rule), used by the floor, tables,
+> dojo, café and betting pool; `PartySessionService.isFloorHost` deleted;
+> `MAX_PEERS` enforced at the session's join handshake (a settled member at
+> capacity refuses the arrival and sends it `partyFull`; the arrival leaves and
+> shows `story.party.full`) — see the `MAX_PEERS` docblock and
+> `party-session-full.spec.ts`. F8: the rule is stated once, in `protocol.ts`'s
+> header, and cited from both hosts. F10: the `TableSessionService` docblock
+> now says the `ended` outcome is the host's word and MP-1 rests on doc 26 §5.
+> Item 7: `protocol-surface.spec.ts` pins the table kinds and `fs`/`rc`/`vf`.
+
 ---
 
 ## 0. Scope and method
