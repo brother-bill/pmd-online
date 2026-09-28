@@ -1,0 +1,164 @@
+import type { PmdMissionDoc } from '../../services/database/database.service';
+import { rescueCodeMissionId, rescueMissionId } from '../../services/rescue/rescue.service';
+import { missionResultLabel } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import type { Mission } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { PIT_NAME } from '../../../shared/config/pit-config';
+import {
+    applyCollapseItemLoss,
+    clearMoney,
+    initialExpeditionResults,
+    missionCredits,
+    shopTheftRpPenalty,
+} from './expedition-settlement';
+
+/**
+ * The arithmetic of the run-end settlement, without the scene. The writes
+ * that consume it (grants, bag returns, penalties, the parked run) are
+ * driven end to end by `loot-return.spec.ts` and `shop-resume.spec.ts`.
+ */
+describe('expedition settlement', () => {
+    describe('initialExpeditionResults', () => {
+        it('opens on an uneventful clear of the named dungeon', () => {
+            expect(initialExpeditionResults({ displayName: 'Tiny Woods' }, false)).toEqual({
+                dungeonName: 'Tiny Woods',
+                outcome: 'clear',
+                firstClear: false,
+                moneyEarned: 0,
+                rpEarned: 0,
+                moneyLost: 0,
+                lootBanked: [],
+                lootLostQty: 0,
+                rescuesCompleted: 0,
+                missionsCompleted: [],
+            });
+        });
+
+        it('names the pit by its own title, whatever segment def it wears', () => {
+            expect(initialExpeditionResults({ displayName: 'Tiny Woods' }, true).dungeonName).toBe(
+                PIT_NAME,
+            );
+        });
+
+        it('falls back to prose when the run has no def', () => {
+            expect(initialExpeditionResults(undefined, false).dungeonName).toBe('the dungeon');
+        });
+
+        it('hands out a fresh object every time — the branches mutate it', () => {
+            const a = initialExpeditionResults(undefined, false);
+            a.missionsCompleted.push('x');
+            a.lootBanked.push({ itemId: 'apple', qty: 1 });
+            const b = initialExpeditionResults(undefined, false);
+            expect(b.missionsCompleted).toEqual([]);
+            expect(b.lootBanked).toEqual([]);
+        });
+    });
+
+    it('clear money scales with dungeon level (doc 03 §1)', () => {
+        expect(clearMoney(1)).toBe(75);
+        expect(clearMoney(4)).toBe(150);
+    });
+
+    describe('applyCollapseItemLoss', () => {
+        it('cuts each row by the balance fraction, rounding down, and tallies the loss', () => {
+            expect(BALANCE.collapseItemLossPct).toBe(0.5);
+            const { inventory, lostQty } = applyCollapseItemLoss([
+                { itemId: 'oran_berry', qty: 5, stickyQty: 0 },
+                { itemId: 'apple', qty: 4, stickyQty: 0 },
+            ]);
+            expect(inventory).toEqual([
+                { itemId: 'oran_berry', qty: 2, stickyQty: 0 },
+                { itemId: 'apple', qty: 2, stickyQty: 0 },
+            ]);
+            expect(lostQty).toBe(5);
+        });
+
+        it('drops a row cut to nothing', () => {
+            const { inventory, lostQty } = applyCollapseItemLoss([
+                { itemId: 'oran_berry', qty: 1, stickyQty: 0 },
+                { itemId: 'apple', qty: 2, stickyQty: 0 },
+            ]);
+            expect(inventory).toEqual([{ itemId: 'apple', qty: 1, stickyQty: 0 }]);
+            expect(lostQty).toBe(2);
+        });
+
+        it('keeps stickiness, shrinking the stuck share with the rest (doc 30 §1.4)', () => {
+            const { inventory } = applyCollapseItemLoss([
+                { itemId: 'oran_berry', qty: 5, stickyQty: 3 },
+                { itemId: 'apple', qty: 4, stickyQty: 4 },
+            ]);
+            expect(inventory).toEqual([
+                { itemId: 'oran_berry', qty: 2, stickyQty: 1 },
+                { itemId: 'apple', qty: 2, stickyQty: 2 },
+            ]);
+        });
+
+        it('takes the fraction as a parameter and leaves its input alone', () => {
+            const rows = [{ itemId: 'apple', qty: 10, stickyQty: 5 }];
+            const { inventory, lostQty } = applyCollapseItemLoss(rows, 0.25);
+            expect(inventory).toEqual([{ itemId: 'apple', qty: 7, stickyQty: 3 }]);
+            expect(lostQty).toBe(3);
+            expect(rows).toEqual([{ itemId: 'apple', qty: 10, stickyQty: 5 }]);
+            expect(applyCollapseItemLoss([], 0.5)).toEqual({ inventory: [], lostQty: 0 });
+        });
+    });
+
+    it('docks rank points per 100 Poké stolen, rounded up and capped (doc 30 §1.3)', () => {
+        const per100 = BALANCE.kecleonTheftRpPenaltyPer100;
+        expect(shopTheftRpPenalty(300)).toBe(3 * per100);
+        expect(shopTheftRpPenalty(1)).toBe(Math.ceil(per100 / 100));
+        expect(shopTheftRpPenalty(1_000_000)).toBe(BALANCE.kecleonTheftRpPenaltyCap);
+    });
+
+    describe('missionCredits', () => {
+        const mission = (id: string, type: Mission['type']): Mission =>
+            ({ id, type, client: 'Bulbasaur', target: 'Oran Berry' }) as unknown as Mission;
+        const doc = (
+            id: string,
+            status: PmdMissionDoc['status'],
+            type: Mission['type'] = 'find-item',
+        ): PmdMissionDoc => ({
+            id,
+            boardDate: '2026-09-28',
+            missionJson: mission(id, type) as unknown as Record<string, unknown>,
+            status,
+            progress: {},
+            acceptedAt: '2026-09-28T00:00:00Z',
+        });
+
+        it('credits only carried missions that finished, in save order', () => {
+            const docs = [
+                doc('find', 'completed', 'find-item'),
+                doc('still-open', 'accepted'),
+                doc('left-home', 'completed'),
+                doc('outlaw', 'completed', 'defeat-outlaw'),
+                doc('paid-out', 'claimed'),
+            ];
+            const carried = new Set(['find', 'still-open', 'outlaw', 'paid-out']);
+            expect(missionCredits(docs, carried)).toEqual({
+                rescuesCompleted: 0,
+                missionsCompleted: [
+                    missionResultLabel(mission('find', 'find-item')),
+                    missionResultLabel(mission('outlaw', 'defeat-outlaw')),
+                ],
+            });
+        });
+
+        it('counts player rescues — board job and code — instead of labelling them', () => {
+            const board = rescueMissionId(42);
+            const code = rescueCodeMissionId('ABCDEFGHIJ');
+            const docs = [doc(board, 'completed', 'rescue'), doc(code, 'completed', 'rescue')];
+            expect(missionCredits(docs, new Set([board, code]))).toEqual({
+                rescuesCompleted: 2,
+                missionsCompleted: [],
+            });
+        });
+
+        it('credits nothing when the run carried nothing', () => {
+            expect(missionCredits([doc('find', 'completed')], new Set())).toEqual({
+                rescuesCompleted: 0,
+                missionsCompleted: [],
+            });
+        });
+    });
+});
