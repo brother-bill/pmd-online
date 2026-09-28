@@ -1,0 +1,256 @@
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+
+import { DungeonScene } from './dungeon.scene';
+import type { StoryMomentAnswer } from '../../services/story/story-director.service';
+import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
+import type { StoryMoment } from '../../../shared/lib/story/campaign';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../shared/lib/story/campaigns';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import { runStoryMoment } from '../../../shared/lib/story/story-director';
+import { emptyCampaignsRecord } from '../../../shared/lib/story/story-record';
+
+/**
+ * The dungeon's two story moments (doc 35 §2.1): `floor-enter`, which arms
+ * the A1-5 graypatch room, and `boss-floor`, whose beat is written when the
+ * guardian falls. Each is raised where the hand-written `hasBeat` check /
+ * `markBeat` switch used to run, and the beat plays through the director.
+ *
+ * The director here is the REAL scheduling function over the shipped
+ * campaigns (the built-in list, not the registry — a registry another spec
+ * cleared would make this pass by playing nothing), behind a fake of the
+ * service's two calls. So "the same beats on the same floors" is checked
+ * against Act 1 as declared, not against a fixture that agrees with the
+ * scene by construction.
+ *
+ * Private methods are driven through `DungeonScene.prototype[...].call` over
+ * a hand-built stand-in, as `co-op-revive.spec.ts` does — a real
+ * DungeonScene needs a Phaser game.
+ */
+
+/** A director over the shipped campaigns and a set of held beats. */
+function fakeDirector(held: string[] = []) {
+    const beats = new Set(held);
+    const moments: StoryMoment[] = [];
+    return {
+        moments,
+        beats,
+        moment: vi.fn(async (moment: StoryMoment): Promise<StoryMomentAnswer> => {
+            moments.push(moment);
+            const result = runStoryMoment(
+                moment,
+                { ...emptyGateSnapshot(), beats: new Set(beats) },
+                emptyCampaignsRecord(),
+                BUILT_IN_STORY_CAMPAIGNS,
+            );
+            return { due: result.due, nudgeKeys: result.nudgeKeys };
+        }),
+        played: vi.fn(async (due: DueStoryBeat) => {
+            beats.add(due.beat.id);
+        }),
+    };
+}
+
+type RunMode = 'story' | 'pit' | 'raid' | 'dojo' | 'inactive';
+
+function makeScene(options: {
+    dungeonId: string;
+    floor: number;
+    mode?: RunMode;
+    held?: string[];
+}) {
+    const mode = options.mode ?? 'story';
+    const director = fakeDirector(options.held);
+    const marked: string[] = [];
+    const scene = Object.assign(Object.create(DungeonScene.prototype), {
+        run: {
+            isActive: () => mode !== 'inactive',
+            isPit: () => mode === 'pit',
+            isRaid: () => mode === 'raid',
+            isDojo: () => mode === 'dojo',
+            dungeon: () => ({ id: options.dungeonId }),
+        },
+        dungeonTurnStore: { floorNumber: () => options.floor },
+        storyDirector: director,
+        storyState: { markBeat: vi.fn(async (beat: string) => void marked.push(beat)) },
+        // Spawn in room 1 (the left strip), so the patch lands in room 2.
+        roomIndexAt: (pos: { x: number }) => (pos.x < 4 ? 1 : 2),
+        buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
+        dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
+        bossStoryBeat: null,
+    }) as DungeonScene;
+    return { scene, director, marked };
+}
+
+const call = (scene: DungeonScene, method: string, ...args: unknown[]) =>
+    (DungeonScene.prototype as unknown as Record<string, (...a: unknown[]) => unknown>)[
+        method
+    ].apply(scene, args);
+
+/** The room controller `maybeArmGraypatch` left on the scene, if any. */
+function graypatchOf(scene: DungeonScene) {
+    return (scene as unknown as { graypatch?: { deps: { onExited: () => Promise<void> } } })
+        .graypatch;
+}
+
+async function enterFloor(scene: DungeonScene, bossFloor = false): Promise<void> {
+    await call(scene, 'maybeArmGraypatch', bossFloor, { x: 0, y: 0 });
+}
+
+/** Stage a boss floor, then win it. */
+async function clearBoss(scene: DungeonScene): Promise<void> {
+    (scene as unknown as { bossStoryBeat: unknown }).bossStoryBeat = call(
+        scene,
+        'raiseBossFloorMoment',
+    );
+    await call(scene, 'recordBossStoryBeat');
+}
+
+describe('DungeonScene floor-enter moment — the graypatch room (A1-5)', () => {
+    it('raises floor-enter with the dungeon and floor, and arms the room on Mt. Thunder B3F', async () => {
+        const { scene, director } = makeScene({ dungeonId: 'mt-thunder', floor: 3 });
+
+        await enterFloor(scene);
+
+        expect(director.moments).toEqual([{ kind: 'floor-enter', where: 'mt-thunder', floor: 3 }]);
+        expect(graypatchOf(scene)).toBeDefined();
+    });
+
+    it('plays the beat through the director when the player leaves the room', async () => {
+        const { scene, director, marked } = makeScene({ dungeonId: 'mt-thunder', floor: 3 });
+        await enterFloor(scene);
+
+        await graypatchOf(scene)!.deps.onExited();
+
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual([
+            'act1.first-graypatch',
+        ]);
+        // The director marks it — the scene no longer writes the beat itself.
+        expect(marked).toEqual([]);
+        expect(graypatchOf(scene)).toBeUndefined();
+    });
+
+    it('arms nothing once the beat has played', async () => {
+        const { scene, director } = makeScene({
+            dungeonId: 'mt-thunder',
+            floor: 3,
+            held: ['act1.first-graypatch'],
+        });
+
+        await enterFloor(scene);
+
+        expect(director.moments).toHaveLength(1);
+        expect(graypatchOf(scene)).toBeUndefined();
+    });
+
+    it('arms nothing on any other floor, although the director offers the beat as a push there', async () => {
+        for (const [dungeonId, floor] of [
+            ['mt-thunder', 2],
+            ['mt-thunder', 4],
+            ['tiny-woods', 3],
+        ] as const) {
+            const { scene, director } = makeScene({ dungeonId, floor });
+
+            await enterFloor(scene);
+
+            // The declared `pushAt: ['floor-enter']` really does come back —
+            // which is why the scene keeps only a `home` delivery.
+            const answer = await director.moment.mock.results[0].value;
+            expect(answer.due?.beat.id).toBe('act1.first-graypatch');
+            expect(answer.due?.delivery).toBe('push');
+            expect(graypatchOf(scene)).toBeUndefined();
+        }
+    });
+
+    it('raises no moment in the pit, a raid, the dojo, off a run, or on a boss floor', async () => {
+        for (const mode of ['pit', 'raid', 'dojo', 'inactive'] as const) {
+            const { scene, director } = makeScene({ dungeonId: 'mt-thunder', floor: 3, mode });
+            await enterFloor(scene);
+            expect(director.moments, mode).toEqual([]);
+            expect(graypatchOf(scene), mode).toBeUndefined();
+        }
+
+        const { scene, director } = makeScene({ dungeonId: 'mt-thunder', floor: 3 });
+        await enterFloor(scene, true);
+        expect(director.moments).toEqual([]);
+    });
+});
+
+describe('DungeonScene boss-floor moment — the guardian beats', () => {
+    it('raises boss-floor with the dungeon and floor', async () => {
+        const { scene, director } = makeScene({ dungeonId: 'tiny-woods', floor: 5 });
+
+        await clearBoss(scene);
+
+        expect(director.moments).toEqual([{ kind: 'boss-floor', where: 'tiny-woods', floor: 5 }]);
+    });
+
+    it.each([
+        ['tiny-woods', 'act1.bidoof', []],
+        ['western-cave', 'act1.mewtwo', ['act1.bidoof']],
+    ] as const)('%s plays %s through the director', async (dungeonId, beat, held) => {
+        const { scene, director, marked } = makeScene({ dungeonId, floor: 5, held: [...held] });
+
+        await clearBoss(scene);
+
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual([beat]);
+        expect(marked).toEqual([]);
+    });
+
+    it('Lugia plays through the director and still closes Act 1', async () => {
+        const { scene, director, marked } = makeScene({
+            dungeonId: 'surrounded-sea',
+            floor: 5,
+            held: ['act1.bidoof', 'act1.mewtwo'],
+        });
+
+        await clearBoss(scene);
+
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act1.lugia']);
+        expect(marked).toEqual(['act1.complete']);
+    });
+
+    it('a guardian that is not a story beat plays nothing, though a push is offered', async () => {
+        const { scene, director, marked } = makeScene({ dungeonId: 'mt-blaze', floor: 5 });
+
+        await clearBoss(scene);
+
+        const answer = await director.moment.mock.results[0].value;
+        expect(answer.due?.delivery).toBe('push');
+        expect(director.played).not.toHaveBeenCalled();
+        expect(marked).toEqual([]);
+    });
+
+    it('plays nothing on a replay once the beat is held', async () => {
+        const { scene, director } = makeScene({
+            dungeonId: 'tiny-woods',
+            floor: 5,
+            held: ['act1.bidoof'],
+        });
+
+        await clearBoss(scene);
+
+        expect(director.played).not.toHaveBeenCalled();
+    });
+
+    it('raises no moment in a raid or the pit, so a borrowed guardian writes no Act 1 beat', async () => {
+        for (const mode of ['raid', 'pit'] as const) {
+            const { scene, director, marked } = makeScene({ dungeonId: 'surrounded-sea', floor: 5, mode });
+
+            await clearBoss(scene);
+
+            expect(director.moments, mode).toEqual([]);
+            expect(director.played, mode).not.toHaveBeenCalled();
+            expect(marked, mode).toEqual([]);
+        }
+    });
+
+    it('asks once per visit — the victory consumes the answer', async () => {
+        const { scene, director } = makeScene({ dungeonId: 'tiny-woods', floor: 5 });
+
+        await clearBoss(scene);
+        await call(scene, 'recordBossStoryBeat');
+
+        expect(director.played).toHaveBeenCalledTimes(1);
+    });
+});
