@@ -4709,6 +4709,13 @@
                 "dpadRight": "Cruceta derecha",
                 "other": "Botón {{n}}"
             }
+        },
+        "partner_select": {
+            "title": "¡Elige a tu compañero!",
+            "subtitle": "Tu compañero caminará a tu lado en cada mazmorra. Elige bien: este vínculo durará todo el viaje.",
+            "candidates": "Posibles compañeros",
+            "confirm": "¡Formar equipo con {{name}}!",
+            "prompt": "Elige a un compañero…"
         }
     },
     "species": {
