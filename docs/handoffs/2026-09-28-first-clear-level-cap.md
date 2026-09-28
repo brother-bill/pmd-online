@@ -11,8 +11,8 @@ doc 02 §3.1.
   Pokémon at or below it are untouched. Once the dungeon is cleared, the cap
   is gone for good.
 - **Where the number comes from.** `recommendedLevel()` in `dungeon-registry.ts`
-  only. The gate's "Recommended" fact, the cap, and the gate's cap preview all
-  read it.
+  only, floored at `BALANCE.starterLevel` (question 1, answered). The gate's
+  "Recommended" fact, the cap, and the gate's cap preview all read it.
 - **How stats are built.** `firstClearEntrant` builds on the dojo's
   `levelSyncRow`: a copy at the cap that keeps its own four moves.
   `createRosterStats` rebuilds its stats for the cap, so they equal a Pokémon
@@ -58,6 +58,14 @@ doc 02 §3.1.
    happens one level lower in dungeon 2 (recommended Lv 4). This ships the rule
    literally. The alternative is to never cap below the starter level
    (`max(recommended, 5)`), which changes only dungeons 1 and 2.
+
+   **Answered (owner, 2026-09-28): never below the starting level.** The cap
+   is `max(recommendedLevel, BALANCE.starterLevel)` — "fair but
+   challenging". `BALANCE.starterLevel` (5) is new and is also what
+   `SaveService.completeQuiz` / `recruitPartner` stamp the starter and
+   partner with, so the two cannot drift. Tiny Woods and dungeon 2 now cap at
+   Lv 5; every dungeon recommended at Lv 5 or above is unchanged. Doc 02 §3.1
+   updated.
 
 ## Verification
 
