@@ -223,38 +223,38 @@
     "story": {
         "campaign": {
             "act1": {
-                "name": "Wake Up",
-                "blurb": "Somebody wished, and you answered. Nobody has explained it since."
+                "name": "めざめ",
+                "blurb": "だれかが ねがい、きみが こたえた。それから だれも 説明してくれない。"
             },
             "square": {
-                "name": "The Square Remembers",
-                "blurb": "The town used to be bigger. Kangaskhan has the paperwork."
+                "name": "ひろばは おぼえている",
+                "blurb": "町は むかし もっと大きかった。書類は ガルーラが持っている。"
             },
             "nudge": {
-                "guild-induction": "Ampharos has asked after your team twice this morning. He is being very casual about it.",
-                "wrongness": "Somebody pinned a job to the board, and then the road it named stopped being anywhere.",
-                "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
-                "pond": "Whiscash has surfaced every hour today and looked up the hill.",
-                "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
-                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail."
+                "guild-induction": "けさ、デンリュウが きみのチームのことを 二度もたずねてきた。本人は とても さりげないつもりらしい。",
+                "wrongness": "だれかが けいじばんに依頼をはった。そのあと、そこに書かれた道が どこにも なくなった。",
+                "chat-intro": "ギルドは、たがいに話しあうチームのために バッジを用意している。きみたちのぶんは ひきだしの中だ。",
+                "pond": "きょう、ナマズンは 一時間ごとに 水面に顔を出しては、おかの上を 見あげている。",
+                "yard": "ゴンベが ギルドのおかに チョークで ゲーム盤をかいた。二度も。一度目は 雨に流された。",
+                "post-intro": "きみのチームに 郵便が届いている。みなとのほうに。郵便とは まるで逆だ。"
             },
             "summons": {
-                "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
-                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
-                "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
-                "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
-                "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
-                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+                "guild-induction": "デンリュウが 井戸のそばで {{player}}に 追いついた。息を切らし、持ってくる必要のない台帳を かかえている。",
+                "wrongness": "だれかが ひろばで とりけしの おしらせを 読みあげる。そこに書かれた道を、だれも 見つけられない。",
+                "chat-intro": "デンリュウが {{player}}の手に チャットバッジを おしつけた。「スピーチを 用意していたんだが。かんべんしてあげよう。」",
+                "pond": "みなとから 知らせが 上がってきた。ナマズンが 話をしたいそうだ。ただし、そのために おかを のぼる気は ないらしい。",
+                "yard": "ゴンベが、だれの番だったかの話の とちゅうから、ひろばに やってきた。",
+                "post-intro": "よくよく考えた結果、配達こそが 仕事だと結論した ペリッパーが、ついに 届けにきた。"
             },
             "dismiss": {
-                "now": "Now",
-                "later": "Not now"
+                "now": "いま",
+                "later": "あとで"
             },
             "deferred": {
-                "1": "…Another time, then."
+                "1": "…では、またこんど。"
             },
             "settled": {
-                "1": "It will keep. You know where to find it."
+                "1": "にげは しない。どこにあるかは わかっているね。"
             }
         },
         "wardrobe": {
@@ -403,22 +403,22 @@
             },
             "raid": {
                 "stale": {
-                    "1": "That raid belonged to last week — the legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "1": "そのレイドは先週のものだ——伝説のポケモンは もう去ってしまった。",
+                    "2": "今週は {{boss}}が 頂上に いる。"
                 },
                 "none": {
-                    "1": "No raid is scheduled right now. Check back soon!"
+                    "1": "いまは レイドの予定が ありません。また あとで のぞいてみてね！"
                 }
             },
             "sos": {
                 "down": {
-                    "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
+                    "1": "きみのチームは まだ {{dungeon}}で たおれたまま、救助を 待っている！"
                 },
                 "raid": {
-                    "2": "The weekly raid will still be here once they are safe."
+                    "2": "みんなが 無事になるまで、週替わりレイドは ちゃんと 待っていてくれる。"
                 },
                 "run": {
-                    "2": "No new expeditions until they are safe — but the {{pit}} is always open."
+                    "2": "みんなが 無事になるまで 新しい探検には 出られない——でも {{pit}}は いつでも 開いている。"
                 }
             }
         },
@@ -441,91 +441,91 @@
             },
             "alakazam": {
                 "react": {
-                    "1": "That's Team Alakazam! THE Team Alakazam — gold rank! They don't come this far out for ANYTHING."
+                    "1": "チーム・フーディンだ！ あのチーム・フーディンだよ、ゴールドランクの！ こんなところまで来るなんて、ただごとじゃないよ！"
                 },
                 "walk": {
-                    "1": "…So this is the town by Tiny Woods.",
-                    "2": "You hauled us across the region to look at a BEGINNER dungeon?",
-                    "3": "Quiet. Listen. …No birds."
+                    "1": "…ここが、ちいさなもりのそばの町か。",
+                    "2": "地方のはしからはしまで引っぱってきて、見に来たのが初心者向けのダンジョン？",
+                    "3": "静かに。聞け。…鳥の声がしない。"
                 },
                 "meet": {
-                    "1": "You there. You're the team that just cleared Tiny Woods.",
-                    "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
-                    "3": "It has its sounds back — for now. Keep your team close, and keep your ears open. Silence like that spreads.",
-                    "4": "Hold on — SPREADS?! You can't just say that and—",
-                    "5": "Time to go."
+                    "1": "そこのきみたち。ちいさなもりを踏破したばかりのチームだな。",
+                    "2": "きみたちが足を踏み入れる前から、あの森は静まりかえっていた。鳥の歌もなく、風もなく。森というものは、ただ止まったりはしない。",
+                    "3": "音はもどった…今のところは。仲間から離れるな。耳もすませておけ。ああいう静けさは、広がる。",
+                    "4": "ちょっと待って…ひ、広がる！？ そんなこと言いっぱなしで——",
+                    "5": "行くぞ。"
                 },
                 "after": {
-                    "1": "…They didn't even sign the guest book."
+                    "1": "…ゲストブックに名前も書いていかなかった。"
                 }
             },
             "guild": {
                 "closed": {
-                    "1": "Mm. New faces. The Guild opens its books once the town has seen what you can do. Go on — the forest gate is that way."
+                    "1": "ふむ。見ない顔だね。ギルドが名簿を開くのは、町がきみたちの実力を見てからだ。さあ、森の入り口はあっちだよ。"
                 },
                 "done": {
-                    "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
+                    "1": "ともしびは灯っているかい？ けいじばんには毎日あたらしい仕事がはり出されるよ。…それと、ペンがもどってきた。いつだってもどってくるんだ。"
                 },
                 "forms": {
-                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
-                    "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
-                    "3": "We just want jobs. Do we need ALL the forms for jobs?",
-                    "4": "Yes."
+                    "1": "ともしびギルドへようこそ！ チームの登録かい？ いかにもチームって顔をしてるね。はい、書類R-1。",
+                    "2": "それから書類R-2と、万が一なにかが「起こらなくなった」ときのための事故届W-4。あとペンね。ペンはもどってくる。ペンはかならずもどってくるんだ。",
+                    "3": "仕事がしたいだけなんだけど。仕事するのに、ぜんぶの書類がいるの？",
+                    "4": "いる。"
                 },
                 "master": {
-                    "1": "NEW LAMPS FOR THE GUILD!!",
-                    "2": "…Apologies. The entrance is the best part of this job. I am the Lampkeeper. I keep the lamps. The title is very literal.",
-                    "3": "Long before anyone rescued anyone, this guild kept the named things of the world LIT. A lamp for every name. We still light them. That is the job you are joining."
+                    "1": "ギルドに あたらしい ともしびだーっ！！",
+                    "2": "…失礼。登場のところが、この仕事でいちばん好きでね。わたしは ともしびもり。ともしびを守る者だ。肩書きは、そのままの意味だよ。",
+                    "3": "だれかがだれかを助けるようになるずっと前から、このギルドは世界の「名前あるもの」を灯しつづけてきた。名前ひとつに、ともしびひとつ。いまも灯している。きみたちが加わるのは、その仕事だ。"
                 },
                 "oath": {
-                    "1": "Now. Repeat after me. 'While one lamp is lit—'",
-                    "2": "'While one lamp is lit—'",
-                    "3": "'—nothing lit is lost.'",
-                    "4": "'—nothing lit is lost.'",
-                    "5": "Good. You said it like you meant it. Most new teams giggle.",
-                    "6": "(I didn't giggle. I ALMOST giggled.)"
+                    "1": "では、わたしに続いて。「ともしびが ひとつでも 灯るかぎり——」",
+                    "2": "「ともしびが ひとつでも 灯るかぎり——」",
+                    "3": "「——灯るものは 失われない。」",
+                    "4": "「——灯るものは 失われない。」",
+                    "5": "よろしい。本気で言っているのが伝わったよ。たいていの新人チームはくすくす笑うんだ。",
+                    "6": "(わらってないよ。わらいそうには なったけど。)"
                 },
                 "badge": {
-                    "1": "Your charter: [item]a Lampkeeper's Badge[/item]. The board outside posts the work. Take jobs. Keep things lit. Come home."
+                    "1": "きみたちの認可証だ：[item]ともしびもりのバッジ[/item]。外のけいじばんに仕事がはり出される。依頼を受け、ものを灯しつづけ、そして帰ってくること。"
                 },
                 "board": {
-                    "1": "The board! Jobs! US! Come on — I saw one about apples!"
+                    "1": "けいじばんだ！ 仕事だ！ ぼくたちの！ はやく——リンゴの依頼があったよ！"
                 }
             },
             "bell": {
-                "1": "…It doesn't ring.",
-                "2": "It's supposed to. It's a bell. That's the entire idea of a bell.",
-                "3": "It went quiet a while ago. I take it out some evenings and turn it over, like maybe the sound fell out and I can put it back.",
-                "4": "…I just like checking.",
-                "5": "…You can say something. Or not. Either's fine.",
+                "1": "…鳴らないんだ。",
+                "2": "鳴るはずなんだよ。すずなんだから。鳴るのが、すずのぜんぶでしょ。",
+                "3": "しばらく前に、音がしなくなったの。ときどき夕方に出して、ひっくりかえしてみるんだ。音がこぼれ落ちちゃっただけで、もどせるんじゃないかって。",
+                "4": "…たしかめるのが、すきなだけ。",
+                "5": "…なにか言ってもいいよ。言わなくてもいい。どっちでも。",
                 "5-opt": {
-                    "ask": "Whose bell is it?",
-                    "wait": "(Wait quietly.)",
-                    "sit-closer": "(Sit closer.)"
+                    "ask": "だれのすずなの？",
+                    "wait": "(だまって まつ)",
+                    "sit-closer": "(そばに すわる)"
                 },
                 "reply": {
-                    "ask": "…Someone small's. …Not tonight, okay? Some stories need the whole day and all my courage.",
-                    "wait": "…Thanks. You're good at quiet. Most Pokémon aren't.",
-                    "sit-closer": "…Yeah. Okay. This is better."
+                    "ask": "…ちいさな だれかの。…今夜はやめとこう、ね？ まる一日と、ありったけの勇気がいる話もあるんだ。",
+                    "wait": "…ありがと。しずかにしてるの、じょうずだね。たいていのポケモンは、そうじゃないのに。",
+                    "sit-closer": "…うん。そっか。このほうが いいな。"
                 },
                 "close": {
-                    "1": "Anyway. It'll ring again someday. I've decided it will, and I'm VERY stubborn.",
-                    "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
+                    "1": "とにかく。いつかまた鳴るよ。そう決めたんだ。ぼく、すっごく がんこだから。",
+                    "2": "…ちなみに、十九日目。数えてるんだ。…べつに理由はないよ。帰ろっか。"
                 }
             },
             "bidoof": {
-                "savings": "Take Bidoof's life savings?",
+                "savings": "ビッパの ぜんざいさんを うけとる？",
                 "savings-opt": {
-                    "take": "Take it. (1,000 Poké)",
-                    "refuse": "Refuse. Keep your savings, Bidoof."
+                    "take": "うけとる。(1,000ポケ)",
+                    "refuse": "ことわる。ちょきんは とっておいて、ビッパ。"
                 },
                 "outro": {
                     "take": {
-                        "1": "Well alrighty then..."
+                        "1": "そ、そうでやんすか…"
                     },
                     "refuse": {
-                        "1": "You REFUSE? Then I shall INVEST it!",
-                        "2": "You will not regret this, business associate. The returns will be LEGENDARY."
+                        "1": "ことわるでやんすか！？ それなら とうし するでやんす！",
+                        "2": "こうかいは させないでやんすよ、ビジネスパートナー。リターンは でんせつきゅうでやんす！"
                     }
                 }
             },
@@ -559,24 +559,24 @@
             },
             "lugia": {
                 "approach": {
-                    "1": "…It's singing to the water. Why would— oh. Oh no. It's singing TO it. Like you sing to something asleep."
+                    "1": "…水に歌ってる。どうして——あ。ああ、だめだ。水に「むかって」歌ってるんだ。ねむってるものに歌うみたいに。"
                 },
                 "challenge": {
-                    "1": "You walk loudly for something so small.",
-                    "2": "This water is TRYING TO REMEMBER ITSELF.",
-                    "3": "And you interrupt.",
-                    "4": "If you will not be quiet — then be GONE."
+                    "1": "小さきものにしては、足音がやかましい。",
+                    "2": "この水は、己を思い出そうとしているのだ。",
+                    "3": "それを、おまえは妨げる。",
+                    "4": "静まらぬのなら——消え去れ。"
                 },
                 "aftermath": {
-                    "1": "…The song stopped. No. I stopped. How long was I…",
-                    "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
+                    "1": "…歌が止んだ。いや、止まったのは私だ。どれほどのあいだ…",
+                    "2": "私は海の「リフレイン」——その名の歌を守る者。海は、自分が海であることを忘れかけていた。",
                     "3": "歌は境界を保つ。だが歌だけでは、いずれ敗れる。私は歌とともに敗れかけていた。",
-                    "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
-                    "5": "…Keep waking us, small answer. All hundred of us, if you must.",
+                    "4": "おまえと戦い、私は自分が敗れうることを思い出した。恐れもまた、ひとつの記憶だ。",
+                    "5": "…われらを目覚めさせつづけよ、小さき答えよ。必要ならば、百すべてを。",
                     "6": "…聞いて。水の音がちがう。歌のつづきを思い出したんだ。"
                 },
                 "reward": {
-                    "1": "The sea returns something it kept... (1,000 Poké)"
+                    "1": "海が、しまっていたものを かえしてくれた… (1,000ポケ)"
                 }
             },
             "graypatch": {
@@ -589,158 +589,158 @@
         },
         "guardian": {
             "intro": {
-                "1": "Who are you. Why are you here!",
-                "2": "I am {{species}}! The guardian of this place",
-                "3": "Greetings, sir. I have come here to explore this place",
-                "4": "I do not wish to harm you"
+                "1": "だれだ。なぜここにいる！",
+                "2": "わたしは{{species}}！ この地の ばんにんだ",
+                "3": "ごきげんよう。この場所を たんけんしに きました",
+                "4": "きずつける つもりは ありません"
             },
             "snap": {
-                "1": "NO! I don't believe you! You have come here to destroy me!",
-                "2": "I think you got the wrong idea",
-                "3": "I don't want to fight you",
-                "4": "SILENCE! YOU DARE TRESPASS HERE!",
-                "5": "YOU WILL PAY FOR YOUR INSOLENCE",
-                "6": "GRRRR-OOOOOO...OOOOOOH!",
-                "7": "PREPARE TO DIE"
+                "1": "うそだ！ しんじないぞ！ わたしを ほろぼしに きたのだな！",
+                "2": "なにか ごかいしている みたい",
+                "3": "たたかいたく ないんだ",
+                "4": "だまれ！ よくも ここに ふみこんだな！",
+                "5": "そのぶれい、つぐなって もらうぞ",
+                "6": "グルルルル-オオオオオ…オオオオオッ！",
+                "7": "かくごしろ"
             },
             "outro": {
-                "1": "Will you finally listen to me!",
-                "2": "Alright let's be friends! Can I join your team?!",
-                "3": "What? You tried killing me just now...",
-                "4": "That's in the past buddy! Here, have my life savings"
+                "1": "やっと はなしを きいてくれる！？",
+                "2": "よし、ともだちに なろう！ チームに いれてくれる！？",
+                "3": "え？ さっきまで ころそうと してたのに…",
+                "4": "すんだことさ、あいぼう！ ほら、ぜんざいさんを あげるよ"
             },
             "chest": {
-                "1": "The treasure box contained...",
-                "2": "{{species}}'s life savings!",
-                "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "1": "たからばこの なかみは…",
+                "2": "{{species}}の ぜんざいさん！",
+                "3": "(1,000ポケ)",
+                "4": "そ、そうなんだ…"
             }
         },
         "square": {
             "post": {
                 "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
-                    "2": "Trade Post. I'm Pelipper — postmaster, appraiser, and the reason none of this ends in tears.",
-                    "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
-                    "4": "Anything you buy, anything sent to you — it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                    "1": "ペリッパーが たなの壁の前に立ち、片方のつばさで書類を押さえている。",
+                    "2": "こうかんポストへようこそ。わたしはペリッパー。局長で、鑑定士で、ここで涙を流す者が出ない理由そのものだ。",
+                    "3": "郵便規則7のC：扱うのは登録品のみ。きみのバッグの中身は、きみのバッグの中にとどまる。",
+                    "4": "買ったものも、送られてきたものも、ぜんぶここのきみの金庫に届く。好きなときに引き出せばいい。",
+                    "5": "一度出したら、二度ともどらない。しかけはそれだけさ。バッグからは何も出ていかないから、何ひとつ湧いて出ることもない。"
                 },
                 "return": {
-                    "1": "Back again? Vault's where you left it. Seven-C still applies."
+                    "1": "また来たね。金庫は置いていったところにあるよ。7のCはまだ有効だ。"
                 },
-                "board-notice": "NOTICE: The Trade Post is open. Registered goods only — Pelipper will not take anything out of your pack. (Postal regulation 7-C.)",
-                "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
+                "board-notice": "おしらせ：こうかんポスト 営業中。登録品のみ——ペリッパーが きみのバッグから何かを取り出すことはない。(郵便規則7-C)",
+                "delayed": "ペリッパーが空を見上げて目を細める。「配達が遅れている。最後に届いたものは見せられるが、風が変わるまで新しいものは来ないよ。」",
                 "kecleon": {
-                    "1": "The Kecleon brothers run the Import stall in the corner — the green one prices everything, and the purple one disagrees with him.",
-                    "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
+                    "1": "すみの輸入の屋台は、カクレオンの兄弟がやっている——みどりのほうが何にでも値をつけ、むらさきのほうがそれに文句をつける。",
+                    "2": "「きょうは輸入する価値のあるものはないね」と、みどりのカクレオン。むらさきのほうが、兄弟の趣味について何か失礼なことを言った。"
                 },
-                "name": "The Trade Post",
-                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty! When it comes back, I'll run it — properly. —Kecleon",
-                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
-                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
-                "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
-                "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. —Kecleon"
+                "name": "こうかんポスト",
+                "hint": "ここには こうかんポストが あったんです！ 許可つき！ 正直な値段！ 80は80！ もどってきたら、わたしが きちんと やりますよ。 —カクレオン",
+                "open": "こうかんポストの よろい戸が 上がっている。カクレオンは もう もうけ幅のことで 言いあっている。",
+                "closed": "よろい戸の閉まった屋台と、色あせた値段の札。だれかが「75」を線で消して「80」と書きこんでいる。",
+                "soon": "こうかんポストは、これからの探検で ぶつぶつこうかんを再開する。取引はすべて許可つき。そして80。",
+                "notice": "おしらせ：こうかんポストが 帰ってきた！ 値段はすべて正直。きのみはすべて許可つき。だれのことかは 本人がわかってるはず。 —カクレオン"
             },
             "dojo": {
-                "closed": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now.",
+                "closed": "低い建物。石段はきれいに掃かれ、扉にはかんぬきがかかっている。むかしは毎朝、ここで何かが行われていた。かんぬきに錠はない——ただ、いまのきみより重いだけだ。",
                 "first": {
-                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
+                    "1": "ガラガラが、空っぽの名札が並んだ壁を掃いている。「マットを使いたいのか？ いいだろう。だが、ゴンベが何と言おうと、おれは遊びじゃないぞ。」"
                 },
-                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
+                "open": "ガラガラが、名誉の壁のそばでホネにもたれている。「また来たか。よし。相手を選べ。」",
                 "sos": {
-                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
+                    "2": "「自分のチームがどこかでたおれているというのに」とガラガラ。「ここに稽古をしに来たのか。迎えに行け。」"
                 },
                 "label": {
-                    "closed": "The old dojo"
+                    "closed": "ふるい どうじょう"
                 },
-                "name": "The Dojo",
-                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
-                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
-                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
+                "name": "どうじょう",
+                "hint": "この町には、むかし どうじょうが あった。ゆっくりと、ただしく おこなう修行。…いずれ たどりつくよ。あの場所もね。 —デンリュウ",
+                "soon": "どうじょうの床は掃かれ、けいこ用の人形も並んでいる。修行はこれからの探検で始まる。",
+                "notice": "おしらせ：どうじょうに ふたたび ともしびが 灯った。修行は ゆっくりと、ただしく おこなうこと。 —デンリュウ"
             },
             "pond": {
-                "closed": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it.",
+                "closed": "…グー。むにゃ。池はしまっておるぞ、ちいさいの。だれに忘れられても、水だけはわしを覚えておる… もっと世界を見てからおいで。それか、糸のついたものを持ってきておくれ。",
                 "unlock": {
-                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
-                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
-                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
-                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
-                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open.",
-                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows."
+                    "1": "むぅ…？ その竿。その竿じゃ。わしのボロのつりざおを、ちいさなもりから引きあげてきたな。とうの昔になくしたんじゃ——それに結ばれておったものも、ぜんぶな。",
+                    "2": "わしはナマズン。この池は、かつて町の「物語の井戸」じゃった。旅の者たちが、わしのほとりで釣果と話を交わしたもんじゃ。やがて、わしは糸をなくした。釣り糸も、物語の糸も。ひとつのこらずな。",
+                    "3": "となりの若造は、いずみのほうが池より格上だと言うじゃろう。マナフィは若い。光るだけの水が、釣る価値のある秘密を抱えたことなどありはせん。",
+                    "4": "竿はとっておけ。わしのヒゲより、おまえさんのヒレのほうがうまく使える。わしのほとりから投げてみい。何がかかろうと、物語がひとつ帰ってきたことにしよう。",
+                    "5": "わしの糸を引っかけたら、持ってきておくれ、ちいさいの。六本、どこかをただよっておる。池は開いたぞ。",
+                    "narrator": "水面から灰色が晴れていく。浅瀬で、なにか巨大なものがうごめいた。"
                 },
-                "name": "The Old Pond",
-                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
-                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
-                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
-                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
+                "name": "ふるい いけ",
+                "hint": "池があるの。さいしょは わたしの池だったの。町が思い出したら、そこで釣りをしてもいいわ。ちゃんとね。 —マナフィ",
+                "open": "ふるい池が ふたたび きらめいている。マナフィが アシの上から、高みの見物で 監督中。",
+                "soon": "池は、釣りをされていたことを思い出している。竿と波紋と記録は、これからの探検で届く。",
+                "notice": "おしらせ：ふるい池が オープン。ちゃんと近づくこと。 —マナフィ"
             },
             "chat": {
-                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "badge": "ともしびもりは おたがいに話しあう。しかけは それだけさ。このことばを持っていきなさい。やさしく使えば、道じゅうのランタンが すこしずつ しっかり燃えるようになる。",
                 "ambient": {
-                    "1": "A good word at the right moment carries further than any move I know.",
-                    "2": "The guild's first rule of talk: light, never heat."
+                    "1": "ちょうどいいときの いいことばは、わたしの知るどんな わざより 遠くまで届く。",
+                    "2": "ギルドの 話しかたの 第一のきまり：照らしても、熱くは ならない。"
                 },
-                "name": "Guild Chat",
-                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
-                "open": "The guild relay is back in service — other teams' voices on the evening air.",
-                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+                "name": "ギルドチャット",
+                "hint": "ギルドには むかし、遠征中のチームのための 伝言リレーがあった。規則7-Cで承認ずみ。正しいものだった。また そうなれる。 —ペリッパー",
+                "open": "ギルドの リレーが ふたたび動き出した。夕方の空気に、ほかのチームの声がのっている。",
+                "notice": "おしらせ：ギルドの伝言リレー 運用中。はっぱは メッセージではない。メッセージは メッセージである。 —ペリッパー"
             },
             "log": {
-                "title": "Team Log",
-                "close": "Close",
+                "title": "チームのきろく",
+                "close": "とじる",
                 "tab": {
-                    "charter": "Charter",
-                    "town": "Town",
+                    "charter": "けんしょう",
+                    "town": "まち",
                     "garden": "にわ"
                 },
                 "state": {
-                    "remembered": "Remembered",
-                    "forgotten": "Forgotten"
+                    "remembered": "思い出された",
+                    "forgotten": "忘れられた"
                 },
                 "town": {
-                    "placeholder": "Nobody has said anything in earshot yet. Walk the square and listen.",
-                    "heading": "Overheard in the square",
-                    "hint": "Every line the town said where you could hear it, newest last."
+                    "placeholder": "まだ だれも 聞こえるところで 話していない。ひろばを歩いて、耳をすませてみよう。",
+                    "heading": "ひろばで 聞いた話",
+                    "hint": "きみに聞こえたところで町が話したことば。新しいものが下。"
                 }
             },
             "soon": {
-                "ok": "OK",
-                "close": "Close"
+                "ok": "わかった",
+                "close": "とじる"
             },
             "charter": {
-                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
-                "2": "Kangaskhan. The guild's ledger. You have it.",
-                "3": "Mm.",
-                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
-                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
-                "7": "(The Town Charter has been copied into your Team Log.)",
-                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
+                "1": "…台帳。創立の台帳だ。ずっとたずねようと思っていたんだ——ふむ。十一年。きょう、たずねるよ。",
+                "2": "ガルーラ。ギルドの台帳だ。きみが持っているね。",
+                "3": "ふむ。",
+                "4": "…ちゃんと守っていてくれたんだね。それは正しいことだ。これからは わたしが灯しつづける。それもまた正しいことだ。別々の仕事なんだよ。",
+                "5": "三段目の棚よ。なくなってなんか いなかったわ。たずねてもらうのを 待っていただけ。",
+                "6": "町の憲章だ。ともしびの町が灯しつづける場所の、すべて。…本来より少ない数しか灯せていなかった。それを正したい。ゆっくりとね。",
+                "7": "(町の憲章が チームのきろくに 書きうつされた)",
+                "notice": "おしらせ：ギルドの創立台帳を見かけた方はいませんか？ みどりの表紙。ランプの油のにおい。だれかを責めているわけではありません。 —デンリュウ"
             },
             "yard": {
-                "name": "The Play Yard",
-                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
-                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
-                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
-                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
-                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
+                "name": "あそびば",
+                "hint": "むかしは あそぶための ひろばが あったんだ！ 3本しょうぶ！ …5本しょうぶ。町が 思い出したら、ぼく そこにいるからね。 —ゴンベ",
+                "open": "ゴンベが あそびばに あたらしいコートを チョークで かいた。もう リターンマッチを したがっている。",
+                "closed": "草ぼうぼうのコート。うすれたチョークの線。だれかが へいを相手に練習していたらしい。へたくそに。",
+                "soon": "あそびばは掃かれ、チョークも新しい。ゲームは これからの探検で 届く。",
+                "notice": "おしらせ：あそびば オープン！ だれでも 3本しょうぶ。1本しょうぶと おなじだけど、ながいやつ。 —ゴンベ"
             },
             "plot": {
-                "name": "The Overgrown Plot",
-                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. Persian files it the day the guild takes a new team in; then the west road is yours to walk. —Chansey",
-                "open": "The plot is cleared and staked, dear — end of the west road, straight out of the square. Your tent is already standing on it.",
-                "closed": "A rope across the gate, and a weathered sign: REGISTERED, AWAITING — the rest has faded. Chansey, filing: “The deed is Persian's to hand over, dear, and he only does that once the guild has taken your team in properly. After your induction, then.”",
-                "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road — walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
-                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+                "name": "しげった 土地",
+                "hint": "ギルドの名義で登録された土地がありますの——書類9-A「住居、予定」。2ページ目は だれも提出していません。ギルドが新しいチームを迎えた日に、ペルシアンさんが提出します。そうしたら西の道は あなたのものですよ。 —ラッキー",
+                "open": "土地は きれいにして くいも打ってありますよ。西の道のつきあたり、ひろばからまっすぐです。あなたのテントも もう立っていますからね。",
+                "closed": "門にはロープがはられ、雨風にさらされた札がある：登録済み、待機——あとの字は消えている。書類を整理しながら ラッキーが言う。「権利書を渡すのはペルシアンさんの役目なの。それもギルドがあなたのチームをきちんと迎えてからよ。入団のあとで、ね。」",
+                "soon": "ラッキー「このけいじばんは町の控えにすぎないのよ。土地そのものは西の道のつきあたり——ひろばから西へ歩けば、門は開いているわ。いま立っているのは、あなたのテントと、ほかのチームをたずねるための道しるべ、それに家具を置ける草地。壁はペルシアンさんから：銀行に預けたお金で買う小屋の権利書が、中を飾れる最初の部屋になるの。書類9-A、2ページ目、提出ずみよ。」",
+                "notice": "おしらせ：住宅用の土地を1区画、開発のため開放します。正しい書類手続きが かならず必要です。 —ラッキー"
             },
             "appraisal": {
-                "title": "Xatu's appraisal",
-                "lede": "Xatu does not look at you. “Bring me what is locked. I keep nothing.”",
-                "none": "You are carrying nothing Xatu will open.",
-                "open": "Open the {{item}}",
-                "opened": "{{item}} opened — a {{prize}} was inside!",
-                "nobag": "There is no room in your bag for what is inside.",
-                "close": "That is all"
+                "title": "ネイティオの かんてい",
+                "lede": "ネイティオは こちらを見ない。「とざされたものを 持ってこい。わたしは 何も 取らない。」",
+                "none": "ネイティオが あけてくれるものを 何も 持っていない。",
+                "open": "{{item}}を あける",
+                "opened": "{{item}}を あけた——なかには {{prize}}が はいっていた！",
+                "nobag": "なかみを いれる ばしょが バッグに ない。",
+                "close": "それで ぜんぶだ"
             },
             "station": {
                 "gate": "ダンジョンの もん",
@@ -752,7 +752,7 @@
                 "party": "いっしょに あそぶ",
                 "team": "チーム うけつけ",
                 "guild": "ともしびギルド",
-                "appraisal": "Xatu"
+                "appraisal": "ネイティオ"
             },
             "restaurant": {
                 "name": "パッチールのカフェ",
@@ -801,126 +801,126 @@
         },
         "visitor": {
             "pikachu": {
-                "greet": "Oh! Hello. Don't mind the sparks — my cheeks are still full of the storm out past the bridge.",
-                "want": "Somewhere flat and dry to nap where nobody will step on me. That bench looks promising.",
-                "opinion": "Everyone thinks the loud part of a Thunderbolt is letting it out. It isn't. It's holding it in."
+                "greet": "あっ、こんにちは。火花は 気にしないで——はしの むこうの あらしが、まだ ほっぺに たまってるんだ。",
+                "want": "だれにも ふまれないで おひるねできる、たいらで かわいた場所。あのベンチ、よさそうだね。",
+                "opinion": "10まんボルトで いちばん すごいのは 放つところだって、みんな 思ってる。ちがうよ。ためておくところなんだ。"
             },
             "eevee": {
-                "greet": "Hi! Sorry. Hi. I practised saying that the whole way here and it still came out twice.",
-                "want": "Someone to tell me what I'm going to be. Nobody will. They all say that's the good part.",
-                "opinion": "The spring at the west edge is showing off. Water that glows is just water that can't sit still."
+                "greet": "こんにちは！ ごめん。こんにちは。ここまで ずっと 練習してきたのに、やっぱり 二回 言っちゃった。",
+                "want": "わたしが 何に なるのか、だれかに 教えてほしいの。だれも 教えてくれない。そこが いちばん いいところだって、みんな 言うの。",
+                "opinion": "西のはずれの いずみ、かっこつけてるよね。光る水なんて、じっとしてられない 水ってだけでしょ。"
             },
             "charizard": {
-                "greet": "Mind the wings. I came down for a drink, not an audience.",
-                "want": "A proper thermal. The air in this valley is soup, and soup makes for a graceless landing.",
-                "opinion": "Any dungeon you can fly over was never a dungeon. That's why I walk into them like everyone else."
+                "greet": "つばさに 気をつけろ。水を飲みに 降りてきただけだ。見物人は いらん。",
+                "want": "ちゃんとした 上昇気流だ。この谷の空気は スープみたいで、スープじゃ みっともない着地しか できん。",
+                "opinion": "飛びこえられる ダンジョンなど、はじめから ダンジョンではない。だから おれも みんなと 同じように 歩いて入る。"
             },
             "blastoise": {
-                "greet": "Morning. Mind the puddle — that one's mine, I'm afraid.",
-                "want": "A whetstone that fits a cannon. Kecleon keeps handing me a rock and naming a price.",
-                "opinion": "Speed is a young Pokémon's answer. Pressure is the old one, and pressure always arrives."
+                "greet": "おはよう。その水たまりに 気をつけて——わるいが、それは わたしのだ。",
+                "want": "大砲に 合う といしだよ。カクレオンは 石ころを わたしては 値段を 言うばかりでね。",
+                "opinion": "スピードは 若いポケモンの 答え。水圧は 年寄りの 答えだ。そして 水圧は かならず 届く。"
             },
             "venusaur": {
-                "greet": "…Ah. Hello. Give me a moment, I only finished arriving on Tuesday.",
-                "want": "Six unbroken hours of sun and nobody asking me to move along.",
-                "opinion": "That plot up the west road isn't overgrown. It's patient. There is a difference."
+                "greet": "…ああ。こんにちは。ちょっと 待っておくれ。着いたのが 火曜日なんだ、やっと 着ききったところでね。",
+                "want": "六時間 とぎれない 日なたと、どいてくれと 言ってくる者が いないこと。",
+                "opinion": "西の道の あの土地は、しげっているんじゃない。しんぼうづよいんだ。ちがいが あるんだよ。"
             },
             "snorlax": {
-                "greet": "Mmf. Speak up, would you. I'm mostly asleep and entirely comfortable.",
-                "want": "Whatever is in that bag. No — don't show me. I'll only want it more.",
-                "opinion": "Rest is a move like any other. Nobody respects it because it doesn't make a noise."
+                "greet": "むふ。もっと 大きな声で たのむよ。ほとんど ねてて、すっかり くつろいでるんだ。",
+                "want": "その バッグの 中身、なんでも。いや——見せないで。もっと ほしくなるだけだから。",
+                "opinion": "ねむるも ほかと 同じ わざなんだ。音が しないから、だれも 一目おかないけどね。"
             },
             "lapras": {
-                "greet": "Hello, small one. I came up the river as far as the bridge, so this square is as far as I get.",
-                "want": "News from the sea. Any of it. It's a long swim back and I like something to turn over.",
-                "opinion": "Everybody wants to cross the water. Almost nobody wants to learn it first."
+                "greet": "こんにちは、ちいさな子。川を はしのところまで のぼってきたの。だから この ひろばが わたしの 行ける いちばん奥。",
+                "want": "海の たより。なんでもいいの。帰りは 長い およぎだから、考えごとの たねが ほしくて。",
+                "opinion": "みんな 水を わたりたがる。先に 水を 知ろうとする子は ほとんど いないのに。"
             },
             "dragonite": {
-                "greet": "Delivery for— …no. Sorry. Force of habit. I'm off duty, I promise.",
-                "want": "To sit somewhere that isn't a cloud and eat something I didn't carry here myself.",
-                "opinion": "A parcel is a promise with a weight to it. So is a rescue. Same job, heavier paper."
+                "greet": "おとどけものです——…あ、いや。ごめん。くせで。いまは 非番なんだ、ほんとに。",
+                "want": "雲じゃない どこかに すわって、自分で 運んできたんじゃない ものを 食べたい。",
+                "opinion": "小包は 重さのある 約束なんだ。救助も そう。同じ仕事で、紙が 重いだけ。"
             },
             "alakazam": {
-                "greet": "You're early. Not late — early. I had already accounted for you.",
-                "want": "Nothing, and that's the trouble with knowing how things end. You stop needing.",
-                "opinion": "Wobbuffet's quiz is better than mine ever was. It asks who you are. Mine only asked what you knew."
+                "greet": "早いな。遅くはない——早い。きみのことは すでに 計算に 入れていた。",
+                "want": "何も。それが 結末を 知っていることの やっかいなところだ。求めることを やめてしまう。",
+                "opinion": "ソーナンスの クイズは、わたしのものより ずっと いい。あれは きみが だれかを たずねる。わたしのは、きみが 何を 知っているかを たずねただけだった。"
             },
             "gengar": {
-                "greet": "Boo. …Nothing? Not even a flinch? Tough square, this one.",
-                "want": "One good scream before sundown. Just the one. I'm not greedy.",
-                "opinion": "The frightening part of the dark isn't me. I'm the friendly part. Remember that down in the caves."
+                "greet": "ばあっ。…あれ？ びくっとも しない？ タフな ひろばだねえ。",
+                "want": "日が しずむ前に、いい悲鳴を 一回だけ。一回で いいんだ。よくばりじゃ ないからね。",
+                "opinion": "暗やみで こわいのは ボクじゃないよ。ボクは やさしいほう。どうくつの 奥で それを 思い出してね。"
             },
             "scizor": {
-                "greet": "State your business briefly. I have eleven minutes and I intend to keep four.",
-                "want": "A flat stone and no conversation. My claws have gone soft on soft ground.",
-                "opinion": "Armour isn't for surviving hits. It's for not having to think about them mid-swing."
+                "greet": "用件は 手短に。持ち時間は 十一分、そのうち 四分は 残すつもりだ。",
+                "want": "平らな石と、会話なし。やわらかい地面のせいで、ハサミが なまってしまった。",
+                "opinion": "よろいは 攻撃に たえるためのものではない。ふりかぶっている 最中に、攻撃のことを 考えずに すむためのものだ。"
             },
             "heracross": {
-                "greet": "HELLO! …Sorry. I'm told I do that. It's the sap.",
-                "want": "A tree with honest sap in it. Every tree here is decorative. Decorative trees are a cruel joke.",
-                "opinion": "If you can lift it, it isn't heavy. If you can't, fetch someone who can. That's the whole of teamwork."
+                "greet": "こんにちはーっ！ …ごめん。よく やるって 言われるんだ。樹液のせいだよ。",
+                "want": "まっとうな 樹液の出る木。ここの木は ぜんぶ かざりだ。かざりの木なんて、ひどい じょうだんだよ。",
+                "opinion": "持ちあげられるなら、重くない。持ちあげられないなら、できる だれかを よんでくる。チームワークって、それで ぜんぶさ。"
             },
             "espeon": {
-                "greet": "I felt you coming up the path. It isn't a trick — you walk very loudly.",
-                "want": "The warm flagstone by the medallion. To myself. Until the sun moves off it.",
-                "opinion": "Tomorrow is mostly today with the details changed. People find it rude of me to say so."
+                "greet": "坂道を のぼってくるのを 感じたわ。トリックじゃないの——あなた、足音が とても 大きいのよ。",
+                "want": "メダリオンのそばの、あたたかい 敷石。ひとりじめで。お日さまが 動いていくまで。",
+                "opinion": "あしたって、だいたいは 細かいところが ちがうだけの きょうなのよ。そう言うと、失礼だって 思われるけど。"
             },
             "umbreon": {
-                "greet": "You've caught me out in daylight. Don't tell anyone. I have a reputation to keep dim.",
-                "want": "Shade, and an exit behind me. In that order, and neither is negotiable.",
-                "opinion": "My sibling thinks seeing ahead is the gift. Seeing in the dark is the one that gets used."
+                "greet": "昼間に 見つかっちまったか。だれにも 言うなよ。うす暗い 評判を 守らなきゃ いけないんだ。",
+                "want": "日かげと、背後の 逃げ道。この順番でな。どっちも ゆずれない。",
+                "opinion": "きょうだいは 先を 見る力こそ 才能だと 思ってる。実際に 役に立つのは、暗やみで 見る力のほうさ。"
             },
             "tyranitar": {
-                "greet": "I'll stand out here, if it's all the same. Last town, I leaned on a wall and it stopped being a wall.",
-                "want": "To be handed something to help with that isn't demolition. Once. Anything.",
-                "opinion": "The sandstorm isn't temper, it's weather. I stopped apologising for weather years ago."
+                "greet": "かまわなければ、外に 立っていよう。まえの町で 壁に もたれたら、壁じゃ なくなった。",
+                "want": "こわす こと以外で、手伝えることを たのまれたい。一度でいい。なんでも いい。",
+                "opinion": "すなあらしは かんしゃくじゃない、天気だ。天気について あやまるのは、何年も前に やめた。"
             },
             "blaziken": {
-                "greet": "Good — someone's still moving at this hour. The rest of this square is asleep on its feet.",
-                "want": "A sparring partner who doesn't stop at the first burn. They're rarer than you'd hope.",
-                "opinion": "The dojo has the right idea and the wrong floor. You cannot pivot on flagstones."
+                "greet": "いいね——この時間に まだ 動いてるやつが いる。この ひろばの 残りは 立ったまま ねてるよ。",
+                "want": "一度 やけどしたくらいで やめない 組手の相手。思ってるより ずっと めずらしいんだ。",
+                "opinion": "どうじょうは 考え方は 正しいが、床が まちがってる。敷石の上じゃ 回転できない。"
             },
             "gardevoir": {
-                "greet": "Hello. You're carrying something heavy, and I don't mean the bag.",
-                "want": "To see somebody through their worst day and out the other side of it. It's the only errand I run.",
-                "opinion": "A shield you raise for yourself is half a shield. Ask me how I came to know that."
+                "greet": "こんにちは。重いものを かかえていますね。バッグのことでは ありませんよ。",
+                "want": "だれかの いちばん つらい日に よりそって、その むこう側まで 見とどけること。わたしの 用事は それだけです。",
+                "opinion": "自分のためだけに かかげる 盾は、半分の 盾です。どうして わかったのかは、きかないで くださいね。"
             },
             "aggron": {
-                "greet": "This isn't my mountain, so I am being polite. Do notice how polite I'm being.",
-                "want": "Iron. Not ore — worked iron. Kecleon insists that isn't a food category.",
-                "opinion": "Everything on my mountain gets counted. That includes the intruders. Especially the intruders."
+                "greet": "ここは わたしの 山ではない。だから 礼儀正しく している。どれほど 礼儀正しいか、よく 見ておけ。",
+                "want": "鉄だ。鉱石ではない——きたえた 鉄。カクレオンは、それは 食べ物の 分類ではないと 言いはる。",
+                "opinion": "わたしの 山では すべてが 数えられる。侵入者もだ。とりわけ 侵入者はな。"
             },
             "absol": {
-                "greet": "Don't. Whatever you were about to say about me turning up — don't.",
-                "want": "One town, one day, where nobody checks the sky the moment I arrive.",
-                "opinion": "I don't cause it. I only get there first. Somebody has to, and it may as well be someone who can take it."
+                "greet": "やめて。わたしが 現れたことについて 言おうとしたこと——言わないで。",
+                "want": "ひとつの町で、一日だけ。わたしが 着いたとたんに だれも 空を 見あげない日。",
+                "opinion": "わたしが 起こすんじゃない。先に 着くだけ。だれかが そうしなきゃ いけないなら、耐えられる者が いい。"
             },
             "milotic": {
-                "greet": "Careful — the stones are wet where I've come through. I do apologise. I trail.",
-                "want": "Still water and no audience. I manage precisely one of those on most days.",
-                "opinion": "Beauty is a weather system. It settles a fight before it starts, and people call that an ornament."
+                "greet": "お気をつけて——わたしが 通ったところは 石が ぬれていますの。ごめんなさいね。あとを 引いてしまうのです。",
+                "want": "しずかな 水と、見物人の いないこと。たいていの日は、そのうち ちょうど ひとつしか かないませんの。",
+                "opinion": "美しさは 天気のようなもの。争いを 始まる前に しずめてしまうのに、みんな それを かざりと 呼ぶのです。"
             },
             "salamence": {
-                "greet": "I came in a little fast. Was that hedge important? It was already like that. Mostly.",
-                "want": "Altitude. This valley has a ceiling and I keep finding it with my head.",
-                "opinion": "I spent my whole childhood wanting to fly. Nobody warns you that the landing is the skill."
+                "greet": "ちょっと スピードを 出しすぎた。あの 生けがき、だいじなもの だった？ もとから ああ だったよ。だいたいは。",
+                "want": "高さだ。この谷には 天井が あって、何度も 頭で 見つけてしまう。",
+                "opinion": "子どものころは ずっと 空を 飛びたかった。着地こそが 腕の見せどころだなんて、だれも 教えてくれなかった。"
             },
             "metagross": {
-                "greet": "Good. A variable. I have been standing here solving this square and it had become trivial.",
-                "want": "A problem with more than one right answer. The square has run out of them.",
-                "opinion": "Four brains agree about nearly everything, which is the single most boring fact about me."
+                "greet": "よろしい。変数だ。ここに 立って この ひろばを 解いていたが、自明に なってしまっていた。",
+                "want": "正解が ひとつではない 問題。この ひろばには もう 残っていない。",
+                "opinion": "四つの 脳は ほとんど すべてについて 意見が 一致する。わたしに ついて いちばん 退屈な 事実だ。"
             },
             "lucario": {
-                "greet": "Your aura is steady. That's rarer than strong, and worth a good deal more.",
-                "want": "To train somebody who asks why more often than they ask how much stronger.",
-                "opinion": "The guild's lamp is honest work. Light doesn't summon anything — it only stops things being lost."
+                "greet": "きみの 波導は 安定している。強さより めずらしく、ずっと 価値がある。",
+                "want": "「どれだけ 強くなれるか」より「なぜ」を 多く たずねる者を きたえたい。",
+                "opinion": "ギルドの ともしびは まっとうな 仕事だ。光は 何も 呼びよせない——ものが 失われるのを 止めるだけだ。"
             },
             "garchomp": {
-                "greet": "You're slow. That's not an insult. It's true of everyone I meet.",
-                "want": "Open ground and a straight line. This square is nothing but corners.",
-                "opinion": "Everyone trains for the long fight. Very little lasts that long if you're quick enough about it."
+                "greet": "おそいな。悪口じゃない。会う やつ みんな そうなんだ。",
+                "want": "ひらけた 土地と、まっすぐな 道。この ひろばは 角ばかりだ。",
+                "opinion": "みんな 長期戦に そなえて 鍛える。だが、じゅうぶん 速ければ、そこまで 長引く 戦いなんて ほとんど ない。"
             },
-            "shiny": "Their coat catches the light wrong — brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
+            "shiny": "毛なみが ふしぎに 光を はじく——より明るく、より奇妙に、そして まちがいなく わざと。きょうの おきゃくさんは めずらしい 色で やってきた。"
         },
         "market": {
             "rateLimited": "交易所へのリクエストが多すぎます。しばらく待ってから再試行します。表示中の商品情報は古い可能性があります。",
@@ -2850,251 +2850,251 @@
         },
         "cast": {
             "shop": {
-                "name": "Kecleon (Provisions)"
+                "name": "カクレオン(しょくりょう)"
             },
             "tmshop": {
-                "name": "Kecleon (TMs)"
+                "name": "カクレオン(わざマシン)"
             },
             "megashop": {
-                "name": "Kecleon (Stones)"
+                "name": "カクレオン(ストーン)"
             },
             "wareshop": {
-                "name": "Kecleon (Wares)"
+                "name": "カクレオン(ざっか)"
             },
             "storage": {
-                "name": "Kangaskhan"
+                "name": "ガルーラ"
             },
             "team": {
-                "name": "Chansey"
+                "name": "ラッキー"
             },
             "bank": {
-                "name": "Persian"
+                "name": "ペルシアン"
             },
             "quiz": {
-                "name": "Wobbuffet"
+                "name": "ソーナンス"
             },
             "party": {
-                "name": "Chimecho"
+                "name": "チリーン"
             },
             "yard": {
-                "name": "Munchlax"
+                "name": "ゴンベ"
             },
             "spring": {
-                "name": "Manaphy"
+                "name": "マナフィ"
             },
             "guild": {
-                "name": "Ampharos"
+                "name": "デンリュウ"
             },
             "post": {
-                "name": "Pelipper"
+                "name": "ペリッパー"
             },
             "dojo": {
-                "name": "Marowak"
+                "name": "ガラガラ"
             },
             "pond": {
-                "name": "Whiscash"
+                "name": "ナマズン"
             }
         },
         "chatter": {
             "kecleon-eighty": {
-                "1": "Eighty. It's eighty, and he knows it's eighty.",
-                "2": "It is seventy-five at my counter. That is not a crime. That is a price.",
-                "3": "He undercuts me and then he tells them it's about philosophy!",
-                "4": "…It is about philosophy. A berry is a habit. A TM is a decision."
+                "1": "80。80なんだ。あいつだって 80だと わかってる。",
+                "2": "わたしの カウンターでは 75。それは 犯罪じゃない。値段だ。",
+                "3": "安売りしておいて、お客には 哲学の問題だって 言うんだから！",
+                "4": "…哲学の問題だよ。きのみは 習慣。わざマシンは 決断だ。"
             },
             "kecleon-market-day": {
-                "1": "MARKET DAY! Everything fresh! Everything eighty!",
-                "2": "Everything is eighty every day, brother.",
-                "3": "Not with the sign up, it isn't. The sign makes it an event."
+                "1": "いちの日だよ！ ぜんぶ しんせん！ ぜんぶ 80！",
+                "2": "ぜんぶ 毎日 80じゃないか、兄さん。",
+                "3": "看板を 出せば ちがうんだよ。看板で イベントになるの。"
             },
             "kecleon-rugs": {
-                "1": "Cousin. Your berries are on my rugs.",
-                "2": "Your rugs are under my berries. Notice the difference.",
-                "3": "…The rugs were here on Tuesday. I remember Tuesday."
+                "1": "いとこよ。きみの きのみが わたしの じゅうたんに のってる。",
+                "2": "きみの じゅうたんが わたしの きのみの 下に あるんだ。ちがいに 気づいてくれ。",
+                "3": "…じゅうたんは 火曜日には ここにあった。火曜日のことは 覚えてる。"
             },
             "kecleon-stones": {
-                "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
-                "2": "My brothers don't stock these. My brothers can't lift these."
+                "1": "メガストーン。とても めずらしく、とても重く、80じゃない。ここのものは どれも 80じゃない。",
+                "2": "兄弟たちは これを 仕入れない。兄弟たちには 持ちあげられないからね。"
             },
             "persian-chansey-filing": {
-                "1": "Chansey. You have filed the guild's lamp receipts under L.",
-                "2": "Lamps, dear.",
-                "3": "Under L. For lamps. They are an expense.",
-                "4": "They are not an expense, dear. They're a list."
+                "1": "ラッキー。ギルドの ランプの領収書を「ラ」の棚に しまったね。",
+                "2": "ランプの「ラ」ですもの。",
+                "3": "ランプの「ラ」に。あれは 経費だ。",
+                "4": "経費じゃ ありませんよ。あれは 名簿です。"
             },
             "ampharos-pelipper-lamps": {
-                "1": "Forty a month, Persian calls it. As though it were a number.",
-                "2": "It is a number, Guildmaster. I stamp it on the first of every month.",
-                "3": "…You stamp it beautifully. It is still forty names."
+                "1": "月に40、とペルシアンは言う。まるで ただの数字みたいに。",
+                "2": "数字ですよ、おやかた。毎月1日に わたしが はんこを押しています。",
+                "3": "…きみの はんこは 見事だよ。それでも、40の名前なんだ。"
             },
             "manaphy-whiscash-lifted": {
-                "1": "You may approach. …You are already approaching. Stop. Approach properly.",
-                "2": "Ho ho ho. Somebody picked the little one up again, did they.",
-                "3": "Croagunk picked me up ONE time and this pond has not been quiet since."
+                "1": "近づいてもいいわ。…もう近づいてるじゃない。止まって。ちゃんと近づきなさい。",
+                "2": "ほっほっほ。また だれかに だっこされたのかい、おちびさん。",
+                "3": "グレッグルが 一回だけ だっこしたの。それから この池は ずっと そのうわさばっかり！"
             },
             "munchlax-rematch": {
-                "1": "Best of three? Best of three. Come on.",
-                "2": "That is the same as best of one, only longer.",
-                "3": "…I like longer!"
+                "1": "3本しょうぶ？ 3本しょうぶ。ほら。",
+                "2": "それって 1本しょうぶと おなじで、ながいだけだろ。",
+                "3": "…ながいの すき！"
             },
             "chimecho-roll-call": {
-                "1": "Four names on a slip and I can tell you exactly who is underground tonight.",
-                "2": "And when they don't hand the slip back?",
-                "3": "Then I stand here until they do. I have stood here longer."
+                "1": "紙に 名前が 四つ。それだけで、今夜 地下に いるのが だれか ちゃんと わかるの。",
+                "2": "紙を 返しに こなかったら？",
+                "3": "返しに くるまで ここに 立ってるわ。もっと長く 立ってたことも あるもの。"
             },
             "kangaskhan-ledger": {
-                "1": "The Guildmaster came asking after an old ledger again this morning.",
-                "2": "…Mm."
+                "1": "けさも おやかたが、ふるい台帳のことを たずねに きたわ。",
+                "2": "…ふむ。"
             },
             "charter-third-shelf": {
-                "1": "It was on the third shelf. The ledger was on the third shelf the entire time.",
-                "2": "It was safe.",
-                "3": "It was hidden, Kangaskhan.",
-                "4": "It was safe, and it was findable. Those are different shelves."
+                "1": "三段目の棚に あったんだ。台帳は ずっと 三段目の棚に あったんだよ。",
+                "2": "安全だったのよ。",
+                "3": "かくれていたんだよ、ガルーラ。",
+                "4": "安全で、しかも 見つけられた。それは 別々の棚よ。"
             },
             "ampharos-slow": {
-                "1": "…I'll get there. I would rather be slow and right than quick and quoted.",
-                "2": "Persian is quick. Persian is very quick. Ask him what the lamps are for."
+                "1": "…いずれ たどりつくよ。はやくて 引用されるより、おそくても 正しくありたいんだ。",
+                "2": "ペルシアンは はやい。とても はやい。ランプが 何のためにあるか、たずねてごらん。"
             },
             "persian-solvent": {
-                "1": "The guild is solvent this quarter. Nobody will say so out loud.",
-                "2": "They will say the lamps are lit. Somebody paid for the lamps."
+                "1": "今期、ギルドは 黒字だ。だれも 声に出しては 言わないがね。",
+                "2": "みんな ランプが 灯っていると 言うだろう。ランプ代を 払ったのは だれかな。"
             },
             "persian-interest": {
-                "1": "Interest is only the world remembering it lent you something.",
-                "2": "…Yes. I did think of that myself."
+                "1": "利子とは、世界が きみに 何かを 貸したと 思い出すことに すぎない。",
+                "2": "…そう。わたしが 自分で 思いついたんだ。"
             },
             "chansey-4b": {
-                "1": "Form 4-B, dear. …You have done Form 4-B. I watched you do it.",
-                "2": "I have the copy right here. I would simply like a second one."
+                "1": "書類4-Bよ。…4-Bは もう書いてくれたわね。見ていたもの。",
+                "2": "控えは ここに あるの。ただ、もう一枚 ほしいだけ。"
             },
             "chansey-renumber": {
-                "1": "Three of you on the roster now — and if you renumber it mid-week, dear, I will know."
+                "1": "名簿には もう 三人。週の とちゅうで 番号を ふりなおしたら、ちゃんと わかりますからね。"
             },
             "kangaskhan-shelf": {
-                "1": "I keep things safe until they're remembered.",
-                "2": "Yours are on the third shelf. They have always been on the third shelf."
+                "1": "思い出されるまで、わたしが 大事に あずかっておくの。",
+                "2": "あなたのは 三段目の棚よ。ずっと 三段目の棚に あったの。"
             },
             "kangaskhan-alone": {
-                "1": "Travelling alone today.",
-                "2": "…Third shelf, if you change your mind about the spare rope."
+                "1": "きょうは ひとり旅ね。",
+                "2": "…予備のロープの 気が 変わったら、三段目の棚よ。"
             },
             "kangaskhan-partner": {
-                "1": "{{partner}} came by yesterday and asked me what a safe was.",
-                "2": "I said it's a promise with a door on it. They wrote that down."
+                "1": "きのう {{partner}}が きて、金庫って なあに？って きいたのよ。",
+                "2": "とびらのついた 約束よ、って 答えたの。そうしたら メモしていったわ。"
             },
             "wobbuffet-job": {
-                "1": "I don't tell you who you are. I ask. That's the whole job.",
-                "2": "Xatu tells them. That isn't the job. That's the end of the job."
+                "1": "きみが だれかを 教えるんじゃない。たずねるんだ。それが 仕事の ぜんぶ。",
+                "2": "ネイティオは 教えてしまう。それは 仕事じゃない。仕事の おわりだ。"
             },
             "wobbuffet-unasked": {
-                "1": "Nobody has ever asked me who I am.",
-                "2": "…I would answer. I would have to think about it. But I would answer."
+                "1": "だれかに「きみは だれ？」と きかれたことは 一度もない。",
+                "2": "…答えるよ。考えないと いけないけど。でも 答える。"
             },
             "munchlax-tell": {
-                "1": "I do not have a tell. Everyone says I have a tell. I don't.",
-                "2": "…Which table were you going to sit at? No reason."
+                "1": "ぼく、くせなんて ないよ。みんな くせが あるって いうけど。ないよ。",
+                "2": "…どの テーブルに すわるつもりだった？ べつに。"
             },
             "chimecho-unlisted": {
-                "1": "Persian keeps a ledger for the coins and a ledger for the ledger.",
-                "2": "I keep one slip of paper, and I know where everybody is. …One of us is doing it right."
+                "1": "ペルシアンは コインの台帳と、台帳の台帳を つけてるの。",
+                "2": "わたしは 紙きれ 一枚だけ。それで みんなの 居場所が わかる。…どっちかが 正しいやり方なのよね。"
             },
             "manaphy-approach": {
-                "1": "You may approach.",
-                "2": "…You were already approaching. Those are not the same thing."
+                "1": "近づいてもいいわ。",
+                "2": "…もう近づいてたでしょ。それとは ちがうの。"
             },
             "pelipper-leaf": {
-                "1": "That is not a stamp. That is a leaf.",
-                "2": "…It is a very good leaf. It is not a stamp."
+                "1": "それは 切手じゃない。はっぱだ。",
+                "2": "…とても いい はっぱだ。でも 切手じゃない。"
             },
             "marowak-bow": {
-                "1": "Come in, bow. Go out, bow. The middle is negotiable.",
-                "2": "They hand out tickets in the yard for winning. We hand out nothing. Notice the difference."
+                "1": "入るときに 礼。出るときに 礼。あいだは 交渉しだいだ。",
+                "2": "あそびばでは 勝つと チケットを くれる。ここでは 何も やらん。ちがいに 気づけ。"
             },
             "whiscash-water": {
-                "1": "Ho ho. The water remembers more than I do, and it never says a word.",
-                "2": "The little one at the spring says I tell it wrong. The little one wasn't there."
+                "1": "ほっほ。水は わしより 多くを覚えておる。しかも ひとことも しゃべらん。",
+                "2": "いずみの おちびさんは、わしの話は まちがっとると言う。おちびさんは その場に おらんかったがの。"
             },
             "rank-who-are-they": {
-                "1": "Who are they?",
-                "2": "New. They'll be gone by the rains."
+                "1": "あれ、だれ？",
+                "2": "新入り。雨の季節までには いなくなるさ。"
             },
             "rank-bronze-lot": {
-                "1": "That is {{team}}. The Bronze lot. The ones who did Tiny Woods.",
-                "2": "Everyone does Tiny Woods, dear.",
-                "3": "…Everyone starts Tiny Woods."
+                "1": "あれが {{team}}。ブロンズの連中。ちいさなもりを やった子たちだ。",
+                "2": "ちいさなもりなら だれだって やるわよ。",
+                "3": "…だれだって ちいさなもりから 始めるんだよ。"
             },
             "rank-torchic": {
-                "1": "Say what you like about {{team}} — they went back for the Torchic.",
-                "2": "One Torchic. And you will bring it up for a year."
+                "1": "{{team}}のことを 何と言おうと勝手だけど——あの子たち、アチャモを 助けに もどったんだ。",
+                "2": "アチャモ 一匹。それを 一年は 言いつづけるんでしょ。"
             },
             "rank-deference": {
-                "1": "You don't just talk to them, they're—",
-                "2": "I have known that lot since they couldn't hold a stick. I'll talk to them.",
-                "3": "…Can I come?"
+                "1": "そんなふうに 気軽に 話しかけちゃ だめだよ、あの人たちは——",
+                "2": "あの子たちが 棒きれも 持てないころから 知ってるんだ。話しかけるさ。",
+                "3": "…ついていっても いい？"
             },
             "rank-legend": {
-                "1": "…and then they carried Lugia out on their back!",
-                "2": "That is not what happened.",
-                "3": "It is what happened emotionally."
+                "1": "…それで ルギアを せおって 出てきたんだって！",
+                "2": "そんなことは なかった。",
+                "3": "気持ちの うえでは あったんだよ。"
             },
             "bidoof-business-partner": {
-                "1": "Hey! Hey, everyone, it's the business partner!",
-                "2": "The what?",
-                "3": "The Bidoof have a partner now. They have a fund. There's a jar and everything."
+                "1": "おーい！ みんな、ビジネスパートナーさんでやんす！",
+                "2": "なんだって？",
+                "3": "ビッパたちに パートナーが できたんだって。ファンドも あるんだよ。びんまで あるんだから。"
             },
             "bidoof-handed-back": {
-                "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
-                "2": "…Financially, that is a catastrophe.",
-                "3": "I have filed it as a credit. I decided."
+                "1": "ビッパに 全財産を 返したんですって。だれに 言われたわけでも ないのに。",
+                "2": "…財務的には、大惨事だ。",
+                "3": "貸方として 記帳しました。わたしが 決めたんです。"
             }
         },
         "grant": {
-            "title": "Make some room?",
-            "body": "{{from}} {{item}} ×{{n}} — but there's nowhere to put it.",
-            "bodyMany": "{{n}} items are waiting, and there's nowhere to put them all.",
-            "noRoom": "{{n}} of them still won't fit. Throw something away, or leave them behind.",
-            "roomForAll": "Everything fits now — go ahead.",
-            "hint": "Hover an item for details. Nothing is thrown away without you saying so.",
-            "incomingSection": "Waiting for you",
-            "rowFits": "fits",
-            "rowHomeless": "no room",
-            "leaveRow": "Leave it",
-            "leftBehind": "Left the {{item}} behind.",
-            "nothingLeft": "You left everything behind.",
-            "bagSection": "Your bag",
-            "storageSection": "Kangaskhan Storage",
-            "emptyBag": "Your bag is empty.",
-            "emptyStorage": "The storeroom is empty.",
-            "throwAway": "Throw away ×{{n}}",
-            "confirmYes": "Yes, throw it away",
-            "confirmNo": "Keep it",
-            "discarded": "Threw away {{item}} ×{{n}}.",
-            "discardFailed": "The {{item}} is already gone.",
-            "arrived": "There's room now — {{items}} arrived.",
-            "continueAll": "Take everything",
-            "continueSome": "Continue ({{n}} still waiting)",
+            "title": "ばしょを あける？",
+            "body": "{{from}} {{item}} ×{{n}}。でも、しまう ばしょが ない。",
+            "bodyMany": "{{n}}この どうぐが まっているけど、ぜんぶ しまう ばしょが ない。",
+            "noRoom": "まだ {{n}}こ はいらない。なにかを すてるか、おいていこう。",
+            "roomForAll": "ぜんぶ はいるようになった。どうぞ。",
+            "hint": "どうぐに カーソルを あわせると くわしく 見られる。きみが きめないかぎり、なにも すてられない。",
+            "incomingSection": "まっている どうぐ",
+            "rowFits": "はいる",
+            "rowHomeless": "はいらない",
+            "leaveRow": "おいていく",
+            "leftBehind": "{{item}}を おいてきた。",
+            "nothingLeft": "ぜんぶ おいてきた。",
+            "bagSection": "バッグ",
+            "storageSection": "ガルーラの そうこ",
+            "emptyBag": "バッグは からっぽだ。",
+            "emptyStorage": "そうこは からっぽだ。",
+            "throwAway": "すてる ×{{n}}",
+            "confirmYes": "はい、すてる",
+            "confirmNo": "とっておく",
+            "discarded": "{{item}} ×{{n}}を すてた。",
+            "discardFailed": "{{item}}は もう ない。",
+            "arrived": "ばしょが できた——{{items}}が とどいた。",
+            "continueAll": "ぜんぶ うけとる",
+            "continueSome": "つづける(あと{{n}}こ まっている)",
             "from": {
-                "generic": "You are handed a",
-                "rank": "Your rank-up prize is a",
-                "mission": "The mission reward is a",
-                "bonus": "The rescued team left you a",
+                "generic": "わたされたのは",
+                "rank": "ランクアップの ごほうびは",
+                "mission": "いらいの ほうしゅうは",
+                "bonus": "たすけた チームが のこしてくれたのは",
                 "dig": "今日のほりほりで出てきたのは",
-                "boss": "The boss dropped a",
-                "clear": "Your first clear earned a",
-                "dojo": "The dojo prize is a",
-                "loot": "You carried home a",
-                "shop": "Kecleon is selling you a",
-                "storage": "Kangaskhan is handing back a",
-                "held": "Your teammate is holding a",
-                "fishing": "You reeled in a",
+                "boss": "ボスが おとしたのは",
+                "clear": "はじめての とうはで もらえたのは",
+                "dojo": "どうじょうの しょうひんは",
+                "loot": "もちかえったのは",
+                "shop": "カクレオンが うってくれるのは",
+                "storage": "ガルーラが かえしてくれるのは",
+                "held": "なかまが もっているのは",
+                "fishing": "つりあげたのは",
                 "restaurant": "パッチールから受け取った：",
                 "yard": "ゴンベが わたしてくれるのは"
             },
             "aria": {
-                "throwAway": "Throw away {{item}}, {{n}} of them",
-                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
-                "leave": "Leave the {{item}} behind"
+                "throwAway": "{{item}}を{{n}}こ すてる",
+                "confirmDiscard": "かくにん：{{item}}を{{n}}こ すてる",
+                "leave": "{{item}}を おいていく"
             }
         },
         "storage": {
