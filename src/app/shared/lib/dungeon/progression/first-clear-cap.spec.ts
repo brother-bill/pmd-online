@@ -164,11 +164,13 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
             }
         });
 
-        it('the pit\'s level-5 entry is stricter than any first-clear cap it could meet', () => {
-            // The pit's segments wear registry dungeons; none of them may
-            // lift a pit entrant above the pit's own level.
+        it('a pit segment never brings its dungeon\'s cap into the pit', () => {
+            // The pit's segments WEAR registry dungeons, and Tiny Woods is
+            // recommended for Lv 3 — under the pit's Lv 5. Read as that
+            // dungeon, it would pull every pit entrant down. As the pit it
+            // brings nothing, so the pit's own entry level is the only rule.
             for (const def of DUNGEON_REGISTRY) {
-                const cap = firstClearLevelCap(def, { kind: 'expedition', cleared: false });
+                const cap = firstClearLevelCap(def, { kind: 'pit', cleared: false });
                 expect(strictestLevelCap(PIT_ENTRY_LEVEL, cap), def.id).toBe(PIT_ENTRY_LEVEL);
             }
         });
