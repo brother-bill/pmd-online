@@ -1,4 +1,5 @@
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { BALANCE } from '../../../config/balance.config';
 import { recommendedLevel, type DungeonDef } from '../../../config/dungeon-registry';
 import { levelSyncRow } from '../dojo/level-sync';
 import type { EntityStats } from '../turn-system/entity-types';
@@ -7,7 +8,9 @@ import { levelForXp, xpForLevel } from './xp-engine';
 /**
  * The first-clear level cap (doc 02 §3.1, owner 2026-09-28): the first time
  * through a dungeon, every party Pokémon above its recommended level enters
- * AT that level. Once the dungeon is cleared the cap is gone for good.
+ * AT that level — but never below the level the starter and partner join at
+ * (`BALANCE.starterLevel`). Once the dungeon is cleared the cap is gone for
+ * good.
  *
  * It is the dojo's level sync (`dojo/level-sync.ts`) pointed at a real
  * expedition, and it reuses that module's row, so the gate's preview and
@@ -46,7 +49,9 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo';
  * The first-clear cap for a run, or null for none.
  *
  * - An expedition into a dungeon this save has not cleared: the dungeon's
- *   `recommendedLevel` — the one source, the same number the gate states.
+ *   `recommendedLevel` — the one source, the same number the gate states —
+ *   floored at `BALANCE.starterLevel`, so the early dungeons recommended
+ *   below it (Tiny Woods, Lv 3) never pull a new save's starters down.
  * - Cleared: null. The cap never comes back.
  * - The pit, a raid, a dojo bout: null. Each has its own entry rule (the
  *   pit's level-5 copies, the raid's fixed endgame curve, the dojo's
@@ -58,7 +63,7 @@ export function firstClearLevelCap(
     opts: { kind: CapRunKind; cleared: boolean },
 ): number | null {
     if (!def || opts.kind !== 'expedition' || opts.cleared) return null;
-    return recommendedLevel(def.index);
+    return Math.max(recommendedLevel(def.index), BALANCE.starterLevel);
 }
 
 /**
