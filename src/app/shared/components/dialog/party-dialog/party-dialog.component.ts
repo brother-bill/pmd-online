@@ -103,7 +103,11 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
                 </label>
                 <button type="button" class="pmd-button" (click)="join()">Join</button>
             </div>
-            } @if (notice()) {
+            } @if (session.refusedFull(); as code) {
+            <!-- The session has already left: this replaces the join notice
+                 rather than contradicting it. -->
+            <p class="notice" role="alert">{{ fullNotice(code) }}</p>
+            } @else if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
             </div>
@@ -229,6 +233,11 @@ export class PartyDialogComponent {
         return this.trans.instant(this.inputDevice.isTouch() ? 'story.chat.hintTouch' : 'story.chat.hint', {
             key: this.inputDevice.choose('Y', 'SELECT'),
         });
+    }
+
+    /** `story.party.full` — the party we joined was already at the cap. */
+    protected fullNotice(code: string): string {
+        return this.trans.instant('story.party.full', { code, max: this.session.maxPlayers });
     }
 
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);

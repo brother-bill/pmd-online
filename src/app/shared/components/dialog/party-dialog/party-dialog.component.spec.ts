@@ -26,6 +26,8 @@ class FakeSession {
     readonly isActive = signal(false);
     readonly unavailable = signal(false);
     readonly peers = signal<unknown[]>([]);
+    readonly refusedFull = signal<string | null>(null);
+    readonly maxPlayers = 8;
 
     async createParty(): Promise<string> {
         this.shareCode.set('QK7PW3');
@@ -52,7 +54,13 @@ async function setup() {
             { provide: PartySessionService, useValue: session },
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
             { provide: DialogRef, useValue: { close } },
-            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            {
+                provide: TranslationService,
+                useValue: {
+                    instant: (key: string, params?: Record<string, unknown>) =>
+                        params ? `${key} ${JSON.stringify(params)}` : key,
+                },
+            },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
@@ -100,5 +108,26 @@ describe('PartyDialogComponent — Create a party', () => {
         const ui = await setup();
         ui.button('Close')!.click();
         expect(ui.close).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('PartyDialogComponent — a full party', () => {
+    it('replaces the join notice with the keyed full-party message', async () => {
+        const ui = await setup();
+        ui.fixture.componentInstance['joinCode'].set('QK7PW3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Joined party QK7PW3');
+
+        // The refusal lands after `joinParty` resolved; the session has left.
+        ui.session.refusedFull.set('QK7PW3');
+        ui.fixture.detectChanges();
+
+        const notices = ui.root.querySelectorAll('.notice');
+        expect(notices).toHaveLength(1);
+        expect(notices[0].getAttribute('role')).toBe('alert');
+        expect(notices[0].textContent).toContain('story.party.full {"code":"QK7PW3","max":8}');
+        expect(ui.button('Join')).toBeDefined();
     });
 });

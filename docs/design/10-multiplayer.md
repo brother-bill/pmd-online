@@ -184,7 +184,12 @@ orbs matter in MP).
 - **2–8 players per session** (`MAX_PEERS = 7` + self in
   `party-session.service.ts`; Trystero is a full WebRTC mesh, so connection
   count grows quadratically and 8 is the practical top). The original plan
-  said 2–4; the code has allowed 8 since the mesh cap was written.
+  said 2–4; the code has allowed 8 since the mesh cap was written, and
+  enforces it since 2026-09-28: Trystero admits anyone holding the code, so
+  the cap lives at the session's join handshake — a settled member already
+  holding 7 peers refuses the next arrival (never admits it, drops what it
+  sends) and tells it `partyFull`; the arrival leaves and says the party is
+  full. See `MAX_PEERS` in `party-session.service.ts`.
   Each player brings their own party leader only in MP (personal party allies
   remain solo-only — "party runs are leader-only" in `dungeon.scene.ts`).
   Mission escorts are shared floor entities: the host orders their movement,

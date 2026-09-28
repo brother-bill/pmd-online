@@ -947,6 +947,10 @@ export const DungeonTurnStore = signalStore(
                 for (const t of tiles) {
                     existing.add(`${t.x},${t.y}`);
                 }
+                // Nothing new (the engine re-marks the room you stand in every
+                // turn): keep the SAME array, so the minimap's wall layer, keyed
+                // on it, is not rebuilt for a turn that revealed nothing.
+                if (existing.size === s.exploredTiles.length) return {};
                 return { exploredTiles: [...existing] };
             });
         },

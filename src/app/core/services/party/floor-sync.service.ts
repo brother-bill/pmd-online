@@ -2,7 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
-import { FloorHost, electHost } from '../../../shared/lib/multiplayer/floor-host';
+import { FloorHost } from '../../../shared/lib/multiplayer/floor-host';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import {
     applyEvent,
     clampAllowance,
