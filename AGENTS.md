@@ -1012,13 +1012,37 @@ parts.
 From `apps/pmd-online/`:
 
 ```bash
-pnpm exec eslint .                        # lint — catches refactor orphans tsc misses
-pnpm exec tsc --noEmit -p tsconfig.app.json
+pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
+pnpm run typecheck                        # tsc --noEmit, app AND spec projects (incremental)
 pnpm run test                             # every unit spec, incl. the combat goldens
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
 ```
+
+- **Lint and typecheck are cached** (2026-09-28), both under
+  `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
+  box: lint 71s cold → 2.5s warm, typecheck 49s → 10s.
+  - `lint` is `eslint --cache --cache-strategy content`. CONTENT, not mtime,
+    because fleet worktrees and CI checkouts reset every mtime.
+  - `typecheck` is `tsc --incremental`, one `.tsbuildinfo` per project. tsc
+    tracks its dependency graph, so a changed `.d.ts` (a rebuilt
+    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there.
+  - **The eslint cache can hide a real failure.** It keys each file on that
+    file's own content and the config, so two things go stale in silence:
+    a typed rule's verdict on an IMPORTER when only the imported types
+    changed (measured: a dependency's `Promise<number>` → `number` left a
+    cached pass on `await probeDep()`, while `--no-cache` reported
+    `await-thenable` — and tsc accepts that code, so typecheck does not
+    catch it either), and any edit to a rule in `eslint-rules/` (the config
+    hash does not cover plugin code). So when a PR changes exported types in
+    `src/app/shared/**`, bumps the lockfile or edits `eslint-rules/`, run
+    `pnpm exec eslint . --no-cache` (or delete `node_modules/.cache/eslint`)
+    before calling it done.
+  - Looks like a cache bug, is not: tsc resolves `@singularity/pmd-contracts`
+    through its built `dist/`, so in a worktree whose `dist` predates a
+    contracts change, typecheck reports "has no exported member" (cached or
+    not) until you run `pnpm run build` in `libs/pmd-contracts/`.
 
 - `combat-replay.golden.spec.ts` is the multiplayer-determinism guard: any
   combat/RNG refactor must keep it green with identical outputs.
