@@ -303,7 +303,10 @@ import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
 import { SparResultDialogComponent } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
-import type { SparResultData } from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
+import type {
+    SparResultChoice,
+    SparResultData,
+} from '../../../shared/components/dialog/spar-result-dialog/spar-result-dialog.component';
 
 /**
  * Story/cutscene dialogs open back-to-back (one CDK dialog per say() batch).
@@ -436,7 +439,7 @@ export class DungeonScene extends BaseScene {
     private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
-    private sparResultDialog?: DialogRef<SparResultDialogComponent>;
+    private sparResultDialog?: DialogRef<SparResultChoice, SparResultDialogComponent>;
     /** Seeded (pre-rank-offset) spawn tile — MP peer-roster seeding needs it. */
     private mpSeededSpawn: { x: number; y: number } | null = null;
     /** Leader mega-evolved this run (persists across floor rebuilds; reset on a fresh run). */
@@ -2069,25 +2072,26 @@ export class DungeonScene extends BaseScene {
         const match = this.floorSync.match();
         if (!match) return;
         this.closeSparResult();
-        const ref = this.dialogService.open<SparResultDialogComponent, SparResultData>(
+        const ref = this.dialogService.open<
             SparResultDialogComponent,
-            {
-                disableClose: true,
-                data: {
-                    result,
-                    match,
-                    myTeam: this.floorSync.myTeam(),
-                    canRematch: this.floorSync.isHosting(),
-                },
+            SparResultData,
+            SparResultChoice
+        >(SparResultDialogComponent, {
+            disableClose: true,
+            data: {
+                result,
+                match,
+                myTeam: this.floorSync.myTeam(),
+                canRematch: this.floorSync.isHosting(),
             },
-        );
+        });
         this.sparResultDialog = ref;
         const choice = await firstValueFrom(ref.closed);
         // A host restart or scene teardown dismisses this sheet on peers.
         // Its pending continuation must not interpret that as leaving the arena.
         if (this.sparResultDialog !== ref) return;
         this.sparResultDialog = undefined;
-        if ((choice as unknown as string) === 'rematch') this.floorSync.requestRematch();
+        if (choice === 'rematch') this.floorSync.requestRematch();
         else if (this.run.sparring()) this.leaveSparArena();
     }
 
@@ -2964,24 +2968,21 @@ export class DungeonScene extends BaseScene {
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
         this.turnEngine.onMoveReplacePrompt = async (entity, newMove) => {
-            const ref = this.dialogService.open<MoveReplaceDialogComponent, MoveReplaceData>(
+            const ref = this.dialogService.open<
                 MoveReplaceDialogComponent,
-                {
-                    data: {
-                        speciesName: entity.speciesName,
-                        newMove,
-                        currentMoves: [...entity.moves],
-                    },
-                    // The role lives on the CDK container, not the frame
-                    role: 'alertdialog',
-                    disableClose: true,
+                MoveReplaceData,
+                string | null
+            >(MoveReplaceDialogComponent, {
+                data: {
+                    speciesName: entity.speciesName,
+                    newMove,
+                    currentMoves: [...entity.moves],
                 },
-            );
-            // DialogService types closed as the component; it emits close(value)
-            const forgotten = (await firstValueFrom(ref.closed)) as unknown as
-                | string
-                | null
-                | undefined;
+                // The role lives on the CDK container, not the frame
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const forgotten = await firstValueFrom(ref.closed);
             return forgotten ?? null;
         };
 
@@ -3000,45 +3001,47 @@ export class DungeonScene extends BaseScene {
                     sticky: i.sticky === true,
                 }))
                 .filter(row => !row.sticky);
-            const ref = this.dialogService.open<ItemSwapDialogComponent, ItemSwapData>(
+            const ref = this.dialogService.open<
                 ItemSwapDialogComponent,
-                {
-                    data: {
-                        newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
-                        bag,
-                    },
-                    // The role lives on the CDK container, not the frame
-                    role: 'alertdialog',
-                    disableClose: true,
+                ItemSwapData,
+                number | null
+            >(ItemSwapDialogComponent, {
+                data: {
+                    newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                    bag,
                 },
-            );
-            const swapped = (await firstValueFrom(ref.closed)) as unknown as
-                | number
-                | null
-                | undefined;
+                // The role lives on the CDK container, not the frame
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const swapped = await firstValueFrom(ref.closed);
             return swapped ?? null;
         };
 
         // Kecleon's pay-up sheet (doc 30 §1.3). Dismissing the dialog is a
         // put-back, never a free walk-out: theft has to be chosen.
         this.turnEngine.onShopCheckoutPrompt = async sheet => {
-            const ref = this.dialogService.open<KecleonCheckoutDialogComponent, typeof sheet>(
+            const ref = this.dialogService.open<
                 KecleonCheckoutDialogComponent,
-                { data: sheet, role: 'alertdialog', disableClose: true },
-            );
-            const choice = (await firstValueFrom(ref.closed)) as unknown as
-                | ShopCheckoutChoice
-                | undefined;
+                typeof sheet,
+                ShopCheckoutChoice
+            >(KecleonCheckoutDialogComponent, {
+                data: sheet,
+                role: 'alertdialog',
+                disableClose: true,
+            });
+            const choice = await firstValueFrom(ref.closed);
             return choice ?? 'put-back';
         };
 
         // Kecleon's offer for a bag item laid on the carpet.
         this.turnEngine.onShopSellPrompt = async offer => {
-            const ref = this.dialogService.open<KecleonSellDialogComponent, KecleonSellOffer>(
+            const ref = this.dialogService.open<
                 KecleonSellDialogComponent,
-                { data: offer, role: 'alertdialog', disableClose: true },
-            );
-            const accepted = (await firstValueFrom(ref.closed)) as unknown as boolean | undefined;
+                KecleonSellOffer,
+                boolean
+            >(KecleonSellDialogComponent, { data: offer, role: 'alertdialog', disableClose: true });
+            const accepted = await firstValueFrom(ref.closed);
             return accepted === true;
         };
         this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
@@ -5317,11 +5320,12 @@ export class DungeonScene extends BaseScene {
             seed,
             dl,
         );
-        const ref = this.dialogService.open<SecretBazaarDialogComponent, typeof sheet>(
+        const ref = this.dialogService.open<
             SecretBazaarDialogComponent,
-            { data: sheet, role: 'alertdialog', disableClose: true },
-        );
-        const chosen = (await firstValueFrom(ref.closed)) as unknown as string | null | undefined;
+            typeof sheet,
+            string | null
+        >(SecretBazaarDialogComponent, { data: sheet, role: 'alertdialog', disableClose: true });
+        const chosen = await firstValueFrom(ref.closed);
         if (!chosen) return;
 
         const result = applyBazaarOffer(
@@ -7226,11 +7230,12 @@ export class DungeonScene extends BaseScene {
             }));
         const options = [...runItems, ...storageItems];
         if (options.length === 0) return null; // nothing to offer — skip the ask
-        const ref = this.dialogService.open<RescueRewardDialogComponent, RescueRewardData>(
+        const ref = this.dialogService.open<
             RescueRewardDialogComponent,
-            { data: { options } },
-        );
-        const picked = (await firstValueFrom(ref.closed)) as unknown as RescueRewardResult;
+            RescueRewardData,
+            RescueRewardResult
+        >(RescueRewardDialogComponent, { data: { options } });
+        const picked = await firstValueFrom(ref.closed);
         return picked ?? null;
     }
 

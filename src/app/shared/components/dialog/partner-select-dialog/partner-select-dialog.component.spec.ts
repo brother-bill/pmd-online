@@ -137,12 +137,12 @@ describe('PartnerSelectDialogComponent', () => {
 
     function open(): void {
         closed = 'pending';
-        const ref = service.open<PartnerSelectDialogComponent, PartnerSelectData>(
+        const ref = service.open<PartnerSelectDialogComponent, PartnerSelectData, string>(
             PartnerSelectDialogComponent,
             { data: { excludeSpecies: STARTER }, disableClose: true },
         );
         ref.closed.subscribe(value => {
-            closed = value as unknown as string | undefined;
+            closed = value;
         });
         tick();
     }

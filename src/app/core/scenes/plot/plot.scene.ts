@@ -2282,11 +2282,11 @@ export class PlotScene extends DistrictScene {
         if (rooms.length <= 1) return this.leaveInterior();
         this.dialogBusy = true;
         try {
-            const ref = this.dialogService.open<HomeRoomsDialogComponent, HomeRoomsData>(
+            const ref = this.dialogService.open<HomeRoomsDialogComponent, HomeRoomsData, string>(
                 HomeRoomsDialogComponent,
                 { data: { rooms, currentId: this.viewRoom()?.id ?? 'main' } },
             );
-            const destination = (await firstValueFrom(ref.closed)) as unknown as string | undefined;
+            const destination = await firstValueFrom(ref.closed);
             if (!this.scene.isActive()) return;
             if (destination === 'outside') {
                 await this.leaveInterior();
