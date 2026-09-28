@@ -24,6 +24,8 @@
         "validate:story-keys": "node --experimental-strip-types scripts/validate-story-keys.ts",
         "generate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts",
         "validate:market-items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check",
+        "generate:evolution-edges": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-evolution-edges.ts",
+        "validate:evolution-edges": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-evolution-edges.ts --check",
         "audit:sprites": "node --experimental-strip-types scripts/audit-sprite-coverage.ts",
         "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { registerEvolution } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
@@ -180,6 +181,40 @@ describe('SaveService — evolution identity and fresh-run stats', () => {
             expect((await save.getParty())[0]?.partySlot).toBe(1);
         },
     );
+});
+
+describe('SaveService — evolving a registered Pokémon (doc 12 × doc 28)', () => {
+    it('keeps everything the register matches on, and lands on an identity it accepts', async () => {
+        // Prod, 2026-09-28: a registered Pokémon evolved here, the register
+        // still held its old species, and every save after it was refused.
+        // The register learns evolutions from the save, so what this writes
+        // has to be one: same id, same seal, same coat, and a species/dex
+        // pair the shared edge table agrees with.
+        const REGISTER_ID = '3230c6b7-39c7-4270-be76-27c2f8243a2e';
+        const member = entry({
+            id: REGISTER_ID,
+            species: 'Charmander',
+            dexNo: 4,
+            shiny: true,
+            registered: true,
+            registeredAt: '2026-09-20T00:00:00.000Z',
+            partySlot: 1,
+        });
+        const { save } = setup([member]);
+
+        const evolved = await save.applyEvolution(REGISTER_ID, 'Charmeleon', 5);
+
+        expect(evolved).toMatchObject({
+            id: REGISTER_ID,
+            registered: true,
+            registeredAt: '2026-09-20T00:00:00.000Z',
+            shiny: true,
+        });
+        expect(registerEvolution('Charmander', evolved!.species)).toEqual({
+            species: evolved!.species,
+            dexNo: evolved!.dexNo,
+        });
+    });
 });
 
 describe('SaveService — Set free (doc 28 §4)', () => {

@@ -1,4 +1,4 @@
-import type { TypeName } from '@pkmn/data';
+import type { Specie, TypeName } from '@pkmn/data';
 import { pmdGenerations } from '../../pokemon-data';
 import { PMD_EVOLUTIONS, type EvoReq } from './pmd-evolution.generated';
 import { getItemDef } from '../../../config/item-registry';
@@ -83,6 +83,55 @@ function evalReq(req: EvoReq, ctx: EvoContext): EvoMeta | undefined {
     }
 }
 
+/** One way a species can evolve, before any condition is applied. */
+interface EvolutionEdge {
+    evolved: Specie;
+    /** The PMD requirement, or null for the @pkmn fallback (gen 5+). */
+    req: EvoReq | null;
+}
+
+/**
+ * Every evolution a species has, conditions not yet applied — the single
+ * list both `evolutionOptionsFor` and `evolutionTargets` read, so what the
+ * Luminous Spring can offer and what the Guild Register is told it may
+ * accept cannot come from two different walks of the dex.
+ */
+function evolutionEdges(species: string): EvolutionEdge[] {
+    const gen = pmdGenerations.get(9);
+    const current = gen.species.get(species);
+    if (!current) return [];
+
+    const edges: EvolutionEdge[] = [];
+    const handled = new Set<string>();
+
+    // PMD-authentic branching evolutions (gen 1-4) — authoritative for their targets.
+    for (const req of PMD_EVOLUTIONS[current.id] ?? []) {
+        handled.add(req.to); // known target: suppress the @pkmn ribbon fallback for it
+        const evolved = gen.species.get(req.to);
+        if (evolved) edges.push({ evolved, req });
+    }
+
+    // @pkmn fallback for evolutions the PMD table doesn't cover (gen 5+).
+    for (const evoName of current.evos ?? []) {
+        const evolved = gen.species.get(evoName);
+        if (!evolved) continue;
+        if (evolved.name !== evolved.baseSpecies) continue; // base formes only
+        if (handled.has(evolved.name)) continue;
+        edges.push({ evolved, req: null });
+    }
+    return edges;
+}
+
+/** The @pkmn fallback's rule: level → level, anything else → the Luminous Ribbon. */
+function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): EvoMeta | undefined {
+    if (evolved.evoLevel) {
+        return level >= evolved.evoLevel
+            ? { condition: 'level', evoLevel: evolved.evoLevel }
+            : undefined;
+    }
+    return ribbonsInBag > 0 ? { condition: 'ribbon' } : undefined;
+}
+
 /**
  * Evolutions available to a roster member right now.
  *
@@ -103,20 +152,10 @@ export function evolutionOptionsFor(
     moves: readonly string[] = [],
     gender?: 'M' | 'F',
 ): EvolutionOption[] {
-    const gen = pmdGenerations.get(9);
-    const current = gen.species.get(species);
-    if (!current) return [];
-
-    const options: EvolutionOption[] = [];
-    const handled = new Set<string>();
     const ctx: EvoContext = { level, iq, ribbonsInBag, bagItemIds, moves, gender };
-
-    // PMD-authentic branching evolutions (gen 1-4) — authoritative for their targets.
-    for (const req of PMD_EVOLUTIONS[current.id] ?? []) {
-        handled.add(req.to); // known target: suppress the @pkmn ribbon fallback for it
-        const evolved = gen.species.get(req.to);
-        if (!evolved) continue;
-        const meta = evalReq(req, ctx);
+    const options: EvolutionOption[] = [];
+    for (const { evolved, req } of evolutionEdges(species)) {
+        const meta = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
         if (meta) {
             options.push({
                 toSpecies: evolved.name,
@@ -126,32 +165,23 @@ export function evolutionOptionsFor(
             });
         }
     }
-
-    // @pkmn fallback for evolutions the PMD table doesn't cover (gen 5+).
-    for (const evoName of current.evos ?? []) {
-        const evolved = gen.species.get(evoName);
-        if (!evolved) continue;
-        if (evolved.name !== evolved.baseSpecies) continue; // base formes only
-        if (handled.has(evolved.name)) continue;
-
-        if (evolved.evoLevel) {
-            if (level >= evolved.evoLevel) {
-                options.push({
-                    toSpecies: evolved.name,
-                    toDexNo: evolved.num,
-                    toTypes: [...evolved.types] as TypeName[],
-                    condition: 'level',
-                    evoLevel: evolved.evoLevel,
-                });
-            }
-        } else if (ribbonsInBag > 0) {
-            options.push({
-                toSpecies: evolved.name,
-                toDexNo: evolved.num,
-                toTypes: [...evolved.types] as TypeName[],
-                condition: 'ribbon',
-            });
-        }
-    }
     return options;
+}
+
+/**
+ * Every species `species` can ever become at the Luminous Spring, whatever
+ * its level, bag or IQ — the edges `evolutionOptionsFor` filters.
+ *
+ * This is what the Guild Register learns evolutions from. A registered
+ * Pokémon's species is the server's, and evolving it is the one legitimate
+ * way that species changes, so api-time accepts a save naming an evolved
+ * form only along these edges — shipped to it as `EVOLUTION_EDGES` in
+ * `@singularity/pmd-contracts`, generated from here by
+ * `scripts/generate-evolution-edges.ts`.
+ */
+export function evolutionTargets(species: string): { toSpecies: string; toDexNo: number }[] {
+    return evolutionEdges(species).map(({ evolved }) => ({
+        toSpecies: evolved.name,
+        toDexNo: evolved.num,
+    }));
 }
