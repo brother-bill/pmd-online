@@ -91,7 +91,8 @@ const LIGHT_DEPTH_LIFT = 0.0005;
  * moved into on 2026-09-20 (doc 32 §7): the tree cluster closes it on the west
  * at x≈69, the north-south path opens on the east at x≈150, and the town road
  * runs along the south at y≈561. The measurements are the painting's, read off
- * `north-v2.png`.
+ * `north-v3.png` (identical to v2 there; v3 only repaints x 112-208,
+ * y 624-696, the entrance).
  */
 export const CLUB_MARQUEE = {
     /** The ground line the arch stands on, px below the anchor. */
