@@ -76,7 +76,7 @@ export type FurnitureCategory =
  * `shared/lib/home/home-interact.ts`; the union is here because the row is
  * where a verb is declared.
  */
-export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water';
+export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play';
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.
@@ -125,7 +125,11 @@ export interface FurnitureDef extends ObjectConfig {
     walkable?: boolean;
     /** A surface piece holds this many `layer: 'surface'` items on top. */
     surfaceSlots?: number;
-    /** doc 26 minigame id — this object is a game table (T4 wires behaviour). */
+    /**
+     * doc 26 minigame id — this object is a game table. It IS the row's verb:
+     * a `table` implies `play` (`interactVerbOf`), which opens the Play
+     * Yard's own lobby for this game, so the row declares no `interact`.
+     */
     table?: string;
     /** Walk-up verb (doc 31 §2.3, D2 — `home-interact.ts` dispatches it). */
     interact?: InteractVerb;

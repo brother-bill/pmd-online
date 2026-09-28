@@ -295,7 +295,9 @@ export interface FurnitureDef extends ObjectConfig {
   rotations: 1 | 2 | 4;           // how many distinct orientations exist
   walkable?: boolean;             // rugs and floor mats
   surfaceSlots?: number;          // a table that holds small items
-  table?: string;                 // doc 26 minigame id — this object is a game table
+  table?: string;                 // doc 26 minigame id — this object is a game table; implies the
+                                  // `play` verb, which opens the yard's lobby for that game (shipped
+                                  // 2026-09-28: `home-interact.ts` interactVerbOf / homeTableOpening)
   interact?: 'sit' | 'sleep' | 'read' | 'chest';
   outdoors?: boolean;             // may go in exterior slots
 }
