@@ -144,6 +144,7 @@ describe('shop state across save/resume', () => {
             input: {},
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             persistLeader: async () => {},
+            crashReports: { reportRejection: () => () => undefined },
             collectPartySummary: () => [],
             activeMissions: [],
             missionClientSprites: new Map(),

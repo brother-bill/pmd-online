@@ -292,6 +292,7 @@ import type { MoveReplaceData } from '../../../shared/components/dialog/move-rep
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
+import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
@@ -397,6 +398,7 @@ export class DungeonScene extends BaseScene {
     private readonly floorSync = inject(FloorSyncService);
     private readonly sharedCutscenes = inject(SharedCutsceneService);
     private readonly db = inject(DatabaseService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
@@ -2956,7 +2958,9 @@ export class DungeonScene extends BaseScene {
         // quicksave for the same reason and one more — a bout that could be
         // parked would let a losing fighter walk out and come back fresh.
         if (runActive && !this.run.isPit() && !this.run.isDojo()) {
-            void this.quicksaveRun();
+            void this.quicksaveRun().catch(
+                this.crashReports.reportRejection('dungeon/quicksave'),
+            );
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
@@ -4212,7 +4216,9 @@ export class DungeonScene extends BaseScene {
                 putBackShopItems(this.dungeonTurnStore, this.dungeonState);
                 this.dungeonTurnStore.addMessage('dungeon.log.shop.reclaimed');
             }
-            void this.persistLeader();
+            void this.persistLeader().catch(
+                this.crashReports.reportRejection('dungeon/persist-leader'),
+            );
             await this.quicksaveRun();
             void this.syncService.pushSnapshot();
             this.run.endRun();
@@ -4252,7 +4258,9 @@ export class DungeonScene extends BaseScene {
                 await this.finishDojoBout(dojoBout);
                 return;
             }
-            void this.persistLeader();
+            void this.persistLeader().catch(
+                this.crashReports.reportRejection('dungeon/persist-leader'),
+            );
             const def = this.run.dungeon();
             const endReason = this.dungeonTurnStore.endReason();
             // Settle held wares before an SOS can snapshot the run. A rescued
@@ -8136,7 +8144,9 @@ export class DungeonScene extends BaseScene {
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
 
-        void this.persistLeader();
+        void this.persistLeader().catch(
+            this.crashReports.reportRejection('dungeon/persist-leader'),
+        );
         this.floorSync.hostCarryEscorts();
         this.captureCarryOver();
         // Clean up turn system

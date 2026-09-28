@@ -7,6 +7,7 @@ import { FeatureGateService } from '../../../../core/services/town/feature-gate.
 import type { TownFeatureState } from '../../../../core/services/town/feature-gate.service';
 import { HubChatterService } from '../../../../core/services/story/hub-chatter.service';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
 import type { LedgerRow } from '../../../lib/home/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
@@ -368,6 +369,7 @@ export class TeamLogDialogComponent {
     private readonly gates = inject(FeatureGateService);
     private readonly chatter = inject(HubChatterService);
     private readonly records = inject(TownRecordsService);
+    private readonly crashReports = inject(CrashReportService);
 
     /**
      * Everything the square said in earshot this session (doc 20 §5).
@@ -425,27 +427,35 @@ export class TeamLogDialogComponent {
     >([]);
 
     constructor() {
-        void this.gates.snapshot().then(rows => this.rows.set(rows));
-        void this.records.garden().then(record => {
-            const groups = new Map<string, (LedgerRow & { colourKey: string })[]>();
-            for (const row of ledgerRows(record)) {
-                const list = groups.get(row.species) ?? [];
-                list.push({ ...row, colourKey: flowerColourKey(row.colour) });
-                groups.set(row.species, list);
-            }
-            this.gardenGroups.set(
-                [...groups.entries()].map(([species, rows]) => ({
-                    species,
-                    nameKey: flowerSpeciesKey(species as FlowerSpecies),
-                    rows,
-                    found: rows.filter(row => !!row.day).length,
-                    // Read off the RECORD rather than from `found === length`:
-                    // the Wild unlock is what "complete" means to the shop,
-                    // and two ways of asking would be two answers to disagree.
-                    complete: speciesComplete(record, species as FlowerSpecies),
-                })),
-            );
-        });
+        // Both reads are fire-and-forget: a failed one leaves its section
+        // empty and is reported, never an unhandled rejection.
+        void this.gates
+            .snapshot()
+            .then(rows => this.rows.set(rows))
+            .catch(this.crashReports.reportRejection('team-log/gates'));
+        void this.records
+            .garden()
+            .then(record => {
+                const groups = new Map<string, (LedgerRow & { colourKey: string })[]>();
+                for (const row of ledgerRows(record)) {
+                    const list = groups.get(row.species) ?? [];
+                    list.push({ ...row, colourKey: flowerColourKey(row.colour) });
+                    groups.set(row.species, list);
+                }
+                this.gardenGroups.set(
+                    [...groups.entries()].map(([species, rows]) => ({
+                        species,
+                        nameKey: flowerSpeciesKey(species as FlowerSpecies),
+                        rows,
+                        found: rows.filter(row => !!row.day).length,
+                        // Read off the RECORD rather than from `found === length`:
+                        // the Wild unlock is what "complete" means to the shop,
+                        // and two ways of asking would be two answers to disagree.
+                        complete: speciesComplete(record, species as FlowerSpecies),
+                    })),
+                );
+            })
+            .catch(this.crashReports.reportRejection('team-log/garden'));
     }
 
     /** Key → prose; a missing key renders AS the key (authors see gaps). */

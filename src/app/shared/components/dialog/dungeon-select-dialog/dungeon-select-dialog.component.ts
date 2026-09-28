@@ -1505,8 +1505,12 @@ export class DungeonSelectDialogComponent {
         // Resolve the week first: "already claimed" is meaningless until we
         // know WHICH week we are asking about, and the server may disagree
         // with this device's clock.
-        const week = await this.raidSchedule.resolve();
-        this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
+        try {
+            const week = await this.raidSchedule.resolve();
+            this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
+        } catch {
+            /* the row still shows; it just cannot say "claimed" */
+        }
     }
 
     /**

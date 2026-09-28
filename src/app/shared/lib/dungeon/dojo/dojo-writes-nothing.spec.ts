@@ -521,7 +521,7 @@ describe('the scene keeps the dojo out of every write path', () => {
         // later gate would already have called persistLeader by then.
         const handler = source.indexOf('AppEvents.RETURN_TO_HUB');
         const dojoExit = source.indexOf('finishDojoBout(dojoBout)', handler);
-        const persist = source.indexOf('void this.persistLeader();', handler);
+        const persist = source.indexOf('void this.persistLeader()', handler);
         expect(dojoExit).toBeGreaterThan(handler);
         expect(dojoExit).toBeLessThan(persist);
     });
