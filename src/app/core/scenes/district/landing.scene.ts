@@ -30,6 +30,7 @@ import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
 import {
@@ -145,8 +146,21 @@ export class LandingScene extends DistrictScene {
         // would trade a visible delay for a ripple.
         void this.createSea();
         void this.createSetDressing();
-        // …and the pond's own unlock beat, which needs the map staged.
-        void this.maybePlayPondUnlock();
+        // …and the arrival's story moment, whose one beat here (the pond's
+        // unlock) needs the map staged.
+        void this.raiseArrivalMoment();
+    }
+
+    /**
+     * Arriving on the Landing is a story moment: `hub-enter` at this district
+     * (doc 35 §2.1), which is the home the registry gives `square.pond` and
+     * `square.post-intro`. Only the pond plays on arrival; Pelipper's
+     * introduction is still told at the Trade Post counter, where it always
+     * was, so an arrival that is handed it plays nothing.
+     */
+    private async raiseArrivalMoment(): Promise<void> {
+        const due = await this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key });
+        await this.maybePlayPondUnlock(due);
     }
 
     // ─── the sea (doc 32 §2 `animLayers`) ───
@@ -313,9 +327,13 @@ export class LandingScene extends DistrictScene {
      * spring, "next door") is genuinely next door, 152px up the path.
      *
      * The gates are the square's, unchanged: first-graypatch + Tiny Woods
-     * cleared, or the rank tier as the slow path.
+     * cleared, or the rank tier as the slow path. They are NOT the gates the
+     * campaign registry declares for `square.pond` (the charter + Frosty
+     * Forest), so the scene keeps them: the beat is recorded through the
+     * director when this arrival's answer was the pond, and straight onto the
+     * save when only the scene's own gate opened it.
      */
-    private async maybePlayPondUnlock(): Promise<void> {
+    private async maybePlayPondUnlock(due: DueStoryBeat | null): Promise<void> {
         if (!BALANCE.fishingEnabled || this.pondUnlocked || !this.scene.isActive()) return;
         try {
             const profile = await this.save.getProfile();
@@ -346,7 +364,7 @@ export class LandingScene extends DistrictScene {
                     }),
                 pondCutsceneAnimations(),
             );
-            await this.storyState.markBeat('square.pond');
+            await this.recordStoryBeat(due, 'square.pond');
             this.pondUnlocked = true;
             this.refreshStationTints();
         } catch (error) {

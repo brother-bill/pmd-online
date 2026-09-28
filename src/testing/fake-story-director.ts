@@ -1,0 +1,58 @@
+import { vi } from 'vitest';
+
+import type { StoryMomentAnswer } from '../app/core/services/story/story-director.service';
+import { emptyGateSnapshot } from '../app/shared/lib/progression/gate';
+import type { StoryMoment } from '../app/shared/lib/story/campaign';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../app/shared/lib/story/campaigns';
+import type { DueStoryBeat } from '../app/shared/lib/story/story-director';
+import { runStoryMoment } from '../app/shared/lib/story/story-director';
+import type { StoryCampaignsRecord } from '../app/shared/lib/story/story-record';
+import { emptyCampaignsRecord } from '../app/shared/lib/story/story-record';
+
+/**
+ * `StoryDirectorService`'s two scene-facing calls over the REAL scheduling
+ * function and the SHIPPED campaigns (the built-in list, not the registry —
+ * a registry another spec cleared would make a call-site spec pass by playing
+ * nothing). So "the same beats in the same places" is checked against Act 1
+ * and the square as declared, not against a fixture that agrees with the
+ * scene by construction.
+ *
+ * `beats` is the save's truth state: seeded from `held`, grown by `played`,
+ * and what a stand-in's `storyState.hasBeat` should read. The scheduling
+ * record persists across moments, as the save's does, so patience counts.
+ */
+export function fakeStoryDirector(options: { held?: string[]; cleared?: string[] } = {}) {
+    const beats = new Set(options.held ?? []);
+    const cleared = new Set(options.cleared ?? []);
+    const moments: StoryMoment[] = [];
+    let state: StoryCampaignsRecord = emptyCampaignsRecord();
+    return {
+        moments,
+        beats,
+        cleared,
+        moment: vi.fn(async (moment: StoryMoment): Promise<StoryMomentAnswer> => {
+            moments.push(moment);
+            const result = runStoryMoment(
+                moment,
+                {
+                    ...emptyGateSnapshot(),
+                    beats: new Set(beats),
+                    clearedCounts: Object.fromEntries([...cleared].map(id => [id, 1])),
+                },
+                state,
+                BUILT_IN_STORY_CAMPAIGNS,
+            );
+            state = result.state;
+            return { due: result.due, nudgeKeys: result.nudgeKeys };
+        }),
+        played: vi.fn(async (due: DueStoryBeat) => {
+            beats.add(due.beat.id);
+        }),
+        /** Beat ids the director was told played, in order. */
+        playedIds(): string[] {
+            return this.played.mock.calls.map(([due]) => due.beat.id);
+        },
+    };
+}
+
+export type FakeStoryDirector = ReturnType<typeof fakeStoryDirector>;

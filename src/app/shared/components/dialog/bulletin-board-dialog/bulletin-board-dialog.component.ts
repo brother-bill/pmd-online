@@ -43,6 +43,7 @@ import type {
 } from '../rescue-code-dialog/rescue-code-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
@@ -741,6 +742,7 @@ export class BulletinBoardDialogComponent {
     }
 
     private readonly storyState = inject(StoryStateService);
+    private readonly storyDirector = inject(StoryDirectorService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
@@ -818,17 +820,44 @@ export class BulletinBoardDialogComponent {
      * unfulfilled — the request is a NOTE, never an acceptable mission.
      * `act1.wrongness-1` records that the cancellation was DISPLAYED (the
      * payoff needs the chance to have seen it, not proof it was read).
+     *
+     * The board is a story moment (`station` / `board`, doc 35 §2.1), raised
+     * behind its own dungeon-6 gate — the registry cannot express that gate
+     * and says so, so the board stays its authority.
      */
     private async initWrongness(): Promise<void> {
         if (this.progress.highestUnlockedIndex() < 6) return;
-        if (await this.storyState.hasBeat('act1.wrongness-1')) return;
-        if (await this.storyState.hasBeat('act1.wrongness-posted')) {
-            this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.cancel'));
-            await this.storyState.markBeat('act1.wrongness-1');
-        } else {
-            this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.post'));
-            await this.storyState.markBeat('act1.wrongness-posted');
+        const { due } = await this.storyDirector.moment({ kind: 'station', where: 'board' });
+        const home = due?.delivery === 'home' ? due : null;
+        const beat = home?.beat.id ?? (await this.wrongnessBeatWithoutDirector());
+        switch (beat) {
+            case 'act1.wrongness-posted':
+                this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.post'));
+                break;
+            case 'act1.wrongness-1':
+                this.wrongnessNote.set(this.trans.instant('story.act1.wrongness1.cancel'));
+                break;
+            default:
+                return;
         }
+        if (home?.beat.id === beat) await this.storyDirector.played(home);
+        else await this.storyState.markBeat(beat);
+    }
+
+    /**
+     * The note the board posts whether or not the director hands it out.
+     *
+     * The director is silent here in two cases the board is not: the
+     * registry's stand-in gate for the posting (`act1.vignette-bell`, the
+     * nearest thing to "dungeon 6 is open" it can write) has not played, or
+     * Act 1 is already complete — a complete campaign offers nothing, and
+     * neither wrongness beat is required. Kept until the owner says which is
+     * meant.
+     */
+    private async wrongnessBeatWithoutDirector(): Promise<string | null> {
+        if (await this.storyState.hasBeat('act1.wrongness-1')) return null;
+        if (await this.storyState.hasBeat('act1.wrongness-posted')) return 'act1.wrongness-1';
+        return 'act1.wrongness-posted';
     }
 
     /**

@@ -20,6 +20,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryStateService, type StoryCast } from '../../services/story/story-state.service';
+import { StoryDirectorService } from '../../services/story/story-director.service';
 import { ChatService } from '../../services/chat/chat.service';
 import { HubChatterService } from '../../services/story/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -33,6 +34,8 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
+import type { StoryMoment } from '../../../shared/lib/story/campaign';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
 import type {
     StoryLine,
     StoryTextResult,
@@ -163,6 +166,7 @@ export abstract class DistrictScene extends BaseScene {
     protected readonly pokemonLoader = inject(PokemonLoaderService);
     protected readonly portraits = inject(PortraitLoaderService);
     protected readonly storyState = inject(StoryStateService);
+    protected readonly storyDirector = inject(StoryDirectorService);
     private readonly chatCapture = inject(ChatService);
     protected readonly chatterService = inject(HubChatterService);
     protected readonly beamRenderer = inject(BeamRenderer);
@@ -1408,6 +1412,38 @@ export abstract class DistrictScene extends BaseScene {
                 flashFrame: data.flashFrame,
             });
         });
+    }
+
+    // ─── story moments (doc 35 §2.1) ───
+
+    /**
+     * Raise a story moment and keep only a beat whose HOME this is.
+     *
+     * The director also offers beats as pushes (every hub beat declares the
+     * default `pushAt: ['hub-enter']`, which a district arrival is too), but
+     * nothing played a pushed beat before the director existed, so a push is
+     * left unplayed — not dismissed — exactly as `DungeonScene` does.
+     */
+    protected async raiseStoryMoment(moment: StoryMoment): Promise<DueStoryBeat | null> {
+        const { due } = await this.storyDirector.moment(moment);
+        return due?.delivery === 'home' ? due : null;
+    }
+
+    /**
+     * Record a beat the scene just played: through the director when it
+     * handed that beat out, otherwise straight onto the save.
+     *
+     * The second path is for the beats a scene still plays by its OWN gate
+     * where the campaign registry declares a different one (the square's
+     * cast-less entry, the chat badge before the charter, the pond's own
+     * gates, the Play Yard's table). `markBeat` is exactly what those sites wrote before the
+     * director; what it skips is the director's own bookkeeping (a campaign's
+     * `completionBeat` — `square.complete`, which nothing reads yet — and its
+     * milestone stamps, which `StoryDirectorService.status()` heals on read).
+     */
+    protected async recordStoryBeat(due: DueStoryBeat | null, beat: string): Promise<void> {
+        if (due?.beat.id === beat) await this.storyDirector.played(due);
+        else await this.storyState.markBeat(beat);
     }
 
     // ─── scripted scenes (doc 13 / doc 15 §0) ───
