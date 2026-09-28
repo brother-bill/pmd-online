@@ -12,18 +12,10 @@
  */
 
 import type { OffsetData } from '../dungeon/dungeon-player/accessory-pose';
+import { PMD_DIRECTIONS } from '../dungeon/grid-util';
 
-/** PMD SpriteCollab row order — the `NNN` in `Idle-Anim_NNN_FFF.png`. */
-export const PMD_DIRECTIONS = [
-    'down',
-    'down-right',
-    'right',
-    'up-right',
-    'up',
-    'up-left',
-    'left',
-    'down-left',
-] as const;
+/** PMD SpriteCollab row order — owned by grid-util, re-exported for the billboard. */
+export { PMD_DIRECTIONS };
 
 export type PmdDirection = (typeof PMD_DIRECTIONS)[number];
 

@@ -13,7 +13,7 @@ import { getPMDMove } from '../../pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../input/gamepad-poll';
 import { KeyTapLatch } from '../../input/key-tap-latch';
-import { DIRECTION_OFFSETS, manhattan } from '../grid-util';
+import { DIRECTION_OFFSETS, manhattan, pmdDirIndex } from '../grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
     clampStepDurationMs,
@@ -1038,16 +1038,7 @@ export class DungeonPlayer {
             this.sprite.stop();
             this.shadow.stop();
 
-            const directionIndex = [
-                'down',
-                'down-right',
-                'right',
-                'up-right',
-                'up',
-                'up-left',
-                'left',
-                'down-left',
-            ].indexOf(this.currentDirection);
+            const directionIndex = pmdDirIndex(this.currentDirection);
 
             const paddedIndex = directionIndex.toString().padStart(3, '0');
 
@@ -1458,16 +1449,7 @@ export class DungeonPlayer {
             frameIndex = frameIndex > 0 ? frameIndex - 1 : 0; // your original one-based guard
         }
 
-        const dirIndex = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ].indexOf(this.currentDirection);
+        const dirIndex = pmdDirIndex(this.currentDirection);
 
         const frameOffsets = offsetData?.[dirIndex]?.frames?.[frameIndex];
         this.offsetPointsGraphics.clear();
