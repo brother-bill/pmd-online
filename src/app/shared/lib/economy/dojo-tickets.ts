@@ -136,6 +136,17 @@ export function spendDojoTickets(
     return { record: { ...record, tickets: record.tickets - count }, spent: true };
 }
 
+/**
+ * Put back a spend that bought nothing — an aborted spar (doc 39 §2.11: a
+ * `dojoStart` no seat ever acknowledged). The balance only: like a spend it
+ * leaves `ticketsToday` alone, because a refund was never EARNED and must
+ * not eat into today's earn cap, and it is not clamped by that cap either.
+ */
+export function refundDojoTickets(record: PmdDojoRecord, count = 1): PmdDojoRecord {
+    if (!(count > 0)) return record;
+    return { ...record, tickets: record.tickets + count };
+}
+
 export function canSpendDojoTickets(record: PmdDojoRecord, count = 1): boolean {
     return count > 0 && record.tickets >= count;
 }

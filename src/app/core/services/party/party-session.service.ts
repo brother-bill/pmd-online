@@ -65,8 +65,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from './share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from './remembered-party';
+import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-link';
+import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
 import type {
-    DojoStartPayload,
     FloorEvent,
     FloorHistoryRequest,
     FloorHistoryPage,
@@ -279,17 +280,6 @@ interface PresencePayload {
     vf: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
-}
-
-/**
- * Sparring lobby chatter (doc 25 §6/doc 26 §3). Two messages: a seat's
- * ready/unready toggle, and the opener's `dojoStart`. Both are plain JSON
- * like every other channel here and are cast at this one boundary.
- */
-interface SparSeatPayload {
-    [key: string]: string | number;
-    /** 1 = ready, 0 = not. */
-    ready: number;
 }
 
 /**
@@ -521,8 +511,17 @@ export class PartySessionService {
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member flourished a move in the hub — animate their ghost. */
     onEmote?: (moveName: string, fromPeerId: string) => void;
-    /** A party member toggled ready in the Spar lobby (doc 25 §6). */
-    onSparReady?: (ready: boolean, fromPeerId: string) => void;
+    /**
+     * Spar lobby traffic (doc 25 §6, doc 39 §2.11): ready toggles, seat
+     * requests, the host's seat list, `dojoStart` and its abort — parsed at
+     * this boundary by `decodeSparLobby`. `stamp` is null for an older
+     * peer's unsequenced message, which is applied and never acked.
+     */
+    onSparLobby?: (message: SparLobbyMessage, stamp: SparLinkStamp | null, fromPeerId: string) => void;
+    /** A peer's `sparAck`: its contiguous watermark on our link to it. */
+    onSparAck?: (ack: SparAck, fromPeerId: string) => void;
+    /** A peer joined (true) or left (false) — the lobby resends and forgets. */
+    onSparLobbyPeer?: (peerId: string, joined: boolean) => void;
     onSparBetMessage?: (message: SparBetMessage, fromPeerId: string) => void;
     onSparDisconnect?: (peerId: string) => void;
     onSparArenaState?: (poolId: string, state: FloorSimState | null) => void;
@@ -532,12 +531,6 @@ export class PartySessionService {
         this.sendSparBetAction?.(message);
     }
 
-    /**
-     * A party member opened a spar. Carries the seed, the ruleset and the
-     * seat order — everything needed to build an identical arena, exactly
-     * like runStart carries the shared run seed.
-     */
-    onDojoStart?: (payload: DojoStartPayload, fromPeerId: string) => void;
     /**
      * An owner sent us their house to walk through (doc 22 §6.1). The
      * payload is UNTRUSTED: it goes through `sanitizeHomeSnapshot` before
@@ -610,8 +603,8 @@ export class PartySessionService {
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
     private sendEmoteAction?: (payload: { move: string }) => void;
-    private sendSparReadyAction?: (payload: SparSeatPayload) => void;
-    private sendDojoStartAction?: (payload: DojoStartPayload) => void;
+    private sendSparLobbyAction?: (message: SparLobbyMessage, stamp: SparLinkStamp | null, to?: string) => void;
+    private sendSparAckAction?: (ack: SparAck, to: string) => void;
     private sendTableIntentAction?: (payload: TableIntentEnvelope) => void;
     private sendTableEventAction?: (payload: TableEvent) => void;
     private sendTableHelloAction?: (payload: TableHelloPayload) => void;
@@ -832,17 +825,33 @@ export class PartySessionService {
             const message = parseSparBetMessage(payload);
             if (message) this.onSparBetMessage?.(message, context.peerId);
         };
-        const sparReady = room.makeAction<SparSeatPayload>('sparRdy');
-        const dojoStart = room.makeAction('dojoStart');
-        this.sendSparReadyAction = payload => void sparReady.send(payload);
-        this.sendDojoStartAction = payload => void dojoStart.send(payload as never);
-        sparReady.onMessage = (payload, context) => {
-            if (isCurrentRoom()) this.onSparReady?.(payload.ready === 1, context.peerId);
+        // Every lobby message is targeted and stamped `{ ep, seq }` (doc 39
+        // §2.11); `rdy` and `start` keep their original channels so an older
+        // peer still hears them, and the rest share `sparLobby`.
+        const sparChannels = new Map(
+            (['sparRdy', 'dojoStart', 'sparLobby'] as const).map(action => {
+                const channel = room.makeAction(action);
+                channel.onMessage = (payload, context) => {
+                    if (!isCurrentRoom()) return;
+                    const decoded = decodeSparLobby(action, payload);
+                    if (decoded) this.onSparLobby?.(decoded.message, decoded.stamp, context.peerId);
+                };
+                return [action, channel] as const;
+            }),
+        );
+        this.sendSparLobbyAction = (message, stamp, to) => {
+            const { action, payload } = encodeSparLobby(message, stamp);
+            const channel = sparChannels.get(action)!;
+            if (to) void channel.send(payload as never, { target: to } as never);
+            else void channel.send(payload as never);
         };
-        dojoStart.onMessage = (payload, context) => {
-            if (isCurrentRoom()) {
-                this.onDojoStart?.(payload as unknown as DojoStartPayload, context.peerId);
-            }
+        const sparAck = room.makeAction('sparAck');
+        this.sendSparAckAction = (ack, to) =>
+            void sparAck.send(ack as never, { target: to } as never);
+        sparAck.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const ack = parseSparAck(payload);
+            if (ack) this.onSparAck?.(ack, context.peerId);
         };
         // Play Yard tables (doc 26 §2): the SAME intent-up / ordered-events-down
         // shape as the floor, on its own six channels so a table can never
@@ -983,6 +992,7 @@ export class PartySessionService {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
+            this.onSparLobbyPeer?.(peerId, true);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
             // (ChatService parks a line from an unknown peer; this keeps that
@@ -994,6 +1004,7 @@ export class PartySessionService {
             if (!isCurrentRoom()) return;
             this.peerConnectionRevision.update(value => value + 1);
             this.onSparDisconnect?.(peerId);
+            this.onSparLobbyPeer?.(peerId, false);
             this.onKitchenPeerLeave?.(peerId);
             this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
@@ -1064,6 +1075,7 @@ export class PartySessionService {
         this.roomEpoch += 1;
         this.peerConnectionRevision.update(value => value + 1);
         this.onSparDisconnect?.(this.selfId);
+        this.onSparLobbyPeer?.(this.selfId, false);
         this.sendSparBetAction = undefined;
         if (this.heartbeat) {
             clearInterval(this.heartbeat);
@@ -1090,8 +1102,8 @@ export class PartySessionService {
         this.sendSnapshotRequestAction = undefined;
         this.sendSnapshotAction = undefined;
         this.sendEmoteAction = undefined;
-        this.sendSparReadyAction = undefined;
-        this.sendDojoStartAction = undefined;
+        this.sendSparLobbyAction = undefined;
+        this.sendSparAckAction = undefined;
         this.sendTableIntentAction = undefined;
         this.sendTableEventAction = undefined;
         this.sendTableHelloAction = undefined;
@@ -1245,14 +1257,17 @@ export class PartySessionService {
         this.sendEmoteAction?.({ move: moveName });
     }
 
-    /** Spar lobby: broadcast my ready state (doc 25 §6). */
-    sendSparReady(ready: boolean): void {
-        this.sendSparReadyAction?.({ ready: ready ? 1 : 0 });
+    /**
+     * Spar lobby: one message to one peer (`to`), or to everyone. The stamp
+     * comes from `SparLobbyLinks`; null sends it the way an older build did.
+     */
+    sendSparLobby(message: SparLobbyMessage, stamp: SparLinkStamp | null, to?: string): void {
+        this.sendSparLobbyAction?.(message, stamp, to);
     }
 
-    /** Spar opener → everyone: seed, ruleset and seat order for the arena. */
-    broadcastDojoStart(payload: DojoStartPayload): void {
-        this.sendDojoStartAction?.(payload);
+    /** Spar lobby: tell `to` how far we have applied its link. */
+    sendSparAck(ack: SparAck, to: string): void {
+        this.sendSparAckAction?.(ack, to);
     }
 
     /**

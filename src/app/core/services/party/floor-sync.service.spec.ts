@@ -392,6 +392,45 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(sync.isEliminated(VICTIM)).toBe(true);
     });
 
+    // ─── doc 39 §2.11 part 2: a seat that never ARRIVED is not a forfeit ───
+
+    it('never forfeits a seat whose dojoStart never landed (it never reached the arena)', async () => {
+        // VICTIM is seated but still standing in the lobby: its dojoStart was
+        // dropped. Its presence says hub, and it never once said this floor.
+        session.presence = [
+            dungeonPresence(PEER, 1),
+            { peerId: VICTIM, floor: 0, location: 'hub', hp: 20, maxHp: 20 },
+        ];
+        sync.startFloor(1, { ruleset: DOJO_DEFAULT_RULESET, seats: [SELF, VICTIM] });
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: PEER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+            { peerId: VICTIM, pos: { x: 7, y: 5 }, roomIndex: 0 },
+        ]);
+        session.sent = [];
+
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * 10);
+
+        const kinds = session.sent.map(event => event.body.kind);
+        expect(kinds).not.toContain('peerForfeited');
+        expect(kinds).not.toContain('matchEnded');
+        expect(sync.match()?.result).toBeUndefined();
+        expect(sync.match()?.forfeited).toEqual([]);
+    });
+
+    it('still forfeits a seat that reached the arena and then vanished', async () => {
+        hostFloor({ seats: [SELF, VICTIM] });
+        // One sweep with VICTIM on the floor: it has ARRIVED.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        session.presence = session.presence.filter(peer => peer.peerId !== VICTIM);
+        session.sent = [];
+
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_GONE);
+
+        expect(session.sent.map(event => event.body.kind)).toContain('peerForfeited');
+        expect(sync.match()?.result).toEqual({ winnerTeam: 'a', reason: 'forfeit' });
+    });
+
     it.each([true, false])('publishes each game transition before its callback (host=%s)', hosting => {
         const host = hosting ? SELF : '000-host';
         session.presence = [dungeonPresence(hosting ? PEER : host, 1)];

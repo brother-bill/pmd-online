@@ -5,6 +5,7 @@ import {
     dojoRecordForDay,
     earnDojoTickets,
     emptyDojoRecord,
+    refundDojoTickets,
     spendDojoTickets,
     ticketsEarnableToday,
 } from './dojo-tickets';
@@ -136,5 +137,15 @@ describe('dojo tickets — one ledger, one cap, one meaning (audit F3)', () => {
         // The heal moves the STAMP, never the balance.
         expect(dojoRecordForDay(stale, MORNING).tickets).toBe(BALANCE.dojoTicketCapPerDay);
         expect(canSpendDojoTickets(dojoRecordForDay(stale, MORNING))).toBe(true);
+    });
+
+    it('refunds an aborted spar to the balance without touching the earn cap', () => {
+        const full = winStreak(emptyDojoRecord(), 1);
+        const { record: spent } = spendDojoTickets(full);
+        const refunded = refundDojoTickets(spent);
+        expect(refunded.tickets).toBe(full.tickets);
+        // A refund was never EARNED: today's earn counter does not move.
+        expect(refunded.ticketsToday).toBe(full.ticketsToday);
+        expect(refundDojoTickets(spent, 0)).toBe(spent);
     });
 });
