@@ -77,19 +77,25 @@ const queued = (key: string): QueuedRegistration => ({
     },
 });
 
-function setup(seed: Partial<PmdTownRecords> = {}) {
-    const town = new SlowCollection<PmdTownRecords & Record<string, unknown>>('id', [
-        {
-            id: 'main',
-            pendingRegistrations: [],
-            pendingReleases: [],
-            pendingRunReports: [],
-            pendingPrizes: [],
-            collectedIds: [],
-            updatedAt: '2026-09-11T00:00:00.000Z',
-            ...seed,
-        } as PmdTownRecords & Record<string, unknown>,
-    ]);
+/** `null` is a fresh save: no town-records doc at all. */
+function setup(seed: Partial<PmdTownRecords> | null = {}) {
+    const town = new SlowCollection<PmdTownRecords & Record<string, unknown>>(
+        'id',
+        seed === null
+            ? []
+            : [
+                  {
+                      id: 'main',
+                      pendingRegistrations: [],
+                      pendingReleases: [],
+                      pendingRunReports: [],
+                      pendingPrizes: [],
+                      collectedIds: [],
+                      updatedAt: '2026-09-11T00:00:00.000Z',
+                      ...seed,
+                  } as PmdTownRecords & Record<string, unknown>,
+              ],
+    );
     const collections = {
         pmdRoster: new FakeCollection('id', []),
         pmdProfile: new FakeCollection<PmdProfile & Record<string, unknown>>('id', []),
@@ -109,6 +115,7 @@ function setup(seed: Partial<PmdTownRecords> = {}) {
     return {
         save: TestBed.inject(SaveService),
         records: TestBed.inject(TownRecordsService),
+        town,
         stored: () => town.rows[0] as unknown as PmdTownRecords,
     };
 }
@@ -237,5 +244,37 @@ describe('pmdTownRecords — two writers, one document (audit F1)', () => {
 
         expect(stored().pendingRegistrations).toEqual([]);
         expect(stored().chatOptIn).toBe(true);
+    });
+
+    it('two plain reads on a fresh save do not both insert it (audit S3)', async () => {
+        const { save, town } = setup(null);
+
+        // `getTownRecords` is find-or-INSERT, and its read-only callers
+        // (`hasCollected`, `getYardRecords`, the fishing log) all miss on a
+        // fresh save. Unqueued, both inserted `main` and the second took a
+        // CONFLICT — here, FakeCollection's duplicate-key throw.
+        const [a, b] = await Promise.all([save.getTownRecords(), save.getTownRecords()]);
+
+        expect(town.rows).toHaveLength(1);
+        expect(a.id).toBe('main');
+        expect(b).toEqual(a);
+    });
+
+    it('a read and a write on a fresh save agree on one document', async () => {
+        const { save, town, stored } = setup(null);
+
+        const [read] = await Promise.all([
+            save.getTownRecords(),
+            save.mutateTownRecords(current => ({
+                patch: { collectedIds: [...(current.collectedIds ?? []), '7'] },
+                result: null,
+            })),
+        ]);
+
+        expect(town.rows).toHaveLength(1);
+        // The read may see the doc before or after the mutation; what it may
+        // not do is create a second `main` for the mutation to lose.
+        expect([[], ['7']]).toContainEqual(read.collectedIds);
+        expect(stored().collectedIds).toEqual(['7']);
     });
 });
