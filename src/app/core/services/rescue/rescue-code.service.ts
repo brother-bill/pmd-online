@@ -17,8 +17,18 @@ import type {
 } from '../../../shared/lib/rescue-code/rescue-code';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
+import { DialogService } from '../dialog/dialog.service';
+import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { ProgressService } from '../progress/progress.service';
 import { SaveService } from '../save/save.service';
-import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueCodeMissionId } from './rescue.service';
+import { SceneService } from '../scene/scene.service';
+import {
+    RESCUE_REWARD_ITEMS,
+    RESCUE_REWARD_RP,
+    rescueCodeFrom,
+    rescueCodeMissionId,
+    rescueJobIdFrom,
+} from './rescue.service';
 
 /**
  * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).
@@ -68,6 +78,8 @@ export interface RescueCodeRejection {
     ok: false;
     error: RescueCodeError | 'unknown-dungeon';
     message: string;
+    /** The numbers in `message`, for keyed copy (see `decodeRescueCode`). */
+    params?: Readonly<Record<string, string | number>>;
 }
 
 export type RescueCodeResultOf = RescueCodeReading | RescueCodeRejection;
@@ -84,6 +96,38 @@ export type AcceptSosOutcome =
 
 /** What redeeming an A-OK code did. */
 export type RedeemAokOutcome = 'revived' | 'wrong-kind' | 'no-match';
+
+/**
+ * Why a mission code's run cannot start from here. Every one of them is a
+ * sentence in the dialog, and every one mirrors a refusal the hub's own
+ * launch would make — but said BEFORE the dialogs close, in words, instead
+ * of after the player has been dropped back into the square.
+ */
+export type MissionRunRefusal =
+    | 'wrong-kind'
+    /** Already on a floor (the dialog is reachable from the SOS screen). */
+    | 'in-run'
+    /** The live scene cannot launch a run — only the square's gate can. */
+    | 'not-in-town'
+    | 'locked'
+    /** A frozen run waits for rescue — the hub refuses every new run. */
+    | 'sos'
+    /** A parked expedition here would be resumed instead, on ITS seed. */
+    | 'parked'
+    /** A carried rescue here pins the rescue's seed over the code's. */
+    | 'rescue-here';
+
+export type StartMissionOutcome = 'started' | MissionRunRefusal;
+
+/**
+ * The one surface of `HubWorldScene` a mission start needs: its own
+ * `launchRun` without the gate dialog (`openDebugRun`). Typed structurally
+ * so this service does not import a scene — the same way the test API
+ * reaches it.
+ */
+interface RunLauncher {
+    openDebugRun(dungeonId: string): Promise<boolean>;
+}
 
 /** One A-OK code this player owes a friend (localStorage, not the save). */
 export interface RescueCodeOutboxEntry {
@@ -128,6 +172,10 @@ export function dexNoForSpecies(speciesName: string | null | undefined): number 
 export class RescueCodeService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
+    private readonly progress = inject(ProgressService);
+    private readonly run = inject(DungeonRunService);
+    private readonly scenes = inject(SceneService);
+    private readonly dialogs = inject(DialogService);
 
     // ─── minting ────────────────────────────────────────────────────────
 
@@ -158,6 +206,26 @@ export class RescueCodeService {
         );
     }
 
+    /**
+     * A mission code: a dungeon and the seed a run there will use, so a
+     * friend who starts from it walks the same floors (doc 16 "mission
+     * share"). Floor 1 because a run starts at the top; no species because
+     * a mission is not about anybody.
+     */
+    missionCodeFor(dungeonId: string, seed: number): string | null {
+        return this.mint('mission', dungeonId, 1, seed);
+    }
+
+    /**
+     * A seed for a code nobody has run yet — the same range a fresh run
+     * rolls (`DungeonRunService`). `Math.random`, not the gameplay stream:
+     * the seed travels in the code, so nothing needs to reproduce the roll,
+     * and a draw from the seeded stream would shift every floor after it.
+     */
+    freshMissionSeed(): number {
+        return (Math.random() * 0x7fffffff) | 0;
+    }
+
     private mint(
         kind: RescueCodeKind,
         dungeonId: string,
@@ -183,13 +251,17 @@ export class RescueCodeService {
     /** Decode what the player typed and resolve the dungeon it names. */
     read(text: string): RescueCodeResultOf {
         const result = decodeRescueCode(text);
-        if (!result.ok) return { ok: false, error: result.error, message: result.message };
+        if (!result.ok) {
+            const { error, message, params } = result;
+            return params ? { ok: false, error, message, params } : { ok: false, error, message };
+        }
         const dungeon = getDungeonByIndex(result.code.dungeonIndex);
         if (!dungeon) {
             return {
                 ok: false,
                 error: 'unknown-dungeon',
                 message: `That code is for dungeon #${result.code.dungeonIndex}, which isn't in this game.`,
+                params: { index: result.code.dungeonIndex },
             };
         }
         const normalized = normalizeRescueCode(text);
@@ -279,6 +351,76 @@ export class RescueCodeService {
         const { id: _id, updatedAt: _updatedAt, ...rest } = frozen;
         await this.db.saveRunState({ ...rest, status: 'active' });
         return 'revived';
+    }
+
+    // ─── mission codes: a run on someone else's seed ────────────────────
+
+    /**
+     * Why a run in this dungeon cannot start from here, or null when it
+     * can. Asked by the dialog BEFORE it closes, so a refusal is a sentence
+     * in place rather than a silent no-op in the square.
+     *
+     * Each check is one the hub's `launchRun` makes (or one whose seed would
+     * quietly win over the pin): the SOS refusal, the parked expedition it
+     * resumes on its own seed, and a carried rescue whose seed
+     * `claimedRescueSeed` passes to `startRun` explicitly. The lock is the
+     * one the hub does NOT make — its world map only lists open dungeons —
+     * so a code must not be a way round it (doc 05 §4 rule 2, as for SOS).
+     */
+    async missionRunRefusal(dungeon: DungeonDef): Promise<MissionRunRefusal | null> {
+        if (this.run.isActive()) return 'in-run';
+        if (!this.launcher()) return 'not-in-town';
+        await this.progress.whenLoaded();
+        if (!this.progress.isUnlocked(dungeon.id)) return 'locked';
+        const [states, missions] = await Promise.all([
+            this.db.listRunStates(),
+            this.save.getMissions(),
+        ]);
+        if (states.some(s => s.status === 'awaiting-rescue')) return 'sos';
+        if (states.some(s => s.dungeonId === dungeon.id)) return 'parked';
+        const rescueHere = missions.some(
+            m =>
+                m.status === 'accepted' &&
+                (rescueCodeFrom(m.id) !== null || rescueJobIdFrom(m.id) !== null) &&
+                (m.missionJson as unknown as Mission).dungeonId === dungeon.id,
+        );
+        return rescueHere ? 'rescue-here' : null;
+    }
+
+    /**
+     * Start a run on a mission code's seed, through the hub's own launch.
+     *
+     * NOT `DungeonRunService.startRun`: that sets a run on the service and
+     * changes no scene, and the hub's launch would roll its own seed over it
+     * a moment later. The seed is PINNED (`pinNextRunSeed`) and the square's
+     * `launchRun` consumes it — so the party broadcast, the scene handoff
+     * and every other part of entry are the real thing. The pin is dropped
+     * afterwards either way, so a launch the hub refused cannot leak this
+     * seed into the player's next ordinary run.
+     *
+     * Every dialog is closed first, as the hub does before any handoff
+     * (`closeGateUi`): a dialog left open would gate input over the floor.
+     */
+    async startMissionRun(reading: RescueCodeReading): Promise<StartMissionOutcome> {
+        if (reading.code.kind !== 'mission') return 'wrong-kind';
+        const refusal = await this.missionRunRefusal(reading.dungeon);
+        if (refusal) return refusal;
+        const launcher = this.launcher();
+        if (!launcher) return 'not-in-town';
+        this.dialogs.closeAll();
+        this.run.pinNextRunSeed(reading.seed);
+        try {
+            await launcher.openDebugRun(reading.dungeon.id);
+        } finally {
+            this.run.pinNextRunSeed(null);
+        }
+        return 'started';
+    }
+
+    /** The live scene, when it is one that can launch a run (the square). */
+    private launcher(): RunLauncher | null {
+        const scene = this.scenes.getCurrentScene() as unknown as Partial<RunLauncher> | undefined;
+        return typeof scene?.openDebugRun === 'function' ? (scene as RunLauncher) : null;
     }
 
     // ─── the outbox: A-OK codes this player owes ────────────────────────
