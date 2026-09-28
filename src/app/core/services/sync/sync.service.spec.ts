@@ -261,6 +261,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         vi.restoreAllMocks();
     });
 
@@ -544,6 +545,10 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     });
 
     it('lets one tab per device reconcile, and the other re-read', async () => {
+        // Only the lease's intervals are fake (its poll and the holder's
+        // renewal), so the wait below is stepped, not slept; `settle()`'s
+        // setTimeout stays real.
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
         // The other tab got there first and is holding an open prompt.
         const otherTab = new ReconcileLease('other-tab');
         expect(otherTab.acquire()).toBe(true);
@@ -564,7 +569,10 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         save.state = structuredClone(serverBlob());
         writeLastSynced({ savedAt: SERVER_SAVED_AT, contentHash: null, userId: 1 });
         otherTab.release();
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // The waiting tab's next poll (a quarter-second one) finds the lease
+        // free; its pass then runs to the end, which `settled()` waits for.
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(await sync.settled()).toBe(true);
 
         // It re-read rather than asked, and found nothing left to decide.
         expect(saveCalls().filter(call => call.method === 'GET')).toHaveLength(1);

@@ -79,5 +79,5 @@ describe('the utility moves are offered by learnsets again (doc 30 §1.1)', () =
             if (!covered) uncovered.push(move);
         }
         expect(uncovered).toEqual([]);
-    }, 120_000);
+    });
 });
