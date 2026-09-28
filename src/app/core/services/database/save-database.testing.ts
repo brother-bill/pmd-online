@@ -126,8 +126,14 @@ export function inProcessLock(): SaveDatabaseLock & { held: string[] } {
  * A storage that never opens — what Dexie is on a browser with no usable
  * IndexedDB (a private window, a blocked or corrupt profile; and jsdom). Every
  * call rejects, `close()` included, the way Dexie's does when its open failed.
+ * Validated like the app's, which RxDB's dev-mode insists on (DVM1) whenever
+ * another spec in this worker has registered it.
  */
 export function unopenableStorage(): RxStorage<unknown, unknown> {
+    return wrappedValidateAjvStorage({ storage: rawUnopenableStorage() }) as RxStorage<unknown, unknown>;
+}
+
+function rawUnopenableStorage(): RxStorage<unknown, unknown> {
     const failure = () => {
         const error = new Error('IndexedDB API missing.');
         error.name = 'MissingAPIError';
