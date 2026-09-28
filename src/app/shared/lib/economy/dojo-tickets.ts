@@ -6,9 +6,11 @@ import { BALANCE } from '../../config/balance.config';
  * meaning, and the only place the arithmetic is written.
  *
  * `BALANCE.dojoTicketCapPerDay` is an **earn** ceiling and nothing else: at
- * most that many tickets can be won in a local day, which is six bouts at
- * `dojoTicketsPerWin`. Everything that costs a ticket — sparring today,
- * prizes when the wall lands — spends the balance those wins produced, so
+ * most that many tickets can be earned in a local day, which is six bouts at
+ * `dojoTicketsPerWin` (a lost or drawn bout pays `dojoTicketsPerLoss` into
+ * the same cap — `dojoTicketsFor`). Everything that costs a ticket —
+ * sparring today, prizes when the wall lands — spends the balance those
+ * bouts produced, so
  * "spending on one side is spending" is finally true: a player cannot farm
  * past the cap by alternating activities, because there is only one pot.
  *
@@ -27,6 +29,29 @@ import { BALANCE } from '../../config/balance.config';
  * This file lives under `lib/economy/` rather than `lib/multiplayer/`: the
  * SOLO dojo is what mints these, and sparring is one of the things they buy.
  */
+
+/** How a bout ended for ONE fighter — what decides its ticket pay. */
+export type DojoOutcome = 'win' | 'loss' | 'draw';
+
+/**
+ * Tickets a bout pays before the daily cap: a win `dojoTicketsPerWin`, a
+ * loss or a draw `dojoTicketsPerLoss` (owner's call, 2026-09-28). The one
+ * place the outcome → amount rule is written; the mazes and sparring both
+ * read it.
+ */
+export function dojoTicketsFor(outcome: DojoOutcome): number {
+    return outcome === 'win' ? BALANCE.dojoTicketsPerWin : BALANCE.dojoTicketsPerLoss;
+}
+
+/**
+ * A spar result, read from one fighter's side: `winnerTeam: null` is a
+ * draw for everybody, otherwise it is a win for the winning team and a
+ * loss for every other one.
+ */
+export function sparOutcome(winnerTeam: string | null, myTeam: string): DojoOutcome {
+    if (winnerTeam === null) return 'draw';
+    return winnerTeam === myTeam ? 'win' : 'loss';
+}
 
 /** The Marowak Dojo's records (dojo-config): belts, clears, tickets. */
 export interface PmdDojoRecord {

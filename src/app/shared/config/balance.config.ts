@@ -503,6 +503,16 @@ export const BALANCE = {
      */
     dojoTicketsPerWin: 2,
     /**
+     * Tickets paid for a LOST or DRAWN bout (owner's call, 2026-09-28, doc 25
+     * §5.3): nobody walks off the mat empty-handed, and nobody is punished
+     * for losing to a friend — but it stays below dojoTicketsPerWin, so the
+     * challenge is still in winning and throwing a fight is never the better
+     * farm. Same daily cap as a win. Walking out (Rest in a maze, Leave in a
+     * spar) is a forfeit, not a loss, and pays nothing: a loss that costs one
+     * click would reach the cap faster than winning does.
+     */
+    dojoTicketsPerLoss: 1,
+    /**
      * Daily ceiling on tickets EARNED (doc 25 §5), and nothing else. One
      * ledger, one cap: everything that costs a ticket spends the balance
      * these wins produce (shared/lib/economy/dojo-tickets.ts), so neither
