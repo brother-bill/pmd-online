@@ -252,6 +252,17 @@ const SOURCE_KEYS: Record<string, string> = {
                 max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* The title is i18n-keyed: ja.json renders it in kana and es.json
+               opens it with an inverted question mark, neither of which the
+               80-codepoint game font carries — so the heading is sized by a
+               fallback face and must state its own line box rather than
+               inherit the global h2.title 0.625. Same rule, same reason, as
+               the appraisal dialog; ui-scale.config.spec.ts fails if a title
+               skips it. */
+            app-pmd-dialog-frame h2.title {
+                line-height: 1.2;
+            }
+
             .title {
                 margin: 0 0 8px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
