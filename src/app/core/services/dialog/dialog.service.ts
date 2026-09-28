@@ -327,11 +327,16 @@ export class DialogService {
         });
     }
 
-    open<T, D = never>(
+    /**
+     * `T` is the component, `D` its `data`, `R` what it hands `close()` —
+     * the CDK's `DialogRef<R, C>` order, so `closed` emits `R | undefined`
+     * (undefined: a backdrop click, ESC or `closeAll()`).
+     */
+    open<T, D = never, R = unknown>(
         component: ComponentType<T>,
-        config?: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet>,
+        config?: DialogConfig<D, DialogRef<R, T>, BasePortalOutlet>,
         options?: PmdDialogOptions,
-    ): DialogRef<T> {
+    ): DialogRef<R, T> {
         // Cutscenes run one dialog PER BEAT (close → reopen with the next
         // line): replaying the full pop-in made every sentence blink. An
         // open that follows another dialog within the window — or stacks on
@@ -341,7 +346,7 @@ export class DialogService {
         // Every game dialog pane zooms with the canvas via --ui-magnification
         // (see shared/config/ui-scale.config.ts + .pmd-dialog-pane in
         // styles.scss) — the same effective magnification the HUD gets.
-        const mergedConfig: DialogConfig<D, DialogRef<T, any>, BasePortalOutlet> = {
+        const mergedConfig: DialogConfig<D, DialogRef<R, T>, BasePortalOutlet> = {
             ...config,
             panelClass: [
                 ...(options?.scaled === false ? [] : ['pmd-dialog-pane']),
@@ -376,26 +381,28 @@ export class DialogService {
     async confirm(
         data: ConfirmData,
         config?: Omit<
-            DialogConfig<ConfirmData, DialogRef<ConfirmDialogComponent, any>, BasePortalOutlet>,
+            DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
             'data'
         >,
     ): Promise<boolean> {
-        const ref = this.open<ConfirmDialogComponent, ConfirmData>(ConfirmDialogComponent, {
-            // A question the player must answer: alertdialog, on the
-            // container that owns the role (the frame is a panel)
-            role: 'alertdialog',
-            disableClose: true,
-            ...config,
-            data,
-        });
+        const ref = this.open<ConfirmDialogComponent, ConfirmData, boolean>(
+            ConfirmDialogComponent,
+            {
+                // A question the player must answer: alertdialog, on the
+                // container that owns the role (the frame is a panel)
+                role: 'alertdialog',
+                disableClose: true,
+                ...config,
+                data,
+            },
+        );
         // Every prompt, not only the ones that spend something: the input
         // that raised it is still under the player's thumb when it opens.
         this.confirmGraces.set(
             ref as DialogRef<unknown>,
             new ConfirmGrace(Date.now(), this.padConfirmHeld),
         );
-        // DialogService types closed as the component; it emits close(boolean)
-        return ((await firstValueFrom(ref.closed)) as unknown as boolean) === true;
+        return (await firstValueFrom(ref.closed)) === true;
     }
 
     /**

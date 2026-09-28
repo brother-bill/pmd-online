@@ -2033,11 +2033,10 @@ export class HubWorldScene extends DistrictScene {
 
             const ref = this.dialogService.open<
                 ExpeditionBoardDialogComponent,
-                ExpeditionBoardData
+                ExpeditionBoardData,
+                ExpeditionBoardResult
             >(ExpeditionBoardDialogComponent, { data: { rows }, disableClose: true });
-            const result = (await firstValueFrom(
-                ref.closed,
-            )) as unknown as ExpeditionBoardResult;
+            const result = await firstValueFrom(ref.closed);
             if (!result) return; // Later — everything stays parked
 
             if (result.action === 'resume') {

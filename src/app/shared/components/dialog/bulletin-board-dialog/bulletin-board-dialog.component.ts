@@ -663,21 +663,22 @@ export class BulletinBoardDialogComponent {
      */
     protected async openRescueCodes(): Promise<void> {
         const code = this.myCode();
-        const ref = this.dialogService.open<RescueCodeDialogComponent, RescueCodeDialogData>(
+        const ref = this.dialogService.open<
             RescueCodeDialogComponent,
-            {
-                data: code
-                    ? {
-                          show: {
-                              code,
-                              title: 'Your team’s SOS code',
-                              body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
-                          },
-                      }
-                    : {},
-            },
-        );
-        const result = (await firstValueFrom(ref.closed)) as unknown as RescueCodeDialogResult;
+            RescueCodeDialogData,
+            RescueCodeDialogResult
+        >(RescueCodeDialogComponent, {
+            data: code
+                ? {
+                      show: {
+                          code,
+                          title: 'Your team’s SOS code',
+                          body: 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do.',
+                      },
+                  }
+                : {},
+        });
+        const result = await firstValueFrom(ref.closed);
         if (result?.action === 'accepted') {
             this.notice.set(
                 `Rescue taken on! Enter ${result.dungeonName} — the floors will match theirs exactly.`,

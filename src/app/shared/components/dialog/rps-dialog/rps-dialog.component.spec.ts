@@ -137,9 +137,12 @@ describe('rock-paper-scissors dialog', () => {
 
     function open(data: RpsDialogData = { seed: SEED, dayKey: DAY_KEY }): void {
         closed = 'pending';
-        const ref = service.open<RpsDialogComponent, RpsDialogData>(RpsDialogComponent, { data });
+        const ref = service.open<RpsDialogComponent, RpsDialogData, RpsMatchResult>(
+            RpsDialogComponent,
+            { data },
+        );
         ref.closed.subscribe(value => {
-            closed = value as unknown as RpsMatchResult | undefined;
+            closed = value;
         });
         tick();
     }
@@ -214,11 +217,14 @@ describe('rock-paper-scissors dialog', () => {
             // finished set survive that, so a caller can record it.
             const delivered: RpsMatchResult[] = [];
             closed = 'pending';
-            const ref = service.open<RpsDialogComponent, RpsDialogData>(RpsDialogComponent, {
-                data: { seed: SEED, dayKey: DAY_KEY, onResult: r => delivered.push(r) },
-            });
+            const ref = service.open<RpsDialogComponent, RpsDialogData, RpsMatchResult>(
+                RpsDialogComponent,
+                {
+                    data: { seed: SEED, dayKey: DAY_KEY, onResult: r => delivered.push(r) },
+                },
+            );
             ref.closed.subscribe(value => {
-                closed = value as unknown as RpsMatchResult | undefined;
+                closed = value;
             });
             tick();
 
@@ -235,7 +241,7 @@ describe('rock-paper-scissors dialog', () => {
 
         it('never reports a set the player did not finish', () => {
             const delivered: RpsMatchResult[] = [];
-            service.open<RpsDialogComponent, RpsDialogData>(RpsDialogComponent, {
+            service.open<RpsDialogComponent, RpsDialogData, RpsMatchResult>(RpsDialogComponent, {
                 data: { seed: SEED, dayKey: DAY_KEY, onResult: r => delivered.push(r) },
             });
             tick();
