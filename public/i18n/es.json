@@ -223,38 +223,38 @@
     "story": {
         "campaign": {
             "act1": {
-                "name": "Wake Up",
-                "blurb": "Somebody wished, and you answered. Nobody has explained it since."
+                "name": "Despierta",
+                "blurb": "Alguien pidió un deseo y tú respondiste. Nadie te lo ha explicado desde entonces."
             },
             "square": {
-                "name": "The Square Remembers",
-                "blurb": "The town used to be bigger. Kangaskhan has the paperwork."
+                "name": "La plaza recuerda",
+                "blurb": "El pueblo era más grande. Kangaskhan tiene el papeleo."
             },
             "nudge": {
-                "guild-induction": "Ampharos has asked after your team twice this morning. He is being very casual about it.",
-                "wrongness": "Somebody pinned a job to the board, and then the road it named stopped being anywhere.",
-                "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
-                "pond": "Whiscash has surfaced every hour today and looked up the hill.",
-                "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
-                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail."
+                "guild-induction": "Ampharos ha preguntado dos veces esta mañana por tu equipo. Está haciendo como si nada, con mucho empeño.",
+                "wrongness": "Alguien clavó un trabajo en el tablón, y después el camino que mencionaba dejó de estar en ninguna parte.",
+                "chat-intro": "El gremio guarda insignias para los equipos que se hablan entre sí. La tuya está en un cajón.",
+                "pond": "Whiscash ha salido a la superficie cada hora hoy y ha mirado colina arriba.",
+                "yard": "Munchlax ha pintado con tiza un tablero de juego en el Recinto del Gremio. Dos veces. La lluvia se llevó el primero.",
+                "post-intro": "Hay correo para tu equipo. Está abajo, en el Embarcadero, que es justo lo contrario del correo."
             },
             "summons": {
-                "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
-                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
-                "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
-                "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
-                "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
-                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+                "guild-induction": "Ampharos alcanza a {{player}} junto al pozo, sin aliento y cargando con un libro de registro que no hacía falta traer.",
+                "wrongness": "Alguien lee en voz alta en la plaza el aviso cancelado. Nadie encuentra el camino que menciona.",
+                "chat-intro": "Ampharos pone una insignia de chat en la pata de {{player}}. “Tenía un discurso. Te lo ahorro.”",
+                "pond": "Llega recado desde el Embarcadero: Whiscash querría hablar contigo, y no piensa subir la colina para ello.",
+                "yard": "Munchlax llega a la plaza ya a media frase sobre a quién le tocaba.",
+                "post-intro": "Pelipper por fin hace la entrega, tras concluir que entregar es, pensándolo bien, su trabajo."
             },
             "dismiss": {
-                "now": "Now",
-                "later": "Not now"
+                "now": "Ahora",
+                "later": "Ahora no"
             },
             "deferred": {
-                "1": "…Another time, then."
+                "1": "…En otro momento, entonces."
             },
             "settled": {
-                "1": "It will keep. You know where to find it."
+                "1": "Puede esperar. Ya sabes dónde encontrarlo."
             }
         },
         "wardrobe": {
@@ -403,22 +403,22 @@
             },
             "raid": {
                 "stale": {
-                    "1": "That raid belonged to last week — the legendary has moved on.",
-                    "2": "This week {{boss}} holds the summit."
+                    "1": "Esa incursión era de la semana pasada: el legendario ya se ha marchado.",
+                    "2": "Esta semana, {{boss}} domina la cumbre."
                 },
                 "none": {
-                    "1": "No raid is scheduled right now. Check back soon!"
+                    "1": "Ahora mismo no hay ninguna incursión programada. ¡Vuelve pronto!"
                 }
             },
             "sos": {
                 "down": {
-                    "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
+                    "1": "¡Tu equipo sigue caído en {{dungeon}}, esperando un rescate!"
                 },
                 "raid": {
-                    "2": "The weekly raid will still be here once they are safe."
+                    "2": "La incursión semanal seguirá aquí cuando estén a salvo."
                 },
                 "run": {
-                    "2": "No new expeditions until they are safe — but the {{pit}} is always open."
+                    "2": "No hay expediciones nuevas hasta que estén a salvo, pero {{pit}} siempre está abierto."
                 }
             }
         },
@@ -441,91 +441,91 @@
             },
             "alakazam": {
                 "react": {
-                    "1": "That's Team Alakazam! THE Team Alakazam — gold rank! They don't come this far out for ANYTHING."
+                    "1": "¡Es el Equipo Alakazam! ¡EL Equipo Alakazam, de rango Oro! No vienen hasta aquí por NADA."
                 },
                 "walk": {
-                    "1": "…So this is the town by Tiny Woods.",
-                    "2": "You hauled us across the region to look at a BEGINNER dungeon?",
-                    "3": "Quiet. Listen. …No birds."
+                    "1": "…Así que este es el pueblo junto al Bosque Diminuto.",
+                    "2": "¿Nos has arrastrado por toda la región para ver una mazmorra de PRINCIPIANTES?",
+                    "3": "Silencio. Escuchad. …No hay pájaros."
                 },
                 "meet": {
-                    "1": "You there. You're the team that just cleared Tiny Woods.",
-                    "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
-                    "3": "It has its sounds back — for now. Keep your team close, and keep your ears open. Silence like that spreads.",
-                    "4": "Hold on — SPREADS?! You can't just say that and—",
-                    "5": "Time to go."
+                    "1": "Vosotros. Sois el equipo que acaba de despejar el Bosque Diminuto.",
+                    "2": "Antes de que pusierais un pie en él, ese bosque se había quedado en silencio. Ni cantos de pájaros. Ni viento. Un bosque no se detiene sin más.",
+                    "3": "Ha recuperado sus sonidos… por ahora. Mantened unido al equipo y los oídos atentos. Un silencio así se extiende.",
+                    "4": "Un momento… ¿¡SE EXTIENDE!? No puedes soltar eso sin más y…",
+                    "5": "Hora de irse."
                 },
                 "after": {
-                    "1": "…They didn't even sign the guest book."
+                    "1": "…Ni siquiera han firmado el libro de visitas."
                 }
             },
             "guild": {
                 "closed": {
-                    "1": "Mm. New faces. The Guild opens its books once the town has seen what you can do. Go on — the forest gate is that way."
+                    "1": "Mm. Caras nuevas. El Gremio abre sus libros cuando el pueblo ha visto de lo que sois capaces. Adelante: la entrada al bosque está por allí."
                 },
                 "done": {
-                    "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
+                    "1": "¿Faroles encendidos, amigo? El tablón publica trabajos nuevos cada día. …Y la pluma ha vuelto. Siempre vuelve."
                 },
                 "forms": {
-                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
-                    "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
-                    "3": "We just want jobs. Do we need ALL the forms for jobs?",
-                    "4": "Yes."
+                    "1": "¡Bienvenidos al Gremio de los Fareros! ¿Venís a registrar un equipo? Tenéis PINTA de equipo. Aquí tenéis el formulario R-1.",
+                    "2": "Y también el formulario R-2, y el formulario de incidencias W-4, por si algo os des-sucede. Y una pluma. La pluma vuelve. La pluma SIEMPRE vuelve.",
+                    "3": "Solo queremos trabajos. ¿Hacen falta TODOS los formularios para trabajar?",
+                    "4": "Sí."
                 },
                 "master": {
-                    "1": "NEW LAMPS FOR THE GUILD!!",
-                    "2": "…Apologies. The entrance is the best part of this job. I am the Lampkeeper. I keep the lamps. The title is very literal.",
-                    "3": "Long before anyone rescued anyone, this guild kept the named things of the world LIT. A lamp for every name. We still light them. That is the job you are joining."
+                    "1": "¡¡NUEVOS FAROLES PARA EL GREMIO!!",
+                    "2": "…Disculpad. La entrada es lo mejor de este trabajo. Soy el Farero. Cuido los faroles. El título es muy literal.",
+                    "3": "Mucho antes de que nadie rescatara a nadie, este gremio mantenía ENCENDIDAS las cosas con nombre del mundo. Un farol por cada nombre. Aún los encendemos. Ese es el trabajo al que os unís."
                 },
                 "oath": {
-                    "1": "Now. Repeat after me. 'While one lamp is lit—'",
-                    "2": "'While one lamp is lit—'",
-                    "3": "'—nothing lit is lost.'",
-                    "4": "'—nothing lit is lost.'",
-                    "5": "Good. You said it like you meant it. Most new teams giggle.",
-                    "6": "(I didn't giggle. I ALMOST giggled.)"
+                    "1": "Bien. Repetid conmigo: “Mientras arda un farol…”",
+                    "2": "“Mientras arda un farol…”",
+                    "3": "“…nada encendido se pierde.”",
+                    "4": "“…nada encendido se pierde.”",
+                    "5": "Bien. Lo habéis dicho como si lo sintierais. La mayoría de los equipos nuevos se ríen.",
+                    "6": "(Yo no me reí. CASI me reí.)"
                 },
                 "badge": {
-                    "1": "Your charter: [item]a Lampkeeper's Badge[/item]. The board outside posts the work. Take jobs. Keep things lit. Come home."
+                    "1": "Vuestra acreditación: [item]una Insignia de Farero[/item]. El tablón de fuera publica los trabajos. Aceptad encargos. Mantened las cosas encendidas. Volved a casa."
                 },
                 "board": {
-                    "1": "The board! Jobs! US! Come on — I saw one about apples!"
+                    "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!"
                 }
             },
             "bell": {
-                "1": "…It doesn't ring.",
-                "2": "It's supposed to. It's a bell. That's the entire idea of a bell.",
-                "3": "It went quiet a while ago. I take it out some evenings and turn it over, like maybe the sound fell out and I can put it back.",
-                "4": "…I just like checking.",
-                "5": "…You can say something. Or not. Either's fine.",
+                "1": "…No suena.",
+                "2": "Se supone que tiene que sonar. Es una campana. Esa es toda la gracia de una campana.",
+                "3": "Se quedó callada hace tiempo. Algunas tardes la saco y le doy la vuelta, como si el sonido se le hubiera caído y pudiera volver a meterlo.",
+                "4": "…Solo me gusta comprobarlo.",
+                "5": "…Puedes decir algo. O no. Las dos cosas están bien.",
                 "5-opt": {
-                    "ask": "Whose bell is it?",
-                    "wait": "(Wait quietly.)",
-                    "sit-closer": "(Sit closer.)"
+                    "ask": "¿De quién es la campana?",
+                    "wait": "(Esperar en silencio.)",
+                    "sit-closer": "(Sentarse más cerca.)"
                 },
                 "reply": {
-                    "ask": "…Someone small's. …Not tonight, okay? Some stories need the whole day and all my courage.",
-                    "wait": "…Thanks. You're good at quiet. Most Pokémon aren't.",
-                    "sit-closer": "…Yeah. Okay. This is better."
+                    "ask": "…De alguien pequeño. …Esta noche no, ¿vale? Algunas historias necesitan el día entero y todo mi valor.",
+                    "wait": "…Gracias. Se te da bien el silencio. A la mayoría de los Pokémon, no.",
+                    "sit-closer": "…Sí. Vale. Así está mejor."
                 },
                 "close": {
-                    "1": "Anyway. It'll ring again someday. I've decided it will, and I'm VERY stubborn.",
-                    "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
+                    "1": "En fin. Algún día volverá a sonar. He decidido que sí, y soy MUY cabezota.",
+                    "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
                 }
             },
             "bidoof": {
-                "savings": "Take Bidoof's life savings?",
+                "savings": "¿Aceptar los ahorros de toda la vida de Bidoof?",
                 "savings-opt": {
-                    "take": "Take it. (1,000 Poké)",
-                    "refuse": "Refuse. Keep your savings, Bidoof."
+                    "take": "Aceptarlos. (1.000 Poké)",
+                    "refuse": "Rechazarlos. Quédate tus ahorros, Bidoof."
                 },
                 "outro": {
                     "take": {
-                        "1": "Well alrighty then..."
+                        "1": "Pues muy bien…"
                     },
                     "refuse": {
-                        "1": "You REFUSE? Then I shall INVEST it!",
-                        "2": "You will not regret this, business associate. The returns will be LEGENDARY."
+                        "1": "¿Los RECHAZAS? ¡Entonces los INVERTIRÉ!",
+                        "2": "No te arrepentirás, socio comercial. Los beneficios serán LEGENDARIOS."
                     }
                 }
             },
@@ -559,24 +559,24 @@
             },
             "lugia": {
                 "approach": {
-                    "1": "…It's singing to the water. Why would— oh. Oh no. It's singing TO it. Like you sing to something asleep."
+                    "1": "…Le está cantando al agua. ¿Por qué iba a…? Oh. Oh, no. Le canta A ELLA. Como se le canta a algo que duerme."
                 },
                 "challenge": {
-                    "1": "You walk loudly for something so small.",
-                    "2": "This water is TRYING TO REMEMBER ITSELF.",
-                    "3": "And you interrupt.",
-                    "4": "If you will not be quiet — then be GONE."
+                    "1": "Haces mucho ruido al andar para ser tan pequeño.",
+                    "2": "Esta agua ESTÁ INTENTANDO RECORDARSE A SÍ MISMA.",
+                    "3": "Y tú la interrumpes.",
+                    "4": "Si no vas a guardar silencio… entonces DESAPARECE."
                 },
                 "aftermath": {
-                    "1": "…The song stopped. No. I stopped. How long was I…",
-                    "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
+                    "1": "…El canto se detuvo. No. Me detuve yo. Cuánto tiempo llevaba…",
+                    "2": "Guardo el Estribillo del mar. Su canción-nombre. El mar empezaba a olvidar que es el mar.",
                     "3": "El canto sostiene la línea. Pero un canto solo, falla. Yo estaba fallando con él.",
-                    "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
-                    "5": "…Keep waking us, small answer. All hundred of us, if you must.",
+                    "4": "Luchaste contra mí, y recordé que podía perder. El miedo también es una forma de memoria.",
+                    "5": "…Sigue despertándonos, pequeña respuesta. A los cien, si hace falta.",
                     "6": "…Escucha. El agua suena distinta. Recordó el resto de la canción."
                 },
                 "reward": {
-                    "1": "The sea returns something it kept... (1,000 Poké)"
+                    "1": "El mar devuelve algo que guardaba… (1.000 Poké)"
                 }
             },
             "graypatch": {
@@ -589,158 +589,158 @@
         },
         "guardian": {
             "intro": {
-                "1": "Who are you. Why are you here!",
-                "2": "I am {{species}}! The guardian of this place",
-                "3": "Greetings, sir. I have come here to explore this place",
-                "4": "I do not wish to harm you"
+                "1": "¿Quién eres? ¡¿Qué haces aquí?!",
+                "2": "¡Soy {{species}}! El guardián de este lugar",
+                "3": "Saludos, señor. He venido a explorar este lugar",
+                "4": "No quiero hacerte daño"
             },
             "snap": {
-                "1": "NO! I don't believe you! You have come here to destroy me!",
-                "2": "I think you got the wrong idea",
-                "3": "I don't want to fight you",
-                "4": "SILENCE! YOU DARE TRESPASS HERE!",
-                "5": "YOU WILL PAY FOR YOUR INSOLENCE",
-                "6": "GRRRR-OOOOOO...OOOOOOH!",
-                "7": "PREPARE TO DIE"
+                "1": "¡NO! ¡No te creo! ¡Has venido a destruirme!",
+                "2": "Creo que te has hecho una idea equivocada",
+                "3": "No quiero luchar contigo",
+                "4": "¡SILENCIO! ¡¿OSAS PROFANAR ESTE LUGAR?!",
+                "5": "PAGARÁS POR TU INSOLENCIA",
+                "6": "¡GRRRR-OOOOOO...OOOOOOH!",
+                "7": "PREPÁRATE PARA MORIR"
             },
             "outro": {
-                "1": "Will you finally listen to me!",
-                "2": "Alright let's be friends! Can I join your team?!",
-                "3": "What? You tried killing me just now...",
-                "4": "That's in the past buddy! Here, have my life savings"
+                "1": "¡¿Me vas a escuchar de una vez?!",
+                "2": "¡Venga, seamos amigos! ¡¿Puedo unirme a tu equipo?!",
+                "3": "¿Qué? Hace un momento intentabas matarme...",
+                "4": "¡Eso es agua pasada, colega! Toma, los ahorros de toda mi vida"
             },
             "chest": {
-                "1": "The treasure box contained...",
-                "2": "{{species}}'s life savings!",
-                "3": "(1,000 Poké)",
-                "4": "Well alrighty then..."
+                "1": "La caja del tesoro contenía...",
+                "2": "¡Los ahorros de toda la vida de {{species}}!",
+                "3": "(1.000 Poké)",
+                "4": "Pues muy bien..."
             }
         },
         "square": {
             "post": {
                 "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
-                    "2": "Trade Post. I'm Pelipper — postmaster, appraiser, and the reason none of this ends in tears.",
-                    "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
-                    "4": "Anything you buy, anything sent to you — it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                    "1": "Un Pelipper aguarda tras una pared de casilleros, sujetando un formulario con un ala.",
+                    "2": "Oficina de trueque. Soy Pelipper: jefe de correos, tasador y la razón de que nada de esto acabe en lágrimas.",
+                    "3": "Reglamento postal siete-C: solo manejo mercancía registrada. Lo que llevas en la mochila se queda en la mochila.",
+                    "4": "Todo lo que compres y todo lo que te envíen llega a tu cámara, aquí. Sácalo cuando lo quieras.",
+                    "5": "Nunca vuelve a entrar. Ese es todo el truco: nada sale de tu mochila, así que nada puede sacarse de ella por arte de magia."
                 },
                 "return": {
-                    "1": "Back again? Vault's where you left it. Seven-C still applies."
+                    "1": "¿Otra vez por aquí? La cámara está donde la dejaste. El siete-C sigue vigente."
                 },
-                "board-notice": "NOTICE: The Trade Post is open. Registered goods only — Pelipper will not take anything out of your pack. (Postal regulation 7-C.)",
-                "delayed": "Pelipper squints at the sky. \"Courier’s delayed. I can show you what came in last, but nothing new lands until the wind changes.\"",
+                "board-notice": "AVISO: La Oficina de trueque está abierta. Solo mercancía registrada: Pelipper no sacará nada de tu mochila. (Reglamento postal 7-C.)",
+                "delayed": "Pelipper entrecierra los ojos mirando al cielo. “El mensajero se retrasa. Puedo enseñarte lo último que llegó, pero no entra nada nuevo hasta que cambie el viento.”",
                 "kecleon": {
-                    "1": "The Kecleon brothers run the Import stall in the corner — the green one prices everything, and the purple one disagrees with him.",
-                    "2": "\"Nothing worth importing today,\" says the green Kecleon. The purple one says something rude about his taste."
+                    "1": "Los hermanos Kecleon llevan el puesto de Importación de la esquina: el verde pone precio a todo y el morado le lleva la contraria.",
+                    "2": "“Hoy no hay nada que merezca la pena importar”, dice el Kecleon verde. El morado suelta algo grosero sobre su gusto."
                 },
-                "name": "The Trade Post",
-                "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty! When it comes back, I'll run it — properly. —Kecleon",
-                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
-                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
-                "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
-                "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. —Kecleon"
+                "name": "La Oficina de trueque",
+                "hint": "¡Aquí había una oficina de trueque! ¡Con licencia! ¡Precios justos! ¡Ochenta es ochenta! Cuando vuelva, la llevaré yo, como es debido. —Kecleon",
+                "open": "Las persianas de la oficina de trueque están subidas. Kecleon ya está discutiendo sobre márgenes.",
+                "closed": "Un puesto cerrado con un tablero de precios descolorido. Alguien ha tachado “setenta y cinco” y ha escrito “OCHENTA”.",
+                "soon": "La oficina de trueque volverá a abrir con una expedición futura. Todos los intercambios tendrán licencia. Y serán a ochenta.",
+                "notice": "AVISO: La oficina de trueque HA VUELTO. Todos los precios, justos. Todas las bayas, con licencia. Él ya sabe quién es. —Kecleon"
             },
             "dojo": {
-                "closed": "A low building with a swept step and a barred door. Something used to happen here every morning. The bar is not locked — it is just heavier than you are, for now.",
+                "closed": "Un edificio bajo con el escalón barrido y la puerta atrancada. Aquí pasaba algo cada mañana. La tranca no está cerrada con llave: simplemente pesa más que tú, por ahora.",
                 "first": {
-                    "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
+                    "1": "Un Marowak barre una pared de placas con nombres vacías. “¿Quieres el tatami? Vale. Pero yo no soy un juego, diga lo que diga Munchlax.”"
                 },
-                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
+                "open": "Marowak se apoya en su hueso junto al muro de honor. “Otra vez aquí. Bien. Elige a alguien.”",
                 "sos": {
-                    "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
+                    "2": "“Tu propio equipo está caído en alguna parte”, dice Marowak, “y tú vienes aquí a entrenar. Ve a por ellos.”"
                 },
                 "label": {
-                    "closed": "The old dojo"
+                    "closed": "El viejo dojo"
                 },
-                "name": "The Dojo",
-                "hint": "The town had a dojo, before. Training, done slowly and right. …I'll get there. So will it. —Ampharos",
-                "soon": "The dojo's floor is swept and the dummies stand ready. Training opens with a later expedition.",
-                "notice": "NOTICE: The dojo is lit again. Training is to be done slowly and RIGHT. —Ampharos"
+                "name": "El Dojo",
+                "hint": "Antes el pueblo tenía un dojo. Entrenamiento, hecho despacio y bien. …Llegaré. Y él también. —Ampharos",
+                "soon": "El suelo del dojo está barrido y los muñecos, listos. El entrenamiento se abrirá con una expedición futura.",
+                "notice": "AVISO: El dojo vuelve a estar encendido. El entrenamiento se hará despacio y BIEN. —Ampharos"
             },
             "pond": {
-                "closed": "…Zzz. Mrr. The pond is closed, small one. The water remembers me, even when nobody else does… come back when you have seen more of the world. Or bring me something with a line on it.",
+                "closed": "…Zzz. Mrr. El estanque está cerrado, pequeño. El agua me recuerda, aunque nadie más lo haga… vuelve cuando hayas visto más mundo. O tráeme algo con sedal.",
                 "unlock": {
-                    "1": "Mrrh…? That rod. THAT rod. You pulled my Old Rod out of Tiny Woods, didn't you. I lost it an age ago — along with everything tied to it.",
-                    "2": "I am Whiscash. This pond was the town's story-well once. Travelers traded catches and tales at my bank. Then I lost my lines — fishing lines, story lines. All of them.",
-                    "3": "The upstart next door will tell you a SPRING outranks a POND. Manaphy is young. Water that only glows has never held a secret worth catching.",
-                    "4": "Keep the rod. It works better in your fins than my whiskers. Cast from my bank and whatever bites, we will call it a story returned.",
-                    "5": "Bring back my lines if you snag them, small one. Six of them, drifting somewhere out there. The pond is open.",
-                    "narrator": "The gray lifts off the water. Something enormous stirs in the shallows."
+                    "1": "¿Mrrh…? Esa caña. ESA caña. Sacaste mi Caña Vieja del Bosque Diminuto, ¿verdad? La perdí hace una eternidad… junto con todo lo que llevaba atado.",
+                    "2": "Soy Whiscash. Este estanque fue una vez el pozo de historias del pueblo. Los viajeros intercambiaban capturas y relatos en mi orilla. Luego perdí mis hilos: hilos de pesca, hilos de historias. Todos.",
+                    "3": "El advenedizo de al lado te dirá que un MANANTIAL está por encima de un ESTANQUE. Manaphy es joven. Un agua que solo brilla nunca ha guardado un secreto que merezca la pena pescar.",
+                    "4": "Quédate la caña. Funciona mejor en tus aletas que en mis bigotes. Lanza desde mi orilla y, pique lo que pique, lo llamaremos una historia recuperada.",
+                    "5": "Tráeme mis hilos si te enganchas con ellos, pequeño. Son seis, a la deriva por ahí fuera. El estanque está abierto.",
+                    "narrator": "El gris se levanta del agua. Algo enorme se agita en el bajío."
                 },
-                "name": "The Old Pond",
-                "hint": "There is a pond. It was MY pond first. When the town remembers it, you may fish in it. Properly. —Manaphy",
-                "open": "The old pond glitters again. Manaphy supervises from a reed, at height.",
-                "soon": "The pond remembers being fished. Rods, ripples and records arrive with a later expedition.",
-                "notice": "NOTICE: The old pond is OPEN. Approach properly. —Manaphy"
+                "name": "El Viejo Estanque",
+                "hint": "Hay un estanque. Fue MI estanque primero. Cuando el pueblo lo recuerde, podrás pescar en él. Como es debido. —Manaphy",
+                "open": "El viejo estanque vuelve a brillar. Manaphy supervisa desde un junco, en altura.",
+                "soon": "El estanque recuerda que en él se pescaba. Las cañas, las ondas y los récords llegarán con una expedición futura.",
+                "notice": "AVISO: El viejo estanque está ABIERTO. Acercaos como es debido. —Manaphy"
             },
             "chat": {
-                "badge": "Lampkeepers talk to each other. That's the whole trick. Take these words — use them kindly, and every lantern on the road burns a little steadier.",
+                "badge": "Los Fareros hablan entre sí. Ese es todo el truco. Toma estas palabras: úsalas con amabilidad, y cada farol del camino arderá un poco más firme.",
                 "ambient": {
-                    "1": "A good word at the right moment carries further than any move I know.",
-                    "2": "The guild's first rule of talk: light, never heat."
+                    "1": "Una buena palabra en el momento justo llega más lejos que cualquier movimiento que conozca.",
+                    "2": "La primera regla del gremio al hablar: luz, nunca calor."
                 },
-                "name": "Guild Chat",
-                "hint": "The guild ran a talk-relay once, for teams in the field. Regulation 7-C approved it. It was CORRECT. It could be again. —Pelipper",
-                "open": "The guild relay is back in service — other teams' voices on the evening air.",
-                "notice": "NOTICE: The guild talk-relay is IN SERVICE. A leaf is not a message. A message is a message. —Pelipper"
+                "name": "Chat del Gremio",
+                "hint": "El gremio tuvo una vez un relé de mensajes para los equipos en ruta. El Reglamento 7-C lo aprobó. Era CORRECTO. Podría volver a serlo. —Pelipper",
+                "open": "El relé del gremio vuelve a funcionar: las voces de otros equipos en el aire de la tarde.",
+                "notice": "AVISO: El relé de mensajes del gremio está EN SERVICIO. Una hoja no es un mensaje. Un mensaje es un mensaje. —Pelipper"
             },
             "log": {
-                "title": "Team Log",
-                "close": "Close",
+                "title": "Diario del equipo",
+                "close": "Cerrar",
                 "tab": {
-                    "charter": "Charter",
-                    "town": "Town",
+                    "charter": "Carta",
+                    "town": "Pueblo",
                     "garden": "Jardín"
                 },
                 "state": {
-                    "remembered": "Remembered",
-                    "forgotten": "Forgotten"
+                    "remembered": "Recordado",
+                    "forgotten": "Olvidado"
                 },
                 "town": {
-                    "placeholder": "Nobody has said anything in earshot yet. Walk the square and listen.",
-                    "heading": "Overheard in the square",
-                    "hint": "Every line the town said where you could hear it, newest last."
+                    "placeholder": "Nadie ha dicho nada a tu alcance todavía. Recorre la plaza y escucha.",
+                    "heading": "Oído en la plaza",
+                    "hint": "Cada frase que el pueblo dijo donde pudiste oírla, la más reciente al final."
                 }
             },
             "soon": {
-                "ok": "OK",
-                "close": "Close"
+                "ok": "Vale",
+                "close": "Cerrar"
             },
             "charter": {
-                "1": "…The ledger. The founding ledger. I've been meaning to ask after it for — mm. Eleven years. Today I'm asking.",
-                "2": "Kangaskhan. The guild's ledger. You have it.",
+                "1": "…El libro. El libro fundacional. Llevo queriendo preguntar por él… mm. Once años. Hoy pregunto.",
+                "2": "Kangaskhan. El libro del gremio. Lo tienes tú.",
                 "3": "Mm.",
-                "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
-                "5": "Third shelf. It was never lost, dear. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
-                "7": "(The Town Charter has been copied into your Team Log.)",
-                "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. —Ampharos"
+                "4": "…Lo has mantenido a salvo. Era lo correcto. Ahora yo lo mantendré encendido, que también es lo correcto. Son trabajos distintos.",
+                "5": "Tercer estante. Nunca se perdió, cielo. Estaba esperando a que alguien lo pidiera.",
+                "6": "La Carta del Pueblo. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
+                "7": "(La Carta del Pueblo se ha copiado en tu Diario del equipo.)",
+                "notice": "AVISO: ¿Alguien ha visto el libro fundacional del gremio? Tapas verdes. Huele a aceite de farol. No acuso a nadie. —Ampharos"
             },
             "yard": {
-                "name": "The Play Yard",
-                "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. —Munchlax",
-                "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
-                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
-                "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
-                "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. —Munchlax"
+                "name": "El Patio de juegos",
+                "hint": "¡Antes había un patio para jugar! ¡Al mejor de tres! …Al mejor de cinco. Cuando el pueblo lo recuerde, allí estaré. —Munchlax",
+                "open": "Munchlax ha pintado con tiza una pista nueva en el patio. Ya quiere la revancha.",
+                "closed": "Una pista cubierta de maleza. Líneas de tiza apenas visibles. Alguien ha estado practicando contra una valla, y mal.",
+                "soon": "El patio está barrido y la tiza es nueva. Los juegos llegarán con una expedición futura.",
+                "notice": "AVISO: ¡El Patio de juegos está abierto! Al mejor de tres, quien quiera. Es lo mismo que al mejor de uno, pero más largo. —Munchlax"
             },
             "plot": {
-                "name": "The Overgrown Plot",
-                "hint": "There's a plot registered to the guild — Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. Persian files it the day the guild takes a new team in; then the west road is yours to walk. —Chansey",
-                "open": "The plot is cleared and staked, dear — end of the west road, straight out of the square. Your tent is already standing on it.",
-                "closed": "A rope across the gate, and a weathered sign: REGISTERED, AWAITING — the rest has faded. Chansey, filing: “The deed is Persian's to hand over, dear, and he only does that once the guild has taken your team in properly. After your induction, then.”",
-                "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road — walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
-                "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. —Chansey"
+                "name": "La Parcela Asilvestrada",
+                "hint": "Hay una parcela registrada a nombre del gremio: Formulario 9-A, “vivienda, intención de”. Nadie presentó nunca la segunda página. Persian la presenta el día que el gremio acoge a un equipo nuevo; entonces el camino del oeste es tuyo. —Chansey",
+                "open": "La parcela está despejada y delimitada, cielo: al final del camino del oeste, saliendo recto de la plaza. Tu tienda ya está montada en ella.",
+                "closed": "Una cuerda cruza la verja, y un cartel desgastado: REGISTRADA, PENDIENTE DE… el resto se ha borrado. Chansey, archivando: “La escritura la entrega Persian, cielo, y solo lo hace cuando el gremio ha acogido a tu equipo como es debido. Después de tu ingreso, entonces.”",
+                "soon": "Chansey: “Este tablón es solo la copia del pueblo, cielo. La parcela está al final del camino del oeste: sal de la plaza hacia el oeste, la verja está abierta. Ahora mismo hay en ella: tu tienda, el poste para visitar a otros equipos y hierba que ya admite muebles. Las paredes vienen de Persian: una escritura de cabaña, comprada en el banco con dinero ahorrado allí, es la primera estancia que puedes decorar por dentro. Formulario 9-A, página dos, presentado.”",
+                "notice": "AVISO: Se libera una (1) parcela para vivienda. HABRÁ papeleo correcto de por medio. —Chansey"
             },
             "appraisal": {
-                "title": "Xatu's appraisal",
-                "lede": "Xatu does not look at you. “Bring me what is locked. I keep nothing.”",
-                "none": "You are carrying nothing Xatu will open.",
-                "open": "Open the {{item}}",
-                "opened": "{{item}} opened — a {{prize}} was inside!",
-                "nobag": "There is no room in your bag for what is inside.",
-                "close": "That is all"
+                "title": "Tasación de Xatu",
+                "lede": "Xatu no te mira. “Tráeme lo que está cerrado. Yo no me quedo nada.”",
+                "none": "No llevas nada que Xatu vaya a abrir.",
+                "open": "Abrir {{item}}",
+                "opened": "¡Has abierto {{item}} y dentro había: {{prize}}!",
+                "nobag": "No hay sitio en tu bolsa para lo que hay dentro.",
+                "close": "Eso es todo"
             },
             "station": {
                 "gate": "Puerta de la mazmorra",
@@ -801,126 +801,126 @@
         },
         "visitor": {
             "pikachu": {
-                "greet": "Oh! Hello. Don't mind the sparks — my cheeks are still full of the storm out past the bridge.",
-                "want": "Somewhere flat and dry to nap where nobody will step on me. That bench looks promising.",
-                "opinion": "Everyone thinks the loud part of a Thunderbolt is letting it out. It isn't. It's holding it in."
+                "greet": "¡Oh! Hola. No te preocupes por las chispas: aún tengo las mejillas llenas de la tormenta de más allá del puente.",
+                "want": "Un sitio llano y seco para echarme la siesta sin que nadie me pise. Ese banco tiene buena pinta.",
+                "opinion": "Todos creen que lo ruidoso de un Rayo es soltarlo. No lo es. Lo difícil es contenerlo."
             },
             "eevee": {
-                "greet": "Hi! Sorry. Hi. I practised saying that the whole way here and it still came out twice.",
-                "want": "Someone to tell me what I'm going to be. Nobody will. They all say that's the good part.",
-                "opinion": "The spring at the west edge is showing off. Water that glows is just water that can't sit still."
+                "greet": "¡Hola! Perdón. Hola. He practicado cómo decirlo todo el camino y aun así me ha salido dos veces.",
+                "want": "Que alguien me diga en qué voy a convertirme. Nadie quiere. Todos dicen que eso es lo bonito.",
+                "opinion": "El manantial del borde oeste se está luciendo. Un agua que brilla no es más que un agua que no sabe estarse quieta."
             },
             "charizard": {
-                "greet": "Mind the wings. I came down for a drink, not an audience.",
-                "want": "A proper thermal. The air in this valley is soup, and soup makes for a graceless landing.",
-                "opinion": "Any dungeon you can fly over was never a dungeon. That's why I walk into them like everyone else."
+                "greet": "Cuidado con las alas. He bajado a beber, no a tener público.",
+                "want": "Una buena corriente térmica. El aire de este valle es una sopa, y la sopa hace que aterrizar no tenga ninguna gracia.",
+                "opinion": "Una mazmorra que se puede sobrevolar nunca fue una mazmorra. Por eso entro en ellas a pie como todo el mundo."
             },
             "blastoise": {
-                "greet": "Morning. Mind the puddle — that one's mine, I'm afraid.",
-                "want": "A whetstone that fits a cannon. Kecleon keeps handing me a rock and naming a price.",
-                "opinion": "Speed is a young Pokémon's answer. Pressure is the old one, and pressure always arrives."
+                "greet": "Buenos días. Cuidado con el charco: me temo que ese es mío.",
+                "want": "Una piedra de afilar que sirva para un cañón. Kecleon no deja de darme una roca y decirme un precio.",
+                "opinion": "La velocidad es la respuesta de un Pokémon joven. La presión es la del viejo, y la presión siempre llega."
             },
             "venusaur": {
-                "greet": "…Ah. Hello. Give me a moment, I only finished arriving on Tuesday.",
-                "want": "Six unbroken hours of sun and nobody asking me to move along.",
-                "opinion": "That plot up the west road isn't overgrown. It's patient. There is a difference."
+                "greet": "…Ah. Hola. Dame un momento, que terminé de llegar el martes.",
+                "want": "Seis horas seguidas de sol y que nadie me pida que me aparte.",
+                "opinion": "Esa parcela del camino del oeste no está asilvestrada. Es paciente. Hay una diferencia."
             },
             "snorlax": {
-                "greet": "Mmf. Speak up, would you. I'm mostly asleep and entirely comfortable.",
-                "want": "Whatever is in that bag. No — don't show me. I'll only want it more.",
-                "opinion": "Rest is a move like any other. Nobody respects it because it doesn't make a noise."
+                "greet": "Mmf. Habla más alto, ¿quieres? Estoy casi dormido y totalmente cómodo.",
+                "want": "Lo que sea que lleves en esa bolsa. No, no me lo enseñes. Solo lo querré más.",
+                "opinion": "Descanso es un movimiento como cualquier otro. Nadie lo respeta porque no hace ruido."
             },
             "lapras": {
-                "greet": "Hello, small one. I came up the river as far as the bridge, so this square is as far as I get.",
-                "want": "News from the sea. Any of it. It's a long swim back and I like something to turn over.",
-                "opinion": "Everybody wants to cross the water. Almost nobody wants to learn it first."
+                "greet": "Hola, pequeño. He subido por el río hasta el puente, así que esta plaza es lo más lejos que llego.",
+                "want": "Noticias del mar. Las que sean. Es un largo camino a nado de vuelta y me gusta tener algo en que pensar.",
+                "opinion": "Todo el mundo quiere cruzar el agua. Casi nadie quiere conocerla primero."
             },
             "dragonite": {
-                "greet": "Delivery for— …no. Sorry. Force of habit. I'm off duty, I promise.",
-                "want": "To sit somewhere that isn't a cloud and eat something I didn't carry here myself.",
-                "opinion": "A parcel is a promise with a weight to it. So is a rescue. Same job, heavier paper."
+                "greet": "Un envío para… …no. Perdón. La costumbre. Estoy fuera de servicio, lo prometo.",
+                "want": "Sentarme en algún sitio que no sea una nube y comer algo que no haya tenido que traer yo mismo.",
+                "opinion": "Un paquete es una promesa con peso. Un rescate, también. El mismo trabajo, con papeleo más pesado."
             },
             "alakazam": {
-                "greet": "You're early. Not late — early. I had already accounted for you.",
-                "want": "Nothing, and that's the trouble with knowing how things end. You stop needing.",
-                "opinion": "Wobbuffet's quiz is better than mine ever was. It asks who you are. Mine only asked what you knew."
+                "greet": "Llegas pronto. No tarde: pronto. Ya te tenía previsto.",
+                "want": "Nada, y ese es el problema de saber cómo acaban las cosas. Dejas de necesitar.",
+                "opinion": "El cuestionario de Wobbuffet es mejor de lo que fue nunca el mío. Pregunta quién eres. El mío solo preguntaba qué sabías."
             },
             "gengar": {
-                "greet": "Boo. …Nothing? Not even a flinch? Tough square, this one.",
-                "want": "One good scream before sundown. Just the one. I'm not greedy.",
-                "opinion": "The frightening part of the dark isn't me. I'm the friendly part. Remember that down in the caves."
+                "greet": "¡Bu! …¿Nada? ¿Ni un respingo? Qué plaza tan dura.",
+                "want": "Un buen grito antes de que se ponga el sol. Solo uno. No soy avaricioso.",
+                "opinion": "Lo que da miedo de la oscuridad no soy yo. Yo soy la parte simpática. Recuérdalo allá abajo, en las cuevas."
             },
             "scizor": {
-                "greet": "State your business briefly. I have eleven minutes and I intend to keep four.",
-                "want": "A flat stone and no conversation. My claws have gone soft on soft ground.",
-                "opinion": "Armour isn't for surviving hits. It's for not having to think about them mid-swing."
+                "greet": "Expón tu asunto con brevedad. Tengo once minutos y pienso quedarme con cuatro.",
+                "want": "Una piedra plana y nada de conversación. Las pinzas se me han ablandado en suelo blando.",
+                "opinion": "La armadura no es para aguantar golpes. Es para no tener que pensar en ellos a mitad de un ataque."
             },
             "heracross": {
-                "greet": "HELLO! …Sorry. I'm told I do that. It's the sap.",
-                "want": "A tree with honest sap in it. Every tree here is decorative. Decorative trees are a cruel joke.",
-                "opinion": "If you can lift it, it isn't heavy. If you can't, fetch someone who can. That's the whole of teamwork."
+                "greet": "¡HOLA! …Perdón. Me dicen que hago eso. Es por la savia.",
+                "want": "Un árbol con savia honrada. Aquí todos los árboles son decorativos. Los árboles decorativos son una broma cruel.",
+                "opinion": "Si puedes levantarlo, no pesa. Si no puedes, busca a alguien que pueda. En eso consiste el trabajo en equipo."
             },
             "espeon": {
-                "greet": "I felt you coming up the path. It isn't a trick — you walk very loudly.",
-                "want": "The warm flagstone by the medallion. To myself. Until the sun moves off it.",
-                "opinion": "Tomorrow is mostly today with the details changed. People find it rude of me to say so."
+                "greet": "Te he sentido subir por el sendero. No es ningún truco: andas haciendo mucho ruido.",
+                "want": "La losa templada junto al medallón. Para mí y nadie más. Hasta que el sol se aparte de ella.",
+                "opinion": "Mañana es casi siempre hoy con los detalles cambiados. A la gente le parece de mala educación que lo diga."
             },
             "umbreon": {
-                "greet": "You've caught me out in daylight. Don't tell anyone. I have a reputation to keep dim.",
-                "want": "Shade, and an exit behind me. In that order, and neither is negotiable.",
-                "opinion": "My sibling thinks seeing ahead is the gift. Seeing in the dark is the one that gets used."
+                "greet": "Me has pillado a plena luz del día. No se lo digas a nadie. Tengo una reputación que mantener en penumbra.",
+                "want": "Sombra, y una salida a mi espalda. En ese orden, y ninguna de las dos es negociable.",
+                "opinion": "Cierto pariente mío cree que ver el futuro es el don. Ver en la oscuridad es el que de verdad se usa."
             },
             "tyranitar": {
-                "greet": "I'll stand out here, if it's all the same. Last town, I leaned on a wall and it stopped being a wall.",
-                "want": "To be handed something to help with that isn't demolition. Once. Anything.",
-                "opinion": "The sandstorm isn't temper, it's weather. I stopped apologising for weather years ago."
+                "greet": "Me quedaré aquí fuera, si no te importa. En el último pueblo me apoyé en una pared y dejó de ser una pared.",
+                "want": "Que me den algo en lo que ayudar que no sea una demolición. Una vez. Lo que sea.",
+                "opinion": "La tormenta de arena no es mal genio, es el tiempo. Hace años que dejé de pedir perdón por el tiempo."
             },
             "blaziken": {
-                "greet": "Good — someone's still moving at this hour. The rest of this square is asleep on its feet.",
-                "want": "A sparring partner who doesn't stop at the first burn. They're rarer than you'd hope.",
-                "opinion": "The dojo has the right idea and the wrong floor. You cannot pivot on flagstones."
+                "greet": "Bien: alguien sigue en marcha a estas horas. El resto de la plaza duerme de pie.",
+                "want": "Un compañero de entrenamiento que no se pare a la primera quemadura. Son más raros de lo que cabría esperar.",
+                "opinion": "El dojo tiene la idea correcta y el suelo equivocado. No se puede pivotar sobre losas."
             },
             "gardevoir": {
-                "greet": "Hello. You're carrying something heavy, and I don't mean the bag.",
-                "want": "To see somebody through their worst day and out the other side of it. It's the only errand I run.",
-                "opinion": "A shield you raise for yourself is half a shield. Ask me how I came to know that."
+                "greet": "Hola. Llevas algo pesado encima, y no me refiero a la bolsa.",
+                "want": "Acompañar a alguien en su peor día hasta que salga por el otro lado. Es el único recado que hago.",
+                "opinion": "Un escudo que alzas solo para ti es medio escudo. Pregúntame cómo llegué a saberlo."
             },
             "aggron": {
-                "greet": "This isn't my mountain, so I am being polite. Do notice how polite I'm being.",
-                "want": "Iron. Not ore — worked iron. Kecleon insists that isn't a food category.",
-                "opinion": "Everything on my mountain gets counted. That includes the intruders. Especially the intruders."
+                "greet": "Esta no es mi montaña, así que estoy siendo educado. Fíjate en lo educado que estoy siendo.",
+                "want": "Hierro. No mineral: hierro forjado. Kecleon insiste en que eso no es una categoría de alimentos.",
+                "opinion": "En mi montaña se cuenta todo. Eso incluye a los intrusos. Sobre todo a los intrusos."
             },
             "absol": {
-                "greet": "Don't. Whatever you were about to say about me turning up — don't.",
-                "want": "One town, one day, where nobody checks the sky the moment I arrive.",
-                "opinion": "I don't cause it. I only get there first. Somebody has to, and it may as well be someone who can take it."
+                "greet": "No. Lo que fueras a decir sobre que yo aparezca… no lo digas.",
+                "want": "Un pueblo, un día, en el que nadie mire al cielo en cuanto llego.",
+                "opinion": "Yo no lo causo. Solo llego primero. Alguien tiene que hacerlo, y mejor que sea alguien que pueda soportarlo."
             },
             "milotic": {
-                "greet": "Careful — the stones are wet where I've come through. I do apologise. I trail.",
-                "want": "Still water and no audience. I manage precisely one of those on most days.",
-                "opinion": "Beauty is a weather system. It settles a fight before it starts, and people call that an ornament."
+                "greet": "Cuidado: las piedras están mojadas por donde he pasado. Lo siento mucho. Voy dejando rastro.",
+                "want": "Agua tranquila y nadie mirando. La mayoría de los días consigo exactamente una de las dos.",
+                "opinion": "La belleza es un sistema meteorológico. Zanja una pelea antes de que empiece, y la gente lo llama adorno."
             },
             "salamence": {
-                "greet": "I came in a little fast. Was that hedge important? It was already like that. Mostly.",
-                "want": "Altitude. This valley has a ceiling and I keep finding it with my head.",
-                "opinion": "I spent my whole childhood wanting to fly. Nobody warns you that the landing is the skill."
+                "greet": "He llegado un poco rápido. ¿Era importante ese seto? Ya estaba así. Más o menos.",
+                "want": "Altura. Este valle tiene techo y no dejo de encontrármelo con la cabeza.",
+                "opinion": "Me pasé toda la infancia queriendo volar. Nadie te avisa de que el arte está en el aterrizaje."
             },
             "metagross": {
-                "greet": "Good. A variable. I have been standing here solving this square and it had become trivial.",
-                "want": "A problem with more than one right answer. The square has run out of them.",
-                "opinion": "Four brains agree about nearly everything, which is the single most boring fact about me."
+                "greet": "Bien. Una variable. Llevaba aquí de pie resolviendo esta plaza y se había vuelto trivial.",
+                "want": "Un problema con más de una respuesta correcta. A la plaza se le han acabado.",
+                "opinion": "Cuatro cerebros coinciden en casi todo, que es el dato más aburrido que hay sobre mí."
             },
             "lucario": {
-                "greet": "Your aura is steady. That's rarer than strong, and worth a good deal more.",
-                "want": "To train somebody who asks why more often than they ask how much stronger.",
-                "opinion": "The guild's lamp is honest work. Light doesn't summon anything — it only stops things being lost."
+                "greet": "Tu aura es estable. Eso es más raro que ser fuerte, y vale mucho más.",
+                "want": "Entrenar a alguien que pregunte “por qué” más a menudo que “cuánto más fuerte”.",
+                "opinion": "El farol del gremio es un trabajo honrado. La luz no invoca nada: solo impide que las cosas se pierdan."
             },
             "garchomp": {
-                "greet": "You're slow. That's not an insult. It's true of everyone I meet.",
-                "want": "Open ground and a straight line. This square is nothing but corners.",
-                "opinion": "Everyone trains for the long fight. Very little lasts that long if you're quick enough about it."
+                "greet": "Eres lento. No es un insulto. Es cierto de todos los que conozco.",
+                "want": "Terreno abierto y una línea recta. Esta plaza no es más que esquinas.",
+                "opinion": "Todos entrenan para el combate largo. Muy pocos duran tanto si eres lo bastante rápido."
             },
-            "shiny": "Their coat catches the light wrong — brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
+            "shiny": "Su pelaje refleja la luz de forma extraña: más brillante, más raro, y a propósito. El visitante de hoy ha venido con colores poco comunes."
         },
         "market": {
             "rateLimited": "El puesto está recibiendo demasiadas solicitudes. Esperaremos antes de volver a intentarlo; los productos mostrados pueden estar desactualizados.",
@@ -2850,16 +2850,16 @@
         },
         "cast": {
             "shop": {
-                "name": "Kecleon (Provisions)"
+                "name": "Kecleon (Provisiones)"
             },
             "tmshop": {
-                "name": "Kecleon (TMs)"
+                "name": "Kecleon (MT)"
             },
             "megashop": {
-                "name": "Kecleon (Stones)"
+                "name": "Kecleon (Piedras)"
             },
             "wareshop": {
-                "name": "Kecleon (Wares)"
+                "name": "Kecleon (Artículos)"
             },
             "storage": {
                 "name": "Kangaskhan"
@@ -2897,204 +2897,204 @@
         },
         "chatter": {
             "kecleon-eighty": {
-                "1": "Eighty. It's eighty, and he knows it's eighty.",
-                "2": "It is seventy-five at my counter. That is not a crime. That is a price.",
-                "3": "He undercuts me and then he tells them it's about philosophy!",
-                "4": "…It is about philosophy. A berry is a habit. A TM is a decision."
+                "1": "Ochenta. Son ochenta, y él sabe que son ochenta.",
+                "2": "En mi mostrador son setenta y cinco. Eso no es un delito. Es un precio.",
+                "3": "¡Me rebaja los precios y luego les dice que es una cuestión de filosofía!",
+                "4": "…Es una cuestión de filosofía. Una baya es un hábito. Una MT es una decisión."
             },
             "kecleon-market-day": {
-                "1": "MARKET DAY! Everything fresh! Everything eighty!",
-                "2": "Everything is eighty every day, brother.",
-                "3": "Not with the sign up, it isn't. The sign makes it an event."
+                "1": "¡DÍA DE MERCADO! ¡Todo fresco! ¡Todo a ochenta!",
+                "2": "Todo está a ochenta todos los días, hermano.",
+                "3": "Con el cartel puesto, no. El cartel lo convierte en un acontecimiento."
             },
             "kecleon-rugs": {
-                "1": "Cousin. Your berries are on my rugs.",
-                "2": "Your rugs are under my berries. Notice the difference.",
-                "3": "…The rugs were here on Tuesday. I remember Tuesday."
+                "1": "Primo. Tus bayas están encima de mis alfombras.",
+                "2": "Tus alfombras están debajo de mis bayas. Fíjate en la diferencia.",
+                "3": "…Las alfombras estaban aquí el martes. Me acuerdo del martes."
             },
             "kecleon-stones": {
-                "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
-                "2": "My brothers don't stock these. My brothers can't lift these."
+                "1": "Megapiedras. Muy raras, muy pesadas y no a ochenta. Aquí nada está a ochenta.",
+                "2": "Mis hermanos no las venden. Mis hermanos no pueden ni levantarlas."
             },
             "persian-chansey-filing": {
-                "1": "Chansey. You have filed the guild's lamp receipts under L.",
-                "2": "Lamps, dear.",
-                "3": "Under L. For lamps. They are an expense.",
-                "4": "They are not an expense, dear. They're a list."
+                "1": "Chansey. Has archivado los recibos de los faroles del gremio en la F.",
+                "2": "De faroles, querido.",
+                "3": "En la F. De faroles. Son un gasto.",
+                "4": "No son un gasto, querido. Son una lista."
             },
             "ampharos-pelipper-lamps": {
-                "1": "Forty a month, Persian calls it. As though it were a number.",
-                "2": "It is a number, Guildmaster. I stamp it on the first of every month.",
-                "3": "…You stamp it beautifully. It is still forty names."
+                "1": "Cuarenta al mes, dice Persian. Como si fuera un número.",
+                "2": "Es un número, maestro del gremio. Lo sello el primer día de cada mes.",
+                "3": "…Lo sellas de maravilla. Siguen siendo cuarenta nombres."
             },
             "manaphy-whiscash-lifted": {
-                "1": "You may approach. …You are already approaching. Stop. Approach properly.",
-                "2": "Ho ho ho. Somebody picked the little one up again, did they.",
-                "3": "Croagunk picked me up ONE time and this pond has not been quiet since."
+                "1": "Puedes acercarte. …Ya te estás acercando. Para. Acércate como es debido.",
+                "2": "Jo, jo, jo. Alguien ha vuelto a coger en brazos al pequeño, ¿eh?",
+                "3": "Croagunk me cogió en brazos UNA vez y en este estanque no se ha dejado de hablar desde entonces."
             },
             "munchlax-rematch": {
-                "1": "Best of three? Best of three. Come on.",
-                "2": "That is the same as best of one, only longer.",
-                "3": "…I like longer!"
+                "1": "¿Al mejor de tres? Al mejor de tres. Venga.",
+                "2": "Eso es lo mismo que al mejor de uno, pero más largo.",
+                "3": "…¡Me gusta más largo!"
             },
             "chimecho-roll-call": {
-                "1": "Four names on a slip and I can tell you exactly who is underground tonight.",
-                "2": "And when they don't hand the slip back?",
-                "3": "Then I stand here until they do. I have stood here longer."
+                "1": "Cuatro nombres en una papeleta y puedo decirte exactamente quién está bajo tierra esta noche.",
+                "2": "¿Y si no devuelven la papeleta?",
+                "3": "Entonces me quedo aquí hasta que la devuelvan. He aguantado aquí más tiempo."
             },
             "kangaskhan-ledger": {
-                "1": "The Guildmaster came asking after an old ledger again this morning.",
+                "1": "El maestro del gremio ha vuelto a venir esta mañana preguntando por un libro antiguo.",
                 "2": "…Mm."
             },
             "charter-third-shelf": {
-                "1": "It was on the third shelf. The ledger was on the third shelf the entire time.",
-                "2": "It was safe.",
-                "3": "It was hidden, Kangaskhan.",
-                "4": "It was safe, and it was findable. Those are different shelves."
+                "1": "Estaba en el tercer estante. El libro estuvo en el tercer estante todo el tiempo.",
+                "2": "Estaba a salvo.",
+                "3": "Estaba escondido, Kangaskhan.",
+                "4": "Estaba a salvo, y se podía encontrar. Son estantes distintos."
             },
             "ampharos-slow": {
-                "1": "…I'll get there. I would rather be slow and right than quick and quoted.",
-                "2": "Persian is quick. Persian is very quick. Ask him what the lamps are for."
+                "1": "…Llegaré. Prefiero ser lento y acertar que rápido y que me citen.",
+                "2": "Persian es rápido. Persian es muy rápido. Pregúntale para qué son los faroles."
             },
             "persian-solvent": {
-                "1": "The guild is solvent this quarter. Nobody will say so out loud.",
-                "2": "They will say the lamps are lit. Somebody paid for the lamps."
+                "1": "El gremio es solvente este trimestre. Nadie lo dirá en voz alta.",
+                "2": "Dirán que los faroles están encendidos. Alguien pagó los faroles."
             },
             "persian-interest": {
-                "1": "Interest is only the world remembering it lent you something.",
-                "2": "…Yes. I did think of that myself."
+                "1": "El interés no es más que el mundo recordando que te prestó algo.",
+                "2": "…Sí. Se me ocurrió a mí solito."
             },
             "chansey-4b": {
-                "1": "Form 4-B, dear. …You have done Form 4-B. I watched you do it.",
-                "2": "I have the copy right here. I would simply like a second one."
+                "1": "Formulario 4-B, cielo. …Ya has rellenado el 4-B. Te vi hacerlo.",
+                "2": "Tengo la copia aquí mismo. Solo querría una segunda."
             },
             "chansey-renumber": {
-                "1": "Three of you on the roster now — and if you renumber it mid-week, dear, I will know."
+                "1": "Ya sois tres en la lista… y si la renumeras a mitad de semana, cielo, me enteraré."
             },
             "kangaskhan-shelf": {
-                "1": "I keep things safe until they're remembered.",
-                "2": "Yours are on the third shelf. They have always been on the third shelf."
+                "1": "Yo guardo las cosas a salvo hasta que alguien las recuerda.",
+                "2": "Las tuyas están en el tercer estante. Siempre han estado en el tercer estante."
             },
             "kangaskhan-alone": {
-                "1": "Travelling alone today.",
-                "2": "…Third shelf, if you change your mind about the spare rope."
+                "1": "Hoy viajas solo.",
+                "2": "…Tercer estante, por si cambias de idea con la cuerda de repuesto."
             },
             "kangaskhan-partner": {
-                "1": "{{partner}} came by yesterday and asked me what a safe was.",
-                "2": "I said it's a promise with a door on it. They wrote that down."
+                "1": "{{partner}} pasó ayer y me preguntó qué era una caja fuerte.",
+                "2": "Le dije que es una promesa con una puerta. Lo apuntó."
             },
             "wobbuffet-job": {
-                "1": "I don't tell you who you are. I ask. That's the whole job.",
-                "2": "Xatu tells them. That isn't the job. That's the end of the job."
+                "1": "Yo no te digo quién eres. Te lo pregunto. Ese es todo mi trabajo.",
+                "2": "Xatu se lo dice. Eso no es el trabajo. Eso es el final del trabajo."
             },
             "wobbuffet-unasked": {
-                "1": "Nobody has ever asked me who I am.",
-                "2": "…I would answer. I would have to think about it. But I would answer."
+                "1": "Nunca nadie me ha preguntado quién soy.",
+                "2": "…Respondería. Tendría que pensarlo. Pero respondería."
             },
             "munchlax-tell": {
-                "1": "I do not have a tell. Everyone says I have a tell. I don't.",
-                "2": "…Which table were you going to sit at? No reason."
+                "1": "Yo no me delato. Todos dicen que se me nota. No se me nota.",
+                "2": "…¿En qué mesa ibas a sentarte? Por nada."
             },
             "chimecho-unlisted": {
-                "1": "Persian keeps a ledger for the coins and a ledger for the ledger.",
-                "2": "I keep one slip of paper, and I know where everybody is. …One of us is doing it right."
+                "1": "Persian lleva un libro para las monedas y otro libro para el libro.",
+                "2": "Yo llevo una sola papeleta y sé dónde está todo el mundo. …Uno de los dos lo hace bien."
             },
             "manaphy-approach": {
-                "1": "You may approach.",
-                "2": "…You were already approaching. Those are not the same thing."
+                "1": "Puedes acercarte.",
+                "2": "…Ya te estabas acercando. No es lo mismo."
             },
             "pelipper-leaf": {
-                "1": "That is not a stamp. That is a leaf.",
-                "2": "…It is a very good leaf. It is not a stamp."
+                "1": "Eso no es un sello. Es una hoja.",
+                "2": "…Es una hoja muy buena. No es un sello."
             },
             "marowak-bow": {
-                "1": "Come in, bow. Go out, bow. The middle is negotiable.",
-                "2": "They hand out tickets in the yard for winning. We hand out nothing. Notice the difference."
+                "1": "Al entrar, reverencia. Al salir, reverencia. Lo de en medio se puede negociar.",
+                "2": "En el patio reparten fichas por ganar. Nosotros no repartimos nada. Fíjate en la diferencia."
             },
             "whiscash-water": {
-                "1": "Ho ho. The water remembers more than I do, and it never says a word.",
-                "2": "The little one at the spring says I tell it wrong. The little one wasn't there."
+                "1": "Jo, jo. El agua recuerda más que yo, y nunca dice ni una palabra.",
+                "2": "El pequeño del manantial dice que lo cuento mal. El pequeño no estaba allí."
             },
             "rank-who-are-they": {
-                "1": "Who are they?",
-                "2": "New. They'll be gone by the rains."
+                "1": "¿Quiénes son esos?",
+                "2": "Nuevos. Para las lluvias ya se habrán ido."
             },
             "rank-bronze-lot": {
-                "1": "That is {{team}}. The Bronze lot. The ones who did Tiny Woods.",
-                "2": "Everyone does Tiny Woods, dear.",
-                "3": "…Everyone starts Tiny Woods."
+                "1": "Ese es {{team}}. Los de Bronce. Los que hicieron el Bosque Diminuto.",
+                "2": "Todo el mundo hace el Bosque Diminuto, cielo.",
+                "3": "…Todo el mundo empieza el Bosque Diminuto."
             },
             "rank-torchic": {
-                "1": "Say what you like about {{team}} — they went back for the Torchic.",
-                "2": "One Torchic. And you will bring it up for a year."
+                "1": "Di lo que quieras de {{team}}, pero volvieron a por el Torchic.",
+                "2": "Un Torchic. Y lo vas a sacar a relucir durante un año."
             },
             "rank-deference": {
-                "1": "You don't just talk to them, they're—",
-                "2": "I have known that lot since they couldn't hold a stick. I'll talk to them.",
-                "3": "…Can I come?"
+                "1": "No puedes hablarles así como así, son…",
+                "2": "Conozco a esos desde que no sabían ni sostener un palo. Hablaré con ellos.",
+                "3": "…¿Puedo ir?"
             },
             "rank-legend": {
-                "1": "…and then they carried Lugia out on their back!",
-                "2": "That is not what happened.",
-                "3": "It is what happened emotionally."
+                "1": "…¡y entonces sacaron a Lugia a cuestas!",
+                "2": "Eso no es lo que pasó.",
+                "3": "Es lo que pasó emocionalmente."
             },
             "bidoof-business-partner": {
-                "1": "Hey! Hey, everyone, it's the business partner!",
-                "2": "The what?",
-                "3": "The Bidoof have a partner now. They have a fund. There's a jar and everything."
+                "1": "¡Eh! ¡Eh, todos, es el socio comercial!",
+                "2": "¿El qué?",
+                "3": "Los Bidoof tienen socio ahora. Tienen un fondo. Hay un tarro y todo."
             },
             "bidoof-handed-back": {
-                "1": "They handed a whole life's savings back to a Bidoof, dear. Unprompted.",
-                "2": "…Financially, that is a catastrophe.",
-                "3": "I have filed it as a credit. I decided."
+                "1": "Le devolvieron a un Bidoof los ahorros de toda su vida, cielo. Sin que nadie se lo pidiera.",
+                "2": "…Financieramente, eso es una catástrofe.",
+                "3": "Lo he archivado como un abono. Lo he decidido yo."
             }
         },
         "grant": {
-            "title": "Make some room?",
-            "body": "{{from}} {{item}} ×{{n}} — but there's nowhere to put it.",
-            "bodyMany": "{{n}} items are waiting, and there's nowhere to put them all.",
-            "noRoom": "{{n}} of them still won't fit. Throw something away, or leave them behind.",
-            "roomForAll": "Everything fits now — go ahead.",
-            "hint": "Hover an item for details. Nothing is thrown away without you saying so.",
-            "incomingSection": "Waiting for you",
-            "rowFits": "fits",
-            "rowHomeless": "no room",
-            "leaveRow": "Leave it",
-            "leftBehind": "Left the {{item}} behind.",
-            "nothingLeft": "You left everything behind.",
-            "bagSection": "Your bag",
-            "storageSection": "Kangaskhan Storage",
-            "emptyBag": "Your bag is empty.",
-            "emptyStorage": "The storeroom is empty.",
-            "throwAway": "Throw away ×{{n}}",
-            "confirmYes": "Yes, throw it away",
-            "confirmNo": "Keep it",
-            "discarded": "Threw away {{item}} ×{{n}}.",
-            "discardFailed": "The {{item}} is already gone.",
-            "arrived": "There's room now — {{items}} arrived.",
-            "continueAll": "Take everything",
-            "continueSome": "Continue ({{n}} still waiting)",
+            "title": "¿Hacer sitio?",
+            "body": "{{from}} {{item}} ×{{n}}, pero no hay dónde guardarlo.",
+            "bodyMany": "Hay {{n}} objetos esperando y no hay dónde guardarlos todos.",
+            "noRoom": "Todavía no caben {{n}}. Tira algo o déjalos atrás.",
+            "roomForAll": "Ya cabe todo. Adelante.",
+            "hint": "Pasa el cursor sobre un objeto para ver los detalles. No se tira nada sin que tú lo digas.",
+            "incomingSection": "Te espera",
+            "rowFits": "cabe",
+            "rowHomeless": "no cabe",
+            "leaveRow": "Dejarlo",
+            "leftBehind": "Has dejado atrás {{item}}.",
+            "nothingLeft": "Lo has dejado todo atrás.",
+            "bagSection": "Tu bolsa",
+            "storageSection": "Almacén de Kangaskhan",
+            "emptyBag": "Tu bolsa está vacía.",
+            "emptyStorage": "El almacén está vacío.",
+            "throwAway": "Tirar ×{{n}}",
+            "confirmYes": "Sí, tirarlo",
+            "confirmNo": "Quedármelo",
+            "discarded": "Has tirado {{item}} ×{{n}}.",
+            "discardFailed": "{{item}} ya no está.",
+            "arrived": "Ahora hay sitio: ha llegado {{items}}.",
+            "continueAll": "Quedarse con todo",
+            "continueSome": "Continuar ({{n}} aún esperando)",
             "from": {
-                "generic": "You are handed a",
-                "rank": "Your rank-up prize is a",
-                "mission": "The mission reward is a",
-                "bonus": "The rescued team left you a",
+                "generic": "Te entregan un",
+                "rank": "Tu premio por subir de rango es un",
+                "mission": "La recompensa de la misión es un",
+                "bonus": "El equipo rescatado te ha dejado un",
                 "dig": "La excavación de hoy ha sacado un",
-                "boss": "The boss dropped a",
-                "clear": "Your first clear earned a",
-                "dojo": "The dojo prize is a",
-                "loot": "You carried home a",
-                "shop": "Kecleon is selling you a",
-                "storage": "Kangaskhan is handing back a",
-                "held": "Your teammate is holding a",
-                "fishing": "You reeled in a",
+                "boss": "El jefe ha soltado un",
+                "clear": "Tu primera superación te ha valido un",
+                "dojo": "El premio del dojo es un",
+                "loot": "Has traído a casa un",
+                "shop": "Kecleon te vende un",
+                "storage": "Kangaskhan te devuelve un",
+                "held": "Tu compañero lleva un",
+                "fishing": "Has pescado un",
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un"
             },
             "aria": {
-                "throwAway": "Throw away {{item}}, {{n}} of them",
-                "confirmDiscard": "Confirm: throw away {{item}}, {{n}} of them",
-                "leave": "Leave the {{item}} behind"
+                "throwAway": "Tirar {{item}}, {{n}} unidades",
+                "confirmDiscard": "Confirmar: tirar {{item}}, {{n}} unidades",
+                "leave": "Dejar atrás {{item}}"
             }
         },
         "storage": {
