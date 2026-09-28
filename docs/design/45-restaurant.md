@@ -684,7 +684,7 @@ every client. Until then the probe takes the lost-day path (§8.3).
 
 The lobby is seats, spectators, ready flags, a host and a start — which is
 `seq-table.ts` exactly (`TableIntent` :70: `sit`, `stand`, `spectate`,
-`ready`, `start`, `leave`; `TABLE_LEAVE_GRACE_MS`, `hostChanged`, the 8-move
+`ready`, `start`, `leave`; `BALANCE.yardLeaveGraceMs`, `hostChanged`, the 8-move
 hash). So the lobby is a table with `gameId: 'restaurant'` on the existing
 `tbl*` channels, and R3 adds **two generic intents** to `seq-table.ts`:
 `propose { config }` (host only → event `configured`) and `veto` (any seated
@@ -733,7 +733,7 @@ the exit zone, presence and ghosts, `InteractEdge`, `BaseScene.onBus`.
 - **Service** — the walker's physics and presence-driven ghosts are
   **suspended**; every chef (own included) and every customer is drawn by a
   `KitchenView` from the machine's state (§3.5). Presence at a 3 s cadence
-  (`PRESENCE_INTERVAL_MS`, `party-session.service.ts:307`) is far too slow
+  (`BALANCE.partyPresenceIntervalMs`) is far too slow
   to draw a teammate chopping. At `ended` the walker is restored where the
   machine left the chef.
 

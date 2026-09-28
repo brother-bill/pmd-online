@@ -99,7 +99,7 @@ export function rememberParty(code: string, now = Date.now()): void {
  * than no tile at all.
  *
  * Called on the presence heartbeat rather than on every scene tick: this is
- * a synchronous localStorage write, and once every `PRESENCE_INTERVAL_MS` is
+ * a synchronous localStorage write, and once every `BALANCE.partyPresenceIntervalMs` is
  * already finer-grained than the thing it is protecting against (a reload).
  *
  * No-op when there is no remembered party — a solo run has nothing to rejoin.

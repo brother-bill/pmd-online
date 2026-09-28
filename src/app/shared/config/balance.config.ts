@@ -177,6 +177,17 @@ export const BALANCE = {
     partyPresenceStaleMs: 10_000,
     partyDepartedVisibleMs: 60_000,
     partyPingReplyMinGapMs: 1_000,
+    /**
+     * The presence heartbeat: how often we re-broadcast our location and HP
+     * to the party. `partyPresenceStaleMs` is three of these missed.
+     */
+    partyPresenceIntervalMs: 3_000,
+    /**
+     * The floor host's desync fingerprint cadence (doc 10 §4): every this
+     * many ms the host broadcasts `stateHash` and a follower that disagrees
+     * pulls a snapshot.
+     */
+    floorHashIntervalMs: 5_000,
 
     /**
      * How a defeat's EXP is shared across the humans who fought it (owner
@@ -1746,6 +1757,23 @@ export const BALANCE = {
      */
     yardNpcMoveDelayMs: 700,
     /**
+     * How long a seat is held after its peer disappears (doc 26 §3.3). Board
+     * games are slow and a refresh costs a few seconds; dropping someone's
+     * queen because their wifi blinked is the failure mode worth paying
+     * latency to avoid.
+     */
+    yardLeaveGraceMs: 20_000,
+    /**
+     * Moves between the table host's `stateHash` fingerprints (doc 26 §3.3).
+     * The proposal's 4 shipped as 8: a coarser fingerprint, not a wrong one.
+     */
+    yardHashEvery: 8,
+    /**
+     * How often the table host sweeps its outbox and checks who is still
+     * seated — the clock `yardLeaveGraceMs` is measured on.
+     */
+    yardTableSweepMs: 2_000,
+    /**
      * Spinda's chef's table (doc 45 §1.2): how many dishes a service's menu
      * holds. Three is the quick-start; five is where a four-chef kitchen is
      * juggling as much as it can read off the order rail.
@@ -2013,9 +2041,11 @@ export const BALANCE = {
      * How long a live visitor waits for the owner's `homeSnap` before the
      * scene narrates "nobody is home". Generous: Trystero has to finish a
      * WebRTC handshake and the owner has to notice our presence beat, which
-     * is a 3s heartbeat (PRESENCE_INTERVAL_MS).
+     * is a 3s heartbeat (`partyPresenceIntervalMs`).
      */
     homeVisitSnapTimeoutMs: 9000,
+    /** How often the owner re-checks who is standing on their plot. */
+    homeVisitHostTickMs: 1500,
     /**
      * Publish throttle for `PUT /pmd/homes/mine` — the editor's Done marks
      * dirty, this coalesces the bursts, mirroring SyncService's 5-minute

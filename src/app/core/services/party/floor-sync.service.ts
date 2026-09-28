@@ -1033,7 +1033,7 @@ export class FloorSyncService {
         }
 
         // Periodic desync fingerprint from the host (doc 10 §4)
-        this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), 5000);
+        this.hashTimer = setInterval(() => this.broadcastOrCheckHash(), BALANCE.floorHashIntervalMs);
         // Presence-driven floor membership (2026-07-14): peers leave the
         // round roster ONLY when presence proves they're gone
         this.sweepTimer = setInterval(() => {

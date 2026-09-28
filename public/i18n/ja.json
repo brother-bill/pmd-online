@@ -924,222 +924,222 @@
         },
         "market": {
             "rateLimited": "交易所へのリクエストが多すぎます。しばらく待ってから再試行します。表示中の商品情報は古い可能性があります。",
-            "title": "Trade Post",
+            "title": "こうかんポスト",
             "table": {
-                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
+                "caption": "こうかんポストの出品一覧。品物・価格・出品日で並べかえられます。"
             },
             "search": {
-                "label": "Search",
-                "hint": "Matches a whole item or species name, not a part of one."
+                "label": "検索",
+                "hint": "道具名やポケモン名は、一部ではなく名前全体で検索します。"
             },
-            "reference": "Kecleon Imports asks {{price}}P.",
+            "reference": "カクレオン輸入店の値段：{{price}}P",
             "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here — signing in is what lets Pelipper register anything to you."
+                "signin": "ポストで取引するには、メインメニューでサインインしてください。",
+                "hint": "ここで取引できるのは登録品だけ。サインインすると、ペリッパーが品物をきみの名義で登録できるようになります。"
             },
             "action": {
-                "buy": "Buy",
-                "list": "List",
-                "cancel": "Take down",
-                "dismiss": "Not now",
-                "withdraw": "Withdraw",
-                "import": "Import",
-                "sell": "Sell",
-                "close": "Close"
+                "buy": "買う",
+                "list": "出品する",
+                "cancel": "取り下げる",
+                "dismiss": "あとで",
+                "withdraw": "引き出す",
+                "import": "輸入する",
+                "sell": "売る",
+                "close": "閉じる"
             },
             "tabs": {
-                "market": "Market",
-                "stall": "Sell",
-                "vault": "Vault",
-                "imports": "Imports",
-                "parcels": "Parcels"
+                "market": "マーケット",
+                "stall": "出品",
+                "vault": "金庫",
+                "imports": "輸入品",
+                "parcels": "小包"
             },
             "column": {
-                "good": "Goods",
-                "seller": "Seller",
-                "price": "Price",
-                "status": "Status",
-                "listed": "Listed",
-                "action": "Action"
+                "good": "品物",
+                "seller": "出品者",
+                "price": "価格",
+                "status": "状態",
+                "listed": "出品日",
+                "action": "操作"
             },
             "status": {
-                "active": "For sale",
-                "sold": "Sold",
-                "cancelled": "Taken down",
-                "expired": "Expired"
+                "active": "販売中",
+                "sold": "売却済み",
+                "cancelled": "取り下げ済み",
+                "expired": "期限切れ"
             },
             "sort": {
-                "action": "Sort by {{column}} — currently {{order}}",
-                "ascending": "sorted low to high",
-                "descending": "sorted high to low",
-                "unsorted": "not sorted"
+                "action": "{{column}}で並べかえ（現在：{{order}}）",
+                "ascending": "小さい順",
+                "descending": "大きい順",
+                "unsorted": "並べかえなし"
             },
             "filter": {
-                "label": "Show",
-                "all": "Everything",
-                "item": "Items",
-                "pokemon": "Pokémon"
+                "label": "表示",
+                "all": "すべて",
+                "item": "道具",
+                "pokemon": "ポケモン"
             },
             "good": {
                 "item": "{{name}} ×{{qty}}",
-                "pokemon": "{{name}} Lv{{level}}",
-                "poke": "{{amount}} Poké",
+                "pokemon": "{{name}} Lv.{{level}}",
+                "poke": "{{amount}}ポケ",
                 "species": "{{name}}"
             },
             "empty": {
-                "market": "No listings at the Post right now.",
-                "stall": "Your stall is empty.",
-                "vault": "Your vault is empty — nothing here to trade.",
-                "parcels": "No parcels waiting.",
-                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids."
+                "market": "いまポストに出品はありません。",
+                "stall": "きみの出品棚は空っぽです。",
+                "vault": "金庫は空っぽです。取引できるものがありません。",
+                "parcels": "届いている小包はありません。",
+                "listable": "金庫の中に、まだ出品できるものがありません。ここで取引できるのはポストに預けてある品物だけで、バッグの中身は対象外です。カクレオン輸入店やマーケットで買ったとき、小包を受け取ったとき、けいじばんの依頼・救助・レイドでポストのクレジットを得たときに、品物が金庫に届きます。"
             },
             "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "current": "Page {{page}}"
+                "prev": "前へ",
+                "next": "次へ",
+                "current": "{{page}}ページ"
             },
             "buy": {
-                "action": "Buy {{good}} for {{price}} Poké",
+                "action": "{{good}}を{{price}}ポケで買う",
                 "confirm": {
-                    "title": "Buy from the Post?",
-                    "body": "{{good}} — {{total}}P, paid out of your vault wallet. It goes straight into your vault."
+                    "title": "ポストで買いますか？",
+                    "body": "{{good}}：{{total}}P。金庫のおサイフから支払い、品物はそのまま金庫に入ります。"
                 },
-                "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
-                "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
+                "ok": "{{good}}が金庫に入りました。好きなときに引き出せます。",
+                "fail": "その出品はもうありません。だれかに先を越されたか、配達が届きませんでした。"
             },
             "list": {
-                "heading": "List from your vault",
-                "pick": "Choose",
-                "slots": "{{open}} of {{slots}} stall slots in use.",
+                "heading": "金庫から出品",
+                "pick": "選ぶ",
+                "slots": "出品枠 {{slots}}枠中{{open}}枠を使用中。",
                 "price": {
-                    "label": "Asking price",
-                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                    "label": "希望価格",
+                    "hint": "妥当な値段は{{min}}Pから{{max}}Pのあいだです。"
                 },
                 "confirm": {
-                    "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P? Pelipper takes a {{fee}}P listing fee up front, sale or no sale."
+                    "title": "ポストに出品しますか？",
+                    "body": "{{good}}を{{price}}Pで出品しますか？ 売れても売れなくても、ペリッパーが出品手数料{{fee}}Pを先にいただきます。"
                 },
-                "ok": "{{good}} is on the market for {{price}}P.",
-                "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
+                "ok": "{{good}}を{{price}}Pで出品しました。",
+                "fail": "ペリッパーが書類に「却下」のハンコを押した。何も出品されていない。",
                 "qty": {
-                    "label": "How many"
+                    "label": "個数"
                 },
-                "listings": "Your listings"
+                "listings": "きみの出品"
             },
             "cancel": {
-                "action": "Take down the listing for {{good}}",
+                "action": "{{good}}の出品を取り下げる",
                 "confirm": {
-                    "title": "Take it down?",
-                    "body": "Pull {{good}} back off the market and into your vault?"
+                    "title": "取り下げますか？",
+                    "body": "{{good}}をマーケットから取り下げて、金庫に戻しますか？"
                 },
-                "ok": "Listing taken down.",
-                "fail": "That listing could not be taken down."
+                "ok": "出品を取り下げました。",
+                "fail": "その出品は取り下げられませんでした。"
             },
             "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
+                "action": "{{good}}を金庫から引き出す",
                 "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good — once it is yours, it cannot go back in."
+                    "title": "金庫から引き出しますか？",
+                    "body": "{{good}}はポストから完全に出ていきます。一度きみの手に渡ったら、もう戻せません。"
                 },
                 "ok": {
-                    "item": "{{good}} is in your bag.",
-                    "item-storage": "{{good}} wouldn't fit in your bag — Kangaskhan is holding it for you.",
-                    "pokemon": "{{good}} joined your team and is waiting in storage.",
-                    "poke": "{{amount}} Poké went into your bank account."
+                    "item": "{{good}}をバッグに入れました。",
+                    "item-storage": "{{good}}はバッグに入りきらなかったので、ガルーラが あずかってくれています。",
+                    "pokemon": "{{good}}がチームに加わり、ボックスで待っています。",
+                    "poke": "{{amount}}ポケが銀行口座に入りました。"
                 },
-                "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
-                "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
-                "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
-                "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
-                "fail": "The withdrawal did not go through. Nothing left the vault."
+                "duplicate": "ペリッパーが台帳を確かめる。「それは もう渡したよ。どうにもならないね」",
+                "gated": "ペリッパーが銀行の台帳を とんとんと たたく。「銀行の帳じりが合うまでは、ポケは動かせないんだ。お金は ここで安全だよ」",
+                "unsupported": "ペリッパーが小包を二度ひっくり返す。「なんだか さっぱりわからない。いまは あずかっておくよ」",
+                "recovered": "前回きみに届かなかった配達物を、ペリッパーが手渡してくれた：{{goods}}",
+                "fail": "引き出しに失敗しました。金庫からは何も出ていません。"
             },
             "vault": {
-                "locked": "Committed — listed or parcelled",
-                "ready": "Ready to withdraw",
-                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours — no trading until it is settled.\""
+                "locked": "取引中――出品中か小包の中",
+                "ready": "引き出し可能",
+                "frozen": "ペリッパーが取引帳を手の届かないところへ すべらせる。「アカウントは審査中だ。見るのと、自分のものを引き出すのはいい――片がつくまで取引はなしだ」"
             },
             "imports": {
-                "price": "They ask {{price}}P",
-                "sellback": "they pay {{price}}P",
-                "fail": "The brothers wave you off. Nothing changed hands.",
+                "price": "売値 {{price}}P",
+                "sellback": "買取 {{price}}P",
+                "fail": "兄弟は手を振って きみを追い返した。取引は成立していない。",
                 "buy": {
-                    "action": "Import {{good}} for {{price}} Poké",
+                    "action": "{{good}}を{{price}}ポケで輸入する",
                     "confirm": {
-                        "title": "Buy from Kecleon Imports?",
-                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                        "title": "カクレオン輸入店で買いますか？",
+                        "body": "兄弟は{{good}}に{{price}}Pを求めています。品物は金庫に届きます。"
                     },
-                    "ok": "{{good}} is in your vault."
+                    "ok": "{{good}}が金庫に入りました。"
                 },
                 "sell": {
-                    "action": "Sell {{good}} to Kecleon Imports",
-                    "heading": "Sell to the brothers",
+                    "action": "{{good}}をカクレオン輸入店に売る",
+                    "heading": "兄弟に売る",
                     "confirm": {
-                        "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter?"
+                        "title": "カクレオン輸入店に売りますか？",
+                        "body": "{{good}}をカウンターに渡しますか？"
                     },
-                    "ok": "Sold. {{good}} is off your hands."
+                    "ok": "売れた。{{good}}は きみの手をはなれた。"
                 },
-                "stock": "{{qty}} left",
-                "soldout": "Sold out today"
+                "stock": "のこり{{qty}}",
+                "soldout": "本日売り切れ"
             },
             "parcels": {
-                "compose": "Send a parcel",
-                "accept": "Accept",
-                "decline": "Decline",
-                "send": "Send",
-                "from": "from player {{player}}",
-                "to": "to player {{player}}",
+                "compose": "小包を送る",
+                "accept": "受け取る",
+                "decline": "断る",
+                "send": "送る",
+                "from": "プレイヤー{{player}}から",
+                "to": "プレイヤー{{player}}へ",
                 "confirm": {
-                    "title": "Send this parcel?",
-                    "body": "Send {{good}} to player {{player}}?"
+                    "title": "この小包を送りますか？",
+                    "body": "{{good}}をプレイヤー{{player}}に送りますか？"
                 },
-                "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
-                "accepted": "Parcel accepted — the goods are in your vault.",
-                "declined": "Parcel declined. It goes back the way it came.",
-                "fail": "That parcel could not be handled right now.",
+                "ok": "小包を送った。ペリッパーがハンコを押すと、小包はシュートの奥へ消えていった。",
+                "accepted": "小包を受け取りました。品物は金庫に入っています。",
+                "declined": "小包を断りました。来た道を戻っていきます。",
+                "fail": "いま その小包は扱えません。",
                 "status": {
-                    "pending": "Waiting",
-                    "accepted": "Accepted",
-                    "declined": "Declined",
-                    "cancelled": "Taken back",
-                    "expired": "Expired"
+                    "pending": "受け取り待ち",
+                    "accepted": "受け取り済み",
+                    "declined": "断られた",
+                    "cancelled": "取り戻し済み",
+                    "expired": "期限切れ"
                 },
                 "player": {
-                    "label": "Player ID",
-                    "hint": "The Post's number for the team you're sending to. They accept the parcel at their own counter."
+                    "label": "プレイヤーID",
+                    "hint": "送り先のチームにポストがつけた番号です。相手は自分のカウンターで小包を受け取ります。"
                 },
                 "side": {
-                    "empty": "nothing",
-                    "pokemon": "{{count}} Pokémon"
+                    "empty": "なし",
+                    "pokemon": "ポケモン{{count}}匹"
                 },
-                "cancel": "Take it back",
-                "cancelled": "Parcel taken back — your goods are in your vault."
+                "cancel": "取り戻す",
+                "cancelled": "小包を取り戻しました。品物は金庫に入っています。"
             },
             "seller": {
-                "anonymous": "A quiet trader"
+                "anonymous": "無口な商人"
             },
             "refusal": {
-                "listing-gone": "That listing is gone — someone got there first, or it was taken down. Nothing changed hands.",
-                "own-listing": "Pelipper frowns. \"That's your own team. You can't trade with yourself.\"",
-                "insufficient-wallet": "Not enough Poké in your vault wallet for that. Nothing changed hands.",
-                "not-in-vault": "That isn't in your vault any more. Nothing moved.",
-                "cap-reached": "You've reached the Post's limit for that — for today, or for what the vault can hold. Nothing moved.",
-                "price-out-of-bounds": "That price is outside what the Post allows for this good. Nothing was listed.",
-                "not-eligible": "The Post doesn't trade that good. Nothing moved.",
-                "stall-full": "Your stall is full. Take a listing down to make room.",
-                "frozen": "Your account is under review. You can withdraw what is yours, but no trading until it is settled.",
-                "offline": "The Post isn't taking trades right now. Nothing changed hands.",
-                "bad-cursor": "That page of listings has gone stale. Go back to the first page.",
-                "idempotency-mismatch": "Pelipper already has a different form on file for that request. Try again.",
-                "idempotency-required": "Pelipper needs a stamped form for that, and this version of the game didn't send one. Reload the game and try again. Nothing moved.",
-                "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
-                "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
-                "out-of-stock": "The brothers are out of that for today.",
-                "vault-full": "Your vault is full. Withdraw something to make room.",
-                "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
-                "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
-                "unknown": "The Post refused that. Nothing changed hands.",
-                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+                "listing-gone": "その出品はもうありません。先を越されたか、取り下げられました。取引は成立していません。",
+                "own-listing": "ペリッパーが顔をしかめる。「それは きみ自身のチームだ。自分とは取引できないよ」",
+                "insufficient-wallet": "金庫のおサイフのポケが足りません。取引は成立していません。",
+                "not-in-vault": "それは もう金庫にありません。何も動いていません。",
+                "cap-reached": "その品物のポストの上限に達しました――きょうの上限か、金庫に入る量の上限です。何も動いていません。",
+                "price-out-of-bounds": "その価格は、この品物にポストが認める範囲の外です。何も出品されていません。",
+                "not-eligible": "ポストでは その品物を扱っていません。何も動いていません。",
+                "stall-full": "出品枠がいっぱいです。出品をひとつ取り下げて空きを作ってください。",
+                "frozen": "アカウントは審査中です。自分のものを引き出すことはできますが、片がつくまで取引はできません。",
+                "offline": "ポストは いま取引を受けつけていません。取引は成立していません。",
+                "bad-cursor": "その出品ページは古くなっています。最初のページに戻ってください。",
+                "idempotency-mismatch": "その依頼には、ペリッパーの手元に もう別の書類があります。もう一度お試しください。",
+                "idempotency-required": "ペリッパーには それ用のハンコつき書類が必要ですが、このバージョンのゲームは送っていませんでした。ゲームを再読み込みして、もう一度お試しください。何も動いていません。",
+                "market-paused": "ポストは いま取引を一時停止しています。品物は安全です。あとで もう一度お試しください。",
+                "parcel-gone": "その小包が見つかりません。すでに処理されたか、そのプレイヤーIDは存在しません。",
+                "out-of-stock": "兄弟の店では、それは きょうは売り切れだ。",
+                "vault-full": "金庫がいっぱいです。何か引き出して空きを作ってください。",
+                "withdrawal-gone": "その引き出しは、もう台帳に載っていません。",
+                "rate-limited": "ポストへのリクエストが多すぎます。少し待ってから、もう一度お試しください。",
+                "unknown": "ポストに断られました。取引は成立していません。",
+                "unknownDev": "ポストに断られました（{{code}}）。取引は成立していません。"
             }
         },
         "dojo": {
@@ -1160,115 +1160,115 @@
                 "error": "賭けを保存できませんでした。ゲームを再読み込みすると未精算の掛け金を回収できます。"
             },
             "tab": {
-                "mazes": "Mazes",
-                "spar": "Spar",
-                "belts": "Belts & Prizes"
+                "mazes": "しゅぎょう",
+                "spar": "くみて",
+                "belts": "おびと しょうひん"
             },
             "lobby": {
-                "title": "Sparring Grounds",
-                "blurb": "A friendly match with your party. Nothing here changes your team — win or lose, everyone walks out exactly as they walked in.",
-                "seats": "Seats",
-                "seats-empty": "No one has sat down yet.",
-                "take-seat": "Take a seat",
+                "title": "くみての ば",
+                "blurb": "なかまと たのしく くみて。ここでは チームは なにも かわらない。かっても まけても、みんな はいってきた ときと おなじ すがたで でていく。",
+                "seats": "せき",
+                "seats-empty": "まだ だれも すわっていない。",
+                "take-seat": "せきに つく",
                 "seat-asking": "ロビーのホストに席をたのんでいます…",
-                "leave-seat": "Leave seat",
-                "seat-you": "You",
-                "spectators": "Watching",
-                "spectators-none": "Nobody is watching.",
-                "spectator-note": "Watching only — spectators never join the fight.",
-                "ready": "Ready",
-                "not-ready": "Not ready",
-                "ready-toggle": "I am ready",
-                "start": "Begin the match",
-                "team-label": "Team {{team}}",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "leave-seat": "せきを たつ",
+                "seat-you": "きみ",
+                "spectators": "けんぶつ",
+                "spectators-none": "けんぶつは いない。",
+                "spectator-note": "みるだけ — けんぶつは たたかいに くわわらない。",
+                "ready": "じゅんびOK",
+                "not-ready": "じゅんびちゅう",
+                "ready-toggle": "じゅんび できた",
+                "start": "しあい かいし",
+                "team-label": "チーム{{team}}",
+                "tickets": "チケット: {{tickets}} · きょうは あと {{remaining}}まい もらえる",
+                "tickets-shared": "チケットは ひとつの ちょうぼで かんり。しゅぎょうの しあいで もらい、くみてで つかう。",
                 "blocked-betting-host": "この試合を開始できるのはホストだけです。開始は1回のみです。",
-                "blocked-no-party": "Sparring needs a party. Create or join one first.",
-                "blocked-seats": "That is not a full match yet — fill every seat.",
+                "blocked-no-party": "くみてには パーティが ひつよう。さきに パーティを つくるか、さんかしよう。",
+                "blocked-seats": "まだ しあいの にんずうが たりない。せきを ぜんぶ うめよう。",
                 "blocked-seats-over": "このモードには席が多すぎます。だれかが席を立ってください。",
                 "blocked-opener": "試合を始めるのは最初の席の人です。",
-                "blocked-not-ready": "Waiting for everyone to say they are ready.",
-                "blocked-tickets": "No tickets left. Win a bout in the training mazes to earn more.",
-                "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
-                "offline": "The signal is down, so a party cannot be formed — everything else here still works."
+                "blocked-not-ready": "みんなの じゅんびが できるのを まっている。",
+                "blocked-tickets": "チケットが ない。しゅぎょうの しあいに かって てにいれよう。",
+                "blocked-unattested": "ラッキーが ちょうぼを みて くびを ふった。「ごめんなさいね、とうろく された ポケモンしか くみては できないの。さきに みて もらってね!」",
+                "offline": "つうしんが とだえているので パーティは つくれない。ほかの ことは ぜんぶ できる。"
             },
             "rules": {
-                "title": "Match rules",
-                "mode": "Format",
-                "mode-1v1": "One on one",
-                "mode-2v2": "Two on two",
-                "mode-ffa": "Free-for-all",
-                "level-cap": "Level sync",
-                "level-cap-note": "Everyone fights at this level. Your Pokémon are copied for the match — nothing that happens here touches them.",
-                "items": "Items",
-                "items-none": "No items",
-                "items-kit": "Matching kit",
-                "hazards": "Arena",
-                "hazards-none": "Bare floor",
-                "hazards-traps": "Traps",
-                "hazards-terrain": "Terrain",
-                "hazards-both": "Traps and terrain",
-                "turn-limit": "Turn limit",
-                "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
-                "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}",
+                "title": "しあいの ルール",
+                "mode": "けいしき",
+                "mode-1v1": "1たい1",
+                "mode-2v2": "2たい2",
+                "mode-ffa": "バトルロイヤル",
+                "level-cap": "レベルシンク",
+                "level-cap-note": "みんな この レベルで たたかう。きみの ポケモンは しあい ようの ぶんしんに なるので、ここで なにが あっても えいきょうは ない。",
+                "items": "どうぐ",
+                "items-none": "どうぐなし",
+                "items-kit": "おなじ どうぐセット",
+                "hazards": "フィールド",
+                "hazards-none": "なにもない ゆか",
+                "hazards-traps": "ワナ",
+                "hazards-terrain": "ちけい",
+                "hazards-both": "ワナと ちけい",
+                "turn-limit": "ターンせいげん",
+                "turn-limit-value": "{{turns}}ターン。その あとは HPの おおい チームの かち",
+                "turn-limit-none": "ターンせいげんなし",
+                "best-of": "{{games}}ばん しょうぶ",
                 "level-sync-on": "あり",
                 "level-sync-off": "なし (せいげんなし)",
                 "items-bag": "じぶんの どうぐぶくろ",
                 "no-sync-note": "レベルシンクなし。みんな ほんとうの レベルと わざと もちもので たたかう。どちらでも きみの ポケモンには なにも おきない。"
             },
             "match": {
-                "round": "Round {{round}}",
-                "game": "Match {{game}} of {{total}}",
-                "your-move": "Your move!",
-                "waiting": "Waiting for {{names}}…",
-                "you-down": "You are out of this match. Watch the rest!",
-                "fainted": "{{name}} is out!",
-                "forfeited": "{{name}} bowed out.",
-                "forfeited-gone": "{{name}} lost the connection and bowed out.",
-                "forfeit": "Bow out",
-                "forfeit-confirm": "Bow out of this match? Your friend takes the win.",
-                "spectating": "You are watching this match.",
+                "round": "ラウンド{{round}}",
+                "game": "{{game}}しあいめ ({{total}}しあいちゅう)",
+                "your-move": "きみの ばんだ!",
+                "waiting": "{{names}}を まっている…",
+                "you-down": "きみは この しあいから だつらくした。のこりを みまもろう!",
+                "fainted": "{{name}}は たおれた!",
+                "forfeited": "{{name}}は きけんした。",
+                "forfeited-gone": "{{name}}は せつぞくが きれて きけんした。",
+                "forfeit": "きけんする",
+                "forfeit-confirm": "この しあいを きけんする? あいての かちに なるよ。",
+                "spectating": "この しあいを けんぶつちゅう。",
                 "aborted": "一つの席に開始が届かなかったため、試合は始まる前に中止されました。チケットは払い戻され、記録は残りません。"
             },
             "result": {
-                "win-team": "Team {{team}} takes it!",
-                "win-you": "You take it!",
-                "draw": "A draw — both sides fought to a standstill.",
-                "by-ko": "The last one standing wins.",
-                "by-turn-limit": "Time! The healthier team takes it.",
-                "by-forfeit": "Won by bow-out.",
-                "claimed": "Recorded as a claimed result. Sparring is for fun — nothing about it is official.",
-                "series": "Series: {{tally}}",
-                "series-won": "Team {{team}} takes the series!",
-                "rematch": "Rematch",
-                "done": "Done",
+                "win-team": "チーム{{team}}の かち!",
+                "win-you": "きみの かち!",
+                "draw": "ひきわけ — どちらも ゆずらなかった。",
+                "by-ko": "さいごまで たっていた ほうの かち。",
+                "by-turn-limit": "じかんぎれ! HPの おおい チームの かち。",
+                "by-forfeit": "あいての きけんで かち。",
+                "claimed": "じこしんこくの けっかとして きろく。くみては あそびなので、こうしきな ものでは ない。",
+                "series": "せんせき: {{tally}}",
+                "series-won": "チーム{{team}}が シリーズを せいした!",
+                "rematch": "もう いっかい",
+                "done": "おわる",
                 "announce": "{{outcome}} {{reason}}"
             },
-            "title": "Marowak Dojo",
-            "leave": "Leave the mat",
+            "title": "ガラガラどうじょう",
+            "leave": "どうじょうを でる",
             "belt": {
-                "white": "White Belt",
-                "yellow": "Yellow Belt",
-                "orange": "Orange Belt",
-                "green": "Green Belt",
-                "blue": "Blue Belt",
-                "brown": "Brown Belt",
-                "black": "Black Belt"
+                "white": "しろおび",
+                "yellow": "きおび",
+                "orange": "だいだいおび",
+                "green": "みどりおび",
+                "blue": "あおおび",
+                "brown": "ちゃおび",
+                "black": "くろおび"
             },
             "ruleset": {
-                "bare": "the bare mat",
-                "pillars": "pillars",
-                "hazard": "pillars and traps",
-                "tide": "pillars and water",
-                "master": "the master's mat"
+                "bare": "なにもない どうじょう",
+                "pillars": "はしら",
+                "hazard": "はしらと ワナ",
+                "tide": "はしらと みず",
+                "master": "しはんの どうじょう"
             },
             "rule": {
-                "bare": "nothing to hide behind",
-                "pillars": "pillars",
-                "water": "water",
-                "traps": "traps"
+                "bare": "かくれる ばしょ なし",
+                "pillars": "はしら",
+                "water": "みず",
+                "traps": "ワナ"
             },
             "sync": {
                 "title": "レベルシンク",
@@ -1288,68 +1288,68 @@
                 "cancel": "まだ やめておく"
             },
             "mazes": {
-                "lede": "Every fighter here is somebody you know. That is the point.",
+                "lede": "ここの あいては みんな きみの しりあいだ。それが ねらいだ。",
                 "sync-lede": "レベルシンク: しあいの レベルを こえる なかまは そのレベルの ぶんしんとして たたかう。そろえるのは レベルだけで、わざも もちものも IQも ついていく。なにが かわるかは あがる まえに ぜんぶ みせる。",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "ruleset": "Level cap {{cap}} · {{hazards}}",
-                "fight": "Step up",
-                "fight-a11y": "Fight {{name}}",
-                "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first",
+                "tickets": "チケット: {{tickets}} · きょうは あと {{remaining}}まい もらえる",
+                "ruleset": "レベルじょうげん {{cap}} · {{hazards}}",
+                "fight": "いどむ",
+                "fight-a11y": "{{name}}に いどむ",
+                "won": "· {{count}}かい かった",
+                "locked": "まだ ひらかない — さきに {{belt}}を てにいれよう",
                 "open-mat": "じゆう たいせん",
                 "open-mat-on": "オン: レベルシンクなし。どうぐぶくろも もっていけるが、かっても なにも もらえない。",
                 "open-mat-off": "オフ: ふつうの ルール。レベルシンクあり、どうぐぶくろなし、おびと チケットが もらえる。"
             },
             "spar": {
-                "empty": "The mats are empty."
+                "empty": "どうじょうには だれも いない。"
             },
             "belts": {
-                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
-                "held": "— earned",
-                "not-held": "— not yet",
-                "opens": "Opens: {{rulesets}}",
-                "opens-nothing": "Opens nothing further — the wall ends here.",
-                "prizes": "First-clear prizes",
+                "lede": "ガラガラは まいあさ めいよの かべを はく。ほとんど まだ まっしろだ。",
+                "held": "— かくとく",
+                "not-held": "— まだ",
+                "opens": "ひらく: {{rulesets}}",
+                "opens-nothing": "これより さきは ない — かべは ここで おわり。",
+                "prizes": "はつクリア賞",
                 "prize": "{{item}} ×{{qty}}"
             },
             "results": {
-                "title": "Bout results",
-                "subtitle": "Marowak Dojo",
-                "won": "A clean win.",
-                "lost": "Down on the mat.",
-                "won-body": "Marowak nods once. That is the whole ceremony.",
-                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
-                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
-                "belt": "Earned the {{belt}}",
-                "prize": "First-clear prize: {{item}} ×{{qty}}",
-                "tickets": "Earned {{count}} dojo ticket(s)",
-                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
-                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
-                "team": "On the mat",
-                "leave": "Leave the mat",
+                "title": "しあいの けっか",
+                "subtitle": "ガラガラどうじょう",
+                "won": "みごとな かちだ。",
+                "lost": "マットに しずんだ。",
+                "won-body": "ガラガラが いちど うなずいた。しきは それだけだ。",
+                "won-belt-body": "ガラガラが いちど うなずき、かべに きみの なまえを かいた: {{belt}}。",
+                "lost-body": "ガラガラが てを さしのべた。「じゅんびが できたら、また こい。」",
+                "belt": "{{belt}}を かくとく",
+                "prize": "はつクリア賞: {{item}} ×{{qty}}",
+                "tickets": "どうじょうチケットを {{count}}まい かくとく",
+                "tickets-capped": "{{count}}まいは かぞえられなかった — きょうの チケットは じょうげんに たっした",
+                "no-writes": "ここでの できごとは そとに ついてこない。けいけんちも どうぐも きずも のこらない。",
+                "team": "しゅつじょう メンバー",
+                "leave": "どうじょうを でる",
                 "open-mat": "じゆう たいせん: おびも チケットも しょうひんも なし。ただの ひとしあいだ。"
             },
             "bout": {
                 "marowak-first": {
-                    "name": "Marowak, the first lesson"
+                    "name": "ガラガラ、さいしょの おしえ"
                 },
                 "bidoof-gang": {
-                    "name": "The Bidoof gang, all four"
+                    "name": "ビッパ一家、4にん そろって"
                 },
                 "magnemite-patrol": {
-                    "name": "Magnemite's patrol drill"
+                    "name": "コイルの パトロール くんれん"
                 },
                 "kecleon-dispute": {
-                    "name": "The Kecleon brothers' berry dispute"
+                    "name": "カクレオン兄弟の きのみ げんか"
                 },
                 "team-rascal": {
-                    "name": "Team Rascal, allegedly training"
+                    "name": "チーム・ワルガキ、しゅぎょうちゅう (らしい)"
                 },
                 "team-alakazam": {
-                    "name": "Team Alakazam, visiting"
+                    "name": "チーム・フーディン、ほうもんちゅう"
                 },
                 "marowak-last": {
-                    "name": "Marowak, the last lesson"
+                    "name": "ガラガラ、さいごの おしえ"
                 }
             }
         },
@@ -1499,225 +1499,225 @@
         },
         "yard": {
             "dialog": {
-                "title": "Play Yard",
-                "pick": "Pick a table",
+                "title": "あそびば",
+                "pick": "テーブルを えらぼう",
                 "tab-tables": "テーブル",
                 "tab-prizes": "けいひん"
             },
             "station": {
-                "notice": "Play Yard",
-                "chess": "Chess Table",
-                "gummi": "Gummi Drop Table",
-                "memory": "Concentration Table"
+                "notice": "あそびば",
+                "chess": "チェスの テーブル",
+                "gummi": "グミドロップの テーブル",
+                "memory": "しんけいすいじゃくの テーブル"
             },
             "opening": {
-                "1": "Oh — hey! You found the yard. Nobody ever finds the yard.",
-                "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
-                "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
-                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
-                "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
+                "1": "あっ、やあ! あそびばを みつけたんだね。ここ、だれも みつけて くれないんだよ。",
+                "2": "テーブルは ただ。ルールは ボードに かいてある。かったら あそびけん、まけたら リターンマッチ。",
+                "3": "でゲス! あさから ずっと グミを おとしてるでゲス。かってるでゲス。たぶん。",
+                "4": "ビッパに まけるのに あきたら、チェスの テーブルは こちらだ。ゆっくり かんがえると いい。",
+                "5": "だれも いなかったら? それでも すわってよ。ボクが あいて するから。いつだって あいて するから!"
             },
             "board": {
-                "selected": "selected",
-                "legal": "legal move"
+                "selected": "せんたくちゅう",
+                "legal": "うごかせる ます"
             },
             "game": {
                 "chess": {
-                    "name": "Chess",
-                    "blurb": "The Bidoof Gang against Team Rascal. Full rules, no clock unless you want one."
+                    "name": "チェス",
+                    "blurb": "ビッパ一家 たい チーム・ワルガキ。ルールは ほんかくてき。とけいは つけたい ときだけ。"
                 },
                 "gummi": {
-                    "name": "Gummi Drop",
-                    "blurb": "Drop gummis down the chutes. Four in a row takes the jar."
+                    "name": "グミドロップ",
+                    "blurb": "グミを レーンに おとそう。4つ ならべたら びんは きみのもの。"
                 },
                 "memory": {
-                    "name": "Concentration",
-                    "blurb": "Face-down portraits, two flips a turn. Two to four players."
+                    "name": "しんけいすいじゃく",
+                    "blurb": "うらがえしの かおカード。1ターンに 2まい めくる。2〜4にんで あそべる。"
                 },
-                "moves": "Moves",
-                "no-moves": "No moves yet.",
-                "clock": "Clock",
-                "clock-off": "Off",
-                "clock-minutes": "{{n}} minutes",
-                "clock-left": "{{time}} left",
-                "your-turn": "Your turn.",
-                "their-turn": "{{who}} is thinking.",
-                "waiting": "Waiting for the table.",
-                "draw-offered": "A draw has been offered.",
-                "offer-draw": "Offer draw",
-                "accept-draw": "Accept draw",
-                "resign": "Resign",
-                "claim-threefold": "Claim draw (repetition)",
-                "claim-fifty-move": "Claim draw (fifty moves)"
+                "moves": "きろく",
+                "no-moves": "まだ だれも うごかしていない。",
+                "clock": "とけい",
+                "clock-off": "なし",
+                "clock-minutes": "{{n}}ふん",
+                "clock-left": "のこり {{time}}",
+                "your-turn": "きみの ばんだ。",
+                "their-turn": "{{who}}が かんがえている。",
+                "waiting": "テーブルを まっている。",
+                "draw-offered": "ひきわけが ていあん された。",
+                "offer-draw": "ひきわけを ていあん",
+                "accept-draw": "ひきわけに おうじる",
+                "resign": "こうさん",
+                "claim-threefold": "ひきわけを せんげん (くりかえし)",
+                "claim-fifty-move": "ひきわけを せんげん (50て ルール)"
             },
             "lobby": {
-                "seats": "Seats",
-                "ready": "ready",
-                "waiting": "not ready",
-                "ready-up": "Ready",
-                "unready": "Not ready",
-                "remove": "Ask to stand",
-                "empty": "Nobody is seated yet.",
-                "spectators": "{{n}} watching",
-                "invite": "Ask someone to play",
-                "start": "Start",
-                "leave": "Leave the table",
-                "you": "You",
-                "peer": "Traveller {{id}}"
+                "seats": "せき",
+                "ready": "じゅんびOK",
+                "waiting": "じゅんびちゅう",
+                "ready-up": "じゅんび できた",
+                "unready": "やっぱり まって",
+                "remove": "せきを たって もらう",
+                "empty": "まだ だれも すわっていない。",
+                "spectators": "{{n}}にんが けんぶつちゅう",
+                "invite": "だれかを さそう",
+                "start": "はじめる",
+                "leave": "テーブルを はなれる",
+                "you": "きみ",
+                "peer": "たびびと {{id}}"
             },
             "result": {
-                "claimed": "You claimed the game",
-                "draw": "A draw",
-                "lost": "They claimed the game",
-                "tickets": "{{n}} play tickets",
-                "capped": "no tickets — that's today's lot"
+                "claimed": "きみの かち",
+                "draw": "ひきわけ",
+                "lost": "あいての かち",
+                "tickets": "あそびけん {{n}}まい",
+                "capped": "あそびけんは なし — きょうの ぶんは おしまい"
             },
             "end": {
-                "resigned": "someone left the table",
-                "agreed-draw": "agreed a draw"
+                "resigned": "だれかが テーブルを はなれた",
+                "agreed-draw": "はなしあいで ひきわけ"
             },
             "chess": {
-                "board": "Chess board, eight by eight",
-                "promote": "Promote to",
-                "promote-cancel": "Pick another square",
-                "promote-queen": "Queen",
-                "promote-rook": "Rook",
-                "promote-bishop": "Bishop",
-                "promote-knight": "Knight",
+                "board": "チェスばん、8×8",
+                "promote": "プロモーション",
+                "promote-cancel": "べつの ますを えらぶ",
+                "promote-queen": "クイーン",
+                "promote-rook": "ルーク",
+                "promote-bishop": "ビショップ",
+                "promote-knight": "ナイト",
                 "side": {
-                    "gang": "the Bidoof Gang",
-                    "rascal": "Team Rascal"
+                    "gang": "ビッパ一家",
+                    "rascal": "チーム・ワルガキ"
                 },
                 "log": {
                     "move": "{{n}}. {{move}}"
                 },
                 "end": {
-                    "checkmate": "checkmate",
-                    "stalemate": "stalemate",
-                    "threefold": "draw by repetition",
-                    "fifty-move": "draw by the fifty-move rule",
-                    "material": "draw — not enough pieces left to mate"
+                    "checkmate": "チェックメイト",
+                    "stalemate": "ステイルメイト",
+                    "threefold": "くりかえしで ひきわけ",
+                    "fifty-move": "50て ルールで ひきわけ",
+                    "material": "ひきわけ — メイトできる コマが たりない"
                 },
                 "cell": {
-                    "empty": "{{square}}, empty",
-                    "gang-pawn": "{{square}}, Gang Bidoof",
-                    "gang-knight": "{{square}}, Gang Corphish",
-                    "gang-bishop": "{{square}}, Gang Sunflora",
-                    "gang-rook": "{{square}}, Gang Loudred",
-                    "gang-queen": "{{square}}, Gang Chatot",
-                    "gang-king": "{{square}}, Gang Wigglytuff",
-                    "rascal-pawn": "{{square}}, Rascal Grimer",
-                    "rascal-knight": "{{square}}, Rascal Shuppet",
-                    "rascal-bishop": "{{square}}, Rascal Zubat",
-                    "rascal-rook": "{{square}}, Rascal Koffing",
-                    "rascal-queen": "{{square}}, Rascal Drifblim",
-                    "rascal-king": "{{square}}, Rascal Skuntank"
+                    "empty": "{{square}}、から",
+                    "gang-pawn": "{{square}}、ビッパ一家の ビッパ",
+                    "gang-knight": "{{square}}、ビッパ一家の ヘイガニ",
+                    "gang-bishop": "{{square}}、ビッパ一家の キマワリ",
+                    "gang-rook": "{{square}}、ビッパ一家の ドゴーム",
+                    "gang-queen": "{{square}}、ビッパ一家の ペラップ",
+                    "gang-king": "{{square}}、ビッパ一家の プクリン",
+                    "rascal-pawn": "{{square}}、ワルガキの ベトベター",
+                    "rascal-knight": "{{square}}、ワルガキの カゲボウズ",
+                    "rascal-bishop": "{{square}}、ワルガキの ズバット",
+                    "rascal-rook": "{{square}}、ワルガキの ドガース",
+                    "rascal-queen": "{{square}}、ワルガキの フワライド",
+                    "rascal-king": "{{square}}、ワルガキの スカタンク"
                 }
             },
             "gummi": {
-                "board": "Gummi Drop board, seven chutes, six rows",
+                "board": "グミドロップの ボード、7レーン 6だん",
                 "log": {
-                    "drop": "Seat {{seat}} dropped into chute {{col}}"
+                    "drop": "せき{{seat}}が レーン{{col}}に おとした"
                 },
                 "end": {
-                    "line": "four in a row",
-                    "full": "the board filled up — a draw"
+                    "line": "4つ ならんだ",
+                    "full": "ボードが うまった — ひきわけ"
                 },
                 "cell": {
-                    "empty": "Chute {{col}}, row {{row}}, empty",
-                    "filled": "Chute {{col}}, row {{row}}, {{gummi}} from seat {{seat}}"
+                    "empty": "レーン{{col}}、{{row}}だんめ、から",
+                    "filled": "レーン{{col}}、{{row}}だんめ、せき{{seat}}の {{gummi}}"
                 }
             },
             "memory": {
-                "board": "Concentration board, six by four",
+                "board": "しんけいすいじゃくの ボード、6×4",
                 "log": {
-                    "match": "Seat {{seat}} took a pair",
-                    "miss": "Seat {{seat}} missed"
+                    "match": "せき{{seat}}が ペアを とった",
+                    "miss": "せき{{seat}}は はずれ"
                 },
                 "end": {
-                    "pairs": "all the pairs are gone",
-                    "tied": "all the pairs are gone — a tie"
+                    "pairs": "ペアが ぜんぶ なくなった",
+                    "tied": "ペアが ぜんぶ なくなった — ひきわけ"
                 },
                 "cell": {
-                    "down": "Card {{n}}, face down",
-                    "up": "Card {{n}}, face up",
-                    "claimed": "Card {{n}}, taken by seat {{seat}}"
+                    "down": "カード{{n}}、うらむき",
+                    "up": "カード{{n}}、おもてむき",
+                    "claimed": "カード{{n}}、せき{{seat}}が とった"
                 }
             },
             "persona": {
                 "munchlax": {
-                    "name": "Munchlax",
-                    "greet": "Best of three? …That's the same as best of one but longer. I like longer.",
-                    "tell": "I'm going to take whatever you leave lying about. I'm telling you now so it's fair.",
-                    "win": "I WON! Did you see? Someone tell Bidoof I won.",
-                    "lose": "Aw. Again? Again. Sit down, again.",
-                    "draw": "Nobody won. That means we both have to stay. Excellent."
+                    "name": "ゴンベ",
+                    "greet": "3かい しょうぶ? …1かい しょうぶと おなじで、ながいだけだよね。ながいの すき。",
+                    "tell": "きみが おきっぱなしに したものは ぜんぶ もらうよ。フェアに なるように いま いっとくね。",
+                    "win": "かった! みた? だれか ビッパに ボクが かったって いって!",
+                    "lose": "あーあ。もう いっかい? もう いっかい。すわって、もう いっかい。",
+                    "draw": "だれも かってない。ってことは ふたりとも まだ かえれないね。さいこう。"
                 },
                 "alakazam": {
-                    "name": "Alakazam",
-                    "greet": "Three moves ahead is enough for this table. I will not pretend otherwise.",
-                    "tell": "I see your threat. I do not always see the one behind it.",
-                    "win": "Well played to the eighth move. Come back and take the ninth.",
-                    "lose": "You saw further than I did. That is worth more than the ticket.",
-                    "draw": "Even. Rare, and honestly earned."
+                    "name": "フーディン",
+                    "greet": "この テーブルなら 3て さきを よめば じゅうぶんだ。それ いじょうの ふりは しない。",
+                    "tell": "きみの ねらいは みえている。その うしろの ねらいまで いつも みえるとは かぎらないが。",
+                    "win": "8てめまでは みごとだった。つぎは 9てめを とりに きなさい。",
+                    "lose": "きみは わたしより さきを みていた。それは あそびけん いじょうの ねうちが ある。",
+                    "draw": "ごかくだ。めずらしいし、せいせいどうどうと かちとったものだ。"
                 },
                 "bidoof": {
-                    "name": "Bidoof",
-                    "greet": "Yup yup! I don't really have a plan. That's the fun bit!",
-                    "tell": "I'm just going to put it somewhere and see what happens.",
-                    "win": "I won! I won and I don't know how!",
-                    "lose": "Aw shucks. Good game though! Real good game.",
-                    "draw": "A tie! That's like both of us winning, right?"
+                    "name": "ビッパ",
+                    "greet": "でゲス! さくせんは とくに ないでゲス。そこが たのしいところでゲス!",
+                    "tell": "てきとうに おいて どうなるか みてみるでゲス。",
+                    "win": "かったでゲス! かったけど どうして かったのか わからないでゲス!",
+                    "lose": "あちゃー。でも いい しょうぶだったでゲス! ほんとに いい しょうぶ。",
+                    "draw": "ひきわけでゲス! ふたりとも かったような もんでゲスね?"
                 },
                 "chatot": {
-                    "name": "Chatot",
-                    "greet": "The Guildmaster taught me this. He is terrible at it. I am worse.",
-                    "tell": "If you leave something big out, I am taking it. I will not think about why.",
-                    "win": "Squawk! Note it in the ledger. Note it TWICE.",
-                    "lose": "That was a trap. That was clearly a trap. I walked right in.",
-                    "draw": "A draw. Acceptable. Barely. Squawk."
+                    "name": "ペラップ",
+                    "greet": "おやかたさまに おそわった。おやかたさまは へたくそだ。わたしは もっと へただ。",
+                    "tell": "おおきな コマを ほうっておいたら いただく。なぜかは かんがえない。",
+                    "win": "♪♪! ちょうぼに かいておけ。2かい かいておけ!",
+                    "lose": "わなだった。どう みても わなだった。まんまと はまった。",
+                    "draw": "ひきわけ。まあ よかろう。ぎりぎりだが。♪"
                 },
                 "wobbuffet": {
-                    "name": "Wobbuffet",
-                    "greet": "Wobbuffet! (He would like to play. That is all he ever says.)",
-                    "tell": "He remembers about half of what he sees. He is honest about which half he doesn't.",
-                    "win": "WOBBUFFET! (He is very pleased.)",
-                    "lose": "Wob… buffet. (He takes it well.)",
-                    "draw": "Wobbuffet? (He seems to think that counts.)"
+                    "name": "ソーナンス",
+                    "greet": "ソーナンス! (あそびたいらしい。いつも それしか いわない。)",
+                    "tell": "みたものの はんぶんくらいは おぼえている。どっちの はんぶんを わすれたかは しょうじきに おしえてくれる。",
+                    "win": "ソーーナンス! (とても うれしそうだ。)",
+                    "lose": "ソー… ナンス。(すなおに うけとめている。)",
+                    "draw": "ソーナンス? (それも ありだと おもっているらしい。)"
                 }
             },
             "prize": {
                 "table-gummi": {
-                    "name": "Gummi Drop table",
-                    "blurb": "A table for your home. Opens the same lobby the yard's does."
+                    "name": "グミドロップの テーブル",
+                    "blurb": "いえに おける テーブル。あそびばと おなじ ロビーが ひらく。"
                 },
                 "table-chess": {
-                    "name": "Chess table",
-                    "blurb": "Bidoof Gang set included. Nobody knows where the Wigglytuff piece came from."
+                    "name": "チェスの テーブル",
+                    "blurb": "ビッパ一家の コマつき。プクリンの コマが どこから きたのかは だれも しらない。"
                 },
                 "table-memory": {
-                    "name": "Concentration table",
-                    "blurb": "A table for your home, and a deck that is never in the same order twice."
+                    "name": "しんけいすいじゃくの テーブル",
+                    "blurb": "いえに おける テーブルと、にどと おなじ ならびに ならない カード。"
                 },
                 "phrase-good-game": {
-                    "name": "Quick chat: “Good game!”",
-                    "blurb": "Say it and mean it. Mostly."
+                    "name": "クイックチャット:「いい しょうぶだった!」",
+                    "blurb": "こころを こめて いおう。だいたいは。"
                 },
                 "phrase-your-move": {
-                    "name": "Quick chat: “Your move.”",
-                    "blurb": "For when the silence has gone on long enough."
+                    "name": "クイックチャット:「きみの ばんだよ。」",
+                    "blurb": "ちんもくが ながすぎる ときに。"
                 },
                 "phrase-rematch": {
-                    "name": "Quick chat: “Rematch?”",
-                    "blurb": "The only word the yard really needs."
+                    "name": "クイックチャット:「もう いっかい?」",
+                    "blurb": "あそびばに ほんとうに ひつような ことばは これだけ。"
                 },
                 "title-regular": {
-                    "name": "Title: Yard Regular",
-                    "blurb": "You are here most days. Everyone has noticed."
+                    "name": "しょうごう: あそびばの じょうれん",
+                    "blurb": "ほぼ まいにち きている。みんな きづいている。"
                 },
                 "title-good-sport": {
-                    "name": "Title: Good Sport",
-                    "blurb": "Awarded for the games you lost well."
+                    "name": "しょうごう: いさぎよい まけっぷり",
+                    "blurb": "じょうずに まけた しょうぶへの ごほうび。"
                 }
             },
             "prizes": {
@@ -1744,70 +1744,70 @@
             }
         },
         "rps": {
-            "title": "Rock-Paper-Scissors",
+            "title": "じゃんけん",
             "station": {
-                "label": "Loudred — Hand Game"
+                "label": "ドゴーム — じゃんけん"
             },
             "hub": {
-                "walk-up": "Loudred has both fists behind his back and is already telling somebody about it.",
-                "after-win": "You BEAT me. …You beat me because you listened. Come back and listen again tomorrow — I'll be right here. You'll hear me.",
-                "after-loss": "Come back any time! I'll play anyone who stands still long enough!",
-                "after-away": "Loudred keeps his fists behind his back, in case you turn round."
+                "walk-up": "ドゴームは りょうての こぶしを せなかに かくして、もう だれかに その はなしを している。",
+                "after-win": "オレに かった!! …きいてたから かてたんだ。あした また ききに こい — オレは ここに いる。ちゃんと きこえるさ。",
+                "after-loss": "いつでも こい! じっと している やつなら だれとでも あそぶぞ!",
+                "after-away": "ドゴームは こぶしを せなかに かくしたままだ。きみが ふりむいた ときの ために。"
             },
             "ui": {
-                "tell-label": "Today's tell",
-                "score": "You {{you}} – {{them}} {{opponent}}",
-                "first-to": "First to {{n}} rounds takes the set. Draws don't count.",
-                "threw": "{{who}} threw {{throw}}.",
-                "you": "You",
-                "choose": "Pick your throw",
-                "result-win": "You win the round.",
-                "result-loss": "{{opponent}} wins the round.",
-                "result-draw": "A draw — nobody scores.",
-                "set-win": "You take the set, {{you}}–{{them}}.",
-                "set-loss": "{{opponent}} takes the set, {{them}}–{{you}}.",
-                "again": "Again",
-                "leave": "Walk away",
-                "done": "Done"
+                "tell-label": "きょうの ヒント",
+                "score": "きみ {{you}} – {{them}} {{opponent}}",
+                "first-to": "さきに {{n}}ラウンド とった ほうの かち。あいこは かぞえない。",
+                "threw": "{{who}}は {{throw}}を だした。",
+                "you": "きみ",
+                "choose": "なにを だす?",
+                "result-win": "この ラウンドは きみの かち。",
+                "result-loss": "この ラウンドは {{opponent}}の かち。",
+                "result-draw": "あいこ — どちらも ポイントなし。",
+                "set-win": "きみの しょうり! {{you}}–{{them}}。",
+                "set-loss": "{{opponent}}の しょうり。{{them}}–{{you}}。",
+                "again": "もう いっかい",
+                "leave": "たちさる",
+                "done": "おわる"
             },
             "throw": {
-                "rock": "Rock",
-                "paper": "Paper",
-                "scissors": "Scissors"
+                "rock": "グー",
+                "paper": "パー",
+                "scissors": "チョキ"
             },
             "opponent": {
                 "loudred": {
-                    "name": "Loudred",
-                    "greet": "BEST OF THREE! …Sorry. Best of three. I can do quiet. Watch me do quiet.",
-                    "tell": "I'M GOING WITH {{throw}}. …I did it again, didn't I. Look — I'd only have said it louder later.",
-                    "taunt": "I HAVEN'T CHANGED MY MIND. You'd have heard me change my mind.",
-                    "round-win": "You LISTENED. Nobody listens. …I'm not even cross. I'm mostly impressed.",
-                    "round-loss": "HA! That's ONE! Wobbuffet! WOBBUFFET, did you hear that?",
-                    "round-draw": "Same throw! …That's not nothing, that's two of us with the one idea.",
-                    "set-win": "You took it. You took it because you listened to me — do you know how rarely that goes well for me?",
-                    "set-loss": "THAT'S THE SET! Say it back to me. I want to hear somebody else say it.",
-                    "again": "Again. Same hands, same volume, same me. I'll tell you what I'm doing. I always do."
+                    "name": "ドゴーム",
+                    "greet": "3かい しょうぶだ!! …わるい。3かい しょうぶだ。しずかにも できるぞ。みてろ、しずかに するからな。",
+                    "tell": "オレは {{throw}}を だすぞ!! …また いっちまった。まあいい、どうせ あとで もっと おおきな こえで いってたさ。",
+                    "taunt": "きもちは かわってないぞ!! かわってたら きこえてた はずだ。",
+                    "round-win": "きいてたのか!! だれも きかないのに。…おこっちゃ いない。むしろ かんしんしてる。",
+                    "round-loss": "ハッ! まず 1かい!! ソーナンス! ソーナンス、きいたか!?",
+                    "round-draw": "あいこだ! …わるくないぞ、ふたりして おなじ かんがえだ。",
+                    "set-win": "きみの かちだ。オレの はなしを きいてたから かったんだ — それが オレに とって うまく いくなんて、めったに ないんだぞ?",
+                    "set-loss": "オレの しょうりだ!! くりかえして いってくれ。ほかの だれかが いうのを ききたいんだ。",
+                    "again": "もう いっかいだ。おなじ て、おなじ こえ、おなじ オレ。なにを だすか おしえてやる。いつも そうだからな。"
                 }
             }
         },
         "home": {
             "closed": {
-                "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
+                "1": "草ぼうぼうの道が ひろばから西へのびている。その先には、町の人が もう話題にしなくなった住まいの土地がある。ペルシアンが権利書を渡すまで門は閉じたまま――渡してくれるのは、ギルドが きみのチームを迎えてからだ。入団のあとで また来よう。"
             },
             "plot": {
-                "tent": "Your Tent",
-                "leave": "Leave",
+                "tent": "きみのテント",
+                "leave": "出る",
                 "sign": {
-                    "1": "The paint has washed to a whisper: …OME. Someone has carved fresh letters beneath it: YOURS.",
-                    "label": "Weathered Sign"
+                    "1": "ペンキは ささやきほどに うすれている：…ホーム。その下に、だれかが新しい文字を ほりこんでいた：きみの。",
+                    "label": "古びた看板"
                 },
                 "pond": {
                     "1": "本物の水が、ひとりでに流れている。戸口からでも音が聞こえるほど近い。ただし、ここでは何も釣れない――竿も記録も、その三つを仕切る長老も「みなと」にいて、ナマズンは動く気がない。",
                     "label": "水べ"
                 },
-                "door": "Your Door",
+                "door": "きみの とびら",
                 "inside": {
-                    "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls — Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
+                    "tent": "キャンバス地に ねぶくろ、ランプがひとつ、ふみかためた土の床。いまは これで全部だ。テントは きみを入れてはくれるが、家具も同居人も入らないので、ここで並べかえるものは まだない。模様替えは壁から始まる――ペルシアンの銀行が、銀行に預けたお金で買える小屋の権利書を売っている。小屋が、ものを置ける最初の部屋になる。"
                 },
                 "wares": {
                     "label": "カクレオンの どうぐや"
@@ -1815,104 +1815,104 @@
             },
             "persian": {
                 "tier0": {
-                    "1": "You. The small team. The guild bunks are full — Ampharos has started stacking recruits like firewood.",
-                    "2": "West of the square there is a road nobody has walked in years. At the end of it, a plot. I hold the deed.",
-                    "3": "A plot of… grass?",
-                    "4": "A plot of POTENTIAL. And a tent. The tent is free — it would embarrass this bank to charge for canvas.",
-                    "5": "Walls come later, and walls cost. A cabin. A house. An extension, if you insist on breeding ambition. The bank will remember the terms when you are ready.",
-                    "6": "We will take it! …We will take it?",
-                    "7": "Interest is only the world remembering it lent you something. Walk west. Try not to get forgotten again."
+                    "1": "きみたち。小さなチームだね。ギルドの寝床は満員だ――デンリュウは新入りを まきみたいに積みあげ始めている。",
+                    "2": "ひろばの西に、何年もだれも歩いていない道がある。そのつきあたりに土地がひとつ。権利書は わたしが持っている。",
+                    "3": "土地って……草の？",
+                    "4": "可能性の土地だ。それとテント。テントは ただでいい――布きれに お金を取るなど、この銀行の恥だからね。",
+                    "5": "壁は あとからだ。そして壁は お金がかかる。小屋。家。増築――野心を育てたいと言うのならね。準備ができたら、条件は銀行が覚えておく。",
+                    "6": "もらいます！ ……もらうんですよね？",
+                    "7": "利子とは、世界が きみに 何かを 貸したと 思い出すことに すぎない。西へ行きたまえ。二度と忘れられないように。"
                 },
                 "tier1": {
-                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once.",
-                    "buy": "Persian: “One cabin. Four walls, one door, and the bank's compliments. Do not lean on the door.”"
+                    "hint": "小屋。壁が四つ、とびらがひとつ、すきま風はゼロ。そんな考えを だれかに貸した覚えが 銀行にはある。",
+                    "buy": "ペルシアン「小屋をひとつ。壁が四つ、とびらがひとつ、それに銀行からの ごあいさつだ。とびらに もたれないように」"
                 },
                 "tier2": {
-                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose.",
-                    "buy": "Persian: “A house. Rooms with names, dear. Try to give them nice ones.”"
+                    "hint": "ちゃんとした家。名前のある部屋。テントが わざと せまく感じられるようになったら、また聞きに来たまえ。",
+                    "buy": "ペルシアン「家だ。名前のある部屋だよ、きみ。すてきな名前を つけてやりたまえ」"
                 },
                 "tier3": {
-                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is.",
-                    "buy": "Persian: “An extension. You have officially outgrown your own walls, which is the only kind of growing this bank respects.”"
+                    "hint": "増築。自分の壁が せまくなったチームのために。高くつく――記憶の大量買いは いつだってそうだ。",
+                    "buy": "ペルシアン「増築だ。きみは正式に、自分の壁より大きくなった。この銀行が認める成長は それだけだよ」"
                 },
                 "tier4": {
-                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back.",
-                    "buy": "Persian: “A yard. Fenced sky. There is nothing left on that road to sell you — congratulations, and do come in for tea.”"
+                    "hint": "庭。柵で囲った空、きみだけの天気。西の道が返せる最後のものだ。",
+                    "buy": "ペルシアン「庭だ。柵で囲った空。あの道には もう売れるものは残っていない――おめでとう。お茶でも飲んでいきたまえ」"
                 }
             },
             "tier0": {
-                "name": "Campsite"
+                "name": "キャンプ地"
             },
             "tier1": {
-                "name": "Cabin"
+                "name": "小屋"
             },
             "tier2": {
-                "name": "House"
+                "name": "家"
             },
             "tier3": {
-                "name": "Extension"
+                "name": "増築"
             },
             "tier4": {
-                "name": "Yard"
+                "name": "庭"
             },
             "layer": {
-                "floor": "Ground",
-                "rug": "Rug",
-                "object": "Floor",
-                "wall": "Wall",
-                "surface": "Tabletop"
+                "floor": "地面",
+                "rug": "しきもの",
+                "object": "床",
+                "wall": "壁",
+                "surface": "台の上"
             },
             "room": {
                 "travel": "部屋と外への移動",
-                "main": "Main Room",
-                "ext": "Back Room",
-                "yard": "Yard"
+                "main": "メインルーム",
+                "ext": "奥の部屋",
+                "yard": "庭"
             },
             "furniture": {
-                "chest": "Chest",
-                "sign": "Yard Sign",
-                "pot": "Clay Pot",
-                "tent": "Tent",
-                "fence": "Fence Post",
-                "campfire": "Campfire",
-                "bed": "Bed",
-                "table": "Table",
-                "chair_wood": "Wooden Chair",
-                "chair_soft": "Soft Chair",
-                "bookshelf": "Bookshelf",
-                "rug_round": "Round Rug",
-                "rug_long": "Long Rug",
-                "lamp": "Lamp",
-                "plant_leafy": "Leafy Plant",
-                "plant_tall": "Tall Plant",
-                "crate": "Crate",
-                "barrel": "Barrel",
-                "cushion": "Cushion",
-                "clock": "Wall Clock",
-                "painting_small": "Small Painting",
-                "painting_large": "Large Painting",
-                "window": "Window",
-                "banner": "Banner",
-                "stove": "Stove",
-                "bench": "Bench",
-                "mailbox": "Mailbox",
-                "well": "Well",
-                "vase": "Vase",
-                "teaset": "Tea Set",
-                "candle": "Candle",
-                "floor_tiles": "Floor Tiles",
-                "flowerbed": "Flower Bed",
-                "punching_bag": "Punching Bag",
-                "trophy_shelf": "Trophy Shelf",
-                "chess_table": "Chess Table",
-                "card_table": "Card Table",
-                "aquarium": "Aquarium",
-                "fish_mount": "Fish Mount",
-                "driftwood_table": "Driftwood Table",
-                "bell": "Bell",
-                "lantern_paper": "Paper Lantern",
-                "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque",
+                "chest": "たからばこ",
+                "sign": "にわの かんばん",
+                "pot": "つちの つぼ",
+                "tent": "テント",
+                "fence": "さくの くい",
+                "campfire": "たきび",
+                "bed": "ベッド",
+                "table": "テーブル",
+                "chair_wood": "きの イス",
+                "chair_soft": "ふかふかの イス",
+                "bookshelf": "ほんだな",
+                "rug_round": "まるい しきもの",
+                "rug_long": "ながい しきもの",
+                "lamp": "ランプ",
+                "plant_leafy": "はっぱの しょくぶつ",
+                "plant_tall": "せの たかい しょくぶつ",
+                "crate": "きばこ",
+                "barrel": "たる",
+                "cushion": "クッション",
+                "clock": "かけどけい",
+                "painting_small": "ちいさな え",
+                "painting_large": "おおきな え",
+                "window": "まど",
+                "banner": "たれまく",
+                "stove": "かまど",
+                "bench": "ベンチ",
+                "mailbox": "ゆうびんうけ",
+                "well": "いど",
+                "vase": "かびん",
+                "teaset": "ティーセット",
+                "candle": "ろうそく",
+                "floor_tiles": "ゆかタイル",
+                "flowerbed": "かだん",
+                "punching_bag": "サンドバッグ",
+                "trophy_shelf": "トロフィーだな",
+                "chess_table": "チェスの テーブル",
+                "card_table": "トランプの テーブル",
+                "aquarium": "すいそう",
+                "fish_mount": "さかなの はくせい",
+                "driftwood_table": "りゅうぼくの テーブル",
+                "bell": "かね",
+                "lantern_paper": "ちょうちん",
+                "lantern_stone": "いしどうろう",
+                "bidoof_plaque": "ビッパの たて",
                 "flowers_town_1": "きいろいはな",
                 "flowers_town_2": "あかいはな",
                 "flowers_town_3": "はなばたけ",
@@ -1969,85 +1969,85 @@
                 "gummi_table": "グミドロップの テーブル"
             },
             "editor": {
-                "title": "Home Editor",
-                "opened": "Home editor open. Arrows move the cursor.",
-                "closed": "Home editor closed. Everything is saved.",
-                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
-                "fits": "Fits here.",
-                "slots": "{{used}} of {{total}} spaces used",
-                "cursor-at": "Cursor at column {{x}}, row {{y}}",
-                "rooms": "Rooms",
-                "move": "Move the cursor",
-                "move-up": "Move the cursor up",
-                "move-down": "Move the cursor down",
-                "move-left": "Move the cursor left",
-                "move-right": "Move the cursor right",
-                "holding": "Holding {{item}}.",
+                "title": "模様替え",
+                "opened": "模様替えを開きました。矢印キーでカーソルを動かします。",
+                "closed": "模様替えを閉じました。すべて保存されています。",
+                "no-room": "まだ飾れる部屋がない――テントは テントだ。ペルシアンに小屋の権利書のことを聞いてみよう。家具を置ける最初の部屋は小屋だ。",
+                "fits": "ここに置けます。",
+                "slots": "{{total}}枠中{{used}}枠使用",
+                "cursor-at": "カーソル：{{x}}列、{{y}}行",
+                "rooms": "部屋",
+                "move": "カーソルを動かす",
+                "move-up": "カーソルを上へ",
+                "move-down": "カーソルを下へ",
+                "move-left": "カーソルを左へ",
+                "move-right": "カーソルを右へ",
+                "holding": "{{item}}を持っています。",
                 "save-failed": "{{item}}を保存できませんでした。まだ手に持っています。もう一度お試しください。",
                 "saving": "前の変更を保存しています。少しお待ちください。",
-                "empty-hands": "Nothing in hand. Pick something from the palette.",
-                "pick-something": "Pick a piece from the palette to place it.",
-                "selected": "{{item}} in hand.",
-                "placed": "{{item}} placed.",
-                "picked-up": "{{item}} picked up and put away.",
-                "rotated": "{{item}} turned.",
-                "no-rotation": "{{item}} only faces one way.",
-                "nothing-held": "Nothing in hand.",
-                "nothing-here": "Nothing here to pick up.",
-                "none-left": "You have no {{item}} left to place.",
-                "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
-                "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
-                "nothing-to-undo": "Nothing left to undo.",
-                "undone": "Undone.",
-                "wallpaper-set": "Walls redone in {{item}}.",
-                "floor-set": "Floor redone in {{item}}.",
-                "swatch-locked": "You do not own the {{item}} swatch yet.",
-                "no-swatch-outdoors": "The sky does not take wallpaper.",
-                "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
-                "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
+                "empty-hands": "何も持っていません。パレットから選んでください。",
+                "pick-something": "置くものをパレットから選んでください。",
+                "selected": "{{item}}を手に取りました。",
+                "placed": "{{item}}を置きました。",
+                "picked-up": "{{item}}を拾って しまいました。",
+                "rotated": "{{item}}の向きを変えました。",
+                "no-rotation": "{{item}}は一方向にしか向けられません。",
+                "nothing-held": "何も持っていません。",
+                "nothing-here": "ここには拾えるものがありません。",
+                "none-left": "置ける{{item}}が もう残っていません。",
+                "no-storage-room": "{{item}}の しまい場所がありません――そうこも バッグも いっぱいです。空きを作ってから、もう一度拾ってください。",
+                "stuck-in-storage": "{{item}}は上限超過分の受け取り箱（ロック中）で待っていますが、バッグがいっぱいなので取り出せません。バッグか そうこに空きを作ってから、もう一度お試しください。",
+                "nothing-to-undo": "取り消せる操作はもうありません。",
+                "undone": "取り消しました。",
+                "wallpaper-set": "壁を{{item}}に張りかえました。",
+                "floor-set": "床を{{item}}に張りかえました。",
+                "swatch-locked": "{{item}}の見本は まだ持っていません。",
+                "no-swatch-outdoors": "空に壁紙は はれない。",
+                "palette-empty": "家具が まだありません。カクレオンの いとこが ひろばに お店を出しています。",
+                "swatches-empty": "見本が まだありません。ダンジョンをクリアすると、どうぐやが その壁を売ってくれます。",
                 "art-pending": "イラスト準備中",
-                "row-label": "{{item}}, {{layer}}, {{count}} owned",
-                "swatch-label": "{{item}}, {{section}}",
+                "row-label": "{{item}}、{{layer}}、{{count}}個所持",
+                "swatch-label": "{{item}}、{{section}}",
                 "tab": {
-                    "cursor": "Cursor",
-                    "palette": "Furniture",
-                    "swatches": "Swatches"
+                    "cursor": "カーソル",
+                    "palette": "家具",
+                    "swatches": "見本"
                 },
                 "section": {
-                    "wall": "Wallpaper",
-                    "floor": "Floor"
+                    "wall": "壁紙",
+                    "floor": "床"
                 },
                 "action": {
-                    "rotate": "Rotate",
-                    "place": "Place",
-                    "pick-up": "Pick up",
-                    "undo": "Undo",
-                    "done": "Done",
-                    "decorate": "Decorate"
+                    "rotate": "回す",
+                    "place": "置く",
+                    "pick-up": "しまう",
+                    "undo": "取り消す",
+                    "done": "完了",
+                    "decorate": "模様替え"
                 },
                 "hint": {
-                    "touch": "Tap a square to move the cursor, then use the buttons below."
+                    "touch": "マスをタップしてカーソルを動かし、下のボタンを使ってください。"
                 },
                 "blocked": {
-                    "unknown-piece": "That is not something you can put down.",
-                    "out-of-bounds": "That does not fit inside the room.",
-                    "occupied": "Something is already there.",
-                    "wall-only-on-wall": "That is the wall — furniture goes on the floor.",
-                    "not-a-wall-cell": "That one hangs on the wall, at the back of the room.",
-                    "needs-surface": "That needs a table or a shelf to sit on.",
-                    "surface-full": "There is no room left on top of that.",
-                    "outdoors-only": "That one is not made for outdoors.",
-                    "indoors-only": "There is no wall out here to hang it on.",
+                    "unknown-piece": "それは置けるものではない。",
+                    "out-of-bounds": "部屋の中に おさまらない。",
+                    "occupied": "もう何かが置いてある。",
+                    "wall-only-on-wall": "そこは壁だ――家具は床に置こう。",
+                    "not-a-wall-cell": "それは部屋の奥の壁に かけるものだ。",
+                    "needs-surface": "それは テーブルか たなの上に置く必要がある。",
+                    "surface-full": "その上には もう置く場所がない。",
+                    "outdoors-only": "それは外に置くようには できていない。",
+                    "indoors-only": "外には かける壁がない。",
                     "yard-only": "それは そとの にわに おくものだ。",
-                    "bad-rotation": "That does not turn that way.",
-                    "slots-full": "The house is as full as this tier allows.",
-                    "blocks-door": "This would block the door.",
+                    "bad-rotation": "その向きには回せない。",
+                    "slots-full": "家は この段階で置ける限界まで いっぱいだ。",
+                    "blocks-door": "これでは とびらが ふさがってしまう。",
                     "not-your-ground": "ここはキミの地面じゃない。キャンプの下だよ。"
                 },
-                "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
-                "under-cursor": "Under the cursor: {{item}}",
-                "under-cursor-empty": "Under the cursor: bare floor",
-                "in-hand": "in hand",
+                "how": "「家具」から選び、カーソルをマスに合わせて「置く」。「しまう」で戻せます。変更はその都度保存されます。",
+                "under-cursor": "カーソルの下：{{item}}",
+                "under-cursor-empty": "カーソルの下：なにもない床",
+                "in-hand": "手に持っている",
                 "room-shown": "{{item}}を模様替え中。",
                 "legend": {
                     "label": "操作",
@@ -2067,131 +2067,131 @@
                 "benefit3": "{{w}}×{{h}}マスの奥の部屋を追加。出入口で部屋を選べます。",
                 "benefit4": "庭を出入口の周囲{{w}}×{{h}}マスに拡張。",
                 "save-failed": "権利書を保存できませんでした。もう一度お試しください。",
-                "title": "West-road deeds",
-                "buy": "Buy",
-                "buy-label": "Buy the {{item}} deed for {{price}} Poké",
-                "locked": "Persian will talk about this one once you hold the deed below it.",
+                "title": "西の道の権利書",
+                "buy": "買う",
+                "buy-label": "{{item}}の権利書を{{price}}ポケで買う",
+                "locked": "ひとつ前の権利書を手に入れたら、ペルシアンが この話をしてくれる。",
                 "refused": {
-                    "no-next-tier": "Persian: “There is nothing left on that road to sell you, dear.”",
-                    "gate-locked": "Persian: “One deed at a time. The bank is not a ladder you may skip rungs on.”",
-                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. A deed is bought with money that cannot be dropped in a cave.”"
+                    "no-next-tier": "ペルシアン「あの道には もう売れるものは残っていないよ、きみ」",
+                    "gate-locked": "ペルシアン「権利書は ひとつずつだ。銀行は 段を飛ばして のぼれる はしごではない」",
+                    "not-enough-banked": "ペルシアン「ポケットではなく、金庫のお金でだよ、きみ。権利書は ほら穴で落としようのない お金で買うものだ」"
                 }
             },
             "residents": {
-                "tabs": "Resident lists",
-                "cell-label": "{{item}}, level {{level}}",
-                "summary": "{{item}} · Lv {{level}} · {{types}}",
-                "hint": "Choose a Pokémon to see what you can do with them.",
-                "actions-label": "What to do with {{item}}",
-                "back": "Back",
-                "title": "Residents",
-                "count": "{{used}} of {{total}} living here",
-                "living-here": "Living here",
-                "could-move-in": "Could move in",
-                "move-in": "Move in",
-                "move-out": "Move out",
-                "move-in-label": "Ask {{item}} to move in",
-                "move-out-label": "Ask {{item}} to move out",
-                "moved-in": "{{item}} moved in.",
-                "moved-out": "{{item}} moved back to the team quarters.",
-                "nobody": "Nobody lives here yet. A house with nobody in it is a diorama.",
-                "no-candidates": "Everyone is either on the team or already home.",
-                "done": "Close",
+                "tabs": "住人リスト",
+                "cell-label": "{{item}}、レベル{{level}}",
+                "summary": "{{item}} ・ Lv.{{level}} ・ {{types}}",
+                "hint": "ポケモンを選ぶと、できることが表示されます。",
+                "actions-label": "{{item}}をどうする？",
+                "back": "戻る",
+                "title": "住人",
+                "count": "{{total}}匹中{{used}}匹が住んでいる",
+                "living-here": "住んでいる",
+                "could-move-in": "引っ越してこられる",
+                "move-in": "住んでもらう",
+                "move-out": "出てもらう",
+                "move-in-label": "{{item}}に住んでもらう",
+                "move-out-label": "{{item}}に出てもらう",
+                "moved-in": "{{item}}が引っ越してきた。",
+                "moved-out": "{{item}}はチームの宿舎に戻った。",
+                "nobody": "まだ だれも住んでいない。だれもいない家は、ただのジオラマだ。",
+                "no-candidates": "みんな チームにいるか、もう この家に住んでいる。",
+                "done": "閉じる",
                 "refused": {
-                    "in-party": "{{item}} is on the team — out on expedition, by definition.",
-                    "is-partner": "{{item}} will not hear of it. Some Pokémon come with you or not at all.",
-                    "house-full": "There is no room for {{item}}. A bigger deed would make one.",
-                    "already-resident": "{{item}} already lives here.",
-                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”"
+                    "in-party": "{{item}}はチームの一員だ――つまり、探検に出ているということ。",
+                    "is-partner": "{{item}}は聞く耳をもたない。いっしょに行くか、行かないか。そういうポケモンもいる。",
+                    "house-full": "{{item}}の住む場所がない。もっと大きな権利書があれば用意できる。",
+                    "already-resident": "{{item}}は もう ここに住んでいる。",
+                    "not-found": "ラッキー「その記録が見つからないの。書類9-C、3枚目の控えを お願いね」"
                 }
             },
             "resident": {
                 "settled": {
-                    "1": "The lamp by the door is lit. That is all a house is, really.",
-                    "2": "It rained last night and none of it came in. Marvellous."
+                    "1": "とびらのそばのランプが ともっている。家って、けっきょく それだけのことなんだ。",
+                    "2": "ゆうべは雨だったのに、一滴も入ってこなかった。すばらしい。"
                 },
                 "restless": {
-                    "1": "Are we going out? We could go out. I have been practising standing near doors.",
-                    "2": "I moved the rug two inches. Nobody noticed. I noticed."
+                    "1": "出かける？ 出かけようよ。とびらの近くに立つ練習、ずっとしてたんだ。",
+                    "2": "しきものを 5センチ動かした。だれも気づかなかった。ぼくは気づいた。"
                 },
                 "fond": {
-                    "1": "You came back. Everyone always says they will.",
-                    "2": "I told the neighbours about you. At length. They were very patient."
+                    "1": "帰ってきたね。みんな いつも 帰るって言うんだ。",
+                    "2": "となりの人たちに きみのことを話したよ。たっぷりと。みんな すごく しんぼう強く聞いてくれた。"
                 }
             },
             "visit": {
-                "title": "The Road Sign",
+                "title": "道しるべ",
                 "sign": {
-                    "label": "The Road Sign"
+                    "label": "道しるべ"
                 },
-                "close": "Back to the road",
-                "go-home": "Go home",
-                "live": "here on the road",
-                "knocking": "You knock, and wait, the way you are supposed to.",
+                "close": "道に戻る",
+                "go-home": "家に帰る",
+                "live": "いま この道にいる",
+                "knocking": "とびらを ノックして、作法どおりに待つ。",
                 "tab": {
-                    "directory": "Directory",
-                    "friends": "Friends",
-                    "model": "Neighbours"
+                    "directory": "名簿",
+                    "friends": "フレンド",
+                    "model": "ご近所"
                 },
                 "party": {
-                    "title": "Standing on the road"
+                    "title": "いま道にいるチーム"
                 },
                 "directory": {
-                    "title": "Homes on the register",
-                    "none": "Nobody has left an address on the register yet."
+                    "title": "登録された家",
+                    "none": "まだ だれも名簿に住所を残していない。"
                 },
-                "quiet": "The road is quiet today.",
-                "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
+                "quiet": "きょうの道は静かだ。",
+                "sign-in": "メインメニューで サインインすると、ここに自分の住所を残したり、フレンドのとびらを見たりできます。",
                 "friends": {
-                    "none": "No friends have left a door open yet."
+                    "none": "とびらを開けているフレンドは まだいない。"
                 },
                 "model": {
-                    "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
-                    "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
-                    "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
-                    "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
+                    "intro": "3軒のご近所さん。ずっと ここにいて、とびらに かぎが かかったことは 一度もない。",
+                    "bidoof": "投資として買った家。なにへの投資なのかは、だれも説明していない。",
+                    "chansey": "整理され、ラベルが貼られ、掃除も行きとどいている。だれかのために お茶が用意してある。",
+                    "boarded": "板が打ちつけられ、色あせている。だれかが住んでいた。看板には もう名前が残っていない。"
                 },
                 "visibility": {
-                    "legend": "Your door:",
-                    "private": "Shut",
-                    "friends": "Friends",
-                    "public": "Open",
+                    "legend": "きみの とびら：",
+                    "private": "閉じている",
+                    "friends": "フレンド",
+                    "public": "開いている",
                     "set": {
-                        "private": "Your door is shut. Nobody will find your house on the register.",
-                        "friends": "Your door is open to friends.",
-                        "public": "Your door is open. Anyone walking the road may come in."
+                        "private": "とびらを閉じた。名簿で きみの家は見つからない。",
+                        "friends": "フレンドに とびらを開けた。",
+                        "public": "とびらを開けた。道を通る だれもが入ってこられる。"
                     }
                 },
-                "door": "{{team}}'s Door",
-                "read-only": "This is somebody else's house. You can look, and that is the whole of it.",
+                "door": "{{team}}の とびら",
+                "read-only": "ここは ほかのだれかの家だ。見ることはできる。それだけだ。",
                 "arrived": {
-                    "live": "The door is open, and the lamp inside is lit. Someone is home.",
-                    "copy": "The door gives. Inside, everything sits exactly where it was left."
+                    "live": "とびらが開いていて、中のランプが ともっている。だれか いるようだ。",
+                    "copy": "とびらが開いた。中は すべて、置かれたときのままだ。"
                 },
-                "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
-                "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
-                "went-home": "Your own plot. Smaller than you remembered, and yours."
+                "nobody-home": "ノックする。こたえるのは 背後の道だけ。だれも いないようだ。",
+                "host-left": "背後で ランプが消えた。気づけば 自分の草地に立っていた。いつ そうなったのかは わからない。",
+                "went-home": "自分の土地。思っていたより小さくて、そして きみのものだ。"
             },
             "interact": {
                 "verb": {
-                    "sit": "Sit",
-                    "read": "Read",
-                    "sleep": "Sleep",
-                    "chest": "Storage",
-                    "water": "Water",
-                    "water-done": "Watered",
-                    "water-wilted": "Water (wilting)"
+                    "sit": "すわる",
+                    "read": "よむ",
+                    "sleep": "ねむる",
+                    "chest": "そうこ",
+                    "water": "みずをやる",
+                    "water-done": "みずやりずみ",
+                    "water-wilted": "みずをやる（しおれかけ）"
                 },
-                "stand": "Stand up",
-                "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
+                "stand": "たちあがる",
+                "nothing-to-water": "ここには のどが かわいているものは ない。まだ なにも うえていない――はなも、それに みずをやる じょうろも、これからだ。",
                 "sleep": {
-                    "title": "Turn in for the night?",
+                    "title": "こんやは もう ねる？",
                     "confirm": "ふとんが しいてあり、あかりは ひかえめだ。すこし やすもう。はなは UTCの 0じに あたらしい いちにちを むかえる。",
-                    "yes": "Sleep",
-                    "no": "Not yet"
+                    "yes": "ねる",
+                    "no": "まだ"
                 },
                 "slept": "ゆっくり やすんで めが さめた。にわは まいにちの リズムを まもっている。",
-                "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
+                "slept-already": "しばらく うとうとして、おなじ ひるさがりに めが さめた。よるは いちにちに いちど――つぎの よるは まだ こない。"
             },
             "garden": {
                 "species": {
@@ -3415,25 +3415,25 @@
         },
         "rhythm": {
             "ui": {
-                "title": "The Stadium",
-                "loading": "Cueing the track…",
-                "chartFailed": "The track will not load. The floor keeps dancing without you.",
-                "leave": "Leave",
-                "again": "Again",
-                "results": "How you danced",
-                "getReady": "Get ready…",
-                "go": "Go!",
-                "score": "Score {{score}}",
-                "combo": "{{combo}} combo",
-                "accuracy": "Accuracy {{pct}}%",
-                "maxCombo": "Best combo",
-                "finalScore": "Score",
-                "fullCombo": "Full combo! You did not drop one.",
-                "payout": "Earned {{money}} Poké",
-                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
-                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
-                "keys": "Arrows or WASD",
-                "pad": "D-pad, stick or face buttons",
+                "title": "スタジアム",
+                "loading": "曲を準備中…",
+                "chartFailed": "曲が読み込めない。フロアは きみ抜きで 踊り続けている。",
+                "leave": "でる",
+                "again": "もう一度",
+                "results": "ダンスの結果",
+                "getReady": "よーい…",
+                "go": "スタート!",
+                "score": "スコア {{score}}",
+                "combo": "{{combo}}コンボ",
+                "accuracy": "精度 {{pct}}%",
+                "maxCombo": "最大コンボ",
+                "finalScore": "スコア",
+                "fullCombo": "フルコンボ! ひとつも落とさなかった。",
+                "payout": "{{money}}ポケ獲得",
+                "summary": "ランク{{grade}}、精度{{pct}}%、{{money}}ポケ。",
+                "hint": "{{keys}}で矢印をヒット · {{leave}}でフロアを降りる",
+                "keys": "矢印キーかWASD",
+                "pad": "十字キー、スティック、ボタン",
                 "touch": "レーンをタップ",
                 "comboWord": "コンボ",
                 "multiplier": "×{{mult}}",
@@ -3446,17 +3446,17 @@
                 "payoutLabel": "報酬",
                 "counting": "あと{{sec}}",
                 "judge": {
-                    "perfect": "Perfect",
-                    "great": "Great",
-                    "good": "Good",
-                    "miss": "Miss"
+                    "perfect": "パーフェクト",
+                    "great": "グレート",
+                    "good": "グッド",
+                    "miss": "ミス"
                 }
             },
             "lane": {
-                "left": "Left arrow",
-                "down": "Down arrow",
-                "up": "Up arrow",
-                "right": "Right arrow"
+                "left": "左矢印",
+                "down": "下矢印",
+                "up": "上矢印",
+                "right": "右矢印"
             },
             "grade": {
                 "s": "S",
@@ -3466,13 +3466,13 @@
                 "d": "D"
             },
             "chart": {
-                "stadiumRave": "Stadium Rave"
+                "stadiumRave": "スタジアム・レイヴ"
             },
             "club": {
                 "prompt": "スターとダンスする",
-                "station": "Bellossom — The Stadium",
+                "station": "キレイハナ — スタジアム",
                 "marquee": "スタジアム",
-                "star": "Star Dancer",
+                "star": "スターダンサー",
                 "dj": "DJ",
                 "bar": "ドリームバー",
                 "barPrompt": "{{item}}を注文する（{{price}}ポケ）",

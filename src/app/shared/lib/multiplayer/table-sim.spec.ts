@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { YARD_PERSONAS } from '../../config/yard-personas';
 import { CHESS } from '../minigames/chess/chess';
 import { CONCENTRATION } from '../minigames/concentration';
@@ -7,7 +8,6 @@ import { isLegalMove, moveKey } from '../minigames/minigame-def';
 import { personaMove } from '../minigames/yard-games';
 import type { TableEvent, TableIntent, TableState } from './seq-table';
 import {
-    TABLE_HASH_INTERVAL,
     TableHost,
     applyTableEvent,
     hasTableGap,
@@ -146,7 +146,7 @@ describe('SeqTable convergence (doc 26 §2)', () => {
                 state = applyTableEvent(def, state, event);
                 if (event.body.kind !== 'moved') continue;
                 moves++;
-                if (moves % TABLE_HASH_INTERVAL !== 0) continue;
+                if (moves % BALANCE.yardHashEvery !== 0) continue;
                 if (state.phase !== 'playing') break;
                 expect(tableStateHash(state)).toBe(hashes[seen]);
                 seen++;
