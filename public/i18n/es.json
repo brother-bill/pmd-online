@@ -924,222 +924,222 @@
         },
         "market": {
             "rateLimited": "El puesto está recibiendo demasiadas solicitudes. Esperaremos antes de volver a intentarlo; los productos mostrados pueden estar desactualizados.",
-            "title": "Trade Post",
+            "title": "Oficina de trueque",
             "table": {
-                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
+                "caption": "Anuncios abiertos en la Oficina de trueque, ordenables por mercancía, precio y fecha de publicación."
             },
             "search": {
-                "label": "Search",
-                "hint": "Matches a whole item or species name, not a part of one."
+                "label": "Buscar",
+                "hint": "Busca el nombre completo de un objeto o especie, no una parte."
             },
-            "reference": "Kecleon Imports asks {{price}}P.",
+            "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here — signing in is what lets Pelipper register anything to you."
+                "signin": "Inicia sesión desde el menú principal para comerciar en la Oficina.",
+                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre."
             },
             "action": {
-                "buy": "Buy",
-                "list": "List",
-                "cancel": "Take down",
-                "dismiss": "Not now",
-                "withdraw": "Withdraw",
-                "import": "Import",
-                "sell": "Sell",
-                "close": "Close"
+                "buy": "Comprar",
+                "list": "Poner a la venta",
+                "cancel": "Retirar",
+                "dismiss": "Ahora no",
+                "withdraw": "Sacar",
+                "import": "Importar",
+                "sell": "Vender",
+                "close": "Cerrar"
             },
             "tabs": {
-                "market": "Market",
-                "stall": "Sell",
-                "vault": "Vault",
-                "imports": "Imports",
-                "parcels": "Parcels"
+                "market": "Mercado",
+                "stall": "Vender",
+                "vault": "Cámara",
+                "imports": "Importaciones",
+                "parcels": "Paquetes"
             },
             "column": {
-                "good": "Goods",
-                "seller": "Seller",
-                "price": "Price",
-                "status": "Status",
-                "listed": "Listed",
-                "action": "Action"
+                "good": "Mercancía",
+                "seller": "Vendedor",
+                "price": "Precio",
+                "status": "Estado",
+                "listed": "Publicado",
+                "action": "Acción"
             },
             "status": {
-                "active": "For sale",
-                "sold": "Sold",
-                "cancelled": "Taken down",
-                "expired": "Expired"
+                "active": "En venta",
+                "sold": "Vendido",
+                "cancelled": "Retirado",
+                "expired": "Caducado"
             },
             "sort": {
-                "action": "Sort by {{column}} — currently {{order}}",
-                "ascending": "sorted low to high",
-                "descending": "sorted high to low",
-                "unsorted": "not sorted"
+                "action": "Ordenar por {{column}}: ahora {{order}}",
+                "ascending": "de menor a mayor",
+                "descending": "de mayor a menor",
+                "unsorted": "sin ordenar"
             },
             "filter": {
-                "label": "Show",
-                "all": "Everything",
-                "item": "Items",
+                "label": "Mostrar",
+                "all": "Todo",
+                "item": "Objetos",
                 "pokemon": "Pokémon"
             },
             "good": {
                 "item": "{{name}} ×{{qty}}",
-                "pokemon": "{{name}} Lv{{level}}",
-                "poke": "{{amount}} Poké",
+                "pokemon": "{{name}} Nv.{{level}}",
+                "poke": "{{amount}} Pokés",
                 "species": "{{name}}"
             },
             "empty": {
-                "market": "No listings at the Post right now.",
-                "stall": "Your stall is empty.",
-                "vault": "Your vault is empty — nothing here to trade.",
-                "parcels": "No parcels waiting.",
-                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids."
+                "market": "Ahora mismo no hay anuncios en la Oficina.",
+                "stall": "Tu puesto está vacío.",
+                "vault": "Tu cámara está vacía: aquí no hay nada con qué comerciar.",
+                "parcels": "No hay paquetes esperando.",
+                "listable": "Todavía no hay nada en tu cámara que puedas poner a la venta. Aquí solo se comercia con lo que guarda la Oficina, no con tu bolsa. La mercancía llega a la cámara cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o ganas crédito de la Oficina con misiones del tablón, rescates e incursiones."
             },
             "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "current": "Page {{page}}"
+                "prev": "Anterior",
+                "next": "Siguiente",
+                "current": "Página {{page}}"
             },
             "buy": {
-                "action": "Buy {{good}} for {{price}} Poké",
+                "action": "Comprar {{good}} por {{price}} Pokés",
                 "confirm": {
-                    "title": "Buy from the Post?",
-                    "body": "{{good}} — {{total}}P, paid out of your vault wallet. It goes straight into your vault."
+                    "title": "¿Comprar en la Oficina?",
+                    "body": "{{good}}: {{total}}P, pagados con el monedero de tu cámara. Irá directamente a tu cámara."
                 },
-                "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
-                "fail": "That listing is gone — someone beat you to it, or the courier didn't get through."
+                "ok": "{{good}} ya está en tu cámara. Sácalo cuando quieras.",
+                "fail": "Ese anuncio ya no está: alguien se te adelantó o el mensajero no llegó."
             },
             "list": {
-                "heading": "List from your vault",
-                "pick": "Choose",
-                "slots": "{{open}} of {{slots}} stall slots in use.",
+                "heading": "Poner a la venta desde tu cámara",
+                "pick": "Elegir",
+                "slots": "{{open}} de {{slots}} huecos del puesto en uso.",
                 "price": {
-                    "label": "Asking price",
-                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                    "label": "Precio de venta",
+                    "hint": "Un precio sensato está entre {{min}}P y {{max}}P."
                 },
                 "confirm": {
-                    "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P? Pelipper takes a {{fee}}P listing fee up front, sale or no sale."
+                    "title": "¿Poner a la venta en la Oficina?",
+                    "body": "¿Poner {{good}} en el mercado por {{price}}P? Pelipper cobra por adelantado una tarifa de {{fee}}P, se venda o no."
                 },
-                "ok": "{{good}} is on the market for {{price}}P.",
-                "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
+                "ok": "{{good}} está en el mercado por {{price}}P.",
+                "fail": "Pelipper sella el formulario: RECHAZADO. No se ha puesto nada a la venta.",
                 "qty": {
-                    "label": "How many"
+                    "label": "Cantidad"
                 },
-                "listings": "Your listings"
+                "listings": "Tus anuncios"
             },
             "cancel": {
-                "action": "Take down the listing for {{good}}",
+                "action": "Retirar el anuncio de {{good}}",
                 "confirm": {
-                    "title": "Take it down?",
-                    "body": "Pull {{good}} back off the market and into your vault?"
+                    "title": "¿Retirarlo?",
+                    "body": "¿Retirar {{good}} del mercado y devolverlo a tu cámara?"
                 },
-                "ok": "Listing taken down.",
-                "fail": "That listing could not be taken down."
+                "ok": "Anuncio retirado.",
+                "fail": "No se pudo retirar ese anuncio."
             },
             "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
+                "action": "Sacar {{good}} de la cámara",
                 "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good — once it is yours, it cannot go back in."
+                    "title": "¿Sacar de la cámara?",
+                    "body": "{{good}} sale de la Oficina para siempre: una vez que es tuyo, no puede volver a entrar."
                 },
                 "ok": {
-                    "item": "{{good}} is in your bag.",
-                    "item-storage": "{{good}} wouldn't fit in your bag — Kangaskhan is holding it for you.",
-                    "pokemon": "{{good}} joined your team and is waiting in storage.",
-                    "poke": "{{amount}} Poké went into your bank account."
+                    "item": "{{good}} está en tu bolsa.",
+                    "item-storage": "{{good}} no cabía en tu bolsa: Kangaskhan te lo guarda.",
+                    "pokemon": "{{good}} se ha unido a tu equipo y espera en el almacén.",
+                    "poke": "{{amount}} Pokés han ido a tu cuenta del banco."
                 },
-                "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
-                "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
-                "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
-                "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
-                "fail": "The withdrawal did not go through. Nothing left the vault."
+                "duplicate": "Pelipper revisa el libro de registro. «Eso ya se entregó. No hay nada que hacer».",
+                "gated": "Pelipper da unos golpecitos al libro del banco. «No puedo mover Pokés hasta que el banco cuadre sus cuentas. Tu dinero está a salvo aquí».",
+                "unsupported": "Pelipper le da dos vueltas al paquete. «Ni idea de qué es esto. Déjamelo por ahora».",
+                "recovered": "Pelipper te entrega un envío que no te llegó la última vez: {{goods}}.",
+                "fail": "No se pudo sacar. Nada ha salido de la cámara."
             },
             "vault": {
-                "locked": "Committed — listed or parcelled",
-                "ready": "Ready to withdraw",
-                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours — no trading until it is settled.\""
+                "locked": "Comprometido: a la venta o en un paquete",
+                "ready": "Listo para sacar",
+                "frozen": "Pelipper aparta el libro de comercio de tu alcance. «La cuenta está en revisión. Puedes mirar y sacar lo que es tuyo, pero no comerciar hasta que se resuelva»."
             },
             "imports": {
-                "price": "They ask {{price}}P",
-                "sellback": "they pay {{price}}P",
-                "fail": "The brothers wave you off. Nothing changed hands.",
+                "price": "Piden {{price}}P",
+                "sellback": "pagan {{price}}P",
+                "fail": "Los hermanos te despachan con un gesto. No ha cambiado nada de manos.",
                 "buy": {
-                    "action": "Import {{good}} for {{price}} Poké",
+                    "action": "Importar {{good}} por {{price}} Pokés",
                     "confirm": {
-                        "title": "Buy from Kecleon Imports?",
-                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                        "title": "¿Comprar en Importaciones Kecleon?",
+                        "body": "Los hermanos piden {{price}}P por {{good}}. Irá a tu cámara."
                     },
-                    "ok": "{{good}} is in your vault."
+                    "ok": "{{good}} está en tu cámara."
                 },
                 "sell": {
-                    "action": "Sell {{good}} to Kecleon Imports",
-                    "heading": "Sell to the brothers",
+                    "action": "Vender {{good}} a Importaciones Kecleon",
+                    "heading": "Vender a los hermanos",
                     "confirm": {
-                        "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter?"
+                        "title": "¿Vender a Importaciones Kecleon?",
+                        "body": "¿Entregar {{good}} en el mostrador?"
                     },
-                    "ok": "Sold. {{good}} is off your hands."
+                    "ok": "Vendido. Ya te has deshecho de {{good}}."
                 },
-                "stock": "{{qty}} left",
-                "soldout": "Sold out today"
+                "stock": "Quedan {{qty}}",
+                "soldout": "Agotado por hoy"
             },
             "parcels": {
-                "compose": "Send a parcel",
-                "accept": "Accept",
-                "decline": "Decline",
-                "send": "Send",
-                "from": "from player {{player}}",
-                "to": "to player {{player}}",
+                "compose": "Enviar un paquete",
+                "accept": "Aceptar",
+                "decline": "Rechazar",
+                "send": "Enviar",
+                "from": "del jugador {{player}}",
+                "to": "al jugador {{player}}",
                 "confirm": {
-                    "title": "Send this parcel?",
-                    "body": "Send {{good}} to player {{player}}?"
+                    "title": "¿Enviar este paquete?",
+                    "body": "¿Enviar {{good}} al jugador {{player}}?"
                 },
-                "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
-                "accepted": "Parcel accepted — the goods are in your vault.",
-                "declined": "Parcel declined. It goes back the way it came.",
-                "fail": "That parcel could not be handled right now.",
+                "ok": "Paquete enviado. Pelipper lo sella y desaparece por un conducto.",
+                "accepted": "Paquete aceptado: la mercancía está en tu cámara.",
+                "declined": "Paquete rechazado. Vuelve por donde vino.",
+                "fail": "Ahora mismo no se puede gestionar ese paquete.",
                 "status": {
-                    "pending": "Waiting",
-                    "accepted": "Accepted",
-                    "declined": "Declined",
-                    "cancelled": "Taken back",
-                    "expired": "Expired"
+                    "pending": "En espera",
+                    "accepted": "Aceptado",
+                    "declined": "Rechazado",
+                    "cancelled": "Recuperado",
+                    "expired": "Caducado"
                 },
                 "player": {
-                    "label": "Player ID",
-                    "hint": "The Post's number for the team you're sending to. They accept the parcel at their own counter."
+                    "label": "ID de jugador",
+                    "hint": "El número que la Oficina asigna al equipo al que envías. Aceptan el paquete en su propio mostrador."
                 },
                 "side": {
-                    "empty": "nothing",
+                    "empty": "nada",
                     "pokemon": "{{count}} Pokémon"
                 },
-                "cancel": "Take it back",
-                "cancelled": "Parcel taken back — your goods are in your vault."
+                "cancel": "Recuperarlo",
+                "cancelled": "Paquete recuperado: tu mercancía está en tu cámara."
             },
             "seller": {
-                "anonymous": "A quiet trader"
+                "anonymous": "Un comerciante discreto"
             },
             "refusal": {
-                "listing-gone": "That listing is gone — someone got there first, or it was taken down. Nothing changed hands.",
-                "own-listing": "Pelipper frowns. \"That's your own team. You can't trade with yourself.\"",
-                "insufficient-wallet": "Not enough Poké in your vault wallet for that. Nothing changed hands.",
-                "not-in-vault": "That isn't in your vault any more. Nothing moved.",
-                "cap-reached": "You've reached the Post's limit for that — for today, or for what the vault can hold. Nothing moved.",
-                "price-out-of-bounds": "That price is outside what the Post allows for this good. Nothing was listed.",
-                "not-eligible": "The Post doesn't trade that good. Nothing moved.",
-                "stall-full": "Your stall is full. Take a listing down to make room.",
-                "frozen": "Your account is under review. You can withdraw what is yours, but no trading until it is settled.",
-                "offline": "The Post isn't taking trades right now. Nothing changed hands.",
-                "bad-cursor": "That page of listings has gone stale. Go back to the first page.",
-                "idempotency-mismatch": "Pelipper already has a different form on file for that request. Try again.",
-                "idempotency-required": "Pelipper needs a stamped form for that, and this version of the game didn't send one. Reload the game and try again. Nothing moved.",
-                "market-paused": "The Post has paused trading for now. Your goods are safe. Try again later.",
-                "parcel-gone": "That parcel can't be found. It was already handled, or that player ID doesn't exist.",
-                "out-of-stock": "The brothers are out of that for today.",
-                "vault-full": "Your vault is full. Withdraw something to make room.",
-                "withdrawal-gone": "That withdrawal isn't on the ledger any more.",
-                "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
-                "unknown": "The Post refused that. Nothing changed hands.",
-                "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+                "listing-gone": "Ese anuncio ya no está: alguien llegó antes o lo retiraron. No ha cambiado nada de manos.",
+                "own-listing": "Pelipper frunce el ceño. «Ese es tu propio equipo. No puedes comerciar contigo mismo».",
+                "insufficient-wallet": "No hay suficientes Pokés en el monedero de tu cámara. No ha cambiado nada de manos.",
+                "not-in-vault": "Eso ya no está en tu cámara. No se ha movido nada.",
+                "cap-reached": "Has llegado al límite de la Oficina para eso: el de hoy o el de lo que cabe en la cámara. No se ha movido nada.",
+                "price-out-of-bounds": "Ese precio está fuera de lo que la Oficina permite para esta mercancía. No se ha puesto nada a la venta.",
+                "not-eligible": "La Oficina no comercia con esa mercancía. No se ha movido nada.",
+                "stall-full": "Tu puesto está lleno. Retira un anuncio para hacer sitio.",
+                "frozen": "Tu cuenta está en revisión. Puedes sacar lo que es tuyo, pero no comerciar hasta que se resuelva.",
+                "offline": "La Oficina no acepta intercambios ahora mismo. No ha cambiado nada de manos.",
+                "bad-cursor": "Esa página de anuncios está desactualizada. Vuelve a la primera página.",
+                "idempotency-mismatch": "Pelipper ya tiene archivado otro formulario para esa solicitud. Inténtalo de nuevo.",
+                "idempotency-required": "Pelipper necesita un formulario sellado para eso, y esta versión del juego no lo envió. Recarga el juego e inténtalo de nuevo. No se ha movido nada.",
+                "market-paused": "La Oficina ha suspendido los intercambios por ahora. Tu mercancía está a salvo. Inténtalo más tarde.",
+                "parcel-gone": "No se encuentra ese paquete. Ya se gestionó, o ese ID de jugador no existe.",
+                "out-of-stock": "A los hermanos se les ha agotado eso por hoy.",
+                "vault-full": "Tu cámara está llena. Saca algo para hacer sitio.",
+                "withdrawal-gone": "Esa retirada ya no figura en el libro de registro.",
+                "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
+                "unknown": "La Oficina lo ha rechazado. No ha cambiado nada de manos.",
+                "unknownDev": "La Oficina lo ha rechazado ({{code}}). No ha cambiado nada de manos."
             }
         },
         "dojo": {
@@ -1792,22 +1792,22 @@
         },
         "home": {
             "closed": {
-                "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed — which he does once the guild has taken your team in. Come back after the induction."
+                "1": "Un camino cubierto de hierba sale de la plaza hacia el oeste. Termina en una parcela para vivienda de la que el pueblo ya no habla, y sigue cerrada hasta que Persian entregue la escritura, cosa que hace cuando el gremio acoge a tu equipo. Vuelve después del ingreso."
             },
             "plot": {
-                "tent": "Your Tent",
-                "leave": "Leave",
+                "tent": "Tu tienda",
+                "leave": "Salir",
                 "sign": {
-                    "1": "The paint has washed to a whisper: …OME. Someone has carved fresh letters beneath it: YOURS.",
-                    "label": "Weathered Sign"
+                    "1": "La pintura se ha desvaído hasta quedar en un susurro: …OGAR. Alguien ha tallado letras nuevas debajo: TUYO.",
+                    "label": "Cartel desgastado"
                 },
                 "pond": {
                     "1": "Agua de verdad, moviéndose sola, tan cerca que se oye desde la puerta. Aquí no pica nada, eso sí: las cañas, el registro y el anciano que lleva las tres cosas están en el Embarcadero, y Whiscash no piensa mudarse.",
                     "label": "El agua"
                 },
-                "door": "Your Door",
+                "door": "Tu puerta",
                 "inside": {
-                    "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls — Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
+                    "tent": "Lona, un saco de dormir, una lámpara y un suelo de tierra apisonada. Por ahora esto es todo: una tienda te da cobijo, pero no admite muebles ni compañeros de casa, así que aquí todavía no hay nada que colocar. Decorar empieza por las paredes: el banco de Persian vende la escritura de la cabaña, pagada con dinero ahorrado en el banco, y la cabaña es la primera habitación donde puedes poner algo."
                 },
                 "wares": {
                     "label": "Bazar de Kecleon"
@@ -1815,104 +1815,104 @@
             },
             "persian": {
                 "tier0": {
-                    "1": "You. The small team. The guild bunks are full — Ampharos has started stacking recruits like firewood.",
-                    "2": "West of the square there is a road nobody has walked in years. At the end of it, a plot. I hold the deed.",
-                    "3": "A plot of… grass?",
-                    "4": "A plot of POTENTIAL. And a tent. The tent is free — it would embarrass this bank to charge for canvas.",
-                    "5": "Walls come later, and walls cost. A cabin. A house. An extension, if you insist on breeding ambition. The bank will remember the terms when you are ready.",
-                    "6": "We will take it! …We will take it?",
-                    "7": "Interest is only the world remembering it lent you something. Walk west. Try not to get forgotten again."
+                    "1": "Vosotros. El equipo pequeño. Las literas del gremio están llenas: Ampharos ha empezado a apilar reclutas como si fueran leña.",
+                    "2": "Al oeste de la plaza hay un camino que nadie ha recorrido en años. Al final, una parcela. La escritura la tengo yo.",
+                    "3": "¿Una parcela de… hierba?",
+                    "4": "Una parcela de POTENCIAL. Y una tienda. La tienda es gratis: a este banco le daría vergüenza cobrar por una lona.",
+                    "5": "Las paredes vendrán después, y las paredes cuestan. Una cabaña. Una casa. Una ampliación, si os empeñáis en criar ambiciones. El banco recordará las condiciones cuando estéis listos.",
+                    "6": "¡Nos la quedamos! …¿Nos la quedamos?",
+                    "7": "El interés no es más que el mundo recordando que te prestó algo. Id al oeste. Intentad que no os vuelvan a olvidar."
                 },
                 "tier1": {
-                    "hint": "A cabin. Four walls, one door, zero drafts. The bank recalls lending someone that idea once.",
-                    "buy": "Persian: “One cabin. Four walls, one door, and the bank's compliments. Do not lean on the door.”"
+                    "hint": "Una cabaña. Cuatro paredes, una puerta, cero corrientes de aire. El banco recuerda haberle prestado esa idea a alguien una vez.",
+                    "buy": "Persian: «Una cabaña. Cuatro paredes, una puerta y los saludos del banco. No te apoyes en la puerta»."
                 },
                 "tier2": {
-                    "hint": "A house proper. Rooms with names. Ask again when the tent starts feeling small on purpose.",
-                    "buy": "Persian: “A house. Rooms with names, dear. Try to give them nice ones.”"
+                    "hint": "Una casa de verdad. Habitaciones con nombre. Vuelve a preguntar cuando la tienda empiece a quedarte pequeña a propósito.",
+                    "buy": "Persian: «Una casa. Habitaciones con nombre, querido. Intenta ponerles nombres bonitos»."
                 },
                 "tier3": {
-                    "hint": "An extension. For teams that outgrow their own walls. Expensive — memory in bulk always is.",
-                    "buy": "Persian: “An extension. You have officially outgrown your own walls, which is the only kind of growing this bank respects.”"
+                    "hint": "Una ampliación. Para equipos a los que se les quedan pequeñas sus propias paredes. Cara: la memoria al por mayor siempre lo es.",
+                    "buy": "Persian: «Una ampliación. Oficialmente, tus paredes se te han quedado pequeñas, que es el único tipo de crecimiento que este banco respeta»."
                 },
                 "tier4": {
-                    "hint": "A yard. Fenced sky, your own patch of weather. The last thing the west road has to give back.",
-                    "buy": "Persian: “A yard. Fenced sky. There is nothing left on that road to sell you — congratulations, and do come in for tea.”"
+                    "hint": "Un patio. Cielo vallado, tu propio trocito de clima. Lo último que el camino del oeste tiene que devolver.",
+                    "buy": "Persian: «Un patio. Cielo vallado. En ese camino ya no queda nada que venderte. Enhorabuena, y pasa a tomar el té»."
                 }
             },
             "tier0": {
-                "name": "Campsite"
+                "name": "Campamento"
             },
             "tier1": {
-                "name": "Cabin"
+                "name": "Cabaña"
             },
             "tier2": {
-                "name": "House"
+                "name": "Casa"
             },
             "tier3": {
-                "name": "Extension"
+                "name": "Ampliación"
             },
             "tier4": {
-                "name": "Yard"
+                "name": "Patio"
             },
             "layer": {
-                "floor": "Ground",
-                "rug": "Rug",
-                "object": "Floor",
-                "wall": "Wall",
-                "surface": "Tabletop"
+                "floor": "Terreno",
+                "rug": "Alfombra",
+                "object": "Suelo",
+                "wall": "Pared",
+                "surface": "Sobremesa"
             },
             "room": {
                 "travel": "Habitaciones y salida",
-                "main": "Main Room",
-                "ext": "Back Room",
-                "yard": "Yard"
+                "main": "Sala principal",
+                "ext": "Cuarto del fondo",
+                "yard": "Patio"
             },
             "furniture": {
-                "chest": "Chest",
-                "sign": "Yard Sign",
-                "pot": "Clay Pot",
-                "tent": "Tent",
-                "fence": "Fence Post",
-                "campfire": "Campfire",
-                "bed": "Bed",
-                "table": "Table",
-                "chair_wood": "Wooden Chair",
-                "chair_soft": "Soft Chair",
-                "bookshelf": "Bookshelf",
-                "rug_round": "Round Rug",
-                "rug_long": "Long Rug",
-                "lamp": "Lamp",
-                "plant_leafy": "Leafy Plant",
-                "plant_tall": "Tall Plant",
-                "crate": "Crate",
-                "barrel": "Barrel",
-                "cushion": "Cushion",
-                "clock": "Wall Clock",
-                "painting_small": "Small Painting",
-                "painting_large": "Large Painting",
-                "window": "Window",
-                "banner": "Banner",
-                "stove": "Stove",
-                "bench": "Bench",
-                "mailbox": "Mailbox",
-                "well": "Well",
-                "vase": "Vase",
-                "teaset": "Tea Set",
-                "candle": "Candle",
-                "floor_tiles": "Floor Tiles",
-                "flowerbed": "Flower Bed",
-                "punching_bag": "Punching Bag",
-                "trophy_shelf": "Trophy Shelf",
-                "chess_table": "Chess Table",
-                "card_table": "Card Table",
-                "aquarium": "Aquarium",
-                "fish_mount": "Fish Mount",
-                "driftwood_table": "Driftwood Table",
-                "bell": "Bell",
-                "lantern_paper": "Paper Lantern",
-                "lantern_stone": "Stone Lantern",
-                "bidoof_plaque": "Bidoof Plaque",
+                "chest": "Cofre",
+                "sign": "Cartel del patio",
+                "pot": "Vasija de barro",
+                "tent": "Tienda",
+                "fence": "Poste de valla",
+                "campfire": "Hoguera",
+                "bed": "Cama",
+                "table": "Mesa",
+                "chair_wood": "Silla de madera",
+                "chair_soft": "Sillón mullido",
+                "bookshelf": "Estantería",
+                "rug_round": "Alfombra redonda",
+                "rug_long": "Alfombra larga",
+                "lamp": "Lámpara",
+                "plant_leafy": "Planta frondosa",
+                "plant_tall": "Planta alta",
+                "crate": "Caja de madera",
+                "barrel": "Barril",
+                "cushion": "Cojín",
+                "clock": "Reloj de pared",
+                "painting_small": "Cuadro pequeño",
+                "painting_large": "Cuadro grande",
+                "window": "Ventana",
+                "banner": "Estandarte",
+                "stove": "Fogón",
+                "bench": "Banco",
+                "mailbox": "Buzón",
+                "well": "Pozo",
+                "vase": "Jarrón",
+                "teaset": "Juego de té",
+                "candle": "Vela",
+                "floor_tiles": "Baldosas",
+                "flowerbed": "Arriate",
+                "punching_bag": "Saco de boxeo",
+                "trophy_shelf": "Vitrina de trofeos",
+                "chess_table": "Mesa de ajedrez",
+                "card_table": "Mesa de cartas",
+                "aquarium": "Acuario",
+                "fish_mount": "Pez disecado",
+                "driftwood_table": "Mesa de madera de deriva",
+                "bell": "Campana",
+                "lantern_paper": "Farolillo de papel",
+                "lantern_stone": "Farol de piedra",
+                "bidoof_plaque": "Placa de Bidoof",
                 "flowers_town_1": "Flores amarillas",
                 "flowers_town_2": "Flores rojas",
                 "flowers_town_3": "Macizo de flores",
@@ -1969,85 +1969,85 @@
                 "gummi_table": "Mesa de Gummi Drop"
             },
             "editor": {
-                "title": "Home Editor",
-                "opened": "Home editor open. Arrows move the cursor.",
-                "closed": "Home editor closed. Everything is saved.",
-                "no-room": "There is no room to decorate yet — a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
-                "fits": "Fits here.",
-                "slots": "{{used}} of {{total}} spaces used",
-                "cursor-at": "Cursor at column {{x}}, row {{y}}",
-                "rooms": "Rooms",
-                "move": "Move the cursor",
-                "move-up": "Move the cursor up",
-                "move-down": "Move the cursor down",
-                "move-left": "Move the cursor left",
-                "move-right": "Move the cursor right",
-                "holding": "Holding {{item}}.",
+                "title": "Editor de la casa",
+                "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
+                "closed": "Editor de la casa cerrado. Todo está guardado.",
+                "no-room": "Todavía no hay ninguna habitación que decorar: una tienda es una tienda. Pregúntale a Persian por la escritura de una cabaña; la cabaña es la primera habitación donde caben muebles.",
+                "fits": "Cabe aquí.",
+                "slots": "{{used}} de {{total}} espacios ocupados",
+                "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
+                "rooms": "Habitaciones",
+                "move": "Mover el cursor",
+                "move-up": "Mover el cursor arriba",
+                "move-down": "Mover el cursor abajo",
+                "move-left": "Mover el cursor a la izquierda",
+                "move-right": "Mover el cursor a la derecha",
+                "holding": "Tienes {{item}} en la mano.",
                 "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
                 "saving": "Terminando el cambio anterior. Espera un momento.",
-                "empty-hands": "Nothing in hand. Pick something from the palette.",
-                "pick-something": "Pick a piece from the palette to place it.",
-                "selected": "{{item}} in hand.",
-                "placed": "{{item}} placed.",
-                "picked-up": "{{item}} picked up and put away.",
-                "rotated": "{{item}} turned.",
-                "no-rotation": "{{item}} only faces one way.",
-                "nothing-held": "Nothing in hand.",
-                "nothing-here": "Nothing here to pick up.",
-                "none-left": "You have no {{item}} left to place.",
-                "no-storage-room": "There is nowhere to put {{item}} — your storeroom and your bag are both full. Make room, then pick it up again.",
-                "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
-                "nothing-to-undo": "Nothing left to undo.",
-                "undone": "Undone.",
-                "wallpaper-set": "Walls redone in {{item}}.",
-                "floor-set": "Floor redone in {{item}}.",
-                "swatch-locked": "You do not own the {{item}} swatch yet.",
-                "no-swatch-outdoors": "The sky does not take wallpaper.",
-                "palette-empty": "No furniture yet. Kecleon's cousin keeps a counter in the square.",
-                "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
+                "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
+                "pick-something": "Elige una pieza de la paleta para colocarla.",
+                "selected": "{{item}} en la mano.",
+                "placed": "{{item}}: colocado.",
+                "picked-up": "{{item}}: recogido y guardado.",
+                "rotated": "{{item}}: girado.",
+                "no-rotation": "{{item}} solo puede mirar hacia un lado.",
+                "nothing-held": "No tienes nada en la mano.",
+                "nothing-here": "Aquí no hay nada que recoger.",
+                "none-left": "No te quedan más {{item}} para colocar.",
+                "no-storage-room": "No hay dónde guardar {{item}}: tu almacén y tu bolsa están llenos. Haz sitio y vuelve a recogerlo.",
+                "stuck-in-storage": "{{item}} espera en el depósito bloqueado de entregas que superan el límite, y tu bolsa está llena, así que no puede salir. Haz sitio en tu bolsa o en tu almacén e inténtalo de nuevo.",
+                "nothing-to-undo": "No queda nada que deshacer.",
+                "undone": "Deshecho.",
+                "wallpaper-set": "Paredes renovadas con {{item}}.",
+                "floor-set": "Suelo renovado con {{item}}.",
+                "swatch-locked": "Todavía no tienes la muestra {{item}}.",
+                "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
+                "palette-empty": "Aún no tienes muebles. La prima de Kecleon tiene un mostrador en la plaza.",
+                "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
                 "art-pending": "sin ilustración",
-                "row-label": "{{item}}, {{layer}}, {{count}} owned",
+                "row-label": "{{item}}, {{layer}}, tienes {{count}}",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
                     "cursor": "Cursor",
-                    "palette": "Furniture",
-                    "swatches": "Swatches"
+                    "palette": "Muebles",
+                    "swatches": "Muestras"
                 },
                 "section": {
-                    "wall": "Wallpaper",
-                    "floor": "Floor"
+                    "wall": "Papel pintado",
+                    "floor": "Suelo"
                 },
                 "action": {
-                    "rotate": "Rotate",
-                    "place": "Place",
-                    "pick-up": "Pick up",
-                    "undo": "Undo",
-                    "done": "Done",
-                    "decorate": "Decorate"
+                    "rotate": "Girar",
+                    "place": "Colocar",
+                    "pick-up": "Recoger",
+                    "undo": "Deshacer",
+                    "done": "Listo",
+                    "decorate": "Decorar"
                 },
                 "hint": {
-                    "touch": "Tap a square to move the cursor, then use the buttons below."
+                    "touch": "Toca una casilla para mover el cursor y luego usa los botones de abajo."
                 },
                 "blocked": {
-                    "unknown-piece": "That is not something you can put down.",
-                    "out-of-bounds": "That does not fit inside the room.",
-                    "occupied": "Something is already there.",
-                    "wall-only-on-wall": "That is the wall — furniture goes on the floor.",
-                    "not-a-wall-cell": "That one hangs on the wall, at the back of the room.",
-                    "needs-surface": "That needs a table or a shelf to sit on.",
-                    "surface-full": "There is no room left on top of that.",
-                    "outdoors-only": "That one is not made for outdoors.",
-                    "indoors-only": "There is no wall out here to hang it on.",
+                    "unknown-piece": "Eso no es algo que puedas colocar.",
+                    "out-of-bounds": "Eso no cabe dentro de la habitación.",
+                    "occupied": "Ya hay algo ahí.",
+                    "wall-only-on-wall": "Eso es la pared: los muebles van en el suelo.",
+                    "not-a-wall-cell": "Eso se cuelga en la pared, al fondo de la habitación.",
+                    "needs-surface": "Eso necesita una mesa o un estante donde apoyarse.",
+                    "surface-full": "Encima de eso ya no cabe nada más.",
+                    "outdoors-only": "Eso no está hecho para estar al aire libre.",
+                    "indoors-only": "Aquí fuera no hay pared donde colgarlo.",
                     "yard-only": "Eso va fuera, en el patio.",
-                    "bad-rotation": "That does not turn that way.",
-                    "slots-full": "The house is as full as this tier allows.",
-                    "blocks-door": "This would block the door.",
+                    "bad-rotation": "Eso no gira hacia ese lado.",
+                    "slots-full": "La casa está tan llena como permite este nivel.",
+                    "blocks-door": "Esto bloquearía la puerta.",
                     "not-your-ground": "Ese terreno no es tuyo: el campamento está debajo."
                 },
-                "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Pick up takes it back, and everything saves as you go.",
-                "under-cursor": "Under the cursor: {{item}}",
-                "under-cursor-empty": "Under the cursor: bare floor",
-                "in-hand": "in hand",
+                "how": "Elige una pieza en Muebles, lleva el cursor a una casilla y pulsa Colocar. Recoger la devuelve, y todo se guarda sobre la marcha.",
+                "under-cursor": "Bajo el cursor: {{item}}",
+                "under-cursor-empty": "Bajo el cursor: suelo vacío",
+                "in-hand": "en la mano",
                 "room-shown": "Ahora decoras: {{item}}.",
                 "legend": {
                     "label": "Controles",
@@ -2067,131 +2067,131 @@
                 "benefit3": "Añade una habitación de {{w}} por {{h}} casillas. Elige una habitación en la puerta.",
                 "benefit4": "Amplía el patio a {{w}} por {{h}} casillas alrededor de la puerta.",
                 "save-failed": "No se pudo guardar la escritura. Inténtalo de nuevo.",
-                "title": "West-road deeds",
-                "buy": "Buy",
-                "buy-label": "Buy the {{item}} deed for {{price}} Poké",
-                "locked": "Persian will talk about this one once you hold the deed below it.",
+                "title": "Escrituras del camino del oeste",
+                "buy": "Comprar",
+                "buy-label": "Comprar la escritura de {{item}} por {{price}} Pokés",
+                "locked": "Persian hablará de esta cuando tengas la escritura anterior.",
                 "refused": {
-                    "no-next-tier": "Persian: “There is nothing left on that road to sell you, dear.”",
-                    "gate-locked": "Persian: “One deed at a time. The bank is not a ladder you may skip rungs on.”",
-                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. A deed is bought with money that cannot be dropped in a cave.”"
+                    "no-next-tier": "Persian: «En ese camino ya no queda nada que venderte, querido».",
+                    "gate-locked": "Persian: «Una escritura cada vez. El banco no es una escalera en la que puedas saltarte peldaños».",
+                    "not-enough-banked": "Persian: «De la cámara, querido, no de tus bolsillos. Una escritura se compra con dinero que no se puede perder en una cueva»."
                 }
             },
             "residents": {
-                "tabs": "Resident lists",
-                "cell-label": "{{item}}, level {{level}}",
-                "summary": "{{item}} · Lv {{level}} · {{types}}",
-                "hint": "Choose a Pokémon to see what you can do with them.",
-                "actions-label": "What to do with {{item}}",
-                "back": "Back",
-                "title": "Residents",
-                "count": "{{used}} of {{total}} living here",
-                "living-here": "Living here",
-                "could-move-in": "Could move in",
-                "move-in": "Move in",
-                "move-out": "Move out",
-                "move-in-label": "Ask {{item}} to move in",
-                "move-out-label": "Ask {{item}} to move out",
-                "moved-in": "{{item}} moved in.",
-                "moved-out": "{{item}} moved back to the team quarters.",
-                "nobody": "Nobody lives here yet. A house with nobody in it is a diorama.",
-                "no-candidates": "Everyone is either on the team or already home.",
-                "done": "Close",
+                "tabs": "Listas de residentes",
+                "cell-label": "{{item}}, nivel {{level}}",
+                "summary": "{{item}} · Nv. {{level}} · {{types}}",
+                "hint": "Elige un Pokémon para ver qué puedes hacer con él.",
+                "actions-label": "Qué hacer con {{item}}",
+                "back": "Atrás",
+                "title": "Residentes",
+                "count": "{{used}} de {{total}} viven aquí",
+                "living-here": "Viven aquí",
+                "could-move-in": "Podrían mudarse",
+                "move-in": "Mudarse aquí",
+                "move-out": "Marcharse",
+                "move-in-label": "Pedir a {{item}} que se mude aquí",
+                "move-out-label": "Pedir a {{item}} que se marche",
+                "moved-in": "{{item}} se ha mudado aquí.",
+                "moved-out": "{{item}} ha vuelto a los cuarteles del equipo.",
+                "nobody": "Aquí no vive nadie todavía. Una casa sin nadie dentro es una maqueta.",
+                "no-candidates": "Todos están en el equipo o ya viven en casa.",
+                "done": "Cerrar",
                 "refused": {
-                    "in-party": "{{item}} is on the team — out on expedition, by definition.",
-                    "is-partner": "{{item}} will not hear of it. Some Pokémon come with you or not at all.",
-                    "house-full": "There is no room for {{item}}. A bigger deed would make one.",
-                    "already-resident": "{{item}} already lives here.",
-                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”"
+                    "in-party": "{{item}} está en el equipo: por definición, de expedición.",
+                    "is-partner": "{{item}} no quiere ni oír hablar de ello. Algunos Pokémon van contigo o no van.",
+                    "house-full": "No hay sitio para {{item}}. Una escritura mayor lo haría.",
+                    "already-resident": "{{item}} ya vive aquí.",
+                    "not-found": "Chansey: «No encuentro ese registro. Formulario 9-C, tercera copia, por favor»."
                 }
             },
             "resident": {
                 "settled": {
-                    "1": "The lamp by the door is lit. That is all a house is, really.",
-                    "2": "It rained last night and none of it came in. Marvellous."
+                    "1": "La lámpara de la puerta está encendida. En el fondo, una casa no es más que eso.",
+                    "2": "Anoche llovió y no entró ni una gota. De maravilla."
                 },
                 "restless": {
-                    "1": "Are we going out? We could go out. I have been practising standing near doors.",
-                    "2": "I moved the rug two inches. Nobody noticed. I noticed."
+                    "1": "¿Salimos? Podríamos salir. He estado practicando lo de quedarme cerca de las puertas.",
+                    "2": "He movido la alfombra cinco centímetros. Nadie se ha dado cuenta. Yo sí."
                 },
                 "fond": {
-                    "1": "You came back. Everyone always says they will.",
-                    "2": "I told the neighbours about you. At length. They were very patient."
+                    "1": "Has vuelto. Todo el mundo dice siempre que volverá.",
+                    "2": "Les he hablado de ti a los vecinos. Largo y tendido. Han tenido mucha paciencia."
                 }
             },
             "visit": {
-                "title": "The Road Sign",
+                "title": "El poste del camino",
                 "sign": {
-                    "label": "The Road Sign"
+                    "label": "El poste del camino"
                 },
-                "close": "Back to the road",
-                "go-home": "Go home",
-                "live": "here on the road",
-                "knocking": "You knock, and wait, the way you are supposed to.",
+                "close": "Volver al camino",
+                "go-home": "Ir a casa",
+                "live": "aquí, en el camino",
+                "knocking": "Llamas a la puerta y esperas, como es debido.",
                 "tab": {
-                    "directory": "Directory",
-                    "friends": "Friends",
-                    "model": "Neighbours"
+                    "directory": "Directorio",
+                    "friends": "Amigos",
+                    "model": "Vecinos"
                 },
                 "party": {
-                    "title": "Standing on the road"
+                    "title": "En el camino ahora"
                 },
                 "directory": {
-                    "title": "Homes on the register",
-                    "none": "Nobody has left an address on the register yet."
+                    "title": "Casas del registro",
+                    "none": "Nadie ha dejado todavía una dirección en el registro."
                 },
-                "quiet": "The road is quiet today.",
-                "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
+                "quiet": "Hoy el camino está tranquilo.",
+                "sign-in": "Inicia sesión desde el menú principal para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
                 "friends": {
-                    "none": "No friends have left a door open yet."
+                    "none": "Ningún amigo ha dejado la puerta abierta todavía."
                 },
                 "model": {
-                    "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
-                    "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
-                    "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
-                    "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
+                    "intro": "Tres vecinos. Siempre han estado aquí, y sus puertas nunca han tenido el cerrojo echado.",
+                    "bidoof": "Comprada como inversión. Nadie ha explicado en qué consiste la inversión.",
+                    "chansey": "Archivada, etiquetada y barrida. Hay té servido para alguien.",
+                    "boarded": "Tapiada y gris. Aquí vivió alguien. En el cartel ya no queda ningún nombre."
                 },
                 "visibility": {
-                    "legend": "Your door:",
-                    "private": "Shut",
-                    "friends": "Friends",
-                    "public": "Open",
+                    "legend": "Tu puerta:",
+                    "private": "Cerrada",
+                    "friends": "Amigos",
+                    "public": "Abierta",
                     "set": {
-                        "private": "Your door is shut. Nobody will find your house on the register.",
-                        "friends": "Your door is open to friends.",
-                        "public": "Your door is open. Anyone walking the road may come in."
+                        "private": "Tu puerta está cerrada. Nadie encontrará tu casa en el registro.",
+                        "friends": "Tu puerta está abierta a tus amigos.",
+                        "public": "Tu puerta está abierta. Cualquiera que pase por el camino puede entrar."
                     }
                 },
-                "door": "{{team}}'s Door",
-                "read-only": "This is somebody else's house. You can look, and that is the whole of it.",
+                "door": "Puerta de {{team}}",
+                "read-only": "Esta es la casa de otra persona. Puedes mirar, y eso es todo.",
                 "arrived": {
-                    "live": "The door is open, and the lamp inside is lit. Someone is home.",
-                    "copy": "The door gives. Inside, everything sits exactly where it was left."
+                    "live": "La puerta está abierta y la lámpara de dentro, encendida. Hay alguien en casa.",
+                    "copy": "La puerta cede. Dentro, todo está exactamente donde lo dejaron."
                 },
-                "nobody-home": "You knock. Nothing answers but the road behind you. Nobody seems to be home.",
-                "host-left": "The lamp goes out behind you. You are standing on your own grass again, and you are not sure when that happened.",
-                "went-home": "Your own plot. Smaller than you remembered, and yours."
+                "nobody-home": "Llamas. Nada responde salvo el camino a tu espalda. Parece que no hay nadie en casa.",
+                "host-left": "La lámpara se apaga a tu espalda. Vuelves a estar sobre tu propia hierba, y no sabes muy bien cuándo ha pasado.",
+                "went-home": "Tu propia parcela. Más pequeña de lo que recordabas, y tuya."
             },
             "interact": {
                 "verb": {
-                    "sit": "Sit",
-                    "read": "Read",
-                    "sleep": "Sleep",
-                    "chest": "Storage",
-                    "water": "Water",
-                    "water-done": "Watered",
-                    "water-wilted": "Water (wilting)"
+                    "sit": "Sentarse",
+                    "read": "Leer",
+                    "sleep": "Dormir",
+                    "chest": "Almacén",
+                    "water": "Regar",
+                    "water-done": "Regada",
+                    "water-wilted": "Regar (marchitándose)"
                 },
-                "stand": "Stand up",
-                "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet — flowers, and a can to water them with, are still to come.",
+                "stand": "Levantarse",
+                "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado: las flores, y una regadera para regarlas, están por llegar.",
                 "sleep": {
-                    "title": "Turn in for the night?",
+                    "title": "¿Acostarse por esta noche?",
                     "confirm": "La cama está preparada y la lámpara está baja. Descansa un rato. Las flores esperan al reinicio diario a medianoche UTC.",
-                    "yes": "Sleep",
-                    "no": "Not yet"
+                    "yes": "Dormir",
+                    "no": "Todavía no"
                 },
                 "slept": "Despiertas con fuerzas renovadas. El jardín sigue su ritmo diario.",
-                "slept-already": "You doze for a while and wake in the same afternoon. One night to a day — the next one is not here yet."
+                "slept-already": "Dormitas un rato y despiertas en la misma tarde. Una noche por día: la siguiente aún no ha llegado."
             },
             "garden": {
                 "species": {
