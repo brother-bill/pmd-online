@@ -3,6 +3,7 @@ import { Tile, TerrainType } from '../../dungeon-mystery';
 import { carveGroundPath, isReachableOnFoot } from './floor-reachability';
 import { DungeonGenerator, floorGenerationProps } from './dungeon-generator';
 import { floorSeedFrom } from '../rng';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
 
 /** Build a tile grid from rows of characters: '.' ground, '#' wall, '~' water, 'v' chasm. */
 function grid(rows: string[]): Tile[][] {
@@ -88,16 +89,43 @@ describe('carveGroundPath', () => {
 describe('generateReachableFloor', () => {
     const layoutFor = (dl: number) => ({ floorProperties: floorGenerationProps(dl) });
 
-    it('every seeded floor across layouts ends with reachable stairs', () => {
-        // Sweep of run-realistic seeds over small (dl 3), medium (dl 10),
-        // and large (dl 20) layouts — the invariant the game relies on.
-        for (const dl of [3, 10, 20]) {
-            for (let run = 0; run < 25; run++) {
-                const seed = floorSeedFrom(0xc0ffee ^ (dl << 8), run);
-                const { result, carved } = DungeonGenerator.generateReachableFloor({
+    it('the stairs stay reachable on foot, water on: 5 registry dungeons x 24 runs', () => {
+        // The safety rail, and the ONE sweep of it (secondary-terrain.spec
+        // used to run its own, 1000 floors deep). A grounded leader must be
+        // able to walk from the spawn to the stairs on every floor the
+        // registry can produce, with water in it: an unreachable layout
+        // regenerates from the next deterministic seed derivation, and the
+        // carve is the backstop.
+        //
+        // Five real dungeons spanning the terrain kinds and the three layout
+        // tiers (the generator only sees the DL; the kind is the theme's).
+        const dungeons = [
+            'tiny-woods', // dl 3, small layout, water
+            'mt-blaze', // dl 6, medium layout, LAVA
+            'sky-tower', // dl 21, large layout, CHASM
+            'water-maze', // dl 58, large layout, water
+            'silent-chasm', // dl 100 (clamped), large layout, water
+        ];
+        // Runs 0-23 of each: a prefix of the old 200-run sweep, whose full
+        // measurement (2026-09-28) was 0 carves and 47 of 1000 floors needing
+        // exactly one regeneration. This prefix holds a regenerated layout in
+        // EVERY dungeon (tiny-woods runs 11/15/17/20/23, mt-blaze 15,
+        // sky-tower 15, water-maze 6, silent-chasm 20), so both branches of
+        // `generateReachableFloor` that real seeds reach are exercised in
+        // every tier. The carve no real seed reaches is `carveGroundPath`'s
+        // own test above.
+        let regenerated = 0;
+        for (const id of dungeons) {
+            const def = DUNGEON_REGISTRY.find(d => d.id === id)!;
+            expect(def, id).toBeDefined();
+            const dl = dungeonLevel(def.index);
+            for (let run = 0; run < 24; run++) {
+                const seed = floorSeedFrom(def.index * 0x9e37, run);
+                const { result, attempts, carved } = DungeonGenerator.generateReachableFloor({
                     seed,
                     ...layoutFor(dl),
                 });
+                if (attempts > 1) regenerated++;
                 const step = result.generationSteps[result.generationSteps.length - 1];
                 const info = step.dungeon_generation_info;
                 expect(
@@ -106,15 +134,19 @@ describe('generateReachableFloor', () => {
                         { x: info.player_spawn_x, y: info.player_spawn_y },
                         { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
                     ),
-                    `dl=${dl} seed=${seed} carved=${carved}`,
+                    `${id} seed=${seed} attempts=${attempts} carved=${carved}`,
                 ).toBe(true);
             }
         }
-        // Generation is CPU-bound and got heavier when secondary terrain was
-        // switched on (doc 30 §1.3) — the default 5s budget would make this a
-        // wall-clock assertion on a busy box, which is exactly what this
-        // repo's e2e rules forbid.
-    }, 120_000);
+        // A sample that only ever took the first layout would be sweeping the
+        // happy path. If a generator retune gets here, pick runs that still
+        // regenerate (the comment above names today's) rather than dropping
+        // this line.
+        expect(regenerated, 'no sampled floor exercised the regeneration path').toBeGreaterThan(0);
+        // 120 floors, ~0.6s on the fleet box. Generation is CPU-bound, and
+        // the default 5s would be a wall-clock assertion on a loaded runner;
+        // this ceiling is headroom, not a budget.
+    }, 30_000);
 
     it('is deterministic: same seed → same attempts, layout, and stairs', () => {
         const config = { seed: floorSeedFrom(0xbadd, 7), ...layoutFor(10) };
@@ -134,5 +166,5 @@ describe('generateReachableFloor', () => {
                 .map(t => t.terrain_flags.terrain_type)
                 .join('');
         expect(tilesOf(a)).toBe(tilesOf(b));
-    }, 120_000);
+    });
 });
