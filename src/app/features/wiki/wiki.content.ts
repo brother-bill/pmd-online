@@ -1,4 +1,5 @@
 import type { TypeName } from '@pkmn/data';
+import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
@@ -548,7 +549,7 @@ export const RANK_TABLE: WikiTable = {
             String(tier.bagSlots),
             String(tier.storageCap),
             tier.recruitBonus > 0 ? `+${percent(tier.recruitBonus)}` : 'None',
-            String(tier.stallSlots),
+            String(stallSlotsForTier(tier.tier)),
             rewards.length > 0 ? rewards.join(', ') : 'The badge itself',
         ];
     }),
