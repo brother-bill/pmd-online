@@ -41,6 +41,17 @@ describe('Café 3D accessibility audit (doc 48 C3D-8)', () => {
         expect(VIEW).not.toMatch(/\.dpad\s*\{[^}]*opacity:/s);
     });
 
+    it('draws the deck rule with a colour, not the 9-slice border-image token (UI audit #6)', () => {
+        // --pmd-menu-border is url(...) 8: in a border shorthand the whole
+        // declaration is dropped and the line disappears once the CDN asset
+        // loads. White at 0.5 over --hud-panel-bg is >= 4.4:1 (WCAG 1.4.11).
+        const deck = VIEW.match(/\.deck\s*\{([^}]*)\}/)?.[1] ?? '';
+        expect(deck).toContain('background: var(--hud-panel-bg');
+        expect(deck).toContain('border-top: 1px solid rgba(255, 255, 255, 0.5);');
+        const withoutComments = VIEW.replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(withoutComments).not.toMatch(/border(?:-[a-z]+)?:[^;]*var\(--pmd-menu-border/);
+    });
+
     it('is a full-view surface whose panels are not dialogs (owner playtest 2026-09-27)', () => {
         // The chrome — modal role, name, focus trap, Escape and B — is
         // Cafe3dOverlayComponent's (FullViewComponent); the view opens its
