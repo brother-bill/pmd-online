@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { KITCHEN_SFX } from '../../../../shared/config/kitchen-sfx.config';
 import { UI_SFX_ASSETS } from '../../../../shared/config/ui-sfx.config';
 import { PATIENCE_SIGNALS, VESSEL_SIGNALS } from './fx-cues';
 
@@ -38,7 +39,9 @@ describe('the state-signal audit (§6.3)', () => {
             expect(signal.glyph, stage).not.toBe('');
             if (stage === 'cooking') continue;
             expect(signal.sfx, stage).not.toBeNull();
-            expect(Object.keys(UI_SFX_ASSETS)).toContain(signal.sfx);
+            expect([...Object.keys(UI_SFX_ASSETS), ...Object.values(KITCHEN_SFX).map(row => row.key)]).toContain(
+                signal.sfx,
+            );
             expect(signal.line, stage).not.toBeNull();
         }
     });

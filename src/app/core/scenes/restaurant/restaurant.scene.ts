@@ -12,6 +12,7 @@ import type { MapPoint } from '../district/district-map';
 import { TableProp } from '../hub-world/table-prop';
 import { INTERIOR_DEPTHS, propKey } from '../plot/interior-set';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { queueKitchenSfx } from '../../../shared/config/kitchen-sfx.config';
 import {
     CAFE_ART_TEXTURES,
     CAFE_FURNITURE,
@@ -441,6 +442,12 @@ export class RestaurantScene extends DistrictScene {
     protected override onDistrictPreload(): void {
         // The stove's animated strip is an `objects/` atlas (404-tolerant).
         this.sheetLoader.preloadManifests(this, ['objects']);
+        // The kitchen's nine sounds (doc 45 §5.4), into the game-wide audio cache.
+        queueKitchenSfx(
+            this.load,
+            path => this.assetService.getAssetUrl(path),
+            key => this.cache.audio.exists(key),
+        );
     }
 
     protected override resetVisitState(): void {
@@ -1282,6 +1289,7 @@ export class RestaurantScene extends DistrictScene {
     submitIntent(intent: KitchenIntent): boolean {
         if (!this.kitchen || this.kitchen.ended) return false;
         this.kitchen.submit(intent);
+        for (const layer of this.layers) layer.submitted?.(intent);
         return true;
     }
 

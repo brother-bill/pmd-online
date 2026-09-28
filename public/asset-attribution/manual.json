@@ -202,6 +202,17 @@
       "sha256": "45ffbe1ac74a6f17e9364c305959cc3ccdb16f76ade5b9418e6ca2cf40d68696"
     },
     {
+      "path": "feature/district/restaurant-facade.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Operator-generated painted facade for Spinda's Café (docs/design/45-restaurant.md §5.4, operator ticket #873; facade-v1 approved by the owner 2026-09-27). Generation tool and individual credits are not recorded",
+      "sha256": "024f786d192a75fd85a04c75361b97f2e6ea5d14a98d28354b36945deddab62c"
+    },
+    {
       "path": "ui/Cursor.png",
       "kind": "art",
       "contributors": [],

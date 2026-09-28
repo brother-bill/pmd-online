@@ -1,4 +1,4 @@
-import type { UiSfxKey } from '../../../../shared/config/ui-sfx.config';
+import type { KitchenSoundKey } from '../../../../shared/config/kitchen-sfx.config';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
 import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState, VesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
@@ -19,13 +19,16 @@ import type { KitchenState, VesselStage } from '../../../../shared/lib/kitchen/k
  * carries — the colour-blind audit (§6.3) as a table the code runs on.
  *
  * `glyph` is what `stations-view.ts` draws over the vessel (the flame, ✓,
- * !, smoke), `sfx` is what the FX layer plays on ENTERING the stage, and
+ * !, smoke), `sfx` is what the FX layer plays on ENTERING the stage (a UI
+ * blip or a `KITCHEN_SFX` key — the three to act on stay three distinct UI
+ * blips, the audit's signal; the cooking stage's sizzle and boil are
+ * `kitchenSoundCues`', per vessel), and
  * `line` is what the announcer says. A stage with a colour and none of the
  * three would be a colour-only signal; `state-signals.spec.ts` fails if one
  * appears. `Record<VesselStage, …>` makes a new stage a type error here.
  */
 export const VESSEL_SIGNALS: Readonly<
-    Record<VesselStage, { glyph: string; sfx: UiSfxKey | null; line: string | null; urgent: boolean }>
+    Record<VesselStage, { glyph: string; sfx: KitchenSoundKey | null; line: string | null; urgent: boolean }>
 > = {
     empty: { glyph: '', sfx: null, line: null, urgent: false },
     cooking: { glyph: 'flame', sfx: null, line: null, urgent: false },

@@ -943,6 +943,14 @@ which replaces `restaurant-facade.ts`'s shapes when it lands. SFX: chop,
 sizzle, boil bubble, pour, plate clink, wash, the order bell, a
 customer-happy/-cross chirp.
 
+_Landed (#873, 2026-09-28):_ the painted facade (facade-v1, owner-approved
+2026-09-27) is drawn by `restaurant-facade.ts`, which keeps its shapes as the
+fallback when the texture fails to load; a cosmetic sign recolours only the
+lettering over the painting. The nine SFX are **stand-ins** from the CDN's
+existing `sound/battle/` rip (owner's call: no upload, revisited later), one
+row each in `shared/config/kitchen-sfx.config.ts`, cued by
+`fx/kitchen-sound-cues.ts`.
+
 ---
 
 ## §6 Controls and accessibility (WCAG 2.2 AA)
