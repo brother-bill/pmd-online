@@ -628,7 +628,7 @@ way it will read `hub-chatter.ts`).
 - [x] `TableDialogComponent` with lobby + game states, `BoardGridComponent`, all three input worlds — shipped
 - [x] Five personas with six line families each, keyed in en/es/ja; validator reads `yard-personas.ts` — shipped (`validate-story-keys.ts` reads the `keyBase` values out of that file)
 - [x] Tickets, cap, prize wall, `pmdTownRecords.yard`; identical NPC/peer rates — shipped (`yard-tickets.ts`, `yard-prizes.ts`)
-- [ ] `square.yard` scene, Charter row, board notices
+- [x] `square.yard` scene, Charter row, board notices — shipped (`yard-opening-cutscene.ts:42,89`; Charter row `town-features.ts:128`; notice `board-notices.ts:51`)
 - [x] Every §9 spec green; `combat-replay.golden.spec.ts` untouched and green — the golden fixture is unchanged by the whole Play Yard line of work
 - [ ] WCAG 2.2 AA per §8
 
