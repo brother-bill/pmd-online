@@ -135,7 +135,7 @@ const PAD_ACTIONS = {
         <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
         <div class="ground-menu">
             @switch (menuState()) { @case ('main') {
-            <div class="menu-title">Actions</div>
+            <div class="menu-title">{{ t('dungeon.hud.menu.actions') }}</div>
             <button
                 class="menu-item"
                 [class.selected]="selectedIndex() === 0"
@@ -283,7 +283,7 @@ const PAD_ACTIONS = {
                 }
             </div>
             } @case ('moves') {
-            <div class="menu-title">Moves</div>
+            <div class="menu-title">{{ t('dungeon.hud.menu.moves') }}</div>
             @for (slot of moveSlots(); track slot.name; let i = $index) {
             <button
                 class="menu-item move-item"
@@ -339,9 +339,9 @@ const PAD_ACTIONS = {
                 <span class="item-count">{{ gap.state }}</span>
             </button>
             } } @case ('items') {
-            <div class="menu-title">Items</div>
+            <div class="menu-title">{{ t('dungeon.hud.menu.items') }}</div>
             } @case ('throw') {
-            <div class="menu-title">Throw</div>
+            <div class="menu-title">{{ t('dungeon.hud.menu.throw') }}</div>
             } @case ('item-action') {
             <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
             @for (action of itemActions(); track action; let i = $index) {
@@ -391,7 +391,7 @@ const PAD_ACTIONS = {
                 <span class="move-pp">{{ targetFact(row) }}</span>
             </button>
             } } @case ('give-target') {
-            <div class="menu-title">Give to…</div>
+            <div class="menu-title">{{ t('dungeon.hud.menu.give_to') }}</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
             <button
                 class="menu-item item-entry"
@@ -412,7 +412,7 @@ const PAD_ACTIONS = {
                     pageSize="auto"
                     arrowsOut="pass"
                     #itemList="appPmdCursorList"
-                    [ariaLabel]="menuState() === 'items' ? 'Items' : 'Throw'">
+                    [ariaLabel]="t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw')">
                     @for (slot of itemList.window(); track slot.index) {
                     @let item = slot.item;
                     <li [appPmdCursorRow]="slot">

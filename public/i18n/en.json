@@ -6231,7 +6231,35 @@
             }
         },
         "hud": {
-            "level_capped": "Capped"
+            "level_capped": "Capped",
+            "mega_evolved": "Mega evolved",
+            "shiny": "Shiny",
+            "tracker": {
+                "aria": "Accepted jobs in this dungeon",
+                "title": "Jobs",
+                "done": "Completed:"
+            },
+            "wheel": {
+                "aria": "Quick move wheel",
+                "empty": "Empty move slot",
+                "hint": {
+                    "keyboard": "Q · pick a move",
+                    "gamepad": "LT / RT · pick a move",
+                    "touch": "Tap a move · tap outside to cancel"
+                }
+            },
+            "move": {
+                "sealed": "(sealed)",
+                "hits_allies": "Hits allies",
+                "pp_aria": "{{current}} of {{max}} PP"
+            },
+            "menu": {
+                "actions": "Actions",
+                "moves": "Moves",
+                "items": "Items",
+                "throw": "Throw",
+                "give_to": "Give to…"
+            }
         }
     },
     "title": {

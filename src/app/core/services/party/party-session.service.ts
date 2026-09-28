@@ -86,9 +86,14 @@ import {
     parseIntentEnvelope,
     parseMissionPlanRequest,
     parseMissionPlanResponse,
+    parsePresence,
     parseRunStart,
+    parseStairsVote,
+    parseTableBye,
     parseTableEvent,
+    parseTableHello,
     parseTableIntentEnvelope,
+    parseTableSnapReq,
     parseTableSnapshot,
     parseWhereabouts,
 } from '../../../shared/lib/multiplayer/parse';
@@ -286,7 +291,7 @@ interface PresencePayload {
  * Play Yard table channel payloads (doc 26 §2). Trystero action names are
  * capped at 12 bytes, which is why every one of them is `tbl*`.
  */
-interface TableHelloPayload {
+export interface TableHelloPayload {
     [key: string]: string | number;
     tableId: string;
     gameId: string;
@@ -296,12 +301,12 @@ interface TableHelloPayload {
     seq: number;
 }
 
-interface TableByePayload {
+export interface TableByePayload {
     [key: string]: string;
     tableId: string;
 }
 
-interface TableSnapshotRequestPayload {
+export interface TableSnapshotRequestPayload {
     [key: string]: string;
     tableId: string;
 }
@@ -312,7 +317,7 @@ interface TableSnapshotRequestPayload {
  * destination, not just on leaving, or one peer walks into a secret room the
  * others never built.
  */
-interface StairsVotePayload {
+export interface StairsVotePayload {
     [key: string]: number;
     floor: number;
     /**
@@ -736,11 +741,12 @@ export class PartySessionService {
 
         presence.onMessage = (payload, context) => {
             if (!isCurrentRoom() || refuses(context.peerId)) return;
-            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+            const parsed = parsePresence(payload);
+            if (!parsed) return;
             const next = new Map(this._peers());
             next.set(context.peerId, {
-                ...payload,
-                accessories: parseAccessoryIds(payload.accessories).join(','),
+                ...parsed,
+                accessories: parseAccessoryIds(parsed.accessories).join(','),
                 peerId: context.peerId, lastSeen: Date.now(),
             });
             this._peers.set(next);
@@ -867,10 +873,14 @@ export class PartySessionService {
         this.sendStairsVoteAction = payload => void stairsVote.send(payload);
         this.sendStairsReadyAction = payload => void stairsReady.send(payload);
         stairsVote.onMessage = (payload, context) => {
-            if (isCurrentRoom()) this.onStairsVote?.(payload, context.peerId);
+            if (!isCurrentRoom()) return;
+            const vote = parseStairsVote(payload);
+            if (vote) this.onStairsVote?.(vote, context.peerId);
         };
         stairsReady.onMessage = (payload, context) => {
-            if (isCurrentRoom()) this.onStairsReady?.(payload, context.peerId);
+            if (!isCurrentRoom()) return;
+            const ready = parseStairsVote(payload);
+            if (ready) this.onStairsReady?.(ready, context.peerId);
         };
 
         // Hub move flourish (doc 08): cosmetic, fire-and-forget
@@ -946,15 +956,19 @@ export class PartySessionService {
             if (event) this.onTableEvent?.(event, context.peerId);
         };
         tableHello.onMessage = (payload, context) => {
-            if (isCurrentRoom()) this.onTableHello?.(payload, context.peerId);
+            if (!isCurrentRoom()) return;
+            const hello = parseTableHello(payload);
+            if (hello) this.onTableHello?.(hello, context.peerId);
         };
         tableBye.onMessage = (payload, context) => {
-            if (isCurrentRoom()) this.onTableBye?.(payload, context.peerId);
+            if (!isCurrentRoom()) return;
+            const bye = parseTableBye(payload);
+            if (bye) this.onTableBye?.(bye, context.peerId);
         };
         tableSnapReq.onMessage = (payload, context) => {
-            if (isCurrentRoom()) {
-                this.onTableSnapshotRequest?.(payload.tableId, context.peerId);
-            }
+            if (!isCurrentRoom()) return;
+            const request = parseTableSnapReq(payload);
+            if (request) this.onTableSnapshotRequest?.(request.tableId, context.peerId);
         };
         tableSnap.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;

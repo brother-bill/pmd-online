@@ -13,7 +13,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             <div class="floor-label">B{{ store.floorNumber() }}F</div>
             <div class="species-name">
                 {{ player()?.speciesName }}
-                @if (player()?.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
+                @if (player()?.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
                 <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
                 @if (player()?.stats?.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
             </div>
@@ -34,8 +34,8 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
             @for (ally of store.allyEntities(); track ally.id) {
             <div class="ally-block">
                 <div class="species-name ally-name">
-                    @if (ally.isShiny) {<span title="Shiny">✨</span> }{{ ally.speciesName }}
-                    @if (ally.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
+                    @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span> }{{ ally.speciesName }}
+                    @if (ally.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
                     <span class="level-tag">Lv {{ ally.stats.level }}</span>
                     @if (ally.stats.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
                 </div>

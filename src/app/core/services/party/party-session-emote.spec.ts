@@ -49,6 +49,11 @@ function partyBus() {
     return rooms;
 }
 
+/** A complete presence beat, as an older peer with no optional fields sends it. */
+const HEARTBEAT = {
+    name: 'Peer', species: 'Pikachu', badge: '⚪', floor: 0, hp: 20, maxHp: 20, x: 100, y: 80,
+};
+
 describe('party hub move broadcast', () => {
     const sessions: PartySessionService[] = [];
     beforeEach(() => {
@@ -179,9 +184,11 @@ describe('party hub move broadcast', () => {
         sender.updateLocalStatus({ accessories: '' });
         expect(receiver.peers()[0].accessories).toBe('');
         const deliver = (accessories: unknown) => rooms[1].actions.get('presence')!.onMessage!(
-            { name: 'Peer', species: 'Pikachu', accessories, peerId: 'forged' },
+            { ...HEARTBEAT, accessories, peerId: 'forged' },
             { peerId: rooms[0].peerId },
         );
+        // Absent (an older peer), a wrong type (refused whole by `parsePresence`)
+        // and a string of nothing we know (filtered to bare) all read as bare.
         for (const invalid of [undefined, {}, ['straw-hat'], 'x'.repeat(1000)]) {
             deliver(invalid);
             expect(receiver.peers()[0].accessories).toBe('');
@@ -191,6 +198,65 @@ describe('party hub move broadcast', () => {
         expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
         expect(rooms[0].actions.get('intent')!.send).not.toHaveBeenCalled();
         expect(rooms[0].actions.get('event')!.send).not.toHaveBeenCalled();
+    });
+
+    it('drops a malformed presence whole, and keeps the last good one', async () => {
+        const rooms = partyBus();
+        const receiver = await connect();
+        const deliver = (payload: unknown) =>
+            rooms[0].actions.get('presence')!.onMessage!(payload, { peerId: 'transport-peer' });
+        deliver({ ...HEARTBEAT, name: 'Good', peerId: 'forged', isHost: 1 });
+        const kept = receiver.peers().find(peer => peer.peerId === 'transport-peer');
+        expect(kept?.name).toBe('Good');
+        expect(kept && 'isHost' in kept).toBe(false);
+        for (const payload of [
+            null,
+            [],
+            { ...HEARTBEAT, name: 'x'.repeat(10_000) },
+            { ...HEARTBEAT, hp: Number.NaN },
+            { ...HEARTBEAT, location: 'atlantis' },
+            { ...HEARTBEAT, species: undefined },
+        ]) {
+            expect(() => deliver(payload)).not.toThrow();
+        }
+        expect(receiver.peers().find(peer => peer.peerId === 'transport-peer')?.name).toBe('Good');
+    });
+
+    it('parses stair votes and table hello/bye/snapshot requests before any handler sees them', async () => {
+        const rooms = partyBus();
+        const receiver = await connect();
+        receiver.onStairsVote = vi.fn();
+        receiver.onStairsReady = vi.fn();
+        receiver.onTableHello = vi.fn();
+        receiver.onTableBye = vi.fn();
+        receiver.onTableSnapshotRequest = vi.fn();
+        const deliver = (action: string, payload: unknown) =>
+            rooms[0].actions.get(action)!.onMessage!(payload, { peerId: 'transport-peer' });
+        const hostile = [null, undefined, [], 'tblHello', { tableId: 7 }, { floor: '3' }];
+        for (const action of ['stairsVote', 'stairsRdy', 'tblHello', 'tblBye', 'tblSnapReq']) {
+            for (const payload of hostile) expect(() => deliver(action, payload)).not.toThrow();
+        }
+        deliver('stairsVote', { floor: 3, secret: 99 });
+        deliver('tblHello', { tableId: 'yard:chess', gameId: 'chess', hostId: 'a', seq: '9' });
+        expect(receiver.onStairsVote).not.toHaveBeenCalled();
+        expect(receiver.onStairsReady).not.toHaveBeenCalled();
+        expect(receiver.onTableHello).not.toHaveBeenCalled();
+        expect(receiver.onTableBye).not.toHaveBeenCalled();
+        expect(receiver.onTableSnapshotRequest).not.toHaveBeenCalled();
+
+        deliver('stairsVote', { floor: 3, secret: 1, extra: 'x' });
+        deliver('stairsRdy', { floor: 3, secret: 0 });
+        deliver('tblHello', { tableId: 'yard:chess', gameId: 'chess', hostId: 'a', seq: 9, x: 1 });
+        deliver('tblBye', { tableId: 'yard:chess' });
+        deliver('tblSnapReq', { tableId: 'yard:chess' });
+        expect(receiver.onStairsVote).toHaveBeenCalledExactlyOnceWith({ floor: 3, secret: 1 }, 'transport-peer');
+        expect(receiver.onStairsReady).toHaveBeenCalledExactlyOnceWith({ floor: 3, secret: 0 }, 'transport-peer');
+        expect(receiver.onTableHello).toHaveBeenCalledExactlyOnceWith(
+            { tableId: 'yard:chess', gameId: 'chess', hostId: 'a', seq: 9 },
+            'transport-peer',
+        );
+        expect(receiver.onTableBye).toHaveBeenCalledExactlyOnceWith({ tableId: 'yard:chess' }, 'transport-peer');
+        expect(receiver.onTableSnapshotRequest).toHaveBeenCalledExactlyOnceWith('yard:chess', 'transport-peer');
     });
 
     it('drops malformed emotes and ignores claimed sender identities', async () => {
