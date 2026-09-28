@@ -1,5 +1,5 @@
 import type { Direction8 } from './pmd-animation-driver';
-import { DIR_ORDER } from '../grid-util';
+import { PMD_DIRECTIONS } from '../grid-util';
 
 export interface SnapPoint { x: number; y: number }
 export type AccessoryAnchor = 'head' | 'body' | 'leftHand' | 'rightHand';
@@ -65,8 +65,7 @@ export function accessoryFrame(name: string | number): AccessoryFrame | null {
     if (!match) return null;
     const directionIndex = Number(match[2]);
     if (directionIndex > 7) return null;
-    // PMD starts at down and runs the reverse of grid-util's up-first order.
-    const direction = DIR_ORDER[(12 - directionIndex) % 8];
+    const direction = PMD_DIRECTIONS[directionIndex];
     return { animation: match[1], direction, directionIndex, index: Number(match[3]) };
 }
 

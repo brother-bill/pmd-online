@@ -31,6 +31,32 @@ export const DIR_ORDER: readonly Direction8[] = [
     'up-left',
 ];
 
+/**
+ * PMD SpriteCollab row order — the `NNN` in `Idle-Anim_NNN_FFF.png`, and the
+ * index a PMDO map's `dir` property and an offsets row's `direction` use.
+ * Starts at down and runs counter-clockwise, so it is NOT DIR_ORDER: that one
+ * is the sweep order for area moves, this one is what the art is cut in.
+ */
+export const PMD_DIRECTIONS = [
+    'down',
+    'down-right',
+    'right',
+    'up-right',
+    'up',
+    'up-left',
+    'left',
+    'down-left',
+] as const satisfies readonly Direction8[];
+
+/**
+ * A facing's SpriteCollab row (see PMD_DIRECTIONS). Takes a plain string
+ * because a manifest's `available_directions` is untyped; -1 for anything
+ * that is not a facing.
+ */
+export function pmdDirIndex(dir: string): number {
+    return (PMD_DIRECTIONS as readonly string[]).indexOf(dir);
+}
+
 /** All 8 neighbor deltas, in DIR_ORDER. */
 export const ALL_OFFSETS: readonly GridPosition[] = DIR_ORDER.map(d => DIRECTION_OFFSETS[d]);
 

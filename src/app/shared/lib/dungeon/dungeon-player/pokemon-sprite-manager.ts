@@ -3,6 +3,7 @@ import type { Scene } from 'phaser';
 import { spriteLoadMeter } from './sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../../config/sprite-animation-sets';
 import type { OffsetData } from './accessory-pose';
+import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
 
 export interface PokemonVariant {
     id: string;
@@ -225,19 +226,8 @@ export class PokemonSpriteManager {
         const atlas = this.getAnimKey(animName, v);
         if (!atlas || !this.scene.textures.exists(atlas)) return [];
 
-        const directions = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ];
-
         const available: string[] = [];
-        for (const [idx, dir] of directions.entries()) {
+        for (const [idx, dir] of PMD_DIRECTIONS.entries()) {
             const frameName = `${animName}-Anim_${idx.toString().padStart(3, '0')}_000.png`;
             if (this.scene.textures.getFrame(atlas, frameName)) {
                 available.push(dir);
@@ -537,17 +527,6 @@ export class PokemonSpriteManager {
         const variant = this.manifest?.variants[variantId];
         if (!variant) return;
 
-        const directions = [
-            'down',
-            'down-right',
-            'right',
-            'up-right',
-            'up',
-            'up-left',
-            'left',
-            'down-left',
-        ];
-
         Object.entries(animData).forEach(([animName, data]: [string, any]) => {
             if (data.copyOf) return;
             if (only && !only.includes(animName)) return;
@@ -556,13 +535,13 @@ export class PokemonSpriteManager {
 
             // Use available_directions from manifest if present
             const availableDirections =
-                variant.animations[animName]?.available_directions || directions;
+                variant.animations[animName]?.available_directions || PMD_DIRECTIONS;
             const directionIndices = availableDirections
-                .map(dir => directions.indexOf(dir))
+                .map(pmdDirIndex)
                 .filter(idx => idx >= 0);
 
             directionIndices.forEach(dirIndex => {
-                const direction = directions[dirIndex];
+                const direction = PMD_DIRECTIONS[dirIndex];
                 const animKey = this.getAnimationKey(animName, direction, variantId);
                 const atlasKey = this.getAnimKey(animName, variantId);
 
