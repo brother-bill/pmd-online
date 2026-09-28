@@ -110,6 +110,13 @@ import { collapseStacks, splitIntoStacks } from '../../../shared/lib/items/item-
 import { carryBagIntoRun } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { deliverPrompt } from './deliver-prompt';
+import {
+    applyCollapseItemLoss,
+    clearMoney,
+    initialExpeditionResults,
+    missionCredits,
+    shopTheftRpPenalty,
+} from './expedition-settlement';
 import { floorSeedFrom, gameplayRng, randInt, resetGameplayRng, seedGameplayRng } from '../../../shared/lib/dungeon/rng';
 import type { Mission } from '@singularity/pmd-contracts';
 import {
@@ -186,12 +193,7 @@ import { SharedCutsceneService } from '../../services/party/shared-cutscene.serv
 import type { SharedCutsceneRun } from '../../services/party/shared-cutscene.service';
 import type { ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
-import {
-    PIT_BOSS_INTERVAL,
-    PIT_ENTRY_LEVEL,
-    PIT_ID,
-    PIT_NAME,
-} from '../../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID, pickRaidRecruit } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
@@ -219,10 +221,7 @@ import { applyLevelSync } from '../../../shared/lib/dungeon/dojo/level-sync';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DojoResultsDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
 import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dialog/dojo-results-dialog.component';
-import {
-    ExpeditionResultsDialogComponent,
-    missionResultLabel,
-} from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { ExpeditionResultsDialogComponent } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
@@ -3176,9 +3175,9 @@ export class DungeonScene extends BaseScene {
                 return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
             };
             // Enemy lifecycle replication (doc 10 §2): the host announces
-            // reinforcements; every peer mirrors ordered kills. (A mid-floor
-            // host migration keeps suppression until the next floor build.)
-            this.turnEngine.suppressReinforcements = !this.floorSync.isHosting();
+            // reinforcements; every peer mirrors ordered kills. Who spawns is
+            // `puppetEnemyPhase` below, read live every turn, so a mid-floor
+            // host migration hands the reinforcement clock over with it.
             this.turnEngine.onReinforcementSpawned = enemy =>
                 this.floorSync.hostAnnounceReinforcement(
                     enemy.id,
@@ -4244,295 +4243,12 @@ export class DungeonScene extends BaseScene {
             this.turnEngine?.toggleMoveLink(index);
         });
 
-        this.onBus(AppEvents.RETURN_TO_HUB, async () => {
-            if (this.run.sparring()) {
-                this.leaveSparArena();
-                return;
-            }
-            // A dojo bout leaves by its own door: none of the expedition
-            // settlement below applies to it (no money, no RP, no clear
-            // record, no loot, no parked run), and running any of it would
-            // be exactly the write the mode exists to forbid.
-            const dojoBout = this.run.dojoBout();
-            if (dojoBout) {
-                await this.finishDojoBout(dojoBout);
-                return;
-            }
-            void this.persistLeader().catch(
-                this.crashReports.reportRejection('dungeon/persist-leader'),
-            );
-            const def = this.run.dungeon();
-            const endReason = this.dungeonTurnStore.endReason();
-            // Settle held wares before an SOS can snapshot the run. A rescued
-            // team still carries the theft into its eventual live exit; an
-            // abandoned collapse remains exempt from the rank penalty below.
-            commitShopTheft(this.dungeonTurnStore, (key, params) =>
-                this.dungeonTurnStore.addMessage(key, params),
-            );
-            // Stacks fold back into saved rows here (doc 30 §1.4): the bag
-            // that walked out as slots is stored as "how many, how many of
-            // them stuck".
-            let inventory = collapseStacks(this.dungeonTurnStore.inventory());
-            let runFrozen = false;
-            // End-of-run credits, filled by the branches below and shown
-            // BEFORE the hub transition so it never races the hub's own
-            // dialog queue (expedition board, story cutscenes)
-            const results: ExpeditionResultsData = {
-                dungeonName: this.run.isPit() ? PIT_NAME : (def?.displayName ?? 'the dungeon'),
-                outcome: 'clear',
-                firstClear: false,
-                moneyEarned: 0,
-                rpEarned: 0,
-                moneyLost: 0,
-                lootBanked: [],
-                lootLostQty: 0,
-                rescuesCompleted: 0,
-                missionsCompleted: [],
-            };
-            // "How the dungeon was cleared": party end-state, captured
-            // BEFORE cleanupTurnSystem tears the entities down
-            results.party = this.collectPartySummary();
-            if (def && endReason === 'clear') {
-                // Revisit status must be read BEFORE the clear is recorded
-                const revisit = this.progress.isCleared(def.id);
-                // A raid def wears the SOURCE dungeon's id and index (that's
-                // how it borrows the tileset and spawn table), so none of the
-                // story-progress bookkeeping may run for one: it would mark
-                // Sky Tower cleared and pay its first-clear rewards every
-                // time someone ran the Rayquaza raid. Raids have exactly one
-                // reward, and it is the legendary.
-                const isRaid = this.run.isRaid();
-                if (!isRaid) {
-                    // Clear AND re-evaluate the web (doc 21 §2): a clear is
-                    // the commonest reason a gate flips, and the results
-                    // dialog is one keypress from the gate that shows it.
-                    //
-                    // The run ref rides along for the unlock audit ledger
-                    // (owner 2026-09-21): a clear with no run behind it is one
-                    // of the shapes the server's check names, and this is the
-                    // only place that knows which run won it.
-                    void this.progression.recordClear(def, {
-                        dungeonId: def.id,
-                        floor: this.dungeonTurnStore.floorNumber(),
-                        seed: String(this.run.runSeed()),
-                    });
-                }
-                // Victory rewards (doc 03 §1): money scales with dungeon level
-                results.moneyEarned = 50 + this.run.dl() * 25;
-                void this.saveService.earnMoney(results.moneyEarned);
-                // Boss drop (doc 03 §1): EVERY boss defeat pays out a
-                // consumable — repeatable, unlike the first-clear item
-                // Both victory items go through the grant ledger and are
-                // AWAITED (2026-09-12): this is a teardown on its way to the
-                // results dialog, so it is not a place a make-room panel may
-                // open — the rows are written here and delivered at the next
-                // safe point (hub entry). Awaited rather than voided because
-                // the whole value of the ledger is that the row exists
-                // before the scene changes under it.
-                if (!this.run.isPit()) {
-                    const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
-                    results.bossDrop = bossDrop;
-                    // Repeatable, so the run seed is what makes it once-per-run
-                    // rather than once-ever (the boss stands on the last floor).
-                    await this.grants.grant({
-                        id: `boss:${def.id}:${this.run.runSeed()}`,
-                        itemId: bossDrop.itemId,
-                        qty: bossDrop.qty,
-                        source: 'boss',
-                    });
-                }
-                if (!revisit && !isRaid) {
-                    results.firstClear = true;
-                    // First clear grants a little RP (doc 04) — ceremony in the hub
-                    results.rpEarned = firstClearRp(this.run.dl());
-                    void this.saveService.awardRp(results.rpEarned);
-                    // …plus the first-clear item (doc 03 §1 victory rewards)
-                    const clearReward = firstClearItem(this.run.dl());
-                    results.clearItem = clearReward;
-                    await this.grants.grant({
-                        id: `clear:${def.id}`,
-                        itemId: clearReward.itemId,
-                        qty: clearReward.qty,
-                        source: 'clear',
-                    });
-                }
-                if (isRaid) {
-                    await this.maybeClaimRaidReward(def);
-                } else if (revisit) {
-                    await this.maybeRecruitBoss(def);
-                }
-            } else if (endReason === 'defeat') {
-                // The player may post an SOS and freeze the run instead — to
-                // the board signed in, as a shareable CODE otherwise (doc 16
-                // tier 3).
-                // No pit rescues: rescuers can't reconstruct level-5 copies.
-                // No raid rescues either: the job would name the dungeon the
-                // raid borrowed its skin from, sending rescuers to a normal
-                // expedition that has no downed team in it.
-                // No dojo rescues: a bout is not a place anyone can be sent
-                // to, and its def is not in the registry — nothing on the
-                // other side could name the mat, let alone rebuild it.
-                runFrozen =
-                    def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo()
-                        ? await this.maybePostRescue(def)
-                        : false;
-                results.outcome = runFrozen ? 'sos' : 'collapse';
-                if (!runFrozen) {
-                    results.moneyLost = await this.applyCollapsePenalty();
-                    // Collapse loses a fraction of carried items (doc 03 §4)
-                    const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
-                    inventory = inventory
-                        .map(entry => {
-                            const qty = Math.floor(
-                                entry.qty * (1 - BALANCE.collapseItemLossPct),
-                            );
-                            return {
-                                ...entry,
-                                qty,
-                                // A collapse KEEPS stickiness (doc 30 §1.4) —
-                                // losing half the bag is not a cleanse. The
-                                // stuck share shrinks with the rest.
-                                stickyQty: Math.min(
-                                    qty,
-                                    Math.floor(
-                                        entry.stickyQty * (1 - BALANCE.collapseItemLossPct),
-                                    ),
-                                ),
-                            };
-                        })
-                        .filter(entry => entry.qty > 0);
-                    results.lootLostQty =
-                        carriedQty - inventory.reduce((sum, e) => sum + e.qty, 0);
-                }
-            }
-            // A final collapse loses the quest item and its evidence. SOS
-            // freezes retain both in the parked run for the eventual exit.
-            if (endReason === 'defeat' && !runFrozen) {
-                for (const { doc, mission } of this.activeMissions) {
-                    if (
-                        doc?.status === 'accepted' &&
-                        mission.type === 'find-item' &&
-                        this.foundMissionItems?.has(mission.id)
-                    ) {
-                        await this.saveService.updateMissionProgress(mission.id, { found: false });
-                    }
-                }
-            }
-            // find-item missions complete on ANY exit except a collapse (doc
-            // 05 §1) — awaited so the credits below see the final statuses.
-            // Plan-item evidence may survive a parked run, but the collapse
-            // branch above removes it before another attempt can inherit it.
-            if (endReason !== 'defeat') {
-                const fresh = await this.saveService.getMissions();
-                for (const { doc, mission } of this.activeMissions) {
-                    if (mission.type !== 'find-item' || doc?.status !== 'accepted') continue;
-                    if (
-                        this.foundMissionItems?.has(mission.id) ||
-                        fresh.find(m => m.id === mission.id)?.progress['found']
-                    ) {
-                        await this.saveService.completeMission(mission.id, { found: true });
-                    }
-                }
-            }
-            // Mission credits: whatever this run's carried missions finished
-            const carriedIds = new Set(
-                this.activeMissions.filter(({ doc }) => doc).map(({ doc }) => doc!.id),
-            );
-            const missionDocs = await this.saveService.getMissions();
-            for (const doc of missionDocs) {
-                if (!carriedIds.has(doc.id) || doc.status !== 'completed') continue;
-                if (rescueJobIdFrom(doc.id) !== null || rescueCodeFrom(doc.id)) {
-                    results.rescuesCompleted++;
-                } else {
-                    results.missionsCompleted.push(
-                        missionResultLabel(doc.missionJson as unknown as Mission),
-                    );
-                }
-            }
-            this.activeMissions = [];
-            this.foundMissionItems?.clear();
-            this.settledMissionItemClaims?.clear();
-            for (const sprite of this.missionClientSprites.values()) sprite.destroy();
-            this.missionClientSprites.clear();
-            this.missionClientTiles?.clear();
-            const stolenValue = this.dungeonTurnStore.shopTheftValue();
-            // A collapse is its own punishment: the haul is gone with the
-            // team, so there is nothing to have got away with.
-            if (stolenValue > 0 && !runFrozen && endReason !== 'defeat') {
-                results.stolenValue = stolenValue;
-                const penalty = Math.min(
-                    BALANCE.kecleonTheftRpPenaltyCap,
-                    Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
-                );
-                results.rpLost = await this.saveService.penalizeRp(penalty);
-            }
-            // Run-locked money settles with the run: credited on a live
-            // exit, LOST with the collapse (it was carried), frozen runs
-            // keep it in the quicksave for the rescue
-            const runMoney = this.dungeonTurnStore.runMoney();
-            if (!runFrozen && runMoney > 0) {
-                if (endReason === 'defeat') {
-                    results.moneyLost += runMoney;
-                } else {
-                    results.moneyEarned += runMoney;
-                    void this.saveService.earnMoney(runMoney);
-                }
-            }
-            if (runFrozen) {
-                // Awaiting rescue: loot stays in the frozen run, not the bag
-            } else {
-                if (endReason === 'defeat') {
-                    // A collapse doesn't hand the haul back: what survived the
-                    // loss cut is banked, not carried (anti-duplication rule).
-                    //
-                    // Except the STUCK share (doc 30 §1.4). Kangaskhan can't
-                    // take an item that won't come off your bag, and a
-                    // collapse keeps stickiness — so those copies come home
-                    // to the bag, still stuck, cap-exempt because a forced
-                    // return is not a player choice.
-                    for (const entry of inventory) {
-                        const loose = entry.qty - entry.stickyQty;
-                        if (loose > 0) await this.saveService.bankToStorage(entry.itemId, loose);
-                        if (entry.stickyQty > 0) {
-                            await this.saveService.addToBag(entry.itemId, entry.stickyQty);
-                            await this.saveService.markBagSticky(entry.itemId, entry.stickyQty);
-                        }
-                    }
-                    results.lootBanked = inventory;
-                } else {
-                    // Walked out alive: the bag you carried in comes home as a
-                    // BAG (2026-07-28). Entering moves the home bag into the
-                    // run, so banking it all to storage emptied the player's
-                    // bag on every clear. Only the overspill goes to storage.
-                    // The run seed keys the overflow grants: a haul repeats
-                    // where a mission reward does not, so without it a second
-                    // expedition's surplus would collide with the first's.
-                    const split = await this.saveService.returnLootToBag(
-                        inventory,
-                        `${def?.id ?? 'run'}:${this.run.runSeed()}`,
-                    );
-                    results.lootBanked = split.toBag;
-                    results.lootStored = split.toStorage;
-                    results.lootOwed = split.owed;
-                }
-                // Only THIS activity's parked run — others stay on the board
-                // Must match the id quicksaveRun parked under, or the run
-                // state outlives the run and blocks the next entry.
-                void this.db.clearRunState(
-                    this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id,
-                );
-            }
-            // Checkpoint sync (doc 09 §2) — validated no-op until login lands
-            void this.syncService.pushSnapshot();
-            this.run.endRun();
-            this.cleanupTurnSystem();
-            const ref = this.dialogService.open<
-                ExpeditionResultsDialogComponent,
-                ExpeditionResultsData
-            >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
-            await firstValueFrom(ref.closed);
-            this.changeScene();
-        });
+        // Called off the prototype rather than as `this.returnToHub()`:
+        // loot-return.spec and shop-resume.spec drive this handler with a
+        // plain-object scene that carries only what the settlement reads.
+        this.onBus(AppEvents.RETURN_TO_HUB, () =>
+            DungeonScene.prototype.returnToHub.call(this),
+        );
 
         // Mission objective events (doc 05 §1)
         // MP non-host damage sync (doc 10 §2): on a puppet client every local
@@ -4817,6 +4533,259 @@ export class DungeonScene extends BaseScene {
                 flashFrame: data.flashFrame,
             });
         });
+    }
+
+    /**
+     * RETURN_TO_HUB: the run is over, settle it and leave. Spar and dojo
+     * bouts exit by their own doors; an expedition pays out (or loses) its
+     * money, loot and missions, parks or clears its run, shows the results
+     * and changes scene. The arithmetic lives in `expedition-settlement.ts`;
+     * every write and await here is in the order the save depends on.
+     */
+    private async returnToHub(): Promise<void> {
+        if (this.run.sparring()) {
+            this.leaveSparArena();
+            return;
+        }
+        // A dojo bout leaves by its own door: none of the expedition
+        // settlement below applies to it (no money, no RP, no clear
+        // record, no loot, no parked run), and running any of it would
+        // be exactly the write the mode exists to forbid.
+        const dojoBout = this.run.dojoBout();
+        if (dojoBout) {
+            await this.finishDojoBout(dojoBout);
+            return;
+        }
+        void this.persistLeader().catch(
+            this.crashReports.reportRejection('dungeon/persist-leader'),
+        );
+        const def = this.run.dungeon();
+        const endReason = this.dungeonTurnStore.endReason();
+        // Settle held wares before an SOS can snapshot the run. A rescued
+        // team still carries the theft into its eventual live exit; an
+        // abandoned collapse remains exempt from the rank penalty below.
+        commitShopTheft(this.dungeonTurnStore, (key, params) =>
+            this.dungeonTurnStore.addMessage(key, params),
+        );
+        // Stacks fold back into saved rows here (doc 30 §1.4): the bag
+        // that walked out as slots is stored as "how many, how many of
+        // them stuck".
+        let inventory = collapseStacks(this.dungeonTurnStore.inventory());
+        let runFrozen = false;
+        // End-of-run credits, filled by the branches below and shown
+        // BEFORE the hub transition so it never races the hub's own
+        // dialog queue (expedition board, story cutscenes)
+        const results = initialExpeditionResults(def, this.run.isPit());
+        // "How the dungeon was cleared": party end-state, captured
+        // BEFORE cleanupTurnSystem tears the entities down
+        results.party = this.collectPartySummary();
+        if (def && endReason === 'clear') {
+            // Revisit status must be read BEFORE the clear is recorded
+            const revisit = this.progress.isCleared(def.id);
+            // A raid def wears the SOURCE dungeon's id and index (that's
+            // how it borrows the tileset and spawn table), so none of the
+            // story-progress bookkeeping may run for one: it would mark
+            // Sky Tower cleared and pay its first-clear rewards every
+            // time someone ran the Rayquaza raid. Raids have exactly one
+            // reward, and it is the legendary.
+            const isRaid = this.run.isRaid();
+            if (!isRaid) {
+                // Clear AND re-evaluate the web (doc 21 §2): a clear is
+                // the commonest reason a gate flips, and the results
+                // dialog is one keypress from the gate that shows it.
+                //
+                // The run ref rides along for the unlock audit ledger
+                // (owner 2026-09-21): a clear with no run behind it is one
+                // of the shapes the server's check names, and this is the
+                // only place that knows which run won it.
+                void this.progression.recordClear(def, {
+                    dungeonId: def.id,
+                    floor: this.dungeonTurnStore.floorNumber(),
+                    seed: String(this.run.runSeed()),
+                });
+            }
+            // Victory rewards (doc 03 §1): money scales with dungeon level
+            results.moneyEarned = clearMoney(this.run.dl());
+            void this.saveService.earnMoney(results.moneyEarned);
+            // Boss drop (doc 03 §1): EVERY boss defeat pays out a
+            // consumable — repeatable, unlike the first-clear item
+            // Both victory items go through the grant ledger and are
+            // AWAITED (2026-09-12): this is a teardown on its way to the
+            // results dialog, so it is not a place a make-room panel may
+            // open — the rows are written here and delivered at the next
+            // safe point (hub entry). Awaited rather than voided because
+            // the whole value of the ledger is that the row exists
+            // before the scene changes under it.
+            if (!this.run.isPit()) {
+                const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
+                results.bossDrop = bossDrop;
+                // Repeatable, so the run seed is what makes it once-per-run
+                // rather than once-ever (the boss stands on the last floor).
+                await this.grants.grant({
+                    id: `boss:${def.id}:${this.run.runSeed()}`,
+                    itemId: bossDrop.itemId,
+                    qty: bossDrop.qty,
+                    source: 'boss',
+                });
+            }
+            if (!revisit && !isRaid) {
+                results.firstClear = true;
+                // First clear grants a little RP (doc 04) — ceremony in the hub
+                results.rpEarned = firstClearRp(this.run.dl());
+                void this.saveService.awardRp(results.rpEarned);
+                // …plus the first-clear item (doc 03 §1 victory rewards)
+                const clearReward = firstClearItem(this.run.dl());
+                results.clearItem = clearReward;
+                await this.grants.grant({
+                    id: `clear:${def.id}`,
+                    itemId: clearReward.itemId,
+                    qty: clearReward.qty,
+                    source: 'clear',
+                });
+            }
+            if (isRaid) {
+                await this.maybeClaimRaidReward(def);
+            } else if (revisit) {
+                await this.maybeRecruitBoss(def);
+            }
+        } else if (endReason === 'defeat') {
+            // The player may post an SOS and freeze the run instead — to
+            // the board signed in, as a shareable CODE otherwise (doc 16
+            // tier 3).
+            // No pit rescues: rescuers can't reconstruct level-5 copies.
+            // No raid rescues either: the job would name the dungeon the
+            // raid borrowed its skin from, sending rescuers to a normal
+            // expedition that has no downed team in it.
+            // No dojo rescues: a bout is not a place anyone can be sent
+            // to, and its def is not in the registry — nothing on the
+            // other side could name the mat, let alone rebuild it.
+            runFrozen =
+                def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo()
+                    ? await this.maybePostRescue(def)
+                    : false;
+            results.outcome = runFrozen ? 'sos' : 'collapse';
+            if (!runFrozen) {
+                results.moneyLost = await this.applyCollapsePenalty();
+                // Collapse loses a fraction of carried items (doc 03 §4)
+                const loss = applyCollapseItemLoss(inventory);
+                inventory = loss.inventory;
+                results.lootLostQty = loss.lostQty;
+            }
+        }
+        // A final collapse loses the quest item and its evidence. SOS
+        // freezes retain both in the parked run for the eventual exit.
+        if (endReason === 'defeat' && !runFrozen) {
+            for (const { doc, mission } of this.activeMissions) {
+                if (
+                    doc?.status === 'accepted' &&
+                    mission.type === 'find-item' &&
+                    this.foundMissionItems?.has(mission.id)
+                ) {
+                    await this.saveService.updateMissionProgress(mission.id, { found: false });
+                }
+            }
+        }
+        // find-item missions complete on ANY exit except a collapse (doc
+        // 05 §1) — awaited so the credits below see the final statuses.
+        // Plan-item evidence may survive a parked run, but the collapse
+        // branch above removes it before another attempt can inherit it.
+        if (endReason !== 'defeat') {
+            const fresh = await this.saveService.getMissions();
+            for (const { doc, mission } of this.activeMissions) {
+                if (mission.type !== 'find-item' || doc?.status !== 'accepted') continue;
+                if (
+                    this.foundMissionItems?.has(mission.id) ||
+                    fresh.find(m => m.id === mission.id)?.progress['found']
+                ) {
+                    await this.saveService.completeMission(mission.id, { found: true });
+                }
+            }
+        }
+        // Mission credits: whatever this run's carried missions finished
+        const carriedIds = new Set(
+            this.activeMissions.filter(({ doc }) => doc).map(({ doc }) => doc!.id),
+        );
+        const missionDocs = await this.saveService.getMissions();
+        Object.assign(results, missionCredits(missionDocs, carriedIds));
+        this.activeMissions = [];
+        this.foundMissionItems?.clear();
+        this.settledMissionItemClaims?.clear();
+        for (const sprite of this.missionClientSprites.values()) sprite.destroy();
+        this.missionClientSprites.clear();
+        this.missionClientTiles?.clear();
+        const stolenValue = this.dungeonTurnStore.shopTheftValue();
+        // A collapse is its own punishment: the haul is gone with the
+        // team, so there is nothing to have got away with.
+        if (stolenValue > 0 && !runFrozen && endReason !== 'defeat') {
+            results.stolenValue = stolenValue;
+            results.rpLost = await this.saveService.penalizeRp(shopTheftRpPenalty(stolenValue));
+        }
+        // Run-locked money settles with the run: credited on a live
+        // exit, LOST with the collapse (it was carried), frozen runs
+        // keep it in the quicksave for the rescue
+        const runMoney = this.dungeonTurnStore.runMoney();
+        if (!runFrozen && runMoney > 0) {
+            if (endReason === 'defeat') {
+                results.moneyLost += runMoney;
+            } else {
+                results.moneyEarned += runMoney;
+                void this.saveService.earnMoney(runMoney);
+            }
+        }
+        if (runFrozen) {
+            // Awaiting rescue: loot stays in the frozen run, not the bag
+        } else {
+            if (endReason === 'defeat') {
+                // A collapse doesn't hand the haul back: what survived the
+                // loss cut is banked, not carried (anti-duplication rule).
+                //
+                // Except the STUCK share (doc 30 §1.4). Kangaskhan can't
+                // take an item that won't come off your bag, and a
+                // collapse keeps stickiness — so those copies come home
+                // to the bag, still stuck, cap-exempt because a forced
+                // return is not a player choice.
+                for (const entry of inventory) {
+                    const loose = entry.qty - entry.stickyQty;
+                    if (loose > 0) await this.saveService.bankToStorage(entry.itemId, loose);
+                    if (entry.stickyQty > 0) {
+                        await this.saveService.addToBag(entry.itemId, entry.stickyQty);
+                        await this.saveService.markBagSticky(entry.itemId, entry.stickyQty);
+                    }
+                }
+                results.lootBanked = inventory;
+            } else {
+                // Walked out alive: the bag you carried in comes home as a
+                // BAG (2026-07-28). Entering moves the home bag into the
+                // run, so banking it all to storage emptied the player's
+                // bag on every clear. Only the overspill goes to storage.
+                // The run seed keys the overflow grants: a haul repeats
+                // where a mission reward does not, so without it a second
+                // expedition's surplus would collide with the first's.
+                const split = await this.saveService.returnLootToBag(
+                    inventory,
+                    `${def?.id ?? 'run'}:${this.run.runSeed()}`,
+                );
+                results.lootBanked = split.toBag;
+                results.lootStored = split.toStorage;
+                results.lootOwed = split.owed;
+            }
+            // Only THIS activity's parked run — others stay on the board
+            // Must match the id quicksaveRun parked under, or the run
+            // state outlives the run and blocks the next entry.
+            void this.db.clearRunState(
+                this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id,
+            );
+        }
+        // Checkpoint sync (doc 09 §2) — validated no-op until login lands
+        void this.syncService.pushSnapshot();
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        const ref = this.dialogService.open<
+            ExpeditionResultsDialogComponent,
+            ExpeditionResultsData
+        >(ExpeditionResultsDialogComponent, { data: results, ...STORY_DIALOG_BACKDROP });
+        await firstValueFrom(ref.closed);
+        this.changeScene();
     }
 
     private openPokemonSelector() {

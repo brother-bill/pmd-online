@@ -1,7 +1,17 @@
 import { MissionSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
+import type {
+    PeerPresence,
+    StairsVotePayload,
+    TableByePayload,
+    TableHelloPayload,
+    TableSnapshotRequestPayload,
+} from '../../../core/services/party/party-session.service';
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
+import { RANK_TIERS } from '../../config/rank.config';
+import { DIR_ORDER } from '../dungeon/grid-util';
+import { DETOUR_WIRE_CODE } from '../dungeon/secret-room/dungeon-detour';
 import { trapDef } from '../../config/trap-table';
 import { STATUS_META } from '../dungeon/turn-system/status-engine';
 import type { MinigameOutcome } from '../minigames/minigame-def';
@@ -1643,6 +1653,34 @@ export function parseTableSnapshot(raw: unknown): TableSnapshot | null {
     return { tableId, state };
 }
 
+/**
+ * A table's hello (doc 26 §2). `hostId` may be empty for the same reason it
+ * may be in a snapshot: it is the sender's view before any election. `seq`
+ * is compared against our own (`payload.seq < now.seq`), so it has to be a
+ * real integer — a string or NaN there makes the comparison lie.
+ */
+export function parseTableHello(raw: unknown): TableHelloPayload | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    const gameId = id(raw['gameId']);
+    const hostId = text(raw['hostId']);
+    const seq = int(raw['seq'], 0, Number.MAX_SAFE_INTEGER);
+    if (!tableId || !gameId || hostId === null || seq === null) return null;
+    return { tableId, gameId, hostId, seq };
+}
+
+export function parseTableBye(raw: unknown): TableByePayload | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    return tableId ? { tableId } : null;
+}
+
+export function parseTableSnapReq(raw: unknown): TableSnapshotRequestPayload | null {
+    if (!isRecord(raw)) return null;
+    const tableId = id(raw['tableId']);
+    return tableId ? { tableId } : null;
+}
+
 /** Hub-only cosmetic broadcast; deliberately outside the floor intent/event protocol. */
 export function parseHubEmote(value: unknown): { move: string } | null {
     if (!isRecord(value)) return null;
@@ -1665,4 +1703,131 @@ export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
     const run = optional(value['run'], parseRunStart);
     if (bad(run)) return null;
     return run !== undefined ? { location, run } : { location };
+}
+
+// ─── stairs vote (doc 10 §3) ───
+
+/**
+ * Floor-number ceiling on the party channels. Not a game rule — no dungeon
+ * is within two orders of magnitude of it — just the bound that refuses
+ * 1e99 and fractional floors before they are compared with ours.
+ */
+const MAX_FLOOR = 0xffff;
+
+/** 0 = the floor's own exit, plus every detour this build can build. */
+const DETOUR_CODES: readonly number[] = [0, ...Object.values(DETOUR_WIRE_CODE)];
+
+/**
+ * A stair vote or readiness (`stairsVote` / `stairsRdy`). `secret` is a
+ * KNOWN detour code or nothing: `detourFromWireCode` would read an unknown
+ * one as the plain stairs, and a peer who voted for a room we cannot build
+ * must not have that vote counted as a vote for somewhere else. Absent reads
+ * as 0, which is what it always meant to the decoder.
+ */
+export function parseStairsVote(raw: unknown): StairsVotePayload | null {
+    if (!isRecord(raw)) return null;
+    const floor = int(raw['floor'], 1, MAX_FLOOR);
+    const secret = optional(raw['secret'], v =>
+        typeof v === 'number' && DETOUR_CODES.includes(v) ? v : null,
+    );
+    if (floor === null || bad(secret)) return null;
+    return { floor, secret: secret ?? 0 };
+}
+
+// ─── presence ───
+
+/** What a peer says about itself; the transport supplies `peerId` and we `lastSeen`. */
+export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen'>;
+
+type OptionalPresenceKey = {
+    [K in keyof PresenceBody]-?: undefined extends PresenceBody[K] ? K : never;
+}[keyof PresenceBody];
+
+/** Team names, plot owners (`async:<userId>`) and saved room ids. */
+const MAX_PRESENCE_TEXT = 128;
+/** A rank glyph is one emoji — a couple of UTF-16 units, never a sentence. */
+const MAX_BADGE_CHARS = 16;
+/** The comma-joined wire lists (`accessories`, `st`, `stg`). */
+const MAX_PRESENCE_LIST_CHARS = 1024;
+/**
+ * Scene pixels on the largest map, or grid tiles in a dungeon. Fractional
+ * values are allowed: every sender rounds today, but a ghost interpolates
+ * either way and the whole heartbeat is too much to lose over a half pixel.
+ */
+const MAX_COORD = 100_000;
+/** HP and the four live combat stats. A bound, not a balance number. */
+const MAX_STAT = 1_000_000;
+
+const stat = (value: unknown): number | null => {
+    const n = num(value);
+    return n === null || n < 0 || n > MAX_STAT ? null : n;
+};
+const coord = (value: unknown): number | null => {
+    const n = num(value);
+    return n === null || Math.abs(n) > MAX_COORD ? null : n;
+};
+const bit = (value: unknown): number | null => int(value, 0, 1);
+
+/**
+ * One parser per OPTIONAL `PeerPresence` field. The mapped type is the
+ * guard: a field added to `PeerPresence` without a row here fails to
+ * compile, instead of being silently dropped at this boundary.
+ */
+const PRESENCE_OPTIONAL: {
+    [K in OptionalPresenceKey]: (raw: unknown) => NonNullable<PresenceBody[K]> | null;
+} = {
+    // Unknown catalogue ids are the RECEIVER's call (`parseAccessoryIds`
+    // filters them, so a newer peer's hat still leaves the peer visible);
+    // only the type and a length bound are checked here.
+    accessories: v => text(v, MAX_PRESENCE_LIST_CHARS),
+    rankTier: v => int(v, 1, RANK_TIERS.length),
+    location: v => oneOf(v, PRESENCE_LOCATIONS),
+    homeOwner: v => text(v, MAX_PRESENCE_TEXT),
+    homeRoom: v => text(v, MAX_PRESENCE_TEXT),
+    dir: v => oneOf(v, DIR_ORDER),
+    mv: bit,
+    inCutscene: bit,
+    atStairs: bit,
+    level: v => int(v, 1, MAX_LEVEL),
+    st: v => text(v, MAX_PRESENCE_LIST_CHARS),
+    stg: v => text(v, MAX_PRESENCE_LIST_CHARS),
+    atk: stat,
+    def: stat,
+    spa: stat,
+    spd: stat,
+    mega: v => text(v),
+    rc: bit,
+    vf: bit,
+    fs: v => int(v, 0, 2),
+};
+
+/**
+ * A peer's presence heartbeat. Before this it was spread straight into
+ * `PeerPresence`, so a peer could put a 10 MB name in our sidebar, NaN in a
+ * mirror's HP, or any key at all into the record.
+ *
+ * The eight fields `PeerPresence` requires are required here — every build
+ * has always sent them. Everything else is absent-or-valid, and a field this
+ * build does not know is dropped. `peerId` is never read off the wire.
+ */
+export function parsePresence(raw: unknown): PresenceBody | null {
+    if (!isRecord(raw)) return null;
+    const name = text(raw['name'], MAX_PRESENCE_TEXT);
+    const species = id(raw['species']);
+    const badge = text(raw['badge'], MAX_BADGE_CHARS);
+    const floor = int(raw['floor'], 0, MAX_FLOOR);
+    const hp = stat(raw['hp']);
+    const maxHp = stat(raw['maxHp']);
+    const x = coord(raw['x']);
+    const y = coord(raw['y']);
+    if (name === null || !species || badge === null || floor === null) return null;
+    if (hp === null || maxHp === null || x === null || y === null) return null;
+    const out: PresenceBody = { name, species, badge, floor, hp, maxHp, x, y };
+    for (const key of Object.keys(PRESENCE_OPTIONAL) as OptionalPresenceKey[]) {
+        const parse: (raw: unknown) => unknown = PRESENCE_OPTIONAL[key];
+        const value = optional(raw[key], parse);
+        if (bad(value)) return null;
+        if (value !== undefined) (out as Record<string, unknown>)[key] = value;
+    }
+    return out;
 }

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 
 /**
@@ -6,6 +7,10 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
  * target THIS dungeon, pinned under the status bar so nobody has to
  * remember what they signed up for. Lines tick off (✓ + strike-through)
  * as objectives complete mid-run.
+ *
+ * The tick and the strike-through are presentation only, so a done line
+ * also carries a visually hidden "Completed:" before its label (WCAG 1.3.1 /
+ * 1.4.1) — a screen reader hears the state, not just the job.
  */
 @Component({
     selector: 'app-dungeon-mission-tracker',
@@ -13,14 +18,19 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (store.missionObjectives().length > 0) {
-        <aside class="tracker" aria-label="Accepted jobs in this dungeon">
-            <div class="title">Jobs</div>
-            @for (objective of store.missionObjectives(); track objective.label) {
-            <div class="objective" [class.done]="objective.done">
-                <span class="tick" aria-hidden="true">{{ objective.done ? '✓' : '•' }}</span>
-                {{ objective.label }}
-            </div>
-            }
+        <aside class="tracker" [attr.aria-label]="t('dungeon.hud.tracker.aria')">
+            <div class="title">{{ t('dungeon.hud.tracker.title') }}</div>
+            <ul class="objectives">
+                @for (objective of store.missionObjectives(); track objective.label) {
+                <li class="objective" [class.done]="objective.done">
+                    <span class="tick" aria-hidden="true">{{ objective.done ? '✓' : '•' }}</span>
+                    @if (objective.done) {
+                    <span class="sr-only">{{ t('dungeon.hud.tracker.done') }} </span>
+                    }
+                    {{ objective.label }}
+                </li>
+                }
+            </ul>
         </aside>
         }
     `,
@@ -50,6 +60,12 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
                 margin-bottom: 3px;
             }
 
+            .objectives {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
             .objective {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.4;
@@ -65,9 +81,26 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
                 display: inline-block;
                 width: 10px;
             }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                padding: 0;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+                border: 0;
+            }
         `,
     ],
 })
 export class DungeonMissionTrackerComponent {
     protected readonly store = inject(DungeonTurnStore);
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string): string {
+        return String(this.trans.instant(key));
+    }
 }

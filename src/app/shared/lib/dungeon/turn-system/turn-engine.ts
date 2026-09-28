@@ -659,8 +659,6 @@ export class TurnEngine implements TurnEngineContext {
      */
     onAnnihilationVictory?: () => Promise<void | 'continue'> | void | 'continue';
 
-    /** MP non-hosts skip local reinforcements — the host announces them (doc 10 §2). */
-    suppressReinforcements = false;
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
@@ -1770,8 +1768,10 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        // Reinforcement spawning (isPuppet: covers a mid-floor host demotion,
-        // which the boot-time suppressReinforcements boolean can't see).
+        // Reinforcement spawning. Only the floor's authority spawns (doc 10
+        // §2) — a puppet waits for the host's announcement — and the check is
+        // the LIVE isPuppet(), so a peer promoted to host mid-floor starts
+        // spawning and a demoted host stops, on the very next interval.
         //
         // Counted PER FLOOR, not from the run-wide turn number. `turnNumber`
         // never resets between floors, so the old `turnNumber % INTERVAL`
@@ -1787,7 +1787,6 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.checkFloorClock()) return false;
 
         if (
-            !this.suppressReinforcements &&
             !this.isPuppet() &&
             this.turnsOnFloor > 0 &&
             this.turnsOnFloor % BALANCE.reinforcementIntervalTurns === 0 &&

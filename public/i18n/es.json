@@ -4790,7 +4790,884 @@
         "r": "Botón R: mantener para abrir la rueda de movimientos",
         "start": "Botón Start: alternar el menú"
     },
+    "natures": {
+        "Hardy": "Fuerte",
+        "Brave": "Audaz",
+        "Quirky": "Rara",
+        "Bold": "Osada",
+        "Docile": "Dócil",
+        "Impish": "Agitada",
+        "Sassy": "Grosera",
+        "Calm": "Serena",
+        "Timid": "Miedosa",
+        "Lonely": "Huraña",
+        "Hasty": "Activa",
+        "Jolly": "Alegre",
+        "Naive": "Ingenua",
+        "Rash": "Alocada",
+        "Quiet": "Mansa",
+        "Relaxed": "Plácida"
+    },
     "personality_quiz": {
+        "modes": {
+            "normal": "Test normal",
+            "normal_count": "10 preguntas",
+            "full": "Test completo",
+            "full_count": "64 preguntas"
+        },
+        "nature_descriptions": {
+            "Hardy": "Parece que tu naturaleza es... ¡Fuerte!-¡Tienes muchísima determinación! No te quejas ni te lamentas, y nunca necesitas ayuda con nada. Además, tienes un gran sentido de la responsabilidad. Avanzas hacia tus metas con constancia y sin reclamar la atención de nadie por el camino. Tu espíritu incansable es lo único que necesitas para llegar hasta ellas. Pero ¡cuidado! Si trabajas demasiado tiempo por tu cuenta, podrías agotarte. Recuerda que a veces necesitas la ayuda de tus amigos. Así que una persona fuerte y decidida como tú...",
+            "Docile": "Parece que tu naturaleza es... ¡Dócil!-¡Eres muy sensible a los demás! Escuchas con atención y respeto, y lo captas todo al vuelo. Como sabes escuchar tan bien, ¿no te pasa que tus amigos te cuentan a menudo sus problemas y preocupaciones? Quizá a veces se rían de ti por tomártelo todo tan en serio y no pillar las bromas. Eso te pilla por sorpresa y te da un poco de vergüenza... ¡y luego te ríes de ello con toda sinceridad! Así que una persona dócil y sensible como tú...",
+            "Brave": "Parece que tu naturaleza es... ¡Audaz!-¡No sabes lo que es el miedo! No te asusta seguir adelante ante el peligro. También tienes un gran sentido de la justicia y no puedes hacer la vista gorda si alguien está en apuros. Pero a veces defiendes tu propia idea de la justicia con demasiado empeño. ¡Procura no imponerte demasiado! Así que una persona audaz como tú...",
+            "Jolly": "Parece que tu naturaleza es... ¡Alegre!-Tienes un gran sentido del humor y mucho corazón. Siempre haces reír a quienes te rodean. Ves la vida con optimismo y tienes una vitalidad capaz de levantar hasta los ánimos más por los suelos. Aun así, con toda tu alegría, también tienes la lágrima fácil... ¡pero pasas de la risa al llanto en un abrir y cerrar de ojos! ¡Qué aventura debe de ser la vida para ti, con tantos vaivenes cada día! Así que una persona alegre como tú...",
+            "Impish": "Parece que tu naturaleza es... ¡Agitada!-¡Te encanta jugar! ¡Y también comer! Te chiflan las competiciones, pero odias perder. Los demás ven tu personalidad con total claridad: contigo, lo que ves es lo que hay. Alegras a todo el mundo con tu sonrisa deslumbrante. Pero quizá te dé miedo mostrar lo que llevas dentro y enseñar cómo eres de verdad. No te guardes tus preocupaciones. Nadie es perfecto, así que pide consejo a tus amigos cuando lo necesites. Así que una persona agitada como tú...",
+            "Naive": "Parece que tu naturaleza es... ¡Ingenua!-¡Qué franqueza y qué inocencia! ¡Y qué curiosidad tan grande! Das tu opinión sin filtros y dices exactamente lo que piensas. ¡Además, tienes un alma de artista que no se deja atar por las convenciones! Sorprendes a la gente con tu espontaneidad y tu imaginación. Pero cuando te pasas, a los demás les cuesta seguirte el ritmo... ¿Has notado que a veces te miran raro? ¿Como si no hubiera ningún motivo? Así que una persona ingenua e inocente como tú...",
+            "Timid": "Parece que tu naturaleza es... ¡Miedosa!-¡Tienes un carácter muy tierno! A veces te cuesta un poco lanzarte a lo nuevo, ¿verdad? ¿Te pierdes experiencias porque te preocupa enfrentarte a algo desconocido? Claro que la prudencia también tiene grandes ventajas, ¿no? ¡Al fin y al cabo, te mantiene a salvo! Vives a tu ritmo, ¡sin prisas y sin preocupaciones! Así que una persona miedosa y tierna como tú...",
+            "Hasty": "Parece que tu naturaleza es... ¡Activa!-¡Hablas rápido! ¡Comes rápido! ¡Caminas rápido! Como siempre te mueves a toda velocidad, la gente suele pensar que trabajas muchísimo. Pero ¡cuidado! Si siempre vas con tantas prisas, puede que te equivoques más que los demás. ¡Y sería una pena! ¡De vez en cuando, para y respira hondo! Así que una persona activa como tú...",
+            "Sassy": "Parece que tu naturaleza es... ¡Grosera!-¡O al menos un poquito! No te gusta recibir órdenes. Tienes algo de rebeldía y te encanta llevar la contraria. ¡Vas por libre! Prefieres mantenerte lejos de los grupos y hacer las cosas a tu manera. Puede que a los mayores les parezcas insoportable, e incluso egoísta. ¡Pero quienes son más jóvenes que tú suelen admirarte muchísimo! Así que una persona grosera como tú...",
+            "Calm": "Parece que tu naturaleza es... ¡Serena!-Tienes muchísima compasión y consideración, y antepones a tus amigos a ti. Tienes un corazón tan grande y generoso que, cuando tus amigos se equivocan, puedes reírte, perdonar y olvidar. ¡Pero ten en cuenta que a veces tu compasión puede jugarte en contra y dejarte muy por detrás de los demás! Así que una persona serena como tú...",
+            "Relaxed": "Parece que tu naturaleza es... ¡Plácida!-Te lo tomas todo con calma, sin prisas y sin preocupaciones. No te agobias ni te estresas, y nada te quita el sueño. ¡Te encanta sentarte y poner los pies en alto! Tienes un carácter muy tranquilo y no te preocupas por los detalles. La gente se acerca a ti de forma natural porque te ve como un espíritu libre, ¡y eso resulta muy refrescante! Así que una persona plácida como tú...",
+            "Lonely": "Parece que tu naturaleza es... ¡Huraña!-¡Al menos un poquito! Puede que te sorprenda, pero ¿no crees que tiene algo de verdad? Aunque ya sabes lo que se dice... ¡todo el mundo se siente un poco solo de vez en cuando! Aun así, seguramente te lo guardas para ti. Pero si hay algo que nos une a todos... ¡es la necesidad de ir por libre! Así que una persona huraña y solitaria como tú...",
+            "Quirky": "Parece que tu naturaleza es... ¡Rara!-¡Quieres estar siempre a la última! Quieres tener todas las novedades, ¿verdad? ¡Pero te aburres de lo viejo y solo te gusta lo nuevo! Eres fiel a tus emociones y sigues tus deseos. A la gente le cuesta seguirte porque cambias muy deprisa. Quizá te convenga pensar en cómo afectan tus palabras y tus actos a los demás. Así que una persona rara como tú...",
+            "Quiet": "Parece que tu naturaleza es... ¡Mansa!-¡Y tienes muchísima calma! Se te dan genial los números y analizas la información antes de decidir. Rara vez te equivocas, porque decides con calma y con lógica. Puede que te cueste adivinar lo que piensan los demás, y que a veces tu trato les parezca un pelín frío. No hace falta que te guardes tus sentimientos tan a menudo. Así que una persona mansa y tranquila como tú...",
+            "Rash": "Parece que tu naturaleza es... ¡Alocada!-¡Hasta parece que a veces vas con demasiadas prisas! Puede que alguna vez salgas de casa y te olvides de cerrar con llave. Y que te dejes cosas como el paraguas cuando te vas de algún sitio. ¡Quizá hasta salgas a la calle en zapatillas de vez en cuando! ¡O lleves siempre las camisetas del revés! Ay, ¿eso ya es exagerar? ¡Perdón! Pero que sepas que a tus amigos tus pequeños despistes les parecen adorables. ¡Ah, espera! ¡Una cosa más! A veces se te escapan sin querer los secretos de tus amigos, ¿a que sí? Lo siento. ¡Había que decirlo! Así que, sin más preámbulos... una persona alocada y atolondrada como tú...",
+            "Bold": "Parece que tu naturaleza es... ¡Osada!-¡Tienes muchísimo valor y nunca te echas atrás! ¡Y además tienes un descaro y un desparpajo que los demás no tienen! No te da ninguna vergüenza pedir que te pongan las sobras para llevar en un restaurante, ¿verdad? Si alguien te invita a cenar, ¡no tienes problema en pedir un montón de cosas ricas! Y no te inmutas al hacer cosas que la mayoría se pensaría dos veces. ¡Puede que ni siquiera notes cuando alguien se enfada contigo! ¿Sabes? Tienes madera para llegar a ser alguien realmente grande... ¡porque serás quien quede en pie al final! Así que una persona osada como tú..."
+        },
+        "questions": {
+            "0": {
+                "title": "Estás corriendo una maratón y, nada más salir, ¡te caes de bruces! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Aún no me rindo!"
+                    },
+                    "1": {
+                        "text": "Me rindo y ya."
+                    },
+                    "2": {
+                        "text": "Gritar: «¡QUE SE REPITA LA SALIDA!»"
+                    }
+                }
+            },
+            "1": {
+                "title": "Estás en el cine. ¿Qué has venido a ver?",
+                "options": {
+                    "0": {
+                        "text": "Una película de acción."
+                    },
+                    "1": {
+                        "text": "Un drama."
+                    },
+                    "2": {
+                        "text": "Una película romántica."
+                    }
+                }
+            },
+            "2": {
+                "title": "¿Cómo estudias?",
+                "options": {
+                    "0": {
+                        "text": "Mucho y todos los días."
+                    },
+                    "1": {
+                        "text": "Si me acuerdo..."
+                    },
+                    "2": {
+                        "text": "Solo lo justo y necesario."
+                    },
+                    "3": {
+                        "text": "Sin ayuda no me sale..."
+                    }
+                }
+            },
+            "3": {
+                "title": "Te han pedido que hagas una tarea difícil. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "La hago yo."
+                    },
+                    "1": {
+                        "text": "Pido ayuda a alguien."
+                    },
+                    "2": {
+                        "text": "¡Hago que la haga otra persona!"
+                    }
+                }
+            },
+            "4": {
+                "title": "Cuando pides perdón, ¿lo sientes de verdad?",
+                "options": {
+                    "0": {
+                        "text": "Claro."
+                    },
+                    "1": {
+                        "text": "¡Eso no es fácil de admitir!"
+                    }
+                }
+            },
+            "5": {
+                "title": "¿Crees que tienes buenos hábitos de estudio?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    },
+                    "2": {
+                        "text": "Bueno, ¡en deportes nunca pierdo!"
+                    }
+                }
+            },
+            "6": {
+                "title": "¡Corre el rumor de que un fantasma ronda los baños del colegio! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Qué miedo... los baños!"
+                    },
+                    "1": {
+                        "text": "Entro de todas formas."
+                    }
+                }
+            },
+            "7": {
+                "title": "Todo el mundo está compartiendo un postre y sobra un trozo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "No se lo digo a nadie."
+                    },
+                    "1": {
+                        "text": "Aviso a todo el mundo."
+                    },
+                    "2": {
+                        "text": "¡Para quien llegue antes!"
+                    }
+                }
+            },
+            "8": {
+                "title": "¿Cómo son tus mañanas?",
+                "options": {
+                    "0": {
+                        "text": "¡Siempre con prisas!"
+                    },
+                    "1": {
+                        "text": "Siempre perfectas."
+                    },
+                    "2": {
+                        "text": "Normales."
+                    }
+                }
+            },
+            "9": {
+                "title": "Todo el mundo a tu alrededor se ríe a carcajadas de algo que a ti te parece bastante aburrido. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Nada, la verdad."
+                    },
+                    "1": {
+                        "text": "Me río con los demás."
+                    },
+                    "2": {
+                        "text": "Depende de la situación."
+                    }
+                }
+            },
+            "10": {
+                "title": "¡Quieres demostrarle a alguien que te gusta muchísimo! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Lo dejo caer un poco jugando juntos."
+                    },
+                    "1": {
+                        "text": "Lo dejo clarísimo... ¡gastándole una broma!"
+                    },
+                    "2": {
+                        "text": "¡Lo digo bien alto para que lo oiga todo el mundo!"
+                    },
+                    "3": {
+                        "text": "¡Me lo guardo! ¡Es demasiado arriesgado!"
+                    }
+                }
+            },
+            "11": {
+                "title": "Vas de paseo cuando un equipo de la tele se te echa encima para entrevistarte. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Salir corriendo! ¡Qué vergüenza!"
+                    },
+                    "1": {
+                        "text": "Responder a las preguntas como es debido."
+                    },
+                    "2": {
+                        "text": "¡A lucirse! ¡Yuju! ¡Salgo en la tele!"
+                    }
+                }
+            },
+            "12": {
+                "title": "¿Te gustan las fiestas animadas?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "13": {
+                "title": "En la mesa de al lado le están cantando el cumpleaños feliz a alguien. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Me quedo al margen."
+                    },
+                    "1": {
+                        "text": "¡Me uno a la canción!"
+                    },
+                    "2": {
+                        "text": "Me voy."
+                    }
+                }
+            },
+            "14": {
+                "title": "Estás en una asamblea en completo silencio cuando, de repente, ¡alguien se tira un pedo! ¿Cómo reaccionas?",
+                "options": {
+                    "0": {
+                        "text": "¡Me muero de risa!"
+                    },
+                    "1": {
+                        "text": "Hago como si nada..."
+                    },
+                    "2": {
+                        "text": "¡¿Quién ha sido?!"
+                    }
+                }
+            },
+            "15": {
+                "title": "¿Te gusta el karaoke?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "16": {
+                "title": "¿Prefieres jugar al aire libre antes que dentro de casa?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "17": {
+                "title": "Ves una cama grande y comodísima. Lo primero que haces es...",
+                "options": {
+                    "0": {
+                        "text": "¡Saltar encima!"
+                    },
+                    "1": {
+                        "text": "¡Tirarme en plancha!"
+                    },
+                    "2": {
+                        "text": "Hacerme un ovillo."
+                    }
+                }
+            },
+            "18": {
+                "title": "Subes por una montaña y llegas a un cruce de caminos. ¿Cuál tomas?",
+                "options": {
+                    "0": {
+                        "text": "El estrecho."
+                    },
+                    "1": {
+                        "text": "El ancho."
+                    }
+                }
+            },
+            "19": {
+                "title": "En unas ruinas encuentras un cofre del tesoro de aspecto destartalado. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Abrirlo!"
+                    },
+                    "1": {
+                        "text": "Pedir ayuda para abrirlo."
+                    }
+                }
+            },
+            "20": {
+                "title": "¡Tu amigo se da un tortazo espectacular! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Ayudarle a levantarse!"
+                    },
+                    "1": {
+                        "text": "¡Reírme! ¡Es demasiado gracioso!"
+                    }
+                }
+            },
+            "21": {
+                "title": "Estás en las nubes... ¡cuando tu amigo te echa agua! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Enfadarme!"
+                    },
+                    "1": {
+                        "text": "Ponerme triste."
+                    },
+                    "2": {
+                        "text": "¡Yuju! ¡Guerra de agua!"
+                    }
+                }
+            },
+            "22": {
+                "title": "¿Alguna vez has pensado que, si cavaras en el jardín, podrías encontrar un tesoro enterrado?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "23": {
+                "title": "¿Alguna vez has contado un chiste que no ha hecho ninguna gracia?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "24": {
+                "title": "Oye, ¿qué es eso? ¡Hay alguien detrás de ti! Entonces... ¿has mirado?",
+                "options": {
+                    "0": {
+                        "text": "¡No hagas eso! ¡Qué susto!"
+                    },
+                    "1": {
+                        "text": "Vale, lo admito. Me has pillado."
+                    },
+                    "2": {
+                        "text": "Qué va. No he picado."
+                    },
+                    "3": {
+                        "text": "¿Eh? ¿Qué?"
+                    }
+                }
+            },
+            "25": {
+                "title": "Tu amigo ha cocinado algo que sabe fatal. Te pregunta: «¿Qué tal está?». Tú respondes...",
+                "options": {
+                    "0": {
+                        "text": "«¡Horrible!»"
+                    },
+                    "1": {
+                        "text": "Sonrío y ya."
+                    },
+                    "2": {
+                        "text": "«Eh... está... bueno.»"
+                    }
+                }
+            },
+            "26": {
+                "title": "Te cruzas con alguien con quien apenas has hablado antes. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Charlar un poco."
+                    },
+                    "1": {
+                        "text": "¡No decir nada!"
+                    },
+                    "2": {
+                        "text": "¡Poner una excusa para escaparme!"
+                    }
+                }
+            },
+            "27": {
+                "title": "Una buena noticia y una mala... ¿Cuál quieres oír primero?",
+                "options": {
+                    "0": {
+                        "text": "La buena."
+                    },
+                    "1": {
+                        "text": "La mala."
+                    },
+                    "2": {
+                        "text": "No quiero oír ninguna."
+                    }
+                }
+            },
+            "28": {
+                "title": "¿Alguna vez te has dado cuenta de que estabas acaparando la conversación?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "29": {
+                "title": "Cuando ves un interruptor, ¿sientes unas ganas irresistibles de pulsarlo?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "30": {
+                "title": "¡Encuentras algo a precio de ganga! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Comprarlo al momento!"
+                    },
+                    "1": {
+                        "text": "Pensar si de verdad lo necesito."
+                    },
+                    "2": {
+                        "text": "¡Exigir un descuento todavía mayor!"
+                    }
+                }
+            },
+            "31": {
+                "title": "Estás preparando la merienda de tu clase para una excursión cuando te entra hambre. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Comer solo un poquitín."
+                    },
+                    "1": {
+                        "text": "Aguantarme y guardarlo todo."
+                    },
+                    "2": {
+                        "text": "¿Qué merienda? ¡Ya está en mi barriga!"
+                    }
+                }
+            },
+            "32": {
+                "title": "¿Te gustaría crecer más algún día?",
+                "options": {
+                    "0": {
+                        "text": "¡Muchísimo!"
+                    },
+                    "1": {
+                        "text": "¡Claro que no!"
+                    }
+                }
+            },
+            "33": {
+                "title": "¿Crees que es importante aspirar siempre a lo más alto?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "34": {
+                "title": "¿Alguna vez te has mirado al espejo y has pensado: «¡Qué persona tan genial!»?",
+                "options": {
+                    "0": {
+                        "text": "¡Pues claro!"
+                    },
+                    "1": {
+                        "text": "Bueno, la verdad es que no..."
+                    }
+                }
+            },
+            "35": {
+                "title": "Si vieras a alguien portándose mal, ¿serías capaz de regañarle?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "La verdad es que no."
+                    }
+                }
+            },
+            "36": {
+                "title": "¿Prefieres tener mucho que hacer o mucho tiempo libre?",
+                "options": {
+                    "0": {
+                        "text": "Mucho que hacer."
+                    },
+                    "1": {
+                        "text": "¡Tiempo libre!"
+                    },
+                    "2": {
+                        "text": "Un término medio."
+                    }
+                }
+            },
+            "37": {
+                "title": "Vas a comprar un juego muy popular, ¡pero alguien se lleva el último! ¿Cómo te sientes?",
+                "options": {
+                    "0": {
+                        "text": "Me da igual."
+                    },
+                    "1": {
+                        "text": "Me fastidia. ¡Yo llegué antes!"
+                    },
+                    "2": {
+                        "text": "Se me escapa alguna lágrima."
+                    }
+                }
+            },
+            "38": {
+                "title": "¡El juguete que compraste ayer a precio completo hoy está a mitad de precio! ¿Cómo te sientes?",
+                "options": {
+                    "0": {
+                        "text": "Con el corazón roto..."
+                    },
+                    "1": {
+                        "text": "¡Aaarggh!"
+                    },
+                    "2": {
+                        "text": "Mala suerte, supongo..."
+                    }
+                }
+            },
+            "39": {
+                "title": "Tu amigo llega un poco tarde a vuestra cita. ¿Te parece bien?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "¡Para nada!"
+                    }
+                }
+            },
+            "40": {
+                "title": "Acabas de darte un buen atracón cuando llega un postre buenísimo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Comérmelo. ¿Qué más da no tener hueco?"
+                    },
+                    "1": {
+                        "text": "Rechazarlo. ¡Engorda demasiado!"
+                    },
+                    "2": {
+                        "text": "¡Ñam! ¡El postre es lo que más me gusta!"
+                    }
+                }
+            },
+            "41": {
+                "title": "¡Mañana tienes un examen importantísimo! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Estudiar toda la noche."
+                    },
+                    "1": {
+                        "text": "¡Improvisar! ¡Seguro que sale bien!"
+                    },
+                    "2": {
+                        "text": "¡¿Examen?! Creo que tengo fiebre..."
+                    }
+                }
+            },
+            "42": {
+                "title": "Te han invitado a una fiesta estupenda. Ya es la hora de empezar, ¡pero no hay nadie! Piensas...",
+                "options": {
+                    "0": {
+                        "text": "¿Habrá pasado algo?"
+                    },
+                    "1": {
+                        "text": "¿Me habré equivocado de día?"
+                    },
+                    "2": {
+                        "text": "¡Que empiece la fiesta!"
+                    }
+                }
+            },
+            "43": {
+                "title": "¿Crees que, pase lo que pase, la vida sigue?",
+                "options": {
+                    "0": {
+                        "text": "¡Siempre!"
+                    },
+                    "1": {
+                        "text": "Nunca."
+                    }
+                }
+            },
+            "44": {
+                "title": "¡Suena el teléfono! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Contestar enseguida!"
+                    },
+                    "1": {
+                        "text": "Esperar un poco antes de contestar."
+                    },
+                    "2": {
+                        "text": "Ignorarlo y dejar que suene."
+                    }
+                }
+            },
+            "45": {
+                "title": "Parece que tus amigos están haciendo planes para quedar, justo donde no alcanzas a oírlos. Piensas...",
+                "options": {
+                    "0": {
+                        "text": "¡Yo también quiero ir!"
+                    },
+                    "1": {
+                        "text": "No pasa nada."
+                    },
+                    "2": {
+                        "text": "¿Me invitarán?"
+                    }
+                }
+            },
+            "46": {
+                "title": "¿Te gustaría tener fama?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "47": {
+                "title": "Te han regalado una bolsa grande como recuerdo. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Esperar a llegar a casa para abrirla."
+                    },
+                    "1": {
+                        "text": "¡Agitarla!"
+                    },
+                    "2": {
+                        "text": "¡Abrirla!"
+                    },
+                    "3": {
+                        "text": "Es más pequeña que la de los demás..."
+                    }
+                }
+            },
+            "48": {
+                "title": "¿Alguna vez has olvidado que ya habías comprado algo y has comprado otro?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "49": {
+                "title": "Cuando decides algo, ¿lo llevas hasta el final?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "50": {
+                "title": "¿Alguna vez le has dicho «mucho gusto» a alguien a quien ya conocías?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "51": {
+                "title": "¿Te hiciste algún propósito de Año Nuevo?",
+                "options": {
+                    "0": {
+                        "text": "¡Por supuesto!"
+                    },
+                    "1": {
+                        "text": "Qué va."
+                    },
+                    "2": {
+                        "text": "¿Y eso qué es?"
+                    }
+                }
+            },
+            "52": {
+                "title": "¿Crees que llegar un poco tarde queda elegante?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    },
+                    "2": {
+                        "text": "No lo sé."
+                    }
+                }
+            },
+            "53": {
+                "title": "¡Te ha tocado un premio gordo en una rifa! Dices...",
+                "options": {
+                    "0": {
+                        "text": "¡Yujuuu!"
+                    },
+                    "1": {
+                        "text": "No me lo puedo creer..."
+                    },
+                    "2": {
+                        "text": "Esto queda en secreto."
+                    }
+                }
+            },
+            "54": {
+                "title": "¿Crees que a veces es necesario echarle a otro la culpa de algo que hiciste tú?",
+                "options": {
+                    "0": {
+                        "text": "¡Claro!"
+                    },
+                    "1": {
+                        "text": "¡Ni hablar!"
+                    }
+                }
+            },
+            "55": {
+                "title": "De repente tu amigo no te hace caso, cuando ayer todo iba bien. ¿Qué ha pasado?",
+                "options": {
+                    "0": {
+                        "text": "A lo mejor está enfermo."
+                    },
+                    "1": {
+                        "text": "Está absorto en sus pensamientos."
+                    },
+                    "2": {
+                        "text": "¡¿Qué?! ¡¿Por qué?!"
+                    }
+                }
+            },
+            "56": {
+                "title": "¡Te quitas los zapatos y ves que llevas un calcetín de cada color! ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Qué vergüenza!"
+                    },
+                    "1": {
+                        "text": "¡¿Otra vez?!"
+                    },
+                    "2": {
+                        "text": "¡Lo he hecho a propósito!"
+                    }
+                }
+            },
+            "57": {
+                "title": "¡Has fracasado estrepitosamente! Todo el mundo se ha enterado y les has decepcionado... ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Intentar esconderme."
+                    },
+                    "1": {
+                        "text": "Pensar una excusa."
+                    },
+                    "2": {
+                        "text": "¡Tirarme al suelo y hacerme el muerto!"
+                    }
+                }
+            },
+            "58": {
+                "title": "¿Alguna vez has llamado sin querer «mamá» o «papá» a un profesor?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "59": {
+                "title": "¿Alguna vez has soltado algo sin pensar antes en las consecuencias?",
+                "options": {
+                    "0": {
+                        "text": "Sí."
+                    },
+                    "1": {
+                        "text": "No."
+                    }
+                }
+            },
+            "60": {
+                "title": "Estás en clase cuando te das cuenta de que necesitas ir al baño urgentemente. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "Pedir permiso para salir."
+                    },
+                    "1": {
+                        "text": "Escaparme a escondidas."
+                    },
+                    "2": {
+                        "text": "¡Aguantarme hasta que acabe la clase!"
+                    }
+                }
+            },
+            "61": {
+                "title": "Tu amigo se ofrece a invitarte a cenar. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Allí estaré!"
+                    },
+                    "1": {
+                        "text": "No, invito yo."
+                    },
+                    "2": {
+                        "text": "Gracias..."
+                    }
+                }
+            },
+            "62": {
+                "title": "Ves un pastel que ha caducado, pero solo por un día. ¿Qué haces?",
+                "options": {
+                    "0": {
+                        "text": "¡Sin problema! ¡A comer!"
+                    },
+                    "1": {
+                        "text": "Me lo pienso un momento y luego decido."
+                    },
+                    "2": {
+                        "text": "Que lo pruebe otro primero."
+                    }
+                }
+            },
+            "63": {
+                "title": "Estás en un restaurante muy elegante, famoso por su comida. ¿Qué plato eliges?",
+                "options": {
+                    "0": {
+                        "text": "Un filete a la brasa."
+                    },
+                    "1": {
+                        "text": "Un pescado saludable."
+                    },
+                    "2": {
+                        "text": "¡Lo que sea! ¡Todo está buenísimo!"
+                    }
+                }
+            }
+        },
         "reveal": {
             "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
             "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
@@ -4808,102 +5685,102 @@
     "dungeon": {
         "log": {
             "shop": {
-                "thief": "Kecleon: “Thief! Thief!”",
-                "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
-                "held-for-purchase": "You picked up the {{item}}. Kecleon wants {{amount}} Poké for it.",
-                "checkout": "Kecleon: “Leaving with the {{items}}? That'll be {{amount}} Poké!”",
-                "paid": "Paid {{amount}} Poké. Kecleon: “Thank you kindly!”",
-                "short": "Kecleon: “You're a little short on Poké, friend!”",
-                "put-back": "You put the wares back on the carpet.",
-                "no-buyer": "There is nobody here to buy the {{item}}.",
-                "no-deal": "Kecleon: “I don’t deal with thieves!”",
-                "kept": "You kept the {{item}}.",
-                "sold": "Sold the {{item}} for {{amount}} Poké.",
-                "reclaimed": "Kecleon: “I’ll be taking those back, friend.”"
+                "thief": "Kecleon: «¡Ladrón! ¡Al ladrón!»",
+                "bag-full": "Kecleon: «¡Tu bolsa está llena, amigo! Haz sitio primero.»",
+                "held-for-purchase": "Recogiste {{item}}. Kecleon pide {{amount}} Poké por ello.",
+                "checkout": "Kecleon: «¿Te llevas {{items}}? ¡Serán {{amount}} Poké!»",
+                "paid": "Pagaste {{amount}} Poké. Kecleon: «¡Muchísimas gracias!»",
+                "short": "Kecleon: «¡Te faltan unos cuantos Poké, amigo!»",
+                "put-back": "Devolviste la mercancía a la alfombra.",
+                "no-buyer": "Aquí no hay nadie que compre {{item}}.",
+                "no-deal": "Kecleon: «¡Yo no hago tratos con ladrones!»",
+                "kept": "Te quedaste {{item}}.",
+                "sold": "Vendiste {{item}} por {{amount}} Poké.",
+                "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»"
             },
             "iq": {
-                "counter-basher": "{{name}} countered with full force!",
-                "counter-hitter": "{{name}} struck back!",
-                "extra-strike": "{{name}} struck again!",
-                "map-surveyor": "The layout of the whole floor became clear!",
-                "stair-sensor": "You sense the way to the stairs!",
-                "acute-sniffer-none": "Your nose twitches — no items on this floor.",
-                "acute-sniffer-one": "Your nose twitches — 1 item on this floor!",
-                "acute-sniffer-many": "Your nose twitches — {{count}} items on this floor!",
-                "deep-breather": "{{name}} took a deep breath — {{move}} regained 1 PP!",
-                "rose": "{{name}}'s IQ rose by {{amount}}!"
+                "counter-basher": "¡{{name}} contraatacó con todas sus fuerzas!",
+                "counter-hitter": "¡{{name}} devolvió el golpe!",
+                "extra-strike": "¡{{name}} volvió a atacar!",
+                "map-surveyor": "¡Se reveló el plano de todo el piso!",
+                "stair-sensor": "¡Intuyes el camino a las escaleras!",
+                "acute-sniffer-none": "Tu nariz se mueve: no hay objetos en este piso.",
+                "acute-sniffer-one": "Tu nariz se mueve: ¡hay 1 objeto en este piso!",
+                "acute-sniffer-many": "Tu nariz se mueve: ¡hay {{count}} objetos en este piso!",
+                "deep-breather": "{{name}} respiró hondo: ¡{{move}} recuperó 1 PP!",
+                "rose": "¡El IQ de {{name}} subió {{amount}}!"
             },
             "ability": {
-                "affected": "{{name}} was affected by {{source}}'s {{ability}}!",
-                "hurt": "{{name}} was hurt by {{source}}'s {{ability}}!",
-                "immobilized": "{{name}} was immobilized by {{source}}'s {{ability}}!",
-                "absorbed": "{{name}}'s {{ability}} absorbed the attack!",
-                "absorbed-heal": "{{name}}'s {{ability}} absorbed the attack and restored {{amount}} HP!",
-                "endured": "{{name}} endured the hit with {{ability}}!",
-                "prevents-stat-loss": "{{name}}'s {{ability}} prevents stat loss!",
-                "shed-status": "{{name}} shed its status with {{ability}}!",
-                "speed-boost": "{{name}}'s Speed Boost raised its movement speed!",
-                "aftermath": "{{name}}'s Aftermath exploded!",
-                "blocked-move": "{{name}}'s {{ability}} blocked the {{move}}!",
-                "shrugged": "{{name}}'s {{ability}} shrugged the attack off!",
-                "prevents-explosions": "{{name}}'s {{ability}} prevents explosions!",
-                "anger-point": "{{name}}'s {{ability}} maxed out its Attack and Sp. Atk!",
-                "shield-dust": "{{name}}'s {{ability}} shielded it from the after-effect!",
-                "movement-speed-up": "{{name}}'s {{ability}} raised its movement speed!",
-                "hydration": "{{name}}'s {{ability}} washed its troubles away!",
-                "suction-cups": "{{name}}'s {{ability}} kept it rooted to the spot!",
-                "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
-                "unburden": "{{name}}'s {{ability}} quickened its step!",
-                "strike-again": "{{name}}'s {{ability}} let it strike again!",
-                "pickup": "{{name}} picked up a {{item}}!",
-                "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
-                "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
+                "affected": "¡{{name}} se vio afectado por {{ability}} de {{source}}!",
+                "hurt": "¡{{name}} resultó herido por {{ability}} de {{source}}!",
+                "immobilized": "¡{{name}} quedó inmovilizado por {{ability}} de {{source}}!",
+                "absorbed": "¡{{ability}} de {{name}} absorbió el ataque!",
+                "absorbed-heal": "¡{{ability}} de {{name}} absorbió el ataque y recuperó {{amount}} PS!",
+                "endured": "¡{{name}} aguantó el golpe gracias a {{ability}}!",
+                "prevents-stat-loss": "¡{{ability}} de {{name}} evita que bajen sus características!",
+                "shed-status": "¡{{name}} se libró de su problema de estado gracias a {{ability}}!",
+                "speed-boost": "¡Impulso de {{name}} aumentó su velocidad de movimiento!",
+                "aftermath": "¡Resquicio de {{name}} estalló!",
+                "blocked-move": "¡{{ability}} de {{name}} bloqueó {{move}}!",
+                "shrugged": "¡{{ability}} de {{name}} hizo que el ataque no le afectara!",
+                "prevents-explosions": "¡{{ability}} de {{name}} impide las explosiones!",
+                "anger-point": "¡{{ability}} de {{name}} subió al máximo su Ataque y su At. Esp.!",
+                "shield-dust": "¡{{ability}} de {{name}} lo protegió del efecto secundario!",
+                "movement-speed-up": "¡{{ability}} de {{name}} aumentó su velocidad de movimiento!",
+                "hydration": "¡{{ability}} de {{name}} se llevó sus problemas!",
+                "suction-cups": "¡{{ability}} de {{name}} lo mantuvo pegado al suelo!",
+                "sticky-hold": "¡{{name}} tropezó, pero su {{ability}} no soltó nada!",
+                "unburden": "¡{{ability}} de {{name}} aceleró su paso!",
+                "strike-again": "¡{{ability}} de {{name}} le permitió atacar otra vez!",
+                "pickup": "¡{{name}} recogió {{item}}!",
+                "bad-dreams": "¡{{name}} sufre por {{ability}} de {{source}}!",
+                "liquid-ooze": "¡{{name}} absorbió {{ability}} de {{source}}!",
                 "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada: está aterrorizado!"
             },
             "tile": {
-                "monster-house": "It’s a monster house!",
-                "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
-                "stairs-found": "You found stairs! Moving to the next floor...",
-                "poke-picked-up": "Picked up {{amount}} Poké!",
-                "item-picked-up": "You picked up a {{item}}!"
+                "monster-house": "¡Es una Casa Monstruo!",
+                "stairs-sealed": "La escalera está sellada a cal y canto. Una Llave abriría ese cerrojo.",
+                "stairs-found": "¡Encontraste las escaleras! Pasando al siguiente piso...",
+                "poke-picked-up": "¡Recogiste {{amount}} Poké!",
+                "item-picked-up": "¡Recogiste {{item}}!"
             },
             "trap": {
-                "floated-over": "{{name}} floated over a {{trap}}!",
-                "sensed": "{{name}} sensed a hidden trap and avoided it!",
-                "smashed": "{{name}} smashed the {{trap}}!",
-                "sprung": "Oh no! It's a {{trap}}!",
-                "nothing-happened": "Nothing happened to {{name}}.",
-                "nothing-to-spoil": "Nothing in the bag to spoil!",
-                "nothing-to-stick": "Nothing in the bag to stick!",
-                "grimy": "The {{item}} turned into Grimy Food!",
-                "sticky-bag": "The {{item}} became sticky!",
-                "sticky-held": "The {{item}} stuck to {{name}}!",
-                "nothing-to-seal": "{{name}} has nothing left to seal!",
-                "sealed": "{{name}}'s {{move}} was sealed!",
-                "no-pp-to-lose": "{{name}} had no PP to lose!",
-                "pp-zero": "{{name}}'s {{move}} lost all its PP!",
-                "wonder-tile": "{{name}} stepped on a Wonder Tile!",
-                "stats-nullified": "{{name}}'s stat changes were nullified!",
-                "random": "It was a {{trap}}!",
-                "tripped-drop": "{{name}} tripped and dropped a {{item}}!",
-                "tripped": "{{name}} tripped!",
-                "warped": "{{name}} was warped to another location!",
-                "gust": "A gust of wind blew {{name}} away!",
-                "chestnut": "A huge chestnut fell on {{name}}!",
-                "self-destruct": "The trap exploded under {{name}}!",
-                "explosion": "A huge explosion engulfed {{name}}!",
-                "summon": "Enemies appeared out of nowhere!",
-                "pokemon": "The items on the floor turned into Pokémon!",
-                "pitfall": "{{name}} fell through a hole in the floor!",
-                "alarm": "The trap let out a piercing alarm!",
-                "nothing-appeared": "…but nothing appeared.",
-                "scrambled-out": "{{name}} scrambled back out of the hole!",
-                "grudge": "A grudge settled over the floor!",
-                "grudge-drained": "{{name}}'s grudge drained {{killer}}'s {{move}} of all its PP!"
+                "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",
+                "sensed": "¡{{name}} detectó una trampa oculta y la esquivó!",
+                "smashed": "¡{{name}} destrozó {{trap}}!",
+                "sprung": "¡Oh, no! ¡Es {{trap}}!",
+                "nothing-happened": "A {{name}} no le pasó nada.",
+                "nothing-to-spoil": "¡No hay nada en la bolsa que se pueda estropear!",
+                "nothing-to-stick": "¡No hay nada en la bolsa que se pueda pegar!",
+                "grimy": "¡{{item}} se convirtió en Comida Mugrienta!",
+                "sticky-bag": "¡{{item}} quedó pegajoso!",
+                "sticky-held": "¡{{item}} se quedó pegado a {{name}}!",
+                "nothing-to-seal": "¡A {{name}} no le queda nada que sellar!",
+                "sealed": "¡{{move}} de {{name}} quedó sellado!",
+                "no-pp-to-lose": "¡{{name}} no tenía PP que perder!",
+                "pp-zero": "¡{{move}} de {{name}} perdió todos sus PP!",
+                "wonder-tile": "¡{{name}} pisó una Casilla Maravilla!",
+                "stats-nullified": "¡Los cambios en las características de {{name}} se anularon!",
+                "random": "¡Era {{trap}}!",
+                "tripped-drop": "¡{{name}} tropezó y se le cayó {{item}}!",
+                "tripped": "¡{{name}} tropezó!",
+                "warped": "¡{{name}} fue transportado a otro lugar!",
+                "gust": "¡Una ráfaga de viento arrastró a {{name}}!",
+                "chestnut": "¡Una castaña enorme cayó sobre {{name}}!",
+                "self-destruct": "¡La trampa explotó bajo {{name}}!",
+                "explosion": "¡Una gran explosión envolvió a {{name}}!",
+                "summon": "¡Aparecieron enemigos de la nada!",
+                "pokemon": "¡Los objetos del suelo se convirtieron en Pokémon!",
+                "pitfall": "¡{{name}} cayó por un agujero del suelo!",
+                "alarm": "¡La trampa soltó una alarma estridente!",
+                "nothing-appeared": "…pero no apareció nada.",
+                "scrambled-out": "¡{{name}} salió trepando del agujero!",
+                "grudge": "¡Un rencor se cierne sobre el piso!",
+                "grudge-drained": "¡El rencor de {{name}} dejó sin PP {{move}} de {{killer}}!"
             },
             "mission": {
-                "rescue-thanks": "{{name}}: \"Thanks, homie!\"",
-                "rescue-away": "{{name}} was whisked to safety!",
+                "rescue-thanks": "{{name}}: «¡Gracias, colega!»",
+                "rescue-away": "¡{{name}} fue puesto a salvo!",
                 "deliver-thanks": "{{name}}: «¡Gracias, colega! ¡Justo lo que necesitaba!»",
                 "deliver-ask": "{{name}}: «¿Tienes mi {{item}}? Te espero aquí mismo.»",
                 "deliver-ask-stored": "{{name}}: «¿Mi {{item}}? El tuyo está en el almacén de Kangaskhan, y a una mazmorra solo entra tu bolsa. Retíralo a la bolsa y tráemelo la próxima vez. Te espero aquí mismo.»",
@@ -4911,256 +5788,256 @@
                 "deliver-declined": "{{name}}: «¿Todavía no? No pasa nada. Aléjate y vuelve cuando estés listo.»",
                 "deliver-given": "Le diste el {{item}} a {{name}}.",
                 "deliver-in-storage": "{{name}} espera un {{item}}, pero el tuyo está en el almacén de Kangaskhan. A una mazmorra solo entra tu bolsa: retíralo a la bolsa antes de la próxima expedición.",
-                "escort-fallen": "The escort has fallen… the mission failed for this run.",
-                "outlaw-defeated": "The outlaw was defeated! Mission complete!",
-                "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
-                "complete": "Mission complete! Claim your reward at the bulletin board.",
-                "peer-complete": "Teammate's mission objective secured!",
-                "rescue-complete": "The fallen team is safe! Rescue complete!",
-                "item-found": "That looks like the requested item! Bring it out of the dungeon.",
-                "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
-                "escort-arrived": "{{name}}: \"This is my stop — thank you for guarding me!\"",
-                "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
-                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
+                "escort-fallen": "La persona escoltada ha caído… la misión ha fracasado en esta expedición.",
+                "outlaw-defeated": "¡Derrotaste al forajido! ¡Misión cumplida!",
+                "outlaw-here": "Una presencia amenazante acecha en este piso... (SE BUSCA: {{target}})",
+                "complete": "¡Misión cumplida! Recoge tu recompensa en el tablón de anuncios.",
+                "peer-complete": "¡Un compañero ha cumplido el objetivo de su misión!",
+                "rescue-complete": "¡El equipo caído está a salvo! ¡Rescate completado!",
+                "item-found": "¡Parece el objeto que te pidieron! Sácalo de la mazmorra.",
+                "escort-offline-only": "En las expediciones en línea, los clientes de escolta esperan en el gremio.",
+                "escort-arrived": "{{name}}: «¡Aquí me quedo! ¡Gracias por escoltarme!»",
+                "escort-complete": "¡Escolta completada! Recoge tu recompensa en el tablón de anuncios.",
+                "escort-start": "{{name}}: «¡Por favor, escóltame hasta el piso B{{floor}}!»"
             },
             "combat": {
-                "multihit": "Hit {{count}} times!",
-                "charging": "{{name}} began charging power!",
-                "used-move": "Lv{{level}} {{name}} used {{move}}!",
-                "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
-                "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",
-                "used-move-nothing": "Lv{{level}} {{name}} used {{move}}! But it hit nothing.",
-                "attacked": "Lv{{level}} {{name}} attacked Lv{{targetLevel}} {{target}}!",
-                "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
-                "blew-up": "{{name}} blew itself up!",
-                "fainted": "{{name}} fainted!",
-                "missed": "{{name}}'s {{move}} missed {{target}}!",
-                "missed-attack": "{{name}}'s attack missed {{target}}!",
-                "super-effective": "It's super effective against {{target}}!",
-                "not-very-effective": "It's not very effective against {{target}}...",
-                "no-effect": "It doesn't affect {{target}}...",
-                "critical": "A critical hit!",
-                "took-damage": "{{name}} took {{damage}} damage! ({{hp}}/{{maxHp}} HP)",
-                "recovered": "{{name}} recovered {{amount}} HP!",
-                "hp-full": "{{name}}'s HP is already full!",
-                "failed": "...but it failed!",
-                "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
-                "decoy": "{{name}} put up a decoy!",
-                "shielded": "{{name}} shielded {{target}}!",
-                "protected": "{{name}} protected itself!",
-                "intercepted": "{{name}} intercepted the attack!",
-                "grit": "{{name}} held on with sheer grit!",
-                "drained": "{{name}} drained {{amount}} HP!",
-                "recoil": "{{name}} is damaged by recoil!",
-                "mist": "{{name}} is protected by Mist!",
-                "move-inert": "{{move}} doesn't have an effect yet.",
-                "screen-softened": "{{name}}'s {{screen}} softened the blow!",
-                "speed-up": "{{name}} sped up!",
-                "speed-down": "{{name}} slowed down!",
-                "speed-halved": "{{name}} slowed down! It can only act every other turn!",
-                "speed-ceiling": "{{name}} can't get any faster!",
-                "speed-floor": "{{name}} can't get any slower!",
-                "too-slow": "{{name}} is moving too slowly to act!",
-                "took-damage-plain": "{{name}} took {{damage}} damage!",
-                "unleashed": "{{name}} unleashed {{move}}!",
-                "destroyed": "{{name}} was destroyed!",
-                "speed-rose": "{{name}}'s movement speed rose!",
-                "mega-evolved": "{{name}} mega-evolved into {{forme}}!"
+                "multihit": "¡Golpeó {{count}} veces!",
+                "charging": "¡{{name}} empezó a acumular energía!",
+                "used-move": "¡{{name}} Nv.{{level}} usó {{move}}!",
+                "used-move-on": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}}!",
+                "used-move-on-ranged": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}} desde {{distance}} casillas!",
+                "used-move-nothing": "¡{{name}} Nv.{{level}} usó {{move}}! Pero no alcanzó a nadie.",
+                "attacked": "¡{{name}} Nv.{{level}} atacó a {{target}} Nv.{{targetLevel}}!",
+                "attacked-nothing": "¡{{name}} Nv.{{level}} atacó! Pero no pasó nada.",
+                "blew-up": "¡{{name}} explotó!",
+                "fainted": "¡{{name}} se debilitó!",
+                "missed": "¡{{move}} de {{name}} falló contra {{target}}!",
+                "missed-attack": "¡El ataque de {{name}} falló contra {{target}}!",
+                "super-effective": "¡Es muy eficaz contra {{target}}!",
+                "not-very-effective": "No es muy eficaz contra {{target}}...",
+                "no-effect": "No afecta a {{target}}...",
+                "critical": "¡Un golpe crítico!",
+                "took-damage": "¡{{name}} recibió {{damage}} de daño! ({{hp}}/{{maxHp}} PS)",
+                "recovered": "¡{{name}} recuperó {{amount}} PS!",
+                "hp-full": "¡Los PS de {{name}} ya están al máximo!",
+                "failed": "...¡pero falló!",
+                "curse-cost": "¡{{name}} sacrificó sus propios PS para lanzar la maldición! (−{{amount}} PS)",
+                "decoy": "¡{{name}} creó un sustituto!",
+                "shielded": "¡{{name}} protegió a {{target}}!",
+                "protected": "¡{{name}} se protegió!",
+                "intercepted": "¡{{name}} interceptó el ataque!",
+                "grit": "¡{{name}} aguantó a pura fuerza de voluntad!",
+                "drained": "¡{{name}} absorbió {{amount}} PS!",
+                "recoil": "¡{{name}} se ve afectado por el retroceso!",
+                "mist": "¡{{name}} está protegido por la Neblina!",
+                "move-inert": "{{move}} todavía no tiene efecto.",
+                "screen-softened": "¡{{screen}} de {{name}} amortiguó el golpe!",
+                "speed-up": "¡{{name}} se aceleró!",
+                "speed-down": "¡{{name}} se ralentizó!",
+                "speed-halved": "¡{{name}} se ralentizó! ¡Solo puede actuar un turno de cada dos!",
+                "speed-ceiling": "¡{{name}} no puede ir más rápido!",
+                "speed-floor": "¡{{name}} no puede ir más lento!",
+                "too-slow": "¡{{name}} se mueve demasiado lento para actuar!",
+                "took-damage-plain": "¡{{name}} recibió {{damage}} de daño!",
+                "unleashed": "¡{{name}} desató {{move}}!",
+                "destroyed": "¡{{name}} fue destruido!",
+                "speed-rose": "¡La velocidad de movimiento de {{name}} aumentó!",
+                "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!"
             },
             "stat": {
-                "rose": "{{name}}'s {{stat}} rose!",
-                "fell": "{{name}}'s {{stat}} fell!",
-                "capped": "{{name}}'s {{stat}} won't go higher!",
-                "floored": "{{name}}'s {{stat}} won't go lower!",
+                "rose": "¡{{name}} aumentó su {{stat}}!",
+                "fell": "¡{{name}} disminuyó su {{stat}}!",
+                "capped": "¡{{name}} no puede aumentar más su {{stat}}!",
+                "floored": "¡{{name}} no puede disminuir más su {{stat}}!",
                 "name": {
-                    "atk": "Attack",
-                    "def": "Defense",
-                    "spAtk": "Sp. Atk",
-                    "spDef": "Sp. Def",
-                    "speed": "Speed",
-                    "accuracy": "accuracy",
-                    "evasion": "evasion",
+                    "atk": "Ataque",
+                    "def": "Defensa",
+                    "spAtk": "At. Esp.",
+                    "spDef": "Def. Esp.",
+                    "speed": "Velocidad",
+                    "accuracy": "precisión",
+                    "evasion": "evasión",
                     "maxHp": "PS máx."
                 }
             },
             "item": {
-                "joy-ribbon": "{{name}}'s Joy Ribbon turned the pain into experience!",
-                "unknown": "Nothing happens...",
-                "used": "{{name}} used the {{item}}!",
-                "ate": "{{name}} ate the {{item}}!",
-                "hit": "The {{item}} hit {{name}}!",
-                "threw": "{{name}} threw the {{item}}!",
-                "throw-landed": "The {{item}} fell to the ground.",
-                "throw-vanished": "It sailed through the air and vanished.",
-                "throw-hit": "The {{item}} hit {{name}}!",
-                "throw-bounced": "The {{item}} bounced off {{name}}...",
-                "throw-caught": "{{name}} caught the {{item}}!",
-                "throw-passed": "The {{item}} flew to {{name}}!",
-                "catch-bag-full": "The bag is full! The {{item}} fell to the ground.",
-                "heal-hp": "{{name}} ate the {{item}}! Restored {{amount}} HP.",
-                "heal-belly": "{{name}} ate the {{item}}! Belly restored by {{amount}}.",
-                "pp-all": "{{name}} drank the {{item}}! All PP restored!",
-                "pp-one": "{{name}} drank the {{item}}! {{move}}'s PP was restored.",
-                "pp-full": "All moves have full PP!",
-                "pp-move-full": "{{move}} already has full PP!",
-                "pp-move-gone": "{{name}} doesn't know {{move}} anymore!",
-                "ate-nothing": "{{name}} ate the {{item}}. Nothing happened.",
-                "used-nothing": "{{name}} used the {{item}}! Nothing happened.",
-                "warped": "{{name}} was warped away!",
-                "vitamin": "{{name}} drank the {{item}}! Its power grew!",
-                "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
-                "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "joy-ribbon": "¡La Cinta Alegría de {{name}} convirtió el dolor en experiencia!",
+                "unknown": "No pasa nada...",
+                "used": "¡{{name}} usó {{item}}!",
+                "ate": "¡{{name}} se comió {{item}}!",
+                "hit": "¡{{item}} golpeó a {{name}}!",
+                "threw": "¡{{name}} lanzó {{item}}!",
+                "throw-landed": "{{item}} cayó al suelo.",
+                "throw-vanished": "Salió volando por los aires y desapareció.",
+                "throw-hit": "¡{{item}} golpeó a {{name}}!",
+                "throw-bounced": "{{item}} rebotó en {{name}}...",
+                "throw-caught": "¡{{name}} atrapó {{item}}!",
+                "throw-passed": "¡{{item}} voló hasta {{name}}!",
+                "catch-bag-full": "¡La bolsa está llena! {{item}} cayó al suelo.",
+                "heal-hp": "¡{{name}} se comió {{item}}! Recuperó {{amount}} PS.",
+                "heal-belly": "¡{{name}} se comió {{item}}! Su barriga se llenó en {{amount}}.",
+                "pp-all": "¡{{name}} se bebió {{item}}! ¡Recuperó todos los PP!",
+                "pp-one": "¡{{name}} se bebió {{item}}! Se restauraron los PP de {{move}}.",
+                "pp-full": "¡Todos los movimientos tienen los PP al máximo!",
+                "pp-move-full": "¡{{move}} ya tiene los PP al máximo!",
+                "pp-move-gone": "¡{{name}} ya no conoce {{move}}!",
+                "ate-nothing": "{{name}} se comió {{item}}. No pasó nada.",
+                "used-nothing": "¡{{name}} usó {{item}}! No pasó nada.",
+                "warped": "¡{{name}} fue transportado lejos!",
+                "vitamin": "¡{{name}} se bebió {{item}}! ¡Su poder aumentó!",
+                "level-up": "¡{{name}} se comió {{item}}! ¡Subió al nivel {{level}}!",
+                "level-down": "{{name}} se comió {{item}}... ¡Bajó al nivel {{level}}!",
                 "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",
                 "level-down-banked": "{{name}} se comió {{item}}... Su nivel real bajó a {{level}}.",
-                "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
-                "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
-                "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
-                "cleanse-none": "A clean light washed over the team… nothing was stuck.",
-                "cleanse-one": "A clean light washed over the team! 1 item came unstuck.",
-                "cleanse-many": "A clean light washed over the team! {{count}} items came unstuck.",
-                "held-at-hub": "The {{item}} should be given to a team member in the hub.",
-                "sealed-key": "The {{item}} fits a sealed staircase. Step onto one and it will turn.",
-                "deposit-box": "The {{item}} is locked tight. Xatu at the guild can open it.",
-                "link-box": "The {{item}} is spent in the Moves menu, on the two moves you link.",
-                "unusable": "Can't use the {{item}} right now.",
-                "map-revealed": "The whole floor was revealed!",
-                "floor-lit": "The darkness lifted — the floor is lit!",
-                "orb-inert": "The orb flashed... but nothing moved.",
-                "foes-scattered": "The foes were scattered across the floor!",
-                "team-sped-up": "The team sped up!",
-                "already-knows": "{{name}} already knows {{move}}!",
-                "cannot-learn": "{{name}} can't learn {{move}}.",
-                "tm-replaced": "{{name}} forgot {{forgot}} and learned {{move}} from the {{item}}!",
-                "tm-learned": "{{name}} learned {{move}} from the {{item}}!",
-                "stuck-in-bag": "The {{item}} is stuck to your bag! It won't come loose.",
-                "not-held": "You don't have that item!",
-                "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
-                "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
-                "gave-held": "Gave the {{item}} to {{name}}.",
-                "revived": "The {{item}} activated! {{name}} was revived!",
+                "revive-passive": "No puedes usar {{item}} directamente. Se activa sola cuando un miembro del equipo se debilita.",
+                "escape": "¡{{name}} usó {{item}}! Escapando de la mazmorra...",
+                "gummi": "¡{{name}} se comió {{item}}! Su barriga se llenó un poco.",
+                "cleanse-none": "Una luz limpia bañó al equipo… no había nada pegado.",
+                "cleanse-one": "¡Una luz limpia bañó al equipo! Se despegó 1 objeto.",
+                "cleanse-many": "¡Una luz limpia bañó al equipo! Se despegaron {{count}} objetos.",
+                "held-at-hub": "{{item}} hay que dárselo a un miembro del equipo en el centro.",
+                "sealed-key": "{{item}} encaja en una escalera sellada. Pisa una y girará.",
+                "deposit-box": "{{item}} está bien cerrado. Xatu, en el gremio, puede abrirlo.",
+                "link-box": "{{item}} se gasta en el menú de Movimientos, en los dos movimientos que enlaces.",
+                "unusable": "Ahora mismo no puedes usar {{item}}.",
+                "map-revealed": "¡Se reveló todo el piso!",
+                "floor-lit": "¡La oscuridad se disipó y el piso se iluminó!",
+                "orb-inert": "El orbe destelló... pero nada se movió.",
+                "foes-scattered": "¡Los enemigos se dispersaron por el piso!",
+                "team-sped-up": "¡El equipo se aceleró!",
+                "already-knows": "¡{{name}} ya conoce {{move}}!",
+                "cannot-learn": "{{name}} no puede aprender {{move}}.",
+                "tm-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}} gracias a {{item}}!",
+                "tm-learned": "¡{{name}} aprendió {{move}} gracias a {{item}}!",
+                "stuck-in-bag": "¡{{item}} está pegado a tu bolsa! No hay forma de soltarlo.",
+                "not-held": "¡No tienes ese objeto!",
+                "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
+                "traded-held": "¡{{name}} cambió {{returned}} por {{item}}!",
+                "gave-held": "Le diste {{item}} a {{name}}.",
+                "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!"
             },
             "status": {
                 "poison": {
-                    "hurt": "The poison hurt {{name}}! (−{{amount}} HP)",
-                    "applied": "{{name}} was poisoned!",
-                    "expired": "{{name}} recovered from the poison!"
+                    "hurt": "¡El veneno dañó a {{name}}! (−{{amount}} PS)",
+                    "applied": "¡{{name}} fue envenenado!",
+                    "expired": "¡{{name}} se curó del envenenamiento!"
                 },
                 "burn": {
-                    "hurt": "The burn hurt {{name}}! (−{{amount}} HP)",
-                    "applied": "{{name}} was burned!",
-                    "expired": "{{name}}'s burn healed!"
+                    "hurt": "¡La quemadura dañó a {{name}}! (−{{amount}} PS)",
+                    "applied": "¡{{name}} se quemó!",
+                    "expired": "¡La quemadura de {{name}} se curó!"
                 },
                 "curse": {
-                    "sapping": "The curse is sapping {{name}}! (−{{amount}} HP)",
-                    "applied": "{{name}} was cursed!",
-                    "expired": "{{name}} is no longer cursed."
+                    "sapping": "¡La maldición está consumiendo a {{name}}! (−{{amount}} PS)",
+                    "applied": "¡{{name}} fue maldecido!",
+                    "expired": "{{name}} ya no está maldito."
                 },
                 "bind": {
-                    "squeezed": "{{name}} is squeezed tight! (−{{amount}} HP)"
+                    "squeezed": "¡{{name}} está atrapado y lo aprietan con fuerza! (−{{amount}} PS)"
                 },
                 "cringe": {
-                    "blocked": "{{name}} flinched and couldn't act!",
-                    "applied": "{{name}} cringed!"
+                    "blocked": "¡{{name}} retrocedió y no pudo actuar!",
+                    "applied": "¡{{name}} retrocedió!"
                 },
                 "recharging": {
-                    "blocked": "{{name}} must recharge!",
-                    "applied": "{{name}} must recharge!"
+                    "blocked": "¡{{name}} necesita recuperarse!",
+                    "applied": "¡{{name}} necesita recuperarse!"
                 },
                 "sleep": {
-                    "blocked": "{{name}} is fast asleep.",
-                    "applied": "{{name}} fell asleep!",
-                    "expired": "{{name}} woke up!"
+                    "blocked": "{{name}} está profundamente dormido.",
+                    "applied": "¡{{name}} se quedó dormido!",
+                    "expired": "¡{{name}} se despertó!"
                 },
                 "freeze": {
-                    "blocked": "{{name}} is frozen solid!",
-                    "applied": "{{name}} was frozen solid!",
-                    "expired": "{{name}} thawed out!"
+                    "blocked": "¡{{name}} está congelado!",
+                    "applied": "¡{{name}} quedó congelado!",
+                    "expired": "¡{{name}} se descongeló!"
                 },
                 "immobilized": {
-                    "blocked": "{{name}} is immobilized and can't move!",
-                    "applied": "{{name}} was immobilized!",
-                    "expired": "{{name}} broke free!"
+                    "blocked": "¡{{name}} está inmovilizado y no puede moverse!",
+                    "applied": "¡{{name}} quedó inmovilizado!",
+                    "expired": "¡{{name}} se liberó!"
                 },
                 "petrified": {
-                    "blocked": "{{name}} is petrified and can't act!",
-                    "applied": "{{name}} was petrified!",
-                    "expired": "{{name}} is no longer petrified."
+                    "blocked": "¡{{name}} está petrificado y no puede actuar!",
+                    "applied": "¡{{name}} quedó petrificado!",
+                    "expired": "{{name}} ya no está petrificado."
                 },
                 "badPoison": {
-                    "applied": "{{name}} was badly poisoned!",
-                    "expired": "{{name}} recovered from the poison!"
+                    "applied": "¡{{name}} fue gravemente envenenado!",
+                    "expired": "¡{{name}} se curó del envenenamiento!"
                 },
                 "paralysis": {
-                    "applied": "{{name}} is paralyzed! It may be unable to act!",
-                    "expired": "{{name}}'s paralysis wore off!",
-                    "blocked": "{{name}} is paralyzed! It can't act!"
+                    "applied": "¡{{name}} está paralizado! ¡Puede que no logre actuar!",
+                    "expired": "¡{{name}} ya no está paralizado!",
+                    "blocked": "¡{{name}} está paralizado! ¡No puede actuar!"
                 },
                 "confusion": {
-                    "applied": "{{name}} became confused!",
-                    "expired": "{{name}} snapped out of confusion!",
-                    "flailed": "{{name}} is confused!"
+                    "applied": "¡{{name}} se encuentra confuso!",
+                    "expired": "¡{{name}} ya no está confuso!",
+                    "flailed": "¡{{name}} está confuso!"
                 },
                 "yawn": {
-                    "applied": "{{name}} was made drowsy!",
-                    "expired": "{{name}} is no longer drowsy."
+                    "applied": "¡{{name}} se ha adormecido!",
+                    "expired": "{{name}} ya no tiene sueño."
                 },
                 "protect": {
-                    "applied": "{{name}} protected itself!",
-                    "expired": "{{name}}'s protection wore off!"
+                    "applied": "¡{{name}} se protegió!",
+                    "expired": "¡La protección de {{name}} se desvaneció!"
                 },
                 "reflect": {
-                    "applied": "{{name}} is shielded against physical moves!",
-                    "expired": "{{name}}'s Reflect faded."
+                    "applied": "¡{{name}} está protegido contra los movimientos físicos!",
+                    "expired": "El Reflejo de {{name}} se desvaneció."
                 },
                 "lightScreen": {
-                    "applied": "{{name}} is shielded against special moves!",
-                    "expired": "{{name}}'s Light Screen faded."
+                    "applied": "¡{{name}} está protegido contra los movimientos especiales!",
+                    "expired": "La Pantalla de Luz de {{name}} se desvaneció."
                 },
                 "safeguard": {
-                    "applied": "{{name}} is covered by a veil!",
-                    "expired": "{{name}}'s Safeguard wore off!"
+                    "applied": "¡Un velo protege a {{name}}!",
+                    "expired": "¡El Velo Sagrado de {{name}} se desvaneció!"
                 },
                 "mist": {
-                    "applied": "{{name}} became shrouded in mist!",
-                    "expired": "{{name}}'s Mist lifted."
+                    "applied": "¡{{name}} quedó envuelto en neblina!",
+                    "expired": "La Neblina de {{name}} se disipó."
                 },
                 "leechSeed": {
-                    "applied": "{{name}} was seeded!",
-                    "expired": "{{name}} was freed from Leech Seed!",
-                    "sapped": "{{name}}'s health was sapped by {{seeder}}! (−{{amount}} HP)"
+                    "applied": "¡{{name}} fue infectado por Drenadoras!",
+                    "expired": "¡{{name}} se libró de Drenadoras!",
+                    "sapped": "¡{{seeder}} absorbió la salud de {{name}}! (−{{amount}} PS)"
                 },
                 "taunt": {
-                    "applied": "{{name}} fell for the taunt!",
-                    "expired": "{{name}} shook off the taunt."
+                    "applied": "¡{{name}} cayó en la Mofa!",
+                    "expired": "{{name}} se sacudió la Mofa."
                 },
                 "encore": {
-                    "applied": "{{name}} received an encore!",
-                    "expired": "{{name}}'s encore ended."
+                    "applied": "¡{{name}} recibió Otra Vez!",
+                    "expired": "El efecto de Otra Vez sobre {{name}} terminó."
                 },
                 "infatuation": {
-                    "applied": "{{name}} fell in love!",
-                    "expired": "{{name}} got over its infatuation.",
-                    "blocked": "{{name}} is infatuated! It won't act!"
+                    "applied": "¡{{name}} se ha enamorado!",
+                    "expired": "{{name}} ya no está enamorado.",
+                    "blocked": "¡{{name}} está enamorado! ¡No quiere actuar!"
                 },
                 "ingrain": {
-                    "applied": "{{name}} planted its roots!",
-                    "expired": "{{name}} pulled its roots up.",
-                    "anchored": "{{name}}'s roots held it in place!",
-                    "healed": "{{name}}'s roots drew up {{amount}} HP!"
+                    "applied": "¡{{name}} echó raíces!",
+                    "expired": "{{name}} arrancó sus raíces.",
+                    "anchored": "¡Las raíces de {{name}} lo mantuvieron en su sitio!",
+                    "healed": "¡Las raíces de {{name}} absorbieron {{amount}} PS!"
                 },
                 "perishSong": {
-                    "applied": "{{name}} heard the Perish Song!",
-                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                    "applied": "¡{{name}} oyó el Canto Mortal!",
+                    "countdown": "¡La cuenta de Canto Mortal de {{name}} bajó a {{count}}!"
                 },
                 "torment": {
-                    "applied": "{{name}} was tormented!",
-                    "expired": "{{name}}'s torment ended."
+                    "applied": "¡{{name}} sufre Tormento!",
+                    "expired": "El Tormento de {{name}} terminó."
                 },
                 "disable": {
-                    "applied": "{{name}}'s {{move}} was disabled!",
-                    "applied-unnamed": "{{name}} had a move disabled!",
-                    "expired": "{{name}}'s disabled move is usable again."
+                    "applied": "¡{{move}} de {{name}} fue anulado!",
+                    "applied-unnamed": "¡{{name}} tiene un movimiento anulado!",
+                    "expired": "{{name}} puede volver a usar el movimiento anulado."
                 },
                 "napping": {
                     "applied": "¡{{name}} se echó una siesta!",
@@ -5217,142 +6094,170 @@
                 }
             },
             "move": {
-                "kept": "{{name}} kept its current moves.",
-                "sealed": "{{move}} is sealed and can't be used!",
-                "taunted": "{{name}} is taunted! It can't use {{move}}!",
-                "struggle": "{{name}} has no PP left! It used Struggle!",
-                "struggle-hit": "{{name}} used Struggle! {{target}} took {{damage}} damage!",
-                "no-pp": "{{move}} has no PP left!",
-                "encored": "{{name}} must use {{move}} again!",
-                "learned": "{{name}} learned {{move}}!",
-                "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
-                "linked-chain": "{{name}} unleashed a linked {{chain}}!",
-                "link-box-spent": "The {{item}} clicks shut — {{first}} now chains into {{second}}!",
-                "link-no-box": "You need a {{item}} to link moves together."
+                "kept": "{{name}} conservó sus movimientos actuales.",
+                "sealed": "¡{{move}} está sellado y no se puede usar!",
+                "taunted": "¡{{name}} sufre Mofa! ¡No puede usar {{move}}!",
+                "struggle": "¡A {{name}} no le quedan PP! ¡Usó Forcejeo!",
+                "struggle-hit": "¡{{name}} usó Forcejeo! ¡{{target}} recibió {{damage}} de daño!",
+                "no-pp": "¡A {{move}} no le quedan PP!",
+                "encored": "¡{{name}} tiene que volver a usar {{move}}!",
+                "learned": "¡{{name}} aprendió {{move}}!",
+                "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+                "linked-chain": "¡{{name}} desató una cadena de movimientos enlazados: {{chain}}!",
+                "link-box-spent": "{{item}} se cierra con un clic: ¡ahora {{first}} se encadena con {{second}}!",
+                "link-no-box": "Necesitas {{item}} para enlazar movimientos."
             },
             "bag": {
-                "full-stepped-over": "Your bag is full! You stepped over the {{item}}.",
-                "swapped": "Swapped the {{dropped}} for the {{item}}!",
-                "sticky": "The {{item}} is stuck to your bag!"
+                "full-stepped-over": "¡Tu bolsa está llena! Pasaste por encima de {{item}}.",
+                "swapped": "¡Cambiaste {{dropped}} por {{item}}!",
+                "sticky": "¡{{item}} está pegado a tu bolsa!"
             },
             "belly": {
-                "very-hungry": "You're getting very hungry...",
-                "getting-empty": "Your belly is getting empty...",
-                "starving": "You're starving! You lost 1 HP."
+                "very-hungry": "Tienes muchísima hambre...",
+                "getting-empty": "Tu barriga se está vaciando...",
+                "starving": "¡Te mueres de hambre! Perdiste 1 PS."
             },
             "weather": {
-                "buffets": "The {{weather}} buffets you! Lost 1 HP.",
-                "fainted": "{{name}} fainted from the {{weather}}!",
-                "changed": "The weather changed to {{weather}}!",
+                "buffets": "¡{{weather}} te azota! Perdiste 1 PS.",
+                "fainted": "¡{{name}} se debilitó a causa de {{weather}}!",
+                "changed": "¡El tiempo cambió a {{weather}}!",
                 "flavor": {
-                    "sunny": "The sunlight is strong!",
-                    "rain": "It started to rain!",
-                    "sandstorm": "A sandstorm is raging!",
-                    "hail": "It started to hail!",
-                    "snow": "Snow is falling!",
-                    "cloudy": "The sky clouded over!",
-                    "fog": "A thick fog swirls around the floor…"
+                    "sunny": "¡El sol pega fuerte!",
+                    "rain": "¡Empezó a llover!",
+                    "sandstorm": "¡Se ha desatado una tormenta de arena!",
+                    "hail": "¡Empezó a granizar!",
+                    "snow": "¡Está nevando!",
+                    "cloudy": "¡El cielo se ha nublado!",
+                    "fog": "Una densa niebla envuelve el piso…"
                 }
             },
             "floor": {
-                "reinforcement": "Something is stirring...",
-                "conquered": "Victory! The dungeon has been conquered!",
-                "resumed": "Resumed the expedition on B{{floor}}F.",
-                "joined": "Joined the expedition on B{{floor}}F.",
-                "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
-                "quiet-room": "A quiet room, and nobody else in it…",
-                "shiny-nearby": "✨ Something on this floor is sparkling…",
-                "shop-here": "There is a Kecleon shop on this floor!",
-                "pit-shift": "The pit shifts... it feels like {{dungeon}} here."
+                "reinforcement": "Algo se está moviendo...",
+                "conquered": "¡Victoria! ¡Has conquistado la mazmorra!",
+                "resumed": "Reanudaste la expedición en el piso B{{floor}}.",
+                "joined": "Te uniste a la expedición en el piso B{{floor}}.",
+                "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",
+                "quiet-room": "Una sala tranquila, sin nadie más dentro…",
+                "shiny-nearby": "✨ Algo brilla en este piso…",
+                "shop-here": "¡Hay una tienda Kecleon en este piso!",
+                "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}."
             },
             "stairs": {
-                "hidden-revealed": "A staircase you have never seen before is here…",
-                "hidden-sensed": "…and a staircase that should not be there.",
-                "hidden-declined": "You left the hidden staircase alone.",
-                "sealed-declined": "You left the sealed staircase alone.",
-                "key-gone": "The Key is gone. The lock does not move.",
-                "key-turned": "The Key turned, and the seal broke with a crack!",
-                "sealed-somewhere": "A staircase on this floor is sealed shut…"
+                "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
+                "hidden-sensed": "…y una escalera que no debería estar ahí.",
+                "hidden-declined": "Dejaste en paz la escalera oculta.",
+                "sealed-declined": "Dejaste en paz la escalera sellada.",
+                "key-gone": "La Llave ya no está. El cerrojo no se mueve.",
+                "key-turned": "¡La Llave giró y el sello se rompió con un crujido!",
+                "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…"
             },
             "recruit": {
-                "offer": "Woah! {{name}} wants to join your team!",
-                "offer-shiny": "Woah! The SHINY ✨ {{name}} wants to join your team!",
-                "joined": "{{name}} joined the party!",
-                "stored": "{{name}} was sent to Kangaskhan Storage.",
-                "declined": "You turned {{name}} away...",
-                "raid-all-claimed": "{{name}} bows to the team — but everyone here has already earned its trust this week.",
-                "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
-                "boss-declined": "{{name}} watched you go...",
-                "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
+                "offer": "¡Anda! ¡{{name}} quiere unirse a tu equipo!",
+                "offer-shiny": "¡Anda! ¡{{name}} VARIOCOLOR ✨ quiere unirse a tu equipo!",
+                "joined": "¡{{name}} se unió al grupo!",
+                "stored": "{{name}} fue enviado al almacén de Kangaskhan.",
+                "declined": "Rechazaste a {{name}}...",
+                "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
+                "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
+                "boss-declined": "{{name}} te vio marchar...",
+                "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {
                 "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero —o que el equipo llegue al siguiente piso— te reanimará.",
-                "leader-defeated": "You fainted! Your team was sent back...",
-                "a-teammate": "A teammate",
-                "plain-attack": "attack",
-                "peer-fallen": "{{name}} has fallen here… a Reviver Seed could bring them back!",
-                "peer-revive-sent": "You used a {{item}} on {{name}}!",
-                "revived-by": "{{name}} revived you! Back on your feet!",
-                "lost-poke-race": "A teammate grabbed the Poké first!",
-                "lost-item-race": "A teammate snatched that item first!",
-                "lost-tile-race": "A teammate got there first!",
-                "swapped": "You swapped places with a teammate!",
-                "peer-item-hit": "{{name}} hit you with the {{item}}!",
-                "peer-item-landed": "The {{item}} took effect!",
-                "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
-                "detour-vote": "A teammate found another way down! Gather up — leaving in 30s.",
-                "stairs-vote": "A teammate found the stairs! Gather up — leaving in 30s.",
-                "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. (30s)",
-                "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
-                "caught-up": "You caught up with your team!",
-                "peer-defeated": "A teammate defeated {{name}}!",
-                "onward": "Onward! The party moves to the next floor.",
+                "leader-defeated": "¡Te has debilitado! Tu equipo ha sido enviado de vuelta...",
+                "a-teammate": "Un compañero",
+                "plain-attack": "ataque",
+                "peer-fallen": "{{name}} ha caído aquí… ¡una Semilla Revivir podría reanimarlo!",
+                "peer-revive-sent": "¡Usaste {{item}} con {{name}}!",
+                "revived-by": "¡{{name}} te reanimó! ¡Vuelves a estar en pie!",
+                "lost-poke-race": "¡Un compañero cogió los Poké antes que tú!",
+                "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
+                "lost-tile-race": "¡Un compañero llegó antes!",
+                "swapped": "¡Te cambiaste de sitio con un compañero!",
+                "peer-item-hit": "¡{{name}} te golpeó con {{item}}!",
+                "peer-item-landed": "¡{{item}} surtió efecto!",
+                "peer-friendly-fire": "¡{{name}} te alcanzó con su {{move}}!",
+                "detour-vote": "¡Un compañero encontró otro camino hacia abajo! Reuníos: salida en 30 s.",
+                "stairs-vote": "¡Un compañero encontró las escaleras! Reuníos: salida en 30 s.",
+                "waiting-at-stairs": "Esperas a tu grupo en las escaleras, a salvo de todo peligro. (30 s)",
+                "woke-on-new-floor": "Recobraste el sentido en el nuevo piso: 1 PS, ¡ten cuidado!",
+                "caught-up": "¡Alcanzaste a tu equipo!",
+                "peer-defeated": "¡Un compañero derrotó a {{name}}!",
+                "onward": "¡Adelante! El grupo pasa al siguiente piso.",
                 "peer-down": "¡{{name}} ha caído en el piso B{{floor}}! Una Semilla Revivir lo reanimará.",
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} ya no la espera. Vuelve a tu mochila.",
                 "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!"
             },
             "exp": {
-                "gained": "{{name}} got {{amount}} EXP!",
-                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
+                "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",
+                "level-up": "¡{{name}} subió al nivel {{level}}! (+{{hp}} PS)",
                 "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
             "bazaar": {
-                "broke": "You cannot afford that.",
-                "gone": "That is gone.",
-                "nobody-hurt": "Nobody here is hurt.",
-                "heal-lede": "Kirlia: “Let me see…” A warm light settles over the team.",
-                "healed": "Everyone was healed! ({{amount}} Poké)",
-                "belly-full": "You are full.",
-                "belly-lede": "Mime Jr.: “Eat up, eat up!”",
-                "belly-filled": "Your Belly was filled! ({{amount}} Poké)",
-                "escape-lede": "Shedinja: “…”  A hole opens in the air behind the stall.",
-                "escaped": "You step through, everything still in your bag. ({{amount}} Poké)",
-                "no-such-ware": "Ursaring has nothing like that.",
-                "bag-full": "Ursaring: “No room in that bag of yours.”",
-                "bought": "You bought the {{item}}. ({{amount}} Poké)",
-                "stuck": "It is stuck fast to your bag.",
-                "sold": "Swalot took the {{item}} for {{amount}} Poké.",
-                "no-swap": "Swalot turns his head away.",
-                "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
-                "swap-in": "Swalot swallowed the {{item}}…",
-                "swap-out": "…and brought up a {{item}}!"
+                "broke": "No te lo puedes permitir.",
+                "gone": "Ya no queda.",
+                "nobody-hurt": "Aquí no hay nadie herido.",
+                "heal-lede": "Kirlia: «A ver…» Una luz cálida envuelve al equipo.",
+                "healed": "¡Todos se curaron! ({{amount}} Poké)",
+                "belly-full": "Estás lleno.",
+                "belly-lede": "Mime Jr.: «¡Come, come!»",
+                "belly-filled": "¡Tu barriga se llenó! ({{amount}} Poké)",
+                "escape-lede": "Shedinja: «…»  Se abre un agujero en el aire detrás del puesto.",
+                "escaped": "Lo atraviesas con todo aún en tu bolsa. ({{amount}} Poké)",
+                "no-such-ware": "Ursaring no tiene nada parecido.",
+                "bag-full": "Ursaring: «En esa bolsa tuya no cabe nada más.»",
+                "bought": "Compraste {{item}}. ({{amount}} Poké)",
+                "stuck": "Está bien pegado a tu bolsa.",
+                "sold": "Swalot se quedó {{item}} por {{amount}} Poké.",
+                "no-swap": "Swalot aparta la cabeza.",
+                "swap-no-room": "Swalot se tragó {{item}}… y en tu bolsa no hay sitio para lo que salió.",
+                "swap-in": "Swalot se tragó {{item}}…",
+                "swap-out": "…¡y sacó {{item}}!"
             },
             "mp": {
-                "recovering": "Multiplayer floor paused — recovering host event history…",
-                "recovered": "Multiplayer history recovered — resuming floor.",
-                "desync": "Multiplayer desync — floor paused: {{reason}}"
+                "recovering": "Piso multijugador en pausa: recuperando el historial de eventos del anfitrión…",
+                "recovered": "Historial multijugador recuperado: se reanuda el piso.",
+                "desync": "Desincronización multijugador; piso en pausa: {{reason}}"
             },
             "rescue": {
-                "sos-failed": "The SOS couldn't be sent — the collapse stands.",
-                "aok-minted": "Send them the all-clear code — it is waiting on the bulletin board."
+                "sos-failed": "No se pudo enviar el SOS: el derrumbe sigue en pie.",
+                "aok-minted": "Envíales el código de confirmación: lo tienes en el tablón de anuncios."
             },
             "boss": {
-                "teleported": "{{name}} teleported across the arena!",
-                "called-help": "{{name}} called for help!"
+                "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
+                "called-help": "¡{{name}} pidió ayuda!"
             }
         },
         "hud": {
-            "level_capped": "Limitado"
+            "level_capped": "Limitado",
+            "mega_evolved": "Megaevolucionado",
+            "shiny": "Variocolor",
+            "tracker": {
+                "aria": "Misiones aceptadas en esta mazmorra",
+                "title": "Misiones",
+                "done": "Completada:"
+            },
+            "wheel": {
+                "aria": "Rueda rápida de movimientos",
+                "empty": "Casilla de movimiento vacía",
+                "hint": {
+                    "keyboard": "Q · elige un movimiento",
+                    "gamepad": "LT / RT · elige un movimiento",
+                    "touch": "Toca un movimiento · toca fuera para cancelar"
+                }
+            },
+            "move": {
+                "sealed": "(sellado)",
+                "hits_allies": "Daña a aliados",
+                "pp_aria": "{{current}} de {{max}} PP"
+            },
+            "menu": {
+                "actions": "Acciones",
+                "moves": "Movimientos",
+                "items": "Objetos",
+                "throw": "Lanzar",
+                "give_to": "Dar a…"
+            }
         }
     },
     "title": {

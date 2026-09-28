@@ -336,8 +336,13 @@ exists.
 - Rescue server lifecycle: claims never expire (doc suggests a 2h lock);
   thank-you item mail (`PmdRescueThanks` entity exists, no UI); abandoning a
   claimed rescue leaves the job locked until the 48h expiry
-- MP: per-enemy pathing not host-replicated (cosmetic drift); a mid-floor host
-  migration keeps reinforcement suppression until next floor
+- MP: per-enemy pathing not host-replicated (cosmetic drift)
+- ~~**MP: a mid-floor host migration keeps reinforcement suppression until
+  next floor.**~~ **Closed** (2026-09-28): the boot-time
+  `suppressReinforcements` boolean is gone; the reinforcement gate reads the
+  live `isPuppet()` (`puppetEnemyPhase`), so a promoted host spawns on the
+  next interval and a demoted one stops
+  (`shared/lib/dungeon/turn-system/reinforcement-authority.spec.ts`).
 - ~~**MP: peer→host intents have no ack or retry.**~~ **Closed**
   (2026-09-28): the dungeon-floor channel is sequenced, acked and
   resent since 2026-09-25 (`cd75f766`; `shared/lib/multiplayer/intent-outbox.ts`,
@@ -379,7 +384,8 @@ exists.
   item tiles roll a DL-scaled Poké pile (`dungeon-state.ts:146-152`), and
   stepping on one credits run money without touching the bag
   (`tile-interaction-handler.ts:204`; the seeding is pinned by
-  `money-piles.spec.ts`, the pickup itself has no spec). What is still
+  `money-piles.spec.ts`, and the pickup — full bag included — by
+  `tile-interaction-handler.spec.ts`, 2026-09-28). What is still
   absent is only the `money` category: the pile is the `poke_money` def,
   filed as `throwable` (`item-registry.ts:312`).
 - ~~Weather overlays + status icons: `bg/` … and `icon/` … are uploaded but
