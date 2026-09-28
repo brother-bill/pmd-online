@@ -1160,115 +1160,115 @@
                 "error": "No se pudo guardar la apuesta. Recarga el juego para recuperar las apuestas pendientes."
             },
             "tab": {
-                "mazes": "Mazes",
-                "spar": "Spar",
-                "belts": "Belts & Prizes"
+                "mazes": "Laberintos",
+                "spar": "Amistosos",
+                "belts": "Cinturones y premios"
             },
             "lobby": {
-                "title": "Sparring Grounds",
-                "blurb": "A friendly match with your party. Nothing here changes your team — win or lose, everyone walks out exactly as they walked in.",
-                "seats": "Seats",
-                "seats-empty": "No one has sat down yet.",
-                "take-seat": "Take a seat",
+                "title": "Zona de combates amistosos",
+                "blurb": "Un combate amistoso con tu grupo. Aquí nada cambia a tu equipo: ganes o pierdas, todos salen exactamente como entraron.",
+                "seats": "Asientos",
+                "seats-empty": "Todavía no se ha sentado nadie.",
+                "take-seat": "Sentarse",
                 "seat-asking": "Pidiendo ese asiento al anfitrión de la sala…",
-                "leave-seat": "Leave seat",
-                "seat-you": "You",
-                "spectators": "Watching",
-                "spectators-none": "Nobody is watching.",
-                "spectator-note": "Watching only — spectators never join the fight.",
-                "ready": "Ready",
-                "not-ready": "Not ready",
-                "ready-toggle": "I am ready",
-                "start": "Begin the match",
-                "team-label": "Team {{team}}",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "tickets-shared": "One ledger: the training mazes win these tickets, sparring spends them.",
+                "leave-seat": "Dejar el asiento",
+                "seat-you": "Tú",
+                "spectators": "Mirando",
+                "spectators-none": "No mira nadie.",
+                "spectator-note": "Solo mirar: los espectadores nunca entran en el combate.",
+                "ready": "Listo",
+                "not-ready": "Sin preparar",
+                "ready-toggle": "Estoy listo",
+                "start": "Empezar el combate",
+                "team-label": "Equipo {{team}}",
+                "tickets": "Tiques: {{tickets}} · aún puedes ganar {{remaining}} hoy",
+                "tickets-shared": "Un solo registro: los tiques se ganan en los laberintos de entrenamiento y se gastan en los amistosos.",
                 "blocked-betting-host": "Solo el anfitrión puede iniciar este combate, una vez.",
-                "blocked-no-party": "Sparring needs a party. Create or join one first.",
-                "blocked-seats": "That is not a full match yet — fill every seat.",
+                "blocked-no-party": "Para un amistoso hace falta un grupo. Crea uno o únete a uno primero.",
+                "blocked-seats": "Aún no es un combate completo: ocupa todos los asientos.",
                 "blocked-seats-over": "Hay demasiados asientos para este modo: alguien tiene que levantarse.",
                 "blocked-opener": "El primer asiento es quien abre el combate.",
-                "blocked-not-ready": "Waiting for everyone to say they are ready.",
-                "blocked-tickets": "No tickets left. Win a bout in the training mazes to earn more.",
-                "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
-                "offline": "The signal is down, so a party cannot be formed — everything else here still works."
+                "blocked-not-ready": "Esperando a que todos digan que están listos.",
+                "blocked-tickets": "No te quedan tiques. Gana un combate en los laberintos de entrenamiento para conseguir más.",
+                "blocked-unattested": "Chansey revisa su registro y niega con la cabeza. “Lo siento, solo los Pokémon registrados pueden combatir aquí. ¡Que los examinen primero!”",
+                "offline": "No hay señal, así que no se puede formar un grupo; todo lo demás sigue funcionando."
             },
             "rules": {
-                "title": "Match rules",
-                "mode": "Format",
-                "mode-1v1": "One on one",
-                "mode-2v2": "Two on two",
-                "mode-ffa": "Free-for-all",
-                "level-cap": "Level sync",
-                "level-cap-note": "Everyone fights at this level. Your Pokémon are copied for the match — nothing that happens here touches them.",
-                "items": "Items",
-                "items-none": "No items",
-                "items-kit": "Matching kit",
-                "hazards": "Arena",
-                "hazards-none": "Bare floor",
-                "hazards-traps": "Traps",
-                "hazards-terrain": "Terrain",
-                "hazards-both": "Traps and terrain",
-                "turn-limit": "Turn limit",
-                "turn-limit-value": "{{turns}} turns, then the healthier team takes it",
-                "turn-limit-none": "No turn limit",
-                "best-of": "Best of {{games}}",
+                "title": "Reglas del combate",
+                "mode": "Formato",
+                "mode-1v1": "Uno contra uno",
+                "mode-2v2": "Dos contra dos",
+                "mode-ffa": "Todos contra todos",
+                "level-cap": "Sincronización de nivel",
+                "level-cap-note": "Todos pelean a este nivel. Tus Pokémon se copian para el combate: nada de lo que pase aquí les afecta.",
+                "items": "Objetos",
+                "items-none": "Sin objetos",
+                "items-kit": "Equipo igualado",
+                "hazards": "Escenario",
+                "hazards-none": "Suelo despejado",
+                "hazards-traps": "Trampas",
+                "hazards-terrain": "Terreno",
+                "hazards-both": "Trampas y terreno",
+                "turn-limit": "Límite de turnos",
+                "turn-limit-value": "{{turns}} turnos; después gana el equipo con más salud",
+                "turn-limit-none": "Sin límite de turnos",
+                "best-of": "Al mejor de {{games}}",
                 "level-sync-on": "Activada",
                 "level-sync-off": "Desactivada (sin límites)",
                 "items-bag": "Mochila propia",
                 "no-sync-note": "Sin sincronización: cada uno pelea a su nivel real, con sus movimientos y objetos. Pase lo que pase, esto no toca a tus Pokémon."
             },
             "match": {
-                "round": "Round {{round}}",
-                "game": "Match {{game}} of {{total}}",
-                "your-move": "Your move!",
-                "waiting": "Waiting for {{names}}…",
-                "you-down": "You are out of this match. Watch the rest!",
-                "fainted": "{{name}} is out!",
-                "forfeited": "{{name}} bowed out.",
-                "forfeited-gone": "{{name}} lost the connection and bowed out.",
-                "forfeit": "Bow out",
-                "forfeit-confirm": "Bow out of this match? Your friend takes the win.",
-                "spectating": "You are watching this match.",
+                "round": "Ronda {{round}}",
+                "game": "Combate {{game}} de {{total}}",
+                "your-move": "¡Te toca!",
+                "waiting": "Esperando a {{names}}…",
+                "you-down": "Estás fuera de este combate. ¡Mira el resto!",
+                "fainted": "¡{{name}} queda fuera!",
+                "forfeited": "{{name}} se retiró.",
+                "forfeited-gone": "{{name}} perdió la conexión y se retiró.",
+                "forfeit": "Retirarse",
+                "forfeit-confirm": "¿Retirarte de este combate? Tu rival se lleva la victoria.",
+                "spectating": "Estás mirando este combate.",
                 "aborted": "El combate se canceló antes de empezar: un asiento nunca recibió el inicio. Se devolvió el ticket y no se registró nada."
             },
             "result": {
-                "win-team": "Team {{team}} takes it!",
-                "win-you": "You take it!",
-                "draw": "A draw — both sides fought to a standstill.",
-                "by-ko": "The last one standing wins.",
-                "by-turn-limit": "Time! The healthier team takes it.",
-                "by-forfeit": "Won by bow-out.",
-                "claimed": "Recorded as a claimed result. Sparring is for fun — nothing about it is official.",
-                "series": "Series: {{tally}}",
-                "series-won": "Team {{team}} takes the series!",
-                "rematch": "Rematch",
-                "done": "Done",
+                "win-team": "¡Gana el equipo {{team}}!",
+                "win-you": "¡Ganas tú!",
+                "draw": "Empate: ningún bando logró imponerse.",
+                "by-ko": "Gana el último que queda en pie.",
+                "by-turn-limit": "¡Tiempo! Gana el equipo con más salud.",
+                "by-forfeit": "Victoria por retirada.",
+                "claimed": "Registrado como resultado declarado. Los amistosos son por diversión: nada de esto es oficial.",
+                "series": "Serie: {{tally}}",
+                "series-won": "¡El equipo {{team}} se lleva la serie!",
+                "rematch": "Revancha",
+                "done": "Hecho",
                 "announce": "{{outcome}} {{reason}}"
             },
-            "title": "Marowak Dojo",
-            "leave": "Leave the mat",
+            "title": "Dojo de Marowak",
+            "leave": "Bajar del tatami",
             "belt": {
-                "white": "White Belt",
-                "yellow": "Yellow Belt",
-                "orange": "Orange Belt",
-                "green": "Green Belt",
-                "blue": "Blue Belt",
-                "brown": "Brown Belt",
-                "black": "Black Belt"
+                "white": "Cinturón blanco",
+                "yellow": "Cinturón amarillo",
+                "orange": "Cinturón naranja",
+                "green": "Cinturón verde",
+                "blue": "Cinturón azul",
+                "brown": "Cinturón marrón",
+                "black": "Cinturón negro"
             },
             "ruleset": {
-                "bare": "the bare mat",
-                "pillars": "pillars",
-                "hazard": "pillars and traps",
-                "tide": "pillars and water",
-                "master": "the master's mat"
+                "bare": "el tatami desnudo",
+                "pillars": "pilares",
+                "hazard": "pilares y trampas",
+                "tide": "pilares y agua",
+                "master": "el tatami del maestro"
             },
             "rule": {
-                "bare": "nothing to hide behind",
-                "pillars": "pillars",
-                "water": "water",
-                "traps": "traps"
+                "bare": "nada tras lo que esconderse",
+                "pillars": "pilares",
+                "water": "agua",
+                "traps": "trampas"
             },
             "sync": {
                 "title": "Sincronización de nivel",
@@ -1288,68 +1288,68 @@
                 "cancel": "Todavía no"
             },
             "mazes": {
-                "lede": "Every fighter here is somebody you know. That is the point.",
+                "lede": "Aquí todos los luchadores son conocidos tuyos. De eso se trata.",
                 "sync-lede": "Sincronización de nivel: quien pase del nivel del laberinto pelea como copia limitada a ese nivel. Solo se limita el nivel; sus movimientos, objetos y CI van con ellos, y verás exactamente qué cambia antes de subir.",
-                "tickets": "Tickets: {{tickets}} · {{remaining}} still earnable today",
-                "ruleset": "Level cap {{cap}} · {{hazards}}",
-                "fight": "Step up",
-                "fight-a11y": "Fight {{name}}",
-                "won": "· won {{count}}×",
-                "locked": "Locked — earn the {{belt}} first",
+                "tickets": "Tiques: {{tickets}} · aún puedes ganar {{remaining}} hoy",
+                "ruleset": "Nivel máx. {{cap}} · {{hazards}}",
+                "fight": "Pelear",
+                "fight-a11y": "Pelear contra {{name}}",
+                "won": "· ganado {{count}}×",
+                "locked": "Bloqueado: consigue antes el {{belt}}",
                 "open-mat": "Tatami libre",
                 "open-mat-on": "Activado: sin sincronización, tu mochila viene contigo y ganar no paga nada.",
                 "open-mat-off": "Desactivado: las reglas de la escalera — sincronización activa, sin mochila, cinturones y tiques cuentan."
             },
             "spar": {
-                "empty": "The mats are empty."
+                "empty": "Los tatamis están vacíos."
             },
             "belts": {
-                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
-                "held": "— earned",
-                "not-held": "— not yet",
-                "opens": "Opens: {{rulesets}}",
-                "opens-nothing": "Opens nothing further — the wall ends here.",
-                "prizes": "First-clear prizes",
+                "lede": "Marowak barre el muro de honor cada mañana. Casi todo está en blanco.",
+                "held": "— conseguido",
+                "not-held": "— todavía no",
+                "opens": "Abre: {{rulesets}}",
+                "opens-nothing": "No abre nada más: el muro termina aquí.",
+                "prizes": "Premios de primera victoria",
                 "prize": "{{item}} ×{{qty}}"
             },
             "results": {
-                "title": "Bout results",
-                "subtitle": "Marowak Dojo",
-                "won": "A clean win.",
-                "lost": "Down on the mat.",
-                "won-body": "Marowak nods once. That is the whole ceremony.",
-                "won-belt-body": "Marowak nods once, and writes you onto the wall: {{belt}}.",
-                "lost-body": "Marowak offers a hand up. \"Again, when you are ready.\"",
-                "belt": "Earned the {{belt}}",
-                "prize": "First-clear prize: {{item}} ×{{qty}}",
-                "tickets": "Earned {{count}} dojo ticket(s)",
-                "tickets-capped": "{{count}} more went uncounted — today's ticket limit is reached",
-                "no-writes": "Nothing here follows you out: no experience, no items, no injuries.",
-                "team": "On the mat",
-                "leave": "Leave the mat",
+                "title": "Resultado del combate",
+                "subtitle": "Dojo de Marowak",
+                "won": "Una victoria limpia.",
+                "lost": "Por los suelos.",
+                "won-body": "Marowak asiente una vez. Esa es toda la ceremonia.",
+                "won-belt-body": "Marowak asiente una vez y escribe tu nombre en el muro: {{belt}}.",
+                "lost-body": "Marowak te tiende la mano para levantarte. “Otra vez, cuando estés listo.”",
+                "belt": "Has conseguido el {{belt}}",
+                "prize": "Premio de primera victoria: {{item}} ×{{qty}}",
+                "tickets": "Has ganado {{count}} tique(s) del dojo",
+                "tickets-capped": "{{count}} más no contaron: ya alcanzaste el límite de tiques de hoy",
+                "no-writes": "Nada de lo que pase aquí te sigue afuera: ni experiencia, ni objetos, ni heridas.",
+                "team": "En el tatami",
+                "leave": "Bajar del tatami",
                 "open-mat": "Tatami libre: sin cinturón, sin tiques, sin premio; este fue solo por pelear."
             },
             "bout": {
                 "marowak-first": {
-                    "name": "Marowak, the first lesson"
+                    "name": "Marowak, la primera lección"
                 },
                 "bidoof-gang": {
-                    "name": "The Bidoof gang, all four"
+                    "name": "La banda Bidoof, los cuatro"
                 },
                 "magnemite-patrol": {
-                    "name": "Magnemite's patrol drill"
+                    "name": "La instrucción de patrulla de Magnemite"
                 },
                 "kecleon-dispute": {
-                    "name": "The Kecleon brothers' berry dispute"
+                    "name": "La disputa de bayas de los hermanos Kecleon"
                 },
                 "team-rascal": {
-                    "name": "Team Rascal, allegedly training"
+                    "name": "El Equipo Granuja, supuestamente entrenando"
                 },
                 "team-alakazam": {
-                    "name": "Team Alakazam, visiting"
+                    "name": "El Equipo Alakazam, de visita"
                 },
                 "marowak-last": {
-                    "name": "Marowak, the last lesson"
+                    "name": "Marowak, la última lección"
                 }
             }
         },
@@ -1499,225 +1499,225 @@
         },
         "yard": {
             "dialog": {
-                "title": "Play Yard",
-                "pick": "Pick a table",
+                "title": "Patio de juegos",
+                "pick": "Elige una mesa",
                 "tab-tables": "Mesas",
                 "tab-prizes": "Premios"
             },
             "station": {
-                "notice": "Play Yard",
-                "chess": "Chess Table",
-                "gummi": "Gummi Drop Table",
-                "memory": "Concentration Table"
+                "notice": "Patio de juegos",
+                "chess": "Mesa de ajedrez",
+                "gummi": "Mesa de Gummi Drop",
+                "memory": "Mesa de Memoria"
             },
             "opening": {
-                "1": "Oh — hey! You found the yard. Nobody ever finds the yard.",
-                "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
-                "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
-                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
-                "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
+                "1": "¡Oh, hola! Has encontrado el patio. Nadie encuentra nunca el patio.",
+                "2": "Las mesas son gratis. Las reglas están en los tableros. El que gana se lleva un boleto; el que pierde, la revancha.",
+                "3": "¡Sip, sip! Llevo toda la mañana soltando gumis. Voy ganando. Creo.",
+                "4": "Cuando te canses de perder contra Bidoof, la mesa de ajedrez está aquí. Tómate tu tiempo.",
+                "5": "¿Y si no hay nadie? Siéntate igualmente. Yo juego contigo. SIEMPRE juego contigo."
             },
             "board": {
-                "selected": "selected",
-                "legal": "legal move"
+                "selected": "seleccionada",
+                "legal": "movimiento válido"
             },
             "game": {
                 "chess": {
-                    "name": "Chess",
-                    "blurb": "The Bidoof Gang against Team Rascal. Full rules, no clock unless you want one."
+                    "name": "Ajedrez",
+                    "blurb": "La banda Bidoof contra el Equipo Granuja. Reglas completas y sin reloj, salvo que quieras uno."
                 },
                 "gummi": {
                     "name": "Gummi Drop",
-                    "blurb": "Drop gummis down the chutes. Four in a row takes the jar."
+                    "blurb": "Suelta gumis por los canales. Cuatro en línea se llevan el tarro."
                 },
                 "memory": {
-                    "name": "Concentration",
-                    "blurb": "Face-down portraits, two flips a turn. Two to four players."
+                    "name": "Memoria",
+                    "blurb": "Retratos boca abajo, dos volteos por turno. De dos a cuatro jugadores."
                 },
-                "moves": "Moves",
-                "no-moves": "No moves yet.",
-                "clock": "Clock",
-                "clock-off": "Off",
-                "clock-minutes": "{{n}} minutes",
-                "clock-left": "{{time}} left",
-                "your-turn": "Your turn.",
-                "their-turn": "{{who}} is thinking.",
-                "waiting": "Waiting for the table.",
-                "draw-offered": "A draw has been offered.",
-                "offer-draw": "Offer draw",
-                "accept-draw": "Accept draw",
-                "resign": "Resign",
-                "claim-threefold": "Claim draw (repetition)",
-                "claim-fifty-move": "Claim draw (fifty moves)"
+                "moves": "Jugadas",
+                "no-moves": "Aún no hay jugadas.",
+                "clock": "Reloj",
+                "clock-off": "Sin reloj",
+                "clock-minutes": "{{n}} minutos",
+                "clock-left": "Quedan {{time}}",
+                "your-turn": "Te toca.",
+                "their-turn": "{{who}} está pensando.",
+                "waiting": "Esperando a la mesa.",
+                "draw-offered": "Te han ofrecido tablas.",
+                "offer-draw": "Ofrecer tablas",
+                "accept-draw": "Aceptar tablas",
+                "resign": "Rendirse",
+                "claim-threefold": "Reclamar tablas (repetición)",
+                "claim-fifty-move": "Reclamar tablas (cincuenta movimientos)"
             },
             "lobby": {
-                "seats": "Seats",
-                "ready": "ready",
-                "waiting": "not ready",
-                "ready-up": "Ready",
-                "unready": "Not ready",
-                "remove": "Ask to stand",
-                "empty": "Nobody is seated yet.",
-                "spectators": "{{n}} watching",
-                "invite": "Ask someone to play",
-                "start": "Start",
-                "leave": "Leave the table",
-                "you": "You",
-                "peer": "Traveller {{id}}"
+                "seats": "Asientos",
+                "ready": "listo",
+                "waiting": "sin preparar",
+                "ready-up": "Listo",
+                "unready": "Aún no",
+                "remove": "Pedir que se levante",
+                "empty": "Todavía no hay nadie sentado.",
+                "spectators": "{{n}} mirando",
+                "invite": "Invitar a alguien a jugar",
+                "start": "Empezar",
+                "leave": "Dejar la mesa",
+                "you": "Tú",
+                "peer": "Viajero {{id}}"
             },
             "result": {
-                "claimed": "You claimed the game",
-                "draw": "A draw",
-                "lost": "They claimed the game",
-                "tickets": "{{n}} play tickets",
-                "capped": "no tickets — that's today's lot"
+                "claimed": "Te llevas la partida",
+                "draw": "Empate",
+                "lost": "Se llevan la partida",
+                "tickets": "{{n}} boletos de juego",
+                "capped": "sin boletos: ya te llevaste los de hoy"
             },
             "end": {
-                "resigned": "someone left the table",
-                "agreed-draw": "agreed a draw"
+                "resigned": "alguien dejó la mesa",
+                "agreed-draw": "tablas de mutuo acuerdo"
             },
             "chess": {
-                "board": "Chess board, eight by eight",
-                "promote": "Promote to",
-                "promote-cancel": "Pick another square",
-                "promote-queen": "Queen",
-                "promote-rook": "Rook",
-                "promote-bishop": "Bishop",
-                "promote-knight": "Knight",
+                "board": "Tablero de ajedrez, ocho por ocho",
+                "promote": "Promocionar a",
+                "promote-cancel": "Elegir otra casilla",
+                "promote-queen": "Reina",
+                "promote-rook": "Torre",
+                "promote-bishop": "Alfil",
+                "promote-knight": "Caballo",
                 "side": {
-                    "gang": "the Bidoof Gang",
-                    "rascal": "Team Rascal"
+                    "gang": "la banda Bidoof",
+                    "rascal": "el Equipo Granuja"
                 },
                 "log": {
                     "move": "{{n}}. {{move}}"
                 },
                 "end": {
-                    "checkmate": "checkmate",
-                    "stalemate": "stalemate",
-                    "threefold": "draw by repetition",
-                    "fifty-move": "draw by the fifty-move rule",
-                    "material": "draw — not enough pieces left to mate"
+                    "checkmate": "jaque mate",
+                    "stalemate": "rey ahogado",
+                    "threefold": "tablas por repetición",
+                    "fifty-move": "tablas por la regla de los cincuenta movimientos",
+                    "material": "tablas: no quedan piezas suficientes para dar mate"
                 },
                 "cell": {
-                    "empty": "{{square}}, empty",
-                    "gang-pawn": "{{square}}, Gang Bidoof",
-                    "gang-knight": "{{square}}, Gang Corphish",
-                    "gang-bishop": "{{square}}, Gang Sunflora",
-                    "gang-rook": "{{square}}, Gang Loudred",
-                    "gang-queen": "{{square}}, Gang Chatot",
-                    "gang-king": "{{square}}, Gang Wigglytuff",
-                    "rascal-pawn": "{{square}}, Rascal Grimer",
-                    "rascal-knight": "{{square}}, Rascal Shuppet",
-                    "rascal-bishop": "{{square}}, Rascal Zubat",
-                    "rascal-rook": "{{square}}, Rascal Koffing",
-                    "rascal-queen": "{{square}}, Rascal Drifblim",
-                    "rascal-king": "{{square}}, Rascal Skuntank"
+                    "empty": "{{square}}, vacía",
+                    "gang-pawn": "{{square}}, Bidoof de la banda",
+                    "gang-knight": "{{square}}, Corphish de la banda",
+                    "gang-bishop": "{{square}}, Sunflora de la banda",
+                    "gang-rook": "{{square}}, Loudred de la banda",
+                    "gang-queen": "{{square}}, Chatot de la banda",
+                    "gang-king": "{{square}}, Wigglytuff de la banda",
+                    "rascal-pawn": "{{square}}, Grimer granuja",
+                    "rascal-knight": "{{square}}, Shuppet granuja",
+                    "rascal-bishop": "{{square}}, Zubat granuja",
+                    "rascal-rook": "{{square}}, Koffing granuja",
+                    "rascal-queen": "{{square}}, Drifblim granuja",
+                    "rascal-king": "{{square}}, Skuntank granuja"
                 }
             },
             "gummi": {
-                "board": "Gummi Drop board, seven chutes, six rows",
+                "board": "Tablero de Gummi Drop, siete canales, seis filas",
                 "log": {
-                    "drop": "Seat {{seat}} dropped into chute {{col}}"
+                    "drop": "El asiento {{seat}} soltó en el canal {{col}}"
                 },
                 "end": {
-                    "line": "four in a row",
-                    "full": "the board filled up — a draw"
+                    "line": "cuatro en línea",
+                    "full": "el tablero se llenó: empate"
                 },
                 "cell": {
-                    "empty": "Chute {{col}}, row {{row}}, empty",
-                    "filled": "Chute {{col}}, row {{row}}, {{gummi}} from seat {{seat}}"
+                    "empty": "Canal {{col}}, fila {{row}}, vacía",
+                    "filled": "Canal {{col}}, fila {{row}}, {{gummi}} del asiento {{seat}}"
                 }
             },
             "memory": {
-                "board": "Concentration board, six by four",
+                "board": "Tablero de Memoria, seis por cuatro",
                 "log": {
-                    "match": "Seat {{seat}} took a pair",
-                    "miss": "Seat {{seat}} missed"
+                    "match": "El asiento {{seat}} se llevó una pareja",
+                    "miss": "El asiento {{seat}} falló"
                 },
                 "end": {
-                    "pairs": "all the pairs are gone",
-                    "tied": "all the pairs are gone — a tie"
+                    "pairs": "ya no quedan parejas",
+                    "tied": "ya no quedan parejas: empate"
                 },
                 "cell": {
-                    "down": "Card {{n}}, face down",
-                    "up": "Card {{n}}, face up",
-                    "claimed": "Card {{n}}, taken by seat {{seat}}"
+                    "down": "Carta {{n}}, boca abajo",
+                    "up": "Carta {{n}}, boca arriba",
+                    "claimed": "Carta {{n}}, del asiento {{seat}}"
                 }
             },
             "persona": {
                 "munchlax": {
                     "name": "Munchlax",
-                    "greet": "Best of three? …That's the same as best of one but longer. I like longer.",
-                    "tell": "I'm going to take whatever you leave lying about. I'm telling you now so it's fair.",
-                    "win": "I WON! Did you see? Someone tell Bidoof I won.",
-                    "lose": "Aw. Again? Again. Sit down, again.",
-                    "draw": "Nobody won. That means we both have to stay. Excellent."
+                    "greet": "¿Al mejor de tres? …Es lo mismo que al mejor de uno, pero más largo. Me gusta más largo.",
+                    "tell": "Voy a quedarme con todo lo que dejes por ahí. Te lo digo ya para que sea justo.",
+                    "win": "¡HE GANADO! ¿Lo has visto? Que alguien le diga a Bidoof que he ganado.",
+                    "lose": "Oh. ¿Otra? Otra. Siéntate, otra.",
+                    "draw": "No ha ganado nadie. Eso significa que los dos tenemos que quedarnos. Estupendo."
                 },
                 "alakazam": {
                     "name": "Alakazam",
-                    "greet": "Three moves ahead is enough for this table. I will not pretend otherwise.",
-                    "tell": "I see your threat. I do not always see the one behind it.",
-                    "win": "Well played to the eighth move. Come back and take the ninth.",
-                    "lose": "You saw further than I did. That is worth more than the ticket.",
-                    "draw": "Even. Rare, and honestly earned."
+                    "greet": "Para esta mesa basta con ver tres jugadas por delante. No fingiré lo contrario.",
+                    "tell": "Veo tu amenaza. No siempre veo la que se esconde detrás.",
+                    "win": "Bien jugado hasta la octava jugada. Vuelve y llévate la novena.",
+                    "lose": "Viste más lejos que yo. Eso vale más que el boleto.",
+                    "draw": "Igualados. Algo raro, y ganado con honradez."
                 },
                 "bidoof": {
                     "name": "Bidoof",
-                    "greet": "Yup yup! I don't really have a plan. That's the fun bit!",
-                    "tell": "I'm just going to put it somewhere and see what happens.",
-                    "win": "I won! I won and I don't know how!",
-                    "lose": "Aw shucks. Good game though! Real good game.",
-                    "draw": "A tie! That's like both of us winning, right?"
+                    "greet": "¡Sip, sip! La verdad es que no tengo ningún plan. ¡Eso es lo divertido!",
+                    "tell": "Voy a ponerla en cualquier sitio y a ver qué pasa.",
+                    "win": "¡He ganado! ¡He ganado y no sé cómo!",
+                    "lose": "Vaya, hombre. ¡Pero buena partida! Muy buena partida.",
+                    "draw": "¡Empate! Eso es como si ganáramos los dos, ¿no?"
                 },
                 "chatot": {
                     "name": "Chatot",
-                    "greet": "The Guildmaster taught me this. He is terrible at it. I am worse.",
-                    "tell": "If you leave something big out, I am taking it. I will not think about why.",
-                    "win": "Squawk! Note it in the ledger. Note it TWICE.",
-                    "lose": "That was a trap. That was clearly a trap. I walked right in.",
-                    "draw": "A draw. Acceptable. Barely. Squawk."
+                    "greet": "Me lo enseñó el maestro del gremio. Se le da fatal. A mí, peor.",
+                    "tell": "Si dejas algo grande al descubierto, me lo llevo. Sin pararme a pensar por qué.",
+                    "win": "¡Cuac! Anótalo en el registro. Anótalo DOS VECES.",
+                    "lose": "Era una trampa. Estaba clarísimo que era una trampa. Y caí de lleno.",
+                    "draw": "Empate. Aceptable. Por los pelos. Cuac."
                 },
                 "wobbuffet": {
                     "name": "Wobbuffet",
-                    "greet": "Wobbuffet! (He would like to play. That is all he ever says.)",
-                    "tell": "He remembers about half of what he sees. He is honest about which half he doesn't.",
-                    "win": "WOBBUFFET! (He is very pleased.)",
-                    "lose": "Wob… buffet. (He takes it well.)",
-                    "draw": "Wobbuffet? (He seems to think that counts.)"
+                    "greet": "¡Wobbuffet! (Quiere jugar. Es lo único que dice.)",
+                    "tell": "Recuerda más o menos la mitad de lo que ve. Y es sincero sobre qué mitad no.",
+                    "win": "¡WOBBUFFET! (Está muy contento.)",
+                    "lose": "Wob… buffet. (Se lo toma bien.)",
+                    "draw": "¿Wobbuffet? (Parece que cree que eso cuenta.)"
                 }
             },
             "prize": {
                 "table-gummi": {
-                    "name": "Gummi Drop table",
-                    "blurb": "A table for your home. Opens the same lobby the yard's does."
+                    "name": "Mesa de Gummi Drop",
+                    "blurb": "Una mesa para tu casa. Abre la misma sala que la del patio."
                 },
                 "table-chess": {
-                    "name": "Chess table",
-                    "blurb": "Bidoof Gang set included. Nobody knows where the Wigglytuff piece came from."
+                    "name": "Mesa de ajedrez",
+                    "blurb": "Incluye el juego de la banda Bidoof. Nadie sabe de dónde salió la pieza de Wigglytuff."
                 },
                 "table-memory": {
-                    "name": "Concentration table",
-                    "blurb": "A table for your home, and a deck that is never in the same order twice."
+                    "name": "Mesa de Memoria",
+                    "blurb": "Una mesa para tu casa y una baraja que nunca sale dos veces en el mismo orden."
                 },
                 "phrase-good-game": {
-                    "name": "Quick chat: “Good game!”",
-                    "blurb": "Say it and mean it. Mostly."
+                    "name": "Chat rápido: “¡Buena partida!”",
+                    "blurb": "Dilo de corazón. Casi siempre."
                 },
                 "phrase-your-move": {
-                    "name": "Quick chat: “Your move.”",
-                    "blurb": "For when the silence has gone on long enough."
+                    "name": "Chat rápido: “Te toca.”",
+                    "blurb": "Para cuando el silencio ya ha durado bastante."
                 },
                 "phrase-rematch": {
-                    "name": "Quick chat: “Rematch?”",
-                    "blurb": "The only word the yard really needs."
+                    "name": "Chat rápido: “¿Revancha?”",
+                    "blurb": "La única palabra que el patio necesita de verdad."
                 },
                 "title-regular": {
-                    "name": "Title: Yard Regular",
-                    "blurb": "You are here most days. Everyone has noticed."
+                    "name": "Título: Habitual del patio",
+                    "blurb": "Vienes casi todos los días. Todo el mundo se ha dado cuenta."
                 },
                 "title-good-sport": {
-                    "name": "Title: Good Sport",
-                    "blurb": "Awarded for the games you lost well."
+                    "name": "Título: Buen perdedor",
+                    "blurb": "Por las partidas que supiste perder."
                 }
             },
             "prizes": {
@@ -1744,49 +1744,49 @@
             }
         },
         "rps": {
-            "title": "Rock-Paper-Scissors",
+            "title": "Piedra, papel o tijera",
             "station": {
-                "label": "Loudred — Hand Game"
+                "label": "Loudred — Juego de manos"
             },
             "hub": {
-                "walk-up": "Loudred has both fists behind his back and is already telling somebody about it.",
-                "after-win": "You BEAT me. …You beat me because you listened. Come back and listen again tomorrow — I'll be right here. You'll hear me.",
-                "after-loss": "Come back any time! I'll play anyone who stands still long enough!",
-                "after-away": "Loudred keeps his fists behind his back, in case you turn round."
+                "walk-up": "Loudred tiene los dos puños a la espalda y ya se lo está contando a alguien.",
+                "after-win": "Me has GANADO. …Me has ganado porque escuchaste. Vuelve mañana y escucha otra vez: estaré aquí mismo. Me oirás.",
+                "after-loss": "¡Vuelve cuando quieras! ¡Juego con cualquiera que se quede quieto el tiempo suficiente!",
+                "after-away": "Loudred sigue con los puños a la espalda, por si te das la vuelta."
             },
             "ui": {
-                "tell-label": "Today's tell",
-                "score": "You {{you}} – {{them}} {{opponent}}",
-                "first-to": "First to {{n}} rounds takes the set. Draws don't count.",
-                "threw": "{{who}} threw {{throw}}.",
-                "you": "You",
-                "choose": "Pick your throw",
-                "result-win": "You win the round.",
-                "result-loss": "{{opponent}} wins the round.",
-                "result-draw": "A draw — nobody scores.",
-                "set-win": "You take the set, {{you}}–{{them}}.",
-                "set-loss": "{{opponent}} takes the set, {{them}}–{{you}}.",
-                "again": "Again",
-                "leave": "Walk away",
-                "done": "Done"
+                "tell-label": "La pista de hoy",
+                "score": "Tú {{you}} – {{them}} {{opponent}}",
+                "first-to": "El primero en ganar {{n}} rondas se lleva la partida. Los empates no cuentan.",
+                "threw": "{{who}}: {{throw}}.",
+                "you": "Tú",
+                "choose": "Elige tu jugada",
+                "result-win": "Ganas la ronda.",
+                "result-loss": "{{opponent}} gana la ronda.",
+                "result-draw": "Empate: nadie puntúa.",
+                "set-win": "Te llevas la partida, {{you}}–{{them}}.",
+                "set-loss": "{{opponent}} se lleva la partida, {{them}}–{{you}}.",
+                "again": "Otra vez",
+                "leave": "Marcharse",
+                "done": "Hecho"
             },
             "throw": {
-                "rock": "Rock",
-                "paper": "Paper",
-                "scissors": "Scissors"
+                "rock": "Piedra",
+                "paper": "Papel",
+                "scissors": "Tijera"
             },
             "opponent": {
                 "loudred": {
                     "name": "Loudred",
-                    "greet": "BEST OF THREE! …Sorry. Best of three. I can do quiet. Watch me do quiet.",
-                    "tell": "I'M GOING WITH {{throw}}. …I did it again, didn't I. Look — I'd only have said it louder later.",
-                    "taunt": "I HAVEN'T CHANGED MY MIND. You'd have heard me change my mind.",
-                    "round-win": "You LISTENED. Nobody listens. …I'm not even cross. I'm mostly impressed.",
-                    "round-loss": "HA! That's ONE! Wobbuffet! WOBBUFFET, did you hear that?",
-                    "round-draw": "Same throw! …That's not nothing, that's two of us with the one idea.",
-                    "set-win": "You took it. You took it because you listened to me — do you know how rarely that goes well for me?",
-                    "set-loss": "THAT'S THE SET! Say it back to me. I want to hear somebody else say it.",
-                    "again": "Again. Same hands, same volume, same me. I'll tell you what I'm doing. I always do."
+                    "greet": "¡AL MEJOR DE TRES! …Perdón. Al mejor de tres. Sé hablar bajito. Mira cómo hablo bajito.",
+                    "tell": "¡VOY A SACAR {{throw}}! …Lo he vuelto a hacer, ¿verdad? Mira, luego lo habría dicho más alto.",
+                    "taunt": "NO HE CAMBIADO DE IDEA. Si hubiera cambiado de idea, me habrías oído.",
+                    "round-win": "Me has ESCUCHADO. Nadie escucha. …Ni siquiera estoy enfadado. Más bien impresionado.",
+                    "round-loss": "¡JA! ¡Llevo UNA! ¡Wobbuffet! ¡WOBBUFFET! ¿Lo has oído?",
+                    "round-draw": "¡Lo mismo! …Eso no es poca cosa: dos con la misma idea.",
+                    "set-win": "Te la has llevado. Te la has llevado porque me escuchaste. ¿Sabes lo pocas veces que eso me sale bien?",
+                    "set-loss": "¡PARTIDA PARA MÍ! Repítemelo. Quiero oír a otro decirlo.",
+                    "again": "Otra. Las mismas manos, el mismo volumen, el mismo yo. Te diré lo que voy a sacar. Siempre lo hago."
                 }
             }
         },
@@ -3415,25 +3415,25 @@
         },
         "rhythm": {
             "ui": {
-                "title": "The Stadium",
-                "loading": "Cueing the track…",
-                "chartFailed": "The track will not load. The floor keeps dancing without you.",
-                "leave": "Leave",
-                "again": "Again",
-                "results": "How you danced",
-                "getReady": "Get ready…",
-                "go": "Go!",
-                "score": "Score {{score}}",
-                "combo": "{{combo}} combo",
-                "accuracy": "Accuracy {{pct}}%",
-                "maxCombo": "Best combo",
-                "finalScore": "Score",
-                "fullCombo": "Full combo! You did not drop one.",
-                "payout": "Earned {{money}} Poké",
-                "summary": "Rank {{grade}}, {{pct}}% accuracy, {{money}} Poké.",
-                "hint": "{{keys}} to hit the arrows · {{leave}} to step off the floor",
-                "keys": "Arrows or WASD",
-                "pad": "D-pad, stick or face buttons",
+                "title": "El Estadio",
+                "loading": "Preparando la canción…",
+                "chartFailed": "La canción no carga. La pista sigue bailando sin ti.",
+                "leave": "Salir",
+                "again": "Otra vez",
+                "results": "Cómo bailaste",
+                "getReady": "Prepárate…",
+                "go": "¡Ya!",
+                "score": "Puntos {{score}}",
+                "combo": "Combo de {{combo}}",
+                "accuracy": "Precisión {{pct}}%",
+                "maxCombo": "Mejor combo",
+                "finalScore": "Puntuación",
+                "fullCombo": "¡Combo completo! No fallaste ni una.",
+                "payout": "Ganaste {{money}} Poké",
+                "summary": "Rango {{grade}}, {{pct}}% de precisión, {{money}} Poké.",
+                "hint": "{{keys}} para acertar las flechas · {{leave}} para salir de la pista",
+                "keys": "Flechas o WASD",
+                "pad": "Cruceta, stick o botones frontales",
                 "touch": "Toca los carriles",
                 "comboWord": "combo",
                 "multiplier": "×{{mult}}",
@@ -3446,17 +3446,17 @@
                 "payoutLabel": "Pago",
                 "counting": "En {{sec}}",
                 "judge": {
-                    "perfect": "Perfect",
-                    "great": "Great",
-                    "good": "Good",
-                    "miss": "Miss"
+                    "perfect": "Perfecto",
+                    "great": "Genial",
+                    "good": "Bien",
+                    "miss": "Fallo"
                 }
             },
             "lane": {
-                "left": "Left arrow",
-                "down": "Down arrow",
-                "up": "Up arrow",
-                "right": "Right arrow"
+                "left": "Flecha izquierda",
+                "down": "Flecha abajo",
+                "up": "Flecha arriba",
+                "right": "Flecha derecha"
             },
             "grade": {
                 "s": "S",
@@ -3466,13 +3466,13 @@
                 "d": "D"
             },
             "chart": {
-                "stadiumRave": "Stadium Rave"
+                "stadiumRave": "Rave del Estadio"
             },
             "club": {
                 "prompt": "Baila con la estrella",
-                "station": "Bellossom — The Stadium",
+                "station": "Bellossom — El Estadio",
                 "marquee": "EL ESTADIO",
-                "star": "Star Dancer",
+                "star": "Estrella de la pista",
                 "dj": "DJ",
                 "bar": "El Bar de los Sueños",
                 "barPrompt": "Pide un {{item}} ({{price}} Poké)",
