@@ -1,3 +1,4 @@
+import { hashString } from '@singularity/pmd-contracts';
 import { rollGender } from '../../pokemon-data';
 import type { DungeonEntity } from './entity-types';
 
@@ -39,11 +40,7 @@ import type { DungeonEntity } from './entity-types';
  * "derived genders are not all the same" spec is the guard.
  */
 function hashUnit(id: string): number {
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < id.length; i++) {
-        hash ^= id.charCodeAt(i);
-        hash = Math.imul(hash, 0x01000193);
-    }
+    let hash = hashString(id);
     hash ^= hash >>> 16;
     hash = Math.imul(hash, 0x85ebca6b);
     hash ^= hash >>> 13;

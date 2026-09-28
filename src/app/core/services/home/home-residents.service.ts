@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { hashString } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -119,7 +120,7 @@ export class HomeResidentsService {
      */
     lineKey(entry: PmdRosterEntry, dayKey: string, lineCount = RESIDENT_LINES): string {
         const moods = RESIDENT_MOODS;
-        const seed = hash(`${dayKey}:${entry.id}`);
+        const seed = hashString(`${dayKey}:${entry.id}`);
         const mood = moods[seed % moods.length];
         const line = (Math.floor(seed / moods.length) % lineCount) + 1;
         return `story.home.resident.${mood}.${line}`;
@@ -140,13 +141,4 @@ function asIds(value: unknown): string[] {
     return value
         .map(entry => (typeof entry === 'string' ? entry : (entry as { id?: unknown })?.id))
         .filter((id): id is string => typeof id === 'string');
-}
-
-function hash(text: string): number {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) {
-        h ^= text.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
 }
