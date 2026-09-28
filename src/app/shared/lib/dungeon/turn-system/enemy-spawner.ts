@@ -9,7 +9,7 @@ import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
 import type { DungeonEntity, GridPosition } from './entity-types';
 import { createEntityStats, createKecleonStats, getDefaultMoveset } from './entity-stats-factory';
-import { chance, gameplayRng, randInt } from '../rng';
+import { chance, randInt, weightedIndex } from '../rng';
 import { isKecleonShopEnemy } from '../../../config/kecleon-shop.config';
 import { BALANCE } from '../../../config/balance.config';
 import { animationsForMoves } from '../../../config/sprite-animation-sets';
@@ -114,13 +114,7 @@ function livesOnSecondary(speciesName: string, kind: SecondaryTerrainKind): bool
 function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
     if (pool.length === 0) return undefined;
     const weights = pool.map(p => Math.max(1, (p as { weight?: number }).weight ?? 1));
-    const total = weights.reduce((a, b) => a + b, 0);
-    let roll = gameplayRng() * total;
-    for (let i = 0; i < pool.length; i++) {
-        roll -= weights[i];
-        if (roll <= 0) return pool[i];
-    }
-    return pool[pool.length - 1];
+    return pool[weightedIndex(weights)];
 }
 
 function rollLevel(options?: SpawnOptions): number {
