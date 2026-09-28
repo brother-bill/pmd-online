@@ -133,6 +133,7 @@ import type { PmdRosterEntry, PmdRunState } from '../../services/database/databa
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -1472,7 +1473,7 @@ export class HubWorldScene extends DistrictScene {
                 latest.y - 26,
                 this.hubGhostLabel(latest),
                 8,
-                { color: '#80d8ff' },
+                { color: PMD_INFO },
             )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);

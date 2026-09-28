@@ -50,7 +50,12 @@ import { PartyRejoinService } from '../../../../core/services/party/party-rejoin
                 gap: 10px;
                 max-width: min(560px, 92vw);
                 padding: 8px 12px;
-                border: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.4));
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
+                   (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
+                border: 1px solid rgba(255, 255, 255, 0.5);
                 border-radius: 6px;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;

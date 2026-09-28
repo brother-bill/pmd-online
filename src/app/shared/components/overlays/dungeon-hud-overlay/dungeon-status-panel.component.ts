@@ -196,7 +196,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
 
             .weather-label {
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
                 text-transform: capitalize;
                 margin-bottom: 4px;
             }

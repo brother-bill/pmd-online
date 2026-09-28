@@ -356,7 +356,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             }
 
             .tell {
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .status {

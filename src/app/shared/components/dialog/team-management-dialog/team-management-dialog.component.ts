@@ -750,13 +750,13 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .rank-progress {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .cap-meter {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .cap-meter.full {
@@ -771,7 +771,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .guest-note {
                 margin: 0;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #ffcc80;
+                color: var(--pmd-warn);
             }
 
             /* Wraps rather than truncates. An ellipsis here would be text a
@@ -1019,7 +1019,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .slot {
                 margin-right: 4px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .portrait {
@@ -1093,7 +1093,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: inline-block;
                 min-width: 5.5em;
                 margin-right: 4px;
-                color: #80d8ff;
+                color: var(--pmd-info);
                 text-transform: uppercase;
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }

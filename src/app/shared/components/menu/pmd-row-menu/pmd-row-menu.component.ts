@@ -230,7 +230,7 @@ let nextId = 0;
             .item-hint {
                 font-size: 0.72em;
                 line-height: 1.35;
-                color: #80d8ff;
+                color: var(--pmd-info);
                 overflow-wrap: anywhere;
             }
         `,

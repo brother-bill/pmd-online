@@ -399,7 +399,7 @@ interface BoardRow {
 
             .mission-detail {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .bonus {
@@ -426,7 +426,7 @@ interface BoardRow {
                guards the activation. The state is in the button's own word
                ("Accepted"), not in the colour (1.4.1). */
             .action.taken {
-                color: #a5d6a7;
+                color: var(--pmd-ok);
                 opacity: 0.7;
                 cursor: default;
             }
@@ -435,7 +435,7 @@ interface BoardRow {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .mission.empty {

@@ -618,7 +618,7 @@ const LOG_STICK_EPSILON_PX = 24;
              *
              * WORST CASE is a pure white floor tile showing through. At
              * alpha 0.72 rgb(6,6,12) composites there to rgb(76,76,80),
-             * which gives body copy 8.5:1 and the '.name' blue (#80d8ff)
+             * which gives body copy 8.5:1 and the '.name' blue (--pmd-info)
              * 5.3:1 — both past 1.4.3 AA with room, and both only improve
              * over a darker floor. Do not raise the transparency here
              * without redoing those two numbers; the blue is the one that
@@ -929,7 +929,7 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             .name {
-                color: #80d8ff;
+                color: var(--pmd-info);
                 overflow-wrap: anywhere;
                 max-width: 35%;
             }

@@ -17,6 +17,7 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { WorldMapService } from '../../services/world-map/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryStateService, type StoryCast } from '../../services/story/story-state.service';
@@ -1339,7 +1340,7 @@ export abstract class DistrictScene extends BaseScene {
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
             labelDy: 26,
             addLabel: (x, y, name) =>
-                this.addDistrictText(x, y, name, 8, { color: '#80d8ff' })
+                this.addDistrictText(x, y, name, 8, { color: PMD_INFO })
                     .setOrigin(0.5, 1)
                     .setDepth(DISTRICT_DEPTHS.ghostLabel),
             sort: (sprite, shadow) => void sortMonByFeet(sprite, shadow),
