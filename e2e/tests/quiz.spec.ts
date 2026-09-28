@@ -92,16 +92,15 @@ test.describe('personality quiz through the real scenes', () => {
                 .toBeTruthy();
         }
 
-        // First quiz continues into the one-time partner pick (doc 13 §2):
-        // the starter can't be its own partner, and the choice is mandatory
+        // First quiz continues into the one-time partner pick (doc 13 §2),
+        // and the choice is mandatory. That the starter is never offered is
+        // partner-select-dialog.component.spec.ts's: the grid is paged, so
+        // this page could only ever see the first page of cards.
         const partnerDialog = page.locator('app-partner-select-dialog');
         await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
         const starter = (
             await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
         ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
-        await expect(
-            partnerDialog.locator('.card-name', { hasText: starter }),
-        ).toHaveCount(0);
         await partnerDialog.locator('.card').first().click();
         await partnerDialog.getByRole('button', { name: /team up/i }).click();
 
