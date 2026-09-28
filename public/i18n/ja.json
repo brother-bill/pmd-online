@@ -5352,7 +5352,35 @@
             }
         },
         "hud": {
-            "level_capped": "制限"
+            "level_capped": "制限",
+            "mega_evolved": "メガシンカ中",
+            "shiny": "色違い",
+            "tracker": {
+                "aria": "このダンジョンで受けた依頼",
+                "title": "依頼",
+                "done": "達成："
+            },
+            "wheel": {
+                "aria": "わざクイックホイール",
+                "empty": "空きのわざスロット",
+                "hint": {
+                    "keyboard": "Q ・ わざを選ぶ",
+                    "gamepad": "LT / RT ・ わざを選ぶ",
+                    "touch": "わざをタップ ・ 外側をタップでキャンセル"
+                }
+            },
+            "move": {
+                "sealed": "（封印）",
+                "hits_allies": "味方にも当たる",
+                "pp_aria": "PP {{current}}／{{max}}"
+            },
+            "menu": {
+                "actions": "行動",
+                "moves": "わざ",
+                "items": "どうぐ",
+                "throw": "投げる",
+                "give_to": "渡す相手…"
+            }
         }
     },
     "title": {

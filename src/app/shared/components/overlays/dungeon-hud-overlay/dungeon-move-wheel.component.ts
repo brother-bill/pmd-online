@@ -9,7 +9,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import type { MoveSlotSnapshot } from '../../../lib/dungeon/turn-system';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -66,25 +68,24 @@ const PAD = {
             <div
                 class="wheel"
                 role="dialog"
-                aria-label="Quick move wheel"
->
+                [attr.aria-label]="t('dungeon.hud.wheel.aria')">
                 @for (spoke of spokes(); track spoke.dir) {
                 <button
                     type="button"
                     class="spoke {{ spoke.dir }}"
                     [class.empty]="!spoke.slot"
-                    [attr.aria-label]="spoke.slot ? spoke.slot.name : 'Empty move slot'"
+                    [attr.aria-label]="spoke.slot ? spokeAriaLabel(spoke.slot) : t('dungeon.hud.wheel.empty')"
                     [disabled]="!spoke.slot"
                     (pointerdown)="onSpoke($event, spoke.dir)">
                     <span class="key" aria-hidden="true">{{ spoke.glyph }}</span>
                     @if (spoke.slot; as slot) {
                     <span class="move" [class.no-pp]="slot.currentPp <= 0 || slot.sealed">
-                        {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
+                        {{ slot.name }}{{ slot.sealed ? ' ' + t('dungeon.hud.move.sealed') : '' }}
                     </span>
                     <span class="pp">{{ slot.currentPp }}/{{ slot.maxPp }}</span>
                     @if (slot.hitsAllies) {
                     <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
-                        Hits allies
+                        {{ t('dungeon.hud.move.hits_allies') }}
                     </span>
                     } } @else {
                     <span class="move none">—</span>
@@ -316,6 +317,7 @@ export class DungeonMoveWheelComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly trans = inject(TranslationService);
 
     protected readonly open = signal(false);
     /** Blocks a re-cast until the hold is released (one move per hold). */
@@ -325,9 +327,32 @@ export class DungeonMoveWheelComponent {
     /** Phones/tablets (hover:none + pointer:coarse) — drives the latch. */
     protected readonly touch = this.inputDevice.isTouch;
 
-    protected readonly hint = computed(() =>
-        this.inputDevice.choose('Q · pick a move', 'LT / RT · pick a move', 'Tap a move · tap outside to cancel'),
-    );
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    /** Read at render (a method, not a computed) so a language switch re-reads it. */
+    protected hint(): string {
+        return this.inputDevice.choose(
+            this.t('dungeon.hud.wheel.hint.keyboard'),
+            this.t('dungeon.hud.wheel.hint.gamepad'),
+            this.t('dungeon.hud.wheel.hint.touch'),
+        );
+    }
+
+    /**
+     * The spoke's accessible name. It REPLACES the button's content, so it
+     * has to say everything the card shows: the move name and its sealed mark
+     * first, exactly as drawn (WCAG 2.5.3, label in name), then the PP left
+     * and the friendly-fire warning. Naming the move alone left a screen
+     * reader unable to tell a sealed or empty slot from a ready one.
+     */
+    protected spokeAriaLabel(slot: MoveSlotSnapshot): string {
+        const name = slot.sealed ? `${slot.name} ${this.t('dungeon.hud.move.sealed')}` : slot.name;
+        const parts = [name, this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp })];
+        if (slot.hitsAllies) parts.push(this.t('dungeon.hud.move.hits_allies'));
+        return parts.join(', ');
+    }
 
     /**
      * Cast by tapping the spoke.
