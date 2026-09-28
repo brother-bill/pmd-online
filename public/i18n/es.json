@@ -1500,7 +1500,9 @@
         "yard": {
             "dialog": {
                 "title": "Play Yard",
-                "pick": "Pick a table"
+                "pick": "Pick a table",
+                "tab-tables": "Mesas",
+                "tab-prizes": "Premios"
             },
             "station": {
                 "notice": "Play Yard",
@@ -1717,6 +1719,28 @@
                     "name": "Title: Good Sport",
                     "blurb": "Awarded for the games you lost well."
                 }
+            },
+            "prizes": {
+                "subtitle": "El muro de premios de Munchlax",
+                "balance": "Boletos de juego: {{n}}",
+                "list": "Premios",
+                "price": "{{n}} boletos",
+                "owned": "Ya es tuyo",
+                "owned-action": "Tuyo",
+                "not-on-sale": "aún no está a la venta",
+                "not-on-sale-action": "Aún no",
+                "short": "faltan {{n}}",
+                "buy": "Canjear",
+                "buy-a11y": "Canjear {{n}} boletos por {{name}}",
+                "refused-short": "No te alcanzan los boletos: para {{name}} faltan {{n}}.",
+                "refused-owned": "{{name}} ya es tuyo. Cada premio sale del muro una sola vez.",
+                "refused-not-on-sale": "{{name}} aún no está a la venta.",
+                "left": "Te quedan {{n}} boletos.",
+                "bought": "{{name}} es tuyo.",
+                "bought-bag": "{{name}} está en tu bolsa: colócalo desde el editor de tu casa.",
+                "bought-storage": "{{name}} fue a tu almacén: colócalo desde el editor de tu casa.",
+                "bought-owed": "{{name}} es tuyo, pero tu bolsa y tu almacén están llenos: te lo volverán a ofrecer la próxima vez que vuelvas al pueblo.",
+                "bought-phrase": "{{name}} ya está en tu menú de Chat rápido."
             }
         },
         "rps": {
@@ -1941,7 +1965,8 @@
                 "flowers_tulip_wild": "Tulipán silvestre",
                 "flowers_pansy_wild": "Pensamiento silvestre",
                 "flowers_hibiscus_wild": "Hibisco silvestre",
-                "flowers_lily_wild": "Lirio silvestre"
+                "flowers_lily_wild": "Lirio silvestre",
+                "gummi_table": "Mesa de Gummi Drop"
             },
             "editor": {
                 "title": "Home Editor",
@@ -2547,7 +2572,10 @@
                 "nice-to-meet-you": "Nice to meet you!",
                 "lets-play-again": "Let's play again sometime!",
                 "cheer": "You can do it!",
-                "haha": "Hahaha!"
+                "haha": "Hahaha!",
+                "good-game": "¡Buena partida!",
+                "your-move": "Te toca.",
+                "rematch": "¿Revancha?"
             }
         },
         "chat": {
@@ -3060,7 +3088,8 @@
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
                 "fishing": "You reeled in a",
-                "restaurant": "Spinda te da un"
+                "restaurant": "Spinda te da un",
+                "yard": "Munchlax te entrega un"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",

@@ -1315,6 +1315,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/core/services/casino/casino.service.ts',
             'src/app/shared/lib/minigames/rock-paper-scissors.ts',
             'src/app/shared/config/yard-prizes.ts',
+            'src/app/core/services/yard/yard-prize.service.ts',
             'src/app/core/services/party/table-session.service.ts',
             'src/app/core/scenes/club/club.scene.ts',
         ],
@@ -1323,7 +1324,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Three games are built: chess, Gummi Drop and Concentration. Each is a table you sit at, against another player or against an NPC with a personality of its own.',
                 'A table runs the same way whether the opponent is a person or an NPC: the game itself is a deterministic set of rules, and the moves are what travel.',
                 `Wins pay tickets, draws pay fewer, and there is a daily ceiling — ${BALANCE.yardTicketsPerWin} per win up to ${BALANCE.yardTicketCapPerDay} a day. Tickets buy prizes at the yard rather than anything that affects a dungeon.`,
-                'Tables can be bought as furniture and played at home, under the same daily ceiling. Furniture never has stats.',
+                'Munchlax keeps a prize wall on the second tab of the yard table: tables for your home and Quick Chat phrases, each taken off the wall once. A table arrives in your bag, or your storeroom, to place with the home editor; if both are full it is owed to you and offered again. A phrase is on your Quick Chat menu straight away. The titles on the wall are not on sale yet.',
+                'A table placed at home is furniture for now: sitting down to play at it is not wired yet, so games happen at the yard. Furniture never has stats.',
             ] },
             { title: 'Other things to do', bullets: [
                 'Munchlax plays rock-paper-scissors. One scored game a day; practise as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',

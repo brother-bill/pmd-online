@@ -72,6 +72,7 @@ const SOURCE_KEYS: Record<string, string> = {
     storage: 'story.grant.from.storage',
     held: 'story.grant.from.held',
     fishing: 'story.grant.from.fishing',
+    yard: 'story.grant.from.yard',
     generic: 'story.grant.from.generic',
 };
 

@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
@@ -27,7 +27,9 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    several, and the icon grid for a measured grid of cells (doc 29 §7a,
  *    §6c) — and this branch has to know every name, or a windowed dialog's
  *    `[scroll]=` binding falls into the "no scroller ⇒ must not declare"
- *    branch below and fails for exactly the wrong reason.
+ *    branch below and fails for exactly the wrong reason. The list may live
+ *    in a sibling component the dialog embeds (the table dialog's prize
+ *    wall), so the sibling `./*.component` imports are read with it.
  * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
  *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
  *    scroller the frame cannot see — marks it itself. One that forgets is a
@@ -66,6 +68,17 @@ const STATIC_CHILD_SCROLL = /\sscroll="child"/;
 const MARKS_SCROLL_REGION = /<[a-z][^>]*\sappPmdDialogScroll[\s>]/;
 /** The dialog windows its rows instead of scrolling them — either pattern. */
 const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdGridWindow|appPmdIconGrid/;
+
+/**
+ * The sources of the sibling components a dialog imports that window rows
+ * themselves: an embedded windowed list is the dialog's windowed list, and
+ * its host has to tell the frame so all the same.
+ */
+function embeddedWindowedSources(file: string, source: string): string[] {
+    return [...source.matchAll(/from '\.\/([\w-]+\.component)'/g)]
+        .map(match => readFileSync(join(dirname(file), `${match[1]}.ts`), 'utf8'))
+        .filter(embedded => WINDOWS_ITS_ROWS.test(embedded));
+}
 
 describe('dialog scroll ownership', () => {
     describe('frame enforcement', () => {
@@ -173,9 +186,11 @@ describe('dialog scroll ownership', () => {
             // "no scroller ⇒ must not declare" branch below would otherwise
             // fire on its `[scroll]=` binding (DECLARES_CHILD_SCROLL matches
             // the bound form too, since the bound value isn't readable here).
-            if (WINDOWS_ITS_ROWS.test(source)) {
+            const embedded = embeddedWindowedSources(file, source);
+            if (WINDOWS_ITS_ROWS.test(source) || embedded.length > 0) {
                 it(`${name}: a windowed list replaces scrolling, so nothing in the dialog may scroll`, () => {
                     expect(hasOwnScroller).toBe(false);
+                    expect(embedded.filter(child => VERTICAL_SCROLLER.test(child))).toEqual([]);
                     expect(DECLARES_NO_SCROLL.test(source)).toBe(true);
                 });
                 continue;

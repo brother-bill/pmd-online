@@ -2385,7 +2385,9 @@
         "yard": {
             "dialog": {
                 "title": "Play Yard",
-                "pick": "Pick a table"
+                "pick": "Pick a table",
+                "tab-tables": "Tables",
+                "tab-prizes": "Prize wall"
             },
             "station": {
                 "notice": "Play Yard",
@@ -2602,6 +2604,28 @@
                     "name": "Title: Good Sport",
                     "blurb": "Awarded for the games you lost well."
                 }
+            },
+            "prizes": {
+                "subtitle": "Munchlax's prize wall",
+                "balance": "Play tickets: {{n}}",
+                "list": "Prizes",
+                "price": "{{n}} tickets",
+                "owned": "Already yours",
+                "owned-action": "Owned",
+                "not-on-sale": "not on sale yet",
+                "not-on-sale-action": "Not yet",
+                "short": "{{n}} more needed",
+                "buy": "Trade",
+                "buy-a11y": "Trade {{n}} tickets for {{name}}",
+                "refused-short": "Not enough tickets: {{name}} needs {{n}} more.",
+                "refused-owned": "{{name}} is already yours. Each prize comes off the wall once.",
+                "refused-not-on-sale": "{{name}} is not on sale yet.",
+                "left": "{{n}} tickets left.",
+                "bought": "{{name}} is yours.",
+                "bought-bag": "{{name}} is in your bag — place it from the home editor.",
+                "bought-storage": "{{name}} went to your storeroom — place it from the home editor.",
+                "bought-owed": "{{name}} is yours, but your bag and storeroom are full — it will be offered again when you next return to town.",
+                "bought-phrase": "{{name}} is on your Quick Chat menu now."
             }
         },
         "rps": {
@@ -2826,7 +2850,8 @@
                 "flowers_tulip_wild": "Wild Tulip",
                 "flowers_pansy_wild": "Wild Pansy",
                 "flowers_hibiscus_wild": "Wild Hibiscus",
-                "flowers_lily_wild": "Wild Lily"
+                "flowers_lily_wild": "Wild Lily",
+                "gummi_table": "Gummi Drop Table"
             },
             "editor": {
                 "title": "Home Editor",
@@ -3432,7 +3457,10 @@
                 "nice-to-meet-you": "Nice to meet you!",
                 "lets-play-again": "Let's play again sometime!",
                 "cheer": "You can do it!",
-                "haha": "Hahaha!"
+                "haha": "Hahaha!",
+                "good-game": "Good game!",
+                "your-move": "Your move.",
+                "rematch": "Rematch?"
             }
         },
         "chat": {
@@ -3945,7 +3973,8 @@
                 "storage": "Kangaskhan is handing back a",
                 "held": "Your teammate is holding a",
                 "fishing": "You reeled in a",
-                "restaurant": "Spinda hands you a"
+                "restaurant": "Spinda hands you a",
+                "yard": "Munchlax is handing you a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
