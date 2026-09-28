@@ -731,10 +731,10 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 - [x] `ChatService` (log, throttle, flood floor, ordering, mute) — shipped (`core/services/chat/chat.service.ts`, `chat-log.ts`, `chat-filter.ts`)
 - [x] `SpeechBubble` factory; hub and dungeon scenes glue bubbles on `postupdate` and destroy on shutdown — shipped (`shared/lib/canvas-text/speech-bubble.ts`, `chat-bubbles.ts`; the ambient-NPC layer reuses it on a second `ChatBubbleManager`)
 - [x] Corner widget mounted in `phaser-game.component.html`; desktop pill/panel; portrait deck tab; landscape panel — shipped as `shared/components/overlays/chat/chat-widget.component.ts` (+ #201: a resting transparent state, Enter to compose, a parkable panel)
-- [ ] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay
+- [x] Dungeon/district `isUiCaptured` gates include `chat.inputCaptured()`; `T` / `Y` / `/` open; Esc returns to gameplay — shipped: `dungeon.scene.ts:2419`, `district.scene.ts:787`, `guild-grounds.scene.ts:176` (plus `landing.scene.ts:105`, `hub-world.scene.ts:331`); `CHAT_TOGGLE_KEYS = ['t', 'y', '/']` (`chat-widget.component.ts:92`, a toggle, handled at `:1580`); Esc in the field or the open panel calls `closePanel()`, which hands focus back to the canvas (`chat-widget.component.ts:1561,1704,1720`)
 - [ ] Gamepad action set with overlay-prefixed ids; touch button; native `<input>`
 - [x] Quick Chat: 60 keys × 3 locales, context top row, collection via `rank.config.ts` + `pmdTownRecords.quickChatUnlocked` — shipped (`shared/config/quick-chat.config.ts`)
-- [ ] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash
+- [x] Team Talk on in a party + settings switch; first-focus notice; mute by team-name hash — shipped: `teamTalk` defaults on (`chat.service.ts:39,155`; it works solo too, see §7), the switch is `audio-settings-dialog.component.ts:148` (`setTeamTalkOn`), the send path `chat-widget.component.ts:1750` → `chat.service.ts:293` `sendTeamTalk`; mutes are `hashTeamName` sets in `profile.settings.chatMutedNameHashes` (`chat.service.ts:40,456`) rather than §7's `pmdTownRecords.mutedPeers`. The notice shipped as a standing line, not a first-focus one-shot: `story.chat.sessionNotice` under the panel's Help disclosure (`chat-widget.component.ts:350`), and no `story.chat.notice.*` keys exist
 - [ ] Charter gating + the §8 keys; `validate:story-keys` green
 - [ ] §9 checklist verified on keyboard, pad and touch
 - [ ] Specs in §10; lint/tsc/test green
