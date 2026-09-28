@@ -5345,7 +5345,35 @@
             }
         },
         "hud": {
-            "level_capped": "Limitado"
+            "level_capped": "Limitado",
+            "mega_evolved": "Megaevolucionado",
+            "shiny": "Variocolor",
+            "tracker": {
+                "aria": "Misiones aceptadas en esta mazmorra",
+                "title": "Misiones",
+                "done": "Completada:"
+            },
+            "wheel": {
+                "aria": "Rueda rápida de movimientos",
+                "empty": "Casilla de movimiento vacía",
+                "hint": {
+                    "keyboard": "Q · elige un movimiento",
+                    "gamepad": "LT / RT · elige un movimiento",
+                    "touch": "Toca un movimiento · toca fuera para cancelar"
+                }
+            },
+            "move": {
+                "sealed": "(sellado)",
+                "hits_allies": "Daña a aliados",
+                "pp_aria": "{{current}} de {{max}} PP"
+            },
+            "menu": {
+                "actions": "Acciones",
+                "moves": "Movimientos",
+                "items": "Objetos",
+                "throw": "Lanzar",
+                "give_to": "Dar a…"
+            }
         }
     },
     "title": {
