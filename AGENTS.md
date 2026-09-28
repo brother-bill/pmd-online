@@ -279,6 +279,16 @@ applicable check passes. Run them from the app/lib you changed:
    a lib, run `pnpm --filter <lib> run build` before you trust a test result.
 3. **Unit tests**: the app's full suite (`pnpm run test`), not just the
    specs you edited.
+
+   **One exception, pmd-online (owner, 2026-09-28).** A pmd-online PR that
+   stays inside ONE feature folder may be verified with that folder's specs
+   (`ng test --watch=false --include='<folder>/**/*.spec.ts'` — a directory
+   glob; a single-file `--include` misleads the compiler, see
+   `apps/pmd-online/CLAUDE.md`). Run the full suite when the PR touches
+   `src/app/shared`, `src/testing`, configs, a lib, or the lockfile, or spans
+   folders. The pointer-bump gate still runs the full suite before anything
+   reaches develop; order-dependent failures (specs share module state) and
+   the combat-replay goldens surface there.
 4. **Integration tests**, when the change touches DI wiring (a new constructor
    dependency, a module's `imports`/`providers`), an entity, or a migration:
    `pnpm --filter @singularity/api-time run test:integration`. It spins its own
