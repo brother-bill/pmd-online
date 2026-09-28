@@ -13,6 +13,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import { clearFailedMigrations } from './clear-failed-migrations';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -736,7 +737,12 @@ export class DatabaseService {
                 allowSlowCount: true,
             });
 
-            await this.database.addCollections(saveCollections(this.logger));
+            const collections = saveCollections(this.logger);
+            // A migration that failed once must not fail every later boot on its
+            // stored status (clear-failed-migrations.ts, incident 2026-09-28).
+            const retried = await clearFailedMigrations(this.database, collections);
+            if (retried.length) this.logger.warn('Retrying save migrations that failed earlier:', retried);
+            await this.database.addCollections(collections);
 
             // Check if migration is needed
             const collection = this.database.quizAnswers;
