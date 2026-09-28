@@ -8,11 +8,13 @@ import {
 } from '../../../shared/lib/fishing/fishing-records';
 import {
     dojoRecordForDay,
+    dojoTicketsFor,
     earnDojoTickets,
     emptyDojoRecord,
     spendDojoTickets,
     refundDojoTickets,
     ticketsEarnableToday,
+    type DojoOutcome,
     type PmdDojoRecord,
 } from '../../../shared/lib/economy/dojo-tickets';
 import {
@@ -25,15 +27,18 @@ import {
 } from '../../../shared/lib/economy/daily-records';
 import { emptyGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
 
-/** What one won bout actually paid, for the results screen. */
-export interface DojoWinCredit {
+/** What one bout's tickets actually came to, after the daily cap. */
+export interface DojoTicketCredit {
     ticketsEarned: number;
     /** Tickets the daily cap withheld — shown, never silently dropped. */
     ticketsCapped: number;
+}
+
+/** What one won bout actually paid, for the results screen. */
+export interface DojoWinCredit extends DojoTicketCredit {
     /** Belt awarded by this win, or null (already held / repeat clear). */
     beltEarned: string | null;
     firstClear: boolean;
@@ -97,7 +102,7 @@ export class TownRecordsService {
                 { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
                 now,
             );
-            const award = earnDojoTickets(dojo, BALANCE.dojoTicketsPerWin, now);
+            const award = earnDojoTickets(dojo, dojoTicketsFor('win'), now);
 
             const firstClear = !dojo.firstClearedAt[bout.id];
             const beltEarned = dojo.belts.includes(bout.belt) ? null : bout.belt;
@@ -134,6 +139,34 @@ export class TownRecordsService {
                         ? { firstClearItem: bout.firstClearItem }
                         : {}),
                 } satisfies DojoWinCredit,
+            };
+        });
+    }
+
+    /**
+     * Pay a bout that was NOT a won maze: a lost maze, or any spar game —
+     * won, lost or drawn — from one fighter's side (owner's call,
+     * 2026-09-28: a loss and a draw pay `dojoTicketsPerLoss`, a win
+     * `dojoTicketsPerWin`). Tickets only, under the same daily EARN cap as
+     * a maze win; no belt, no clear count, no prize — those are a won
+     * maze's, and `recordDojoWin` is their one door.
+     *
+     * A forfeit never reaches here: walking off the mat is not a loss, and
+     * the callers are what keep it that way.
+     */
+    async recordDojoOutcome(outcome: DojoOutcome, now = new Date()): Promise<DojoTicketCredit> {
+        return this.save.mutateTownRecords(current => {
+            const dojo = dojoRecordForDay(
+                { ...emptyDojoRecord(), ...(current.dojo ?? {}) },
+                now,
+            );
+            const award = earnDojoTickets(dojo, dojoTicketsFor(outcome), now);
+            return {
+                patch: { dojo: award.record },
+                result: {
+                    ticketsEarned: award.granted,
+                    ticketsCapped: award.capped,
+                } satisfies DojoTicketCredit,
             };
         });
     }
