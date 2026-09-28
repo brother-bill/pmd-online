@@ -77,6 +77,25 @@ export const HOME_TIERS: readonly HomeTierDef[] = [
     },
 ] as const;
 
+/**
+ * How many home tiers exist. `HOME_TIERS` is the table that DEFINES the
+ * tiers — every `BALANCE.*ByTier` table (slots, yard radius, residents,
+ * rooms) is indexed by it and must be exactly this long, which
+ * `balance.config.spec.ts` asserts. Never count a tier by one of those.
+ */
+export const HOME_TIER_COUNT = HOME_TIERS.length;
+
+/**
+ * The one clamp for a home tier used as a table index: floors a fraction,
+ * sends NaN and anything below 0 to the campsite (0) and anything past the
+ * last tier to the last tier. A peer's snapshot, an old save and a debug
+ * poke all go through here before they index a `*ByTier` table.
+ */
+export function clampHomeTier(tier: number): number {
+    if (Number.isNaN(tier)) return 0;
+    return Math.max(0, Math.min(HOME_TIER_COUNT - 1, Math.floor(tier)));
+}
+
 /** What a gate evaluates against — everything comes from the local save. */
 export interface HomeGateContext {
     hasBeat(beat: string): boolean;

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { clampHomeTier } from '../../../shared/config/home.config';
 import type { PmdRosterEntry } from '../database/database.service';
 
 /**
@@ -34,9 +35,7 @@ export class HomeResidentsService {
 
     /** How many residents this tier's house holds (doc 22 §9). */
     capacityFor(tier: number): number {
-        const table = BALANCE.homeResidentsByTier;
-        const clamped = Math.max(0, Math.min(table.length - 1, Math.floor(tier)));
-        return table[clamped];
+        return BALANCE.homeResidentsByTier[clampHomeTier(tier)];
     }
 
     async capacity(): Promise<number> {
