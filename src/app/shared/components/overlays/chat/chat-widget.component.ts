@@ -1230,7 +1230,7 @@ export class ChatWidgetComponent {
      */
     protected readonly visible = computed(
         () =>
-            this.chat.chatEnabled &&
+            this.chat.chatEnabled() &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
     );

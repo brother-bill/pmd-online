@@ -2,7 +2,6 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { ChatService } from '../chat/chat.service';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteDef } from '../../../shared/config/emote-registry';
 import {
@@ -20,8 +19,8 @@ import type { EmoteSlots } from '../../../shared/lib/emote/emote-slots';
  * `Record<string, string | number | boolean>`, `database.service.ts:60`).
  *
  * Both are comma-joined strings, which is why doc 23 §11.4 can say **no
- * RxDB version bump**: the map already carries `quickChatUnlocked` and the
- * mute list under exactly this rule.
+ * RxDB version bump**: the map already carries the chat mute list under
+ * exactly this rule.
  */
 const SETTING_OWNED = 'emotesOwned';
 const SETTING_SLOTS = 'emoteSlots';
@@ -48,7 +47,7 @@ export class EmoteService {
     private readonly chat = inject(ChatService);
 
     /** Emotes ride the chat gate — an emote IS chat (doc 23 §11.3). */
-    readonly enabled = BALANCE.chatEnabled;
+    readonly enabled = this.chat.chatEnabled;
 
     private readonly _owned = signal<ReadonlySet<string>>(new Set());
     readonly owned = this._owned.asReadonly();
@@ -169,7 +168,7 @@ export class EmoteService {
      * peer's emote rendering on our screen.
      */
     play(emoteId: string): boolean {
-        if (!this.enabled) return false;
+        if (!this.enabled()) return false;
         if (!getEmoteDef(emoteId) || !this.isOwned(emoteId)) return false;
         return this.chat.sendEmote(emoteId);
     }

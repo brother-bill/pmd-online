@@ -50,7 +50,7 @@ class FakePad {
 
 /** Only the surface the component touches — the service itself is specced. */
 class FakeEmotes {
-    readonly enabled = true;
+    readonly enabled = signal(true);
     readonly wheelOpen = signal(false);
     readonly slotCount = EMOTE_SLOT_COUNT;
     readonly owned = signal<ReadonlySet<string>>(new Set(starterEmoteIds()));

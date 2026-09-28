@@ -138,7 +138,7 @@ import {
                 {{ t('story.settings.interface.motionHint') }}
             </p>
 
-            @if (chat.chatEnabled) {
+            @if (chat.chatEnabled()) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
                 <div class="row chat-row">
                     <label for="team-talk-toggle">{{ t('story.chat.teamtalk.label') }}</label>
