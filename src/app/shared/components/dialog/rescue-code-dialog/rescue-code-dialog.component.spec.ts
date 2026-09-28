@@ -1,16 +1,25 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
 import { RescueCodeDialogComponent } from './rescue-code-dialog.component';
 import type { RescueCodeDialogData } from './rescue-code-dialog.component';
 import { RescueCodeService } from '../../../../core/services/rescue/rescue-code.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { getDungeonById } from '../../../config/dungeon-registry';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../config/dungeon-registry';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,
+    decodeRescueCode,
     encodeRescueCode,
     formatRescueCode,
+    normalizeRescueCode,
 } from '../../../lib/rescue-code/rescue-code';
 import type { Mission } from '@singularity/pmd-contracts';
 
@@ -30,11 +39,43 @@ const SOS = encodeRescueCode({
     species: 448,
 });
 
+/**
+ * Rendered against the REAL en.json (like the wiki's specs), so the mission
+ * copy asserted below is the sentence a player reads and a dropped key fails
+ * here as well as in `i18n-keys.spec`.
+ */
+const EN_JSON = ['public/i18n/en.json', 'apps/pmd-online/public/i18n/en.json']
+    .map(path => join(process.cwd(), path))
+    .find(existsSync);
+const EN = JSON.parse(readFileSync(EN_JSON!, 'utf-8')) as Record<string, unknown>;
+
+function en(key: string, params?: Record<string, unknown>): string {
+    let node: unknown = EN;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    if (typeof node !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return node.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? `{{${name}}}`));
+}
+
 afterEach(() => TestBed.resetTestingModule());
 
-async function mount(data: RescueCodeDialogData = {}) {
+interface MountOptions {
+    /** Highest registry index this save has open (default: all of them). */
+    unlocked?: number;
+}
+
+async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}) {
     const missions: Mission[] = [];
     const close = vi.fn();
+    const unlocked = options.unlocked ?? 104;
+    let pinned: number | null = null;
+    const launches: { dungeonId: string; seed: number | null }[] = [];
+    const square = {
+        openDebugRun: async (dungeonId: string) => {
+            launches.push({ dungeonId, seed: pinned });
+            return true;
+        },
+    };
+    const closeAll = vi.fn();
     await TestBed.configureTestingModule({
         imports: [RescueCodeDialogComponent],
         providers: [
@@ -56,14 +97,32 @@ async function mount(data: RescueCodeDialogData = {}) {
                         missions.push(mission);
                         return 'accepted' as const;
                     },
+                    getMissions: async () => [],
                 },
             },
+            { provide: TranslationService, useValue: { instant: en } },
+            {
+                provide: ProgressService,
+                useValue: {
+                    whenLoaded: async () => undefined,
+                    isUnlocked: (id: string) => (getDungeonById(id)?.index ?? Infinity) <= unlocked,
+                },
+            },
+            {
+                provide: DungeonRunService,
+                useValue: {
+                    isActive: () => false,
+                    pinNextRunSeed: (seed: number | null) => (pinned = seed),
+                },
+            },
+            { provide: SceneService, useValue: { getCurrentScene: () => square } },
+            { provide: DialogService, useValue: { closeAll } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(RescueCodeDialogComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    return { fixture, host, close, missions };
+    return { fixture, host, close, missions, launches, closeAll };
 }
 
 const keys = (host: HTMLElement) =>
@@ -140,6 +199,8 @@ describe('typing a code', () => {
         const { fixture, host } = await mount();
         type(fixture, host, 'Z'.repeat(RESCUE_CODE_LENGTH));
         expect(status(host)).toMatch(/didn't check out|newer|not in this game/i);
+        // Keyed, so it is never the raw key and never a colour alone
+        expect(status(host)).not.toContain('story.');
 
         type(fixture, host, '');
         expect(status(host)).toContain(`${RESCUE_CODE_LENGTH} letters`);
@@ -187,6 +248,142 @@ describe('acting on a code', () => {
         fixture.detectChanges();
         expect(close).not.toHaveBeenCalled();
         expect(status(host)).toContain('No frozen run');
+    });
+});
+
+describe('mission codes', () => {
+    const MISSION = encodeRescueCode({
+        kind: 'mission',
+        dungeonIndex: MT_THUNDER.index,
+        floor: 1,
+        seed: 0x2c0ffee,
+    });
+    const useButton = (host: HTMLElement) =>
+        host.querySelector<HTMLButtonElement>('.entry .field-row button')!;
+    const shareOut = (host: HTMLElement) =>
+        host.querySelector<HTMLInputElement>('#pmd-rescue-share-out')!;
+    const shareButton = (host: HTMLElement, text: string) =>
+        [...host.querySelectorAll<HTMLButtonElement>('.share button')].find(
+            b => b.textContent?.trim() === text,
+        )!;
+    const shareStatus = (host: HTMLElement) =>
+        host.querySelector('#pmd-rescue-share-status')!.textContent ?? '';
+
+    it('offers "Start run on this seed" for a typed mission code, and says what it is', async () => {
+        const { fixture, host } = await mount();
+        type(fixture, host, formatRescueCode(MISSION));
+        expect(useButton(host).textContent?.trim()).toBe(en('story.rescue_code.mission.start'));
+        expect(status(host)).toBe(
+            en('story.rescue_code.mission.reading', { dungeon: MT_THUNDER.displayName }),
+        );
+    });
+
+    it('starts the run on the code’s seed through the square', async () => {
+        const { fixture, host, launches, closeAll } = await mount();
+        type(fixture, host, MISSION);
+        useButton(host).click();
+        await fixture.whenStable();
+        expect(launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: 0x2c0ffee }]);
+        expect(closeAll).toHaveBeenCalled();
+    });
+
+    it('says a locked dungeon is locked instead of starting', async () => {
+        const { fixture, host, launches } = await mount({}, { unlocked: MT_THUNDER.index - 1 });
+        type(fixture, host, MISSION);
+        useButton(host).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(launches).toHaveLength(0);
+        expect(status(host)).toBe(
+            en('story.rescue_code.mission.refusal.locked', { dungeon: MT_THUNDER.displayName }),
+        );
+    });
+
+    it('rejects a corrupted mission code in words, and offers nothing to start', async () => {
+        const { fixture, host, launches } = await mount();
+        const typo = MISSION.slice(0, 11) + (MISSION[11] === 'Z' ? 'Y' : 'Z') + MISSION.slice(12);
+        type(fixture, host, typo);
+        expect(status(host)).toBe(en('story.rescue_code.error.checksum'));
+        expect(useButton(host).textContent?.trim()).not.toBe(en('story.rescue_code.mission.start'));
+        useButton(host).click();
+        await fixture.whenStable();
+        expect(launches).toHaveLength(0);
+    });
+
+    it('hands out a readable, selectable code for an open dungeon', async () => {
+        const { host } = await mount();
+        const out = shareOut(host);
+        expect(out.readOnly).toBe(true);
+        expect(host.querySelector('label[for="pmd-rescue-share-out"]')?.textContent).toContain(
+            DUNGEON_REGISTRY[0].displayName,
+        );
+        const read = decodeRescueCode(out.value);
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        expect(read.code.kind).toBe('mission');
+        expect(read.code.dungeonIndex).toBe(DUNGEON_REGISTRY[0].index);
+        expect(read.code.floor).toBe(1);
+    });
+
+    it('steps through open dungeons only, wrapping, and keeps the seed', async () => {
+        const { fixture, host } = await mount({}, { unlocked: 3 });
+        const before = decodeRescueCode(shareOut(host).value);
+        const prev = shareButton(host, en('story.rescue_code.mission.prev'));
+        // Real buttons with a name that contains what they show (WCAG 2.5.3)
+        expect(prev.getAttribute('aria-label')).toContain(en('story.rescue_code.mission.prev'));
+        prev.click();
+        fixture.detectChanges();
+        const after = decodeRescueCode(shareOut(host).value);
+        if (!before.ok || !after.ok) throw new Error('unreadable');
+        const open = DUNGEON_REGISTRY.filter(d => d.index <= 3);
+        expect(after.code.dungeonIndex).toBe(open[open.length - 1].index);
+        expect(after.code.seed).toBe(before.code.seed);
+        expect(host.querySelector('.share .pick-value')?.textContent).toContain(
+            `${open.length} of ${open.length}`,
+        );
+    });
+
+    it('rolls a new seed on request, same dungeon', async () => {
+        const { fixture, host } = await mount();
+        const before = shareOut(host).value;
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.123);
+        shareButton(host, en('story.rescue_code.mission.reroll')).click();
+        random.mockRestore();
+        fixture.detectChanges();
+        const after = shareOut(host).value;
+        expect(after).not.toBe(before);
+        const a = decodeRescueCode(before);
+        const b = decodeRescueCode(after);
+        if (!a.ok || !b.ok) throw new Error('unreadable');
+        expect(b.code.dungeonIndex).toBe(a.code.dungeonIndex);
+        expect(shareStatus(host)).toContain(DUNGEON_REGISTRY[0].displayName);
+    });
+
+    it('lets the issuer start on their own code’s seed', async () => {
+        const { fixture, host, launches } = await mount();
+        const seed = decodeRescueCode(shareOut(host).value);
+        if (!seed.ok) throw new Error('unreadable');
+        shareButton(host, en('story.rescue_code.mission.start')).click();
+        await fixture.whenStable();
+        expect(launches).toEqual([
+            { dungeonId: DUNGEON_REGISTRY[0].id, seed: seed.code.seed | 0 },
+        ]);
+    });
+
+    it('says so when there is nothing open to share', async () => {
+        const { host } = await mount({}, { unlocked: 0 });
+        expect(shareOut(host)).toBeNull();
+        expect(host.querySelector('.share')?.textContent).toContain(
+            en('story.rescue_code.mission.none_open'),
+        );
+    });
+
+    it('prints the code in the grouped form the entry field reads back', async () => {
+        const { fixture, host } = await mount();
+        const shared = shareOut(host).value;
+        type(fixture, host, shared);
+        expect(field(host).value).toBe(formatRescueCode(normalizeRescueCode(shared)));
+        expect(useButton(host).textContent?.trim()).toBe(en('story.rescue_code.mission.start'));
     });
 });
 

@@ -85,7 +85,10 @@ const WHITENING: readonly number[] = [
  *   in to be revived, which is the offline half of the board's `rescued`).
  * - `thank-you` — the fallen team's reply, so a rescuer who ran it offline
  *   has something to show for it when the board is not there to pay them.
- * - `mission` — share a floor to run together; no rescue attached.
+ * - `mission` — share a run's seed so a friend walks the same floors; no
+ *   rescue attached. Minted with floor 1 (the run starts at the top) and no
+ *   species; redeeming one starts a run on the seed
+ *   (`RescueCodeService.startMissionRun`).
  */
 export const RESCUE_CODE_KINDS = ['sos', 'a-ok', 'thank-you', 'mission'] as const;
 export type RescueCodeKind = (typeof RESCUE_CODE_KINDS)[number];
@@ -148,6 +151,11 @@ export type RescueCodeResult =
           ok: false;
           error: RescueCodeError;
           message: string;
+          /**
+           * The numbers in `message`, for a UI that words the error itself
+           * (the dialog's keyed copy) rather than showing `message` as-is.
+           */
+          params?: Readonly<Record<string, string | number>>;
           /** Present for `generator`: the code read fine, we just can't run it. */
           code?: DecodedRescueCode;
       };
@@ -282,6 +290,7 @@ export function decodeRescueCode(
         return fail(
             'length',
             `A rescue code is ${RESCUE_CODE_LENGTH} letters and numbers — this one has ${symbols.length}.`,
+            { expected: RESCUE_CODE_LENGTH, count: symbols.length },
         );
     }
 
@@ -292,6 +301,7 @@ export function decodeRescueCode(
             return fail(
                 'charset',
                 `"${symbols[i]}" isn't part of a rescue code — codes never use O, 0, I or 1.`,
+                { glyph: symbols[i] },
             );
         }
         pushBits(bits, (raw - WHITENING[i] + 32) % 32, 5);
@@ -313,6 +323,7 @@ export function decodeRescueCode(
         return fail(
             'format',
             `That code is in rescue-code format v${format}, and this game reads v${RESCUE_CODE_FORMAT_VERSION}.`,
+            { format, expected: RESCUE_CODE_FORMAT_VERSION },
         );
     }
     const generator = read(W.generator);
@@ -348,6 +359,7 @@ export function decodeRescueCode(
             ok: false,
             error: 'generator',
             message: `That code was made in an older version of the dungeons (gen ${generator}; this game builds gen ${expectedGenerator}), so its floors would come out different. Ask for a fresh one.`,
+            params: { generator, expected: expectedGenerator },
             code,
         };
     }
@@ -369,6 +381,10 @@ function assertRange(name: string, value: number, min: number, max: number): voi
     }
 }
 
-function fail(error: RescueCodeError, message: string): RescueCodeResult {
-    return { ok: false, error, message };
+function fail(
+    error: RescueCodeError,
+    message: string,
+    params?: Readonly<Record<string, string | number>>,
+): RescueCodeResult {
+    return params ? { ok: false, error, message, params } : { ok: false, error, message };
 }

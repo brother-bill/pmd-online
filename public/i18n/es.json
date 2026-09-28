@@ -4561,6 +4561,47 @@
                     "filtered": "Spinda no va a pintar eso en su letrero. Prueba otro nombre."
                 }
             }
+        },
+        "rescue_code": {
+            "mission": {
+                "share_title": "Compartir una expedición",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",
+                "dungeon_label": "Mazmorra",
+                "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
+                "prev": "Anterior",
+                "prev_aria": "Mazmorra anterior",
+                "next": "Siguiente",
+                "next_aria": "Mazmorra siguiente",
+                "code_label": "Código de expedición para {{dungeon}}",
+                "copy": "Copiar",
+                "copy_aria": "Copiar el código de expedición",
+                "reroll": "Nueva semilla",
+                "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
+                "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
+                "start": "Empezar con esta semilla",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos serán idénticos a los suyos.",
+                "starting": "Partiendo hacia {{dungeon}}…",
+                "refusal": {
+                    "wrong_kind": "Ese código no es un código de expedición.",
+                    "in_run": "Ahora mismo estás en una expedición. Empieza la partida compartida desde la plaza del pueblo.",
+                    "not_in_town": "Las partidas compartidas empiezan en la plaza del pueblo. Abre allí el tablón de anuncios.",
+                    "locked": "Aún no has llegado a {{dungeon}}, así que no puedes partir hacia allí.",
+                    "sos": "Tu equipo sigue atrapado en una mazmorra esperando un rescate. No hay nuevas expediciones hasta que vuelva.",
+                    "parked": "Ya tienes una expedición esperando en {{dungeon}}. Termínala o abandónala antes desde la pestaña Expediciones.",
+                    "rescue_here": "Llevas un rescate en {{dungeon}} y sus pisos van primero. Termínalo o descártalo antes de empezar allí una partida compartida."
+                }
+            },
+            "error": {
+                "empty": "Introduce un código de rescate para continuar.",
+                "length": "Un código de rescate tiene {{expected}} letras y números; este tiene {{count}}.",
+                "charset": "«{{glyph}}» no forma parte de un código de rescate: los códigos nunca usan O, 0, I ni 1.",
+                "checksum": "Ese código no cuadra: una de las letras está mal.",
+                "format": "Ese código usa el formato v{{format}} y este juego lee el v{{expected}}.",
+                "reserved": "Ese código usa una función de códigos más nueva que este juego aún no tiene.",
+                "field": "El código se ha leído, pero no describe ningún lugar al que se pueda ir.",
+                "generator": "Ese código se hizo con otra versión de las mazmorras (gen {{generator}}; este juego genera gen {{expected}}), así que sus pisos saldrían distintos. Pide uno nuevo.",
+                "unknown_dungeon": "Ese código es para la mazmorra n.º {{index}}, que no está en este juego."
+            }
         }
     },
     "species": {
