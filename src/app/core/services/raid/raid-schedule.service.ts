@@ -75,6 +75,8 @@ export class RaidScheduleService {
             const timer = setTimeout(() => controller.abort(), timeoutMs);
             let res: Response;
             try {
+                // No token, deliberately: `GET /pmd/raid` is `@Public()` in
+                // api-time (doc 21 §4.2) — the week is the same for everyone.
                 res = await fetch(this.apiUrl('/pmd/raid'), { signal: controller.signal });
             } finally {
                 clearTimeout(timer);

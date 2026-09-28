@@ -121,14 +121,13 @@ object layer).
 - ~~`pmdTownRecords` is local-only until `libs/pmd-contracts` (superproject
   repo) gains a `townRecords` blob field~~ — **closed**,
   `libs/pmd-contracts/src/save-schema.ts:233` carries `townRecords`.
-- **Still open: `GET pmd/day` does not exist.** The client has no caller for it
-  (`table-session.service.ts:427` is a comment saying so), and day keys come
-  from the device clock. What DID land is the split that makes the endpoint
-  safe to add: `libs/pmd-contracts/src/day-key.ts` separates `utcDayKey`
+- ~~`GET pmd/day` does not exist~~ — **closed**: it shipped as `GET pmd/daily`
+  (`DailyCycleService`), and on 2026-09-28 api-time made it and `raid`/`board`
+  `@Public()`, which ended the production `/pmd/raid` 401s (doc 21 §4.2). The
+  split that made the endpoint safe to add: `libs/pmd-contracts/src/day-key.ts` separates `utcDayKey`
   (shared content — board, visitor, coin flip, pond contest) from
   `localDayKey` (per-player pacing caps), so one save no longer carries two
   clocks and a player west of UTC no longer collects a second allowance early.
-  Doc 21 M-F is the remaining ticket.
 
 ## Completed (ambient NPC dialog, 2026-09-11)
 

@@ -389,6 +389,15 @@ fix is `@Public()` on all three. Doc 09 §3's blanket "all routes guarded" rule
 predates the existence of unauthenticated content routes and should be amended
 to say so.
 
+> **Fixed 2026-09-28.** Until then the `@Public()` half had not landed, and
+> production showed it: a signed-in player opening the dungeon map got
+> `GET /pmd/raid` → 401 six times in forty minutes while `PUT /pmd/save` from
+> the same session authenticated. The raid call sends no token at all; the
+> daily call sends one only when it holds a valid one, and `PUT /pmd/save`
+> does not fire at all without one — so the save never shows the 401 the
+> clock reads did. All three reads are now `@Public()` in api-time, throttled
+> per IP for a guest (per account when a token is sent) under `clock-read`.
+
 ### 4.3 Accessibility (WCAG 2.2 AA, repo-wide requirement)
 
 - **RPS**: a three-option listbox — keyboard (arrows + enter), gamepad
@@ -541,7 +550,7 @@ one ticket.
 | **M-C** | **Difficulty decoupling** | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
 | **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
-| **M-F** | **Server day cycle** | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Outstanding: the `@Public()` decorators on `board`/`raid`/`day` in api-time | **Also repairs the live raid 401.** Offline test: airplane mode yields the same visitor |
+| **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
 | **M-G** | **Daily visitor** | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
 | **M-H** | **Minigames** | M | RPS + coin flip + their a11y + pity counter | WCAG audit per §4.3 |
 | **M-I** | **Ambient chatter** | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |
@@ -609,7 +618,8 @@ itself is `shared/config/regions.config.ts`; the evaluator is
       `DayCycleService`). It carries `source`, caches a server answer for the
       day, falls back to `utcDayKey(now)` with `source: 'local'`, and logs
       clock skew rather than silently preferring the device. The `@Public()`
-      half is in api-time and is not verifiable from this submodule
+      half landed in api-time on 2026-09-28 (`PmdController`, `clock-read`
+      throttle), after the raid 401 was seen in production
 - [x] ~~`todayUtcKey()`~~ **`utcDayKey()` / `localDayKey()`** in
       `pmd-contracts` — shipped, and as TWO functions rather than one, which
       is the part the ticket got wrong: `libs/pmd-contracts/src/day-key.ts`
