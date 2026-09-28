@@ -439,7 +439,7 @@ and *who spars*, both of which are online by nature.
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
 - [x] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection — shipped
 - [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
-- [ ] Seal glyph + "Registered" label on rows, cards, sidebar, ghosts; `vf` presence field
+- [x] Seal glyph + "Registered" label on rows, cards, sidebar, ghosts; `vf` presence field — shipped in 73cf1c0a (#24): `shared/components/registered-seal/registered-seal.component.ts` (glyph and word, both states) in `team-management-dialog` rows, `party-sidebar.component.ts` and `party-status-dialog`; hub ghosts append the seal and label when `vf === 1` (`hub-world.scene.ts:1431`); `vf` is on the presence payload (`party-session.service.ts:220,1834`) and set on hub entry (`hub-world.scene.ts:365`)
 - [ ] Doc 24's `PmdVaultPokemon` folded into the register; doc 25's lobby reads attestations
 - [ ] Offline queues for registration and release; airplane-mode e2e (deploy-time)
 
