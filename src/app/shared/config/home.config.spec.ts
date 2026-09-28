@@ -1,5 +1,11 @@
 import { BALANCE } from './balance.config';
-import { HOME_TIERS, homeGateSatisfied, homeTier } from './home.config';
+import {
+    HOME_TIERS,
+    HOME_TIER_COUNT,
+    clampHomeTier,
+    homeGateSatisfied,
+    homeTier,
+} from './home.config';
 
 describe('home.config', () => {
     it('defines the five tiers in order, campsite first', () => {
@@ -45,5 +51,27 @@ describe('home.config', () => {
         for (const def of HOME_TIERS.slice(1)) {
             expect(def.hintKey).toBe(`story.home.persian.tier${def.tier}.hint`);
         }
+    });
+
+    describe('clampHomeTier', () => {
+        it('counts the tiers HOME_TIERS defines', () => {
+            expect(HOME_TIER_COUNT).toBe(HOME_TIERS.length);
+        });
+
+        it('passes every real tier through unchanged', () => {
+            for (const def of HOME_TIERS) expect(clampHomeTier(def.tier)).toBe(def.tier);
+        });
+
+        it('clamps out-of-range, fractional and non-numeric tiers to a real one', () => {
+            const last = HOME_TIER_COUNT - 1;
+            expect(clampHomeTier(-1)).toBe(0);
+            expect(clampHomeTier(-Infinity)).toBe(0);
+            expect(clampHomeTier(Number.NaN)).toBe(0);
+            expect(clampHomeTier(1.9)).toBe(1);
+            expect(clampHomeTier(-0.5)).toBe(0);
+            expect(clampHomeTier(last + 1)).toBe(last);
+            expect(clampHomeTier(99)).toBe(last);
+            expect(clampHomeTier(Infinity)).toBe(last);
+        });
     });
 });

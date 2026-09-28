@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
@@ -89,8 +90,7 @@ export const EXTERIOR_ID = 'yard';
  * difference between one import and an import cycle.
  */
 export function yardRadius(tier: number): number {
-    const table = BALANCE.yardRadiusByTier;
-    return table[Math.max(0, Math.min(table.length - 1, Math.floor(tier)))];
+    return BALANCE.yardRadiusByTier[clampHomeTier(tier)];
 }
 
 /** The yard's grid at a tier — always odd-sided, so the door has a centre. */
@@ -267,8 +267,7 @@ export function reachableFrom(
 /** What the tier allows. Caps live in BALANCE, indexed by tier (doc 22 §9). */
 export function slotCap(tier: number, exterior: boolean): number {
     const table = exterior ? BALANCE.homeExteriorSlotsByTier : BALANCE.homeSlotsByTier;
-    const clamped = Math.max(0, Math.min(table.length - 1, Math.floor(tier)));
-    return table[clamped];
+    return table[clampHomeTier(tier)];
 }
 
 export interface PlacementContext {
@@ -482,6 +481,5 @@ export function itemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
 
 /** Room shapes for a tier (doc 22 §1.1): tier 0 is a tent, with no grid. */
 export function roomsForTier(tier: number): { w: number; h: number }[] {
-    const clamped = Math.max(0, Math.min(BALANCE.homeRoomsByTier.length - 1, Math.floor(tier)));
-    return BALANCE.homeRoomsByTier[clamped].map(([w, h]) => ({ w, h }));
+    return BALANCE.homeRoomsByTier[clampHomeTier(tier)].map(([w, h]) => ({ w, h }));
 }
