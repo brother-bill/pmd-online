@@ -1,3 +1,4 @@
+import type { MoveCategory } from '@pkmn/data';
 import type {
     PMDMoveRange,
     PMDMoveTarget,
@@ -28,6 +29,8 @@ export interface PMDMoveOverride {
     /** `column` = a strike from above rather than a cast along the line. */
     beamShape?: PMDBeamShape;
     pmdPower?: number; // override basePower for PMD balance
+    /** The EoS category, where the dex's mainline one is a different move. */
+    pmdCategory?: MoveCategory;
     pmdAccuracy?: number; // override accuracy for PMD (0 = sure hit)
     pmdPp?: number; // override PP for PMD
     pmdDescription?: string; // PMD-authentic move description (preferred over @pkmn shortDesc)
@@ -169,6 +172,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         cutsCorners: true,
         animationType: 'projectile',
     },
+
+    // ─── EoS categories the dex disagrees with (doc 30 §1.1) ───
+    // Uproar is a 90-power Special attack in the mainline and a status move
+    // in Explorers of Sky: "afflicts the user and team members in the room
+    // with a Sleepless status". With its canon party range, the dex version
+    // hit the caster's own team for damage. See MOVE_INFLICTED_STATUSES.
+    uproar: { pmdCategory: 'Status', pmdPower: 0 },
 
     // ─── Beams (doc 30 §3.3, A5) ───
     // `Beam` / `Beam_Pink` / `Beam_2` are the head-body-tail sheets from

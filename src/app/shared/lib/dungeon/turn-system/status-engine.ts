@@ -163,6 +163,15 @@ interface StatusMeta {
     /** Hard turn cap on bosses, applied after the halved-duration rule. */
     bossMaxTurns?: number;
     /**
+     * Accuracy stages this state takes off (negative) the HOLDER's own
+     * attacks, on the PMD 0–20 scale — the same units as a Sand Attack's
+     * stage drop and Compound Eyes' bonus, and added at the same place:
+     * `CombatResolver.checkAccuracy`, never written into `statStages`, so
+     * the penalty ends with the state rather than outliving it the way a
+     * stored stage would. Read through `statusAccuracyStages`.
+     */
+    accuracyStages?: number;
+    /**
      * The line printed as it lands. `data` is the state's own payload — the
      * second argument exists for Disable, the one state whose message is
      * meaningless without naming the move it just shut ("had a move sealed!"
@@ -609,6 +618,59 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.magnetRise.applied'),
         expireMsg: msg('dungeon.log.status.magnetRise.expired'),
     },
+
+    // ─── The three G4d's audit named (doc 30 §1.1) ───
+    // Each has a move for a producer and a shipped description for a spec.
+    // Their durations live here, in the table, rather than in BALANCE: they
+    // are the per-status rule the way sleep's [3, 6] is, and none of them
+    // has a second number (a damage, a cadence) that would want a knob.
+    // Boss caps are the exotic eight's, for the eight's reason.
+    whiffer: {
+        label: 'Whiffer',
+        glyph: '💨',
+        // No sheet in the icon set means "whiffed"; a pale sword — the
+        // attack itself, drained of colour — is the pick. One line to swap.
+        icon: 'Sword_White.None',
+        major: false,
+        duration: [10, 10],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        // The floor of the 0–20 scale from neutral: x0.25 on every roll the
+        // holder makes. "Fails to deliver ALMOST all of its moves" is the
+        // shipped description, and a quarter is as far as the stage table
+        // goes — a sure-hit move stays sure, as it does under Sand Attack.
+        accuracyStages: -10,
+        applyMsg: msg('dungeon.log.status.whiffer.applied'),
+        expireMsg: msg('dungeon.log.status.whiffer.expired'),
+    },
+    sleepless: {
+        label: 'Sleepless',
+        glyph: '👀',
+        icon: 'Exclaim_DarkBlue.None',
+        // Not major: a burned Pokémon can still be kept awake, and Uproar
+        // lays it on a whole room of teammates who may be carrying anything.
+        major: false,
+        // Not `beneficial` either, although Uproar is cast on your own side:
+        // Worry Seed is its other producer, and on a foe it is the thing
+        // standing between that foe and its Rest. A Wonder Tile or a Natural
+        // Cure lifting it is the same "status problem" reading either way.
+        duration: [10, 10],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.sleepless.applied'),
+        expireMsg: msg('dungeon.log.status.sleepless.expired'),
+    },
+    embargo: {
+        label: 'Embargo',
+        glyph: '⛔',
+        icon: 'Question_Red.None',
+        major: false,
+        duration: [10, 10],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.embargo.applied'),
+        expireMsg: msg('dungeon.log.status.embargo.expired'),
+    },
 };
 
 /**
@@ -627,6 +689,20 @@ export const SLEEP_STATUSES: readonly StatusType[] = ['sleep', 'napping', 'night
 export function isAsleep(entity: DungeonEntity): boolean {
     return SLEEP_STATUSES.some(type => hasStatus(entity, type));
 }
+
+/**
+ * What Sleepless shuts out, and what laying it takes off (doc 30 §1.1):
+ * the sleep family plus Yawn, the drowsiness that ends in one.
+ *
+ * Both halves come from Explorers of Sky keeping every one of these in a
+ * SINGLE slot — a Pokémon is asleep, napping, dreaming, drowsy or sleepless,
+ * never two at once. So while Sleepless holds none of the others can land,
+ * and laying it on a sleeper REPLACES the sleep: Uproar's shipped
+ * description says it "also awakens sleeping team members", and Worry Seed
+ * on a sleeper is the same slot being overwritten. A nap ended that way
+ * pays nothing, the same as a nap ended by a hit.
+ */
+export const SLEEPLESS_BLOCKS: readonly StatusType[] = [...SLEEP_STATUSES, 'yawn'];
 
 /**
  * Damage-over-time cadence: deal `damage` every `everyTurns` world ticks.
@@ -891,6 +967,36 @@ export function floatsOverGround(entity: DungeonEntity, moveType?: string): bool
 }
 
 /**
+ * The accuracy stages the holder's own states put on every roll it makes
+ * (`StatusMeta.accuracyStages`) — today only Whiffer's. Summed, so a second
+ * state of the shape is a row in the table and not a branch here; the
+ * caller clamps to the 0–20 scale with everything else it adds.
+ */
+export function statusAccuracyStages(entity: DungeonEntity): number {
+    return getStatuses(entity).reduce(
+        (sum, s) => sum + (STATUS_META[s.type]?.accuracyStages ?? 0),
+        0,
+    );
+}
+
+/** Sleepless (doc 30 §1.1): nothing in `SLEEPLESS_BLOCKS` can land. */
+export function isSleepless(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'sleepless');
+}
+
+/**
+ * Embargo (doc 30 §1.1): "a Pokémon with the Embargo status can't use
+ * items", in the shipped move description's words. The whole of "use" —
+ * eating, smashing an orb, reading a TM AND throwing — and nothing that is
+ * not the holder's own act: a teammate may still feed it or throw to it,
+ * and its HELD item keeps working, because holding is not using.
+ * `ItemUseHandler` is the one gate.
+ */
+export function isEmbargoed(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'embargo');
+}
+
+/**
  * PMD status condition engine (design doc 07). Pure logic — no Phaser.
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
@@ -939,6 +1045,8 @@ export class StatusEngine {
         // said the opposite of what it means (the immune list is a blocklist,
         // and this is the one state with an allow-list of exactly one type).
         if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return refuse();
+        // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
+        if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return refuse();
         if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return refuse();
         if (entity.isBoss && meta.bossBlocked) return refuse();
         if (this.isItemImmune(entity, type)) return refuse();
@@ -962,9 +1070,17 @@ export class StatusEngine {
         // are majors, so a Pokémon that has one cannot also have a burn — but
         // "take the state off, then refuse" is a shape that goes wrong the
         // first time somebody makes one of the sleeps minor.)
+        //
+        // Sleepless is the second state that supersedes, for the same
+        // one-slot reason read the other way round: it takes the sleep (or
+        // the drowsiness) OFF, which is how Uproar wakes a room. Being minor,
+        // it can never be refused by the one-major check below, so the
+        // deferral is only about the refusals above it.
         const superseded = type === 'nightmare'
             ? SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s))
-            : [];
+            : type === 'sleepless'
+              ? SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s))
+              : [];
         if (
             meta.major &&
             entity.statuses.some(
@@ -974,6 +1090,9 @@ export class StatusEngine {
             return refuse();
         }
         for (const slept of superseded) this.remove(entity, slept);
+        if (type === 'sleepless' && superseded.length > 0) {
+            addMessage?.('dungeon.log.status.sleepless.woke', { name: entity.speciesName });
+        }
 
         // Early Bird (sleep/yawn halved) and Natural Cure (nothing outlasts
         // five turns, including the untimed ones) act on the ROLLED number,
@@ -1576,6 +1695,12 @@ export function mapDexStatus(id: string): StatusType | null {
             return 'exposed';
         case 'magnetrise':
             return 'magnetRise';
+        // Embargo is the one of the last three with a dex volatile, and the
+        // shipped description agrees with it ("can't use items") — so it
+        // maps, and Muzzled stays the narrower "cannot eat" it was built as.
+        // Whiffer and Sleepless have none to map: see MOVE_INFLICTED_STATUSES.
+        case 'embargo':
+            return 'embargo';
         default:
             return null;
     }

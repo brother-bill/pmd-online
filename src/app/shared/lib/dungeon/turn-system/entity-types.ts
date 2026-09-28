@@ -34,6 +34,13 @@ export interface GridPosition {
  * Invisify Orb, Grimy Food, Run Away and Stench. Two of doc 30's ten are
  * still absent on purpose — see `UNMODELLED_STATUSES` in the wiki for which
  * and why.
+ *
+ * The sixth is the three G4d's audit of the shipped move descriptions named
+ * and left unbuilt: Whiffer, Sleepless and Embargo. Each has a MOVE for a
+ * producer — Embargo off its dex volatile, the other two off
+ * `MOVE_INFLICTED_STATUSES` in move-support.ts, because Smokescreen's dex
+ * entry is a stat drop, Uproar's is an attack and Worry Seed's is an
+ * ability swap, and none of those is what Explorers of Sky does.
  */
 export type StatusType =
     | 'sleep'
@@ -92,7 +99,13 @@ export type StatusType =
     /** Invisible: enemies cannot pick this one as a target. */
     | 'invisible'
     /** Magnet Rise: levitating — Ground-type moves pass underneath. */
-    | 'magnetRise';
+    | 'magnetRise'
+    /** Whiffer (Smokescreen): the holder's moves and swings mostly miss. */
+    | 'whiffer'
+    /** Sleepless (Uproar, Worry Seed): cannot fall asleep or grow drowsy. */
+    | 'sleepless'
+    /** Embargo: cannot use or throw items. Held items keep working. */
+    | 'embargo';
 
 export interface EntityStatus {
     type: StatusType;

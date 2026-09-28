@@ -22,6 +22,7 @@ import {
     mapDexStatus,
     mistBlocksStatDrop,
     screenScalarFor,
+    statusAccuracyStages,
     statusUnaffectedMessage,
 } from './status-engine';
 import {
@@ -76,6 +77,7 @@ import {
     CURSE_MOVE,
     DECOY_MOVE,
     DEFENSIVE_STATUS_MOVES,
+    MOVE_INFLICTED_STATUSES,
     NAPPING_MOVE,
     NON_GHOST_CURSE_BOOSTS,
     PERISH_SONG_MOVE,
@@ -1898,7 +1900,22 @@ export class CombatResolver {
         let boostDeltas: Record<string, number> = {};
         let healed = 0;
 
-        if (moveData?.boosts) {
+        // The last three exotics' move producers (doc 30 §1.1): each one's
+        // EoS effect is a status its dex entry does not carry, and it
+        // REPLACES that entry — Smokescreen no longer lowers a stage as well
+        // as causing Whiffer. The dex gives none of the three a status, a
+        // volatile or a heal, so the branches below have nothing to add.
+        const inflicted = MOVE_INFLICTED_STATUSES[moveName];
+        if (inflicted) {
+            attempted = true;
+            // Worry Seed's own shipped exception: "It doesn't affect a
+            // Pokémon with the Truant ability."
+            if (moveName === 'Worry Seed' && target.stats.ability === 'Truant') {
+                messages.push(statusUnaffectedMessage(target));
+            } else if (context.applyStatusToEntity?.(target, inflicted, attacker)) {
+                statusApplied.push(inflicted);
+            }
+        } else if (moveData?.boosts) {
             attempted = true;
             boostDeltas = this.applyStatStages(target, moveData.boosts, messages, attacker);
         }
@@ -2311,11 +2328,18 @@ export class CombatResolver {
         // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
         if (iqSureHit(attacker)) return true;
 
-        // Compound Eyes: a permanent accuracy stage bonus (PMD +2), clamped
-        // to the 0–20 PMD stage range.
-        const accStage = Math.min(
-            20,
-            (attacker.stats.statStages?.accuracy ?? 10) + abilityAccuracyStageBonus(attacker),
+        // Compound Eyes: a permanent accuracy stage bonus (PMD +2). Whiffer
+        // (doc 30 §1.1): the holder's own state takes stages OFF, in the same
+        // units and at the same place — it never touches `statStages`, so it
+        // ends with the state. Clamped to the 0–20 PMD stage range both ways.
+        const accStage = Math.max(
+            0,
+            Math.min(
+                20,
+                (attacker.stats.statStages?.accuracy ?? 10) +
+                    abilityAccuracyStageBonus(attacker) +
+                    statusAccuracyStages(attacker),
+            ),
         );
         // Sand Veil (its weather) and Tangled Feet (its confusion) are
         // conditional evasion stages the holder carries but never OWNS in
