@@ -100,6 +100,34 @@ export function deltaToDir(dx: number, dy: number): Direction8 {
     return sx < 0 ? 'left' : 'right';
 }
 
+/**
+ * Screen-space octants clockwise from 'right' (y grows down), indexed by
+ * `round(angle / 45°)` — the order `atan2` sweeps, so NOT DIR_ORDER.
+ */
+const OCTANT_DIRS = [
+    'right',
+    'down-right',
+    'down',
+    'down-left',
+    'left',
+    'up-left',
+    'up',
+    'up-right',
+] as const satisfies readonly Direction8[];
+
+/**
+ * Snap an angle (radians, `Math.atan2(dy, dx)` in screen space) to the
+ * nearest octant, so every direction gets an equal 45° arc. The old
+ * sign-per-axis mapping (deltaToDir) gave the cardinals a ~0° arc on a pad —
+ * an analog axis is never exactly 0, so any tilt read as a diagonal
+ * (2026-07-21). A boundary rounds toward +∞: +22.5° is 'down-right',
+ * -22.5° is 'right'; ±π are both 'left'.
+ */
+export function angleToDir8(radians: number): Direction8 {
+    const octant = ((Math.round(radians / (Math.PI / 4)) % 8) + 8) % 8;
+    return OCTANT_DIRS[octant];
+}
+
 /** Chessboard distance — PMD range/adjacency metric (diagonals count 1). */
 export function chebyshev(a: GridPosition, b: GridPosition): number {
     return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
