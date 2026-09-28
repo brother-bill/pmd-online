@@ -1,4 +1,9 @@
-import { LEASE_TTL_MS, RECONCILE_LEASE_KEY, ReconcileLease } from './reconcile-lease';
+import {
+    LEASE_MAX_WAIT_MS,
+    LEASE_TTL_MS,
+    RECONCILE_LEASE_KEY,
+    ReconcileLease,
+} from './reconcile-lease';
 
 /**
  * Two tabs of the game are two clients of one save. These tests stand in for
@@ -66,16 +71,21 @@ describe('reconcile lease (one reconciler per device)', () => {
     });
 
     it('wakes a waiting tab when the holder answers', async () => {
+        vi.useFakeTimers();
         const holder = new ReconcileLease('tab-a');
         const waiter = new ReconcileLease('tab-b');
         holder.acquire();
 
         let woke = false;
         const wait = waiter.waitForRelease().then(() => (woke = true));
-        await new Promise(resolve => setTimeout(resolve, 50));
+        // Past the TTL, so it is the holder's renewal that keeps the waiter
+        // out, not a lease that simply has not expired yet.
+        await vi.advanceTimersByTimeAsync(LEASE_TTL_MS * 2);
         expect(woke).toBe(false);
 
         holder.release();
+        // Its next poll (a quarter-second one) finds the lease free.
+        await vi.advanceTimersByTimeAsync(1_000);
         await wait;
         expect(woke).toBe(true);
     });
@@ -86,10 +96,18 @@ describe('reconcile lease (one reconciler per device)', () => {
     });
 
     it('goes ahead rather than waiting forever on a holder that never answers', async () => {
+        vi.useFakeTimers();
         const holder = new ReconcileLease('tab-a');
         holder.acquire();
         // Degrading to "both tabs ask" beats a tab that never syncs again.
-        await new ReconcileLease('tab-b').waitForRelease(50);
+        let gaveUp = false;
+        void new ReconcileLease('tab-b').waitForRelease().then(() => (gaveUp = true));
+        await vi.advanceTimersByTimeAsync(LEASE_MAX_WAIT_MS - LEASE_TTL_MS);
+        expect(gaveUp).toBe(false);
+        // One more TTL reaches the bound, with the holder renewing throughout.
+        await vi.advanceTimersByTimeAsync(LEASE_TTL_MS);
+        expect(gaveUp).toBe(true);
+        expect(holder.held).toBe(true);
         holder.release();
     });
 });
