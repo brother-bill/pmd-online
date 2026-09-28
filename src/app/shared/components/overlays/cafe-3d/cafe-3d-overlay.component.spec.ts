@@ -4,13 +4,14 @@ import { Component, inject } from '@angular/core';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { Cafe3dOverlayComponent } from './cafe-3d-overlay.component';
 import { Cafe3dOverlayService } from '../../../../core/services/restaurant/cafe-3d-overlay.service';
 import { PondOverlayService } from '../../../../core/services/fishing/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { FullViewPanels } from '../full-view/full-view-panels';
+import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 
 /**
  * Spinda's Café in 3D, full view (owner playtest 2026-09-27: "the entire 3D
@@ -73,7 +74,9 @@ async function render() {
     await TestBed.configureTestingModule({
         imports: [Cafe3dOverlayComponent],
         // Manual: the kitchen's chunk is three.js and a WebGL canvas, neither
-        // of which this surface's spec is about.
+        // of which this surface's spec is about. Manual holds the block's
+        // trigger; `skipDeferredMetadata` below keeps compileComponents from
+        // importing the chunk anyway.
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: TranslationService, useValue: transStub },
@@ -95,6 +98,12 @@ async function render() {
 }
 
 describe("Spinda's Café in 3D — the kitchen in full view", () => {
+    // The kitchen's module graph is most of the game; importing it just to
+    // compile the surface cost the first test 1.5s alone and >5s in the full
+    // suite. Nothing here overrides or renders it, so it is never loaded.
+    let restoreDeferredMetadata: () => void;
+    beforeAll(() => (restoreDeferredMetadata = skipDeferredMetadata(Cafe3dOverlayComponent)));
+    afterAll(() => restoreDeferredMetadata());
     afterEach(() => TestBed.resetTestingModule());
 
     it('is a modal dialog named for the café, with Leave on the bar — not a CDK pane', async () => {
