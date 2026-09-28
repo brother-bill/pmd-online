@@ -4,11 +4,15 @@ import type { InteractVerb } from '../../config/furniture-registry';
 import {
     HOME_INTERACT,
     VISITOR_REFUSAL_KEY,
+    homeTableOpening,
     interactCells,
+    interactVerbOf,
     resolveHomeInteract,
     seatCell,
 } from './home-interact';
 import { EXTERIOR_ID } from './placement';
+import { YARD_GAME_IDS } from '../minigames/yard-games';
+import { MAX_ID_CHARS, parseTableHello } from '../multiplayer/parse';
 import type { PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -49,7 +53,7 @@ describe('HOME_INTERACT — the verb table', () => {
     it('names every verb the registry can declare, and nothing else', () => {
         const declared = new Set(
             Object.values(FURNITURE_REGISTRY)
-                .map(def => def.interact)
+                .map(def => interactVerbOf(def))
                 .filter((verb): verb is InteractVerb => !!verb),
         );
         for (const verb of declared) {
@@ -65,6 +69,12 @@ describe('HOME_INTERACT — the verb table', () => {
 
     it('keys every verb name as a full story literal (the validator scans those)', () => {
         for (const spec of Object.values(HOME_INTERACT)) {
+            // `play` alone says the piece's own name ("Chess Table") — the
+            // yard's prompt over the same table — and so carries no key.
+            if (spec.verb === 'play') {
+                expect(spec.nameKey).toBeNull();
+                continue;
+            }
             expect(spec.nameKey).toMatch(/^story\.home\.interact\.verb\.[a-z]+$/);
         }
     });
@@ -75,6 +85,8 @@ describe('HOME_INTERACT — the verb table', () => {
         expect(HOME_INTERACT.sleep.visitor).toBe(false);
         expect(HOME_INTERACT.chest.visitor).toBe(false);
         expect(HOME_INTERACT.water.visitor).toBe(false);
+        // The table pays whoever sat down, out of their own save.
+        expect(HOME_INTERACT.play.visitor).toBe(true);
     });
 });
 
@@ -208,5 +220,101 @@ describe('seatCell — where a sitter actually lands', () => {
         // rot 1 swaps the axes: the same bed is 3 wide and 2 deep.
         const bed = resolveHomeInteract(room([at('bed', 2, 1, 1)]), { x: 2, y: 1 }, OWNER)!.target;
         expect(seatCell(bed)).toEqual({ x: 3, y: 2 });
+    });
+});
+
+/**
+ * The Play Yard prize tables (doc 26 §5, #474): sold for tickets with the
+ * blurb "Opens the same lobby the yard's does", and until this spec, read by
+ * nothing — `table:` had no reader and the rows declared no `interact`.
+ */
+describe('home game tables — the `table:` hook', () => {
+    const PRIZE_TABLES = [
+        ['chess_table', 'chess'],
+        ['card_table', 'concentration'],
+        ['gummi_table', 'gummi-drop'],
+    ] as const;
+
+    it('every table row names a game the yard actually plays', () => {
+        const tables = Object.values(FURNITURE_REGISTRY).filter(def => def.table);
+        expect(tables.map(def => def.id).sort()).toEqual(
+            PRIZE_TABLES.map(([id]) => id).slice().sort(),
+        );
+        for (const def of tables) {
+            expect(YARD_GAME_IDS, def.id).toContain(def.table);
+            // The game IS the verb — a row spelling both could disagree.
+            expect(def.interact, def.id).toBeUndefined();
+            expect(interactVerbOf(def), def.id).toBe('play');
+        }
+    });
+
+    for (const [furnitureId, gameId] of PRIZE_TABLES) {
+        it(`${furnitureId} opens the ${gameId} lobby, from any side of it`, () => {
+            const table = at(furnitureId, 3, 2); // 2×2 from (3,2)
+            for (const cell of [
+                { x: 3, y: 2 },
+                { x: 4, y: 3 },
+                { x: 4, y: 4 }, // the tile in front: adjacent, like a chair
+            ]) {
+                const found = resolveHomeInteract(room([table]), cell, OWNER);
+                expect(found?.kind, `${furnitureId} at ${cell.x},${cell.y}`).toBe('verb');
+                expect(found!.target.verb.verb).toBe('play');
+                expect(homeTableOpening(found!.target.def, found!.target.item, 'owner-peer')).toEqual({
+                    gameId,
+                    tableId: `home:owner-peer:${table.instanceId}`,
+                });
+            }
+        });
+    }
+
+    it('lets a visitor sit down at the host\'s table — the same table id', () => {
+        const table = at('chess_table', 1, 1);
+        const owner = resolveHomeInteract(room([table]), { x: 1, y: 1 }, OWNER)!;
+        const visitor = resolveHomeInteract(room([table]), { x: 1, y: 1 }, VISITOR)!;
+        expect(visitor.kind).toBe('verb');
+        // At home `plotKey` is our own peer id; on a live visit it is the
+        // owner's. Both sides land on one id, which is what seats them at
+        // one board.
+        expect(homeTableOpening(visitor.target.def, visitor.target.item, 'owner-peer')).toEqual(
+            homeTableOpening(owner.target.def, owner.target.item, 'owner-peer'),
+        );
+    });
+
+    it('keeps two tables in one house, and one table in two houses, apart', () => {
+        const [a, b] = [at('chess_table', 0, 0), at('chess_table', 4, 0)];
+        const def = getFurnitureDef('chess_table')!;
+        const ids = new Set([
+            homeTableOpening(def, a, 'house-1')!.tableId,
+            homeTableOpening(def, b, 'house-1')!.tableId,
+            homeTableOpening(def, a, 'house-2')!.tableId,
+        ]);
+        expect(ids.size).toBe(3);
+    });
+
+    it('never builds a table id the wire parser would drop', () => {
+        const def = getFurnitureDef('gummi_table')!;
+        const item = at('gummi_table', 0, 0);
+        const longKey = `async:${'u'.repeat(80)}`;
+        const { tableId } = homeTableOpening(def, item, longKey)!;
+        expect(tableId.length).toBeLessThanOrEqual(MAX_ID_CHARS);
+        const hello = { tableId, gameId: 'gummi-drop', hostId: 'owner-peer', seq: 0 };
+        expect(parseTableHello(hello)).toEqual(hello);
+        // Folded, but still this house and this piece: stable, and distinct.
+        expect(homeTableOpening(def, item, longKey)!.tableId).toBe(tableId);
+        expect(homeTableOpening(def, item, `${longKey}x`)!.tableId).not.toBe(tableId);
+        expect(tableId.endsWith(`:${item.instanceId}`)).toBe(true);
+    });
+
+    it('leaves ordinary furniture as it was', () => {
+        // A plain table is still scenery, a chair still sits, a bed still sleeps.
+        expect(resolveHomeInteract(room([at('table', 0, 0)]), { x: 0, y: 0 }, OWNER)).toBeUndefined();
+        expect(homeTableOpening(getFurnitureDef('table')!, at('table', 0, 0), 'owner-peer')).toBeUndefined();
+        expect(
+            resolveHomeInteract(room([at('stump_chair_indoors', 3, 3)]), { x: 3, y: 3 }, OWNER)?.target.verb.verb,
+        ).toBe('sit');
+        expect(resolveHomeInteract(room([at('bed', 2, 1)]), { x: 2, y: 1 }, OWNER)?.target.verb.verb).toBe('sleep');
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            if (!def.table) expect(interactVerbOf(def), def.id).toBe(def.interact);
+        }
     });
 });

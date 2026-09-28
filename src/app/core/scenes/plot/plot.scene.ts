@@ -85,7 +85,7 @@ import {
     yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
-import { resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
+import { homeTableOpening, resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
 import type { HomeInteraction, InteractTarget } from '../../../shared/lib/home/home-interact';
 import {
     CELL_PX,
@@ -110,6 +110,8 @@ import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
+import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
+import type { TableDialogData } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
 /**
@@ -1735,14 +1737,17 @@ export class PlotScene extends DistrictScene {
         return this.debugGarden();
     }
 
-    /** "Sit", "Read" … — or the piece's name when the verb will refuse. */
+    /**
+     * "Sit", "Read" … — or the piece's name when the verb will refuse, or
+     * when the verb has no name of its own (a game table: "Chess Table").
+     */
     private interactionLabel(interaction: HomeInteraction): string {
         if (interaction.kind !== 'verb') return this.storyText(interaction.target.def.nameKey);
         const verb = interaction.target.verb;
         return this.storyText(
             verb.verb === 'water'
                 ? this.waterLabelKey(interaction.target.item)
-                : verb.nameKey,
+                : verb.nameKey ?? interaction.target.def.nameKey,
         );
     }
 
@@ -1889,6 +1894,17 @@ export class PlotScene extends DistrictScene {
                 }
                 void this.waterFlower(target, origin);
                 return true;
+            case 'play': {
+                // The Play Yard's own lobby, opened straight into this
+                // table's game (doc 26 §5) — solo against the townsfolk, or
+                // shared with everyone standing in this house, since the
+                // table id is keyed on the house rather than on who pressed.
+                const opening = homeTableOpening(target.def, target.item, this.visits.plotKey());
+                if (!opening) return false;
+                const data: TableDialogData = opening;
+                this.openHomeDialog(TableDialogComponent, data);
+                return true;
+            }
         }
     }
 
