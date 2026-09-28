@@ -1,3 +1,5 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
+
 /**
  * Gameplay RNG stream (design doc 10 §2 "determinism first").
  *
@@ -7,17 +9,6 @@
  * (doc 11). Unseeded (single-player free roam) it falls back to
  * Math.random, so nothing changes until a seed is set.
  */
-
-function mulberry32(seed: number): () => number {
-    let a = seed;
-    return () => {
-        a |= 0;
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 let current: () => number = () => Math.random();
 
@@ -60,12 +51,20 @@ export function withSeededRng<T>(seed: number, fn: () => T): T {
     }
 }
 
-/** Derive a floor seed from a run seed (stable, string-hash based). */
-export function floorSeedFrom(runSeed: number, floor: number): number {
-    let h = 2166136261 ^ runSeed;
-    h = Math.imul(h ^ floor, 16777619);
+/**
+ * Mix a 32-bit seed with a small integer into a stable sub-seed (FNV-style
+ * steps). THE sub-seed idiom: a floor of a run, a round of a match.
+ */
+export function mixSeed(seed: number, n: number): number {
+    let h = 2166136261 ^ seed;
+    h = Math.imul(h ^ n, 16777619);
     h = Math.imul(h ^ (h >>> 13), 16777619);
     return h | 0;
+}
+
+/** Derive a floor seed from a run seed (stable, string-hash based). */
+export function floorSeedFrom(runSeed: number, floor: number): number {
+    return mixSeed(runSeed, floor);
 }
 
 // ─── Roll helpers ───────────────────────────────────────────────────────

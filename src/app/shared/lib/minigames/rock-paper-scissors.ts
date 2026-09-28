@@ -1,7 +1,7 @@
 import { hashString } from '@singularity/pmd-contracts';
 
 import { BALANCE } from '../../config/balance.config';
-import { chance, pick, withSeededRng } from '../dungeon/rng';
+import { chance, mixSeed, pick, withSeededRng } from '../dungeon/rng';
 
 /**
  * Rock-paper-scissors: the rules, the set, and the opponent's hand
@@ -186,10 +186,7 @@ export function playRound(match: RpsMatch, player: RpsThrow): RpsMatch {
 
 /** Stable per-round sub-seed (the floor-seed idiom, same mixing). */
 function roundSeed(seed: number, round: number): number {
-    let h = 2166136261 ^ seed;
-    h = Math.imul(h ^ (round + 1), 16777619);
-    h = Math.imul(h ^ (h >>> 13), 16777619);
-    return h | 0;
+    return mixSeed(seed, round + 1);
 }
 
 export function isDecided(match: RpsMatch): boolean {
