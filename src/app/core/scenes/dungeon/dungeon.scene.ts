@@ -6211,6 +6211,7 @@ export class DungeonScene extends BaseScene {
                 isBossRecruit: true,
                 weekKey,
                 origin: 'raid',
+                prizeSource: 'weekly-raid',
                 run: this.prizeRun(def.id),
             });
             const held = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -6239,6 +6240,7 @@ export class DungeonScene extends BaseScene {
             // silently-dropped legendary would be the worst possible bug here.
             toStorage: true,
             origin: 'raid',
+            prizeSource: 'weekly-raid',
             run: this.prizeRun(def.id),
         });
         await this.saveService.markRaidClaimed(weekKey);
@@ -6305,6 +6307,8 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const moves = await getDefaultMoveset(def.boss.species, level);
+        // No `prizeSource`: a story boss moved to join is a recruit, not a
+        // prize, and it has no run to name — so it writes no ledger row.
         await this.saveService.addToRoster(def.boss.species, level, {
             moves,
             isBossRecruit: true,
@@ -8482,6 +8486,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     toStorage: true,
                     origin: 'boss',
+                    prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
@@ -8496,6 +8501,7 @@ export class DungeonScene extends BaseScene {
                     shiny: true,
                     isBossRecruit: true,
                     origin: 'boss',
+                    prizeSource: 'pit-trial',
                     run: this.prizeRun(PIT_ID),
                 });
                 this.dungeonTurnStore.addMessage(
