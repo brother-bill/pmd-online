@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById } from '../../../config/dungeon-registry';
 import { getItemDef } from '../../../config/item-registry';
@@ -479,7 +479,7 @@ export class BulletinBoardDialogComponent {
     protected readonly runStates = signal<PmdRunState[]>([]);
     /** Same seeded board the server generates (doc 05 §2 offline fallback). */
     protected readonly missions = signal<Mission[]>(
-        generateDailyBoard(new Date().toISOString().slice(0, 10)),
+        generateDailyBoard(utcDayKey(new Date())),
     );
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);

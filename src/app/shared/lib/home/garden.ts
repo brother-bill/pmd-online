@@ -1,4 +1,4 @@
-import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { hashString, mulberry32, parseDayKey, utcDayKey } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import {
     FLOWER_COLOUR_TINT,
@@ -296,24 +296,19 @@ export function flowerLook(item: PlacedItem, gardenDay?: string): FlowerLook | n
  * Calendar-day arithmetic on a `YYYY-MM-DD` key.
  *
  * Parse at UTC midnight, matching DailyCycleService and avoiding daylight
- * saving offsets when replaying the history of a closed client.
+ * saving offsets when replaying the history of a closed client. `parseDayKey`
+ * round-trips, so an impossible date (`2026-02-31`) is null, not a roll-over.
  */
 function dayKeyToUtc(key: string): number | null {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
-    const time = Date.parse(`${key}T00:00:00.000Z`);
-    return Number.isNaN(time) ? null : time;
+    return parseDayKey(key)?.getTime() ?? null;
 }
 
 const DAY_MS = 86_400_000;
 
-function utcToDayKey(time: number): string {
-    return new Date(time).toISOString().slice(0, 10);
-}
-
 /** `key` plus `days` calendar days. Invalid in, same key out. */
 export function dayKeyAdd(key: string, days: number): string {
     const time = dayKeyToUtc(key);
-    return time === null ? key : utcToDayKey(time + days * DAY_MS);
+    return time === null ? key : utcDayKey(new Date(time + days * DAY_MS));
 }
 
 /**

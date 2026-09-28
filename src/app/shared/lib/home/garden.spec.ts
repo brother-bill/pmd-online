@@ -170,6 +170,18 @@ describe('day keys (doc 24: pacing is the LOCAL day)', () => {
         expect(dayKeyAdd('nope', 3)).toBe('nope');
     });
 
+    it('rejects an impossible calendar date instead of rolling it over', () => {
+        // 2026-02-31 used to parse as 2026-03-03 — the contracts parseDayKey
+        // round-trips, so it is as bad as any other key.
+        expect(dayKeyAdd('2026-02-31', 1)).toBe('2026-02-31');
+        expect(daysBetweenKeys('2026-02-31', '2026-03-03')).toBe(0);
+        expect(daysBetweenKeys('2026-03-01', '2026-13-01')).toBe(0);
+        expect(dayKeyAdd('2026-9-15', 1)).toBe('2026-9-15');
+        expect(laterDayKey('2026-09-15', '2026-02-31')).toBe('2026-09-15');
+        // A real leap day still counts.
+        expect(dayKeyAdd('2028-02-28', 1)).toBe('2028-02-29');
+    });
+
     it('keeps the garden pointer ahead of the calendar after a nap', () => {
         // Sleeping is the one in-home day advance (doc 31 §2.3), so the
         // pointer can lead the clock — and watering must stamp the pointer.
