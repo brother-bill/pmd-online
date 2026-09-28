@@ -1,3 +1,4 @@
+import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
@@ -15,7 +16,11 @@ import type { DungeonDef } from './dungeon-registry';
  */
 export const PIT_ID = 'the-pit';
 export const PIT_SEGMENT_FLOORS = 5;
-export const PIT_BOSS_INTERVAL = 50;
+/**
+ * Owned by the contracts, because the server's unlock audit checks a Pit
+ * prize's floor against it — one number, so the arenas and the check agree.
+ */
+export { PIT_BOSS_INTERVAL };
 export const PIT_ENTRY_LEVEL = 5;
 export const PIT_NAME = `Pit of ${DUNGEON_REGISTRY.length} Trials`;
 

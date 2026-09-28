@@ -609,6 +609,7 @@ describe('RegistryService — held raid prizes (doc 28 §4)', () => {
             isBossRecruit: true,
             weekKey: '2026-W37',
             origin: 'raid',
+            prizeSource: 'weekly-raid',
         });
         expect((await registry.pendingPrizes()).map(p => p.id)).toEqual([held.id]);
 
@@ -636,6 +637,7 @@ describe('RegistryService — held raid prizes (doc 28 §4)', () => {
             isBossRecruit: true,
             weekKey: '2026-W37',
             origin: 'raid',
+            prizeSource: 'weekly-raid',
         });
 
         expect(await registry.claimPrize(held.id)).not.toBeNull();
