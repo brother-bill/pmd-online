@@ -21,6 +21,58 @@ const MAX_WIDTH = 600;
 const MAX_HEIGHT = 400;
 /** Player-dot blink cadence. */
 const BLINK_MS = 450;
+/** Explored WALL fill. */
+const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
+
+/** Either kind of 2D context the minimap paints into. */
+type MinimapContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/**
+ * The explored tiles, parsed ONCE per change of the store's `"x,y"` list
+ * into numeric keys — so the per-tile wall scan and every marker test is a
+ * number lookup, never a template string built and hashed per tile.
+ */
+export class ExploredGrid {
+    private readonly keys = new Set<number>();
+
+    constructor(tiles: readonly string[]) {
+        for (const tile of tiles) {
+            const comma = tile.indexOf(',');
+            this.keys.add(ExploredGrid.key(Number(tile.slice(0, comma)), Number(tile.slice(comma + 1))));
+        }
+    }
+
+    has(x: number, y: number): boolean {
+        return this.keys.has(ExploredGrid.key(x, y));
+    }
+
+    /** Unique for any floor under 65536 tiles high. */
+    private static key(x: number, y: number): number {
+        return x * 65536 + y;
+    }
+}
+
+/**
+ * The static layer's surface: an OffscreenCanvas where there is one, a
+ * detached canvas where there is not. Never in the DOM either way.
+ */
+function createLayerCanvas(w: number, h: number): OffscreenCanvas | HTMLCanvasElement {
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    return canvas;
+}
+
+/** The walls, painted once and composited under every marker frame. */
+interface WallLayer {
+    readonly canvas: OffscreenCanvas | HTMLCanvasElement;
+    readonly ctx: MinimapContext;
+    explored: ExploredGrid;
+    terrain: number[][] | null;
+    w: number;
+    h: number;
+}
 
 /**
  * Floor minimap, PMD-style glass overlay (2026-07-18 redesign):
@@ -30,6 +82,11 @@ const BLINK_MS = 450;
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
  * blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
+ *
+ * TWO LAYERS. The walls only change when the explored set, the floor or the
+ * size does, so they are painted into an off-DOM layer and rebuilt then; a
+ * blink tick or an entity move composites that layer and redraws only the
+ * markers. The blink used to rescan every tile of the floor twice a second.
  *
  * WHAT YOU ARE ALLOWED TO SEE IS ONE PREDICATE (doc 06 §3.7). Every marker
  * family asks `shows(kind, x, y)`; nothing here tests for an item. X-Ray
@@ -140,6 +197,12 @@ export class DungeonMinimapComponent implements OnDestroy {
 
     private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('minimapCanvas');
 
+    /** Parsed once per explored-tiles change, not once per frame. */
+    private readonly explored = computed(() => new ExploredGrid(this.store.exploredTiles()));
+
+    /** Built on first paint; rebuilt only when what it shows changes. */
+    private wallLayer: WallLayer | null = null;
+
     /** Drives the player-dot blink; flipped on an interval. */
     private readonly blinkOn = signal(true);
     private readonly blinkTimer = setInterval(
@@ -148,10 +211,11 @@ export class DungeonMinimapComponent implements OnDestroy {
     );
 
     constructor() {
-        // Re-render on entity/exploration/POI changes AND each blink tick
+        // Re-render on entity/exploration/POI changes AND each blink tick —
+        // the wall layer inside it is only repainted when it is stale
         effect(() => {
             const entities = this.store.entities();
-            const exploredTiles = this.store.exploredTiles();
+            const explored = this.explored();
             const terrainData = this.store.terrainData();
             const stairs = this.store.minimapStairs();
             const items = this.store.minimapItems();
@@ -165,7 +229,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (!canvas) return;
 
             this.render(
-                canvas, entities, exploredTiles, terrainData, stairs, items, traps, downed,
+                canvas, entities, explored, terrainData, stairs, items, traps, downed,
                 blink, reveals, blinded,
             );
         });
@@ -182,7 +246,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             isPlayer: boolean;
             isAlly: boolean;
         }[],
-        exploredTiles: string[],
+        explored: ExploredGrid,
         terrainData: number[][] | null,
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
@@ -199,13 +263,17 @@ export class DungeonMinimapComponent implements OnDestroy {
         const floorH = terrainData?.[0]?.length ?? 32;
 
         // Size canvas to fit the full floor — set directly on element to avoid
-        // Angular signal binding resizing (which clears canvas after drawing)
+        // Angular signal binding resizing (which clears canvas after drawing).
+        // Only on a real change: assigning width/height reallocates the bitmap
+        // even when the number is the same.
         const w = Math.min(floorW * PIXELS_PER_TILE, MAX_WIDTH);
         const h = Math.min(floorH * PIXELS_PER_TILE, MAX_HEIGHT);
-        canvas.width = w;
-        canvas.height = h;
-        this.canvasWidth.set(w);
-        this.canvasHeight.set(h);
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+            this.canvasWidth.set(w);
+            this.canvasHeight.set(h);
+        }
 
         // Glass minimap: NOTHING is painted except explored walls + markers
         ctx.clearRect(0, 0, w, h);
@@ -217,10 +285,97 @@ export class DungeonMinimapComponent implements OnDestroy {
         // straight back when the Blinker does.
         if (blinded) return;
 
-        const exploredSet = new Set(exploredTiles);
         const tilesWide = Math.min(floorW, Math.floor(w / PIXELS_PER_TILE));
         const tilesHigh = Math.min(floorH, Math.floor(h / PIXELS_PER_TILE));
 
+        const layer = this.wallsFor(explored, terrainData, w, h, tilesWide, tilesHigh);
+        if (layer) ctx.drawImage(layer.canvas, 0, 0);
+
+        this.paintMarkers(
+            ctx, entities, explored, stairs, items, traps, downed, blink, reveals,
+            tilesWide, tilesHigh,
+        );
+    }
+
+    /**
+     * The wall layer for this explored set, floor and size — the cached one
+     * when none of the three has changed, which is every blink and every
+     * turn that revealed nothing. Null only where no 2D context exists.
+     */
+    private wallsFor(
+        explored: ExploredGrid,
+        terrainData: number[][] | null,
+        w: number,
+        h: number,
+        tilesWide: number,
+        tilesHigh: number,
+    ): WallLayer | null {
+        let layer = this.wallLayer;
+        if (
+            layer &&
+            layer.explored === explored &&
+            layer.terrain === terrainData &&
+            layer.w === w &&
+            layer.h === h
+        ) {
+            return layer;
+        }
+        if (!layer) {
+            const surface = createLayerCanvas(w, h);
+            const layerCtx = surface.getContext('2d') as MinimapContext | null;
+            if (!layerCtx) return null;
+            layer = { canvas: surface, ctx: layerCtx, explored, terrain: terrainData, w, h };
+            this.wallLayer = layer;
+        } else if (layer.canvas.width !== w || layer.canvas.height !== h) {
+            // Resizing reallocates, and clears, the bitmap
+            layer.canvas.width = w;
+            layer.canvas.height = h;
+        } else {
+            layer.ctx.clearRect(0, 0, w, h);
+        }
+        layer.explored = explored;
+        layer.terrain = terrainData;
+        layer.w = w;
+        layer.h = h;
+
+        // Explored WALL tiles only, as white outline blocks — floors, water
+        // and everything else stay transparent so the game shows through
+        const lctx = layer.ctx;
+        lctx.fillStyle = WALL_FILL;
+        for (let tx = 0; tx < tilesWide; tx++) {
+            for (let ty = 0; ty < tilesHigh; ty++) {
+                if (!explored.has(tx, ty)) continue;
+                const tileType = terrainData?.[tx]?.[ty] ?? 0;
+                if (tileType !== 0) continue; // only walls draw
+                lctx.fillRect(
+                    tx * PIXELS_PER_TILE,
+                    ty * PIXELS_PER_TILE,
+                    PIXELS_PER_TILE,
+                    PIXELS_PER_TILE,
+                );
+            }
+        }
+        return layer;
+    }
+
+    /** Everything that moves or blinks, drawn over the composited walls. */
+    private paintMarkers(
+        ctx: MinimapContext,
+        entities: {
+            position: { x: number; y: number };
+            isPlayer: boolean;
+            isAlly: boolean;
+        }[],
+        explored: ExploredGrid,
+        stairs: MinimapStair[],
+        items: { x: number; y: number }[],
+        traps: MinimapTrap[],
+        downed: readonly DownedTeammate[],
+        blink: boolean,
+        reveals: readonly MinimapReveal[],
+        tilesWide: number,
+        tilesHigh: number,
+    ): void {
         /**
          * THE visibility rule for every marker on this map.
          *
@@ -234,28 +389,11 @@ export class DungeonMinimapComponent implements OnDestroy {
         const leader = entities.find(e => e.isPlayer)?.position;
         const radius = BALANCE.xrayRevealRadiusTiles;
         const shows = (kind: MinimapReveal, x: number, y: number): boolean => {
-            if (exploredSet.has(`${x},${y}`)) return true;
+            if (explored.has(x, y)) return true;
             if (!reveals.includes(kind)) return false;
             if (radius === null) return true;
             return !!leader && chebyshev(leader, { x, y }) <= radius;
         };
-
-        // Explored WALL tiles only, as white outline blocks — floors, water
-        // and everything else stay transparent so the game shows through
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-        for (let tx = 0; tx < tilesWide; tx++) {
-            for (let ty = 0; ty < tilesHigh; ty++) {
-                if (!exploredSet.has(`${tx},${ty}`)) continue;
-                const tileType = terrainData?.[tx]?.[ty] ?? 0;
-                if (tileType !== 0) continue; // only walls draw
-                ctx.fillRect(
-                    tx * PIXELS_PER_TILE,
-                    ty * PIXELS_PER_TILE,
-                    PIXELS_PER_TILE,
-                    PIXELS_PER_TILE,
-                );
-            }
-        }
 
         const dot = (tx: number, ty: number, color: string, radius = PIXELS_PER_TILE * 0.45) => {
             ctx.fillStyle = color;
@@ -283,7 +421,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // reveal family, because a held item that hands you the hidden
         // staircase makes doc 30's discovery rule unobservable.
         for (const stair of stairs) {
-            if (!exploredSet.has(`${stair.x},${stair.y}`)) continue;
+            if (!explored.has(stair.x, stair.y)) continue;
             ctx.strokeStyle = stair.hidden ? '#ffcc33' : '#33ffee';
             ctx.lineWidth = 2;
             ctx.strokeRect(
@@ -303,7 +441,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // ruling is that nothing reveals traps you have not met, and X-Ray
         // Specs are named in it — that was a different pair of glasses in
         // the original games and this game does not have it. So the gate is
-        // `exploredSet` alone, and adding a 'traps' reveal family to the
+        // `explored` alone, and adding a 'traps' reveal family to the
         // registry would not be enough to switch it on.
         //
         // A cross rather than a fourth dot colour: 1.4.1 again — the marker
@@ -317,7 +455,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         ctx.lineWidth = 1.5;
         const armPx = PIXELS_PER_TILE * 0.38;
         for (const trap of traps) {
-            if (!exploredSet.has(`${trap.x},${trap.y}`)) continue;
+            if (!explored.has(trap.x, trap.y)) continue;
             const cx = trap.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
             const cy = trap.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
             ctx.beginPath();
@@ -333,7 +471,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // map, so "somebody is down here" survives greyscale, and the same
         // yellow because they are still your teammate and not a hazard.
         //
-        // Deliberately NOT routed through `shows()` or `exploredSet`, which
+        // Deliberately NOT routed through `shows()` or `explored`, which
         // makes this the one marker that can appear on ground you have never
         // walked. That is the whole point of the notice the owner asked for:
         // where your friend fell is PARTY knowledge (the rail already shows

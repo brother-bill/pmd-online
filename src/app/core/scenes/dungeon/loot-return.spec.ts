@@ -73,6 +73,7 @@ describe('expedition loot comes home to the bag', () => {
             input: {},
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             persistLeader: async () => {},
+            crashReports: { reportRejection: () => () => undefined },
             collectPartySummary: () => [],
             activeMissions: [],
             missionClientSprites: new Map(),
