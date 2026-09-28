@@ -257,6 +257,14 @@ export interface EntityStats {
     level: number;
     /** Total accumulated experience; lazily seeded from level (doc 03 §5). */
     xp?: number;
+    /**
+     * First-clear level cap (doc 02 §3.1, `progression/first-clear-cap.ts`):
+     * present only on a party body entered BELOW its real level. `level` is
+     * then the cap it fights at, while `xp` is still the Pokémon's REAL total
+     * — earned XP banks there and the body does not level mid-run. Absent on
+     * everything else, which is every enemy and every uncapped ally.
+     */
+    levelCap?: number;
     /** IQ points (doc 16), plumbed from the roster for IQ-skill effects. */
     iq?: number;
     /**

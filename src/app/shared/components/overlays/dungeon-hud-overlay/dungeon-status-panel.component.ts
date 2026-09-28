@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
 import type { StatusType } from '../../../lib/dungeon/turn-system';
@@ -14,6 +15,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 {{ player()?.speciesName }}
                 @if (player()?.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                 <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
+                @if (player()?.stats?.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
             </div>
             <div class="hp-bar">
                 <div
@@ -35,6 +37,7 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                     @if (ally.isShiny) {<span title="Shiny">✨</span> }{{ ally.speciesName }}
                     @if (ally.megaForme) {<span class="mega-tag" title="Mega evolved">MEGA</span> }
                     <span class="level-tag">Lv {{ ally.stats.level }}</span>
+                    @if (ally.stats.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
                 </div>
                 <div
                     class="hp-bar ally-hp"
@@ -146,6 +149,19 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 margin-left: 4px;
             }
 
+            /* First-clear level cap (doc 02 §3.1): the WORD says it, so the
+               tag reads the same with no colour at all (WCAG 1.4.1). The
+               outline keeps it apart from the level number beside it. */
+            .cap-tag {
+                margin-left: 4px;
+                padding: 0 4px;
+                border: 1px solid currentColor;
+                border-radius: 3px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                letter-spacing: 0.5px;
+                vertical-align: middle;
+            }
+
             .mega-tag {
                 margin-left: 4px;
                 padding: 0 4px;
@@ -241,6 +257,11 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
 export class DungeonStatusPanelComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly assets = inject(AssetService);
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
 
     protected readonly player = this.store.playerEntity;
 

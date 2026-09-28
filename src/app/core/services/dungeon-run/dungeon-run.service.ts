@@ -6,6 +6,7 @@ import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.co
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/missions/run-missions';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import type { CapRunKind } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bossLevel,
@@ -296,6 +297,19 @@ export class DungeonRunService {
     readonly isPit = computed(() => this._pitFloor() > 0);
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
+
+    /**
+     * Which entry rule governs this run's levels. Only an `'expedition'` —
+     * a registry dungeon entered as itself, rescues and party runs included —
+     * takes the first-clear cap (doc 02 §3.1); the pit, a raid and the dojo
+     * keep their own.
+     */
+    capRunKind(): CapRunKind {
+        if (this.isPit()) return 'pit';
+        if (this.isRaid()) return 'raid';
+        if (this.isDojo()) return 'dojo';
+        return 'expedition';
+    }
 
     /**
      * Force the seed the next run started WITHOUT one will use (e2e only —

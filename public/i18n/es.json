@@ -144,6 +144,7 @@
             "slot_you": "Tú",
             "slot_online": "En línea",
             "member_level": "Nv {{level}}",
+            "member_level_capped": "Nv {{level}} → Nv {{cap}} (limitado)",
             "bag_heading": "Bolsa",
             "bag_summary": "{{used}}/{{cap}} huecos usados · {{items}} objetos",
             "story_quests_heading": "Misiones de historia aquí",
@@ -183,6 +184,13 @@
                 "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
+            },
+            "first_clear": {
+                "rule": "Primera superación: equipo limitado a Nv {{level}}",
+                "affects": "Entran con Nv {{level}}: {{names}}",
+                "member": "{{species}} (Nv {{level}})",
+                "affects_none": "Nadie de tu equipo lo supera.",
+                "terms": "Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece."
             },
             "raid_rule": {
                 "claim": "Si ganáis, un compañero que no lo haya reclamado esta semana se lleva a {{boss}}.",
@@ -4818,6 +4826,8 @@
                 "vitamin": "{{name}} drank the {{item}}! Its power grew!",
                 "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "level-up-banked": "¡{{name}} se comió {{item}}! Su nivel real subió a {{level}}.",
+                "level-down-banked": "{{name}} se comió {{item}}... Su nivel real bajó a {{level}}.",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
@@ -5105,7 +5115,8 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
-                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
+                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
+                "level-up-banked": "¡El nivel real de {{name}} subió a {{level}}! (Limitado aquí hasta la primera superación)."
             },
             "bazaar": {
                 "broke": "You cannot afford that.",
@@ -5141,6 +5152,9 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!"
             }
+        },
+        "hud": {
+            "level_capped": "Limitado"
         }
     },
     "title": {

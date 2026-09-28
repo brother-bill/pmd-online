@@ -144,6 +144,7 @@
             "slot_you": "きみ",
             "slot_online": "オンライン",
             "member_level": "Lv {{level}}",
+            "member_level_capped": "Lv {{level}} → Lv {{cap}}（制限）",
             "bag_heading": "バッグ",
             "bag_summary": "{{used}}/{{cap}}枠使用 ・ 道具{{items}}個",
             "story_quests_heading": "ここで受けられる物語の依頼",
@@ -183,6 +184,13 @@
                 "copies": "チームはLv {{level}}のコピーとして入る — 中で上がったレベルは持ち帰れない。",
                 "segments": "{{floors}}フロアごとに、次のダンジョンの地形とポケモンに変わる。",
                 "items": "道具は本物：バッグはふつうの探検と同じように出入りする。"
+            },
+            "first_clear": {
+                "rule": "初回クリア：パーティはLv {{level}}に制限",
+                "affects": "Lv {{level}}で入る：{{names}}",
+                "member": "{{species}}（Lv {{level}}）",
+                "affects_none": "パーティにこのレベルを超えるポケモンはいない。",
+                "terms": "わざはそのまま。経験値は本来のレベルに入る。一度クリアすれば制限はなくなる。"
             },
             "raid_rule": {
                 "claim": "勝てば、今週まだ受け取っていない仲間ひとりが{{boss}}を連れて帰れる。",
@@ -4818,6 +4826,8 @@
                 "vitamin": "{{name}} drank the {{item}}! Its power grew!",
                 "level-up": "{{name}} ate the {{item}}! Grew to level {{level}}!",
                 "level-down": "{{name}} ate the {{item}}... Fell to level {{level}}!",
+                "level-up-banked": "{{name}}は{{item}}を食べた！本来のレベルが{{level}}に上がった。",
+                "level-down-banked": "{{name}}は{{item}}を食べた…本来のレベルが{{level}}に下がった。",
                 "revive-passive": "Can't use the {{item}} directly. It activates automatically when a team member faints.",
                 "escape": "{{name}} used the {{item}}! Escaping the dungeon...",
                 "gummi": "{{name}} ate the {{item}}! Belly restored a little.",
@@ -5105,7 +5115,8 @@
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
-                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)"
+                "level-up": "{{name}} grew to level {{level}}! (+{{hp}} HP)",
+                "level-up-banked": "{{name}}の本来のレベルが{{level}}に上がった！（初回クリアまではここで制限中）"
             },
             "bazaar": {
                 "broke": "You cannot afford that.",
@@ -5141,6 +5152,9 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!"
             }
+        },
+        "hud": {
+            "level_capped": "制限"
         }
     },
     "title": {

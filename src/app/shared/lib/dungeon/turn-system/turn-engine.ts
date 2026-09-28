@@ -76,6 +76,8 @@ import {
     xpForLevel,
     xpYield,
     PMD_RECRUIT_DATA,
+    bankedLevel,
+    isLevelCapped,
 } from '../progression';
 import type { RecruitModifiers } from '../progression';
 import { burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
@@ -5554,6 +5556,7 @@ export class TurnEngine implements TurnEngineContext {
                 Math.round((shareXp(total, isKillersShare) * iqXpMultiplier(member)) / shares),
             );
 
+            const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
             // leader's — the 50% ally split was invisible before
@@ -5561,6 +5564,21 @@ export class TurnEngine implements TurnEngineContext {
                 name: member.speciesName,
                 amount: gained,
             });
+
+            // First-clear cap (doc 02 §3.1): the XP is the real Pokémon's and
+            // stays banked; the body keeps fighting at the cap. The log still
+            // says when the real level rises, since that is news the player
+            // would otherwise only find in town.
+            if (isLevelCapped(member.stats)) {
+                const levelAfter = bankedLevel(member.stats);
+                if (levelAfter > levelBefore) {
+                    this.addMessage('dungeon.log.exp.level-up-banked', {
+                        name: member.speciesName,
+                        level: levelAfter,
+                    });
+                }
+                continue;
+            }
 
             const newLevel = levelForXp(member.stats.xp);
             if (newLevel > member.stats.level) {

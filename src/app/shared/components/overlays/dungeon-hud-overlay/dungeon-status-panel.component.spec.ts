@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 );
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
@@ -18,7 +19,18 @@ import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
  * decoration (`alt=""`: WCAG 1.4.1 / 4.1.2, never icon-only).
  */
 
-function render(statuses: { type: string; turnsLeft: number }[]) {
+interface RenderStats {
+    hp: number;
+    maxHp: number;
+    level: number;
+    levelCap?: number;
+}
+
+function render(
+    statuses: { type: string; turnsLeft: number }[],
+    stats: RenderStats = { hp: 20, maxHp: 20, level: 5 },
+    allies: { id: string; speciesName: string; stats: RenderStats }[] = [],
+) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonStatusPanelComponent],
@@ -32,13 +44,20 @@ function render(statuses: { type: string; turnsLeft: number }[]) {
                         speciesName: 'Charmander',
                         isPlayer: true,
                         statuses,
-                        stats: { hp: 20, maxHp: 20, level: 5 },
+                        stats,
                     }),
-                    allyEntities: signal([]),
+                    allyEntities: signal(allies),
                     currentWeather: signal(null),
                     belly: signal(100),
                     maxBelly: signal(100),
                     bellyPercent: signal(100),
+                },
+            },
+            {
+                // The pack's own English, so the assertions read like the HUD
+                provide: TranslationService,
+                useValue: {
+                    instant: (key: string) => (key === 'dungeon.hud.level_capped' ? 'Capped' : key),
                 },
             },
             {
@@ -52,6 +71,8 @@ function render(statuses: { type: string; turnsLeft: number }[]) {
     const host = fixture.nativeElement as HTMLElement;
     return {
         chips: () => [...host.querySelectorAll<HTMLElement>('.status-badge')],
+        capTags: () => [...host.querySelectorAll<HTMLElement>('.cap-tag')],
+        names: () => [...host.querySelectorAll<HTMLElement>('.species-name')],
     };
 }
 
@@ -74,5 +95,32 @@ describe('the HUD status chips (doc 30 §3.1)', () => {
         // Frame 0 of the SAME strip the over-the-head badge plays
         expect(img.getAttribute('src')).toMatch(/\/icon\/Sleep\.None\.png$/);
         expect(img.getAttribute('alt')).toBe('');
+    });
+});
+
+describe('the HUD level of a first-clear-capped body (doc 02 §3.1)', () => {
+    it('shows the capped level and SAYS it is capped, in words', () => {
+        const hud = render([], { hp: 50, maxHp: 50, level: 20, levelCap: 20 });
+        const [leader] = hud.names();
+
+        expect(leader.textContent).toContain('Lv 20');
+        expect(hud.capTags().map(tag => tag.textContent?.trim())).toEqual(['Capped']);
+    });
+
+    it('tags a capped ally and leaves an uncapped one alone', () => {
+        const hud = render([], { hp: 20, maxHp: 20, level: 5 }, [
+            { id: 'a1', speciesName: 'Pikachu', stats: { hp: 40, maxHp: 40, level: 20, levelCap: 20 } },
+            { id: 'a2', speciesName: 'Bulbasaur', stats: { hp: 30, maxHp: 30, level: 12 } },
+        ]);
+        const [, pikachu, bulbasaur] = hud.names();
+
+        expect(pikachu.textContent).toContain('Lv 20');
+        expect(pikachu.querySelector('.cap-tag')?.textContent?.trim()).toBe('Capped');
+        expect(bulbasaur.querySelector('.cap-tag')).toBeNull();
+        expect(hud.capTags()).toHaveLength(1);
+    });
+
+    it('draws no tag on an uncapped leader', () => {
+        expect(render([]).capTags()).toEqual([]);
     });
 });

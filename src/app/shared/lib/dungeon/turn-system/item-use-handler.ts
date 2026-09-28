@@ -11,7 +11,7 @@ import { itemNeedsPartyTarget } from '../../items/item-target';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now, so the bag menu's "can't
 // learn it" row and this file's refusal ask one function (doc 03 §5).
-import { applyLevelUps, canLearnMove, xpForLevel } from '../progression';
+import { applyLevelUps, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
 import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
 import type {
     DungeonEntity,
@@ -754,6 +754,30 @@ export class ItemUseHandler {
             }
 
             case 'level-change': {
+                if (isLevelCapped(target.stats)) {
+                    // First-clear cap (doc 02 §3.1): the seed moves the REAL
+                    // level, which lives in the banked XP; the body keeps
+                    // fighting at the cap. A Doom Seed that brings the real
+                    // level down to the cap ends the cap — from there the
+                    // body IS its real level and levels like anyone else.
+                    const cap = target.stats.levelCap!;
+                    const real = Math.max(
+                        1,
+                        Math.min(100, bankedLevel(target.stats) + effect.delta),
+                    );
+                    target.stats.xp = xpForLevel(real);
+                    if (real <= cap) {
+                        target.stats.level = real;
+                        delete target.stats.levelCap;
+                    }
+                    context.addMessage(
+                        effect.delta > 0
+                            ? 'dungeon.log.item.level-up-banked'
+                            : 'dungeon.log.item.level-down-banked',
+                        { name: target.speciesName, item: name, level: real },
+                    );
+                    return true;
+                }
                 if (effect.delta > 0) {
                     const result = applyLevelUps(
                         target.stats,
