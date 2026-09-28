@@ -46,7 +46,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 
             .title {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
                 margin-bottom: 3px;
             }
 
@@ -56,7 +56,7 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
             }
 
             .objective.done {
-                color: #a5d6a7;
+                color: var(--pmd-ok);
                 text-decoration: line-through;
                 opacity: 0.8;
             }

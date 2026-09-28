@@ -227,7 +227,13 @@ interface Spoke {
                 box-sizing: border-box;
                 padding: clamp(3px, 0.8vmin, 9px);
                 background: var(--hud-panel-bg);
-                border: 2px solid var(--hud-panel-border, #80d8ff);
+                /* A colour, not a token nested in a shorthand:
+                   --hud-panel-border here is itself a whole border shorthand,
+                   and --pmd-menu-border below is a border-IMAGE value
+                   (url(...) 8); either makes the declaration invalid, so these
+                   edges were not drawn. --pmd-info, the colour the fallbacks
+                   named, is >= 7.9:1 over --hud-panel-bg (WCAG 1.4.11). */
+                border: 2px solid var(--pmd-info);
                 border-radius: 8px;
                 color: white;
                 text-align: center;
@@ -276,7 +282,7 @@ interface Spoke {
                 box-sizing: border-box;
                 padding: 10px;
                 background: var(--hud-panel-bg);
-                border: 2px solid var(--pmd-menu-border, #80d8ff);
+                border: 2px solid var(--pmd-info);
                 border-radius: 10px;
                 display: grid;
                 grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -346,7 +352,7 @@ interface Spoke {
                 line-height: 1;
                 color: white;
                 background: var(--hud-panel-bg);
-                border: 2px solid var(--pmd-menu-border, #80d8ff);
+                border: 2px solid var(--pmd-info);
                 border-radius: 6px;
             }
             /* Armed state is a WORD change as well as a border (1.4.1). */

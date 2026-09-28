@@ -854,7 +854,7 @@ const REPEATING_ACTIONS: ReadonlySet<InputAction> = new Set([
             }
 
             .row-held {
-                color: #80d8ff;
+                color: var(--pmd-info);
                 border: 1px solid rgba(128, 216, 255, 0.6);
                 border-radius: 3px;
                 padding: 0 3px;

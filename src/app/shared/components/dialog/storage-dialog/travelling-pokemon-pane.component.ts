@@ -257,7 +257,7 @@ type PaneState = TravellingListState | { kind: 'loading' };
             .level {
                 flex: 0 1 auto;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             /* The glyphs are outside the game font, so their own line box. */
@@ -317,7 +317,7 @@ type PaneState = TravellingListState | { kind: 'loading' };
                 margin: 4px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
         `,
     ],

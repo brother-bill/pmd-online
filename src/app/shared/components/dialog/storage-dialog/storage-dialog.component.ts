@@ -621,7 +621,7 @@ interface StorageCell {
             .usage {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .locked-note {
@@ -724,7 +724,7 @@ interface StorageCell {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #80d8ff;
+                color: var(--pmd-info);
             }
 
             .action {

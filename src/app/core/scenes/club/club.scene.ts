@@ -19,6 +19,7 @@ import {
     type ClubCastMember,
 } from '../../../shared/config/rhythm.config';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { CLUB_BGM } from '../../../shared/config/music-registry';
 import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -1601,7 +1602,7 @@ export class ClubScene extends BaseScene {
             accessoryDepthOffset: BALANCE.accessoryDepthOffsetSorted,
             addLabel: (x, y, name) =>
                 addWorldText(this, 1, x, y, name, ClubScene.GHOST_LABEL_PX, {
-                    color: '#80d8ff',
+                    color: PMD_INFO,
                     align: 'center',
                 })
                     .setOrigin(0.5, 1)

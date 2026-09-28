@@ -86,7 +86,12 @@ import { FullViewPanelsComponent } from '../full-view/full-view-panels.component
                 gap: 4px 8px;
                 padding: 4px 8px;
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                border-bottom: 1px solid var(--pmd-menu-border, rgba(255, 255, 255, 0.25));
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
+                   (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
+                border-bottom: 1px solid rgba(255, 255, 255, 0.5);
             }
             .bar-info {
                 flex: 1 1 auto;

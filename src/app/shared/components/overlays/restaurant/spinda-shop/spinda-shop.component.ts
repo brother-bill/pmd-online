@@ -201,7 +201,13 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 align-items: center;
                 gap: 8px;
                 padding: 4px 6px;
-                border: 1px solid var(--pmd-menu-border, #8a7a5a);
+                /* A colour, not --pmd-menu-border: that token is a
+                   border-IMAGE value (url(...) 8), which makes a border
+                   shorthand invalid, so the declaration was dropped and no
+                   edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
+                   frame's navy and this element's own fill (WCAG 1.4.11);
+                   --hud-panel-border, at 0.28, is only 2.5:1. */
+                border: 1px solid rgba(255, 255, 255, 0.5);
                 border-radius: 4px;
             }
             .row.locked {
