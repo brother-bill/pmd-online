@@ -7,6 +7,14 @@ be read from this run: the api-time source (the submodule is empty in
 planning worktrees) and singularity-infra. Every brief tells its agent to
 check the claims below against those before building on them._
 
+_Amended 2026-09-29 by the planning run of ticket #1114 (**plan only, no
+code**): parties form **in** the world, embark together and come back to it.
+That was phase 3; it is now part of phase 1 as the "1b" tickets. §0, §5.1,
+§6, §7, §7a (new), §9, §10, §12, §13, §15 and §16 changed. The operator
+settled six calls for the owner (party and world held at once, invite on a
+player, chat split, embark/away, return, one cap value); every call this
+run made beyond those is marked **Decided (#1114)** with its reason._
+
 > **Owner vision (2026-09-29):** "one server process that allows players to
 > join a public room with all of each other. Instead of p2p, it would try to
 > hold 50 connections at once. The world server would be full (can give it a
@@ -28,13 +36,24 @@ check the claims below against those before building on them._
   into deltas on a 100 ms tick, and enforces caps and rate limits. The
   existing `parse*` validators still run on the receiving client, unchanged.
 - **The client seam is a Trystero `Room` look-alike over a WebSocket.** It is
-  handed to the existing `PartySessionService` through the `JOIN_ROOM` seam
-  that already exists for tests. So the 33 consumers of that service (the
-  ghosts, the chat, the sidebar, the emote wheel) work in the world without
-  being edited. A server-side **action allow-list** decides which
-  channels ride the world in each phase.
-- **Dungeons, tables, spars, the café and home visits stay P2P parties.** In
-  phase 1 a player is in the world *or* in a party, never both.
+  handed to the existing `PartySessionService` through a `WORLD_ROOM` token
+  shaped like the `JOIN_ROOM` seam. A server-side **action allow-list**
+  decides which channels ride the world in each phase.
+- **The service holds a world room AND a party room at the same time**
+  (§7, amended by #1114). Its existing API keeps meaning **the party**, so
+  every party consumer (the dungeon, floor sync, tables, spars, the café,
+  home visits, rejoin, the sidebar) works unedited. About eight town sites
+  (the ghost layers, the presence send gate, emotes, chat) opt in to a new
+  world-aware read, and the same person seen in both rooms is shown once.
+- **Parties form in Zosma** (§7a). "Invite to party" on a player in the
+  world roster sends that one peer a party code, and nobody else sees it.
+  "Join by code" still works. Members stay in Zosma, and their ghosts and
+  roster rows carry a party tag, so several parties visibly share the town.
+- **Dungeons, tables, spars, the café and home visits stay P2P parties.** A
+  party embarks exactly as today, with floor sync unchanged. While a member
+  is in a dungeon their world socket stays open but idle, and the world
+  shows them as *away, in Tiny Woods*. When the run ends they are back in
+  Zosma, in the square (the gate's room), still in their party.
 - **Auth works like `/auth/sse-token`.** api-time mints a 60-second world
   ticket with a dedicated secret, and the world server verifies it locally.
   The world server never holds `JWT_ACCESS_SECRET`. Guests cannot enter, and
@@ -49,8 +68,12 @@ check the claims below against those before building on them._
   unreachable, the Zosma row says so and P2P parties work exactly as they do
   now.
 - **Strangers exchange Quick Chat and emotes only** (decided 2026-09-29,
-  §10.4). Free text stays in code-gated P2P parties. A flag-gated
-  free-text phase is designed but not built.
+  §10.4). Free text (Team Talk) works inside your party, which is
+  invite- or code-gated, and never rides the world. A flag-gated free-text
+  phase is designed but not built.
+- **The party cap is one number, `BALANCE.partyMaxPlayers` (8).** What
+  actually caps a run is the dungeon's own wire ceilings and the WebRTC
+  mesh. §7a.6 lists what raising it would take.
 
 ## §1 What this reverses, on purpose
 
@@ -62,8 +85,8 @@ Each one has to be answered here, not ignored.
 |---|---|---|
 | "No shared persistent town, no global lobby." A Trystero mesh falls over past about 8 peers | doc 19 §4, doc 20 §6 | A server relay (§3). The mesh limit was the reason, and a relay removes it |
 | "A server-relayed global chat is a moderation surface this project cannot staff" | doc 19 §4, doc 23 §1 | §10. Free text in the world is the one open owner question (§10.4) |
-| "No backend in the live session loop" | doc 10, app CLAUDE.md | Still true for dungeons and every table. The world is a second loop with a relay in it. That app CLAUDE.md line gets a Zosma exception when phase 1 ships (ticket 8) |
-| Party scoping is the consent boundary for Team Talk (owner, 2026-09-09) | doc 23 §1, §7 | §10.4 |
+| "No backend in the live session loop" | doc 10, app CLAUDE.md | Still true for dungeons and every table. The world is a second loop with a relay in it. That app CLAUDE.md line gets a Zosma exception when phase 1 ships (ticket 1b-8, which replaces ticket 8) |
+| Party scoping is the consent boundary for Team Talk (owner, 2026-09-09) | doc 23 §1, §7 | §10.4, §7a.4. Team Talk rides only the party room, and a party is still entered only by an invite or a code |
 
 ## §2 Shape
 
@@ -71,10 +94,10 @@ Each one has to be answered here, not ignored.
  browser (pmd-online)                         hub-eu-1 (k3s, FSN)
  ┌──────────────────────────┐   wss://world.pmd-online.com   ┌──────────────────────┐
  │ PartySessionService      │ ─────── Cloudflare Tunnel ───▶ │ pmd-world (1 pod)    │
- │   mode: 'world'          │                                │  worlds: Zosma(≤50)  │
- │   room = WorldRoom (WS)  │ ◀── tick deltas / msgs ─────── │          Chertan …   │
- │ same 38 actions, same    │                                │  rooms per world     │
- │ parse* on receive        │                                │  allow-list, limits  │
+ │   world = WorldRoom (WS) │                                │  worlds: Zosma(≤50)  │
+ │   party = Trystero room  │ ◀── tick deltas / msgs ─────── │          Chertan …   │
+ │   (both at once, §7)     │                                │  rooms per world     │
+ │ same parse* on receive   │   party ◀──P2P WebRTC──▶ peers │  allow-list, limits  │
  └──────────┬───────────────┘                                └──────────▲───────────┘
             │ POST /api/pmd/world/ticket (bearer)                        │ verify ticket
             ▼                                                            │ (shared HS256 secret,
@@ -175,6 +198,15 @@ The server keys fan-out on a **room key** that the client sets with a
 - `dungeon` and `plot` map to **no room**. The socket stays connected, sends
   nothing and receives nothing, so walking back out of a solo dungeon or your
   own plot drops you straight into the town again.
+  - **Away (#1114).** Entering a dungeon sends `room { key: null, away:
+    <dungeonId> }`. The server keeps that peer in the world's **roster**
+    (§13) as away, and in no room. So strangers stop rendering them, and the
+    roster reads "away — Tiny Woods". A plot sends `room { key: null }` with
+    no `away`. The roster shows that peer as "at home", with no plot owner
+    or id.
+  - An away peer **keeps its world seat** and is **never idle-kicked**
+    (`bye{idle}` applies only to a peer in a public room). A run can last an
+    hour, and a returning party must find Zosma with room for it.
 - Clients keep filtering by `location` exactly as they do today
   (`peersIn`, `DistrictScene.peersHere`). The server's filter is for
   bandwidth, not correctness.
@@ -229,6 +261,20 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   traffic never leaves the browser. That covers `runStart`, `intent`,
   `tblIntent`, `ckFrame`, `whereReq` and every other party channel.
   - Phase 1: `presence` (state), `chat` (msg), `emote` (msg).
+  - Phase 1, added by #1114: `pInvite` (msg, **targeted only**) and
+    `pInviteRe` (msg, **targeted only**), the party invite and its answer
+    (§7a.2). The server drops a targeted-only action sent without `to`, or
+    with a `to` that is not in the sender's world, and counts a strike. So an
+    invite's party code can never be broadcast, even by a modified client.
+  - **The presence projection (#1114).** The world carries a *town*
+    record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
+    species, badge, rankTier, accessories, location, x, y, dir, mv,
+    inCutscene, fs, vf, pt`. The client sends only these to the world, and
+    the server drops any other key in a `state` frame. That keeps the
+    party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
+    `homeOwner`, `homeRoom`) away from strangers. `WorldRoom` fills the
+    missing keys with `parsePresence`'s defaults before the receiver sees the
+    record.
   - Per-peer `rttProbe`/`rttReply` is O(n²) and **off**. The world's RTT is
     the socket's own ping, which `WorldRoom` reports.
 - **Why emotes are in phase 1.** The ticket text put emotes "later", but the
@@ -239,8 +285,9 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   the determinism guard in `combat-replay.golden.spec.ts`), Play Yard tables,
   the dojo and spars, the café kitchen, and home visits. They all depend on
   `electHost()` over a small, code-gated set of peers, and they are fine on
-  P2P. A relay adds nothing to them in phase 1. Launching a party *from* the
-  world is phase 3 (§15).
+  P2P. A relay adds nothing to them in phase 1. Forming a party *in* the
+  world and launching from it is phase 1 (§7a, #1114). The party's own
+  traffic still never touches the relay; only the invite does.
 
 ## §7 The client seam
 
@@ -250,24 +297,281 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   `onPeerLeave`, `getPeers`, `leave` and `ping`. Media methods throw. It
   opens the socket, sends `hello`, does the §5.2 state merge, reconnects with
   jittered backoff, and re-`hello`s with the server's `resume` token (§8).
-- `PartySessionService.joinWorld(worldId)` opens that room through a
-  `WORLD_ROOM` token, the same way `JOIN_ROOM` opens a Trystero one. Then
-  `mode` becomes `'world'`. In world mode it skips the `MAX_PEERS`
-  handshake, the RTT probes and the party-rejoin memory. It sends
-  `room.setRoom(...)` when the local presence location changes, and it keys
-  the chat-log wipe on the world id instead of `shareCode()`.
-- **World and party are mutually exclusive in phase 1.** Joining one leaves
-  the other, which is what the owner described ("instead of creating a
-  party"). The service holds one room.
-- `selfId`: in world mode the peer id is the one the server assigns in
-  `welcome`, and presence, `homeOwner` and the rest read it from the service
-  as they already do.
-- **Feature switch:** `environment.worldUrl` (`''` means no world UI at all,
+- `PartySessionService.joinWorld(worldId | 'auto')` opens that room through
+  a `WORLD_ROOM` token, the same way `JOIN_ROOM` opens a Trystero one.
+  `leaveWorld()` closes it. Neither touches the party room.
+- **Two rooms, held at once (amended by #1114; this replaces "world and
+  party are mutually exclusive").** The operator's call: the owner wants
+  parties formed in Zosma, so a player in the world must also be able to be
+  in a party. The world room carries only the §6 allow-list. The party room
+  carries every channel, as today.
+  - The world side skips the `MAX_PEERS` handshake and the RTT probes. It
+    sends `room.setRoom(...)` when the local presence location changes, and
+    `room { key: null, away }` on entering a dungeon (§5.1).
+  - It keeps its **own** epoch. `connectionEpoch()`, which rejoin uses, stays
+    the party's.
+
+### §7.1 Which consumers read which room (#1114)
+
+**Decided (#1114): the existing API keeps its party meaning, and the world is
+opt-in.** About 60 `isActive()` checks, and every `peers()` read in the
+dungeon, the tables, the café and the spar lobby, mean "am I in a party run".
+Widening them to "anyone nearby" would put strangers into boss HP, raid
+reward candidates, table seats and run entrants. So:
+
+| Unchanged, **party only** | New, **world-aware** |
+|---|---|
+| `isActive()`, `shareCode()`, `peers()`, `peersIn()`, `peersOnFloor()`, `peersOnPlot()`, `visitorsOnMyPlot()`, `selfId`, `connectionEpoch()`, `maxPlayers`, every `on*`/`send*` party hook | `inWorld()`, `worldId()`, `worldSelfId()`, `worldState()` (connecting / in / refused reason / lost), `hasCompany()` = `isActive() \|\| inWorld()`, `townPeersIn(location)` = the §7.2 deduplicated union, `worldRoster()` (§13 `roster`), `sendPartyInvite` / `onPartyInvite` / `sendPartyInviteReply` / `onPartyInviteReply` |
+
+- **Unedited (party).** These keep reading the party API:
+  - the dungeon scene, floor sync, rejoin and shared cutscenes;
+  - the table, dojo, spar-betting and spar-arena services and their dialogs;
+  - the restaurant session, lobby and kitchen transport, and the café 3D view;
+  - home visits: the store, the dialog and the plot scene;
+  - the party dialog, the party status dialog, the sidebar and the rejoin
+    banner;
+  - dungeon select's `onlineParty`/entrants, and the six `broadcastRunStart`
+    sites plus `collectMissionOffers` in the square.
+- **Edited to read the world** (tickets 1b-6 and 1b-7):
+  - `DistrictScene.syncPresence` and `peersHere`, whose gate and presence
+    send become `hasCompany()`;
+  - `HubWorldScene.syncPresence`, `reconcileHubGhosts` and the emote send
+    gate;
+  - `ClubScene`'s ghost gate;
+  - the café "N inside" sign in `GuildGroundsScene`, which counts everyone
+    visible in the room;
+  - `RestaurantScene.peersHere`: lobby ghosts are the union, while kitchen
+    chefs stay party;
+  - `ChatService` and the chat widget;
+  - test-api `stagePeer`.
+
+### §7.2 One person, two rooms: the dedupe
+
+The same player can be in your party (a Trystero id, their team name) and in
+your world room (a server id, their pseudonym).
+
+- **Party presence gains `wid`**, the sender's world peer id (`''` when not
+  in a world). Party members already swap a code, so telling them your world
+  id adds no exposure.
+- `townPeersIn(location)` is `peersIn(location)` from the party, plus every
+  world peer in that location whose id is no party member's `wid`, minus
+  `worldSelfId()`. **The party copy wins.** It is P2P, so it arrives sooner,
+  and it carries the team name, which a party member is entitled to (§9).
+- Before the first party presence carrying `wid` lands, a party-mate can show
+  twice for up to one heartbeat. That is accepted, and it converges without
+  any extra message.
+- Chat and emotes arriving from both rooms are deduplicated on
+  (sender, `seq`). A world sender is mapped to their party id through `wid`
+  (§7a.4).
+- `selfId`: the party keeps Trystero's `selfId`. The world id is
+  `worldSelfId()`, from `welcome`. `homeOwner` stays the party id, because
+  plots are no world room.
+
+### §7.3 Feature switch
+
+- `environment.worldUrl` (`''` means no world UI at all,
   and that is the value in `environment.prod.ts` until launch). At runtime,
   api-time's ticket endpoint refusing `world_closed` hides the row for users
   not on the allow-list (§8), and the server's `WORLD_OPEN=false` refuses
   everyone. **Launch** means one PR setting `worldUrl` in prod, plus setting
   the allow-list to `*`.
+
+## §7a Parties in Zosma (added by #1114)
+
+> **Owner, 2026-09-29:** "players can embark in parties by creating a party in
+> Zosma and leaving to dungeons in groups … then returning players at the end
+> of the dungeon end up in zosma … i want multiple parties to be able to
+> interact with each other in the hub world zosma."
+
+### §7a.1 Forming a party without leaving the world
+
+There are two ways in, and both end in today's `joinParty(code)`:
+
+- **Invite** (new). "Invite to party" on a player's row in the world roster
+  (§7a.2).
+- **Join by code** (today). The Play Together dialog, unchanged.
+
+Joining a party never leaves the world. Members keep walking around Zosma as
+before, and they now also share a P2P room, which is what a dungeon, a table
+or Team Talk needs.
+
+### §7a.2 The invite
+
+- **Wire.** `pInvite { c: <share code>, v: 1 }` and `pInviteRe { r:
+  'accept' | 'decline' | 'busy' | 'full' }` are world `msg`s, always sent
+  with `to`. The server enforces that (§6), and each has its own bucket
+  (§10.1). Both are parsed on receive by `parsePartyInvite` /
+  `parsePartyInviteReply` in `parse.ts`, like every other channel.
+- **Which code.** The inviter's **current** party code. If the inviter has no
+  party, they create one first (`createParty()`), which mints a fresh code.
+  The code is never broadcast and never appears in presence or the roster.
+- **The invitee sees** a prompt: "*Brave Charizard #4821* invites you to their
+  party", with Accept and Decline. It is a dialog, not a toast, so keyboard,
+  pad and touch all reach it. It names the pseudonym, because a stranger's
+  team name is not theirs to see (§9).
+  - Accept is `joinParty(c)`. If the invitee is already in a party, the
+    prompt says so ("You'll leave your party"), because `joinParty` leaves
+    the current party first.
+- **Answered without asking the invitee** (**Decided (#1114)**):
+  - `busy` when the invitee is away in a dungeon, or at a table, a spar or a
+    kitchen shift. A prompt mid-fight is worse than a retry.
+  - `decline`, silently, when the inviter's pseudonym is muted. Mute is the
+    block list; no second list exists.
+  - Repeats: one open prompt per inviter; a second invite from the same
+    inviter replaces the first.
+  - `full` comes from the invitee's side after `refusedFull`.
+- **The inviter sees** the answer as a one-line status in the roster ("Brave
+  Charizard #4821 joined" / "declined" / "is busy"). No answer within
+  `BALANCE.partyInviteTimeoutMs` (30 s) reads as "no answer".
+- **Entry point, Decided (#1114): the world roster row, not the ghost.** The
+  roster is one list that keyboard, pad and touch all reach (WCAG 2.2 AA).
+  The `[E]` prompt, by contrast, is station-only (`promptTargets`), and
+  making 49 strangers prompt targets would bury the stations in a crowd. A
+  walk-up player card is listed in phase 2.
+- **Invites cannot cross worlds**: the server only delivers to a `to` in the
+  sender's world. Join-by-code can join someone in Chertan while you are in
+  Zosma. Then party presence still shows each of you to the other (P2P),
+  and strangers see only their own world. **Decided (#1114): no automatic
+  world move in phase 1.** Moving someone between worlds unasked is the
+  kind of surprise this phase avoids, and the fallback is correct, only
+  less social.
+
+### §7a.3 The party tag: many parties, visibly
+
+- Every member computes the same tag from the code, with no coordination:
+  `pt = (hashString('pmd-party-tag:' + code) >>> 0) & 0xfff`, as three hex
+  digits. `hashString` comes from `@singularity/pmd-contracts` (the RNG
+  rule).
+- `pt` rides **world** presence (in `WORLD_PRESENCE_KEYS`). The server copies
+  it into the roster entry, the one extra field it reads, validated as
+  `^[0-9a-f]{3}$`.
+- **Why a 12-bit hash, not the code or a longer hash.** Share codes are
+  32^6 ≈ 2^30. A 12-bit tag leaves about 2^18 codes behind each tag, so it
+  cannot be walked back to a joinable code. It is cosmetic. Two parties
+  colliding (about 7% for 25 parties in one world) just look alike, and
+  nothing reads `pt` for membership.
+- **Shown as colour AND a glyph**, never colour alone (WCAG 1.4.1).
+  `pt mod 8` picks a colour, and a second hash nibble picks a shape and
+  letter, reusing the party sidebar's `teamMarkFor` pattern. The palette
+  lives in `ui-colours.config.ts` (`PARTY_TAG_COLOURS`).
+- The tag appears on ghost labels (square and districts) and on world-roster
+  rows. **Your own** party is marked distinctly ("Your party"), and it is
+  identified through `wid`, not `pt`, so a collision can never make a
+  stranger look like your teammate.
+
+### §7a.4 Chat inside a party in the world
+
+- Quick Chat and emotes in town go to **both** rooms: the world room reaches
+  strangers standing there, and the party room reaches members elsewhere.
+  Receivers deduplicate on (sender, `seq`), mapping a world sender to their
+  party id through `wid`.
+- Team Talk (`k: 't'`) goes to the **party room only**. The widget shows its
+  input only while `isActive()` (in a party), labelled as reaching your party.
+  In the world with no party it stays hidden (§10.4 A). `ChatService` drops a
+  `t` that arrives through the world, whatever the server did.
+- **The log.** A **world** change (join, leave, move to another world) wipes
+  the log, as a party change does today. A **party** change keeps world lines
+  and drops party-only lines (Team Talk). **Decided (#1114):** wiping the
+  whole town conversation because you accepted an invite would read as a
+  bug, and doc 23's rule (nothing said to one party reaches the next) only
+  needs the party's own lines gone.
+- A line is tagged with the room it arrived by, as
+  `onChat(payload, fromPeerId, via: 'world' | 'party')`. `ChatPayload` does
+  not change.
+
+### §7a.5 Embark, away, return
+
+- **Embark is today's party launch.** The starter opens the gate in the
+  square, then mission negotiation, `broadcastRunStart`, floor sync. All of
+  it rides the party room and is unchanged.
+- **Found by #1114 and not anticipated: today only the square listens for a
+  run start.** `onRunStart` is registered in `HubWorldScene` alone, so a
+  member in north, south, the club, the café or at home silently does not
+  follow. In Zosma, where members wander, that would split most parties.
+  **Decided (#1114):**
+  - Every town scene honours a run start.
+  - In the square it follows as today.
+  - Anywhere else a prompt asks "Your party is entering *Tiny Woods*:
+    Follow / Stay". Follow walks them through the square into the run on
+    today's follow path.
+  - This does not yank anyone without asking: a kitchen shift, a table or a
+    home edit is not ended by someone else's click.
+  - Joining a run already in progress from the gate is phase 2.
+- **Found by #1114 and not anticipated: the dungeon counts members who
+  stayed in town.** Spawn ranks, boss arena slots, boss HP and raid-prize
+  candidates read `peers()` (the whole party). Only floor sync's expected
+  peers are swept, after about 12 s. With a Stay option this becomes common,
+  so ticket 1b-2 counts the run's entrants instead. The combat golden must
+  not move.
+- **Away.** Entering the dungeon sends `room { key: null, away: dungeonId }`.
+  The world side reads the dungeon id from the run, not from presence, which
+  carries only `'dungeon'`. Strangers see the ghost leave and the roster row
+  read "away — Tiny Woods". Party-mates see today's party presence.
+- **Keep the socket, or drop it? Decided (#1114): keep it open and idle.**
+
+  | | Keep open, idle (chosen) | Drop, reconnect on return |
+  |---|---|---|
+  | Seat | Held. A returning party of eight fits even when Zosma filled while they were away | Lost. A full Zosma sends members back to Chertan, splitting the party from its town |
+  | Auth on return | None needed | `resume` lives 10 min, and runs are longer, so it needs a fresh api-time ticket. An api-time outage then strands returners |
+  | "away — Tiny Woods" | Server roster, free | Needs a separate way to say it |
+  | Cost | One socket, a 30 s ping and nothing else (it is in no room). About 0 B/s | None while away |
+
+  - If the socket dies **during** the run (a phone backgrounding the tab,
+    say), `WorldRoom` does **not** reconnect mid-dungeon. Reconnect waits
+    until the return to town. No toast about Zosma interrupts a fight.
+  - On return it re-`hello`s: with `resume` if that is still valid,
+    otherwise with a fresh ticket.
+- **Return.** Every run end (clear, defeat, escape, rest) goes through
+  `changeScene()` to the square (`from: 'dungeon'`, landing at
+  `spawnDefault`). The square **is** the gate's room (`hub`), so the first
+  presence beat in town sends `room { key: 'hub' }` and the member reappears
+  in Zosma, still in the party. **No spawn change is needed.** Each member
+  returns on their own timing, as today; there is no party-wide end-of-run
+  message and none is added.
+
+### §7a.6 Rejoin
+
+- **A member who drops mid-dungeon** (a reload) rejoins the party through
+  today's `PartyRejoinService`: `recallParty`, then `whereReq`, then a cold
+  join into the run.
+- **World membership is remembered the same way.** `rememberWorld(worldId)`
+  goes in localStorage next to `pmd.party.rejoin`, with the same 30-minute
+  TTL, and is forgotten on `leaveWorld()`.
+- On boot (entering the square, where rejoin already runs), the world is
+  rejoined first. If the party answer is a dungeon, the member follows the
+  run **and** the world side goes straight to away. When that run ends they
+  land in Zosma like everyone else.
+- A rejoin that finds the world full or closed falls back to the party alone,
+  and the Zosma row says why (§12).
+
+### §7a.7 Size: one number, and what really caps a run
+
+- **`BALANCE.partyMaxPlayers = 8`** is the one value (ticket 1b-1). These
+  derive from it:
+  - `MAX_PEERS = partyMaxPlayers - 1` and `maxPlayers`;
+  - `dojoMaxSeats`;
+  - boss arena `PARTY_SLOT_COUNT`;
+  - the cutscene barrier's `MAX_PARTICIPANTS`;
+  - `MAX_SHARED_MISSIONS = partyMaxPlayers × maxAcceptedMissions`.
+- **Found by #1114, and a bug today:** with 5 or more players, each holding
+  8 distinct jobs in one dungeon, the mission plan passes 32 entries. Every
+  follower then rejects the whole `runStart` and silently stays behind.
+- A spec pins every wire ceiling at or above the cap.
+- **What raising it would need.** None of this is in any phase; a party is
+  8.
+  - **The mesh.** A Trystero party is a full mesh: 8 players is 28
+    links, and 16 is 120. Each link carries 20 Hz presence and every floor
+    event. Past about 8, the party itself would have to ride a relay (a
+    `party:<id>` room kind on pmd-world, with the floor host's events
+    fanned out by the server). That is the real project.
+  - **Hard parse ceilings.** `MAX_PEERS_IN_SNAPSHOT = 16` rejects the whole
+    snapshot past 16 (it does not truncate), and so do the stairs, downed,
+    EXP-participant and mission-owner lists that share it.
+  - **Gameplay that scales linearly and without bound:** boss HP (+1.5 per
+    member, +4.0 in raids), round waits (every engaged player; a 60 s AFK
+    backstop), and a fixed 30 s stairs vote.
+  - **Spawn.** The ring BFS stacks members on the seed tile once the ring
+    runs out.
 
 ## §8 Auth: a world ticket
 
@@ -300,6 +604,10 @@ never something they typed. In the world, the server **overwrites
 `presence.name` with the ticket's `alias`**, so ghosts, the chat log, bubbles
 and the sidebar all show the pseudonym without any client change. A P2P
 party still shows team names, because a party is people who swapped a code.
+In Zosma the same rule holds per viewer (#1114). Your party-mates' ghosts
+come from party presence (§7.2), so **you** see their team names. Strangers
+see those same members under their pseudonyms. An invite prompt names the
+inviter by pseudonym, because until you accept they are a stranger.
 The client already knows its own pseudonym (`PlayerAliasService`,
 `GET /pmd/players/me`).
 
@@ -313,6 +621,9 @@ The client already knows its own pseudonym (`PlayerAliasService`,
   - `chat`: 1/s, burst 3, matching `chatRateLimitMs`.
   - `emote`: 2/s.
   - `room`: 5/s.
+  - `pInvite`: one per 5 s, burst 3 (#1114). `pInviteRe`: 1/s, burst 3. A
+    targeted-only action with no `to`, or with a `to` outside the sender's
+    world, is dropped with a strike.
 - **Strikes:** an unknown action, a malformed frame or an over-budget send
   each counts one. 20 in a minute ends the connection with `bye{abuse}`.
 - **`WORLD_BANNED_USER_IDS`** (config store) is checked on `hello` and on
@@ -327,13 +638,21 @@ The client already knows its own pseudonym (`PlayerAliasService`,
 - **The word filter** (`chat-filter.ts`) already runs on receive, which is
   the pass that matters.
 
-### §10.3 Client-side, new (ticket 8)
+### §10.3 Client-side, new (tickets 1b-6 and 1b-8)
 
 In world mode, a **muted pseudonym's ghost is hidden too** ("Mute & hide").
 Muting a stranger who follows you around should make them go away, not only
 their text. The mute list is reused, so no save-schema bump is needed.
-Muting and unmuting is done from the world roster in the party-status
-dialog.
+Muting and unmuting is done from the world roster (ticket 1b-8).
+
+Two more rules come with parties (#1114):
+
+- **A mute is also an invite block.** An invite from a muted pseudonym is
+  declined without a prompt (§7a.2).
+- **Mute is keyed on the name the viewer sees.** Muting a stranger's
+  pseudonym does not mute the team name you see once they are in your party.
+  Accepting their invite is a choice to hear them. Hiding never applies to
+  a member of your own party.
 
 ### §10.4 Free text to strangers: **decided 2026-09-29: A**
 
@@ -400,6 +719,18 @@ doc 23's promise that nobody stores what a player typed.
 | `WORLD_OPEN=false`, or not on the beta list | Row hidden (`world_closed`) or unavailable | §7, §8 |
 | An old client after a protocol bump | "Update to join Zosma" | `refuse{version}` on a `v` mismatch |
 | Abusive client | Disconnected; a banned account is refused | §10.1 |
+| **Party rows (#1114)** | | |
+| World lost while in a party in town | "Lost connection to Zosma". Party-mates stay visible (party presence), and strangers vanish | The two rooms are independent. `leaveWorld` never touches the party |
+| Party room lost while in the world | Today's party behaviour, and the rejoin banner. Zosma is unaffected | The same, the other way round |
+| World socket dies during a dungeon run | Nothing mid-run. On return: back in Zosma, or "Zosma is unavailable" | Reconnect waits until town (§7a.5). The seat is lost if the socket was gone for good |
+| Zosma full when an away member returns | Cannot happen while their socket lived: they held their seat. After a lost socket: the §4 overflow row, while party presence still shows the party | §5.1 away seat |
+| Invite to someone away, busy or at a table | "is busy" in the inviter's roster | `pInviteRe{busy}` without a prompt (§7a.2) |
+| Invite accepted but the party is full | The invitee's prompt reads today's `story.party.full`; the inviter sees "party is full" | `refusedFull`, then `pInviteRe{full}` |
+| Invite from a muted player | Nothing, on either side | Silently declined (§10.3) |
+| A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them | §7a.2, no automatic world move |
+| A member elsewhere in town when the run starts | "Your party is entering Tiny Woods: Follow / Stay" | §7a.5 |
+| Reload mid-dungeon | Back in the party's run (today's rejoin), world away. At the run's end, back in Zosma | §7a.6 |
+| A guest (no account) in a party with Zosma members | The guest sees party-mates as party ghosts, and strangers never see the guest | Guests cannot hold a world ticket (§8). Their party works as today |
 
 ## §13 The wire (the contract, `libs/pmd-contracts/src/world.ts`)
 
@@ -409,7 +740,7 @@ Every frame is a JSON text frame, zod-validated on both ends,
 | Direction | Frame | Fields |
 |---|---|---|
 | C→S | `hello` | `v, ticket \| resume, world ('auto' \| id), build` |
-| C→S | `room` | `key: WorldRoomKey \| null` |
+| C→S | `room` | `key: WorldRoomKey \| null, away?: string` (a dungeon id, `^[a-z0-9_-]{1,40}$`, meaningful only with `key: null`; #1114) |
 | C→S | `state` | `a: 'presence', d: partial record, full?: 1` |
 | C→S | `msg` | `a, d, to?: peerId` |
 | S→C | `welcome` | `self, world {id, name, capacity}, resume` |
@@ -417,12 +748,16 @@ Every frame is a JSON text frame, zod-validated on both ends,
 | S→C | `peers` | `room, join: [{id, d}], leave: [id]` (a full snapshot on each room change) |
 | S→C | `tick` | `s: { [peerId]: partial record }` |
 | S→C | `msg` | `a, d, from` |
-| S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` |
+| S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string }], drop: [id]` (#1114). World-wide, not per room. A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
+| S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` (`idle` never for an away peer, §5.1) |
 
 The contract also exports:
 
 - `WORLD_PUBLIC_ROOMS`
-- `WORLD_ACTIONS` (phase → action → kind)
+- `WORLD_ACTIONS` (phase → action → kind), with a `targeted: true` marker on
+  `pInvite` / `pInviteRe` (#1114)
+- `WORLD_PRESENCE_KEYS` (#1114, §6)
+- `WORLD_PARTY_TAG_RE` (`^[0-9a-f]{3}$`) and `WORLD_AWAY_RE` (#1114)
 - `WORLD_CHAT_KINDS`
 - `WorldTicketClaimsSchema`
 - `WorldDirectoryEntrySchema`
@@ -441,16 +776,19 @@ The contract also exports:
 | Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL` |
 | api-time env | `PMD_WORLD_TICKET_SECRET`, `PMD_WORLD_ALLOWLIST` |
 | Client | `environment.worldUrl` (`wss://world.pmd-online.com`; the directory is the same host over https) |
+| Client BALANCE (#1114) | `partyMaxPlayers` (8), `partyInviteTimeoutMs` (30 000) |
+| Client wire (#1114) | party presence `wid`; world presence `pt`; world actions `pInvite`, `pInviteRe`; localStorage `pmd.world.rejoin` |
 
 ## §15 Phased rollout
 
 | Phase | Scope | Gate |
 |---|---|---|
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
+| **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honoured anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | Owner call after phase 1 soaks |
-| 2 | A **world roster**: who is online and in which room. This is the world's version of "whereabouts": a server-sent `roster` frame, since the party's `whereReq`/`whereAt` question has no meaning among 50 people. It also adds room population badges on the town map | Filed after phase 1 has soaked for a week |
-| 3 | **Party formation from the world.** An "Invite to party" on a ghost relays a fresh share code to that peer only, and both join a P2P party for a dungeon or table. This needs the service to hold a world *and* a party (two rooms) and a dedupe of the same person in both | Filed after phase 2 |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | Filed after phase 1 has soaked for a week |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
+| — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
 ## §16 Phase 1 tickets
 
@@ -462,9 +800,29 @@ The contract also exports:
 | 4 | Infra: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS, runbook | singularity-infra | — (names from §14) | 2, 5, 6 |
 | 5 | api-time world ticket endpoint and allow-list | api-time | 1 | 2, 4, 6 |
 | 6 | Client `WorldRoom` adapter | pmd-online | 1 | 2, 4, 5 |
-| 7 | Client world mode in `PartySessionService`, plus the directory service | pmd-online | 6 | 3, 4, 5 |
-| 8 | Client UI: the Zosma row, world roster with mute & hide, i18n, CLAUDE.md exception | pmd-online | 7 | — |
-| 9 | E2E: two pages meet in Zosma through a local pmd-world | pmd-online | 8 | — |
+| ~~7~~ | ~~Client world mode in `PartySessionService`~~. **Abandoned by #1114** (it assumed one room). Replaced by 1b-5 | | | |
+| ~~8~~ | ~~Client UI~~. **Abandoned by #1114**. Replaced by 1b-8 (and 1b-9 for invites) | | | |
+| ~~9~~ | ~~E2E~~. **Abandoned by #1114**. Replaced by 1b-10 | | | |
+
+Tickets 1–6 (#1104–#1109) are unchanged; the 1b tickets that change their
+output are follow-ups, filed after they merge. Ticket 3 (#1106, deploy
+wiring) was held only for this plan. Nothing in it changes, so it is
+released as briefed.
+
+### §16b Phase 1b tickets (#1114)
+
+| # | Deliverable | App(s) | Depends on | Runs beside |
+|---|---|---|---|---|
+| 1b-1 | The party cap is one BALANCE value, and every wire ceiling holds a full party (incl. the >32-mission `runStart` bug) | pmd-online | — | 1b-2, 1b-3 |
+| 1b-2 | Embark from anywhere in town (Follow / Stay outside the square), and the dungeon counts the run's entrants rather than the whole party | pmd-online | — | 1b-1, 1b-3 |
+| 1b-3 | Contract follow-up: `pInvite`/`pInviteRe` (targeted), `room.away`, the `roster` frame, `WORLD_PRESENCE_KEYS`, the tag and away regexes | singularity | 2 (so 1 as well) | 1b-1, 1b-2 |
+| 1b-4 | Server follow-up: targeted-only enforcement, invite buckets, the key projection, away seats (no idle kick), the roster | singularity | 1b-3 | 1b-5..1b-9 |
+| 1b-5 | Client: `PartySessionService` holds world and party (§7), the directory service, the remembered world, and boot rejoin (§7a.6). **Replaces 7** | pmd-online | 1b-3 (and 6, 1b-1) | 1b-4 |
+| 1b-6 | Town ghosts and presence read the world: `hasCompany`, `townPeersIn`, party tags on labels, mute & hide | pmd-online | 1b-5 (after 1b-2 by overlap) | 1b-4, 1b-7, 1b-8 |
+| 1b-7 | Chat across two rooms: routing, dedupe, the log rule, the Team Talk label | pmd-online | 1b-5 | 1b-4, 1b-6 (queues with 1b-8 on the i18n packs) |
+| 1b-8 | Zosma UI: the row, the world roster with away rows and tags, mute & hide, i18n, the CLAUDE.md exception. **Replaces 8** | pmd-online | 1b-5 | 1b-4, 1b-6 |
+| 1b-9 | Party invites: `PartyInviteService`, the prompt dialog, the roster-row button | pmd-online | 1b-8 | 1b-4, 1b-6 |
+| 1b-10 | E2E: two pages meet in Zosma, one invites the other, tags match, away and back. **Replaces 9** | pmd-online | 1b-9 (and 1b-4, 1b-6, 1b-7) | — |
 
 **The owner's part (none of it is on a ticket):**
 
