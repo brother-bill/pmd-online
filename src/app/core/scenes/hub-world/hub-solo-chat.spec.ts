@@ -46,10 +46,12 @@ describe('the square hangs a solo line over your own Pokemon, crisply', () => {
         expect(body).toMatch(/textSizeWorldPx:\s*8,/);
     });
 
-    it("anchors 'self' to the walker, on the name-label line", () => {
-        expect(body).toMatch(
-            /key === 'self'\)\s*\{\s*const s = this\.player\?\.sprite;\s*return s \? \{ x: s\.x, y: s\.y - 26 \} : null;/,
-        );
+    it("anchors 'self' to the walker, just over its drawn head", () => {
+        // The shared anchor (bubble-anchor.spec.ts owns the geometry), not a
+        // fixed pixel: a fixed 26 buried a tall species' head.
+        expect(body).toMatch(/key === 'self' \? this\.player\?\.sprite\b/);
+        expect(body).toMatch(/return sprite \? chatBubbleAnchor\(sprite\) : null;/);
+        expect(body).not.toMatch(/y: \w+(\.sprite)?\.y - \d+/);
     });
 
     it('shows a CHAT_BUBBLE and glues it to that anchor every frame', () => {

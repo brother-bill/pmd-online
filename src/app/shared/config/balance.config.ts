@@ -2216,6 +2216,16 @@ export const BALANCE = {
     chatBubbleMinMs: 2500,
     chatBubblePerCharMs: 40,
     /**
+     * World px from the speaker's topmost drawn pixel up to a chat bubble's
+     * tail tip (`chatBubbleAnchor`). The anchor used to be a fixed 26 px in
+     * the square and 0.55 x the frame height in the dungeon, and PMD frames
+     * carry 2-20 px of empty padding above the head, so the bubble floated
+     * about its own height clear of it (owner 2026-09-29: "lowered more,
+     * like the whole bubble height"). Small on purpose: the tail should
+     * nearly touch the head.
+     */
+    chatBubbleHeadGapPx: 2,
+    /**
      * How long the CLOSED corner log stays up after the newest line before
      * it fades out of the way (owner, 2026-09-20: "the chat when closed is
      * taking up too much space. It should fade away if there was no new
