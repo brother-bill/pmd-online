@@ -222,6 +222,12 @@ export const BALANCE = {
      */
     worldAwayPinMs: 20_000,
     /**
+     * How long an inviter waits for `pInviteRe` (doc 50 §7a.2) before the
+     * roster row reads "no answer". A late answer still lands: it replaces
+     * the "no answer", because the invitee did choose.
+     */
+    partyInviteTimeoutMs: 30_000,
+    /**
      * The floor host's desync fingerprint cadence (doc 10 §4): every this
      * many ms the host broadcasts `stateHash` and a follower that disagrees
      * pulls a snapshot.

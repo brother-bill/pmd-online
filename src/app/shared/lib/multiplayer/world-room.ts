@@ -568,8 +568,20 @@ export class WorldRoom implements Room {
         }
     }
 
+    /**
+     * Room traffic comes from our room's members only. A targeted action
+     * (the party invite pair, doc 50 §7a.2) is the exception: the relay
+     * delivers it from anywhere in our world — another room, or someone away
+     * in a dungeon answering `busy` — and it has already refused a sender
+     * outside the world, so after `welcome` its `from` is enough.
+     */
     private message(frame: Extract<WorldServerFrame, { t: 'msg' }>): void {
-        if (this.kinds.get(frame.a)?.kind !== 'msg' || !this.members.has(frame.from)) return;
+        const spec = this.kinds.get(frame.a);
+        if (spec?.kind !== 'msg') return;
+        const fromOk = spec.targeted
+            ? this.welcomed && frame.from !== this.self
+            : this.members.has(frame.from);
+        if (!fromOk) return;
         void this.actions.get(frame.a)?.onMessage?.(frame.d, { peerId: frame.from });
     }
 
@@ -616,7 +628,9 @@ export class WorldRoom implements Room {
             this.flushPresence(false);
             return;
         }
-        if (!this.welcomed || this.room === null) return;
+        // Room traffic needs a room; a targeted action goes world-wide, so
+        // it leaves from no room too (away in a dungeon, or at home).
+        if (!this.welcomed || (this.room === null && !spec.targeted)) return;
         const targets = target === null || target === undefined ? [undefined] : [target].flat();
         for (const to of targets) {
             this.sendFrame(to === undefined ? { t: 'msg', a: name, d } : { t: 'msg', a: name, d, to });

@@ -4804,6 +4804,23 @@
                 "home": "いえに いる",
                 "mute": "ミュートして かくす",
                 "mute-aria": "{{name}}を ミュートして かくす"
+            },
+            "invite": {
+                "button": "さそう",
+                "button-aria": "{{name}}を パーティに さそう",
+                "title": "パーティの おさそい",
+                "body": "{{name}}が パーティに さそっています。",
+                "leaves-party": "いまの パーティを ぬけます。",
+                "accept": "さんかする",
+                "decline": "ことわる",
+                "status": {
+                    "pending": "{{name}}に おさそいを おくりました…",
+                    "joined": "{{name}}が さんかしました",
+                    "declined": "{{name}}に ことわられました",
+                    "busy": "{{name}}は いそがしいようです",
+                    "full": "パーティが いっぱいです",
+                    "no-answer": "{{name}}から へんじが ありません"
+                }
             }
         }
     },
