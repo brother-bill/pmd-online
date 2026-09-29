@@ -22,6 +22,12 @@ import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
 import { PmdDialogLists } from './pmd-dialog-lists';
 
+/**
+ * The class on the empty rows a short last page is padded with — for a
+ * consumer's stylesheet or a spec to tell them from real rows.
+ */
+export const PMD_CURSOR_PLACEHOLDER_CLASS = 'pmd-cursor-placeholder';
+
 /** One rendered row: the item, its ABSOLUTE index, and cursor state. */
 export interface PmdCursorSlot<T> {
     item: T;
@@ -82,10 +88,19 @@ export interface PmdCursorRailHost {
  *   must never do. This diverges from `DialogService`'s wrapping walk on
  *   purpose — that walk is a cycle of heterogeneous controls and a dialog
  *   has no top, whereas a list has a first item and a last item.
- * - The window follows **at the edge, minimally**. Centring would move the
- *   text under the cursor on every keypress.
- * - A page jump snaps the offset to a page boundary and lands the cursor on
- *   that page's first row, so the window and the counter agree afterwards.
+ * - **The window is a page, and only ever a page.** Its offset is
+ *   `floor(cursor / size) × size`, so page N shows items N×size up to
+ *   (N+1)×size and nothing else. Moving the cursor past the window's last
+ *   row turns the whole page, never scrolls it by one. The owner, playtest
+ *   2026-09-29, on the sliding window this replaced: a last page that
+ *   back-filled with the previous page's tail showed the same entries on
+ *   two pages, which is "confusing and hard to track".
+ * - **A short last page keeps its height.** The rows it does not have are
+ *   empty placeholders (`PMD_CURSOR_PLACEHOLDER_CLASS`) the directive
+ *   appends itself, sized from a real row, so the dialog does not jump when
+ *   the page turns. They are `aria-hidden`, inert and not rows: nothing
+ *   focuses them and `aria-setsize` never counts them.
+ * - A page jump lands the cursor on that page's first row.
  * - At the ends: no move and no sound. An edge blip on every repeat of a
  *   held key is audio spam.
  * - **Left/Right switch lists** inside a frame with multiple lists. At the
@@ -100,10 +115,8 @@ export interface PmdCursorRailHost {
  * re-dispatches the d-pad as a real `keydown` on the focused row, which
  * bubbles to this host. Only page turning needs its own pad source (the
  * triggers), because no key event carries it: `DialogPageInputService`,
- * shared with every other paged surface. A one-dimensional list gets no
- * edge-paging the way the icon grid does, and cannot — its window follows
- * the cursor a row at a time, so there is no "past the edge of the page"
- * press to hang a page turn on.
+ * shared with every other paged surface. Arrowing past a page's edge needs
+ * no hook of its own: the page follows the cursor, so it is a page turn.
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -190,7 +203,6 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly rawCursor = signal(0);
-    private readonly rawOffset = signal(0);
     /**
      * What `pageSize="auto"` last measured, or null before the first
      * measurement (and forever in jsdom, which has no layout: every box is
@@ -200,6 +212,10 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /** Bumped by key/pad moves only, so first paint never steals focus. */
     private readonly focusRequest = signal(0);
     private readonly rows = new Set<PmdCursorRowLike>();
+    /** The placeholder nodes this directive appended to its host. */
+    private readonly fillers: HTMLElement[] = [];
+    /** Last inline style written to them, so an unchanged render writes none. */
+    private fillerStyle = '';
 
     /** The list element — a consumer asks it "is focus still inside me?". */
     readonly element = this.host.nativeElement;
@@ -212,8 +228,8 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /**
      * The window actually in force: the declared count, or the measured one
      * under `pageSize="auto"`. EVERYTHING downstream (the window slice, the
-     * offset clamp, the page counter, the edge chevrons) reads this and
-     * never `pageSize()` directly — a counter derived from the declared
+     * page offset, the page counter, the placeholders, the edge chevrons)
+     * reads this and never `pageSize()` directly — a counter derived from the declared
      * number over a measured window is exactly the "Page 1 while showing
      * page two" bug doc 29 §3.1 fences.
      */
@@ -234,16 +250,14 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         Math.min(Math.max(0, this.rawCursor()), Math.max(0, this.total() - 1)),
     );
 
-    /** Likewise clamped — a stale offset would render a blank window. */
-    private readonly offset = computed(() => {
-        const max = Math.max(0, this.total() - this.windowSize());
-        const offset = Math.min(Math.max(0, this.rawOffset()), max);
-        // A resize must keep the cursor in the rendered window too.
-        return Math.max(
-            0,
-            Math.min(this.cursor(), Math.max(offset, this.cursor() - this.windowSize() + 1)),
-        );
-    });
+    /**
+     * Derived, never stored: the page the cursor is on, times the page size.
+     * There is no offset state to go stale, so a list that shrank under the
+     * cursor (the cursor clamps, the page follows it back) and a measured
+     * size that changed (the page is recomputed from the cursor) both land
+     * on a page that still has items, aligned, by construction.
+     */
+    private readonly offset = computed(() => this.pageIndex() * this.windowSize());
 
     readonly window = computed<readonly PmdCursorSlot<T>[]>(() => {
         const offset = this.offset();
@@ -253,23 +267,25 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             .map((item, i) => ({ item, index: offset + i, active: offset + i === cursor }));
     });
 
-    /**
-     * Reads off the CURSOR, not the offset. Edge-triggered scrolling leaves
-     * the offset unaligned (rows 2–9 of 104), so an offset-derived counter
-     * would say "Page 1" while showing page two's rows. "Which page-worth of
-     * entries am I in" is what the player is being told.
-     */
+    /** The page the cursor is on — which is the page on screen. */
     readonly pageIndex = computed(() => Math.floor(this.cursor() / this.windowSize()));
     readonly pageCount = computed(() => pageCountFor(this.total(), this.windowSize()));
 
-    /**
-     * Offset-derived on purpose, and deliberately NOT unified with
-     * `pageIndex`: these are the "is there anything above/below the window"
-     * facts the chevrons assert, which is a different question from "which
-     * page is the cursor on".
-     */
+    /** Whether there is a page before / after this one, for the chevrons. */
     readonly atStart = computed(() => this.offset() === 0);
     readonly atEnd = computed(() => this.offset() + this.windowSize() >= this.total());
+
+    /**
+     * Empty rows under a short LAST page, so it is as tall as the pages
+     * before it. None on a list that fits one page: there is no taller page
+     * to match, and padding a three-entry menu out to the fallback window
+     * would only add blank space.
+     */
+    readonly placeholderCount = computed(() =>
+        this.pageCount() > 1
+            ? Math.max(0, this.offset() + this.windowSize() - this.total())
+            : 0,
+    );
 
     constructor() {
         const unregister = this.dialogLists?.register(this);
@@ -299,7 +315,10 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const observer =
             typeof ResizeObserver === 'undefined'
                 ? null
-                : new ResizeObserver(() => this.remeasure());
+                : new ResizeObserver(() => {
+                      this.syncPlaceholders();
+                      if (this.auto()) this.remeasure();
+                  });
         afterRenderEffect(() => {
             // Read the rendered slice, so every render of this list checks
             // the measurement again: the first one happens while a dialog
@@ -309,18 +328,25 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             // set below is guarded on a change, so a stable measurement
             // stops the cycle instead of feeding it.
             this.window();
-            if (!this.auto()) {
+            const fillers = this.placeholderCount();
+            const auto = this.auto();
+            untracked(() => {
                 observer?.disconnect();
-                return;
-            }
-            observer?.disconnect();
-            observer?.observe(this.host.nativeElement);
-            // A loaded font or wrapped label can change row height without
-            // resizing the bounded list itself.
-            for (const row of Array.from(this.element.children).slice(0, 2)) {
-                observer?.observe(row);
-            }
-            untracked(() => this.remeasure());
+                if (auto) observer?.observe(this.host.nativeElement);
+                // A loaded font or wrapped label can change row height
+                // without resizing the bounded list itself — and without a
+                // render, so the placeholders copying that height need the
+                // same observer.
+                if (auto || fillers > 0) {
+                    for (const row of Array.from(this.element.children).slice(0, 2)) {
+                        observer?.observe(row);
+                    }
+                }
+                // Before measuring: with one real row on the page, the second
+                // child the measurement reads is a placeholder.
+                this.syncPlaceholders();
+                if (auto) this.remeasure();
+            });
         });
 
         this.destroyRef.onDestroy(() => {
@@ -348,7 +374,6 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         if (fits !== null && fits !== this.measuredSize()) {
             this.requestFocus();
             this.measuredSize.set(fits);
-            this.rawOffset.set(this.offset());
         }
     }
 
@@ -362,16 +387,12 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.blip();
     }
 
-    /** One page, snapping the window to a page boundary. */
+    /** One page, landing on its first row. */
     pageBy(delta: 1 | -1): void {
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
         if (page === this.pageIndex()) return;
-        // Set the offset FIRST and let its clamp settle: a final page with
-        // fewer than `size` entries shows the last full window instead of a
-        // half-empty one, while the cursor still reads that page's number.
-        this.rawOffset.set(page * size);
-        this.rawCursor.set(Math.min(page * size, this.total() - 1));
+        this.rawCursor.set(page * size);
         this.requestFocus();
         this.blip();
     }
@@ -379,11 +400,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     /**
      * Jump the cursor to an absolute index, pulling the window with it.
      *
-     * Not `pointTo`, which moves the cursor and leaves the OFFSET where it
-     * was — that is how a list ends up showing page two's rows under a
-     * counter reading "Page 1" (doc 29 §3.1). Silent, because the callers
-     * are state restorations ("land on the piece already in hand") rather
-     * than moves the player made.
+     * Not `pointTo`, which is for a row already on screen and does not take
+     * focus. Silent, because the callers are state restorations ("land on
+     * the piece already in hand") rather than moves the player made.
      */
     moveTo(index: number): void {
         const target = Math.min(Math.max(0, index), Math.max(0, this.total() - 1));
@@ -491,13 +510,65 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         event.stopPropagation();
     }
 
+    /** The page follows on its own: the offset is derived from the cursor. */
     private setCursor(index: number): void {
-        const size = this.windowSize();
-        const offset = this.offset();
         this.rawCursor.set(index);
-        if (index < offset) this.rawOffset.set(index);
-        else if (index >= offset + size) this.rawOffset.set(index - size + 1);
         this.requestFocus();
+    }
+
+    /**
+     * Keep `placeholderCount()` empty rows at the END of the host, each the
+     * size of a real row.
+     *
+     * The directive writes them, not the consumer: twenty-odd lists render
+     * wildly different rows, and a placeholder a consumer can forget is a
+     * dialog that jumps on its last page. Appended after Angular's own
+     * nodes, so the rows the consumer's loop inserts (always before its
+     * anchor comment) stay above them.
+     *
+     * Sized from the first real row with the two geometry reads
+     * `measureRowFit` trusts — `offsetHeight` and the computed margins, in
+     * the row's own layout px, so a zoomed pane agrees with itself — and
+     * everything else a consumer's row rule might give an li (padding,
+     * border, a flex factor, a min-height) is zeroed inline. Invisible, not
+     * merely blank: `visibility: hidden` also takes them out of hit testing
+     * and the accessibility tree, and `aria-hidden` + `inert` say so twice.
+     */
+    private syncPlaceholders(): void {
+        const count = this.placeholderCount();
+        const host = this.element;
+        while (this.fillers.length > count) this.fillers.pop()?.remove();
+        if (count === 0) return;
+        const tag = host.tagName === 'UL' || host.tagName === 'OL' ? 'li' : 'div';
+        while (this.fillers.length < count) {
+            const filler = this.documentRef.createElement(tag);
+            filler.className = PMD_CURSOR_PLACEHOLDER_CLASS;
+            filler.setAttribute('aria-hidden', 'true');
+            filler.setAttribute('inert', '');
+            this.fillers.push(filler);
+        }
+
+        const row = Array.from(host.children).find(
+            child => !child.classList.contains(PMD_CURSOR_PLACEHOLDER_CLASS),
+        ) as HTMLElement | undefined;
+        const rowStyle = row ? this.documentRef.defaultView?.getComputedStyle(row) : undefined;
+        const style =
+            `box-sizing: border-box; height: ${row?.offsetHeight ?? 0}px; ` +
+            'min-height: 0; max-height: none; padding: 0; border: 0; ' +
+            `margin: ${rowStyle?.marginTop || '0px'} 0 ${rowStyle?.marginBottom || '0px'}; ` +
+            'flex: none; list-style: none; visibility: hidden; pointer-events: none;';
+        const restyle = style !== this.fillerStyle;
+        this.fillerStyle = style;
+
+        // Only touch the DOM when something moved: the dialog frame's height
+        // smoother watches this subtree, and a no-op re-append is still a
+        // mutation it would have to wait out.
+        const tail = Array.from(host.children).slice(-count);
+        const inPlace = tail.length === count && tail.every((el, i) => el === this.fillers[i]);
+        for (const filler of this.fillers) {
+            if (restyle || !filler.style.cssText) filler.style.cssText = style;
+            if (!inPlace) host.appendChild(filler);
+        }
     }
 
     /**
