@@ -365,6 +365,28 @@ reward candidates, table seats and run entrants. So:
     chefs stay party;
   - `ChatService` and the chat widget;
   - test-api `stagePeer`.
+- **Shipped (1b-6).** What the build settled beyond the text above:
+  - One helper decides who a town room draws: `visibleTownPeers`
+    (`core/scenes/district/town-peers.ts`), which is `townPeersIn` minus us,
+    minus any stranger whose name `ChatService.isMuted`. The districts, the
+    square, the café sign and the Stadium all read it. The Stadium is a
+    public room, so its ghosts are the union too. The plot keeps
+    `peersOnPlot`, and a running kitchen still draws no ghosts.
+  - "A party member" means a party-room id (`isPartyPeer`), never a matching
+    `pt`. A party-mate's world copy that the dedupe has not caught yet counts
+    as a stranger for that one heartbeat, so it can be hidden. The party copy
+    shows either way.
+  - Labels (`townGhostLabel`, the square's `hubGhostLabel`): a stranger in a
+    party gets the tag glyph (`◆K`) in the tag colour. A party-mate, while
+    we are in a world, gets our tag's glyph and colour plus
+    `story.party.tag.yours` ("your party"). Everyone else, including every
+    party-only session and every plot, is drawn as before: the bare name in
+    `PMD_INFO`. `PeerGhostLayer`'s `labelFor` rewrites a label only when its
+    text or colour changes.
+  - The mark (`party-tag.config.ts`): the colour is `pt mod 8`, the shape
+    is the second hex digit mod 8, and the letter is the third, A–P.
+  - `__pmdTestApi.stageWorldPeer` stages a stranger (with `pt`) with no
+    room behind it. `resetGame` drops it (`unstageWorld`).
 
 ### §7.2 One person, two rooms: the dedupe
 

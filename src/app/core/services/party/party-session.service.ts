@@ -620,6 +620,14 @@ export class PartySessionService {
 
     readonly shareCode = this._shareCode.asReadonly();
     readonly isActive = computed(() => this._shareCode() !== null);
+    /**
+     * Our party's tag (doc 50 §7a.3), as world presence carries it, or null
+     * outside a party. A staged session (`stagePeer`) has no code to hash.
+     */
+    readonly partyTag = computed(() => {
+        const code = this._shareCode();
+        return code === null || code === STAGED_PARTY_CODE ? null : partyTag(code);
+    });
     /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
     readonly unavailable = this._unavailable.asReadonly();
     readonly peers = computed(() => [...this._peers().values()]);
@@ -1592,6 +1600,16 @@ export class PartySessionService {
         return [...party, ...strangers];
     }
 
+    /**
+     * Is this peer id a member of our party — a party-room id, not a world
+     * one? It is how a town scene tells a party-mate (never hidden, marked as
+     * ours) from a stranger in `townPeersIn`'s union: membership comes from
+     * the party room itself, never from a matching `pt` (§7a.3).
+     */
+    isPartyPeer(peerId: string): boolean {
+        return this._peers().has(peerId);
+    }
+
     /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
     partyPeerForWorldId(worldPeerId: string): string | null {
         return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;
@@ -1664,7 +1682,10 @@ export class PartySessionService {
     /** Drop the world room and everything that rode it. Neither forgets it nor touches the party. */
     private closeWorld(): void {
         const room = this.worldRoom;
-        if (!room) return;
+        if (!room) {
+            this.unstageWorld();
+            return;
+        }
         this.worldRoom = null;
         this.worldEpoch += 1;
         room.onStatus = room.onRoster = room.onPeerLeave = null;
@@ -1676,13 +1697,17 @@ export class PartySessionService {
         this.sendWorldEmoteAction = undefined;
         this.sendPartyInviteAction = undefined;
         this.sendPartyInviteReplyAction = undefined;
+        this.dropWorldSignals();
+        void room.leave();
+    }
+
+    private dropWorldSignals(): void {
         this._worldHeld.set(false);
         this._worldSelfId.set(null);
         this._worldId.set(null);
         this._worldPeers.set(new Map());
         this._worldRoster.set([]);
         this.setWorldIdInPresence('');
-        void room.leave();
     }
 
     private releaseWorldAwayPin(): void {
@@ -1739,8 +1764,8 @@ export class PartySessionService {
             const value = this.localStatus[key];
             if (value !== undefined) out[key] = value;
         }
-        const code = this._shareCode();
-        if (code !== null && code !== STAGED_PARTY_CODE) out['pt'] = partyTag(code);
+        const tag = this.partyTag();
+        if (tag !== null) out['pt'] = tag;
         return out;
     }
 
@@ -2134,6 +2159,34 @@ export class PartySessionService {
         const next = new Map(this._peers());
         next.set(presence.peerId, presence);
         this._peers.set(next);
+    }
+
+    /**
+     * `stagePeer`'s world twin: a STRANGER standing in a public room, with no
+     * relay behind them — for `__pmdTestApi.stageWorldPeer` and nothing else.
+     * The presence lands in the world-peer map a received one does, so every
+     * town scene draws it through `townPeersIn` exactly as it would a real
+     * one: under its pseudonym, its party tag (`pt`), and mute & hide.
+     *
+     * Town ghosts draw while `hasCompany()`, so outside a world this also
+     * marks the world held WITHOUT opening a room: nothing is sent, nothing is
+     * remembered for a reload, and `worldState()` stays as it was. The next
+     * `leaveWorld` drops it like any other world peer.
+     */
+    stageWorldPeer(presence: PeerPresence): void {
+        if (!this.worldRoom) this._worldHeld.set(true);
+        const next = new Map(this._worldPeers());
+        next.set(presence.peerId, presence);
+        this._worldPeers.set(next);
+    }
+
+    /**
+     * Drop a staged world (`stageWorldPeer`) and its strangers; a real world
+     * room is left alone. `__pmdTestApi.resetGame` calls it, so a staged
+     * stranger never stands in the next test's square.
+     */
+    unstageWorld(): void {
+        if (!this.worldRoom && this._worldHeld()) this.dropWorldSignals();
     }
 
     /**

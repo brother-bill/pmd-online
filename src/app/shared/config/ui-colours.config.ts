@@ -13,3 +13,24 @@
 
 /** `--pmd-info`: neutral information — here, a peer's name over their ghost. */
 export const PMD_INFO = '#80d8ff';
+
+/**
+ * The party-tag palette (doc 50 §7a.3): `pt mod 8` picks one of these for a
+ * party's ghost labels and roster rows, so several parties in one world read
+ * apart at a glance. Colour is never the whole mark — `party-tag.config.ts`
+ * pairs every colour with a shape and a letter (WCAG 1.4.1).
+ *
+ * Light tints, one per hue, because every surface that paints them sits on a
+ * dark ground: the world-label stroke and the dialog panels.
+ * `party-tag.config.spec.ts` holds each above AA against the label stroke.
+ */
+export const PARTY_TAG_COLOURS = [
+    '#ff8a80',
+    '#ffab40',
+    '#ffff8d',
+    '#ccff90',
+    '#84ffff',
+    '#82b1ff',
+    '#b388ff',
+    '#ff80ab',
+] as const;

@@ -2675,6 +2675,9 @@
             "in-scene": "🎬 イベントちゅう",
             "teammate": "なかま",
             "teammates": "なかまたち",
+            "tag": {
+                "yours": "きみのチーム"
+            },
             "done": "かんりょう",
             "menu": {
                 "title": "なかま",
