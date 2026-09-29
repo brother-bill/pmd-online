@@ -1122,6 +1122,41 @@ async function onAFloor() {
 }
 
 describe('ChatWidgetComponent — resting, composing, and the way between them', () => {
+    it('rests as the transcript in the hub too, once a line has been said', async () => {
+        // Owner 2026-09-29: chat "should be viewable in the logs … especially
+        // in multiplayer rooms like in the hub world". Shut, the square used
+        // to show only the pill, so a teammate's line survived as a bubble
+        // and an unread count and nothing else.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const ui = await setup(Scenes.HubWorld);
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+            ui.detect();
+            // Nothing said yet: the bare pill, as before.
+            expect(ui.pill()).not.toBeNull();
+            expect(ui.panel()).toBeNull();
+
+            ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+            ui.detect();
+            const panel = ui.panel()!;
+            expect(ui.pill()).toBeNull();
+            expect(panel.classList.contains('resting')).toBe(true);
+            expect(panel.textContent).toContain('meet at the well');
+            // Read-only, exactly like the dungeon's resting log.
+            expect(ui.input()).toBeNull();
+            for (const row of ui.rows()) expect(row.disabled).toBe(true);
+
+            // ...and it fades the same way, leaving the way back in.
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()?.classList.contains('idle')).toBe(true);
+            expect(ui.root.querySelector('.dungeon-chat-open')).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('rests over the dungeon with history, no input, and nothing to focus', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;

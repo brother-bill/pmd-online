@@ -2212,9 +2212,18 @@ export const BALANCE = {
     chatRateLimitMs: 1000,
     /** Session log line cap — chat is never persisted, this bounds memory. */
     chatLogCap: 200,
-    /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
-    chatBubbleMinMs: 2500,
-    chatBubblePerCharMs: 40,
+    /**
+     * Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs.
+     * Was 2500 + 40 (owner 2026-09-29: "chat bubble shouldn't disappear so
+     * quick"): a two-word line was gone in under three seconds, before
+     * anyone walking past had looked up. 60 per char is ~16 chars a second,
+     * a comfortable reading pace, so the 140-char cap holds 12.9 s. The
+     * ambient town chatter paces its lines on the same per-char rate
+     * (`chatterLineDelay`, capped by `hubChatterLineMaxMs`), so the two
+     * still read at one speed.
+     */
+    chatBubbleMinMs: 4500,
+    chatBubblePerCharMs: 60,
     /**
      * World px from the speaker's topmost drawn pixel up to a chat bubble's
      * tail tip (`chatBubbleAnchor`). The anchor used to be a fixed 26 px in
@@ -2267,6 +2276,22 @@ export const BALANCE = {
     emoteAnimReducedMs: 400,
     /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */
     emoteBubbleMs: 2200,
+    /**
+     * A PMD `Emote_*` particle plays on the head FIRST and the emote's glyph
+     * bubble follows when it ends (owner 2026-09-29, option A): both are
+     * drawn over the head, so shown together they overlap. The longest sheet
+     * (Exclaim, 24 frames at 30 fps) is 800 ms; this is the most the glyph
+     * waits on a particle that is still loading or never reports its end.
+     */
+    emoteParticleBubbleMaxWaitMs: 1200,
+    /**
+     * When the speaker already has a chat bubble up as the particle starts,
+     * the particle is centred this far over the bubble's top edge instead of
+     * on the head (owner 2026-09-29: "put the particle above the bubble").
+     * 12 is the furthest any of the nine sheets draws below its centre
+     * (Exclaim; Question 10, Sweatdrop 9), so none of them reaches the box.
+     */
+    emoteParticleOverBubblePx: 12,
     /** Portrait size in world px inside the bubble. The source art is 40×40. */
     emotePortraitWorldPx: 40,
     // ─── Ambient hub chatter (doc 20 §5) ───

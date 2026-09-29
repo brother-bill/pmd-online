@@ -283,6 +283,9 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         // The extra lines went upwards: the box is taller only at the top.
         expect(three.bubble.metrics().boxH).toBeGreaterThan(one.bubble.metrics().boxH);
         expect(three.box.top).toBe(one.box.top - (three.bubble.metrics().boxH - one.bubble.metrics().boxH));
+        // …which is where an emote particle clears it from (topY, world px).
+        expect(three.bubble.topY()).toBe(120 + three.box.top);
+        expect(one.bubble.topY()).toBe(120 + one.box.top);
     });
 
     it('stops moving once destroyed', () => {

@@ -220,8 +220,11 @@ without adding timestamps to deterministic combat state. The displayed history
 is capped at `BALANCE.chatLogCap`; floor/session resets and mute changes remove
 the corresponding lines.
 
-**Desktop.** Outside dungeons, the closed affordance is a bottom-right pill
-with an unread count. Opening it reveals a shallow bar spanning the screen:
+**Desktop.** Outside dungeons, until anything has been said, the closed
+affordance is a bottom-right pill with an unread count. Once the session has
+a line, a closed hub or district rests as the transcript exactly as the
+dungeon does (below) — the owner's 2026-09-29 call: a party standing in the
+square should be able to read each other without opening chat. Opening it reveals a shallow bar spanning the screen:
 scrollable history above the native input and Quick Chat controls. Help and
 the solo Start Party action sit in a disclosure to keep the bar compact.
 The bar uses `--ui-magnification` directly, with lengths in `em` and viewport

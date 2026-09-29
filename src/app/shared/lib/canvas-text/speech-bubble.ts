@@ -201,6 +201,8 @@ export interface SpeechBubbleMetrics {
 
 export interface SpeechBubble {
     setPosition(x: number, y: number): void;
+    /** World y of the frame's top edge — the box grows up from the tail. */
+    topY(): number;
     destroy(): void;
     readonly destroyed: boolean;
     metrics(): SpeechBubbleMetrics;
@@ -372,6 +374,9 @@ export function createSpeechBubble(
             // Where the renderer draws the followed sprite: its own x — (4)
             position = { x, y };
             container.setPosition(position.x, position.y);
+        },
+        topY(): number {
+            return position.y - TAIL_HEIGHT - boxH;
         },
         destroy(): void {
             if (destroyed) return;

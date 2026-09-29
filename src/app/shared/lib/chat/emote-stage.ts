@@ -24,10 +24,14 @@ import type { EmoteDef } from '../../config/emote-registry';
  *   A species with no portrait manifest, or a load that fails, falls back to
  *   the glyph bubble; `PortraitLoaderService` returns null rather than
  *   throwing, so this path is reached, not crashed into.
- * - `emoji` — a PMD row plays its `Emote_*` particle over the head AND
+ * - `emoji` — a PMD row plays its `Emote_*` particle over the head, THEN
  *   bubbles its glyph; a plain row just bubbles the glyph. The particle is
  *   never the only channel, which is what makes a surface with no particle
- *   layer still show the emote.
+ *   layer still show the emote. "Then", not "and": the sheet and the bubble
+ *   are both drawn over the head, and together they overlap (owner
+ *   2026-09-29 chose to sequence them). The glyph goes up the moment the
+ *   particle ends, fails to load, or is not played at all — and at the
+ *   latest `BALANCE.emoteParticleBubbleMaxWaitMs` after the press.
  *
  * Every path ends in something visible. That is the one invariant worth
  * holding onto here: an emote that resolves to nothing is indistinguishable
@@ -48,8 +52,18 @@ export interface EmoteStageHooks {
     bubble(speakerId: string, text: string, iconTextureKey?: string): void;
     /** Load a portrait texture; resolves to its key, or null if unavailable. */
     loadPortrait?(speakerId: string, emotion: string): Promise<string | null>;
-    /** Play a PMD `Emote_*` particle over the speaker. Best-effort. */
-    playParticle?(speakerId: string, sheetKey: string): void;
+    /**
+     * Play a PMD `Emote_*` particle over the speaker. Best-effort: resolves
+     * (or rejects) when it is over, and returns null when nothing played —
+     * no sprite for the speaker here — so the glyph need not wait.
+     */
+    playParticle?(speakerId: string, sheetKey: string): Promise<unknown> | null;
+    /**
+     * A count that moves every time a bubble goes up over this speaker. A
+     * glyph that waited out a particle is dropped if it moved: the speaker
+     * said something since, and that line is the newer one.
+     */
+    bubbleRevision?(speakerId: string): number;
     /** Schedule `cb` in `ms` — the scene's own timer, so shutdown cancels it. */
     delay(ms: number, cb: () => void): void;
     /** App reduced-motion opt-out: shorten the hold (doc 23 §11.2). */
@@ -69,6 +83,13 @@ export interface EmoteDriverLike {
 }
 
 export class EmoteStage {
+    /**
+     * The glyph each speaker's newest particle is holding back. A second
+     * emote replaces the token, so a slow first sheet cannot land its glyph
+     * over the second emote.
+     */
+    private readonly pendingGlyph = new Map<string, object>();
+
     constructor(private readonly hooks: EmoteStageHooks) {}
 
     /**
@@ -76,6 +97,7 @@ export class EmoteStage {
      * an event handler, and an emote is the least important thing on screen.
      */
     perform(speakerId: string, def: EmoteDef, name: string): void {
+        this.pendingGlyph.delete(speakerId);
         try {
             switch (def.kind) {
                 case 'anim':
@@ -150,13 +172,29 @@ export class EmoteStage {
     }
 
     /**
-     * The glyph, plus the PMD particle where there is one. Both, never one
+     * The PMD particle where there is one, then the glyph. Both, never one
      * or the other: the particle is the PMD-native flourish and the glyph is
      * what a log reader, a particle-less surface and a 404 all still get.
      */
     private performEmoji(speakerId: string, def: EmoteDef): void {
-        this.hooks.bubble(speakerId, def.glyph);
-        if (def.sheet) this.hooks.playParticle?.(speakerId, def.sheet);
+        const playing = def.sheet ? this.hooks.playParticle?.(speakerId, def.sheet) : null;
+        if (!playing) {
+            this.hooks.bubble(speakerId, def.glyph);
+            return;
+        }
+        const token = {};
+        this.pendingGlyph.set(speakerId, token);
+        const revision = this.hooks.bubbleRevision?.(speakerId);
+        const showGlyph = (): void => {
+            if (this.pendingGlyph.get(speakerId) !== token) return;
+            this.pendingGlyph.delete(speakerId);
+            if (this.hooks.bubbleRevision?.(speakerId) !== revision) return;
+            this.hooks.bubble(speakerId, def.glyph);
+        };
+        playing.then(showGlyph, showGlyph);
+        // A sheet still on the wire, or one whose sprite a teardown took
+        // before it could report its end, must not keep the glyph forever.
+        this.hooks.delay(BALANCE.emoteParticleBubbleMaxWaitMs, showGlyph);
     }
 }
 

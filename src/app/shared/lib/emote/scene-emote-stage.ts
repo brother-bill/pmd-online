@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BALANCE } from '../../config/balance.config';
 import { EMOTE_BUBBLE_MS, EmoteStage } from '../chat/emote-stage';
 import type { EmoteDriverLike } from '../chat/emote-stage';
 import { loadEmotePortrait } from './emote-portrait';
@@ -42,7 +43,7 @@ export interface SceneEmoteStageDeps {
             x: number,
             y: number,
             dir?: string,
-        ): Promise<unknown>;
+        ): Promise<{ whenComplete: Promise<unknown> }>;
     };
     reducedMotion?: boolean;
 }
@@ -52,11 +53,16 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
     return new EmoteStage({
         driver: id => deps.speaker(id).driver,
         hasAnimation: (id, animName) => deps.speaker(id).hasAnimation(animName),
-        bubble: (id, text, iconTextureKey) =>
+        bubble: (id, text, iconTextureKey) => {
+            // A glyph that waited out a particle can land after the scene
+            // shut down; a bubble built then would belong to nothing.
+            if (scene.sys?.isActive?.() === false) return;
             // A fixed lifetime, not the per-character reading time: an emote
             // is seen, not read, and a one-glyph bubble on a sentence
             // formula would blink out before anyone looked up.
-            bubbles.show(id, text, { iconKey: iconTextureKey, lifetimeMs: EMOTE_BUBBLE_MS }),
+            bubbles.show(id, text, { iconKey: iconTextureKey, lifetimeMs: EMOTE_BUBBLE_MS });
+        },
+        bubbleRevision: id => bubbles.revision(id),
         loadPortrait: deps.portraits
             ? async (id, emotion) => {
                   const spriteId = deps.speaker(id).spriteId;
@@ -67,11 +73,20 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
         playParticle: deps.particles
             ? (id, sheetKey) => {
                   const head = deps.speaker(id).head;
-                  if (!head) return;
-                  // Best-effort and deliberately un-awaited: the glyph bubble
-                  // is already up, so a sheet that 404s costs nothing.
-                  void deps.particles!.playOnceAt(scene, sheetKey, head.x, head.y).catch(
-                      () => undefined,
+                  if (!head) return null;
+                  // On the head — unless the speaker is still wearing a chat
+                  // bubble there, in which case over the top of it (owner
+                  // 2026-09-29). The glyph bubble that follows replaces that
+                  // one once the particle is done, so the two never overlap.
+                  const bubbleTop = bubbles.topOf(id);
+                  const y =
+                      bubbleTop === null
+                          ? head.y
+                          : Math.min(head.y, bubbleTop - BALANCE.emoteParticleOverBubblePx);
+                  // A sheet that 404s resolves at once (the loader's no-op
+                  // instance), so its glyph is not held back for nothing.
+                  return deps.particles!.playOnceAt(scene, sheetKey, head.x, y).then(
+                      particle => particle.whenComplete,
                   );
               }
             : undefined,

@@ -15,6 +15,8 @@ export interface BubbleLike {
     /** Crispness/geometry readout for `__pmdTestApi.chatBubbles()` (optional
      *  so a spec's stub bubble stays two lines). */
     metrics?(): unknown;
+    /** World y of the frame's top edge, where it was last positioned. */
+    topY?(): number;
 }
 
 export interface BubbleTimerScene {
@@ -23,6 +25,8 @@ export interface BubbleTimerScene {
 
 export class ChatBubbleManager {
     private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object }>();
+    /** Bubbles ever shown per speaker — see `revision()`. */
+    private shown = new Map<string, number>();
 
     constructor(
         private readonly scene: BubbleTimerScene,
@@ -44,6 +48,7 @@ export class ChatBubbleManager {
      */
     show(key: string, text: string, options?: { iconKey?: string; lifetimeMs?: number }): void {
         this.destroyOne(key);
+        this.shown.set(key, this.revision(key) + 1);
         const bubble = this.createBubble(text, options?.iconKey);
         const token = {};
         this.bubbles.set(key, { bubble, text, token });
@@ -68,6 +73,20 @@ export class ChatBubbleManager {
             if (anchor) bubble.setPosition(anchor.x, anchor.y);
             else this.destroyOne(key);
         }
+    }
+
+    /**
+     * How many bubbles this speaker has had. Something that means to bubble
+     * LATER (an emote glyph waiting out its particle) reads it first and
+     * stands down if it moved, rather than covering a newer line.
+     */
+    revision(key: string): number {
+        return this.shown.get(key) ?? 0;
+    }
+
+    /** Top edge of the speaker's live bubble in world px, or null if none. */
+    topOf(key: string): number | null {
+        return this.bubbles.get(key)?.bubble.topY?.() ?? null;
     }
 
     count(): number {
