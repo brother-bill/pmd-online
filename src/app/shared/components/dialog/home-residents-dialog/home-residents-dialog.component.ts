@@ -23,7 +23,10 @@ import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
-import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import type {
+    PmdHoverDetail,
+    PmdHoverDetailAction,
+} from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { getPMDSpecies, getPMDSpriteInfo } from '../../../lib/pokemon-data';
@@ -759,16 +762,34 @@ export class HomeResidentsDialogComponent {
     /**
      * The cursor's resident, for the hover popout — off the SAME cursor as
      * `infoText`, so the card and the pane cannot say different things
-     * (`PmdHoverDetailDirective`; the card is `aria-hidden`, so the cell's
+     * (`PmdHoverDetailDirective`; the card's words are `aria-hidden`, so the cell's
      * own label stays the only thing announced).
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
         const entry = this.entries()[this.cursor()];
         if (!entry) return null;
+        // The menu's one button, as a second door (owner, 2026-09-29) —
+        // `moveOut`/`moveIn`, the same calls. Never disabled for a full
+        // house, as in the menu: pressing it is how the refusal is said.
+        const action: PmdHoverDetailAction =
+            this.side() === 'here'
+                ? {
+                      label: this.t('story.home.residents.move-out'),
+                      ariaLabel: this.t('story.home.residents.move-out-label', { item: entry.species }),
+                      primary: true,
+                      run: () => this.moveOut(entry),
+                  }
+                : {
+                      label: this.t('story.home.residents.move-in'),
+                      ariaLabel: this.t('story.home.residents.move-in-label', { item: entry.species }),
+                      primary: true,
+                      run: () => this.moveIn(entry),
+                  };
         return {
             title: entry.species,
             subtitle: this.summary(entry),
             iconUrl: this.portraitUrls().get(entry.species),
+            actions: [action],
         };
     });
 
@@ -832,15 +853,16 @@ export class HomeResidentsDialogComponent {
                 : this.t(residentRefusalKey(result.reason), { item: entry.species }),
         );
         // A refusal leaves the panel open — the Pokémon is still a candidate
-        // and the reason is above the button that was just pressed.
-        if (result.ok) this.closePanel();
+        // and the reason is above the button that was just pressed. Only an
+        // open menu closes: from the hover card there is none.
+        if (result.ok && this.panelEntry()) this.closePanel();
         await this.refresh();
     }
 
     protected async moveOut(entry: PmdRosterEntry): Promise<void> {
         await this.service.remove(entry.id);
         this.notice.set(this.t('story.home.residents.moved-out', { item: entry.species }));
-        this.closePanel();
+        if (this.panelEntry()) this.closePanel();
         await this.refresh();
     }
 

@@ -406,6 +406,11 @@
             },
             "tabs": {
                 "hint": "Pulsa {{prev}} para la pestaña anterior y {{next}} para la siguiente."
+            },
+            "hoverDetail": {
+                "actions": "Acciones para {{item}}",
+                "hint": "{{primary}}: {{action}} · {{more}}: todas las acciones",
+                "hintMore": "{{more}}: acciones"
             }
         },
         "hub": {
@@ -4720,6 +4725,8 @@
                 "dialogTabNext": "Pestaña siguiente",
                 "dialogPagePrev": "Página anterior",
                 "dialogPageNext": "Página siguiente",
+                "dialogDetailPrimary": "Objeto: acción rápida",
+                "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
                 "fishingLeave": "Salir del lago"
             },

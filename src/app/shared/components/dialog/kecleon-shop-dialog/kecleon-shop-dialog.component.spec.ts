@@ -326,6 +326,33 @@ describe('KecleonShopDialogComponent', () => {
     });
 
     /**
+     * The hover card's move (owner, 2026-09-29) is the menu's one button:
+     * F / Y on a focused cell runs the same `act`, without the menu — and a
+     * pile the menu refuses, the card refuses too.
+     */
+    it('sells the focused ware on F, the card’s primary, without opening the menu', async () => {
+        const save = TestBed.inject(SaveService);
+        const remove = vi.spyOn(save, 'removeFromBag');
+        const el = await render();
+        clickTab(el, 'Sell');
+        const f = (at: number) => {
+            cellButton(el, at).focus();
+            fixture.detectChanges();
+            cellButton(el, at).dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'f', bubbles: true, cancelable: true }),
+            );
+        };
+        f(1);
+        await settle();
+        expect(remove).not.toHaveBeenCalled();
+        f(0);
+        await settle();
+        expect(remove).toHaveBeenCalledWith('oran-berry', 1);
+        expect(el.querySelector('.panel')).toBeNull();
+        expect(el.querySelector('.notice')!.textContent).toContain('Sold');
+    });
+
+    /**
      * A pile Kecleon will not take IS refused at the control — and the reason
      * is on the line above it, so the button is never dead for a reason
      * nobody stated. Marker AND word, never colour alone (1.4.1).

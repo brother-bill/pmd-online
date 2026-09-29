@@ -62,6 +62,14 @@ export const INPUT_ACTIONS = {
      */
     DIALOG_PAGE_PREV: 'dialog.page-prev',
     DIALOG_PAGE_NEXT: 'dialog.page-next',
+    /**
+     * Dialogs: the focused grid cell's PRIMARY action — Withdraw at
+     * Kangaskhan's, Buy/Sell at Kecleon's — without opening its menu
+     * (`PmdHoverDetailDirective`, owner 2026-09-29).
+     */
+    DIALOG_DETAIL_PRIMARY: 'dialog.detail-primary',
+    /** Dialogs: move focus from the cell into its preview card's actions. */
+    DIALOG_DETAIL_ACTIONS: 'dialog.detail-actions',
     /** Fishing: the one configured strike during the lake's bite window. */
     FISHING_STRIKE: 'fishing.strike',
     /** Fishing: leave the lake view, from any phase. */
@@ -124,6 +132,14 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // fail to rise at all (owner playtest 2026-09-27).
     [INPUT_ACTIONS.DIALOG_PAGE_PREV]: { keys: ['PageUp'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: { keys: ['PageDown'], buttons: [LibGamepadButton.RT] },
+    // The two face buttons A and B leave free in a dialog. The letters are
+    // the pairing the home surfaces already taught: F is Y there (the
+    // editor) and R is X (rotate). Space was the obvious key and is not
+    // free: on a focused cell it is the button's own activation, which
+    // opens the cell's menu — taking it would make Space mean two things
+    // on one control, and a screen reader user expects the native one.
+    [INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
+    [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: { keys: ['r'], buttons: [LibGamepadButton.X] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
 };
@@ -175,6 +191,12 @@ export const DIALOG_PAGE_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DIALOG_PAGE_NEXT,
 ];
 
+/** A grid preview card's two shortcuts — the primary action and "into the card". */
+export const DIALOG_DETAIL_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY,
+    INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS,
+];
+
 /** The pond's pair, in the order its keyboard matcher resolves them. */
 export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_STRIKE,
@@ -201,7 +223,10 @@ export interface InputActionGroup {
 export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     { id: 'homeEditor', actions: HOME_EDITOR_ACTIONS },
     { id: 'plot', actions: PLOT_ACTIONS },
-    { id: 'dialogs', actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS] },
+    {
+        id: 'dialogs',
+        actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
+    },
     { id: 'fishing', actions: FISHING_ACTIONS },
 ];
 

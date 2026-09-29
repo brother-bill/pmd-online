@@ -17,6 +17,8 @@ import { BALANCE } from '../../../config/balance.config';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -671,8 +673,8 @@ describe('StorageDialogComponent', () => {
             expect(card.textContent).toContain(name.trim());
             expect(card.textContent).toContain(description.trim());
             // Decorative only: the cell's own label is what AT reads, so the
-            // card must not be a second thing to announce.
-            expect(card.getAttribute('aria-hidden')).toBe('true');
+            // card's words must not be a second thing to announce.
+            expect(card.querySelector('.info')!.getAttribute('aria-hidden')).toBe('true');
         } finally {
             vi.useRealTimers();
         }
@@ -793,5 +795,193 @@ describe('StorageDialogComponent', () => {
         fixture.detectChanges();
         expect(el.querySelector('.foot-row .info')).not.toBeNull();
         expect(el.querySelector('.pane .info-top')).toBeNull();
+    });
+
+    /**
+     * The owner's ask (2026-09-29): "can we add the withdraw and deposit
+     * buttons in the panel that appears when hovering too? … Should be
+     * reachable via controller too." The card's moves are the sub-panel's —
+     * the same `act` — so what is asserted is that each input reaches the
+     * right SaveService call. The directive's own spec owns the mechanics.
+     */
+    describe('moves on the hover card', () => {
+        let pad: Subject<{ action: string; type: 'down' | 'up' }>;
+
+        /**
+         * The real DialogService, fed by a pad the test presses. Built
+         * BEFORE the dialog, so the service and the card both subscribe to
+         * this stream; `drivesInput` is told yes because no CDK dialog is
+         * open around a fixture.
+         */
+        function wirePad(): DialogService {
+            pad = new Subject();
+            vi.spyOn(TestBed.inject(LibGamepadService), 'buttonEvents').mockReturnValue(
+                pad as unknown as ReturnType<LibGamepadService['buttonEvents']>,
+            );
+            const dialogs = TestBed.inject(DialogService);
+            const drives = dialogs.drivesInput.bind(dialogs);
+            vi.spyOn(dialogs, 'drivesInput').mockImplementation(element =>
+                element?.classList.contains('grid') ? true : drives(element),
+            );
+            return dialogs;
+        }
+
+        function tick(): void {
+            fixture.detectChanges();
+            TestBed.inject(ApplicationRef).tick();
+        }
+
+        function press(action: string): void {
+            pad.next({ action, type: 'down' });
+            pad.next({ action, type: 'up' });
+            tick();
+        }
+
+        function card(): HTMLElement | null {
+            const panel = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel');
+            return panel?.closest('.cdk-overlay-pane') ? panel : null;
+        }
+
+        function cardButtons(): HTMLButtonElement[] {
+            return [...(card()?.querySelectorAll<HTMLButtonElement>('.actions button') ?? [])];
+        }
+
+        function widget(el: HTMLElement, at: number): HTMLButtonElement {
+            return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
+        }
+
+        it('withdraws from the card: hover, travel onto it, click Withdraw', async () => {
+            media.set(FINE_POINTER_QUERY, true);
+            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
+            const el = await render();
+            await openSide(el, 'vault');
+            vi.useFakeTimers();
+            try {
+                const button = widget(el, 0);
+                button.dispatchEvent(new Event('pointerover', { bubbles: true }));
+                pointerEnter(button, 'mouse');
+                tick();
+                vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+                tick();
+                // Off the cell and onto the card, inside the grace.
+                el.querySelector('.grid')!.dispatchEvent(new Event('pointerleave'));
+                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs - 1);
+                card()!.dispatchEvent(new Event('pointerenter'));
+                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
+                tick();
+            } finally {
+                vi.useRealTimers();
+            }
+            // Oran Berry ×40 in the vault: one (the primary) and all of it.
+            expect(cardButtons().map(b => b.textContent!.trim())).toEqual([
+                'story.storage.withdraw-some',
+                'story.storage.withdraw-all',
+            ]);
+            expect(cardButtons()[0].getAttribute('aria-label')).toBe('story.storage.withdraw-one');
+            cardButtons()[0].click();
+            await settle();
+            expect(withdraw).toHaveBeenCalledWith('oran-berry', 1);
+            cardButtons()[1].click();
+            await settle();
+            expect(withdraw).toHaveBeenLastCalledWith('oran-berry', 40);
+            // The existing menu is untouched by any of it.
+            expect(el.querySelector('.panel')).toBeNull();
+        });
+
+        it('offers Deposit on the bag side, refused for a stuck pile', async () => {
+            media.set(FINE_POINTER_QUERY, true);
+            const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
+            wirePad();
+            const el = await render();
+            widget(el, 1).focus();
+            tick();
+            // Focus opens the card after the same delay a hover does.
+            await vi.waitFor(() => {
+                tick();
+                expect(card()).not.toBeNull();
+            });
+            // Apple ×3, all stuck: one refused move and no "all".
+            expect(cardButtons()).toHaveLength(1);
+            expect(cardButtons()[0].textContent!.trim()).toBe('story.storage.deposit');
+            expect(cardButtons()[0].disabled).toBe(true);
+            press('pmdHoverDetailPrimary');
+            // …and X has nothing to take focus to, so it stays on the cell.
+            press('pmdHoverDetailActions');
+            await settle();
+            expect(deposit).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(widget(el, 1));
+
+            widget(el, 0).focus();
+            tick();
+            press('pmdHoverDetailPrimary');
+            await settle();
+            expect(deposit).toHaveBeenCalledWith('oran-berry', 1);
+        });
+
+        it('withdraws the focused cell on the pad’s Y and on F, without opening anything', async () => {
+            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
+            wirePad();
+            const el = await render();
+            await openSide(el, 'vault');
+            widget(el, 1).focus();
+            tick();
+
+            press('pmdHoverDetailPrimary');
+            await settle();
+            expect(withdraw).toHaveBeenCalledWith('apple', 1);
+
+            widget(el, 1).dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'f', bubbles: true, cancelable: true }),
+            );
+            await settle();
+            expect(withdraw).toHaveBeenCalledTimes(2);
+            expect(el.querySelector('.panel')).toBeNull();
+        });
+
+        it('takes focus into the card on X, presses with A, and comes back on B', async () => {
+            media.set(FINE_POINTER_QUERY, true);
+            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
+            const close = TestBed.inject(DialogRef).close as ReturnType<typeof vi.fn>;
+            wirePad();
+            const el = await render();
+            await openSide(el, 'vault');
+            widget(el, 0).focus();
+            tick();
+
+            press('pmdHoverDetailActions');
+            expect(document.activeElement).toBe(cardButtons()[0]);
+
+            // A is DialogService's own confirm, scoped to the card by the
+            // claim the card made when focus arrived.
+            press('pmdDialogConfirm');
+            await settle();
+            expect(withdraw).toHaveBeenCalledWith('oran-berry', 1);
+
+            // B comes back to the cell — and does NOT close the counter.
+            press('pmdDialogCancel');
+            expect(document.activeElement).toBe(widget(el, 0));
+            expect(close).not.toHaveBeenCalled();
+            expect(card()).not.toBeNull();
+        });
+
+        /**
+         * A tap has no hover, and the card stays off on touch: the tap opens
+         * the cell's own menu, which carries the same moves (and the picker).
+         */
+        it('shows the moves on a tap through the action menu, never the card', async () => {
+            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
+            const el = await render();
+            await openSide(el, 'vault');
+            pointerEnter(widget(el, 0), 'touch');
+            await openCell(el, 0);
+            expect(card()).toBeNull();
+            expect(actions(el).map(b => b.textContent!.trim())).toEqual([
+                'story.storage.withdraw-some',
+                'story.storage.withdraw-all',
+            ]);
+            actions(el)[1].click();
+            await settle();
+            expect(withdraw).toHaveBeenCalledWith('oran-berry', 40);
+        });
     });
 });

@@ -22,7 +22,10 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
-import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import type {
+    PmdHoverDetail,
+    PmdHoverDetailAction,
+} from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import {
     SHOP_PRICING,
@@ -1069,18 +1072,28 @@ export class KecleonShopDialogComponent {
      * The same ware, for the hover popout — off the SAME cursor as
      * `infoText` and the action menu, which is what makes "the popout says
      * what the pane says" true by construction rather than by review
-     * (`PmdHoverDetailDirective`; the card is `aria-hidden`, so nothing here
+     * (`PmdHoverDetailDirective`; the card's words are `aria-hidden`, so nothing here
      * is announced a second time).
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
         const rows = this.rows();
         const row = rows[Math.min(this.cursor(), rows.length - 1)];
         if (!row) return null;
+        // The menu's one button, as a second door (owner, 2026-09-29): Buy on
+        // the Buy side, Sell on the Sell side — `act`, the same call.
+        const action: PmdHoverDetailAction = {
+            label: row.action,
+            ariaLabel: row.actionAria,
+            disabled: row.disabled,
+            primary: true,
+            run: () => this.act(row),
+        };
         return {
             title: row.name,
             subtitle: this.cellDetail(row),
             body: this.describe(row.key),
             iconUrl: this.hasIcon(row.key) ? this.iconUrl(row.key) : undefined,
+            actions: [action],
         };
     });
 
@@ -1352,7 +1365,9 @@ export class KecleonShopDialogComponent {
      * notice either way.
      */
     protected async act(row: ShopRow): Promise<void> {
-        this.closePanel();
+        // Only a menu that is open closes: from the hover card there is none,
+        // and closing one would put focus back on the cell it LAST opened.
+        if (this.panelRow()) this.closePanel();
         if (this.tab() === 'sell') {
             const bagRow = this.pricedBag().find(r => r.itemId === row.key);
             if (bagRow) await this.sell(bagRow);

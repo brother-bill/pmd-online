@@ -406,6 +406,11 @@
             },
             "tabs": {
                 "hint": "{{prev}} で前のタブ、{{next}} で次のタブに切り替えます。"
+            },
+            "hoverDetail": {
+                "actions": "{{item}} のアクション",
+                "hint": "{{primary}}：{{action}}・{{more}}：すべてのアクション",
+                "hintMore": "{{more}}：アクション"
             }
         },
         "hub": {
@@ -4720,6 +4725,8 @@
                 "dialogTabNext": "次のタブ",
                 "dialogPagePrev": "前のページ",
                 "dialogPageNext": "次のページ",
+                "dialogDetailPrimary": "アイテム：クイックアクション",
+                "dialogDetailActions": "アイテム：プレビューのアクションへ",
                 "fishingStrike": "あわせる",
                 "fishingLeave": "湖から出る"
             },

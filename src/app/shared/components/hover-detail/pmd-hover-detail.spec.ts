@@ -3,10 +3,17 @@ import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
+import { TranslateService } from '@ngx-translate/core';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 import { onTestFinished } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import type { DialogInputClaim } from '../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { PmdHoverDetailDirective } from './pmd-hover-detail.directive';
+import type { PmdHoverDetail } from './pmd-hover-detail.directive';
 import type { PlacementRect } from './hover-detail-placement';
 import { FINE_POINTER_QUERY } from './pmd-pointer-media.service';
 
@@ -66,18 +73,91 @@ class HoverHostComponent {
     readonly cursor = signal(0);
     readonly disabled = signal(false);
     readonly empty = signal(false);
-    readonly detail = computed(() => (this.empty() ? null : this.cells[this.cursor()]));
+    /**
+     * Off by default, so every test above the actions block is the card as
+     * it was before it had any. On, each cell offers what a storage cell
+     * does: take one (the primary) and take all — recorded, not performed.
+     */
+    readonly withActions = signal(false);
+    /** Every move a card or a shortcut made, as "<verb> <title>". */
+    readonly moves: string[] = [];
+    /** A pile the primary move refuses (a stuck one): shown, disabled. */
+    readonly refused = signal(false);
+    /** What a move does to the grid besides being recorded, if anything. */
+    afterMove: (() => void) | null = null;
+
+    private record(move: string): void {
+        this.moves.push(move);
+        this.afterMove?.();
+    }
+    readonly detail = computed<PmdHoverDetail | null>(() => {
+        if (this.empty()) return null;
+        const cell = this.cells[this.cursor()];
+        if (!this.withActions()) return cell;
+        return {
+            ...cell,
+            actions: [
+                {
+                    label: 'Withdraw',
+                    ariaLabel: `Withdraw one ${cell.title}`,
+                    primary: true,
+                    disabled: this.refused(),
+                    run: () => this.record(`one ${cell.title}`),
+                },
+                { label: 'Withdraw all', run: () => this.record(`all ${cell.title}`) },
+            ],
+        };
+    });
 }
 
 describe('PmdHoverDetailDirective', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<HoverHostComponent>>;
     let media: FakeMediaMatcher;
 
+    /** The pad, as a stream the test pushes presses into. */
+    let pad: Subject<{ action: string; type: 'down' | 'up' }>;
+    /** The claims the card made on the pad, and whether each is still held. */
+    let claims: { claim: DialogInputClaim; held: boolean }[];
+
     async function render(finePointer = true, providers: Provider[] = []): Promise<HTMLElement> {
         media = new FakeMediaMatcher({ [FINE_POINTER_QUERY]: finePointer });
+        pad = new Subject();
+        claims = [];
         await TestBed.configureTestingModule({
             imports: [HoverHostComponent],
-            providers: [media.provider(), ...providers],
+            providers: [
+                media.provider(),
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: Record<string, unknown>) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        registerAction: vi.fn(),
+                        unregisterAction: vi.fn(),
+                        buttonEvents: () => pad,
+                    },
+                },
+                // The pad's router, reduced to the two questions the card
+                // asks it: is this grid's dialog the one being driven, and
+                // may I have the pad while focus is in me.
+                {
+                    provide: DialogService,
+                    useValue: {
+                        drivesInput: () => true,
+                        claimInput: (claim: DialogInputClaim) => {
+                            const entry = { claim, held: true };
+                            claims.push(entry);
+                            return () => (entry.held = false);
+                        },
+                    },
+                },
+                ...providers,
+            ],
         }).compileComponents();
         fixture = TestBed.createComponent(HoverHostComponent);
         flush();
@@ -326,13 +406,15 @@ describe('PmdHoverDetailDirective', () => {
         expect(cardText()).toContain('Reviver Seed');
     });
 
-    it('carries no accessible content of its own', async () => {
+    it('carries no accessible content of its own when it has no actions', async () => {
         const el = await render();
         hover(el, 0);
         vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
         flush();
         const panel = card()!;
-        expect(panel.getAttribute('aria-hidden')).toBe('true');
+        // The words are hidden; with no actions there is nothing else.
+        expect(panel.querySelector('.info')!.getAttribute('aria-hidden')).toBe('true');
+        expect(panel.querySelector('.actions')).toBeNull();
         expect(panel.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(0);
     });
 
@@ -587,6 +669,293 @@ describe('PmdHoverDetailDirective', () => {
             directive().dismiss();
             flush();
             expect(directive().placement()).toBeNull();
+        });
+    });
+
+    /**
+     * The owner's ask (2026-09-29): "can we add the withdraw and deposit
+     * buttons in the panel that appears when hovering too? … Should be
+     * reachable via controller too."
+     */
+    describe('actions', () => {
+        async function renderWithActions(finePointer = true): Promise<HTMLElement> {
+            const el = await render(finePointer);
+            fixture.componentInstance.withActions.set(true);
+            flush();
+            return el;
+        }
+
+        function moves(): string[] {
+            return fixture.componentInstance.moves;
+        }
+
+        function cardButtons(): HTMLButtonElement[] {
+            return [...(card()?.querySelectorAll<HTMLButtonElement>('.actions button') ?? [])];
+        }
+
+        /** Let an action's promise settle and its after-render hook run. */
+        async function settleAction(): Promise<void> {
+            await Promise.resolve();
+            await Promise.resolve();
+            flush();
+        }
+
+        function key(target: Element, name: string, init: KeyboardEventInit = {}): KeyboardEvent {
+            const event = new KeyboardEvent('keydown', {
+                key: name,
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            target.dispatchEvent(event);
+            flush();
+            return event;
+        }
+
+        function press(action: string): void {
+            pad.next({ action, type: 'down' });
+            pad.next({ action, type: 'up' });
+            flush();
+        }
+
+        it('draws them as real, named buttons outside the hidden description', async () => {
+            const el = await renderWithActions();
+            hover(el, 0);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+
+            const group = card()!.querySelector('.actions')!;
+            expect(group.getAttribute('role')).toBe('group');
+            expect(group.getAttribute('aria-label')).toContain('story.common.hoverDetail.actions');
+            expect(group.getAttribute('aria-label')).toContain('Oran Berry');
+            expect(group.closest('[aria-hidden="true"]')).toBeNull();
+            const [one, all] = cardButtons();
+            expect(one.classList).toContain('pmd-button');
+            expect(one.textContent!.trim()).toBe('Withdraw');
+            expect(one.getAttribute('aria-label')).toBe('Withdraw one Oran Berry');
+            expect(one.classList).toContain('primary');
+            expect(all.classList).not.toContain('primary');
+        });
+
+        /** Hover → onto the card → click: the whole mouse path, gap and all. */
+        it('lets a mouse travel from the cell onto the card and click Withdraw there', async () => {
+            const el = await renderWithActions();
+            hover(el, 5);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+
+            // Off the cell, across the gap, onto the card — inside the grace.
+            el.querySelector('.grid')!.dispatchEvent(new Event('pointerleave'));
+            vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs - 1);
+            card()!.dispatchEvent(new Event('pointerenter'));
+            vi.advanceTimersByTime(60_000);
+            flush();
+            expect(cardText()).toContain('Big Apple');
+
+            // A mouse press does not take focus off wherever it was.
+            const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+            cardButtons()[0].dispatchEvent(down);
+            expect(down.defaultPrevented).toBe(true);
+            cardButtons()[0].click();
+            await settleAction();
+            expect(moves()).toEqual(['one Big Apple']);
+
+            cardButtons()[1].click();
+            await settleAction();
+            expect(moves()).toEqual(['one Big Apple', 'all Big Apple']);
+            // The card is still there for the next press.
+            expect(cardText()).toContain('Big Apple');
+        });
+
+        it('runs the primary action on the focused cell with F, once per press', async () => {
+            const el = await renderWithActions();
+            widget(el, 2).focus();
+            flush();
+
+            const event = key(widget(el, 2), 'f');
+            expect(event.defaultPrevented).toBe(true);
+            await settleAction();
+            expect(moves()).toEqual(['one Blast Seed']);
+
+            // A held key is one move, not a stream of them.
+            key(widget(el, 2), 'f', { repeat: true });
+            await settleAction();
+            expect(moves()).toEqual(['one Blast Seed']);
+            // No card had to be open for it.
+            expect(cardText()).toBeNull();
+        });
+
+        it('runs the primary action on the focused cell with the pad’s Y', async () => {
+            const el = await renderWithActions();
+            widget(el, 3).focus();
+            flush();
+
+            press('pmdHoverDetailPrimary');
+            await settleAction();
+            expect(moves()).toEqual(['one Sleep Seed']);
+
+            // Held: the lib re-emits "down" and none of those are presses.
+            pad.next({ action: 'pmdHoverDetailPrimary', type: 'down' });
+            pad.next({ action: 'pmdHoverDetailPrimary', type: 'down' });
+            await settleAction();
+            expect(moves()).toEqual(['one Sleep Seed', 'one Sleep Seed']);
+        });
+
+        it('does nothing on Y or F when focus is not on one of its cells', async () => {
+            await renderWithActions();
+            press('pmdHoverDetailPrimary');
+            const outside = document.createElement('button');
+            document.body.appendChild(outside);
+            onTestFinished(() => outside.remove());
+            outside.focus();
+            key(outside, 'f');
+            await settleAction();
+            expect(moves()).toEqual([]);
+        });
+
+        /** X → into the card → A on the button → B back to the cell. */
+        it('moves focus into the card on X, presses there, and comes back on B', async () => {
+            const el = await renderWithActions();
+            widget(el, 1).focus();
+            flush();
+
+            press('pmdHoverDetailActions');
+            // Opened at once — X is a request, not a pointer sweeping past.
+            expect(cardText()).toContain('Reviver Seed');
+            const [one, all] = cardButtons();
+            expect(document.activeElement).toBe(one);
+            // …and while it is there, the pad is the card's.
+            expect(claims).toHaveLength(1);
+            expect(claims[0].claim.element).toBe(card());
+            expect(claims[0].held).toBe(true);
+
+            // The d-pad walk is DialogService's; A clicks what has focus.
+            all.focus();
+            flush();
+            all.click();
+            await settleAction();
+            expect(moves()).toEqual(['all Reviver Seed']);
+            expect(document.activeElement).toBe(all);
+
+            // B: the claim's cancel. Back on the cell, the card still up.
+            claims[0].claim.cancel();
+            flush();
+            expect(document.activeElement).toBe(widget(el, 1));
+            expect(claims[0].held).toBe(false);
+            vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
+            flush();
+            expect(cardText()).toContain('Reviver Seed');
+        });
+
+        it('does the same from the keyboard: R in, Tab wraps, Escape out', async () => {
+            const el = await renderWithActions();
+            widget(el, 0).focus();
+            flush();
+
+            key(widget(el, 0), 'r');
+            const [one, all] = cardButtons();
+            expect(document.activeElement).toBe(one);
+
+            key(one, 'Tab');
+            expect(document.activeElement).toBe(all);
+            key(all, 'Tab');
+            expect(document.activeElement).toBe(one);
+
+            const reachedDocument = vi.fn();
+            document.addEventListener('keydown', reachedDocument);
+            const escape = key(one, 'Escape');
+            document.removeEventListener('keydown', reachedDocument);
+            // Back to the cell — and the dialog under it never heard it.
+            expect(escape.defaultPrevented).toBe(true);
+            expect(reachedDocument).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(widget(el, 0));
+            expect(cardText()).toContain('Oran Berry');
+        });
+
+        it('prints the shortcuts in the current device’s words, only from a focused cell', async () => {
+            const el = await renderWithActions();
+            hover(el, 0);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            flush();
+            // A mouse hover: the keys would do nothing here, so none are named.
+            expect(card()!.querySelector('.hint')).toBeNull();
+
+            widget(el, 0).focus();
+            flush();
+            const hint = () => card()!.querySelector('.hint')!.textContent!;
+            expect(hint()).toContain('story.common.hoverDetail.hint');
+            expect(hint()).toContain('"primary":"F"');
+            expect(hint()).toContain('"more":"R"');
+            expect(hint()).toContain('"action":"Withdraw"');
+
+            TestBed.inject(InputDeviceService).use('gamepad');
+            flush();
+            expect(hint()).toContain('"primary":"Ⓨ"');
+            expect(hint()).toContain('"more":"Ⓧ"');
+        });
+
+        /**
+         * The acted-on cell can disappear under the card — the last copy
+         * withdrawn. The card lets go of it, and focus that was in the card
+         * lands on whatever took the cell's place rather than on body.
+         */
+        it('lets go of a cell that an action removed, and puts focus back in the grid', async () => {
+            const el = await renderWithActions();
+            widget(el, 0).focus();
+            flush();
+            key(widget(el, 0), 'r');
+            expect(document.activeElement).toBe(cardButtons()[0]);
+
+            // The move takes the anchored cell out of the document.
+            const anchor = el.querySelectorAll('[role="gridcell"]')[0];
+            const parent = anchor.parentElement!;
+            fixture.componentInstance.afterMove = () => anchor.remove();
+            cardButtons()[0].click();
+            await settleAction();
+            expect(cardText()).toBeNull();
+            // The cell now at index 0 is the one that slid into its place.
+            expect(document.activeElement).toBe(widget(el, 0));
+            parent.prepend(anchor);
+        });
+
+        it('opens nothing on X for a coarse pointer, and Y still works there', async () => {
+            const el = await renderWithActions(false);
+            widget(el, 4).focus();
+            flush();
+            press('pmdHoverDetailActions');
+            expect(cardText()).toBeNull();
+            expect(document.activeElement).toBe(widget(el, 4));
+            press('pmdHoverDetailPrimary');
+            await settleAction();
+            expect(moves()).toEqual(['one Max Elixir']);
+        });
+
+        it('stands down while the grid is disabled (a menu is open over it)', async () => {
+            const el = await renderWithActions();
+            widget(el, 0).focus();
+            fixture.componentInstance.disabled.set(true);
+            flush();
+            key(widget(el, 0), 'f');
+            press('pmdHoverDetailActions');
+            await settleAction();
+            expect(moves()).toEqual([]);
+            expect(cardText()).toBeNull();
+        });
+
+        it('never runs a disabled action, from a key or from the card', async () => {
+            const el = await renderWithActions();
+            fixture.componentInstance.refused.set(true);
+            widget(el, 0).focus();
+            flush();
+            key(widget(el, 0), 'f');
+            await settleAction();
+            expect(moves()).toEqual([]);
+
+            // X skips the refused button and lands on the one that works.
+            key(widget(el, 0), 'r');
+            const [one, all] = cardButtons();
+            expect(one.disabled).toBe(true);
+            expect(document.activeElement).toBe(all);
         });
     });
 

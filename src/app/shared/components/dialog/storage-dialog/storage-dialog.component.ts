@@ -26,7 +26,10 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
-import type { PmdHoverDetail } from '../../hover-detail/pmd-hover-detail.directive';
+import type {
+    PmdHoverDetail,
+    PmdHoverDetailAction,
+} from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
@@ -128,6 +131,19 @@ interface StorageCell {
  * register's Info/Give lesson (doc 29 §6b): an expander inside a cell makes
  * the cell's height depend on its state, and a measured window over cells
  * that change height clips cells with nothing to scroll to.
+ *
+ * ## …and the hover card carries them too (owner, 2026-09-29)
+ *
+ * > "can we add the withdraw and deposit buttons in the panel that appears
+ * > when hovering too? On PC with mouse, its annoying to hover each then
+ * > click the item then move the cursor down to deposit/withdraw."
+ *
+ * The card under a hovered or focused cell offers the move (one copy — the
+ * PRIMARY, which Y / F make straight from the cell) and, for a pile, all of
+ * it. Both call `act`, the method the sub-panel's buttons call, so there is
+ * one code path per move; the sub-panel stays, with the quantity picker a
+ * card has no room for, and is still what a TAP opens
+ * (`PmdHoverDetailDirective`, "Its actions").
  */
 @Component({
     selector: 'app-storage-dialog',
@@ -734,6 +750,10 @@ interface StorageCell {
                    used font size (ui-scale.config.ts). */
                 line-height: 1;
                 padding: 6px 10px;
+                /* A tap's way to the moves (the hover card is off on touch):
+                   stated against WCAG 2.2 AA's 24px target (2.5.8) rather
+                   than left to the padding to add up to it. */
+                min-height: calc(24px * var(--ui-font-scale, 1));
             }
 
             .footer {
@@ -1040,8 +1060,9 @@ export class StorageDialogComponent {
      * `infoText` and the action panel, which is what makes "the popout says
      * what the pane says" true by construction rather than by review.
      *
-     * The popout is `aria-hidden` and carries no new facts, so a coarse
-     * pointer losing it loses nothing (`PmdHoverDetailDirective`).
+     * The popout's words are `aria-hidden` and carry no new facts, and its
+     * moves are the sub-panel's, so a coarse pointer losing it loses nothing
+     * (`PmdHoverDetailDirective`).
      */
     protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
         const cell = this.cells()[this.cursor()];
@@ -1051,8 +1072,40 @@ export class StorageDialogComponent {
             subtitle: this.cellDetail(cell),
             body: describeItem(cell.itemId),
             iconUrl: this.hasIcon(cell.itemId) ? this.iconUrl(cell.itemId) : undefined,
+            actions: this.cardActions(cell),
         };
     });
+
+    /**
+     * The hover card's moves: one copy (the primary — Y / F from the cell),
+     * then all of a pile. The same `act` the sub-panel's buttons call, and
+     * the same words; only the picked amount is missing, because the picker
+     * lives in the sub-panel.
+     */
+    private cardActions(cell: StorageCell): PmdHoverDetailAction[] {
+        const movable = this.movableOf(cell);
+        const keys = this.moveKeys();
+        const one: PmdHoverDetailAction = {
+            // "×1" beside "all ×40", so the two cannot be misread; a lone
+            // copy is plain "Withdraw", as in the sub-panel.
+            label: movable > 1 ? this.t(keys.some, { count: 1 }) : this.t(keys.one),
+            ariaLabel: this.t(keys.oneAria, { item: cell.name }),
+            // A pile that is all stuck: shown, refused, and the card's
+            // subtitle already says why (the sticky marker).
+            disabled: movable <= 0,
+            primary: true,
+            run: () => this.act(cell, 1),
+        };
+        if (movable <= 1) return [one];
+        return [
+            one,
+            {
+                label: this.t(keys.all, { count: movable }),
+                ariaLabel: this.t(keys.allAria, { count: movable, item: cell.name }),
+                run: () => this.act(cell, movable),
+            },
+        ];
+    }
 
     constructor() {
         void this.refresh();
@@ -1212,25 +1265,7 @@ export class StorageDialogComponent {
         blocked: boolean;
     }[] {
         const movable = this.movableOf(cell);
-        // Literal keys, not `story.storage.${verb}`: see `kindLabel`.
-        const keys =
-            this.side() === 'bag'
-                ? {
-                      one: 'story.storage.deposit',
-                      oneAria: 'story.storage.deposit-one',
-                      some: 'story.storage.deposit-some',
-                      someAria: 'story.storage.deposit-some-aria',
-                      all: 'story.storage.deposit-all',
-                      allAria: 'story.storage.deposit-all-aria',
-                  }
-                : {
-                      one: 'story.storage.withdraw',
-                      oneAria: 'story.storage.withdraw-one',
-                      some: 'story.storage.withdraw-some',
-                      someAria: 'story.storage.withdraw-some-aria',
-                      all: 'story.storage.withdraw-all',
-                      allAria: 'story.storage.withdraw-all-aria',
-                  };
+        const keys = this.moveKeys();
         if (movable <= 1) {
             return [
                 {
@@ -1263,6 +1298,30 @@ export class StorageDialogComponent {
                 blocked: false,
             },
         ];
+    }
+
+    /**
+     * The words for this side's move — Deposit from the bag, Withdraw from
+     * the vault. Literal keys, not `story.storage.${verb}`: see `kindLabel`.
+     */
+    private moveKeys(): Record<'one' | 'oneAria' | 'some' | 'someAria' | 'all' | 'allAria', string> {
+        return this.side() === 'bag'
+            ? {
+                  one: 'story.storage.deposit',
+                  oneAria: 'story.storage.deposit-one',
+                  some: 'story.storage.deposit-some',
+                  someAria: 'story.storage.deposit-some-aria',
+                  all: 'story.storage.deposit-all',
+                  allAria: 'story.storage.deposit-all-aria',
+              }
+            : {
+                  one: 'story.storage.withdraw',
+                  oneAria: 'story.storage.withdraw-one',
+                  some: 'story.storage.withdraw-some',
+                  someAria: 'story.storage.withdraw-some-aria',
+                  all: 'story.storage.withdraw-all',
+                  allAria: 'story.storage.withdraw-all-aria',
+              };
     }
 
     /** Copies of a cell this counter can move: stuck ones stay in the bag. */
