@@ -50,8 +50,11 @@ superproject or not. **Each submodule needs its own `AGENTS.md` carrying the
 shared rules, not just its app-specific ones** — those are separate
 repositories, so it has to be done there.
 
-**Those copies regenerate themselves.** When a push to `develop` changes this
-file or the generator, `sync-submodule-agents-md.yml` regenerates each
+**Those copies are meant to regenerate themselves**, once the staged
+`deploy/github/sync-submodule-agents-md.yml` is installed with its trigger
+moved to `main`; until then, regenerate them by hand in each submodule. When a
+push to `main` changes this file or the generator, that workflow regenerates
+each
 submodule's copy on its `main` and merges it there, and the ordinary pointer
 bump records it here. Between the two, every checkout's submodule copy is stale
 and that is expected: `agents:check` in `.githooks/pre-push` (and in
@@ -165,14 +168,19 @@ plus one that tells the fleet which branch work merges into:
 git config push.recurseSubmodules on-demand   # push submodule commits before the parent
 git config submodule.recurse true             # auto git submodule update on checkout/switch/pull/reset
 git config fetch.recurseSubmodules on-demand  # fetch submodule commits a pulled superproject commit references
-git config fleet.integrationBranch develop    # fleet agent worktrees are cut from this branch and their PRs target it
+git config fleet.integrationBranch main       # fleet agent worktrees are cut from this branch and their PRs target it
 ```
 
 (If you're not using pnpm, run those manually once per clone.)
 
-`fleet.integrationBranch` exists because `origin/HEAD` names this repo's
-*default* branch (`main`, the release branch), not the branch work merges
-into. The fleet runner resolves the integration branch once per repository
+Work merges into `main`, the repository's default branch, since the branching
+cutover on 2026-09-29. [`workflow/branching-model.md`](../../guidelines/workflow/branching-model.md)
+is the as-built record, and the release train it replaced is
+[`workflow/release-train.md`](../../guidelines/workflow/release-train.md), superseded.
+`fleet.integrationBranch` is set anyway: when it is unset, the runner falls back
+to the train's old integration branch whenever that still exists on origin, and
+it stays there, frozen, until its deletion, due on 2026-10-13. The fleet runner
+resolves the integration branch once per repository
 and uses the same answer for cutting an agent's worktree, counting its
 commits, and targeting its pull request — a configured branch that is
 missing from origin fails the job loudly rather than falling back.
@@ -210,7 +218,7 @@ merely consume (the apexbio lane), and it is what CI and a fresh clone get.
 
 **Tracking (`on main`, current)** — `pnpm run submodules:sync`. Every submodule
 is fast-forwarded to its real `origin/main`. This is what you want for repos you
-actively develop (`api-time`, `pmd-online`).
+actively work on (`api-time`, `pmd-online`).
 
 Two gotchas that cost real time:
 
@@ -287,7 +295,7 @@ applicable check passes. Run them from the app/lib you changed:
    `apps/pmd-online/CLAUDE.md`). Run the full suite when the PR touches
    `src/app/shared`, `src/testing`, configs, a lib, or the lockfile, or spans
    folders. The pointer-bump gate still runs the full suite before anything
-   reaches develop; order-dependent failures (specs share module state) and
+   reaches `main`; order-dependent failures (specs share module state) and
    the combat-replay goldens surface there.
 4. **Integration tests**, when the change touches DI wiring (a new constructor
    dependency, a module's `imports`/`providers`), an entity, or a migration:
@@ -373,12 +381,12 @@ committing, and report `git status --porcelain` output in the handoff.
 
 Singularity exhausted its 2,000-minute monthly GitHub Actions allowance on
 2026-09-14 and is metered from then on. **Verify locally; do not label a PR
-`ci`, and do not merge to `develop`, until the work is final.** Every job is
-billed rounded *up* to the minute, and every push to `develop` used to cascade
-into five or more of them. The per-event cost table, what the four 2026-09-14
-trigger changes removed, and the operator flow that replaced them (re-label the
-release PR `ci` to re-check it — automatic since 2026-09-27 while CI runs on the
-self-hosted runner) are in
+`ci`, and do not merge to `main`, until the work is final.** Every job is
+billed rounded *up* to the minute. Every push to `main` starts Verify and the
+path-filtered checks, and every submodule merge a gated pointer bump. There is
+no release PR to re-check any more: work merges straight to `main` (since
+2026-09-29), and the `ci` label is how a work PR asks for its full check. The per-event cost table, and what the 2026-09-14 trigger changes and
+the cutover removed, are in
 [`guidelines/workflow/actions-minutes.md`](../../guidelines/workflow/actions-minutes.md).
 
 Since 2026-09-23 the spend is **capped at $15/month on top of the free
@@ -801,8 +809,8 @@ off the infra bundle.
 
 ## Fleet system
 
-The machine control plane — runners, capabilities, agent jobs, approvals, the
-release train and the deploy loop — is documented in
+The machine control plane — runners, capabilities, agent jobs, approvals,
+auto-merge and the deploy loop — is documented in
 [`guidelines/fleet/README.md`](../../guidelines/fleet/README.md). Start there before changing
 anything under `apps/fleet-runner` or
 `apps/api-time/src/app-modules/fleet`; it carries the gotchas that are
