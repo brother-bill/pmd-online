@@ -1,13 +1,15 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DailyCycleService } from '../../core/services/daily/daily-cycle.service';
+import { DialogService } from '../../core/services/dialog/dialog.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
+import { setVirtualButton, setVirtualPadEnabled } from '../../shared/lib/input/virtual-pad';
 import {
     type FishingCatchView,
     FishingService,
@@ -340,5 +342,177 @@ describe('LakesideViewComponent — fishing feedback', () => {
         expect(el.querySelector('.result')?.textContent).toContain('Oran Berry');
         expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.landedIn.storage');
         expect(soundFx.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+});
+
+/**
+ * Owner bug report (2026-09-29): "when I get a bite and press the interact
+ * button again, it just casts the line again and doesn't reel in". The
+ * machine lands on a bite; the lake's one button then reads Cast, so a press
+ * that reaches `act()` twice lands the catch and casts straight over it.
+ *
+ * Every input path, driven the way the browser and the app drive it — one
+ * physical press each, at the bite: the strike lands once, nothing casts,
+ * and the catch card stays up.
+ */
+describe('LakesideViewComponent — one press at the bite lands the catch, once', () => {
+    interface Lake {
+        frame(dtSec: number): unknown;
+        interrupted: { set(v: boolean): void };
+        controlsOpen(): boolean;
+    }
+    const FRAME = 1 / 60;
+    let releaseClaim = (): void => undefined;
+
+    afterEach(() => {
+        releaseClaim();
+        releaseClaim = () => undefined;
+        setVirtualPadEnabled(false);
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** The lake mid-bite, inside the pond's claim, with the pad read once (at rest). */
+    function atTheBite() {
+        const { fixture, el } = render();
+        const lake = fixture.componentInstance as unknown as Lake;
+        lake.interrupted.set(false);
+        // The machine's rule: a strike during the bite lands it.
+        fishing.press.mockImplementation(() => {
+            if (fishing.phase() === 'bite') fishing.phase.set('landed');
+        });
+        // The pond's full view claims the pad for the surface the lake is in,
+        // with the confirm grace its result card needs (full-view.component.ts).
+        const t0 = Date.now();
+        releaseClaim = TestBed.inject(DialogService).claimInput({
+            element: el,
+            cancel: () => undefined,
+            guardConfirm: true,
+        });
+        vi.spyOn(Date, 'now').mockReturnValue(t0 + 1_000);
+        setVirtualPadEnabled(true);
+        lake.frame(FRAME);
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        return { fixture, el, lake, bridge: TestBed.inject(LibGamepadService) };
+    }
+
+    /**
+     * One press of the pad's A as the app sees it: the frame poll reads it
+     * from `activeGamepad()` and `LibGamepadService` emits it to the dialog
+     * bridge — for a physical pad and for the touch deck's on-screen A alike
+     * (`TouchControlsComponent.setButton` writes both). Which of the two
+     * hears it first depends on the frame, so both orders are driven.
+     */
+    function padA(lake: Lake, bridge: LibGamepadService, pollFirst: boolean): void {
+        setVirtualButton(LibGamepadButton.A, true);
+        if (pollFirst) lake.frame(FRAME);
+        bridge.setVirtualButton(LibGamepadButton.A, true);
+        if (!pollFirst) lake.frame(FRAME);
+        lake.frame(FRAME);
+        setVirtualButton(LibGamepadButton.A, false);
+        bridge.setVirtualButton(LibGamepadButton.A, false);
+        lake.frame(FRAME);
+    }
+
+    /**
+     * One key press on a focused element, with the browser's own activation
+     * of a focused button modelled: Enter clicks on keydown and Space on
+     * keyup (both detail 0) unless the keydown was cancelled. jsdom does
+     * neither, so without this a double path through the click is invisible.
+     */
+    function pressKey(target: HTMLElement, key: string): void {
+        target.focus();
+        const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(down);
+        const activates = target instanceof HTMLButtonElement && !down.defaultPrevented;
+        if (activates && key === 'Enter') target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+        if (activates && key === ' ') target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    }
+
+    function expectLandedOnce(fixture: { detectChanges(): void }, el: HTMLElement, lake: Lake): void {
+        expect(fishing.press).toHaveBeenCalledOnce();
+        expect(fishing.cast).not.toHaveBeenCalled();
+        expect(fishing.phase()).toBe('landed');
+        // …and the next frames leave the catch card up for the player to read.
+        lake.frame(FRAME);
+        lake.frame(FRAME);
+        fixture.detectChanges();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.landed');
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
+    }
+
+    for (const pollFirst of [false, true]) {
+        const order = pollFirst ? 'the poll hears it first' : 'the bridge hears it first';
+        it(`pad A with focus on the action button (${order})`, () => {
+            const { fixture, el, lake, bridge } = atTheBite();
+            action(el).focus();
+            padA(lake, bridge, pollFirst);
+            expectLandedOnce(fixture, el, lake);
+            // The next press is the Cast the card offers — once.
+            padA(lake, bridge, pollFirst);
+            expect(fishing.cast).toHaveBeenCalledOnce();
+        });
+
+        it(`pad A with focus on the canvas (${order})`, () => {
+            const { fixture, el, lake, bridge } = atTheBite();
+            el.querySelector('canvas')!.focus();
+            padA(lake, bridge, pollFirst);
+            expectLandedOnce(fixture, el, lake);
+        });
+    }
+
+    for (const key of ['e', ' ']) {
+        const name = key === ' ' ? 'Space' : key.toUpperCase();
+        it(`${name} with focus on the canvas`, () => {
+            const { fixture, el, lake } = atTheBite();
+            pressKey(el.querySelector('canvas')!, key);
+            expectLandedOnce(fixture, el, lake);
+        });
+
+        it(`${name} with focus on the action button`, () => {
+            const { fixture, el, lake } = atTheBite();
+            pressKey(action(el), key);
+            expectLandedOnce(fixture, el, lake);
+        });
+    }
+
+    it('Enter with focus on the canvas', () => {
+        const { fixture, el, lake } = atTheBite();
+        pressKey(el.querySelector('canvas')!, 'Enter');
+        expectLandedOnce(fixture, el, lake);
+    });
+
+    it('Enter with focus on the action button', () => {
+        const { fixture, el, lake } = atTheBite();
+        pressKey(action(el), 'Enter');
+        expectLandedOnce(fixture, el, lake);
+    });
+
+    for (const kind of ['mouse', 'touch']) {
+        it(`a ${kind} press on the action button`, () => {
+            const { fixture, el, lake } = atTheBite();
+            action(el).dispatchEvent(pointer('pointerdown', { kind }));
+            action(el).dispatchEvent(pointer('pointerup', { kind }));
+            action(el).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            expectLandedOnce(fixture, el, lake);
+        });
+    }
+
+    it('a screen reader\'s click (detail 0, no pad button down) still strikes', () => {
+        const { fixture, el, lake } = atTheBite();
+        action(el).click();
+        expectLandedOnce(fixture, el, lake);
+    });
+
+    it('pad A on another control is that control\'s click — no strike, no cast', () => {
+        const { el, lake, bridge } = atTheBite();
+        el.querySelector<HTMLButtonElement>('.stage-tools button')!.focus();
+        padA(lake, bridge, false);
+        expect(lake.controlsOpen()).toBe(true);
+        expect(fishing.press).not.toHaveBeenCalled();
+        expect(fishing.cast).not.toHaveBeenCalled();
+        expect(fishing.phase()).toBe('bite');
     });
 });
