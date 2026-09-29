@@ -65,7 +65,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
             <p class="code-row">
                 Party code: <strong class="code">{{ session.shareCode() }}</strong>
             </p>
-            <p class="hint">Share it with 1–3 friends, then enter any dungeon through the gate.</p>
+            <p class="hint">Share it with up to {{ session.maxPlayers - 1 }} friends, then enter any dungeon through the gate.</p>
             <!-- The 2026-09-12 playtest found chat by not finding it. This is
                  the screen a player is already on when they want to talk to
                  the people they just invited, so it is where the shortcut
