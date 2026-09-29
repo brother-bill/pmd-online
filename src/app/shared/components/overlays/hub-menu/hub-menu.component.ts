@@ -3,6 +3,7 @@ import {
     Component,
     DestroyRef,
     HostListener,
+    Injector,
     computed,
     effect,
     inject,
@@ -25,6 +26,10 @@ import { TeamLogDialogComponent } from '../../dialog/team-log-dialog/team-log-di
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { openLastRunLog } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { openWorldRoster } from '../../dialog/world-roster/world-roster-dialog.component';
+import { zosmaShown } from '../../dialog/zosma-row/zosma-row-view';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { environment } from '../../../../../environments/environment';
 import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
@@ -59,9 +64,15 @@ const PAD_ACTIONS = {
     BACK: 'hubMenuBack',
 } as const;
 
-const MAIN_ENTRIES = [
-    'Bag', 'Moves', 'Status', 'Co-op', 'Team', 'Team Log', 'Last Expedition', 'Options', 'Controls',
+/**
+ * The main page's rows, in order. Zosma is there only while a world is
+ * configured and the beta gate has not shut it (`zosmaShown`), so the rows
+ * are indexed by key, never by a number that would shift under it.
+ */
+const MAIN_ROWS = [
+    'bag', 'moves', 'status', 'coop', 'zosma', 'team', 'teamLog', 'lastLog', 'options', 'controls',
 ] as const;
+type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
  * Hub Tab menu (doc 08): the dungeon ground menu's sibling for the town.
@@ -95,8 +106,8 @@ const MAIN_ENTRIES = [
  *
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
- * `app-pmd-cursor-rail`. The main page is nine fixed entries and is left
- * alone: there is nothing to window. Moves use the same cursor but show the
+ * `app-pmd-cursor-rail`. The main page is nine fixed entries (ten with
+ * Zosma) and is left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
  * **This overlay keeps its own keyboard and pad handling, and that is not a
@@ -112,7 +123,8 @@ const MAIN_ENTRIES = [
  * - **The browse pages CLAMP where the main page wraps.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
  *   "Up goes to the bottom" true at once (doc 29 §3.2). The main page has
- *   nine rows, no window, and no chevrons to contradict, so it still wraps.
+ *   nine or ten rows, no window, and no chevrons to contradict, so it still
+ *   wraps.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
  *
@@ -147,16 +159,16 @@ const MAIN_ENTRIES = [
             </div>
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 0"
-                (mouseenter)="selectIndex(0)"
+                [class.selected]="selectedIndex() === row('bag')"
+                (mouseenter)="selectIndex(row('bag'))"
                 (click)="openItems()"
                 [disabled]="bag().length === 0">
                 Bag
             </button>
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 1"
-                (mouseenter)="selectIndex(1)"
+                [class.selected]="selectedIndex() === row('moves')"
+                (mouseenter)="selectIndex(row('moves'))"
                 (click)="openMoves()"
                 [disabled]="!canUseMoves()">
                 Moves
@@ -167,8 +179,8 @@ const MAIN_ENTRIES = [
                  town, so describeStatus simply has none to report). -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 2"
-                (mouseenter)="selectIndex(2)"
+                [class.selected]="selectedIndex() === row('status')"
+                (mouseenter)="selectIndex(row('status'))"
                 (click)="openStatus()"
                 [disabled]="!leader()">
                 {{ t('story.status.open') }}
@@ -178,22 +190,33 @@ const MAIN_ENTRIES = [
                  one, rather than being a row that silently does nothing. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 3"
-                (mouseenter)="selectIndex(3)"
+                [class.selected]="selectedIndex() === row('coop')"
+                (mouseenter)="selectIndex(row('coop'))"
                 (click)="openPartyStatus()">
                 {{ t('story.party.status.open') }}
             </button>
+            <!-- The world roster (doc 50 §7a.2), headed by the Zosma row, so
+                 joining and leaving are here too. Absent with no world. -->
+            @if (zosmaShown()) {
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 4"
-                (mouseenter)="selectIndex(4)"
+                [class.selected]="selectedIndex() === row('zosma')"
+                (mouseenter)="selectIndex(row('zosma'))"
+                (click)="openWorldRoster()">
+                {{ t('story.zosma.menu') }}
+            </button>
+            }
+            <button
+                class="menu-item"
+                [class.selected]="selectedIndex() === row('team')"
+                (mouseenter)="selectIndex(row('team'))"
                 (click)="openTeam()">
                 Team
             </button>
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 5"
-                (mouseenter)="selectIndex(5)"
+                [class.selected]="selectedIndex() === row('teamLog')"
+                (mouseenter)="selectIndex(row('teamLog'))"
                 (click)="openTeamLog()">
                 Team Log
             </button>
@@ -202,15 +225,15 @@ const MAIN_ENTRIES = [
                  being a row that silently does nothing. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 6"
-                (mouseenter)="selectIndex(6)"
+                [class.selected]="selectedIndex() === row('lastLog')"
+                (mouseenter)="selectIndex(row('lastLog'))"
                 (click)="openLastRunLog()">
                 {{ t('story.dungeon.lastLog.open') }}
             </button>
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 7"
-                (mouseenter)="selectIndex(7)"
+                [class.selected]="selectedIndex() === row('options')"
+                (mouseenter)="selectIndex(row('options'))"
                 (click)="openAudioSettings()">
                 Options
             </button>
@@ -218,8 +241,8 @@ const MAIN_ENTRIES = [
                  it used to be a read-only list inside. -->
             <button
                 class="menu-item"
-                [class.selected]="selectedIndex() === 8"
-                (mouseenter)="selectIndex(8)"
+                [class.selected]="selectedIndex() === row('controls')"
+                (mouseenter)="selectIndex(row('controls'))"
                 (click)="openControls()">
                 {{ t('story.controls.open') }}
             </button>
@@ -355,6 +378,7 @@ export class HubMenuComponent {
     private readonly dialogService = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly injector = inject(Injector);
     /**
      * The main page's five original entries are still inline English (a
      * documented gap, not a new one). The Status, Co-op and Last Expedition
@@ -365,6 +389,24 @@ export class HubMenuComponent {
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
+    }
+
+    /**
+     * Zosma's row: a world is configured and the beta gate has not shut it.
+     * The session is only looked up when a world is configured, so a build
+     * without one (every build until launch, and this component's specs)
+     * never constructs it from here.
+     */
+    protected readonly zosmaShown = computed(() => {
+        if (!environment.worldUrl) return false;
+        return zosmaShown(true, this.injector.get(PartySessionService).worldState());
+    });
+    protected readonly mainRows = computed<readonly MainRow[]>(() =>
+        this.zosmaShown() ? MAIN_ROWS : MAIN_ROWS.filter(key => key !== 'zosma'),
+    );
+
+    protected row(key: MainRow): number {
+        return this.mainRows().indexOf(key);
     }
 
     protected readonly menuState = signal<MenuState>('closed');
@@ -646,6 +688,11 @@ export class HubMenuComponent {
         openPartyStatus(this.dialogService);
     }
 
+    protected openWorldRoster(): void {
+        this.closeMenu();
+        openWorldRoster(this.dialogService);
+    }
+
     protected openTeam(): void {
         this.closeMenu();
         this.dialogService.open(TeamManagementDialogComponent);
@@ -696,8 +743,8 @@ export class HubMenuComponent {
      * The browse pages hand the move to the cursor list, which CLAMPS where
      * the main page wraps — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main page is nine rows with no window
-     * and no chevrons to contradict, so it keeps the wrap it always had.
+     * the same time (doc 29 §3.2). The main page is nine or ten rows with no
+     * window and no chevrons to contradict, so it keeps the wrap it always had.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
      * itself, and two sounds for one press is how a fix for silence
@@ -708,7 +755,7 @@ export class HubMenuComponent {
             this.list()?.moveCursor(delta < 0 ? -1 : 1);
             return;
         }
-        const max = MAIN_ENTRIES.length;
+        const max = this.mainRows().length;
         this.selectedIndex.set((this.selectedIndex() + delta + max) % max);
         this.playSound('menuSelect');
     }
@@ -734,16 +781,18 @@ export class HubMenuComponent {
 
     private confirmSelection(): void {
         if (this.menuState() === 'main') {
-            const idx = this.selectedIndex();
-            if (idx === 0) this.openItems();
-            else if (idx === 1) this.openMoves();
-            else if (idx === 2) this.openStatus();
-            else if (idx === 3) this.openPartyStatus();
-            else if (idx === 4) this.openTeam();
-            else if (idx === 5) this.openTeamLog();
-            else if (idx === 6) this.openLastRunLog();
-            else if (idx === 7) this.openAudioSettings();
-            else if (idx === 8) this.openControls();
+            switch (this.mainRows()[this.selectedIndex()]) {
+                case 'bag': return this.openItems();
+                case 'moves': return this.openMoves();
+                case 'status': return this.openStatus();
+                case 'coop': return this.openPartyStatus();
+                case 'zosma': return this.openWorldRoster();
+                case 'team': return this.openTeam();
+                case 'teamLog': return this.openTeamLog();
+                case 'lastLog': return this.openLastRunLog();
+                case 'options': return this.openAudioSettings();
+                case 'controls': return this.openControls();
+            }
             return;
         }
         // Items are view-only — the info panel already describes the row the

@@ -15,6 +15,8 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openPartyStatus } from '../party-status-dialog/party-status-dialog.component';
+import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
+import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
 
 /**
  * "Play together" (doc 10 §2 session lifecycle): create a party (share the
@@ -24,6 +26,11 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
  * The Spar tab (doc 25 §6) hangs off the same party: sparring needs exactly
  * the peers this dialog already gathered, so the seat list is the party
  * roster with seats on it.
+ *
+ * The Zosma row (doc 50 §7.3) sits above the party section and leaves it
+ * exactly as it was: the world and a party are two rooms held at once, so a
+ * player can be in either or both. With no world configured it renders
+ * nothing.
  */
 @Component({
     selector: 'app-party-dialog',
@@ -34,6 +41,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
         PmdTabStripComponent,
         SparLobbyComponent,
         RankBadgeComponent,
+        ZosmaRowComponent,
     ],
     template: `
         <app-pmd-dialog-frame label="Play together">
@@ -59,6 +67,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
                 role="tabpanel"
                 [id]="strip.panelId('party')"
                 [attr.aria-labelledby]="strip.tabId('party')">
+            <app-zosma-row (rosterRequested)="openRoster()" />
             @if (session.unavailable()) {
             <p class="notice">Multiplayer is unavailable right now — the game is fully playable solo.</p>
             } @if (session.isActive()) {
@@ -133,6 +142,12 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
             .title {
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            /* Hidden (no world configured) renders nothing, and takes no room. */
+            app-zosma-row:not(:empty) {
+                display: block;
+                margin-bottom: 8px;
             }
 
             .code-row {
@@ -281,6 +296,10 @@ export class PartyDialogComponent {
 
     protected openStatus(): void {
         openPartyStatus(this.dialogService);
+    }
+
+    protected openRoster(): void {
+        openWorldRoster(this.dialogService);
     }
 
     protected async leave(): Promise<void> {

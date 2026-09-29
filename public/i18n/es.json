@@ -4769,6 +4769,42 @@
             "candidates": "Posibles compañeros",
             "confirm": "¡Formar equipo con {{name}}!",
             "prompt": "Elige a un compañero…"
+        },
+        "zosma": {
+            "menu": "Zosma",
+            "row": {
+                "aria": "Zosma, el mundo público",
+                "count": "{{world}} {{population}}/{{capacity}}",
+                "in": "Estás en {{world}} ({{population}}/{{capacity}})",
+                "connecting": "Entrando en {{world}}…",
+                "signed-out": "Inicia sesión para entrar en {{world}}",
+                "full": "{{world}} está lleno",
+                "all-full": "Todos los mundos están llenos; crea un equipo",
+                "unavailable": "{{world}} no está disponible",
+                "update": "Actualiza el juego para entrar en {{world}}",
+                "join": "Entrar",
+                "join-world": "Entrar en {{world}}",
+                "leave": "Salir",
+                "cancel": "Cancelar",
+                "retry": "Reintentar",
+                "roster": "Quién está",
+                "sign-in": "Iniciar sesión"
+            },
+            "roster": {
+                "title": "Quién está aquí",
+                "list": "Jugadores en este mundo",
+                "count": "{{count}} aquí",
+                "not-in": "Entra en un mundo para ver quién está.",
+                "you": "Tú",
+                "your-party": "Tu equipo",
+                "muted": "Silenciado",
+                "tag": "Equipo {{letter}}",
+                "away": "fuera — {{dungeon}}",
+                "away-somewhere": "fuera — en una mazmorra",
+                "home": "en casa",
+                "mute": "Silenciar y ocultar",
+                "mute-aria": "Silenciar y ocultar a {{name}}"
+            }
         }
     },
     "species": {

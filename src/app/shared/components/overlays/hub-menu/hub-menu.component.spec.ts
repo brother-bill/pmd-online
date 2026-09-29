@@ -12,6 +12,9 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { Scenes } from '../../../enums/scenes';
 import { LastRunLogDialogComponent } from '../../dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { ControlsDialogComponent } from '../../dialog/controls-dialog/controls-dialog.component';
+import { WorldRosterDialogComponent } from '../../dialog/world-roster/world-roster-dialog.component';
+import { PartySessionService, type WorldSessionState } from '../../../../core/services/party/party-session.service';
+import { environment } from '../../../../../environments/environment';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -30,6 +33,8 @@ function harness(options: {
     hubMenu?: Partial<HubMenuService>;
     hasOpenDialogs?: () => boolean;
     openDialog?: (component: unknown) => void;
+    /** Only read with a world configured (the Zosma row). */
+    worldState?: () => WorldSessionState;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -54,6 +59,7 @@ function harness(options: {
         } },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        { provide: PartySessionService, useValue: { worldState: options.worldState ?? (() => ({ state: 'off' })) } },
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -379,6 +385,95 @@ describe('hub menu — Controls', () => {
             key('Tab');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * The world roster's way in from the Tab menu (doc 50 §7a.2), right after
+ * Co-op. It exists only with a world configured and not shut by the beta
+ * gate, and the rows after it shift down one rather than being renumbered by
+ * hand.
+ */
+describe('hub menu — Zosma', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+    });
+
+    const zosmaRow = (root: HTMLElement) =>
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.zosma.menu');
+
+    it('is absent with no world configured', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            expect(zosmaRow(fixture.nativeElement)).toBeUndefined();
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('opens the world roster by keyboard, by pad and by pointer, and shifts Controls down one', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const pad = new Subject<{ type: string; action: string }>();
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            key('Tab');
+            for (let i = 0; i < 4; i++) key('ArrowDown');
+            expect(zosmaRow(root)?.classList).toContain('selected');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(WorldRosterDialogComponent);
+            // Pad: START, down four from Bag, A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            fixture.detectChanges();
+            expect(zosmaRow(root)?.classList).toContain('selected');
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            // Pointer / touch.
+            key('Tab');
+            zosmaRow(root)!.click();
+            expect(openDialog).toHaveBeenCalledTimes(3);
+            // Controls is nine down now, and still one up from Bag.
+            key('Tab');
+            for (let i = 0; i < 9; i++) key('ArrowDown');
+            key('Enter');
+            expect(openDialog).toHaveBeenLastCalledWith(ControlsDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('is gone once the beta gate refuses', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            worldState: () => ({ state: 'refused', reason: 'closed' }),
+        });
+        try {
+            fixture.detectChanges();
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+            fixture.detectChanges();
+            expect(zosmaRow(fixture.nativeElement)).toBeUndefined();
             await fixture.whenStable();
         } finally {
             fixture.destroy();

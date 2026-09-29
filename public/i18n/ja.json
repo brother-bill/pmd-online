@@ -4769,6 +4769,42 @@
             "candidates": "パートナー候補",
             "confirm": "{{name}}とチームを組む！",
             "prompt": "パートナーを選んでね…"
+        },
+        "zosma": {
+            "menu": "Zosma",
+            "row": {
+                "aria": "こうかい ワールド Zosma",
+                "count": "{{world}} {{population}}/{{capacity}}",
+                "in": "{{world}}に います（{{population}}/{{capacity}}）",
+                "connecting": "{{world}}に はいっています…",
+                "signed-out": "{{world}}に はいるには サインインしてね",
+                "full": "{{world}}は まんいんです",
+                "all-full": "すべての ワールドが まんいんです。かわりに パーティを つくろう",
+                "unavailable": "{{world}}は いま りようできません",
+                "update": "{{world}}に はいるには アップデートしてね",
+                "join": "はいる",
+                "join-world": "{{world}}に はいる",
+                "leave": "でる",
+                "cancel": "やめる",
+                "retry": "もういちど",
+                "roster": "だれが いる？",
+                "sign-in": "サインイン"
+            },
+            "roster": {
+                "title": "いま いる ひと",
+                "list": "この ワールドの プレイヤー",
+                "count": "{{count}}にん",
+                "not-in": "ワールドに はいると、だれが いるか わかります。",
+                "you": "あなた",
+                "your-party": "あなたの パーティ",
+                "muted": "ミュートちゅう",
+                "tag": "パーティ {{letter}}",
+                "away": "おでかけちゅう — {{dungeon}}",
+                "away-somewhere": "おでかけちゅう — ダンジョン",
+                "home": "いえに いる",
+                "mute": "ミュートして かくす",
+                "mute-aria": "{{name}}を ミュートして かくす"
+            }
         }
     },
     "species": {
