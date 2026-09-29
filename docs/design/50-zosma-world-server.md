@@ -499,6 +499,26 @@ or Team Talk needs.
 - A line is tagged with the room it arrived by, as
   `onChat(payload, fromPeerId, via: 'world' | 'party')`. `ChatPayload` does
   not change.
+- **Shipped (1b-7).** What the build settled beyond the text above:
+  - A **world line** is one the world could hear: anything the world room
+    carried to us (a party copy included, when the world's copy arrives as
+    its duplicate), and our own Quick Chat or emote said while `inWorld()`.
+    A party change keeps exactly those. So a party-mate's Quick Chat heard
+    only through the party (they were elsewhere in town) goes with the
+    party, like Team Talk, and outside a world a party change still wipes
+    everything, as doc 23 had it.
+  - A world change is a change of `worldId()` while held, or holding one at
+    all. The `welcome` of the world being joined (held with no id → an id)
+    is not a change. The parked-line queue stamps the same (world, party)
+    pair and drops a line flushed under another.
+  - A world sender resolves as a party-mate first (`partyPeerForWorldId`,
+    logged under the party id and team name), then a stranger here by
+    `townPeersIn`, then the roster's alias (no badge). Until a mate's first
+    presence carrying `wid` lands, their world copy can show once more.
+  - The widget has four states, not three: solo keeps the live
+    talk-to-yourself field (owner, 2026-09-15; nothing leaves the machine),
+    the world with no party hides the field and says what reaches whom,
+    and a party (with or without a world) shows it as reaching the party.
 
 ### §7a.5 Embark, away, return
 
