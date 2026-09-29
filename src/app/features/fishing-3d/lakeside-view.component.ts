@@ -151,7 +151,9 @@ interface ParkableLoop {
  * - **The view** polls `activeGamepad()` once a frame and reads only what
  *   the chrome has not bound: the two sticks, the triggers' travel and R3 —
  *   and the strike button, but only while focus is on the lake rather than
- *   on another control, so an A that clicks "Log" does not also cast. It
+ *   on another control, so an A that clicks "Log" does not also cast. On the
+ *   action button the poll owns that A, and the bridge's click for the same
+ *   press is ignored (`actionClick`). It
  *   reads nothing at all unless the overlay is the surface being driven
  *   (`DialogService.drivesInput`), so a panel or a prompt opened over the
  *   lake does not also swing the camera.
@@ -829,12 +831,30 @@ export class LakesideViewComponent {
     }
 
     /**
-     * Only a click nobody pressed a pointer or a key for: the pad's A, which
-     * the dialog bridge delivers as `element.click()` (detail 0). A pointer's
-     * click already acted on pointerdown.
+     * Only a click nobody pressed a pointer or a key for (detail 0): a
+     * screen reader's activation, or the pad's A, which the dialog bridge
+     * delivers as `element.click()`. A pointer's click already acted on
+     * pointerdown.
+     *
+     * The pad's strike binding is the frame poll's (`checkStrikeButtons`,
+     * rising edge only), so a detail-0 click while one of those buttons is
+     * down is the bridge echoing that same press. Acting on both struck the
+     * bite and then cast straight over the catch (owner bug, 2026-09-29) —
+     * the touch deck's on-screen A takes the same two paths. An A that is
+     * NOT the strike binding is still this button's click.
      */
     protected actionClick(event: MouseEvent): void {
-        if (event.detail === 0) this.act();
+        if (event.detail !== 0 || this.padStrikeDown()) return;
+        this.act();
+    }
+
+    /** Is any button of the player's FISHING_STRIKE binding down on the pad right now? */
+    private padStrikeDown(): boolean {
+        const pad = activeGamepad();
+        return (
+            !!pad &&
+            this.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE).some(button => padButtonPressed(pad, button))
+        );
     }
 
     /** One frame advances the camera and the shared fishing session. */
