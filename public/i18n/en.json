@@ -1291,6 +1291,11 @@
             },
             "tabs": {
                 "hint": "Press {{prev}} for the previous tab and {{next}} for the next tab."
+            },
+            "hoverDetail": {
+                "actions": "Actions for {{item}}",
+                "hint": "{{primary}}: {{action}} · {{more}}: all actions",
+                "hintMore": "{{more}}: actions"
             }
         },
         "hub": {
@@ -5605,6 +5610,8 @@
                 "dialogTabNext": "Next tab",
                 "dialogPagePrev": "Previous page",
                 "dialogPageNext": "Next page",
+                "dialogDetailPrimary": "Item: quick action",
+                "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake"
             },
