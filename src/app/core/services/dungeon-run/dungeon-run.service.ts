@@ -577,6 +577,11 @@ export class DungeonRunService {
         this._joiningInProgress = true;
     }
 
+    /** The same answer without spending it — for reads ahead of floor sync's. */
+    isJoiningInProgress(): boolean {
+        return this._joiningInProgress;
+    }
+
     consumeJoiningInProgress(): boolean {
         const joining = this._joiningInProgress;
         this._joiningInProgress = false;

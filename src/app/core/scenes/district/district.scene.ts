@@ -84,6 +84,12 @@ import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
 import type { CameraFadeEvents } from './district-plumbing';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
+import { runDisplayName } from '../../../shared/config/run-display-name';
+import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { Scenes } from '../../../shared/enums/scenes';
+import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
 
@@ -171,6 +177,8 @@ export abstract class DistrictScene extends BaseScene {
     private readonly chatCapture = inject(ChatService);
     protected readonly chatterService = inject(HubChatterService);
     protected readonly beamRenderer = inject(BeamRenderer);
+    protected readonly run = inject(DungeonRunService);
+    protected readonly raidSchedule = inject(RaidScheduleService);
 
     /** Position broadcast tick (hub PRESENCE_SEND_MS sibling). */
     private static readonly PRESENCE_SEND_MS = 50;
@@ -209,6 +217,10 @@ export abstract class DistrictScene extends BaseScene {
     protected departing = false;
     /** Drops THIS visit's Tab-menu veto — identity-checked, see the service. */
     private releaseHubMenuGate?: () => void;
+    /** Gives back `session.onRunStart` — identity-checked, see `claimRunStartSlot`. */
+    private releaseRunStart?: () => void;
+    /** This map's Follow / Stay prompt (doc 50 §7a.5), made on first use. */
+    private runFollow?: TownRunFollow;
     /**
      * The `from` this visit arrived with (the road we came down, 'dungeon'
      * for a team home from an expedition). Set before any hook runs.
@@ -509,6 +521,14 @@ export abstract class DistrictScene extends BaseScene {
             this.events.off('update', sortWalker);
             this.events.off('update', swapKeeper);
         });
+
+        // A party run start is honoured on every town map (doc 50 §7a.5).
+        // Taken before the subclass's ready hook, so it holds the slot by
+        // the time anything on this map can be interacted with.
+        this.releaseRunStart?.();
+        this.releaseRunStart = claimRunStartSlot(this.session, payload =>
+            this.onPartyRunStart(payload),
+        );
 
         await this.onDistrictReady();
         if (!this.scene.isActive()) return;
@@ -1286,6 +1306,37 @@ export abstract class DistrictScene extends BaseScene {
         this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
     }
 
+    /**
+     * A party member started a run (doc 50 §7a.5). Everywhere but the square
+     * this asks Follow / Stay, and Follow walks out to the square carrying the
+     * run — the same fade as any road out, and whatever the map was doing
+     * ends in its own shutdown. The square overrides it to follow on the spot.
+     */
+    protected onPartyRunStart(payload: RunStartPayload): void {
+        this.runFollow ??= new TownRunFollow({
+            dialogs: this.dialogService,
+            trans: this.trans,
+            // A road out already in flight is a scene already leaving.
+            isActive: () => this.scene.isActive() && !this.departing,
+            runActive: () => this.run.isActive(),
+            dungeonName: dungeonId => this.runDisplayName(dungeonId),
+            leaveToFollow: arrival => {
+                this.departing = true;
+                if (this.player) this.player.inputLocked = true;
+                void this.fadeOut(300).then(() => {
+                    if (this.scene.isActive()) this.transitionToKey(Scenes.HubWorld, arrival);
+                });
+            },
+        });
+        void this.runFollow.offer(payload);
+    }
+
+    /** A run's name as the player reads it: the pit and the raid are no registry dungeon. */
+    protected runDisplayName(dungeonId: string): string {
+        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
+        return runDisplayName(dungeonId, week.raid);
+    }
+
     /** Subclass veto: an interior is open, a visit is in flight, a cutscene. */
     protected canDepart(_name: string): boolean {
         return true;
@@ -1620,6 +1671,8 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.releaseRunStart?.();
+        this.releaseRunStart = undefined;
         this.rosterIdentitySubscription?.unsubscribe();
         this.rosterIdentitySubscription = undefined;
         this.leaderRefreshQueued = false;
