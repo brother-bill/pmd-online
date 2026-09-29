@@ -169,8 +169,9 @@ than cosmetic: the list is `overflow: hidden` and so is the frame body
 
 ### 3.1 Windowing: render the slice
 
-The list renders `pageSize` rows out of `items` and moves the slice when
-the cursor reaches an edge.
+The list renders one PAGE of `items` — `pageSize` rows starting at
+`floor(cursor / pageSize) × pageSize` — and turns to the next page when the
+cursor crosses its edge.
 
 ```ts
 readonly window = computed<readonly PmdCursorSlot<T>[]>(() => {
@@ -184,18 +185,27 @@ readonly window = computed<readonly PmdCursorSlot<T>[]>(() => {
 `index` is **absolute**, into the whole list, because that is what every
 ARIA attribute needs. Two things that are easy to get wrong:
 
-- **The counter reads off the cursor, not the offset.** Edge-triggered
-  scrolling leaves the offset unaligned (showing rows 2–7 of 104), so an
-  offset-derived counter would sit at "Page 1" while showing page two's
-  rows. `floor(cursor / pageSize)` means "which page-worth of entries am I
-  in", which is what the player is being told.
-- **`atStart`/`atEnd` stay offset-derived.** Those are the "is there
-  anything above/below the *window*" facts the chevrons assert, which is a
-  different question. The two must not be unified.
+- **The window is page-aligned, and the last page is not back-filled.**
+  Until 2026-09-29 the window slid a row at a time and clamped its offset
+  to `total − pageSize`, so the last page showed the last FULL window: six
+  items at four a page put items 3–6 on page 2, and 3 and 4 were on both
+  pages. The owner (playtest 2026-09-29): "confusing and hard to track. It
+  should just show the 2 items on page 2, and leave empty spots." Now the
+  offset is derived from the cursor and nothing else, so the counter, the
+  chevrons and the rows agree by construction.
+- **A short last page is padded, by the directive.** It appends one empty
+  placeholder per missing row (`.pmd-cursor-placeholder`, after the
+  consumer's rows), each sized from a real row's `offsetHeight` and
+  margins, so the list — and the frame's height smoothing — sees no change
+  in height when the page turns. Placeholders are `aria-hidden`, `inert`,
+  `visibility: hidden` and not rows: not focusable, not in `aria-setsize`.
+  A list that fits on one page gets none; there is no taller page to match.
 
-Both `cursor` and `offset` are clamped computeds over raw signals, so a
-list that shrank under the cursor (an item bought, a Pokémon set free)
-cannot leave either pointing past the end at a blank window.
+`cursor` is a clamped computed over a raw signal and the offset is derived
+from it, so a list that shrank under the cursor (an item bought, a Pokémon
+set free) lands on a page that still has items — an emptied last page moves
+back one — and a re-measured `pageSize="auto"` recomputes the page from the
+cursor.
 
 `pageSize` is **declared by default** — a PMD menu shows a fixed small
 number of entries. It lives in `shared/config/balance.config.ts` as
@@ -216,13 +226,12 @@ the pattern's one honest limitation until R1 shipped `pageSize="auto"`
   walk on purpose, and the divergence is principled: that walk is a *cycle
   of heterogeneous controls* and a dialog has no top, whereas a list has a
   first item and a last item.
-- **The window follows at the edge, minimally**: `if (next < offset) offset
-  = next; else if (next >= offset + size) offset = next - size + 1`.
-  Centring would move the window on every keypress, churning the text under
-  the cursor and flickering the counter.
-- **Page jump** (PageUp/PageDown, L1/R1, a chevron tap) snaps the offset to
-  a page boundary and lands the cursor on that page's first row, so the
-  window and the counter agree afterwards.
+- **The window turns a page at the edge, never a row.** Down from a page's
+  last row lands on the next page's first; Up from its first row lands on
+  the previous page's last. Inside a page nothing moves, so the text under
+  the cursor never churns.
+- **Page jump** (PageUp/PageDown, LT/RT, a chevron tap) turns the page and
+  lands the cursor on its first row.
 - **At the ends: no move and no sound.** An edge blip on every repeat of a
   held key is audio spam.
 - Cursor moves play `menuSelect` at `UI_SFX_VOLUME.menuNav` — the same blip
@@ -848,11 +857,10 @@ gap))` — and that is only honest under one condition the consumer owes it:
   grid's own `overflow: hidden`, so a cell too many clips instead of
   reflowing.
 
-The window is **page-ALIGNED**, unlike the cursor list's edge-triggered one.
-A one-dimensional list can slide its window by a row and still be
-describable ("rows 2–9 of 104"); a grid cannot — an offset starting mid-row
-would put the same row number on two screen rows and make `aria-rowindex` a
-lie. So `pageIndex` is derived from the cursor, the offset is always a whole
+The window is **page-ALIGNED**, as the cursor list's has been since
+2026-09-29 (§3.1). Here it had to be from the start: an offset starting
+mid-row would put the same row number on two screen rows and make
+`aria-rowindex` a lie. So `pageIndex` is derived from the cursor, the offset is always a whole
 number of rows, and the counter and the rendered rows agree by construction.
 
 `colWrap="continuous"` is the other half of the shape: Right at the end of a

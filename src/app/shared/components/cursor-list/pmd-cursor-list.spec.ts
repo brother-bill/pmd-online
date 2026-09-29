@@ -1,10 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PmdCursorListDirective } from './pmd-cursor-list.directive';
+import { PMD_CURSOR_PLACEHOLDER_CLASS, PmdCursorListDirective } from './pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from './pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from './pmd-cursor-row.directive';
 import { BALANCE } from '../../config/balance.config';
@@ -121,7 +121,9 @@ describe('appPmdCursorList', () => {
     });
 
     function rows(): HTMLElement[] {
-        return Array.from(host.querySelectorAll<HTMLElement>('.list li'));
+        return Array.from(
+            host.querySelectorAll<HTMLElement>(`.list li:not(.${PMD_CURSOR_PLACEHOLDER_CLASS})`),
+        );
     }
 
     function buttons(): HTMLButtonElement[] {
@@ -160,7 +162,7 @@ describe('appPmdCursorList', () => {
         expect(host.querySelector('.list')!.getAttribute('aria-label')).toBe('Test entries');
     });
 
-    it('moves the window at the edge and NOT before', async () => {
+    it('turns the whole page at the edge, and NOT before', async () => {
         await press('ArrowDown');
         await press('ArrowDown');
         await press('ArrowDown');
@@ -169,10 +171,13 @@ describe('appPmdCursorList', () => {
         expect(buttons()[3].getAttribute('aria-current')).toBe('true');
 
         await press('ArrowDown');
-        // …and now it follows by exactly one row. Centring the cursor would
-        // have churned the text under it on every one of those presses.
-        expect(windowStart()).toBe(2);
+        // …and now the next PAGE is on screen, not the old one slid by a
+        // row: a sliding window re-shows rows 2–4 under "Page 2", which is
+        // the back-fill the owner could not track (playtest 2026-09-29).
+        expect(windowStart()).toBe(PAGE + 1);
         expect(rows()).toHaveLength(PAGE);
+        expect(buttons()[0].getAttribute('aria-current')).toBe('true');
+        expect(counter()).toBe('Page 2 / 3');
     });
 
     it('clamps at the top instead of wrapping to the end', async () => {
@@ -246,11 +251,15 @@ describe('appPmdCursorList', () => {
         expect(fixture.componentInstance.activated).toBeNull();
     });
 
-    it('keeps the window still when the cursor retreats from its lower edge', async () => {
-        for (let i = 0; i < PAGE; i++) await press('ArrowDown');
-        expect(windowStart()).toBe(2);
+    it('keeps the page still inside it, and turns back at its top edge', async () => {
+        for (let i = 0; i < PAGE + 1; i++) await press('ArrowDown');
+        expect(windowStart()).toBe(PAGE + 1);
         await press('ArrowUp');
-        expect(windowStart()).toBe(2);
+        expect(windowStart()).toBe(PAGE + 1);
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 4');
+        await press('ArrowUp');
+        // Back onto page 1 whole, landing on its LAST row.
+        expect(windowStart()).toBe(1);
         expect(document.activeElement?.textContent?.trim()).toBe('Item 3');
     });
 
@@ -379,6 +388,146 @@ describe('appPmdCursorList', () => {
 });
 
 /**
+ * A short last page: its own items and nothing else, padded to the page's
+ * height with placeholders (owner, 2026-09-29: six items at four a page
+ * showed items 3–6 on page 2, so 3 and 4 were on both pages).
+ */
+describe('appPmdCursorList — a short last page', () => {
+    @Component({
+        standalone: true,
+        imports: [PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+        template: `
+            <ul class="list" [appPmdCursorList]="items()" #list="appPmdCursorList" [pageSize]="4">
+                @for (slot of list.window(); track slot.item) {
+                    <li [appPmdCursorRow]="slot">
+                        <button type="button" class="row"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            [attr.aria-current]="slot.active ? 'true' : null"
+                            (focus)="list.pointTo(slot.index)">{{ slot.item }}</button>
+                    </li>
+                }
+            </ul>
+            <app-pmd-cursor-rail [list]="list" />
+        `,
+    })
+    class ShortHostComponent {
+        readonly items = signal(['Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5', 'Item 6']);
+    }
+
+    let fixture: ComponentFixture<ShortHostComponent>;
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [ShortHostComponent],
+            providers: [{ provide: TranslationService, useValue: transStub }],
+        }).compileComponents();
+        fixture = TestBed.createComponent(ShortHostComponent);
+        await settle();
+        host = fixture.nativeElement as HTMLElement;
+        host.querySelector<HTMLButtonElement>('.row')!.focus();
+        await settle();
+    });
+
+    async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    async function press(key: string): Promise<void> {
+        (document.activeElement as HTMLElement).dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+        await settle();
+    }
+
+    /** What is on screen, in order: an item's name, or '·' for a placeholder. */
+    function shown(): string[] {
+        return Array.from(host.querySelector('.list')!.children).map(el =>
+            el.classList.contains(PMD_CURSOR_PLACEHOLDER_CLASS) ? '·' : el.textContent!.trim(),
+        );
+    }
+
+    function placeholders(): HTMLElement[] {
+        return Array.from(host.querySelectorAll<HTMLElement>(`.${PMD_CURSOR_PLACEHOLDER_CLASS}`));
+    }
+
+    function counter(): string {
+        return host.querySelector('.counter')!.textContent!.trim();
+    }
+
+    it('page 2 shows exactly items 5–6, then two empty placeholders', async () => {
+        expect(shown()).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4']);
+        await press('PageDown');
+        expect(shown()).toEqual(['Item 5', 'Item 6', '·', '·']);
+        expect(counter()).toBe('Page 2 / 2');
+    });
+
+    it('the placeholders are not rows: hidden from AT, unfocusable, uncounted', async () => {
+        await press('PageDown');
+        expect(placeholders()).toHaveLength(2);
+        for (const filler of placeholders()) {
+            expect(filler.getAttribute('aria-hidden')).toBe('true');
+            expect(filler.hasAttribute('inert')).toBe(true);
+            expect(filler.style.visibility).toBe('hidden');
+            expect(filler.children).toHaveLength(0);
+            expect(filler.hasAttribute('aria-posinset')).toBe(false);
+            expect(filler.hasAttribute('tabindex')).toBe(false);
+        }
+        // "5 of 6", never "5 of 8".
+        const real = host.querySelectorAll(`.list li:not(.${PMD_CURSOR_PLACEHOLDER_CLASS})`);
+        expect(Array.from(real).map(li => li.getAttribute('aria-setsize'))).toEqual(['6', '6']);
+        // Down from the last real row goes nowhere — no step onto a blank.
+        await press('ArrowDown');
+        await press('ArrowDown');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 6');
+    });
+
+    it('Down from item 4 lands on item 5, on page 2', async () => {
+        for (let i = 0; i < 3; i++) await press('ArrowDown');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 4');
+        await press('ArrowDown');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 5');
+        expect(shown()).toEqual(['Item 5', 'Item 6', '·', '·']);
+        expect(counter()).toBe('Page 2 / 2');
+    });
+
+    it('Up from item 5 goes back to page 1, with items 1–4 and no placeholders', async () => {
+        await press('PageDown');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 5');
+        await press('ArrowUp');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 4');
+        expect(shown()).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4']);
+        expect(counter()).toBe('Page 1 / 2');
+    });
+
+    it('a list that shrinks on the last page keeps the page and re-pads it', async () => {
+        await press('End');
+        expect(document.activeElement?.textContent?.trim()).toBe('Item 6');
+        fixture.componentInstance.items.update(items => items.slice(0, 5));
+        await settle();
+        expect(shown()).toEqual(['Item 5', '·', '·', '·']);
+    });
+
+    it('an emptied last page moves back one page', async () => {
+        await press('PageDown');
+        fixture.componentInstance.items.update(items => items.slice(0, 4));
+        await settle();
+        // The cursor clamps onto item 4, and the page follows it home.
+        expect(shown()).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4']);
+        expect(counter()).toBe('Page 1 / 1');
+        expect(host.querySelector('[aria-current="true"]')!.textContent!.trim()).toBe('Item 4');
+    });
+
+    it('a list that fits one page is not padded', async () => {
+        fixture.componentInstance.items.set(['Item 1', 'Item 2']);
+        await settle();
+        expect(shown()).toEqual(['Item 1', 'Item 2']);
+    });
+});
+
+/**
  * `pageSize="auto"` (doc 29 ticket R1) — the window is what FITS.
  *
  * jsdom has no layout: with every box 0 the measurement declines and the
@@ -494,7 +643,11 @@ describe('appPmdCursorList pageSize="auto"', () => {
     }
 
     function rendered(): number {
-        return host.querySelectorAll('.list li').length;
+        return host.querySelectorAll(`.list li:not(.${PMD_CURSOR_PLACEHOLDER_CLASS})`).length;
+    }
+
+    function windowStart(): number {
+        return Number(host.querySelector('.list li')!.getAttribute('aria-posinset'));
     }
 
     it('renders the rows that fit, not the declared default', () => {
@@ -533,6 +686,39 @@ describe('appPmdCursorList pageSize="auto"', () => {
         await resize(148);
         expect(rendered()).toBe(6);
         expect(document.activeElement?.textContent).toBe('Item 4');
+    });
+
+    it('a new measured size keeps the window page-aligned around the cursor', async () => {
+        const first = host.querySelector<HTMLButtonElement>('.list button')!;
+        first.focus();
+        for (let i = 0; i < 2; i++) {
+            (document.activeElement as HTMLElement).dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }),
+            );
+            await settle();
+        }
+        // Four to a page: the cursor on item 8 (index 8), page 3 = 8–11.
+        expect(document.activeElement?.textContent).toBe('Item 8');
+        expect(windowStart()).toBe(9);
+        // 117px: five rows fit. Index 8 is on page 2 of five-row pages,
+        // which starts at index 5 — not at 4 (where a slid window would
+        // leave it) and not at 7 (the last full window).
+        await resize(117);
+        expect(rendered()).toBe(5);
+        expect(windowStart()).toBe(6);
+        expect(document.activeElement?.textContent).toBe('Item 8');
+        // …and the page after it holds the last two, padded to five.
+        (document.activeElement as HTMLElement).dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }),
+        );
+        await settle();
+        expect(windowStart()).toBe(11);
+        expect(rendered()).toBe(2);
+        const fillers = host.querySelectorAll<HTMLElement>(`.${PMD_CURSOR_PLACEHOLDER_CLASS}`);
+        expect(fillers).toHaveLength(3);
+        // Each placeholder is a real row's height, so the page keeps its own.
+        expect(fillers[0].style.height).toBe(`${ROW_H}px`);
+        expect(fillers[0].style.marginBottom).toBe('4px');
     });
 
     it('never reports zero rows, however little room there is', async () => {

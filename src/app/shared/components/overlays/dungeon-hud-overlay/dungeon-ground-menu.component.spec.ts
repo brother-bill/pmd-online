@@ -118,12 +118,16 @@ describe('ground item actions', () => {
         expect(view.rows().some(row => row.getAttribute('aria-label')?.startsWith('Oran Berry'))).toBe(true);
 
         // The second Oran Berry is below the first visible window. D-pad
-        // movement clamps and follows the cursor instead of wrapping.
+        // movement clamps and turns the page instead of wrapping.
         for (let i = 0; i < 7; i++) {
             view.pad.next({ type: 'down', action: 'dungeonGroundMenuDown' });
         }
         view.fixture.detectChanges();
-        expect(view.rows()).toHaveLength(6);
+        // Page 2 is items 7–8 and nothing from page 1, padded to page 1's
+        // height (owner, 2026-09-29: no back-fill).
+        expect(view.rows()).toHaveLength(2);
+        const list = view.rows()[0].closest('[role="list"]')!;
+        expect(list.querySelectorAll('.pmd-cursor-placeholder')).toHaveLength(4);
         const last = view.rows().find(row => row.classList.contains('selected'));
         expect(last?.getAttribute('aria-label')).toBe('Oran Berry, 1');
         expect(last?.parentElement?.getAttribute('aria-posinset')).toBe('8');
