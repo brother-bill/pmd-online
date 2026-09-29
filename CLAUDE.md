@@ -86,10 +86,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight do:
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — ten do:
     the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone
-    and its three DPRs, `dungeon-run`, `quiz`). Every one of those is a page
-    load back on the bill.
+    and its three DPRs, `dungeon-run`, `quiz`, `zosma-party`'s two
+    players). Every one of those is a page load back on the bill.
+  - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
+    `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
+    (skipped in a checkout without one). The client reaches it through
+    `__pmdTestApi.useWorldRelay`, which is `WorldConfigService.useTestRelay`
+    (dev or `debugHooks` only): the relay's address, and tickets asked for
+    with no session, answered by a `page.route` stub the relay's own mint
+    script signs. It closes every other WebSocket, so the P2P party link
+    never forms there — the world is what it tests.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change

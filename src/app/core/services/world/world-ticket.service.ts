@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../../../shared/lib/multiplayer/world-room';
+import { WorldConfigService } from './world-config.service';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -28,16 +29,19 @@ export class WorldTicketError extends Error {
 @Injectable({ providedIn: 'root' })
 export class WorldTicketService {
     private readonly auth = inject(PmdAuthService);
+    private readonly config = inject(WorldConfigService);
 
     async ticket(): Promise<string> {
         const token = await this.auth.getValidAccessToken();
-        if (!token) throw new WorldTicketRefusal('auth');
+        // A test relay's ticket is the suite's stub, which needs no bearer
+        // (`WorldConfigService.ticketsWithoutSession`).
+        if (!token && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
         try {
             const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/world/ticket`, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}` },
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
                 signal: controller.signal,
             });
             const body: unknown = await res.json().catch(() => null);

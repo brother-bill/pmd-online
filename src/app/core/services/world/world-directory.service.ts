@@ -1,6 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { WorldDirectorySchema, type WorldDirectory } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
+import { WorldConfigService } from './world-config.service';
 
 /** A `GET /worlds` that has not answered in this long reads as "Zosma is unavailable" (doc 50 §12). */
 const DIRECTORY_TIMEOUT_MS = 4_000;
@@ -35,6 +35,7 @@ export function worldDirectoryUrl(worldUrl: string): string | null {
  */
 @Injectable({ providedIn: 'root' })
 export class WorldDirectoryService {
+    private readonly config = inject(WorldConfigService);
     private readonly _worlds = signal<WorldDirectory | null>(null);
     /** The last directory that loaded, or null (never loaded, or the last load failed). */
     readonly worlds = this._worlds.asReadonly();
@@ -50,7 +51,7 @@ export class WorldDirectoryService {
     }
 
     private async fetchDirectory(): Promise<WorldDirectory | null> {
-        const url = worldDirectoryUrl(environment.worldUrl);
+        const url = worldDirectoryUrl(this.config.url());
         if (url === null) {
             this._worlds.set(null);
             return null;

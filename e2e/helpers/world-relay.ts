@@ -1,0 +1,158 @@
+import { execFile, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { BrowserContext } from '@playwright/test';
+
+/**
+ * A local Zosma relay (`apps/pmd-world`) for the spec that needs two players
+ * to meet in the public world (doc 50) — built from the superproject checkout
+ * and started as its own process, with test secrets nobody else holds.
+ *
+ * The relay is found BESIDE this app (`apps/pmd-world`), which is where the
+ * superproject keeps it. A bare pmd-online checkout has no such directory,
+ * and `startWorldRelay` answers with the reason instead of a relay, which the
+ * spec turns into a skip — the way `skipWithoutAssets` treats a CDN that is
+ * not there. A relay that IS there but does not build or start is a failure,
+ * not a skip: that is a broken relay, and a skip would hide it.
+ *
+ * Tickets are minted by the relay's own `scripts/mint-dev-ticket.mjs`, the
+ * file its verifier is tested against, so the suite's tickets cannot drift
+ * from what the relay accepts. The app asks for them at
+ * `POST /api/pmd/world/ticket`, which `routeTickets` answers in the browser.
+ */
+
+const run = promisify(execFile);
+
+/** `apps/pmd-world`, from `apps/pmd-online/e2e/helpers`. */
+const WORLD_DIR = path.resolve(__dirname, '../../../pmd-world');
+
+/** A build plus a listen; the tsc build alone measured ~1s here. */
+const START_TIMEOUT_MS = 30_000;
+
+export interface WorldRelay {
+    /** The socket URL the app is pointed at (`ws://localhost:<port>`). */
+    readonly url: string;
+    /** A signed world ticket for one player, exactly as api-time would mint it. */
+    mint(sub: string, alias: string): Promise<string>;
+    stop(): Promise<void>;
+}
+
+/** The relay, or why this checkout cannot run one. */
+export type WorldRelayStart = { relay: WorldRelay } | { unavailable: string };
+
+export async function startWorldRelay(): Promise<WorldRelayStart> {
+    const tsc = path.join(WORLD_DIR, 'node_modules/.bin/tsc');
+    if (!existsSync(path.join(WORLD_DIR, 'package.json'))) {
+        return { unavailable: `no apps/pmd-world beside this app (${WORLD_DIR}): a bare pmd-online checkout` };
+    }
+    if (!existsSync(tsc)) {
+        return { unavailable: 'apps/pmd-world has no node_modules: run pnpm install in the superproject' };
+    }
+
+    // Always rebuilt: ~1s, and a stale dist would test yesterday's relay.
+    await run(tsc, ['-p', 'tsconfig.build.json'], { cwd: WORLD_DIR, timeout: START_TIMEOUT_MS });
+
+    const ticketSecret = randomBytes(24).toString('hex');
+    const child = spawn(process.execPath, ['dist/main.js'], {
+        cwd: WORLD_DIR,
+        env: {
+            ...process.env,
+            PMD_WORLD_TICKET_SECRET: ticketSecret,
+            WORLD_RESUME_SECRET: randomBytes(24).toString('hex'),
+            // Any free port; the relay's `listening` line says which.
+            PORT: '0',
+            LOG_LEVEL: 'info',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const port = await listeningPort(child);
+    const mintScript = path.join(WORLD_DIR, 'scripts/mint-dev-ticket.mjs');
+
+    return {
+        relay: {
+            url: `ws://localhost:${port}`,
+            async mint(sub, alias) {
+                const { stdout } = await run(
+                    process.execPath,
+                    [mintScript, '--secret', ticketSecret, '--sub', sub, '--alias', alias],
+                    { cwd: WORLD_DIR },
+                );
+                return stdout.trim();
+            },
+            stop: () => stopChild(child),
+        },
+    };
+}
+
+/**
+ * Answer the app's ticket request (`WorldTicketService`) in this context,
+ * with a ticket for one account. api-time is not in this loop: the relay only
+ * checks the signature, and the secret is the relay's own.
+ */
+export async function routeTickets(
+    context: BrowserContext,
+    relay: WorldRelay,
+    player: { sub: string; alias: string },
+): Promise<void> {
+    await context.route('**/api/pmd/world/ticket', async route => {
+        const ticket = await relay.mint(player.sub, player.alias);
+        await route.fulfill({ json: { ticket, expiresIn: 60 } });
+    });
+}
+
+/** The port from the relay's first `{"event":"listening","port":…}` line. */
+function listeningPort(child: ChildProcess): Promise<number> {
+    return new Promise((resolve, reject) => {
+        let buffered = '';
+        let errors = '';
+        const timer = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error(`pmd-world did not start within ${START_TIMEOUT_MS}ms: ${errors || buffered}`));
+        }, START_TIMEOUT_MS);
+        child.stderr?.on('data', (chunk: Buffer) => {
+            errors += chunk.toString();
+        });
+        child.stdout?.on('data', (chunk: Buffer) => {
+            buffered += chunk.toString();
+            for (const line of buffered.split('\n')) {
+                const port = portOf(line);
+                if (port === null) continue;
+                clearTimeout(timer);
+                // Keep draining, or a chatty relay fills the pipe and stalls.
+                child.stdout?.removeAllListeners('data');
+                child.stdout?.resume();
+                resolve(port);
+                return;
+            }
+        });
+        child.once('exit', code => {
+            clearTimeout(timer);
+            reject(new Error(`pmd-world exited (${code}) before listening: ${errors || buffered}`));
+        });
+    });
+}
+
+function portOf(line: string): number | null {
+    try {
+        const entry = JSON.parse(line) as { event?: unknown; port?: unknown };
+        return entry.event === 'listening' && typeof entry.port === 'number' ? entry.port : null;
+    } catch {
+        return null;
+    }
+}
+
+/** SIGTERM (the relay says `bye{restart}` and exits within 2s), then SIGKILL. */
+function stopChild(child: ChildProcess): Promise<void> {
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    return new Promise(resolve => {
+        const force = setTimeout(() => child.kill('SIGKILL'), 5_000);
+        child.once('exit', () => {
+            clearTimeout(force);
+            resolve();
+        });
+        child.kill('SIGTERM');
+    });
+}

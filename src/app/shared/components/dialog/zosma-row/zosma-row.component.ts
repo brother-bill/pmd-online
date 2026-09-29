@@ -11,9 +11,9 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldDirectory } from '@singularity/pmd-contracts';
-import { environment } from '../../../../../environments/environment';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
+import { WorldConfigService } from '../../../../core/services/world/world-config.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
@@ -140,13 +140,14 @@ export class ZosmaRowComponent {
     private readonly directory = inject(WorldDirectoryService);
     private readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
+    private readonly config = inject(WorldConfigService);
 
     /** The roster opens from here in Play Together; the roster's own copy of the row switches it off. */
     readonly rosterButton = input(true);
     /** "Who's here": the host opens the world roster. */
     readonly rosterRequested = output();
 
-    private readonly configured = !!environment.worldUrl;
+    private readonly configured = this.config.configured();
     /** undefined until `GET /worlds` has answered this dialog at least once. */
     private readonly worlds = signal<WorldDirectory | null | undefined>(undefined);
     /** What the last Join asked for, so a refusal names that world and Retry asks again. */
@@ -155,7 +156,8 @@ export class ZosmaRowComponent {
     protected readonly view = computed<ZosmaRowView>(() =>
         zosmaRowView({
             configured: this.configured,
-            signedIn: this.auth.isSignedIn(),
+            // A test relay's tickets need no session, so nobody is asked to sign in for one.
+            signedIn: this.auth.isSignedIn() || this.config.ticketsWithoutSession(),
             state: this.session.worldState(),
             worldId: this.session.worldId(),
             rosterSize: this.session.worldRoster().length,
