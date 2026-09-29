@@ -1,8 +1,21 @@
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
-import type { Mission } from '@singularity/pmd-contracts';
+import { Injectable, InjectionToken, Injector, computed, inject, signal } from '@angular/core';
+import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import type { Mission, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { DataPayload, MessageAction, Room } from 'trystero';
+import { environment } from '../../../../environments/environment';
+import {
+    WorldRoom,
+    worldRoomKeyFor,
+    type WorldCloseReason,
+    type WorldRoomStatus,
+} from '../../../shared/lib/multiplayer/world-room';
+import { partyTag } from '../../../shared/lib/multiplayer/party-tag';
+import { BuildVersionService } from '../build-version/build-version.service';
+import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { WorldTicketService } from '../world/world-ticket.service';
+import { forgetWorld, rememberWorld } from './remembered-world';
 
 /**
  * How this service opens a room, as an injectable rather than a direct import.
@@ -38,6 +51,59 @@ export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyStat
     'trystero getRelaySockets',
     { providedIn: 'root', factory: () => () => getRelaySockets() },
 );
+
+/**
+ * How this service opens a Zosma world room (doc 50 §7), shaped like
+ * `JOIN_ROOM`: given `'auto'` or a world id, a connecting `WorldRoom`. A spec
+ * provides a factory that hands `WorldRoom` a fake socket and plays the relay.
+ *
+ * The default resolves its services only when called, so injecting this
+ * token costs a party-only session (and every party spec) nothing. It
+ * throws when `environment.worldUrl` is empty — no world is configured.
+ */
+export const WORLD_ROOM = new InjectionToken<(world: string) => WorldRoom>('zosma world room', {
+    providedIn: 'root',
+    factory: () => {
+        const injector = inject(Injector);
+        return world => {
+            if (!environment.worldUrl) throw new Error('WORLD_ROOM: no world is configured');
+            const tickets = injector.get(WorldTicketService);
+            return new WorldRoom({
+                url: environment.worldUrl,
+                getTicket: () => tickets.ticket(),
+                build: injector.get(BuildVersionService).version(),
+                world,
+            });
+        };
+    },
+});
+
+/**
+ * Where the world side of the session stands (doc 50 §7.1 `worldState`).
+ *
+ * `connecting` covers the first hello, a reconnect after `bye{restart}` and a
+ * socket parked while away in a dungeon: the seat is being kept or regained,
+ * and nothing about it is worth a toast. `refused` and `lost` are terminal
+ * for that room and stay readable (the Zosma row says why) until the next
+ * `joinWorld` or `leaveWorld`; `lost.reason` is `unavailable` when no room
+ * could be opened at all.
+ */
+export type WorldSessionState =
+    | { state: 'off' }
+    | { state: 'connecting' }
+    | { state: 'in' }
+    | { state: 'refused'; reason: WorldRefuseReason }
+    | {
+          state: 'lost';
+          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left'> | 'unavailable';
+      };
+
+/** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
+export type ArrivedVia = 'world' | 'party';
+
+const WORLD_REFUSALS: readonly WorldCloseReason[] = ['auth', 'full', 'closed', 'version', 'banned'];
+const isRefusal = (reason: WorldCloseReason): reason is WorldRefuseReason =>
+    WORLD_REFUSALS.includes(reason);
 import { PARTY_SIGNALING_RELAYS } from '../../../shared/config/signaling.config';
 import {
     UNKNOWN_LINK,
@@ -74,6 +140,9 @@ import type {
     IntentEnvelope,
     MissionPlanRequest,
     MissionPlanResponse,
+    PartyInvitePayload,
+    PartyInviteReply,
+    PartyInviteReplyPayload,
     PartyWhereabouts,
     RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
@@ -86,6 +155,8 @@ import {
     parseIntentEnvelope,
     parseMissionPlanRequest,
     parseMissionPlanResponse,
+    parsePartyInvite,
+    parsePartyInviteReply,
     parsePresence,
     parseRunStart,
     parseStairsVote,
@@ -226,6 +297,17 @@ export interface PeerPresence {
      * local state (MP-1). Absent on older peers reads as not fishing.
      */
     fs?: number;
+    /**
+     * The sender's world peer id (doc 50 §7.2), '' or absent outside a world.
+     * Party presence only: it is how `townPeersIn` knows a stranger in the
+     * world room is really this party member, and shows them once.
+     */
+    wid?: string;
+    /**
+     * The party tag (doc 50 §7a.3). WORLD presence only — a stranger's party,
+     * three hex digits, cosmetic; never read for membership.
+     */
+    pt?: string;
     lastSeen: number;
 }
 
@@ -285,6 +367,8 @@ interface PresencePayload {
     vf: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
+    /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
+    wid: string;
 }
 
 /**
@@ -385,6 +469,39 @@ const MAX_PEERS = BALANCE.partyMaxPlayers - 1;
 const STAGED_PARTY_CODE = 'STAGED';
 
 /**
+ * What a world presence record is filled out with before `parsePresence` sees
+ * it (doc 50 §6). The world carries only `WORLD_PRESENCE_KEYS`, and these are
+ * the fields `parsePresence` requires that it leaves out: a stranger has no
+ * floor or HP to tell us, and reads as a town walker with neither.
+ */
+const WORLD_PRESENCE_DEFAULTS: Readonly<Record<string, string | number>> = {
+    name: '',
+    species: 'Unknown',
+    badge: RANK_TIERS[0].badge.glyph,
+    floor: 0,
+    hp: 0,
+    maxHp: 0,
+    x: 0,
+    y: 0,
+};
+
+/**
+ * A world peer's record, cut to `WORLD_PRESENCE_KEYS` and filled with
+ * `WORLD_PRESENCE_DEFAULTS`. The relay already drops every other key; this
+ * drops them again on receive, so a stranger can never claim a `wid`, a plot
+ * or a floor on our screen whatever the relay did.
+ */
+function fromWorldPresence(raw: unknown): Record<string, unknown> | null {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+    const record = raw as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...WORLD_PRESENCE_DEFAULTS };
+    for (const key of WORLD_PRESENCE_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(record, key)) out[key] = record[key];
+    }
+    return out;
+}
+
+/**
  * Trystero party session (design doc 10 §2): serverless WebRTC rooms keyed
  * by a short share code. This layer covers create/join, presence, position
  * broadcast, and shared-seed run starts; floor-host arbitration and the
@@ -397,6 +514,10 @@ export class PartySessionService {
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
     private readonly joinRoom = inject(JOIN_ROOM);
     private readonly relaySockets = inject(RELAY_SOCKETS);
+    /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
+    private readonly openWorldRoom = inject(WORLD_ROOM);
+    /** For the one read a world needs from the run (the away id), resolved when it is needed. */
+    private readonly injector = inject(Injector);
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -447,6 +568,7 @@ export class PartySessionService {
         rc: 0,
         vf: 0,
         fs: 0,
+        wid: '',
     };
 
     constructor() {
@@ -521,6 +643,64 @@ export class PartySessionService {
     /** Players a party holds, self included — what `story.party.full` quotes. */
     readonly maxPlayers = MAX_PEERS + 1;
 
+    // ─── the world room (doc 50 §7), held beside the party room ───
+
+    /**
+     * The Zosma room, when we hold one. It is ADDITIVE: `leaveParty` never
+     * touches it and `leaveWorld` never touches the party, and every name
+     * above this block keeps meaning the party (§7.1). It carries only the
+     * `WORLD_ACTIONS` allow-list — presence (projected), Quick Chat and
+     * emotes, and the targeted invite pair.
+     */
+    private worldRoom: WorldRoom | null = null;
+    /** The world's own epoch; `connectionEpoch()` stays the party's. */
+    private worldEpoch = 0;
+    private readonly _worldState = signal<WorldSessionState>({ state: 'off' });
+    private readonly _worldHeld = signal(false);
+    private readonly _worldSelfId = signal<string | null>(null);
+    private readonly _worldId = signal<string | null>(null);
+    /** World-room peers, keyed by world peer id, as parsed full presence. */
+    private readonly _worldPeers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
+    private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
+    private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
+    private sendWorldChatAction?: (payload: ChatPayload) => void;
+    private sendWorldEmoteAction?: (payload: { move: string }) => void;
+    private sendPartyInviteAction?: (payload: PartyInvitePayload, to: string) => void;
+    private sendPartyInviteReplyAction?: (payload: PartyInviteReplyPayload, to: string) => void;
+    /** Keeps `pmd.world.rejoin` fresh while the world is held (the party heartbeat's `touchParty`). */
+    private worldTouch?: ReturnType<typeof setInterval>;
+    /** A rejoin's dungeon answer, held as away until presence reaches the dungeon (§7a.6). */
+    private worldAwayPin: { dungeonId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+    /** Where the world side stands — see `WorldSessionState`. */
+    readonly worldState = this._worldState.asReadonly();
+    /**
+     * We hold a world room: connecting, in, or regaining our seat. True from
+     * `joinWorld` so a town scene's presence reaches the room before `welcome`
+     * (which then announces it); false again after `leaveWorld` or a
+     * refusal/loss.
+     */
+    readonly inWorld = this._worldHeld.asReadonly();
+    /** The world `welcome` put us in (`'zosma'`), or null. */
+    readonly worldId = this._worldId.asReadonly();
+    /** Our peer id in the world (from `welcome`), or null. Not `selfId`, which is the party's. */
+    readonly worldSelfId = this._worldSelfId.asReadonly();
+    /** Anyone to be seen by: a party, a world, or both (the town scenes' presence gate). */
+    readonly hasCompany = computed(() => this.isActive() || this.inWorld());
+    /**
+     * The world roster (§13 `roster`): everyone in this world, in any room or
+     * away, ourselves included (`worldSelfId`). Aliases only, never team names.
+     */
+    readonly worldRoster = this._worldRoster.asReadonly();
+
+    /**
+     * A world peer sent us their party's code (§7a.2). The payload is parsed;
+     * whether to prompt, answer `busy` or decline silently is the caller's.
+     */
+    onPartyInvite?: (invite: PartyInvitePayload, fromWorldPeerId: string) => void;
+    /** The answer to an invite we sent. */
+    onPartyInviteReply?: (reply: PartyInviteReplyPayload, fromWorldPeerId: string) => void;
+
     /** Hub registers this to react to a party member starting a run. */
     onRunStart?: (payload: RunStartPayload) => void;
     /** Hub supplies this device's accepted jobs when a starter negotiates a run. */
@@ -547,8 +727,13 @@ export class PartySessionService {
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
-    /** A party member flourished a move in the hub — animate their ghost. */
-    onEmote?: (moveName: string, fromPeerId: string) => void;
+    /**
+     * A party member (or, in the world, anyone in our room) flourished a move
+     * in town — animate their ghost. `via` is `'world'` for the world room and
+     * absent for the party room: absent is how every call looked before the
+     * world, so a party consumer reads exactly as it did.
+     */
+    onEmote?: (moveName: string, fromPeerId: string, via?: ArrivedVia) => void;
     /**
      * Spar lobby traffic (doc 25 §6, doc 39 §2.11): ready toggles, seat
      * requests, the host's seat list, `dojoStart` and its abort — parsed at
@@ -575,8 +760,13 @@ export class PartySessionService {
      * anything draws it, and it never reaches a save (MP-1).
      */
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
-    /** A party member sent chat (doc 23) — ChatService validates + logs it. */
-    onChat?: (payload: ChatPayload, fromPeerId: string) => void;
+    /**
+     * A party member sent chat (doc 23) — ChatService validates + logs it.
+     * `via` is `'world'` for a line the world room carried (never Team Talk:
+     * a `k: 't'` from the world is dropped here) and absent for the party
+     * room, as with `onEmote`.
+     */
+    onChat?: (payload: ChatPayload, fromPeerId: string, via?: ArrivedVia) => void;
     /**
      * Someone joined and asked where the party is. Answered by
      * `PartyRejoinService` from our own location + run, targeted back at
@@ -1213,6 +1403,8 @@ export class PartySessionService {
         this._peers.set(new Map());
         this._departedPeers.set(new Map());
         this._peerConnections.set(new Map());
+        // The world stays; it just stops wearing this party's tag.
+        this.sendWorldPresence();
         const previousLeave = this.roomLeave;
         this.roomLeave = (async () => {
             await previousLeave;
@@ -1275,6 +1467,287 @@ export class PartySessionService {
         });
     }
 
+    // ─── the world room (doc 50 §7, §7.1, §7.2, §7a) ───
+
+    /**
+     * Open a Zosma world room, `'auto'` (the fullest world with room) or a
+     * world id, beside whatever party we are in. Replaces a world we already
+     * hold. Returns false when no room could be opened at all (no world is
+     * configured); a refusal or a lost socket arrives later, on `worldState`.
+     *
+     * Synchronous on purpose: the room is open before this returns, so a
+     * rejoin that calls it before `joinParty` has the world first (§7a.6).
+     */
+    joinWorld(world = 'auto'): boolean {
+        this.closeWorld();
+        let room: WorldRoom;
+        try {
+            room = this.openWorldRoom(world);
+        } catch {
+            this._worldState.set({ state: 'lost', reason: 'unavailable' });
+            return false;
+        }
+        const epoch = ++this.worldEpoch;
+        this.worldRoom = room;
+        this._worldHeld.set(true);
+        this._worldState.set({ state: 'connecting' });
+        rememberWorld(world);
+        const isCurrentWorld = (): boolean => this.worldRoom === room && this.worldEpoch === epoch;
+
+        const presence = room.makeAction<Record<string, string | number>>('presence');
+        const chat = room.makeAction<ChatPayload>('chat');
+        const emote = room.makeAction<{ [key: string]: string; move: string }>('emote');
+        const invite = room.makeAction<PartyInvitePayload>('pInvite');
+        const inviteReply = room.makeAction<PartyInviteReplyPayload>('pInviteRe');
+        this.sendWorldPresenceAction = payload => void presence.send(payload);
+        this.sendWorldChatAction = payload => void chat.send(payload);
+        this.sendWorldEmoteAction = payload => void emote.send(payload);
+        this.sendPartyInviteAction = (payload, to) => void invite.send(payload, { target: to });
+        this.sendPartyInviteReplyAction = (payload, to) => void inviteReply.send(payload, { target: to });
+
+        presence.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePresence(fromWorldPresence(payload));
+            if (!parsed) return;
+            const next = new Map(this._worldPeers());
+            next.set(context.peerId, {
+                ...parsed,
+                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                peerId: context.peerId,
+                lastSeen: Date.now(),
+            });
+            this._worldPeers.set(next);
+        };
+        chat.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            // Free text never reaches us from strangers (§10.4 A), even if a
+            // relay let it through; the party room is where Team Talk lives.
+            const kind: unknown = (payload as { k?: unknown }).k;
+            if (!(WORLD_CHAT_KINDS_DEFAULT as readonly unknown[]).includes(kind)) return;
+            this.onChat?.(payload, context.peerId, 'world');
+        };
+        emote.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parseHubEmote(payload);
+            if (parsed) this.onEmote?.(parsed.move, context.peerId, 'world');
+        };
+        invite.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePartyInvite(payload);
+            if (parsed) this.onPartyInvite?.(parsed, context.peerId);
+        };
+        inviteReply.onMessage = (payload, context) => {
+            if (!isCurrentWorld()) return;
+            const parsed = parsePartyInviteReply(payload);
+            if (parsed) this.onPartyInviteReply?.(parsed, context.peerId);
+        };
+        room.onPeerLeave = peerId => {
+            if (!isCurrentWorld()) return;
+            const next = new Map(this._worldPeers());
+            if (next.delete(peerId)) this._worldPeers.set(next);
+        };
+        room.onRoster = roster => {
+            if (isCurrentWorld()) this._worldRoster.set(roster);
+        };
+        room.onStatus = status => {
+            if (isCurrentWorld()) this.worldStatusChanged(room, status);
+        };
+
+        this.worldTouch = setInterval(
+            () => rememberWorld(this._worldId() ?? world),
+            BALANCE.partyPresenceIntervalMs,
+        );
+        this.syncWorldRoom();
+        // Outside a party the identity was never read (only `joinParty` did).
+        void this.loadLocalIdentity();
+        this.sendWorldPresence();
+        return true;
+    }
+
+    /**
+     * Leave the world and forget it (`pmd.world.rejoin`). The party, if any,
+     * is untouched: its room, its epoch, its peers.
+     */
+    leaveWorld(): void {
+        forgetWorld();
+        this.closeWorld();
+        this._worldState.set({ state: 'off' });
+    }
+
+    /**
+     * The people to draw in one town location (§7.2): the party's `peersIn`,
+     * plus every world peer there whose id is no party member's `wid`, minus
+     * ourselves. The party copy wins — it is P2P, so it arrives sooner, and it
+     * carries the team name a party-mate is entitled to (§9).
+     */
+    townPeersIn(location: PresenceLocation): PeerPresence[] {
+        const party = this.peersIn(location);
+        const worldPeers = this._worldPeers();
+        if (worldPeers.size === 0) return party;
+        const members = new Set(this.peers().map(peer => peer.wid).filter(wid => !!wid));
+        const self = this._worldSelfId();
+        const strangers = [...worldPeers.values()].filter(
+            peer => peer.location === location && peer.peerId !== self && !members.has(peer.peerId),
+        );
+        return [...party, ...strangers];
+    }
+
+    /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
+    partyPeerForWorldId(worldPeerId: string): string | null {
+        return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;
+    }
+
+    /**
+     * Invite one world peer into our CURRENT party (§7a.2): the code rides a
+     * targeted `pInvite` and is never broadcast. False when there is nothing
+     * to invite into (no party, or only a staged one) or no world to send it
+     * through; creating a party first is the caller's (`createParty()`).
+     */
+    sendPartyInvite(toWorldPeerId: string): boolean {
+        const code = this._shareCode();
+        if (code === null || code === STAGED_PARTY_CODE || !this.sendPartyInviteAction) return false;
+        this.sendPartyInviteAction({ c: code, v: 1 }, toWorldPeerId);
+        return true;
+    }
+
+    /** Answer one world peer's invite (§7a.2). */
+    sendPartyInviteReply(toWorldPeerId: string, reply: PartyInviteReply): void {
+        this.sendPartyInviteReplyAction?.({ r: reply }, toWorldPeerId);
+    }
+
+    /**
+     * Put the world side away in `dungeonId` now, ahead of the scene (§7a.6):
+     * a rejoin whose party is in a run follows it, and strangers should see us
+     * leave for it rather than stand in the square while the follow starts.
+     * Held until presence reaches the dungeon, or `BALANCE.worldAwayPinMs`.
+     */
+    holdWorldAway(dungeonId: string): void {
+        if (!this.worldRoom) return;
+        this.releaseWorldAwayPin();
+        const timer = setTimeout(() => {
+            if (this.worldAwayPin?.timer !== timer) return;
+            this.worldAwayPin = null;
+            this.syncWorldRoom();
+        }, BALANCE.worldAwayPinMs);
+        this.worldAwayPin = { dungeonId, timer };
+        this.syncWorldRoom();
+    }
+
+    private worldStatusChanged(room: WorldRoom, status: WorldRoomStatus): void {
+        switch (status.state) {
+            case 'open': {
+                const world = room.world;
+                this._worldSelfId.set(room.selfId);
+                this._worldId.set(world?.id ?? null);
+                if (world) rememberWorld(world.id);
+                this._worldState.set({ state: 'in' });
+                this.setWorldIdInPresence(room.selfId ?? '');
+                return;
+            }
+            case 'connecting':
+            case 'reconnecting':
+            case 'parked':
+                this._worldState.set({ state: 'connecting' });
+                return;
+            case 'closed': {
+                const reason = status.reason;
+                if (reason === 'left') return;
+                this.closeWorld();
+                this._worldState.set(
+                    isRefusal(reason) ? { state: 'refused', reason } : { state: 'lost', reason },
+                );
+                return;
+            }
+        }
+    }
+
+    /** Drop the world room and everything that rode it. Neither forgets it nor touches the party. */
+    private closeWorld(): void {
+        const room = this.worldRoom;
+        if (!room) return;
+        this.worldRoom = null;
+        this.worldEpoch += 1;
+        room.onStatus = room.onRoster = room.onPeerLeave = null;
+        if (this.worldTouch) clearInterval(this.worldTouch);
+        this.worldTouch = undefined;
+        this.releaseWorldAwayPin();
+        this.sendWorldPresenceAction = undefined;
+        this.sendWorldChatAction = undefined;
+        this.sendWorldEmoteAction = undefined;
+        this.sendPartyInviteAction = undefined;
+        this.sendPartyInviteReplyAction = undefined;
+        this._worldHeld.set(false);
+        this._worldSelfId.set(null);
+        this._worldId.set(null);
+        this._worldPeers.set(new Map());
+        this._worldRoster.set([]);
+        this.setWorldIdInPresence('');
+        void room.leave();
+    }
+
+    private releaseWorldAwayPin(): void {
+        if (this.worldAwayPin) clearTimeout(this.worldAwayPin.timer);
+        this.worldAwayPin = null;
+    }
+
+    /** Tell the party our world id (§7.2 `wid`) — at once, so the dedupe converges in one beat. */
+    private setWorldIdInPresence(wid: string): void {
+        if (this.localStatus.wid === wid) return;
+        this.localStatus = { ...this.localStatus, wid };
+        this.localPresenceRevision.update(value => value + 1);
+        this.sendPresenceAction?.(this.localStatus);
+    }
+
+    /**
+     * Point the world room at our presence location (§5.1): a public room by
+     * name; `dungeon` is no room and away in the run's dungeon; `plot` is no
+     * room and no away ("at home").
+     */
+    private syncWorldRoom(): void {
+        const room = this.worldRoom;
+        if (!room) return;
+        const location = this.localStatus.location;
+        // The scene has caught up with a rejoin's pinned away: the run governs now.
+        if (location === 'dungeon') this.releaseWorldAwayPin();
+        if (location === 'dungeon') {
+            room.setRoom(null, this.awayDungeonId());
+        } else if (this.worldAwayPin) {
+            room.setRoom(null, this.worldAwayPin.dungeonId);
+        } else {
+            room.setRoom(worldRoomKeyFor(location));
+        }
+    }
+
+    /**
+     * The dungeon we are away in, read (only read) from the run: presence
+     * carries just `'dungeon'`. The pit and the raid go by their run ids; a
+     * dojo bout by its arena's. `WorldRoom` drops an id the contract refuses.
+     */
+    private awayDungeonId(): string | undefined {
+        const run = this.injector.get(DungeonRunService);
+        return run.describeForParty(1)?.dungeonId ?? run.dungeon()?.id;
+    }
+
+    /**
+     * Our presence as the world may see it (§6): `WORLD_PRESENCE_KEYS` only,
+     * plus the party tag while we are in a party. Never `floor`, HP, stats,
+     * statuses, the raid claim, a plot or `wid`.
+     */
+    private worldPresence(): Record<string, string | number> {
+        const out: Record<string, string | number> = {};
+        for (const key of WORLD_PRESENCE_KEYS) {
+            const value = this.localStatus[key];
+            if (value !== undefined) out[key] = value;
+        }
+        const code = this._shareCode();
+        if (code !== null && code !== STAGED_PARTY_CODE) out['pt'] = partyTag(code);
+        return out;
+    }
+
+    private sendWorldPresence(): void {
+        this.sendWorldPresenceAction?.(this.worldPresence());
+    }
+
     /** Scene pushes live status (location/floor/HP/position); heartbeat carries it. */
     updateLocalStatus(
         patch: Partial<
@@ -1321,6 +1794,9 @@ export class PartySessionService {
         this.localStatus = next;
         this.localPresenceRevision.update(value => value + 1);
         this.broadcastPresence();
+        // After the record, so arriving in a room announces where we now are
+        // rather than the last record from wherever we came from.
+        this.syncWorldRoom();
     }
 
     /**
@@ -1349,7 +1825,7 @@ export class PartySessionService {
      * would carry the change anyway; the push here just makes it immediate.
      */
     reannounceIdentity(): Promise<void> {
-        if (!this.room) return Promise.resolve();
+        if (!this.room && !this.worldRoom) return Promise.resolve();
         return this.loadLocalIdentity();
     }
 
@@ -1369,6 +1845,7 @@ export class PartySessionService {
     /** Hub flourish: my leader played a move animation — mirror it on my ghost. */
     sendEmote(moveName: string): void {
         this.sendEmoteAction?.({ move: moveName });
+        this.sendWorldEmoteAction?.({ move: moveName });
     }
 
     /**
@@ -1401,6 +1878,11 @@ export class PartySessionService {
      * but nobody is reachable yet, and a send into that gap is silent loss.
      */
     sendChat(payload: ChatPayload): void {
+        // Strangers standing here hear Quick Chat and emotes; Team Talk rides
+        // the party room only (§10.4 A), whatever the relay would allow.
+        if ((WORLD_CHAT_KINDS_DEFAULT as readonly string[]).includes(payload.k)) {
+            this.sendWorldChatAction?.(payload);
+        }
         if (!this.sendChatAction) return;
         if (this.connectedPeerCount() === 0) {
             this.pendingChat.push({ payload, at: Date.now() });
@@ -1675,6 +2157,7 @@ export class PartySessionService {
 
     private broadcastPresence(): void {
         this.sendPresenceAction?.(this.localStatus);
+        this.sendWorldPresence();
     }
 
     /**

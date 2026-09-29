@@ -3,6 +3,7 @@ import {
     WORLD_ACTIONS,
     WORLD_MAX_FRAME_BYTES,
     WORLD_PROTOCOL_VERSION,
+    WorldAwaySchema,
     WorldPayloadSchema,
     WorldRoomKeySchema,
     parseWorldServerFrame,
@@ -14,6 +15,7 @@ import {
     type WorldPhase,
     type WorldRefuseReason,
     type WorldRoomKey,
+    type WorldRosterEntry,
     type WorldServerFrame,
 } from '@singularity/pmd-contracts';
 import type {
@@ -40,10 +42,15 @@ import { BALANCE } from '../../config/balance.config';
  *
  * What it adds on top of the `Room` shape:
  *
- *  - `setRoom(key)`: the presence location as a relay room (§5.1). `null` is
- *    `dungeon`/`plot`: connected, sending and receiving nothing.
+ *  - `setRoom(key, away?)`: the presence location as a relay room (§5.1).
+ *    `null` is `dungeon`/`plot`: connected, sending and receiving nothing.
+ *    `away` names the dungeon (#1114), and while it is set a dropped socket
+ *    is PARKED rather than retried: reconnecting waits for the return to
+ *    town (§7a.5), so no "Lost connection to Zosma" lands mid-fight.
+ *  - `roster` (a signal) and `onRoster`: everyone in the world, whichever
+ *    room they are in (§13 `roster`, #1114).
  *  - `status` (a signal) and `onStatus` (a callback): connecting, open,
- *    reconnecting, closed with a reason.
+ *    reconnecting, parked, closed with a reason.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -70,6 +77,12 @@ export type WorldRoomStatus =
     | { state: 'open' }
     /** `attempt` counts from 1 up to `BALANCE.worldReconnectMaxTries`. */
     | { state: 'reconnecting'; attempt: number }
+    /**
+     * The socket died while we were away in a dungeon, and stays down until
+     * `setRoom` puts us back in a public room (§7a.5). The seat may be lost by
+     * then; the reconnect finds out.
+     */
+    | { state: 'parked' }
     | { state: 'closed'; reason: WorldCloseReason };
 
 /** The part of a browser `WebSocket` this room uses, so a spec can hand it a fake. */
@@ -143,9 +156,15 @@ export class WorldRoom implements Room {
     onPeerTrack: Room['onPeerTrack'] = null;
     /** Called on every status change, after `status` has moved. */
     onStatus: ((status: WorldRoomStatus) => void) | null = null;
+    /** Called after every `roster` frame has been applied. */
+    onRoster: ((roster: readonly WorldRosterEntry[]) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
+    private readonly _roster = signal<readonly WorldRosterEntry[]>([]);
+    /** The world roster (§13): every peer in this world, ourselves included, in arrival order. */
+    readonly roster: Signal<readonly WorldRosterEntry[]> = this._roster.asReadonly();
+    private readonly rosterEntries = new Map<string, WorldRosterEntry>();
 
     private readonly kinds: ReadonlyMap<string, WorldActionSpec>;
     private readonly createSocket: (url: string) => WorldSocket;
@@ -164,12 +183,18 @@ export class WorldRoom implements Room {
     /** The first `peers` after a reconnect is a full snapshot: members it omits left while we were away. */
     private reconciling = false;
     private resumeToken: string | null = null;
+    /** When `resumeToken` arrived, so a long-parked reconnect knows it has expired. */
+    private resumeAt = 0;
     /** Whether the hello on the current socket carried `resume` (a refused one falls back to a ticket). */
     private helloResumed = false;
     private worldChoice: string;
     private self: string | null = null;
     private worldInfo: { id: string; name: string; capacity: number } | null = null;
     private room: WorldRoomKey | null = null;
+    /** The dungeon we are away in (`room { key: null, away }`), or null. Meaningful only with no room. */
+    private away: string | null = null;
+    /** A dropped socket waiting for the return to town (see `WorldRoomStatus` 'parked'). */
+    private parked = false;
 
     /** The latest presence record the service handed us, and the last one the server has. */
     private localRecord: WorldPayload | null = null;
@@ -203,11 +228,30 @@ export class WorldRoom implements Room {
      * Move to a relay room, or to none. The server answers with a `peers`
      * frame: everyone in the old room leaves, everyone in the new one joins.
      * Remembered across reconnects and re-sent after each `welcome`.
+     *
+     * `away` (a dungeon id, `WORLD_AWAY_RE`) goes with `key: null` only: the
+     * roster then reads "away — Tiny Woods" and the seat is held (§5.1). An
+     * id the contract would refuse is sent as a plain `null` ("at home")
+     * rather than costing the whole frame. Coming back to a public room
+     * reconnects a socket that was parked while away.
      */
-    setRoom(key: WorldRoomKey | null): void {
-        if (this.closed || key === this.room) return;
+    setRoom(key: WorldRoomKey | null, away?: string): void {
+        if (this.closed) return;
+        const nextAway = key === null && away !== undefined && WorldAwaySchema.safeParse(away).success
+            ? away
+            : null;
+        if (key === this.room && nextAway === this.away) return;
         this.room = key;
-        if (this.welcomed) this.announceRoom();
+        this.away = nextAway;
+        if (this.welcomed) {
+            this.announceRoom();
+        } else if (nextAway !== null && this.retryTimer !== null) {
+            // Lost just before the run began: the retry waits for town too.
+            this.park();
+        } else if (key !== null && this.parked) {
+            this.parked = false;
+            void this.connect();
+        }
     }
 
     makeAction<T extends DataPayload = DataPayload>(
@@ -289,6 +333,10 @@ export class WorldRoom implements Room {
 
     private async connect(): Promise<void> {
         const epoch = ++this.epoch;
+        // Past its lifetime (a long run while parked): a fresh ticket, not a refusal.
+        if (this.resumeToken !== null && Date.now() - this.resumeAt > BALANCE.worldResumeTtlMs) {
+            this.resumeToken = null;
+        }
         const resume = this.resumeToken;
         let credential: { resume: string } | { ticket: string };
         if (resume !== null) {
@@ -339,6 +387,10 @@ export class WorldRoom implements Room {
      */
     private connectionLost(): void {
         this.dropSocket();
+        if (this.away !== null) {
+            this.park();
+            return;
+        }
         if (this.failures >= BALANCE.worldReconnectMaxTries) {
             this.finish('lost');
             return;
@@ -354,6 +406,19 @@ export class WorldRoom implements Room {
         }, delay);
     }
 
+    /**
+     * Away in a dungeon with no socket: no retry until `setRoom` returns us to
+     * a public room. Nobody in the room is shown while away anyway (§5.1).
+     */
+    private park(): void {
+        if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+        this.epoch++;
+        this.dropSocket();
+        this.parked = true;
+        this.setStatus({ state: 'parked' });
+    }
+
     /** Stop for good. Peers still shown are told they left, unless the caller is the one leaving. */
     private finish(reason: WorldCloseReason): void {
         if (this.closed) return;
@@ -362,8 +427,11 @@ export class WorldRoom implements Room {
         if (this.retryTimer !== null) clearTimeout(this.retryTimer);
         this.retryTimer = null;
         this.dropSocket();
+        this.parked = false;
         if (reason !== 'left') for (const id of [...this.members.keys()]) this.dropMember(id);
         this.members.clear();
+        this.rosterEntries.clear();
+        this._roster.set([]);
         this.setStatus({ state: 'closed', reason });
     }
 
@@ -416,6 +484,9 @@ export class WorldRoom implements Room {
             case 'msg':
                 this.message(frame);
                 return;
+            case 'roster':
+                this.rosterFrame(frame);
+                return;
         }
     }
 
@@ -427,6 +498,7 @@ export class WorldRoom implements Room {
         this.worldInfo = frame.world;
         this.worldChoice = frame.world.id;
         this.resumeToken = frame.resume;
+        this.resumeAt = Date.now();
         this.stopRtt();
         // Peers still shown from before a reconnect: kept (ghosts freeze, then
         // return), and reconciled against the snapshot the room frame brings.
@@ -480,6 +552,16 @@ export class WorldRoom implements Room {
     private message(frame: Extract<WorldServerFrame, { t: 'msg' }>): void {
         if (this.kinds.get(frame.a)?.kind !== 'msg' || !this.members.has(frame.from)) return;
         void this.actions.get(frame.a)?.onMessage?.(frame.d, { peerId: frame.from });
+    }
+
+    /** A `full` roster replaces ours (it follows every `welcome`); otherwise `set` then `drop`. */
+    private rosterFrame(frame: Extract<WorldServerFrame, { t: 'roster' }>): void {
+        if (frame.full === 1) this.rosterEntries.clear();
+        for (const entry of frame.set) this.rosterEntries.set(entry.id, entry);
+        for (const id of frame.drop) this.rosterEntries.delete(id);
+        const roster = [...this.rosterEntries.values()];
+        this._roster.set(roster);
+        this.onRoster?.(roster);
     }
 
     private deliverPresence(id: string): void {
@@ -547,7 +629,9 @@ export class WorldRoom implements Room {
 
     /** Tell the server where we are, and hand it our whole record for the room we arrive in. */
     private announceRoom(): void {
-        if (this.sendFrame({ t: 'room', key: this.room })) this.rttSince ??= Date.now();
+        const frame: WorldClientFrame =
+            this.away === null ? { t: 'room', key: this.room } : { t: 'room', key: null, away: this.away };
+        if (this.sendFrame(frame)) this.rttSince ??= Date.now();
         this.sentRecord = null;
         this.flushPresence(true);
     }

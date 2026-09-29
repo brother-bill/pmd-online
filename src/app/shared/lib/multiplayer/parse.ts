@@ -1,4 +1,4 @@
-import { MissionSchema } from '@singularity/pmd-contracts';
+import { MissionSchema, WORLD_PARTY_TAG_RE, WorldPeerIdSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import type {
     PeerPresence,
@@ -7,6 +7,7 @@ import type {
     TableHelloPayload,
     TableSnapshotRequestPayload,
 } from '../../../core/services/party/party-session.service';
+import { normalizeShareCode } from '../../../core/services/party/share-code';
 import { BALANCE, BOARD } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
@@ -37,11 +38,14 @@ import type {
     IntentEnvelope,
     MissionPlanRequest,
     MissionPlanResponse,
+    PartyInvitePayload,
+    PartyInviteReplyPayload,
     PartyWhereabouts,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
 } from './protocol';
+import { PARTY_INVITE_REPLIES } from './protocol';
 import type { DungeonMissionPlan } from '../missions/run-missions';
 import type {
     TableEvent,
@@ -1713,6 +1717,28 @@ export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
     return run !== undefined ? { location, run } : { location };
 }
 
+// ─── party invites (doc 50 §7a.2) ───
+
+/**
+ * A world peer's invite to its party. The code must be a share code exactly
+ * as `generateShareCode` writes it — not merely one `normalizeShareCode`
+ * could repair — because accepting hands it straight to `joinParty`, and a
+ * peer has no business steering that through our leniency.
+ */
+export function parsePartyInvite(raw: unknown): PartyInvitePayload | null {
+    if (!isRecord(raw) || raw['v'] !== 1) return null;
+    const code = raw['c'];
+    if (typeof code !== 'string' || normalizeShareCode(code) !== code) return null;
+    return { c: code, v: 1 };
+}
+
+/** The answer to an invite we sent: one of `PARTY_INVITE_REPLIES`, nothing else. */
+export function parsePartyInviteReply(raw: unknown): PartyInviteReplyPayload | null {
+    if (!isRecord(raw)) return null;
+    const r = oneOf(raw['r'], PARTY_INVITE_REPLIES);
+    return r === null ? null : { r };
+}
+
 // ─── stairs vote (doc 10 §3) ───
 
 /**
@@ -1807,6 +1833,10 @@ const PRESENCE_OPTIONAL: {
     rc: bit,
     vf: bit,
     fs: v => int(v, 0, 2),
+    // The sender's world peer id (doc 50 §7.2): '' outside a world.
+    wid: v => (v === '' || WorldPeerIdSchema.safeParse(v).success ? (v as string) : null),
+    // The party tag (§7a.3), which only WORLD presence carries.
+    pt: v => (typeof v === 'string' && WORLD_PARTY_TAG_RE.test(v) ? v : null),
 };
 
 /**

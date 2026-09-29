@@ -32,4 +32,11 @@ export const environment = {
      * empty (`environment.spec.ts`).
      */
     sentryLoaderUrl: '',
+    /**
+     * The Zosma world relay (doc 50 §7.3), e.g. `wss://world.pmd-online.com`;
+     * its directory (`GET /worlds`) is the same host over https. Empty means
+     * no world at all: no Zosma row, and `joinWorld` opens nothing. Empty in
+     * every build until the launch PR sets it in prod (`environment.spec.ts`).
+     */
+    worldUrl: '',
 };
