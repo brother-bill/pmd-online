@@ -29,11 +29,9 @@ import { DungeonScene } from '../dungeon/dungeon.scene';
 import { PersonalityQuizScene } from '../personality-quiz/personality-quiz.scene';
 import type { PersonalityQuizSceneData } from '../personality-quiz/quiz-return';
 import { ChatService } from '../../services/chat/chat.service';
-import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { DatabaseService } from '../../services/database/database.service';
 import type { PmdRunState } from '../../services/database/database.service';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
-import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
@@ -44,7 +42,6 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { runDisplayName } from '../../../shared/config/run-display-name';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -94,10 +91,8 @@ import {
  */
 export class GuildGroundsScene extends DistrictScene {
     private readonly chat = inject(ChatService);
-    private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
     private readonly townRecords = inject(TownRecordsService);
-    private readonly raidSchedule = inject(RaidScheduleService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly featureGates = inject(FeatureGateService);
@@ -690,10 +685,9 @@ export class GuildGroundsScene extends DistrictScene {
         if (!bout) return 'blocked';
         const sos = await this.pendingSosState();
         if (sos) {
-            const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
             await this.sayStory([
                 this.storyText('story.hub.sos.down.1', {
-                    dungeon: runDisplayName(sos.dungeonId, week.raid),
+                    dungeon: this.runDisplayName(sos.dungeonId),
                 }),
                 this.storyText('story.square.dojo.sos.2'),
             ]);

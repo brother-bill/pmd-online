@@ -142,6 +142,12 @@ import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-sta
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import { assignArenaSlots, assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import {
+    bossHpMultiplier,
+    entrantPeers,
+    runEntrants,
+    spawnRankIds,
+} from '../../../shared/lib/multiplayer/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
 import { recallParty } from '../../services/party/remembered-party';
@@ -429,6 +435,13 @@ export class DungeonScene extends BaseScene {
     private monsterHouseAmbushAt = 0;
     /** The floor `buildDungeon` last laid out — what the entry card names. */
     private builtFloorNumber = 1;
+    /**
+     * The floor being built is the one the party is setting off onto — this
+     * visit's first, on a live start rather than a join in progress. Spawn
+     * ranks count the whole party there and only the run's entrants after
+     * it (`spawnRankIds`). Set per visit: the scene instance is reused.
+     */
+    private openingFloor = true;
     private readonly floorEntry = inject(DungeonFloorEntryService);
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
@@ -720,6 +733,9 @@ export class DungeonScene extends BaseScene {
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
 
         this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
+        // A cold join lands on a floor the party is already fighting on:
+        // who came along was settled floors ago.
+        this.openingFloor = !this.run.isJoiningInProgress();
 
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
@@ -5898,7 +5914,10 @@ export class DungeonScene extends BaseScene {
         // Party runs are leader-only (doc 10 §1): each player brings just
         // their leader; personal partners/recruits stay home. Also the
         // precondition for host-authoritative enemy sync — local-only ally
-        // entities would diverge every client's simulation.
+        // entities would diverge every client's simulation. The whole party
+        // and not the run's entrants (doc 50 §7a.5): a member still reading
+        // Follow / Stay in town, or rejoining later, can walk in at any time,
+        // and allies already on the floor could not be taken back.
         if (this.session.isActive() && this.session.peers().length > 0) return;
         let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
         if (this.run.isPit()) {
@@ -6177,12 +6196,13 @@ export class DungeonScene extends BaseScene {
         const alreadyClaimed = await this.saveService.hasClaimedRaid(weekKey);
         const candidates = [
             { id: selfId, claimed: alreadyClaimed },
-            // All party peers, not just peersOnFloor — the same reason the
-            // boss HP scaling uses the full roster: floor membership is racy
-            // at staggered arrivals, and a candidate list that differs per
-            // client would pick different winners on different screens.
+            // The run's entrants, not just peersOnFloor — the same set the
+            // boss HP scaling uses: floor membership is racy at staggered
+            // arrivals, and a candidate list that differs per client would
+            // pick different winners on different screens. A member who
+            // stayed in town did not clear the raid (doc 50 §7a.5).
             ...(this.session.isActive()
-                ? this.session.peers().map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
+                ? entrantPeers(this.session.peers()).map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
                 : []),
         ];
 
@@ -7895,10 +7915,10 @@ export class DungeonScene extends BaseScene {
      * `playerSpawn`, so a solo entry lands exactly where it always did).
      */
     private mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }> {
-        const ids = this.session
-            .peers()
-            .map(p => p.peerId)
-            .concat(this.session.selfId);
+        // The run's entrants, not the party (doc 50 §7a.5) — except on the
+        // floor the party sets off onto, where nobody knows yet who is
+        // coming (`spawnRankIds` says why).
+        const ids = spawnRankIds(this.session.selfId, this.session.peers(), this.openingFloor);
         const data = this.dungeonRenderer.getDataManager();
         const spar = this.run.sparring();
         const arena = this.dojoArena;
@@ -8121,6 +8141,7 @@ export class DungeonScene extends BaseScene {
 
     /** Advance to the next floor (same tileset, new layout) */
     private async advanceFloor(): Promise<void> {
+        this.openingFloor = false;
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
@@ -8295,6 +8316,7 @@ export class DungeonScene extends BaseScene {
             : BALANCE.floorEntryFadeOutMs);
         this.builtFloorNumber = this.dungeonTurnStore.floorNumber() + 1;
         this.beginFloorEntry(this.builtFloorNumber);
+        this.openingFloor = false;
 
         // Warm every cutscene stinger now — the arena build + walk-in give
         // the downloads a head start, so the guardian's "snap" cue lands on
@@ -8369,23 +8391,17 @@ export class DungeonScene extends BaseScene {
 
         const level = this.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
-        // The wall scales with the crowd it faces: allies fielded plus ALL
-        // party peers — deliberately not peersOnFloor, which is racy at
-        // staggered arrivals and would give each client a different boss
-        // max-HP (a desync in a kill-mirrored fight).
+        // The wall scales with the crowd it faces: allies fielded plus the
+        // run's other entrants (doc 50 §7a.5) — never a member who stayed in
+        // town, and deliberately not peersOnFloor, which is racy at staggered
+        // arrivals and would give each client a different boss max-HP (a
+        // desync in a kill-mirrored fight). `run-entrants.ts` says why the
+        // dungeon-presence set is the one every client agrees on.
         const extraMembers =
             this.entityGrid.getAllAllies().length +
-            (this.session.isActive() ? this.session.peers().length : 0);
+            (this.session.isActive() ? entrantPeers(this.session.peers()).length : 0);
         const isRaid = this.run.isRaid();
-        // Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls.
-        // Raid bosses use their own, much steeper curve: the per-member term
-        // is what makes a full party fight a BIGGER boss rather than melting
-        // the solo one N times faster.
-        const hpMultiplier = isSwarm
-            ? 1
-            : isRaid
-              ? BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember * extraMembers
-              : BALANCE.bossHpMultiplier + BALANCE.bossHpPerExtraMember * extraMembers;
+        const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid });
         const sprite = getPMDSpriteInfo(def.boss.species);
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
         // would end a fresh starter; lone guardians fight with their real
@@ -8973,14 +8989,12 @@ export class DungeonScene extends BaseScene {
     private bossFormation(): Map<string, GridPosition> {
         const arena = this.bossArena;
         if (!arena || arena.bossSpawns.length === 0) return new Map();
-        // The WHOLE party, deliberately not peersOnFloor: arrivals are
-        // staggered, so a floor-filtered list would give two clients two
-        // different formations for the same fight.
+        // The run's entrants (doc 50 §7a.5), deliberately not peersOnFloor:
+        // arrivals are staggered, so a floor-filtered list would give two
+        // clients two different formations for the same fight — and not the
+        // whole party either, which held a slot open for a member in town.
         const ids = this.session.isActive()
-            ? this.session
-                  .peers()
-                  .map(p => p.peerId)
-                  .concat(this.session.selfId)
+            ? runEntrants(this.session.selfId, this.session.peers())
             : [this.session.selfId];
         const data = this.dungeonRenderer?.getDataManager();
         return assignArenaSlots(

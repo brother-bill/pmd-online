@@ -503,6 +503,19 @@ or Team Talk needs.
   peers are swept, after about 12 s. With a Stay option this becomes common,
   so ticket 1b-2 counts the run's entrants instead. The combat golden must
   not move.
+  - **Shipped (1b-2):** entrants are self plus the peers whose presence
+    says `dungeon`, on any floor (`run-entrants.ts`). That is the set the
+    boss cutscene barrier already used. Floor sync's swept roster is not
+    that set: it is re-seeded every floor, it also drops a member one floor
+    behind, and the sweep lands about 12 s after the boss's max HP is fixed.
+  - Boss HP, the boss formation and raid-prize candidates count entrants.
+    Spawn ranks do too, from the second floor on. The floor the party sets
+    off onto still ranks the whole party, because nobody knows yet who is
+    coming, and the round roster seeded from those ranks is the join-race
+    guard. A stayer's tile there stays empty and the sweep drops them.
+  - Leader-only runs (no allies whenever any party peer exists) still read
+    the whole party. A member can still follow or rejoin at any time, and
+    allies already on the floor cannot be taken back.
 - **Away.** Entering the dungeon sends `room { key: null, away: dungeonId }`.
   The world side reads the dungeon id from the run, not from presence, which
   carries only `'dungeon'`. Strangers see the ghost leave and the roster row

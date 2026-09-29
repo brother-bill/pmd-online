@@ -2836,6 +2836,12 @@
                     "stale": "{{ms}} ms?",
                     "disconnected": "せつだん"
                 }
+            },
+            "follow": {
+                "title": "パーティが {{dungeon}}に はいります",
+                "body": "ついていく？ ここに のこる？ ついていくと いま していることは おわります。",
+                "follow": "ついていく",
+                "stay": "のこる"
             }
         },
         "settings": {
