@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ApplicationRef, Component, input, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Subject } from 'rxjs';
@@ -72,7 +74,7 @@ describe('casino controls', () => {
         slider.value = '200';
         slider.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges();
-        const buttons = el.querySelectorAll('button');
+        const buttons = el.querySelectorAll<HTMLButtonElement>('.footer button');
         expect(buttons[0].textContent).toContain('bet-heads');
         expect(buttons[1].textContent).toContain('bet-tails');
         buttons[1].click();
@@ -90,7 +92,7 @@ describe('casino controls', () => {
         expect(el.textContent).not.toContain('"cards":"8, 9"');
         expect(el.querySelector('input')).toBeNull();
         expect(el.querySelector('[role="status"]')?.textContent).toContain('"total":17');
-        const buttons = el.querySelectorAll('button');
+        const buttons = el.querySelectorAll<HTMLButtonElement>('.footer button');
         expect(buttons[0].textContent).toContain('hit');
         expect(buttons[1].textContent).toContain('stand');
         buttons[1].click();
@@ -100,7 +102,7 @@ describe('casino controls', () => {
 
     it('disables wagers when carried money is insufficient', async () => {
         const { el } = await render({ money: 0, round: null }, 'coin');
-        expect([...el.querySelectorAll('button')].every(button => button.disabled)).toBe(true);
+        expect([...el.querySelectorAll<HTMLButtonElement>('.footer button')].every(button => button.disabled)).toBe(true);
     });
 
     it('does not offer a second wager over an unfinished blackjack hand', async () => {
@@ -127,7 +129,7 @@ describe('coin presentation follows the saved receipt', () => {
             round: coinRound(1, 100, 'heads', side),
         };
         h.start.mockResolvedValue(result);
-        h.el.querySelector('button')!.click();
+        h.el.querySelector<HTMLButtonElement>('.footer button')!.click();
         await vi.advanceTimersByTimeAsync(0);
         h.fixture.detectChanges();
         return { ...h, result };
@@ -144,7 +146,7 @@ describe('coin presentation follows the saved receipt', () => {
             expect(el.textContent).not.toContain('story.casino.result');
             expect(el.textContent).toContain('"money":1000');
             expect(el.querySelector('input')!.disabled).toBe(true);
-            for (const button of el.querySelectorAll('button')) {
+            for (const button of el.querySelectorAll<HTMLButtonElement>('.footer button')) {
                 expect(button.disabled).toBe(true);
                 button.click();
             }
@@ -166,7 +168,7 @@ describe('coin presentation follows the saved receipt', () => {
                 'menuSelect',
                 side === 'heads' ? 'menuConfirm' : 'menuCancel',
             ]);
-            expect(el.querySelector('button')!.disabled).toBe(false);
+            expect(el.querySelector<HTMLButtonElement>('.footer button')!.disabled).toBe(false);
         },
     );
 
@@ -186,7 +188,7 @@ describe('coin presentation follows the saved receipt', () => {
         fixture.detectChanges();
         expect(snapshot).toHaveBeenCalledTimes(1);
         expect(el.querySelector('[role="status"]')!.textContent).toContain('flipping');
-        expect(el.querySelector('button')!.disabled).toBe(true);
+        expect(el.querySelector<HTMLButtonElement>('.footer button')!.disabled).toBe(true);
         await vi.advanceTimersByTimeAsync(BALANCE.casino.coinFlipMs);
         fixture.detectChanges();
         expect(snapshot).toHaveBeenCalledTimes(2);
@@ -202,7 +204,7 @@ describe('coin presentation follows the saved receipt', () => {
                     resolve = done;
                 }),
         );
-        el.querySelector('button')!.click();
+        el.querySelector<HTMLButtonElement>('.footer button')!.click();
         fixture.detectChanges();
         expect(el.querySelector('.spinning')).toBeNull();
         expect(play).not.toHaveBeenCalled();
@@ -240,7 +242,7 @@ describe('blackjack table presentation', () => {
         expect(el.querySelector('.dealer app-casino-card:last-child')?.textContent).not.toContain(
             '8',
         );
-        const split = [...el.querySelectorAll('button')].find(button =>
+        const split = [...el.querySelectorAll<HTMLButtonElement>('.footer button')].find(button =>
             button.textContent?.includes('casino.split'),
         )!;
         expect(split.disabled).toBe(false);
@@ -252,7 +254,7 @@ describe('blackjack table presentation', () => {
             money: 99,
             round: blackjackRound(1, 100, [8, 10, 8, 8, 10]),
         });
-        expect([...el.querySelectorAll('button')].map(button => button.disabled)).toEqual([
+        expect([...el.querySelectorAll<HTMLButtonElement>('.footer button')].map(button => button.disabled)).toEqual([
             false,
             false,
             true,
@@ -265,11 +267,11 @@ describe('blackjack table presentation', () => {
         vi.useFakeTimers();
         const round = blackjackRound(1, 100, [5, 10, 6, 8, 10]);
         start.mockResolvedValueOnce({ money: 900, round, ok: true });
-        el.querySelector('button')!.click();
+        el.querySelector<HTMLButtonElement>('.footer button')!.click();
         await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(el.querySelectorAll('app-casino-card')).toHaveLength(1);
-        expect([...el.querySelectorAll('button')].every(button => button.disabled)).toBe(true);
+        expect([...el.querySelectorAll<HTMLButtonElement>('.footer button')].every(button => button.disabled)).toBe(true);
         await vi.advanceTimersByTimeAsync(BALANCE.casino.dealMs);
         fixture.detectChanges();
         expect(el.querySelectorAll('app-casino-card')).toHaveLength(2);
@@ -278,7 +280,7 @@ describe('blackjack table presentation', () => {
         fixture.detectChanges();
         expect(el.querySelectorAll('app-casino-card')).toHaveLength(4);
         expect(el.querySelector('.turn')?.textContent).toContain('player-turn');
-        expect(el.querySelector('button')!.disabled).toBe(false);
+        expect(el.querySelector<HTMLButtonElement>('.footer button')!.disabled).toBe(false);
     });
 
     it('turns over the existing hole card before dealing dealer hits and announcing settlement', async () => {
@@ -287,7 +289,7 @@ describe('blackjack table presentation', () => {
         const hole = el.querySelector('.dealer app-casino-card:last-child')!;
         vi.useFakeTimers();
         act.mockResolvedValueOnce({ money: 900, round: playBlackjack(round, 'stand'), ok: true });
-        el.querySelectorAll('button')[1].click();
+        el.querySelectorAll<HTMLButtonElement>('.footer button')[1].click();
         await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(el.querySelector('.dealer app-casino-card:last-child')).toBe(hole);
@@ -308,7 +310,7 @@ describe('blackjack table presentation', () => {
         const { el, fixture, act } = await render({ money: 900, round });
         const result = playBlackjack(round, 'split');
         act.mockResolvedValueOnce({ money: 1200, round: result, ok: true });
-        el.querySelectorAll('button')[3].click();
+        el.querySelectorAll<HTMLButtonElement>('.footer button')[3].click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(el.querySelectorAll('.hand')).toHaveLength(3);
@@ -377,4 +379,184 @@ it('reaches double/split with the shared keyboard and gamepad bridge and confirm
         events.complete();
         document.querySelectorAll('.cdk-overlay-container').forEach(el => el.remove());
     }
+});
+
+describe('stakes: bounds, the purse cap and the quick row (owner, 2026-09-29)', () => {
+    const quick = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.quick button')];
+    const slider = (el: HTMLElement) => el.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const stakeLabel = (el: HTMLElement) => el.querySelector('.bet label')!.textContent!;
+    const refusal = (el: HTMLElement) => el.querySelector('.refusal')!.textContent!.trim();
+
+    it('ends the slider at the table limit or the purse, whichever is less', async () => {
+        const rich = await render({ money: 1_000_000, round: null }, 'coin');
+        expect(slider(rich.el).min).toBe(String(BALANCE.casino.minBet));
+        expect(slider(rich.el).max).toBe('50000');
+        expect(slider(rich.el).step).toBe(String(BALANCE.casino.betStep));
+        const modest = await render({ money: 3_456, round: null }, 'coin');
+        expect(slider(modest.el).max).toBe('3450');
+    });
+
+    it('names every quick stake, and takes each one in a single press', async () => {
+        const { el, fixture, start } = await render({ money: 20_000, round: null });
+        const buttons = quick(el);
+        expect(buttons.map(b => b.textContent!.trim())).toEqual([
+            '100',
+            '1,000',
+            '10,000',
+            expect.stringContaining('quick-max'),
+            '½',
+            '×2',
+        ]);
+        expect(el.querySelector('.quick')!.getAttribute('role')).toBe('group');
+        expect(el.querySelector('.quick')!.getAttribute('aria-label')).toContain('quick-bets');
+        // Each accessible name carries its visible label (WCAG 2.5.3); the
+        // translated half of that is pinned per pack below.
+        for (const button of buttons.slice(0, 3))
+            expect(button.getAttribute('aria-label')).toContain(button.textContent!.trim());
+        expect(buttons[3].getAttribute('aria-label')).toContain('quick-max-label');
+        expect(buttons[3].getAttribute('aria-label')).toContain('"bet":"20,000"');
+        expect(buttons[4].getAttribute('aria-label')).toContain('quick-half');
+        expect(buttons[5].getAttribute('aria-label')).toContain('quick-double');
+        const press = (index: number) => {
+            quick(el)[index].click();
+            fixture.detectChanges();
+        };
+        press(1);
+        expect(stakeLabel(el)).toContain('1,000 Poké');
+        press(2);
+        expect(stakeLabel(el)).toContain('10,000 Poké');
+        press(3); // Max: the whole purse
+        expect(stakeLabel(el)).toContain('20,000 Poké');
+        press(4); // ½
+        expect(stakeLabel(el)).toContain('10,000 Poké');
+        press(5); // ×2
+        expect(stakeLabel(el)).toContain('20,000 Poké');
+        expect(refusal(el)).toBe('');
+        el.querySelector<HTMLButtonElement>('.footer button')!.click();
+        await fixture.whenStable();
+        expect(start).toHaveBeenCalledExactlyOnceWith('blackjack', 20_000, 0, 'heads');
+    });
+
+    it('refuses a stake over the purse in words and leaves the stake alone', async () => {
+        const { el, fixture } = await render({ money: 3_000, round: null }, 'coin');
+        const tenThousand = quick(el)[2];
+        // Reachable (so pressing it can explain itself), but marked unavailable.
+        expect(tenThousand.disabled).toBe(false);
+        expect(tenThousand.getAttribute('aria-disabled')).toBe('true');
+        expect(quick(el)[1].getAttribute('aria-disabled')).toBeNull();
+        tenThousand.click();
+        fixture.detectChanges();
+        expect(stakeLabel(el)).toContain('100 Poké');
+        expect(refusal(el)).toContain('over-purse');
+        expect(refusal(el)).toContain('"money":"3,000"');
+        expect(el.querySelector('.refusal')!.getAttribute('role')).toBe('status');
+        // Any accepted change clears the words.
+        quick(el)[3].click();
+        fixture.detectChanges();
+        expect(stakeLabel(el)).toContain('3,000 Poké');
+        expect(refusal(el)).toBe('');
+        // Doubling AT the purse is refused too.
+        quick(el)[5].click();
+        fixture.detectChanges();
+        expect(stakeLabel(el)).toContain('3,000 Poké');
+        expect(refusal(el)).toContain('over-purse');
+    });
+
+    it('doubles onto the purse, halves onto the grain, and stops at the table limit', async () => {
+        const { el, fixture } = await render({ money: 1_000_000, round: null }, 'coin');
+        const press = (index: number) => {
+            quick(el)[index].click();
+            fixture.detectChanges();
+        };
+        press(0); // 100
+        press(4); // ½ → 50
+        expect(stakeLabel(el)).toContain(': 50 Poké');
+        press(4); // ½ → 25, down to the grain: 20
+        expect(stakeLabel(el)).toContain(': 20 Poké');
+        press(4);
+        press(4); // never under the minimum
+        expect(stakeLabel(el)).toContain(`: ${BALANCE.casino.minBet} Poké`);
+        press(3);
+        expect(stakeLabel(el)).toContain('50,000 Poké');
+        press(5);
+        expect(stakeLabel(el)).toContain('50,000 Poké');
+        expect(refusal(el)).toContain('over-limit');
+    });
+
+    it.each(['en', 'es', 'ja'])('%s: every quick name starts with what the button shows', lang => {
+        const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+        const pack = JSON.parse(readFileSync(join(cwd, `public/i18n/${lang}.json`), 'utf8')) as {
+            story: { casino: Record<string, string> };
+        };
+        const casino = pack.story.casino;
+        expect(casino['quick-half'].startsWith('½')).toBe(true);
+        expect(casino['quick-double'].startsWith('×2')).toBe(true);
+        expect(casino['quick-max-label'].startsWith(casino['quick-max'])).toBe(true);
+        expect(casino['quick-set']).toContain('{{bet}}');
+    });
+
+    it('says in words why nothing can be staked under the minimum', async () => {
+        const { el } = await render({ money: 5, round: null }, 'coin');
+        expect(slider(el).disabled).toBe(true);
+        expect(quick(el).every(button => button.disabled)).toBe(true);
+        expect(refusal(el)).toContain('story.casino.short');
+        expect(refusal(el)).toContain(`"min":${BALANCE.casino.minBet}`);
+    });
+
+    it('brings a stake the purse no longer covers down to it when the receipt lands', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        const { el, fixture, start } = await render({ money: 1_000, round: null });
+        quick(el)[3].click(); // Max: 1,000
+        fixture.detectChanges();
+        const lost = { ...blackjackRound(1, 1_000, [10, 10, 7, 9]) };
+        start.mockResolvedValueOnce({
+            ok: true,
+            money: 400,
+            round: playBlackjack(lost, 'stand'),
+        });
+        el.querySelector<HTMLButtonElement>('.footer button')!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(slider(el).max).toBe('400');
+        expect(stakeLabel(el)).toContain(': 400 Poké');
+    });
+});
+
+describe('arriving at the blackjack table deals nothing (owner, 2026-09-29)', () => {
+    it('opens on an empty felt with Deal waiting, and buys nothing', async () => {
+        const { el, start } = await render({ money: 1_000, round: null });
+        expect(el.querySelectorAll('app-casino-card')).toHaveLength(0);
+        expect(el.querySelector('.idle')?.textContent).toContain('story.casino.idle');
+        expect(el.querySelector('.turn')).toBeNull();
+        const deal = el.querySelector<HTMLButtonElement>('.footer button')!;
+        expect(deal.textContent).toContain('deal');
+        expect(deal.disabled).toBe(false);
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    it('shows an earlier visit’s settled hand as a result line, not as cards in play', async () => {
+        const settled = playBlackjack(blackjackRound(1, 100, [10, 10, 7, 9]), 'stand');
+        expect(settled.outcome).toBeDefined();
+        const { el, start } = await render({ money: 900, round: settled });
+        expect(el.querySelectorAll('app-casino-card')).toHaveLength(0);
+        expect(el.querySelector('.turn')).toBeNull();
+        expect(el.querySelector('.last')?.textContent).toContain('story.casino.last-hand');
+        expect(el.querySelector('.last')?.textContent).toContain('"bet":100');
+        expect(el.querySelector<HTMLButtonElement>('.footer button')!.textContent).toContain('deal');
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    it('keeps a hand it dealt on the felt once it settles', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        const { el, fixture, start } = await render({ money: 1_000, round: null });
+        const natural = blackjackRound(1, 100, [1, 10, 13, 7]);
+        expect(natural.outcome).toBe('blackjack');
+        start.mockResolvedValueOnce({ ok: true, money: 1_150, round: natural });
+        el.querySelector<HTMLButtonElement>('.footer button')!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(el.querySelectorAll('app-casino-card').length).toBeGreaterThan(0);
+        expect(el.querySelector('.idle')).toBeNull();
+        expect(el.querySelector('.turn')?.textContent).toContain('settled');
+    });
 });

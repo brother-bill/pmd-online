@@ -387,7 +387,18 @@
             "player-turn": "あなたの番 — ハンド {{n}}",
             "settled": "ラウンド終了",
             "double": "ダブル（＋{{bet}} ポケ）",
-            "split": "スプリット（＋{{bet}} ポケ）"
+            "split": "スプリット（＋{{bet}} ポケ）",
+            "idle": "手札はまだ配られていません。賭け金を決めて「賭けて配る」を押してください。",
+            "last-hand": "前回の手札：{{outcome}}。賭け金：{{bet}}ポケ。受取額：{{payout}}ポケ。",
+            "quick-bets": "クイック賭け金",
+            "quick-set": "{{bet}}ポケを賭ける",
+            "quick-max": "最大",
+            "quick-max-label": "最大：{{bet}}ポケを賭ける",
+            "quick-half": "½：賭け金を半分にする",
+            "quick-double": "×2：賭け金を倍にする",
+            "short": "手持ちは{{money}}ポケです。最低賭け金は{{min}}ポケです。",
+            "over-purse": "手持ちは{{money}}ポケなので、{{bet}}ポケは賭けられません。",
+            "over-limit": "このテーブルの上限は{{max}}ポケです。"
         },
         "common": {
             "castswap": {
