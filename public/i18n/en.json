@@ -3494,6 +3494,8 @@
             "quickTitle": "Quick Chat phrases",
             "empty": "No messages yet. Quick Chat reaches everyone in the party.",
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
+            "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
+            "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
             "sessionNotice": "Chat lives in this session only — nothing is saved, and there is no report system. Tap a line to mute its sender.",
             "mutedChip": "muted",
             "mute": "mute this player",
@@ -3511,7 +3513,7 @@
             },
             "teamtalk": {
                 "label": "Team Talk (free text)",
-                "placeholder": "Message your team…",
+                "placeholder": "Message your party…",
                 "placeholderSolo": "Say something…",
                 "send": "Send",
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
@@ -3524,6 +3526,8 @@
             "solo": "You are talking to yourself — start a party to be heard.",
             "soloHint": "You are talking to yourself — start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat — you are talking to yourself",
+            "world": "Quick Chat reaches everyone here; Team Talk needs a party.",
+            "openWorld": "Open chat — Quick Chat reaches everyone here",
             "startParty": "Play Together…",
             "move": {
                 "label": "Move chat panel",
@@ -3560,6 +3564,9 @@
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
             "teammates": "teammates",
+            "tag": {
+                "yours": "your party"
+            },
             "done": "done",
             "menu": {
                 "title": "Party",

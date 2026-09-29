@@ -177,6 +177,20 @@ export class ChatLog {
         this.seen.clear();
     }
 
+    /** The line a sender logged under `seq`, if it is still in the log. */
+    find(peerId: string, seq: number): ChatEntry | undefined {
+        return this.entries.find(entry => entry.peerId === peerId && entry.seq === seq);
+    }
+
+    /**
+     * Drop every line `keep` refuses, leaving the rest in order. The
+     * (peerId, seq) record of a dropped line stays, so a late second copy of
+     * it cannot come back.
+     */
+    retain(keep: (entry: ChatEntry) => boolean): void {
+        this.entries = this.entries.filter(keep);
+    }
+
     /**
      * One emote log line, for either side of the wire (doc 23 §11).
      *

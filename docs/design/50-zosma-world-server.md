@@ -365,6 +365,28 @@ reward candidates, table seats and run entrants. So:
     chefs stay party;
   - `ChatService` and the chat widget;
   - test-api `stagePeer`.
+- **Shipped (1b-6).** What the build settled beyond the text above:
+  - One helper decides who a town room draws: `visibleTownPeers`
+    (`core/scenes/district/town-peers.ts`), which is `townPeersIn` minus us,
+    minus any stranger whose name `ChatService.isMuted`. The districts, the
+    square, the café sign and the Stadium all read it. The Stadium is a
+    public room, so its ghosts are the union too. The plot keeps
+    `peersOnPlot`, and a running kitchen still draws no ghosts.
+  - "A party member" means a party-room id (`isPartyPeer`), never a matching
+    `pt`. A party-mate's world copy that the dedupe has not caught yet counts
+    as a stranger for that one heartbeat, so it can be hidden. The party copy
+    shows either way.
+  - Labels (`townGhostLabel`, the square's `hubGhostLabel`): a stranger in a
+    party gets the tag glyph (`◆K`) in the tag colour. A party-mate, while
+    we are in a world, gets our tag's glyph and colour plus
+    `story.party.tag.yours` ("your party"). Everyone else, including every
+    party-only session and every plot, is drawn as before: the bare name in
+    `PMD_INFO`. `PeerGhostLayer`'s `labelFor` rewrites a label only when its
+    text or colour changes.
+  - The mark (`party-tag.config.ts`): the colour is `pt mod 8`, the shape
+    is the second hex digit mod 8, and the letter is the third, A–P.
+  - `__pmdTestApi.stageWorldPeer` stages a stranger (with `pt`) with no
+    room behind it. `resetGame` drops it (`unstageWorld`).
 
 ### §7.2 One person, two rooms: the dedupe
 
@@ -418,11 +440,10 @@ your world room (a server id, their pseudonym).
     else by pseudonym. Mute & hide is offered on strangers only. Our own
     party is never hidden (§10.3), and we hear them by their team name,
     which the party's own mute covers.
-  - The party tag is drawn by `shared/config/party-tag.config.ts`
-    (`partyTagMark`): `pt & 0xf` mod 8 picks the colour, and the next nibble
-    picks the shape (mod 8) and the letter (A–P). The row shows it as
-    "▲ Party K", so the words carry it. Ticket 1b-6 owns that file for the
-    ghost labels.
+  - The roster draws the party tag with the same `partyTagMark` the ghost
+    labels use (1b-6's `party-tag.config.ts`, §7.1), so a party looks the
+    same on its ghosts and on its roster rows. A row shows it as
+    "▲ Party K": the coloured shape is decoration, and the words carry it.
 
 ## §7a Parties in Zosma (added by #1114)
 
@@ -526,6 +547,26 @@ or Team Talk needs.
 - A line is tagged with the room it arrived by, as
   `onChat(payload, fromPeerId, via: 'world' | 'party')`. `ChatPayload` does
   not change.
+- **Shipped (1b-7).** What the build settled beyond the text above:
+  - A **world line** is one the world could hear: anything the world room
+    carried to us (a party copy included, when the world's copy arrives as
+    its duplicate), and our own Quick Chat or emote said while `inWorld()`.
+    A party change keeps exactly those. So a party-mate's Quick Chat heard
+    only through the party (they were elsewhere in town) goes with the
+    party, like Team Talk, and outside a world a party change still wipes
+    everything, as doc 23 had it.
+  - A world change is a change of `worldId()` while held, or holding one at
+    all. The `welcome` of the world being joined (held with no id → an id)
+    is not a change. The parked-line queue stamps the same (world, party)
+    pair and drops a line flushed under another.
+  - A world sender resolves as a party-mate first (`partyPeerForWorldId`,
+    logged under the party id and team name), then a stranger here by
+    `townPeersIn`, then the roster's alias (no badge). Until a mate's first
+    presence carrying `wid` lands, their world copy can show once more.
+  - The widget has four states, not three: solo keeps the live
+    talk-to-yourself field (owner, 2026-09-15; nothing leaves the machine),
+    the world with no party hides the field and says what reaches whom,
+    and a party (with or without a world) shows it as reaching the party.
 
 ### §7a.5 Embark, away, return
 

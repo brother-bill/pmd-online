@@ -2609,6 +2609,8 @@
             "quickTitle": "Frases del chat rápido",
             "empty": "Aún no hay mensajes. El chat rápido llega a todo el grupo.",
             "emptySolo": "Aún no hay mensajes. Lo que digas aparecerá flotando sobre tu Pokémon.",
+            "emptyWorld": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
+            "emptyWorldParty": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí y a tu grupo; la charla del equipo solo llega a tu grupo.",
             "sessionNotice": "El chat solo existe en esta sesión: no se guarda nada y no hay sistema de denuncias. Toca una línea para silenciar a quien la envió.",
             "mutedChip": "silenciado",
             "mute": "silenciar a este jugador",
@@ -2626,7 +2628,7 @@
             },
             "teamtalk": {
                 "label": "Charla del equipo (texto libre)",
-                "placeholder": "Escribe a tu equipo…",
+                "placeholder": "Escribe a tu grupo…",
                 "placeholderSolo": "Di algo…",
                 "send": "Enviar",
                 "offNotice": "La charla del equipo está desactivada: vuelve a activarla en Ajustes ▸ Chat."
@@ -2639,6 +2641,8 @@
             "solo": "Estás hablando solo: forma un grupo para que te oigan.",
             "soloHint": "Estás hablando solo: forma un grupo para que te oigan. Los demás se unen desde Jugar juntos: comparte tu código de grupo de 6 caracteres o introduce el de un amigo en «Join with code».",
             "openNoParty": "Abrir el chat: estás hablando solo",
+            "world": "El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
+            "openWorld": "Abrir el chat: el chat rápido llega a todos los que están aquí",
             "startParty": "Jugar juntos…",
             "move": {
                 "label": "Mover el panel de chat",
@@ -2675,6 +2679,9 @@
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
             "teammates": "tus compañeros",
+            "tag": {
+                "yours": "tu equipo"
+            },
             "done": "listo",
             "menu": {
                 "title": "Equipo",

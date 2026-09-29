@@ -40,7 +40,7 @@ describe('world roster rows', () => {
 
     it('carries the party tag as a mark, and no mark for a solo player', () => {
         expect(row('mate').tag).toEqual(partyTagMark(OUR_TAG));
-        expect(row('mate').tag).toMatchObject({ tag: OUR_TAG });
+        expect(row('mate').tag).not.toBeNull();
         expect(row('home').tag).toBeNull();
     });
 
@@ -61,22 +61,5 @@ describe('world roster rows', () => {
     it('has no self row before welcome, and no party outside one', () => {
         const list = rows({ selfId: null, partyWorldIds: new Set() });
         expect(list.some(r => r.isSelf || r.yourParty)).toBe(false);
-    });
-});
-
-describe('partyTagMark', () => {
-    it('draws a tag as a colour AND a shape and letter (WCAG 1.4.1)', () => {
-        const mark = partyTagMark('3fa')!;
-        expect(mark.tag).toBe('3fa');
-        expect(mark.colour).toMatch(/^#[0-9a-f]{6}$/);
-        expect(mark.shape).not.toBe('');
-        expect(mark.letter).toBe('P');
-        expect(partyTagMark('3fa')).toEqual(mark);
-    });
-
-    it('is null for anything that is not a tag', () => {
-        expect(partyTagMark(undefined)).toBeNull();
-        expect(partyTagMark('3FA')).toBeNull();
-        expect(partyTagMark('3fa0')).toBeNull();
     });
 });

@@ -4,6 +4,9 @@ import type { joinRoom } from 'trystero';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../../../shared/lib/multiplayer/party-tag';
+import { partyTagMark } from '../../../shared/config/party-tag.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import { townGhostLabel, visibleTownPeers } from '../../scenes/district/town-peers';
 import { WorldRoom } from '../../../shared/lib/multiplayer/world-room';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { SaveService } from '../save/save.service';
@@ -408,6 +411,95 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             h.socket().open();
             expect(h.tickets).toHaveLength(2);
             expect(h.socket().framesOf('hello')[0]).toMatchObject({ ticket: 'ticket-1' });
+        });
+    });
+
+    /**
+     * What a town scene draws (#1114 ticket 1b-6): `DistrictScene.peersHere`,
+     * the square's reconcile, the Stadium and the café sign all read
+     * `visibleTownPeers` over this session, with `ChatService.isMuted`.
+     */
+    describe('what a town scene draws (§7.1, §7a.3, §10.3)', () => {
+        const nobodyMuted = () => false;
+
+        it('draws the union with no duplicate party-mate, and never ourselves', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), pt: '3a7' } },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+
+            const here = visibleTownPeers(h.session, 'hub', nobodyMuted);
+            expect(here.map(p => p.peerId)).toEqual(['p-bob', 'w-eve']);
+            expect(here.map(p => p.name)).toEqual(['Team Bolt', 'Calm Oddish #0007']);
+            // Somewhere else in town, nobody.
+            expect(visibleTownPeers(h.session, 'north', nobodyMuted)).toEqual([]);
+        });
+
+        it('hides a muted stranger, and never a party-mate', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+                { id: 'w-sam', d: worldRecord('Quick Pidgey #3310') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+
+            // Eve is muted; so is Bob, under BOTH the names we could know him by.
+            const muted = new Set(['Calm Oddish #0007', 'Brave Charizard #4821', 'Team Bolt']);
+            const here = visibleTownPeers(h.session, 'hub', name => muted.has(name));
+            expect(here.map(p => p.peerId)).toEqual(['p-bob', 'w-sam']);
+        });
+
+        it('hides a muted party-mate’s world copy only while the dedupe has not caught up', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([{ id: 'w-bob', d: worldRecord('Brave Charizard #4821') }]);
+            // His party presence has not said which world peer he is yet.
+            h.deliver('presence', { ...MATE, wid: '' }, 'p-bob');
+            const isMuted = (name: string) => name === 'Brave Charizard #4821';
+            expect(visibleTownPeers(h.session, 'hub', isMuted).map(p => p.peerId)).toEqual(['p-bob']);
+        });
+
+        it('marks a stranger by their tag, and our own party by `wid`, never by `pt`', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const ours = partyTag('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                // A stranger whose tag collides with ours: still a stranger.
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), pt: ours } },
+                { id: 'w-sam', d: worldRecord('Quick Pidgey #3310') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            const mark = partyTagMark(ours)!;
+            const [bob, eve, sam] = visibleTownPeers(h.session, 'hub', nobodyMuted);
+
+            expect(townGhostLabel(h.session, bob, 'your party')).toEqual({
+                text: `${mark.glyph} Team Bolt · your party`,
+                colour: mark.colour,
+            });
+            expect(townGhostLabel(h.session, eve, 'your party')).toEqual({
+                text: `${mark.glyph} Calm Oddish #0007`,
+                colour: mark.colour,
+            });
+            // No party, no tag: the name as party ghosts have always shown it.
+            expect(townGhostLabel(h.session, sam, 'your party')).toEqual({
+                text: 'Quick Pidgey #3310',
+                colour: PMD_INFO,
+            });
+        });
+
+        it('leaves a party-only session’s labels exactly as they were', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            h.deliver('presence', MATE, 'p-bob');
+            const [bob] = visibleTownPeers(h.session, 'hub', nobodyMuted);
+            expect(townGhostLabel(h.session, bob, 'your party')).toEqual({ text: 'Team Bolt', colour: PMD_INFO });
         });
     });
 

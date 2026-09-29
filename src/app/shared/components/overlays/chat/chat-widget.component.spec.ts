@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -83,8 +83,12 @@ class FakeSession {
     readonly shareCode = signal<string | null>(null);
     readonly isActive = signal(false);
     readonly peers = signal<{ peerId: string; name: string; badge: string }[]>([]);
+    readonly inWorld = signal(false);
+    readonly worldId = signal<string | null>(null);
+    readonly worldRoster = signal<{ id: string; alias: string; room: string | null }[]>([]);
+    readonly hasCompany = computed(() => this.isActive() || this.inWorld());
     readonly sent: unknown[] = [];
-    onChat?: (payload: unknown, fromPeerId: string) => void;
+    onChat?: (payload: unknown, fromPeerId: string, via?: 'world' | 'party') => void;
 
     sendChat(payload: unknown): void {
         this.sent.push(payload);
@@ -93,6 +97,24 @@ class FakeSession {
     join(code: string): void {
         this.shareCode.set(code);
         this.isActive.set(true);
+    }
+
+    /** `joinWorld` + `welcome`, in one step. */
+    enterWorld(id = 'zosma'): void {
+        this.inWorld.set(true);
+        this.worldId.set(id);
+    }
+
+    partyPeerForWorldId(): string | null {
+        return null;
+    }
+
+    townPeersIn() {
+        return this.peers();
+    }
+
+    localWhereabouts() {
+        return { location: 'hub', floor: 0 };
     }
 }
 
@@ -381,6 +403,82 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
         expect(ui.pill()).toBeNull(); // panel is open; check the label on close
         ui.press('Escape');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
+    });
+});
+
+/**
+ * Four states, one question — who hears a line said now (doc 50 §7a.4,
+ * §10.4 A). Solo keeps the owner's talking-to-yourself field; the world with
+ * no party has Quick Chat and emotes for strangers and NO free-text field;
+ * a party gets the field, labelled as reaching the party.
+ */
+describe('ChatWidgetComponent — the input matches who can hear it', () => {
+    async function openIn(state: 'solo' | 'world' | 'party' | 'worldParty') {
+        const ui = await setup();
+        if (state === 'world' || state === 'worldParty') ui.session.enterWorld();
+        if (state === 'party' || state === 'worldParty') ui.session.join('QK7PW3');
+        ui.detect();
+        return ui;
+    }
+
+    it('solo: a live field that says nobody else hears it', async () => {
+        const ui = await openIn('solo');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
+        ui.pill()?.click();
+        ui.detect();
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderSolo');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.emptySolo');
+        expect(ui.root.querySelector('.world-notice')).toBeNull();
+    });
+
+    it('world, no party: no Team Talk field, and a line saying what does reach', async () => {
+        const ui = await openIn('world');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorld');
+        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.world');
+        ui.pill()?.click();
+        ui.detect();
+
+        expect(ui.input(), 'free text needs a party (§10.4 A)').toBeNull();
+        expect(ui.buttonLabels()).not.toContain('story.chat.keyboard.title');
+        expect(ui.root.querySelector('.world-notice')?.textContent?.trim()).toBe('story.chat.world');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.emptyWorld');
+        // Quick Chat is still one button away, and so is a party.
+        expect(ui.buttonLabels()).toContain('story.chat.quick');
+        expect(ui.startParty()).not.toBeNull();
+    });
+
+    it('world, no party: Team Talk switched off still shows the world line, not the settings one', async () => {
+        const ui = await openIn('world');
+        await ui.chat.setTeamTalkOn(false);
+        ui.pill()?.click();
+        ui.detect();
+        expect(ui.root.querySelector('.world-notice')).not.toBeNull();
+        expect(ui.root.querySelector('.off-notice')).toBeNull();
+    });
+
+    it('party: the field, labelled as reaching the party', async () => {
+        const ui = await openIn('party');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
+        ui.pill()?.click();
+        ui.detect();
+        const input = ui.input();
+        expect(input?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(input?.getAttribute('aria-label')).toBe('story.chat.teamtalk.placeholder');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.empty');
+        expect(ui.startParty()).toBeNull();
+    });
+
+    it('world and party: the field is back, and the empty log says who hears which', async () => {
+        const ui = await openIn('worldParty');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
+        ui.pill()?.click();
+        ui.detect();
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
+        expect(ui.input()?.getAttribute('aria-describedby')).toBeNull();
+        expect(ui.root.querySelector('.world-notice')).toBeNull();
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe(
+            'story.chat.emptyWorldParty',
+        );
     });
 });
 
