@@ -310,6 +310,27 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
     `room { key: null, away }` on entering a dungeon (§5.1).
   - It keeps its **own** epoch. `connectionEpoch()`, which rejoin uses, stays
     the party's.
+- **Shipped (1b-5).** What the build settled beyond the text above:
+  - `inWorld()` is true from `joinWorld` (connecting included) until
+    `leaveWorld` or a refusal/loss, so a town scene's presence reaches the
+    room before `welcome`. `worldState()` reads `connecting` through a
+    reconnect and through a socket **parked** while away (§7a.5), so nothing
+    about Zosma surfaces mid-run; `refused`/`lost` stay readable until the
+    next join or leave.
+  - `onChat`/`onEmote` pass `via = 'world'` for the world room and **no third
+    argument** for the party room, which is how every party call looked
+    before, so party consumers and their specs read unchanged. Absent means
+    party.
+  - The world presence projection and its receive-side fill live in the
+    service; the receive side also drops every key outside
+    `WORLD_PRESENCE_KEYS`, so a stranger cannot claim a `wid`, a plot or a
+    floor whatever the relay did. A world `chat` whose `k` is not `q`/`e` is
+    dropped there too.
+  - `sendPartyInvite(to)` takes no code: it sends the **current** party code,
+    and refuses when there is no party (creating one is the invite flow's).
+  - A rejoin's dungeon answer pins the world away (`holdWorldAway`) until
+    presence reaches the dungeon or `BALANCE.worldAwayPinMs` lapses (a
+    "Stay behind" on a parked-run prompt).
 
 ### §7.1 Which consumers read which room (#1114)
 

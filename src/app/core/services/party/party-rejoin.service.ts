@@ -6,6 +6,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { PartySessionService } from './party-session.service';
 import type { RememberedParty } from './remembered-party';
 import { forgetParty, recallParty, restoreParty } from './remembered-party';
+import { recallWorld } from './remembered-world';
 
 /**
  * What the rejoin is doing, for the banner (and for e2e).
@@ -52,6 +53,13 @@ export type RejoinStatus =
  *    hands the caller the run to follow. Hub → stay, dungeon →
  *    `followPartyRun`, which is the same path a live `runStart` takes.
  *
+ * With Zosma (doc 50 §7a.6) the WORLD is rejoined first, then the party: a
+ * remembered world (`pmd.world.rejoin`) is reopened before the party attempt
+ * starts, so a dungeon answer finds the world already there and puts it away
+ * at once (`holdWorldAway`) instead of showing the player in the square while
+ * the follow starts. A world that refuses (full, closed) or cannot be opened
+ * costs the party nothing: the party attempt never waits on it.
+ *
  * Two things it deliberately does NOT do:
  *
  * - restore the player's own last scene. They may have been on B3F while the
@@ -84,6 +92,10 @@ export class PartyRejoinService {
     private whereWaitTimer: ReturnType<typeof setTimeout> | null = null;
     private attempted = false;
     private followed = false;
+    /** The world half of the rejoin runs once per session, like the party half. */
+    private worldAttempted = false;
+    /** This rejoin reopened a remembered world — so a dungeon answer puts it away. */
+    private worldRejoined = false;
     /** Invalidates every timer and async continuation owned by an old cycle. */
     private cycle = 0;
     /** The room this attempt opened. Same-code replacement rooms differ here. */
@@ -135,6 +147,7 @@ export class PartyRejoinService {
      * is already active (nothing to restore).
      */
     attemptRejoin(): void {
+        this.rejoinWorld();
         if (this.attempted || this.session.isActive()) return;
         this.attempted = true;
         const remembered = recallParty();
@@ -210,6 +223,20 @@ export class PartyRejoinService {
 
     // ─── internals ───
 
+    /**
+     * Reopen the remembered world, before the party (§7a.6). Synchronous:
+     * `joinWorld` has opened the room by the time the party attempt starts.
+     * Nothing remembered, or a world already held, and this touches nothing.
+     */
+    private rejoinWorld(): void {
+        if (this.worldAttempted) return;
+        this.worldAttempted = true;
+        const remembered = recallWorld();
+        if (!remembered || this.session.inWorld()) return;
+        mplog('host', `rejoining world ${remembered.id}…`);
+        this.worldRejoined = this.session.joinWorld(remembered.id);
+    }
+
     /** Our own answer to somebody else's "where is the party?". */
     private answerWhereabouts(toPeerId: string): void {
         const here = this.session.localWhereabouts();
@@ -233,6 +260,7 @@ export class PartyRejoinService {
         // window out and lands on the hub by default.
         if (!payload.run) return;
         mplog('host', `following ${sid(fromPeerId)} into ${payload.run.dungeonId}`);
+        if (this.worldRejoined) this.session.holdWorldAway(payload.run.dungeonId);
         this.finishFollow(payload.run);
     }
 

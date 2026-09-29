@@ -30,4 +30,6 @@ export const environment = {
     debugHooks: true,
     /** Never report from the suite — see `CrashReportService`. */
     sentryLoaderUrl: '',
+    /** No Zosma relay for the suite; see `environment.ts`. */
+    worldUrl: '',
 };

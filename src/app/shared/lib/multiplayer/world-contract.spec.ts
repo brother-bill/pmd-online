@@ -18,11 +18,16 @@ import {
     parseWorldClientFrame,
     parseWorldServerFrame,
 } from '@singularity/pmd-contracts';
-import { JOIN_ROOM, PartySessionService } from '../../../core/services/party/party-session.service';
+import {
+    JOIN_ROOM,
+    PartySessionService,
+    WORLD_ROOM,
+} from '../../../core/services/party/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
+import type { WorldRoom } from './world-room';
 
 /**
  * Pins `libs/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
@@ -33,7 +38,8 @@ import type { ChatKind } from '../chat/chat-protocol';
  * The allow-list check does not scan the service's source: it joins a party
  * through a recording `JOIN_ROOM` fake and reads back every action the
  * service actually declared, including the ones built in loops
- * (`KITCHEN_ACTIONS`, the spar channels).
+ * (`KITCHEN_ACTIONS`, the spar channels) — and joins a world through a
+ * recording `WORLD_ROOM` to read back what the world room declares.
  */
 
 interface Sent {
@@ -59,6 +65,21 @@ function recordingRoom(): { declared: Set<string>; sent: Sent[] } {
     })) as unknown as typeof joinRoom;
     TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
     return { declared, sent };
+}
+
+/** Records every `makeAction` name the service declares on its world room. */
+function recordingWorld(): Set<string> {
+    const declared = new Set<string>();
+    const fake = (() => ({
+        makeAction: (name: string) => {
+            declared.add(name);
+            return { send: () => Promise.resolve() };
+        },
+        setRoom: () => undefined,
+        leave: () => Promise.resolve(),
+    })) as unknown as (world: string) => WorldRoom;
+    TestBed.overrideProvider(WORLD_ROOM, { useValue: fake });
+    return declared;
 }
 
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
@@ -94,6 +115,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             });
         });
         afterEach(async () => {
+            session?.leaveWorld();
             await session?.leaveParty();
             session = undefined;
             TestBed.resetTestingModule();
@@ -101,21 +123,30 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
 
         async function join() {
             const room = recordingRoom();
+            const world = recordingWorld();
             session = TestBed.runInInjectionContext(() => new PartySessionService());
+            session.joinWorld('auto');
             await session.joinParty('ABCDEF');
-            return room;
+            return { ...room, world };
         }
 
         it('names only actions the service declares, each within Trystero’s 12-byte cap', async () => {
-            const { declared } = await join();
+            const { declared, world } = await join();
             expect(declared.size).toBeGreaterThan(0);
             for (const actions of Object.values(WORLD_ACTIONS)) {
                 for (const [name, spec] of Object.entries(actions)) {
                     expect(byteLength(name), name).toBeLessThanOrEqual(12);
+                    expect(world, name).toContain(name);
                     // Targeted actions (the party invite) exist only on the world.
-                    if (!('targeted' in spec)) expect(declared, name).toContain(name);
+                    if ('targeted' in spec) expect(declared, name).not.toContain(name);
+                    else expect(declared, name).toContain(name);
                 }
             }
+        });
+
+        it('declares nothing on the world room beyond the phase-1 allow-list (#1114)', async () => {
+            const { world } = await join();
+            expect([...world].sort()).toEqual(Object.keys(WORLD_ACTIONS[1]).sort());
         });
 
         it('rides phase 1 as presence (state), chat, emote and the targeted invite pair (msg)', () => {

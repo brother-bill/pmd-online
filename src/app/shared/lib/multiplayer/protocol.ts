@@ -132,6 +132,31 @@ export interface PartyWhereabouts {
 }
 
 /**
+ * A party invite (doc 50 §7a.2, `pInvite`): the inviter's CURRENT share code,
+ * sent to one world peer and never broadcast (the relay strikes a `pInvite`
+ * without `to`). It rides the world only; the party room never carries it.
+ * `v` versions the invite itself, so a later shape can be told apart.
+ */
+export interface PartyInvitePayload {
+    [key: string]: string | number;
+    c: string;
+    v: 1;
+}
+
+/**
+ * The answers to an invite (`pInviteRe`, §7a.2). `busy` and a silent
+ * `decline` (the inviter is muted) are sent without asking the invitee;
+ * `full` follows a `refusedFull` on accepting.
+ */
+export const PARTY_INVITE_REPLIES = ['accept', 'decline', 'busy', 'full'] as const;
+export type PartyInviteReply = (typeof PARTY_INVITE_REPLIES)[number];
+
+export interface PartyInviteReplyPayload {
+    [key: string]: string;
+    r: PartyInviteReply;
+}
+
+/**
  * Sparring opener (design doc 25 §6), broadcast runStart-style rather than
  * as a seq-numbered floor event: every seat needs the seed, ruleset and
  * seat order BEFORE the arena floor exists, exactly like a shared-seed run
