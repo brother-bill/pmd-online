@@ -84,30 +84,18 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
         }
     });
 
-    it('counts every bubble a speaker gets, so a late glyph can tell it was overtaken', () => {
-        const { manager, timers } = makeManager();
-        expect(manager.revision('self')).toBe(0);
-        manager.show('self', 'one');
-        manager.show('self', 'two');
-        expect(manager.revision('self')).toBe(2);
-        // Expiry is not a new line: nothing was said.
-        timers.forEach(cb => cb());
-        expect(manager.revision('self')).toBe(2);
-        expect(manager.revision('peer-1')).toBe(0);
-    });
-
-    it("reads a live bubble's top edge, and nothing once it is gone", () => {
+    it("reads a live bubble's size above its anchor, and nothing once it is gone", () => {
         const { scene, timers } = stubScene();
         const manager = new ChatBubbleManager(scene, () => ({
             setPosition: vi.fn(),
             destroy: vi.fn(),
-            topY: () => 42,
+            extent: () => ({ width: 24, height: 18 }),
         }));
-        expect(manager.topOf('self')).toBeNull();
+        expect(manager.extentOf('self')).toBeNull();
         manager.show('self', 'hello');
-        expect(manager.topOf('self')).toBe(42);
+        expect(manager.extentOf('self')).toEqual({ width: 24, height: 18 });
         timers[0]();
-        expect(manager.topOf('self')).toBeNull();
+        expect(manager.extentOf('self')).toBeNull();
     });
 
     it('holds a line long enough to read (owner 2026-09-29: "shouldn\'t disappear so quick")', () => {

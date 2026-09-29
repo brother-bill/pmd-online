@@ -2286,21 +2286,21 @@ export const BALANCE = {
     /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */
     emoteBubbleMs: 2200,
     /**
-     * A PMD `Emote_*` particle plays on the head FIRST and the emote's glyph
-     * bubble follows when it ends (owner 2026-09-29, option A): both are
-     * drawn over the head, so shown together they overlap. The longest sheet
-     * (Exclaim, 24 frames at 30 fps) is 800 ms; this is the most the glyph
-     * waits on a particle that is still loading or never reports its end.
-     */
-    emoteParticleBubbleMaxWaitMs: 1200,
-    /**
-     * When the speaker already has a chat bubble up as the particle starts,
-     * the particle is centred this far over the bubble's top edge instead of
-     * on the head (owner 2026-09-29: "put the particle above the bubble").
-     * 12 is the furthest any of the nine sheets draws below its centre
-     * (Exclaim; Question 10, Sweatdrop 9), so none of them reaches the box.
+     * An emoji emote shows its glyph bubble and its PMD `Emote_*` particle
+     * together, both over the head, so the particle is moved clear of the
+     * bubble (owner 2026-09-29: "put the particle above the bubble or to the
+     * side"; `placeEmoteParticle`). Above, its centre sits this far over the
+     * bubble's top edge: 12 is the furthest any of the nine sheets draws
+     * below its centre (Exclaim; Question 10, Sweatdrop 9).
      */
     emoteParticleOverBubblePx: 12,
+    /**
+     * How far a particle may draw from its centre in any direction: half the
+     * largest `Emote_*` frame (Sweating, 64x64). "Above" is taken only when
+     * the particle's top would still be on screen by this much; beside the
+     * bubble, the particle's centre sits this far out from the bubble's edge.
+     */
+    emoteParticleReachPx: 32,
     /** Portrait size in world px inside the bubble. The source art is 40×40. */
     emotePortraitWorldPx: 40,
     // ─── Ambient hub chatter (doc 20 §5) ───

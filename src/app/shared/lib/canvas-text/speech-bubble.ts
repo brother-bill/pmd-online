@@ -201,8 +201,11 @@ export interface SpeechBubbleMetrics {
 
 export interface SpeechBubble {
     setPosition(x: number, y: number): void;
-    /** World y of the frame's top edge — the box grows up from the tail. */
-    topY(): number;
+    /**
+     * The frame's size above the tail tip, tail included, in world px — the
+     * box grows UP from the anchor, so this is everything it covers.
+     */
+    extent(): { width: number; height: number };
     destroy(): void;
     readonly destroyed: boolean;
     metrics(): SpeechBubbleMetrics;
@@ -375,8 +378,8 @@ export function createSpeechBubble(
             position = { x, y };
             container.setPosition(position.x, position.y);
         },
-        topY(): number {
-            return position.y - TAIL_HEIGHT - boxH;
+        extent(): { width: number; height: number } {
+            return { width: boxW, height: TAIL_HEIGHT + boxH };
         },
         destroy(): void {
             if (destroyed) return;

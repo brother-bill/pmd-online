@@ -165,10 +165,17 @@ texture key and the bubble nine-slices instead, at an integer source scale.
 **Anchoring.** Bubbles are glued to sprites on `postupdate`, never `update`
 — the hub's interact prompt (`:345-355`) exists because setting a position
 before physics resolves lags one step, and the pmd-hub-visuals memory names
-this as a known trap. Anchor = sprite top: `y - displayHeight × 0.45 - 4`,
-the same padding-aware offset `CutsceneDirector.emote` uses for glyphs.
-Ghost name labels sit at `y - 26` (`:705`, `:819`), so the bubble's tail
-lands at `y - 30` and the bubble depth is **61** in the hub (labels are 60)
+this as a known trap. The anchor is the bubble's TAIL TIP and it is
+computed in one place, `chatBubbleAnchor` (`shared/lib/chat/bubble-anchor.ts`):
+`BALANCE.chatBubbleHeadGapPx` (2) above the topmost pixel the sprite's current
+atlas actually draws, measured once per texture. It replaced a fixed `y - 26`
+in the square and `0.55 × frame height` in the dungeon, which floated the
+bubble about its own height over a small species' head and buried a tall
+one's (owner 2026-09-29: "lowered more, like the whole bubble height"). The
+box grows UP from the tip, so a four-line message never covers the speaker.
+A line holds for `chatBubbleMinMs + chars × chatBubblePerCharMs`
+(4500 + 60, raised the same day: "shouldn't disappear so quick").
+The bubble depth is **61** in the hub (labels are 60)
 and above `ghostSprites` / `waitMarkers` in the dungeon (`dungeon.scene.ts:229`,
 `:246`), where wait markers must stay visible beside a bubble, not under it.
 
@@ -609,6 +616,19 @@ sheets the dump actually carries — probed on the live CDN 2026-09-15:
 sheet plays over the speaker's head where a particle loader exists, and the
 glyph is what the log line and the wheel slot read, so the emote is never
 mute on a surface that has no particle layer.
+
+The glyph bubble and the particle go up **together**, glyph first. The
+sheets are authored centred on the head and reach up to 26 px above it, so
+with the bubble sitting on the head (§3) they would overlap; instead
+`placeEmoteParticle` (`shared/lib/emote/emote-particle-placement.ts`) draws
+the particle **above the bubble**, still centred over the speaker, its centre
+`BALANCE.emoteParticleOverBubblePx` (12, the furthest any sheet draws below
+its centre) over the bubble's top edge — and **beside** it, level with the
+bubble, only when above would put the particle's top off the camera's view
+(right side, or left when the right is off screen too). The owner's call,
+2026-09-29: "If the particle is appearing while a chat bubble appears, just
+put the particle above the bubble or to the side." With no bubble to clear,
+the particle plays on the head.
 
 ### §11.2 The wheel
 

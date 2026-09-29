@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
-import { BALANCE } from '../../config/balance.config';
 import { EMOTE_BUBBLE_MS, EmoteStage } from '../chat/emote-stage';
 import type { EmoteDriverLike } from '../chat/emote-stage';
 import { loadEmotePortrait } from './emote-portrait';
+import { placeEmoteParticle } from './emote-particle-placement';
+import type { WorldEdges } from './emote-particle-placement';
 import type { PortraitSource } from './emote-portrait';
 import type { ChatBubbleManager } from '../chat/chat-bubbles';
 
@@ -43,7 +44,7 @@ export interface SceneEmoteStageDeps {
             x: number,
             y: number,
             dir?: string,
-        ): Promise<{ whenComplete: Promise<unknown> }>;
+        ): Promise<unknown>;
     };
     reducedMotion?: boolean;
 }
@@ -53,16 +54,11 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
     return new EmoteStage({
         driver: id => deps.speaker(id).driver,
         hasAnimation: (id, animName) => deps.speaker(id).hasAnimation(animName),
-        bubble: (id, text, iconTextureKey) => {
-            // A glyph that waited out a particle can land after the scene
-            // shut down; a bubble built then would belong to nothing.
-            if (scene.sys?.isActive?.() === false) return;
+        bubble: (id, text, iconTextureKey) =>
             // A fixed lifetime, not the per-character reading time: an emote
             // is seen, not read, and a one-glyph bubble on a sentence
             // formula would blink out before anyone looked up.
-            bubbles.show(id, text, { iconKey: iconTextureKey, lifetimeMs: EMOTE_BUBBLE_MS });
-        },
-        bubbleRevision: id => bubbles.revision(id),
+            bubbles.show(id, text, { iconKey: iconTextureKey, lifetimeMs: EMOTE_BUBBLE_MS }),
         loadPortrait: deps.portraits
             ? async (id, emotion) => {
                   const spriteId = deps.speaker(id).spriteId;
@@ -73,26 +69,27 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
         playParticle: deps.particles
             ? (id, sheetKey) => {
                   const head = deps.speaker(id).head;
-                  if (!head) return null;
-                  // On the head — unless the speaker is still wearing a chat
-                  // bubble there, in which case over the top of it (owner
-                  // 2026-09-29). The glyph bubble that follows replaces that
-                  // one once the particle is done, so the two never overlap.
-                  const bubbleTop = bubbles.topOf(id);
-                  const y =
-                      bubbleTop === null
-                          ? head.y
-                          : Math.min(head.y, bubbleTop - BALANCE.emoteParticleOverBubblePx);
-                  // A sheet that 404s resolves at once (the loader's no-op
-                  // instance), so its glyph is not held back for nothing.
-                  return deps.particles!.playOnceAt(scene, sheetKey, head.x, y).then(
-                      particle => particle.whenComplete,
+                  if (!head) return;
+                  // The glyph bubble went up a moment ago: draw the particle
+                  // clear of it — above, or beside it at the screen's top.
+                  const at = placeEmoteParticle(head, bubbles.extentOf(id), cameraEdges(scene));
+                  // Best-effort and deliberately un-awaited: the glyph bubble
+                  // is already up, so a sheet that 404s costs nothing.
+                  void deps.particles!.playOnceAt(scene, sheetKey, at.x, at.y).catch(
+                      () => undefined,
                   );
               }
             : undefined,
         delay: (ms, cb) => void scene.time.delayedCall(ms, cb),
         reducedMotion: deps.reducedMotion,
     });
+}
+
+/** The main camera's view in world px, or null on a scene with none. */
+function cameraEdges(scene: Phaser.Scene): WorldEdges | null {
+    const view = scene.cameras?.main?.worldView;
+    if (!view) return null;
+    return { top: view.y, right: view.x + view.width };
 }
 
 /** Alias kept for readability at the call sites. */

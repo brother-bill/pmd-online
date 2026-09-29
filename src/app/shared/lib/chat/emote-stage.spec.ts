@@ -17,12 +17,10 @@ interface Harness {
     played: { anim: string; direction: string }[];
     idled: string[];
     particles: string[];
-    /** Ends the n-th particle played: `true` completes it, `false` fails it. */
-    endParticle(n: number, ok?: boolean): Promise<void>;
     timers: { ms: number; cb: () => void }[];
     runTimers(): void;
-    /** Stands in for ChatBubbleManager.revision — bump it to "say" something. */
-    revision: { value: number };
+    /** Every hook call in order — bubbles as `bubble:<text>`, particles as `particle:<sheet>`. */
+    calls: string[];
 }
 
 function harness(
@@ -31,8 +29,6 @@ function harness(
         noDriver?: boolean;
         portrait?: string | null;
         reducedMotion?: boolean;
-        /** The scene has no sprite to play a particle on. */
-        noParticleHead?: boolean;
     } = {},
 ): Harness {
     const bubbles: Harness['bubbles'] = [];
@@ -40,8 +36,7 @@ function harness(
     const idled: string[] = [];
     const particles: string[] = [];
     const timers: Harness['timers'] = [];
-    const ends: { resolve(): void; reject(): void }[] = [];
-    const revision = { value: 0 };
+    const calls: string[] = [];
 
     const driver: EmoteDriverLike = {
         direction: 'left',
@@ -53,17 +48,18 @@ function harness(
         driver: () => (options.noDriver ? null : driver),
         // Default: a "full sheet" species — it has everything in the sample.
         hasAnimation: (_id, name) => (options.hasAnimation ?? (() => true))(name),
-        bubble: (speakerId, text, icon) => void bubbles.push({ speakerId, text, icon }),
+        bubble: (speakerId, text, icon) => {
+            calls.push(`bubble:${text}`);
+            bubbles.push({ speakerId, text, icon });
+        },
         loadPortrait:
             options.portrait === undefined
                 ? undefined
                 : () => Promise.resolve(options.portrait ?? null),
         playParticle: (_id, sheet) => {
-            if (options.noParticleHead) return null;
+            calls.push(`particle:${sheet}`);
             particles.push(sheet);
-            return new Promise<void>((resolve, reject) => ends.push({ resolve, reject }));
         },
-        bubbleRevision: () => revision.value,
         delay: (ms, cb) => void timers.push({ ms, cb }),
         reducedMotion: options.reducedMotion,
     };
@@ -74,16 +70,9 @@ function harness(
         played,
         idled,
         particles,
-        async endParticle(n, ok = true) {
-            if (ok) ends[n].resolve();
-            else ends[n].reject();
-            // Let the settled promise's handlers run.
-            await Promise.resolve();
-            await Promise.resolve();
-        },
         timers,
         runTimers: () => timers.splice(0).forEach(t => t.cb()),
-        revision,
+        calls,
     };
 }
 
@@ -188,63 +177,21 @@ describe('EmoteStage — portrait (doc 23 §11.3)', () => {
 describe('EmoteStage — emoji (doc 23 §11.3)', () => {
     const pmd = getEmoteDef('emoji.happy')!;
 
-    it('plays the PMD particle FIRST, then bubbles the glyph — never one or the other', async () => {
-        // Both are drawn over the head; shown together they overlap (owner
-        // 2026-09-29 chose to sequence them).
+    it('bubbles the glyph AND plays the PMD particle together, never one or the other', () => {
+        // Owner 2026-09-29: shown at the same time, the particle drawn clear
+        // of the bubble (placeEmoteParticle) — not held back until it ends.
         const h = harness();
         h.stage.perform('self', pmd, 'Happy');
-        expect(h.particles).toEqual([pmd.sheet]);
-        expect(h.bubbles).toEqual([]);
-
-        await h.endParticle(0);
         expect(h.bubbles).toEqual([{ speakerId: 'self', text: pmd.glyph, icon: undefined }]);
-        // The fallback timer that fires later does not bubble it twice.
-        h.runTimers();
-        expect(h.bubbles).toHaveLength(1);
+        expect(h.particles).toEqual([pmd.sheet]);
+        // Nothing is deferred: no timer stands between the two.
+        expect(h.timers).toEqual([]);
     });
 
-    it('bubbles at once when the particle fails to play', async () => {
+    it('puts the glyph up FIRST, so the particle has a bubble to clear', () => {
         const h = harness();
         h.stage.perform('self', pmd, 'Happy');
-        await h.endParticle(0, false);
-        expect(h.bubbles.map(b => b.text)).toEqual([pmd.glyph]);
-    });
-
-    it('bubbles at once when there is no sprite to play it on', () => {
-        const h = harness({ noParticleHead: true });
-        h.stage.perform('self', pmd, 'Happy');
-        expect(h.bubbles.map(b => b.text)).toEqual([pmd.glyph]);
-    });
-
-    it('never holds the glyph longer than the BALANCE bound', () => {
-        // A sheet still loading, or a sprite a teardown took before it could
-        // report its end: the glyph goes up on the timer instead.
-        const h = harness();
-        h.stage.perform('self', pmd, 'Happy');
-        expect(h.timers.map(t => t.ms)).toEqual([BALANCE.emoteParticleBubbleMaxWaitMs]);
-        expect(BALANCE.emoteParticleBubbleMaxWaitMs).toBeGreaterThanOrEqual(800); // Exclaim: 24 frames at 30 fps
-        h.runTimers();
-        expect(h.bubbles.map(b => b.text)).toEqual([pmd.glyph]);
-    });
-
-    it('stands down if the speaker said something while the particle played', async () => {
-        // A chat line that went up in the meantime is the newer thing.
-        const h = harness();
-        h.stage.perform('self', pmd, 'Happy');
-        h.revision.value++;
-        await h.endParticle(0);
-        h.runTimers();
-        expect(h.bubbles).toEqual([]);
-    });
-
-    it("lets a second emote's glyph win over a slow first particle", async () => {
-        const h = harness();
-        const sweat = getEmoteDef('emoji.sweatdrop')!;
-        h.stage.perform('self', pmd, 'Happy');
-        h.stage.perform('self', sweat, 'Sweatdrop');
-        await h.endParticle(1);
-        await h.endParticle(0);
-        expect(h.bubbles.map(b => b.text)).toEqual([sweat.glyph]);
+        expect(h.calls).toEqual([`bubble:${pmd.glyph}`, `particle:${pmd.sheet}`]);
     });
 
     it('bubbles a plain glyph row with no particle', () => {
