@@ -1285,6 +1285,7 @@ export class HubWorldScene extends DistrictScene {
             direction: ghost.direction,
             walking: ghost.walking,
             species: ghost.species,
+            label: ghost.label.text,
         }));
     }
 
