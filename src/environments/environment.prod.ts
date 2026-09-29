@@ -7,6 +7,11 @@ export const environment = {
     assetBaseUrl: 'https://assets.tahatime.com',
     /** Never true in a shipped build — see `environment.ts` for the why. */
     debugHooks: false,
-    /** Empty until the app has a Sentry project — see `CrashReportService`. */
-    sentryLoaderUrl: '',
+    /**
+     * The Loader Script of the `pmd-online` Sentry project (org tahatime-llc,
+     * created 2026-09-28). The key in it is the project's public DSN key —
+     * public by design, like `googleClientId`. Fetched on the first report
+     * only, and initialised errors-only — see `CrashReportService`.
+     */
+    sentryLoaderUrl: 'https://js.sentry-cdn.com/8ca24e97f68771e611cbfb693075489c.min.js',
 };
