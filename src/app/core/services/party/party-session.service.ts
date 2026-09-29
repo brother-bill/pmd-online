@@ -4,7 +4,6 @@ import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-
 import type { Mission, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { DataPayload, MessageAction, Room } from 'trystero';
-import { environment } from '../../../../environments/environment';
 import {
     WorldRoom,
     worldRoomKeyFor,
@@ -15,6 +14,7 @@ import { partyTag } from '../../../shared/lib/multiplayer/party-tag';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { WorldTicketService } from '../world/world-ticket.service';
+import { WorldConfigService } from '../world/world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
 
 /**
@@ -59,17 +59,18 @@ export const RELAY_SOCKETS = new InjectionToken<() => Record<string, { readyStat
  *
  * The default resolves its services only when called, so injecting this
  * token costs a party-only session (and every party spec) nothing. It
- * throws when `environment.worldUrl` is empty — no world is configured.
+ * throws when no world is configured (`WorldConfigService.url()` is empty).
  */
 export const WORLD_ROOM = new InjectionToken<(world: string) => WorldRoom>('zosma world room', {
     providedIn: 'root',
     factory: () => {
         const injector = inject(Injector);
         return world => {
-            if (!environment.worldUrl) throw new Error('WORLD_ROOM: no world is configured');
+            const url = injector.get(WorldConfigService).url();
+            if (!url) throw new Error('WORLD_ROOM: no world is configured');
             const tickets = injector.get(WorldTicketService);
             return new WorldRoom({
-                url: environment.worldUrl,
+                url,
                 getTicket: () => tickets.ticket(),
                 build: injector.get(BuildVersionService).version(),
                 world,

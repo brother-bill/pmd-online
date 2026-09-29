@@ -74,6 +74,8 @@ import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
+import { WorldConfigService } from '../world/world-config.service';
+import { partyTagMark } from '../../../shared/config/party-tag.config';
 import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
@@ -284,6 +286,7 @@ export class TestApiService {
     private readonly gallery = inject(AssetGalleryService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
+    private readonly worldConfig = inject(WorldConfigService);
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
@@ -2581,6 +2584,8 @@ export class TestApiService {
                             snaps: { t: number; x: number; y: number }[];
                             walking: boolean;
                             direction: string;
+                            label: { text: string };
+                            labelColour: string;
                         }
                     >;
                 };
@@ -2596,6 +2601,9 @@ export class TestApiService {
                         walking: g.walking,
                         direction: g.direction,
                         anim: g.sprite.anims?.currentAnim?.key ?? null,
+                        /** The name label as drawn: pseudonym and party-tag glyph (doc 50 §7a.3). */
+                        label: g.label.text,
+                        labelColour: g.labelColour,
                     };
                 });
             },
@@ -2749,6 +2757,34 @@ export class TestApiService {
                 peers: this.session.peers().length,
                 rejoin: { status: this.rejoin.status(), code: this.rejoin.code() },
             }),
+
+            /**
+             * Point this client at a local Zosma relay (doc 50), and ask it
+             * for tickets with no account session — the suite's
+             * `POST /api/pmd/world/ticket` stub mints them. The two-player
+             * spec's seam (`WorldConfigService.useTestRelay`); call it before
+             * the Tab menu is opened, and join through the Zosma row.
+             *
+             *   __pmdTestApi.useWorldRelay('ws://localhost:44647')
+             */
+            useWorldRelay: (url: string) => this.worldConfig.useTestRelay(url),
+
+            /**
+             * The world side of the session (doc 50 §7.1): where it stands,
+             * our world peer id, the roster as the relay last sent it, and
+             * our own party tag with the mark a label draws for it.
+             */
+            worldState: () => {
+                const tag = this.session.partyTag();
+                return {
+                    state: this.session.worldState(),
+                    worldId: this.session.worldId(),
+                    selfId: this.session.worldSelfId(),
+                    roster: this.session.worldRoster(),
+                    partyTag: tag,
+                    tagMark: partyTagMark(tag ?? undefined),
+                };
+            },
 
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({
