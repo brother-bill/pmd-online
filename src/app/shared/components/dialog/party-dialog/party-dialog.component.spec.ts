@@ -7,7 +7,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
+import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PartyDialogComponent } from './party-dialog.component';
+import { environment } from '../../../../../environments/environment';
 
 /**
  * "Play together": creating a party is a LOCAL act.
@@ -28,6 +31,9 @@ class FakeSession {
     readonly peers = signal<unknown[]>([]);
     readonly refusedFull = signal<string | null>(null);
     readonly maxPlayers = 8;
+    readonly worldState = signal({ state: 'off' as const });
+    readonly worldId = signal<string | null>(null);
+    readonly worldRoster = signal<unknown[]>([]);
 
     async createParty(): Promise<string> {
         this.shareCode.set('QK7PW3');
@@ -53,6 +59,9 @@ async function setup() {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
+            // The Zosma row's services; with no world configured it renders nothing.
+            { provide: WorldDirectoryService, useValue: { load: async () => null } },
+            { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
             { provide: DialogRef, useValue: { close } },
             {
                 provide: TranslationService,
@@ -128,6 +137,32 @@ describe('PartyDialogComponent — a full party', () => {
         expect(notices).toHaveLength(1);
         expect(notices[0].getAttribute('role')).toBe('alert');
         expect(notices[0].textContent).toContain('story.party.full {"code":"QK7PW3","max":8}');
+        expect(ui.button('Join')).toBeDefined();
+    });
+});
+
+/**
+ * The Zosma row (doc 50 §7.3) heads the Party tab and leaves the party
+ * section exactly as it was: a player can be in the world, a party, or both.
+ */
+describe('PartyDialogComponent — the Zosma row', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+    });
+
+    it('is absent with no world configured', async () => {
+        const ui = await setup();
+        expect(ui.root.querySelector('.zosma')).toBeNull();
+    });
+
+    it('sits above the party section, which is unchanged beneath it', async () => {
+        environment.worldUrl = 'wss://world.test';
+        const ui = await setup();
+        const row = ui.root.querySelector('.zosma');
+        expect(row?.textContent).toContain('story.zosma.row.signed-out');
+        const create = ui.button('Create a party')!;
+        expect(row!.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(ui.button('Join')).toBeDefined();
     });
 });

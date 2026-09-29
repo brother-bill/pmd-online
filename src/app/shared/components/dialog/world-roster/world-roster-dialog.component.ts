@@ -1,0 +1,242 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { ChatService } from '../../../../core/services/chat/chat.service';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
+import { locationKeyFor } from '../../../config/scene-registry';
+import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
+
+/**
+ * The world roster (doc 50 §7a.2, §10.3, §13 `roster`): everyone in this
+ * world, in any room or away, by pseudonym.
+ *
+ * Each row says where they are — a town room, "away — Tiny Woods", or "at
+ * home" — with their party tag (colour AND a shape and letter, never colour
+ * alone), "Your party" for our own party (through `wid`, so a tag collision
+ * cannot make a stranger look like a teammate), and a Mute & hide toggle on
+ * every stranger. Muting reuses the chat mute list, keyed on the name we see,
+ * and the town hides a muted pseudonym's ghost too.
+ *
+ * It is one list that keyboard, pad and touch all reach: every control is a
+ * native button in the dialog frame, which supplies the focus trap, and
+ * `DialogService` drives it from a pad. That is why it, and not a walk-up
+ * ghost, is where a player acts on another player (§7a.2).
+ *
+ * The Zosma row heads it, so the roster is also where you join or leave.
+ */
+@Component({
+    selector: 'app-world-roster-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent, ZosmaRowComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="t('story.zosma.roster.title')">
+            <h2 class="title" pmdDialogHeader>{{ t('story.zosma.roster.title') }}</h2>
+            <div class="content">
+                <app-zosma-row [rosterButton]="false" />
+                @if (session.inWorld()) {
+                <p class="count" role="status">{{ t('story.zosma.roster.count', { count: rows().length }) }}</p>
+                <ul class="rows" [attr.aria-label]="t('story.zosma.roster.list')">
+                    @for (row of rows(); track row.id) {
+                    <li class="row" [class.self]="row.isSelf" [class.party]="row.yourParty" [class.muted]="row.muted">
+                        <div class="who">
+                            <span class="alias">{{ row.alias }}</span>
+                            @if (row.tag; as tag) {
+                            <!-- The words carry the tag; the coloured shape is decoration. -->
+                            <span class="tag">
+                                <span class="tag-shape" aria-hidden="true" [style.color]="tag.colour">{{ tag.shape }}</span>
+                                {{ t('story.zosma.roster.tag', { letter: tag.letter }) }}
+                            </span>
+                            }
+                            @if (row.isSelf) {
+                            <span class="marker">{{ t('story.zosma.roster.you') }}</span>
+                            } @else if (row.yourParty) {
+                            <span class="marker">{{ t('story.zosma.roster.your-party') }}</span>
+                            }
+                            @if (row.muted) {
+                            <span class="marker">{{ t('story.zosma.roster.muted') }}</span>
+                            }
+                        </div>
+                        <p class="where">{{ whereText(row) }}</p>
+                        <div class="row-actions">
+                            @if (row.canMute) {
+                            <button
+                                type="button"
+                                class="pmd-button mute"
+                                [attr.aria-pressed]="row.muted"
+                                [attr.aria-label]="t('story.zosma.roster.mute-aria', { name: row.alias })"
+                                (click)="toggleMute(row)">
+                                {{ t('story.zosma.roster.mute') }}
+                            </button>
+                            }
+                            <!-- Ticket 1b-9: the Invite button goes here, beside Mute & hide. -->
+                        </div>
+                    </li>
+                    }
+                </ul>
+                } @else {
+                <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
+                }
+            </div>
+            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
+                {{ t('story.status.close') }}
+            </button>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            /* Screen space (a CDK pane): real px, --ui-font-scale is 1, and
+               an explicit line-height for the body text (the heading's comes
+               from styles.scss, never from here). */
+            app-pmd-dialog-frame {
+                width: 440px;
+            }
+
+            .content {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                line-height: 1.35;
+            }
+
+            .count,
+            .notice {
+                margin: 0;
+                font-size: 12px;
+            }
+
+            .rows {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .row {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+                padding: 6px 8px;
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+            }
+
+            .row.self,
+            .row.party {
+                border-color: var(--pmd-info);
+            }
+
+            /* A second, non-colour cue for a muted row: the dashed edge. The
+               word "Muted" is the first. */
+            .row.muted {
+                border-style: dashed;
+            }
+
+            .who {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px;
+            }
+
+            .alias {
+                color: var(--pmd-gold-bright);
+            }
+
+            .tag {
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+                padding: 0 4px;
+                border: 1px solid rgba(255, 255, 255, 0.4);
+                border-radius: 3px;
+                font-size: 11px;
+            }
+
+            .marker {
+                font-size: 11px;
+                opacity: 0.85;
+            }
+
+            .where {
+                margin: 0;
+                font-size: 11px;
+            }
+
+            .row-actions {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 6px;
+            }
+
+            .row-actions:empty {
+                display: none;
+            }
+
+            .mute[aria-pressed='true'] {
+                border-style: dashed;
+            }
+
+            .close {
+                margin-top: 8px;
+                align-self: flex-end;
+            }
+        `,
+    ],
+})
+export class WorldRosterDialogComponent {
+    private readonly trans = inject(TranslationService);
+    private readonly chat = inject(ChatService);
+    protected readonly session = inject(PartySessionService);
+    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+
+    protected readonly rows = computed(() =>
+        buildWorldRosterRows({
+            roster: this.session.worldRoster(),
+            selfId: this.session.worldSelfId(),
+            partyWorldIds: new Set(
+                this.session
+                    .peers()
+                    .map(peer => peer.wid ?? '')
+                    .filter(wid => wid !== ''),
+            ),
+            isMuted: alias => this.chat.isMuted(alias),
+        }),
+    );
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    protected whereText(row: WorldRosterRow): string {
+        switch (row.where.kind) {
+            case 'room': {
+                const key = locationKeyFor(row.where.room);
+                return key ? this.t(key) : row.where.room;
+            }
+            case 'away':
+                return row.where.dungeonName === null
+                    ? this.t('story.zosma.roster.away-somewhere')
+                    : this.t('story.zosma.roster.away', { dungeon: row.where.dungeonName });
+            case 'home':
+                return this.t('story.zosma.roster.home');
+        }
+    }
+
+    protected toggleMute(row: WorldRosterRow): void {
+        if (row.canMute) this.chat.toggleMute(row.alias);
+    }
+}
+
+/** The one way in: the Zosma row's "Who's here" and the town Tab menu. */
+export function openWorldRoster(dialogService: DialogService): void {
+    dialogService.open(WorldRosterDialogComponent);
+}

@@ -5654,6 +5654,42 @@
             "candidates": "Partner candidates",
             "confirm": "Team up with {{name}}!",
             "prompt": "Pick a partner…"
+        },
+        "zosma": {
+            "menu": "Zosma",
+            "row": {
+                "aria": "Zosma, the public world",
+                "count": "{{world}} {{population}}/{{capacity}}",
+                "in": "You are in {{world}} ({{population}}/{{capacity}})",
+                "connecting": "Joining {{world}}…",
+                "signed-out": "Sign in to join {{world}}",
+                "full": "{{world}} is full",
+                "all-full": "All worlds are full; start a party instead",
+                "unavailable": "{{world}} is unavailable",
+                "update": "Update to join {{world}}",
+                "join": "Join",
+                "join-world": "Join {{world}}",
+                "leave": "Leave",
+                "cancel": "Cancel",
+                "retry": "Try again",
+                "roster": "Who's here",
+                "sign-in": "Sign in"
+            },
+            "roster": {
+                "title": "Who's here",
+                "list": "Players in this world",
+                "count": "{{count}} here",
+                "not-in": "Join a world to see who's here.",
+                "you": "You",
+                "your-party": "Your party",
+                "muted": "Muted",
+                "tag": "Party {{letter}}",
+                "away": "away — {{dungeon}}",
+                "away-somewhere": "away — in a dungeon",
+                "home": "at home",
+                "mute": "Mute & hide",
+                "mute-aria": "Mute and hide {{name}}"
+            }
         }
     },
     "species": {

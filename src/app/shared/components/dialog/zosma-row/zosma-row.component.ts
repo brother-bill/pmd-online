@@ -1,0 +1,230 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+    untracked,
+} from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { WorldDirectory } from '@singularity/pmd-contracts';
+import { environment } from '../../../../../environments/environment';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
+import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
+
+/**
+ * The Zosma row (doc 50 §7.3, §12): "Zosma 23/50" with Join or Leave, and a
+ * face for every refusal — sign in, full (plus the next world's row), update,
+ * unavailable — or nothing at all when no world is configured or the beta
+ * gate is shut.
+ *
+ * It sits ABOVE the party section in Play Together and changes nothing in
+ * it: the world and the party are two rooms held at once (§7), so a player
+ * can join Zosma, a party, or both. It also heads the world roster, which is
+ * why the roster button can be switched off. The button asks its host to
+ * open the roster (`rosterRequested`) rather than opening it, because the
+ * roster embeds this row and the two must not import each other.
+ *
+ * Every control is a native button inside the dialog frame, so keyboard,
+ * pad (the dialog service drives focus) and touch all reach it. The status
+ * line is a polite live region: joining, a refusal or a lost world is
+ * announced without moving focus.
+ */
+@Component({
+    selector: 'app-zosma-row',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (view(); as v) {
+        @if (v.kind !== 'hidden') {
+        <section class="zosma" [attr.aria-label]="t('story.zosma.row.aria')">
+            <p class="status" role="status">{{ statusText(v) }}</p>
+            <div class="actions">
+                @switch (v.kind) {
+                @case ('join') {
+                <button type="button" class="pmd-button join" (click)="join('auto')">
+                    {{ t('story.zosma.row.join') }}
+                </button>
+                }
+                @case ('in') {
+                @if (rosterButton()) {
+                <button type="button" class="pmd-button roster" (click)="rosterRequested.emit()">
+                    {{ t('story.zosma.row.roster') }}
+                </button>
+                }
+                <button type="button" class="pmd-button leave" (click)="leave()">
+                    {{ t('story.zosma.row.leave') }}
+                </button>
+                }
+                @case ('connecting') {
+                <button type="button" class="pmd-button leave" (click)="leave()">
+                    {{ t('story.zosma.row.cancel') }}
+                </button>
+                }
+                @case ('sign-in') {
+                <button type="button" class="pmd-button sign-in" (click)="signIn()">
+                    {{ t('story.zosma.row.sign-in') }}
+                </button>
+                }
+                @case ('unavailable') {
+                <button type="button" class="pmd-button join" (click)="join(requested())">
+                    {{ t('story.zosma.row.retry') }}
+                </button>
+                }
+                }
+            </div>
+            @if (v.kind === 'full' && v.next; as next) {
+            <!-- The next world's own row: the overflow a full Zosma opens (§4). -->
+            <div class="next">
+                <p class="status">
+                    {{ t('story.zosma.row.count', { world: next.name, population: next.population, capacity: next.capacity }) }}
+                </p>
+                <button type="button" class="pmd-button join" (click)="join(next.id)">
+                    {{ t('story.zosma.row.join-world', { world: next.name }) }}
+                </button>
+            </div>
+            }
+        </section>
+        }
+        }
+    `,
+    styles: [
+        `
+            /* Screen space (a CDK pane): real px, and an explicit unitless
+               line-height, per the pane rule. */
+            .zosma {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 6px 8px;
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.06);
+                line-height: 1.35;
+            }
+
+            .status {
+                margin: 0;
+                font-size: 12px;
+            }
+
+            .actions,
+            .next {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .next {
+                padding-top: 6px;
+                border-top: 1px dashed rgba(255, 255, 255, 0.25);
+            }
+
+            .actions:empty {
+                display: none;
+            }
+        `,
+    ],
+})
+export class ZosmaRowComponent {
+    private readonly trans = inject(TranslationService);
+    private readonly session = inject(PartySessionService);
+    private readonly directory = inject(WorldDirectoryService);
+    private readonly auth = inject(PmdAuthService);
+    private readonly dialogs = inject(DialogService);
+
+    /** The roster opens from here in Play Together; the roster's own copy of the row switches it off. */
+    readonly rosterButton = input(true);
+    /** "Who's here": the host opens the world roster. */
+    readonly rosterRequested = output();
+
+    private readonly configured = !!environment.worldUrl;
+    /** undefined until `GET /worlds` has answered this dialog at least once. */
+    private readonly worlds = signal<WorldDirectory | null | undefined>(undefined);
+    /** What the last Join asked for, so a refusal names that world and Retry asks again. */
+    protected readonly requested = signal('auto');
+
+    protected readonly view = computed<ZosmaRowView>(() =>
+        zosmaRowView({
+            configured: this.configured,
+            signedIn: this.auth.isSignedIn(),
+            state: this.session.worldState(),
+            worldId: this.session.worldId(),
+            rosterSize: this.session.worldRoster().length,
+            directory: this.worlds(),
+            requested: this.requested(),
+        }),
+    );
+
+    constructor() {
+        if (!this.configured) return;
+        // Fresh on open, and again whenever a join lands, is refused or is
+        // lost: "full, plus the next world" needs the population as it is
+        // NOW, not as it was when the dialog opened.
+        effect(() => {
+            if (this.session.worldState().state !== 'connecting') untracked(() => this.refresh());
+        });
+    }
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    protected statusText(view: ZosmaRowView): string {
+        switch (view.kind) {
+            case 'join':
+                return view.population === null
+                    ? view.name
+                    : this.t('story.zosma.row.count', {
+                          world: view.name,
+                          population: view.population,
+                          capacity: view.capacity,
+                      });
+            case 'in':
+                return this.t('story.zosma.row.in', {
+                    world: view.name,
+                    population: view.population,
+                    capacity: view.capacity,
+                });
+            case 'connecting':
+                return this.t('story.zosma.row.connecting', { world: view.name });
+            case 'sign-in':
+                return this.t('story.zosma.row.signed-out', { world: view.name });
+            case 'full':
+                return view.next
+                    ? this.t('story.zosma.row.full', { world: view.name })
+                    : this.t('story.zosma.row.all-full');
+            case 'unavailable':
+                return this.t('story.zosma.row.unavailable', { world: view.name });
+            case 'update':
+                return this.t('story.zosma.row.update', { world: view.name });
+            case 'hidden':
+                return '';
+        }
+    }
+
+    protected join(world: string): void {
+        this.requested.set(world);
+        this.session.joinWorld(world);
+    }
+
+    protected leave(): void {
+        this.session.leaveWorld();
+    }
+
+    protected signIn(): void {
+        this.dialogs.open(SignInDialogComponent);
+    }
+
+    private refresh(): void {
+        void this.directory.load().then(worlds => this.worlds.set(worlds));
+    }
+}

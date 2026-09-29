@@ -1,12 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { WorldTicketRefusal } from '../../../shared/lib/multiplayer/world-room';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
-/** Why api-time would not mint a world ticket. `world_closed` is the beta gate (doc 50 §8). */
+/** api-time could not be asked, or did not answer with a ticket: one failed attempt. */
 export class WorldTicketError extends Error {
-    constructor(readonly code: 'signed_out' | 'world_closed' | 'unavailable') {
+    constructor(readonly code: 'unavailable') {
         super(`world ticket: ${code}`);
     }
 }
@@ -19,7 +20,10 @@ export class WorldTicketError extends Error {
  *
  * Rejects rather than returning null, because that is what `WorldRoom`'s
  * `getTicket` is: a rejection is a failed attempt, and five of them are
- * "Lost connection to Zosma".
+ * "Lost connection to Zosma". Two rejections are answers instead, and end
+ * the room at once (`WorldTicketRefusal`): no session is `auth` ("Sign in to
+ * join Zosma"), and api-time's `world_closed` beta gate is `closed`, which
+ * hides the Zosma row (doc 50 §7.3).
  */
 @Injectable({ providedIn: 'root' })
 export class WorldTicketService {
@@ -27,7 +31,7 @@ export class WorldTicketService {
 
     async ticket(): Promise<string> {
         const token = await this.auth.getValidAccessToken();
-        if (!token) throw new WorldTicketError('signed_out');
+        if (!token) throw new WorldTicketRefusal('auth');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
         try {
@@ -38,13 +42,14 @@ export class WorldTicketService {
             });
             const body: unknown = await res.json().catch(() => null);
             if (res.status === 403 && codeOf(body) === 'world_closed') {
-                throw new WorldTicketError('world_closed');
+                throw new WorldTicketRefusal('closed');
             }
             const ticket = res.ok ? ticketOf(body) : null;
             if (ticket === null) throw new WorldTicketError('unavailable');
             return ticket;
         } catch (error) {
-            throw error instanceof WorldTicketError ? error : new WorldTicketError('unavailable');
+            if (error instanceof WorldTicketRefusal || error instanceof WorldTicketError) throw error;
+            throw new WorldTicketError('unavailable');
         } finally {
             clearTimeout(timer);
         }

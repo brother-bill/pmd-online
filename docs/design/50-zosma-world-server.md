@@ -418,6 +418,32 @@ your world room (a server id, their pseudonym).
   not on the allow-list (§8), and the server's `WORLD_OPEN=false` refuses
   everyone. **Launch** means one PR setting `worldUrl` in prod, plus setting
   the allow-list to `*`.
+- **Shipped (1b-8).** What the build settled beyond the text above:
+  - The row (`zosma-row/`) is a pure function of `worldState()`, the
+    directory and the sign-in state (`zosmaRowView`), and it heads both the
+    Party tab of Play Together and the world roster. The roster also opens
+    from the town Tab menu, as a row after Co-op that exists only while the
+    row is not hidden.
+  - A ticket api-time will not mint is an answer, not a failed attempt:
+    `WorldTicketService` rejects with `WorldTicketRefusal` (`auth` when
+    signed out, `closed` for `world_closed`), and `WorldRoom` ends refused at
+    once instead of spending five retries and reading as "lost". That is
+    what makes "hidden when closed" and "Sign in to join Zosma" reachable
+    from `worldState()`.
+  - Hidden: no `worldUrl`, `refused{closed}`, or a directory with no open
+    world. Sign in: signed out before a join, or `refused{auth}`.
+    Unavailable (with Try again): the directory failed, `lost` for any
+    reason, or `refused{banned}`. Full: the next world with room from a
+    directory re-read on the refusal, joined by id; with none, "All worlds
+    are full; start a party instead".
+  - Roster rows: ourselves first, then our party (by `wid`), then everyone
+    else by pseudonym. Mute & hide is offered on strangers only. Our own
+    party is never hidden (§10.3), and we hear them by their team name,
+    which the party's own mute covers.
+  - The roster draws the party tag with the same `partyTagMark` the ghost
+    labels use (1b-6's `party-tag.config.ts`, §7.1), so a party looks the
+    same on its ghosts and on its roster rows. A row shows it as
+    "▲ Party K": the coloured shape is decoration, and the words carry it.
 
 ## §7a Parties in Zosma (added by #1114)
 
