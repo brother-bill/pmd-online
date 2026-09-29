@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    afterNextRender,
+    effect,
+    inject,
+    input,
+} from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -6,6 +15,7 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
 import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
+import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
 
 /**
  * The one retro dialog panel. Every game dialog projects into this frame
@@ -125,6 +135,46 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
  * as broken. The input is a string union rather than a boolean for exactly
  * that reason — `[size]="onBoard() ? 'full' : 'auto'"` says what each state
  * is, and leaves room for a third kind without a second flag.
+ *
+ * ## Height changes: held, then eased once
+ *
+ * The owner, 2026-09-29: "All dialogs in pmd online are a little jarring
+ * when switching tabs/content takes up different space when items are
+ * loading in. It makes the dialog container flicker as it expands to fit
+ * the content." A tab switch destroys one panel and mounts the next empty; a
+ * store fills it a frame or three later; each of those was a resize, and the
+ * frame — centred in its pane — jumped at both edges for every one.
+ *
+ * So inside a CDK dialog the frame HOLDS its height while its content
+ * changes, waits for the content to go quiet, and then eases (180ms
+ * ease-out) to where it settled, in one move. Growth goes as soon as the
+ * content is quiet; shrinking waits a little longer, because a panel is
+ * most often short because it has not loaded yet. Under
+ * `prefers-reduced-motion` it is the same hold and the same wait with the
+ * ease taken out: one change instead of several, never an animation.
+ * `FrameHeightSmoother` is the machine and `DIALOG_RESIZE`
+ * (`shared/config/dialog-motion.config.ts`) holds its numbers.
+ *
+ * The approach — animate to each settled height — was chosen over the
+ * other obvious one, holding the frame at the tallest height it has ever
+ * shown for the life of the dialog. That one never moves on a tab switch,
+ * but a dialog with phases (the Play Yard's menu, then its full-screen
+ * board, then the menu again) would keep four buttons in a board-sized
+ * panel, which reads as broken; and it cannot help the first time a panel
+ * loads, which is the growth the owner reported.
+ *
+ * What it costs consumers: nothing, and nothing to opt into. The frame
+ * measures what its stylesheet — and yours — would make it, with its own
+ * inline height lifted, so a fixed-height dialog measures the same every
+ * time and never moves, `size="full"` measures its caps, and a dialog that
+ * switches between those states eases between them. Two consequences worth
+ * knowing:
+ * - for up to ~200ms after content grows, the body is shorter than its
+ *   content. The scroll region holds its scrollbar where it was until the
+ *   frame settles (`PmdDialogFrameMotion`), so that moment never grows a
+ *   bar or re-wraps the text;
+ * - the frame carries an inline `height`. Style it from your stylesheet as
+ *   before; that is exactly what gets measured.
  */
 @Component({
     selector: 'app-pmd-dialog-frame',
@@ -135,7 +185,7 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
     ],
-    providers: [PmdDialogLists, PmdDialogFrameName],
+    providers: [PmdDialogLists, PmdDialogFrameName, PmdDialogFrameMotion],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
@@ -393,6 +443,8 @@ export class PmdDialogFrameComponent {
     readonly size = input<'auto' | 'full'>('auto');
 
     private readonly regionName = inject(PmdDialogFrameName);
+    private readonly motion = inject(PmdDialogFrameMotion);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
     /** Null when the frame is used outside a CDK dialog (home editor). */
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {
@@ -408,5 +460,17 @@ export class PmdDialogFrameComponent {
             applyDialogName(this.dialogRef, name);
             this.regionName.value.set(name);
         });
+
+        // Height smoothing is for DIALOGS — a panel whose height is its
+        // content's. A frame outside one (the home editor's palette) is sized
+        // by its own insets and has nothing to smooth. See "Height changes".
+        if (this.dialogRef) {
+            let smoother: FrameHeightSmoother | null = null;
+            afterNextRender(() => {
+                smoother = new FrameHeightSmoother(this.host, this.motion.settling);
+                smoother.start();
+            });
+            inject(DestroyRef).onDestroy(() => smoother?.destroy());
+        }
     }
 }
