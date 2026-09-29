@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -11,6 +11,7 @@ import { FeatureGateService } from '../town/feature-gate.service';
 import { EmoteService } from '../emote/emote.service';
 import { baseQuickChatIds } from '../../../shared/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { hashTeamName } from '../../../shared/lib/chat/chat-protocol';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
 
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
@@ -36,12 +37,26 @@ vi.mock('phaser', async () =>
 /** Echoes the key back, so assertions read the KEY and never English prose. */
 const fakeTranslate = { instant: (key: string) => key };
 
+interface FakePeer {
+    peerId: string;
+    name: string;
+    badge: string;
+    /** A party member's world id (doc 50 §7.2). */
+    wid?: string;
+}
+
 class FakeSession {
     readonly shareCode = signal<string | null>(null);
     readonly isActive = signal(false);
-    readonly peers = signal<{ peerId: string; name: string; badge: string }[]>([]);
+    readonly peers = signal<FakePeer[]>([]);
+    readonly inWorld = signal(false);
+    readonly worldId = signal<string | null>(null);
+    /** World presence standing here, keyed by world id (`townPeersIn`'s strangers). */
+    readonly worldPeers = signal<FakePeer[]>([]);
+    readonly worldRoster = signal<{ id: string; alias: string; room: string | null }[]>([]);
+    readonly hasCompany = computed(() => this.isActive() || this.inWorld());
     readonly sent: Record<string, unknown>[] = [];
-    onChat?: (payload: unknown, fromPeerId: string) => void;
+    onChat?: (payload: unknown, fromPeerId: string, via?: 'world' | 'party') => void;
 
     sendChat(payload: Record<string, unknown>): void {
         this.sent.push(payload);
@@ -50,6 +65,38 @@ class FakeSession {
     join(code: string): void {
         this.shareCode.set(code);
         this.isActive.set(true);
+    }
+
+    leave(): void {
+        this.shareCode.set(null);
+        this.isActive.set(false);
+        this.peers.set([]);
+    }
+
+    /** `joinWorld` + `welcome`, in one step. */
+    enterWorld(id = 'zosma'): void {
+        this.inWorld.set(true);
+        this.worldId.set(id);
+    }
+
+    leaveWorld(): void {
+        this.inWorld.set(false);
+        this.worldId.set(null);
+        this.worldPeers.set([]);
+        this.worldRoster.set([]);
+    }
+
+    partyPeerForWorldId(worldPeerId: string): string | null {
+        return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;
+    }
+
+    townPeersIn(): FakePeer[] {
+        const members = new Set(this.peers().map(peer => peer.wid).filter(Boolean));
+        return [...this.peers(), ...this.worldPeers().filter(peer => !members.has(peer.peerId))];
+    }
+
+    localWhereabouts() {
+        return { location: 'hub', floor: 0 };
     }
 }
 
@@ -299,6 +346,299 @@ describe('ChatService — a line that arrives before its sender is known', () =>
             TestBed.tick();
 
             expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * Chat across two rooms (doc 50 §7a.4, §10.4 A; #1114 ticket 1b-7).
+ *
+ * In Zosma a player holds a world room (strangers standing here, by
+ * pseudonym) and may hold a party room beside it (party-mates, by team
+ * name). Quick Chat and emotes ride both; Team Talk rides the party only.
+ * A party-mate standing here is heard twice and logged once, and the log
+ * outlives a party change but not a world change.
+ */
+describe('ChatService — two rooms', () => {
+    const phrase = () => baseQuickChatIds()[0];
+    const quick = (seq: number, ts = 1000 + seq) => ({ k: 'q', p: phrase(), t: '', ts, seq });
+    const talk = (text: string, seq: number) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq });
+
+    it('drops Team Talk that arrives through the world, whoever sent it', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-stranger', name: 'Brave Lotad', badge: '⚪' }]);
+
+            ui.session.onChat?.(talk('hello strangers', 0), 'w-stranger', 'world');
+            TestBed.tick();
+            expect(ui.chat.entries(), 'free text never comes from strangers').toEqual([]);
+
+            // A party-mate's `t` through the world is dropped too: Team Talk
+            // lives in the party room, and a copy in the world is a relay bug.
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([
+                { peerId: 'p-mate', name: 'Team Rascal', badge: '⚪', wid: 'w-mate' },
+            ]);
+            TestBed.tick();
+            ui.session.onChat?.(talk('psst', 1), 'w-mate', 'world');
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+
+            // …and it is not parked for later either.
+            ui.session.worldRoster.set([{ id: 'w-late', alias: 'Calm Wooper', room: 'hub' }]);
+            ui.session.onChat?.(talk('late', 0), 'w-late', 'world');
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('names a stranger by pseudonym — from presence, or from the roster before it', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '🥈' }]);
+            ui.session.worldRoster.set([{ id: 'w-b', alias: 'Calm Wooper', room: 'hub' }]);
+
+            ui.session.onChat?.(quick(0), 'w-a', 'world');
+            ui.session.onChat?.({ k: 'e', p: 'emoji.happy', t: '', ts: 1001, seq: 0 }, 'w-b', 'world');
+
+            expect(ui.chat.entries().map(e => [e.peerId, e.name, e.kind])).toEqual([
+                ['w-a', 'Brave Lotad', 'q'],
+                ['w-b', 'Calm Wooper', 'e'],
+            ]);
+            // The bubble is keyed on the world id — which is what the
+            // stranger's ghost is drawn under.
+            expect(ui.bubbles.map(b => b.speakerId)).toEqual(['w-a', 'w-b']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a stranger unknown to presence AND roster waits, then renders when they land', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.onChat?.(quick(0), 'w-a', 'world');
+            expect(ui.chat.entries()).toEqual([]);
+
+            ui.session.worldRoster.set([{ id: 'w-a', alias: 'Brave Lotad', room: 'hub' }]);
+            TestBed.tick();
+            expect(ui.chat.entries().map(e => e.name)).toEqual(['Brave Lotad']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('logs a party-mate once when both rooms carry the same line — either order', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([
+                { peerId: 'p-mate', name: 'Team Rascal', badge: '⚪', wid: 'w-mate' },
+            ]);
+            // In the world they are on the roster too, under their alias —
+            // which is what an unmapped world copy would render as.
+            ui.session.worldRoster.set([{ id: 'w-mate', alias: 'Shy Pichu', room: 'hub' }]);
+            TestBed.tick();
+
+            // Party first (P2P is usually sooner), then the world's copy.
+            ui.session.onChat?.(quick(0), 'p-mate');
+            ui.session.onChat?.(quick(0), 'w-mate', 'world');
+            // World first this time.
+            ui.session.onChat?.(quick(1), 'w-mate', 'world');
+            ui.session.onChat?.(quick(1), 'p-mate');
+            TestBed.tick();
+
+            expect(ui.chat.entries().map(e => [e.peerId, e.name, e.seq])).toEqual([
+                ['p-mate', 'Team Rascal', 0],
+                ['p-mate', 'Team Rascal', 1],
+            ]);
+            expect(ui.bubbles, 'one bubble per line, not per room').toHaveLength(2);
+            expect(ui.chat.unread()).toBe(2);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('accepting a party keeps the world lines and drops only the party-only ones', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([
+                { peerId: 'p-mate', name: 'Team Rascal', badge: '⚪', wid: 'w-mate' },
+                { peerId: 'p-far', name: 'Team Far', badge: '⚪', wid: 'w-far' },
+            ]);
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            TestBed.tick();
+
+            ui.session.onChat?.(quick(0), 'w-a', 'world'); // a stranger, here
+            ui.session.onChat?.(quick(0), 'p-mate'); // a mate, here: both rooms…
+            ui.session.onChat?.(quick(0), 'w-mate', 'world'); // …so the world heard it
+            ui.session.onChat?.(quick(0), 'p-far'); // a mate elsewhere in town: party only
+            ui.session.onChat?.(talk('party secret', 1), 'p-mate'); // Team Talk: party only
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true); // ours, said in the world
+            TestBed.tick();
+            expect(ui.chat.entries()).toHaveLength(5);
+
+            // Accept an invite into another party.
+            ui.session.leave();
+            ui.session.join('ZYXWVU');
+            TestBed.tick();
+
+            expect(ui.chat.entries().map(e => e.peerId).sort()).toEqual(
+                ['p-mate', 'self', 'w-a'].sort(),
+            );
+            expect(
+                ui.chat.entries().some(e => e.kind === 't'),
+                'nothing said to one party reaches the next (doc 23)',
+            ).toBe(false);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('our own Team Talk is a party line: it goes with the party', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.join('QK7PW3');
+            expect(ui.chat.sendTeamTalk('just us')).toBe(true);
+
+            ui.session.leave();
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('outside a world, a party change still wipes everything (doc 23)', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'p-mate', name: 'Team Rascal', badge: '⚪' }]);
+            TestBed.tick();
+            ui.session.onChat?.(quick(0), 'p-mate');
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true);
+            expect(ui.chat.entries()).toHaveLength(2);
+
+            ui.session.leave();
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.chat.unread()).toBe(0);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('leaving the world wipes the log — and so does moving to another world', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.(quick(0), 'w-a', 'world');
+            expect(ui.chat.entries()).toHaveLength(1);
+
+            ui.session.leaveWorld();
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.chat.unread()).toBe(0);
+
+            ui.session.enterWorld('zosma');
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.(quick(1), 'w-a', 'world');
+            expect(ui.chat.entries()).toHaveLength(1);
+            ui.session.worldId.set('zosma-2');
+            TestBed.tick();
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('the welcome of the world we are joining is not a world change', async () => {
+        const ui = await setup();
+        try {
+            // `joinWorld`: held and connecting, no id yet.
+            ui.session.inWorld.set(true);
+            TestBed.tick();
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true);
+
+            ui.session.worldId.set('zosma');
+            TestBed.tick();
+            expect(ui.chat.entries()).toHaveLength(1);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a line parked under one (world, party) is not delivered under another', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.onChat?.(quick(0), 'w-a', 'world');
+            // A party change before the stranger's presence lands…
+            ui.session.join('QK7PW3');
+            TestBed.tick();
+            ui.session.worldRoster.set([{ id: 'w-a', alias: 'Brave Lotad', room: 'hub' }]);
+            TestBed.tick();
+            expect(ui.chat.entries(), 'said before the party changed').toEqual([]);
+
+            // …whereas one parked and resolved in the same pair renders.
+            ui.session.onChat?.(quick(1), 'w-b', 'world');
+            ui.session.worldRoster.set([
+                { id: 'w-a', alias: 'Brave Lotad', room: 'hub' },
+                { id: 'w-b', alias: 'Calm Wooper', room: 'hub' },
+            ]);
+            TestBed.tick();
+            expect(ui.chat.entries().map(e => e.name)).toEqual(['Calm Wooper']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('sends: Quick Chat and emotes with any company, Team Talk only in a party', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            expect(ui.chat.sendQuickChat(phrase())).toBe(true);
+            ui.chat.resetSession(); // the throttle, not the rule under test
+            expect(ui.chat.sendEmote('emoji.happy')).toBe(true);
+            ui.chat.resetSession();
+            // Local only in the world with no party — still a line and a
+            // bubble, never the wire.
+            expect(ui.chat.sendTeamTalk('hello?')).toBe(true);
+            expect(ui.session.sent.map(p => p['k'])).toEqual(['q', 'e']);
+
+            ui.session.join('QK7PW3');
+            ui.chat.resetSession();
+            expect(ui.chat.sendTeamTalk('now the party hears')).toBe(true);
+            expect(ui.session.sent.map(p => p['k'])).toEqual(['q', 'e', 't']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('mutes a stranger by the hash of the name they are shown under', async () => {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.chat.toggleMute('Brave Lotad');
+            expect(ui.profile.settings['chatMutedNameHashes']).toBe(hashTeamName('Brave Lotad'));
+
+            ui.session.onChat?.({ k: 'e', p: 'emoji.happy', t: '', ts: 1000, seq: 0 }, 'w-a', 'world');
+            ui.session.onChat?.(quick(1), 'w-a', 'world');
+            // A muted emote is gone; muted Quick Chat keeps only its glyph.
+            expect(ui.chat.entries().map(e => [e.kind, e.text])).toEqual([['q', '']]);
         } finally {
             ui.release();
         }
