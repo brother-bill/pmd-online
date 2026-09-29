@@ -1,0 +1,277 @@
+import { TestBed } from '@angular/core/testing';
+import type { joinRoom } from 'trystero';
+import {
+    WORLD_ACTIONS,
+    WORLD_CAPACITY_MAX,
+    WORLD_CHAT_KINDS_DEFAULT,
+    WORLD_MAX_FRAME_BYTES,
+    WORLD_PAYLOAD_LIMITS,
+    WORLD_PROTOCOL_VERSION,
+    WORLD_PUBLIC_ROOMS,
+    WorldChatKindSchema,
+    WorldClientFrameSchema,
+    WorldServerFrameSchema,
+    parseWorldClientFrame,
+    parseWorldServerFrame,
+} from '@singularity/pmd-contracts';
+import { JOIN_ROOM, PartySessionService } from '../../../core/services/party/party-session.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
+import type { ChatKind } from '../chat/chat-protocol';
+
+/**
+ * Pins `libs/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
+ * against the client it has to fit. pmd-contracts has no test runner of its
+ * own, so its specs live here, beside the multiplayer code the world plugs
+ * into.
+ *
+ * The allow-list check does not scan the service's source: it joins a party
+ * through a recording `JOIN_ROOM` fake and reads back every action the
+ * service actually declared, including the ones built in loops
+ * (`KITCHEN_ACTIONS`, the spar channels).
+ */
+
+interface Sent {
+    name: string;
+    payload: unknown;
+}
+
+/** Records every `makeAction` name and every payload sent on it. */
+function recordingRoom(): { declared: Set<string>; sent: Sent[] } {
+    const declared = new Set<string>();
+    const sent: Sent[] = [];
+    const fake: typeof joinRoom = (() => ({
+        makeAction: (name: string) => {
+            declared.add(name);
+            return {
+                send: (payload: unknown) => {
+                    sent.push({ name, payload });
+                    return Promise.resolve();
+                },
+            };
+        },
+        leave: vi.fn(),
+    })) as unknown as typeof joinRoom;
+    TestBed.overrideProvider(JOIN_ROOM, { useValue: fake });
+    return { declared, sent };
+}
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+const QUICK_CHAT = { k: 'q', p: 'greet.hello', t: '', ts: 1_727_600_000_000, seq: 3 };
+
+describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
+    describe('rooms', () => {
+        it('are all presence locations the client can broadcast', () => {
+            for (const room of WORLD_PUBLIC_ROOMS) expect(PRESENCE_LOCATIONS).toContain(room);
+        });
+
+        it('leave out dungeon and plot, which map to no room (§5.1)', () => {
+            const rooms: readonly string[] = WORLD_PUBLIC_ROOMS;
+            expect(rooms).not.toContain('dungeon');
+            expect(rooms).not.toContain('plot');
+        });
+    });
+
+    describe('the allow-list against PartySessionService', () => {
+        let session: PartySessionService | undefined;
+        beforeEach(() => {
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: SaveService,
+                        useValue: {
+                            getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
+                            getLeader: async () => ({ species: 'Pikachu' }),
+                        },
+                    },
+                ],
+            });
+        });
+        afterEach(async () => {
+            await session?.leaveParty();
+            session = undefined;
+            TestBed.resetTestingModule();
+        });
+
+        async function join() {
+            const room = recordingRoom();
+            session = TestBed.runInInjectionContext(() => new PartySessionService());
+            await session.joinParty('ABCDEF');
+            return room;
+        }
+
+        it('names only actions the service declares, each within Trystero’s 12-byte cap', async () => {
+            const { declared } = await join();
+            expect(declared.size).toBeGreaterThan(0);
+            for (const actions of Object.values(WORLD_ACTIONS)) {
+                for (const name of Object.keys(actions)) {
+                    expect(declared, name).toContain(name);
+                    expect(byteLength(name), name).toBeLessThanOrEqual(12);
+                }
+            }
+        });
+
+        it('rides phase 1 as presence (state), chat and emote (msg)', () => {
+            expect(WORLD_ACTIONS[1]).toEqual({ presence: 'state', chat: 'msg', emote: 'msg' });
+        });
+
+        it('fits the presence record the service really sends into one state frame', async () => {
+            const { sent } = await join();
+            session!.updateLocalStatus({ location: 'hub', x: 120, y: 88 });
+            const presence = sent.filter(s => s.name === 'presence').at(-1);
+            expect(presence).toBeDefined();
+            const frame = { t: 'state', a: 'presence', d: presence!.payload, full: 1 };
+            const text = JSON.stringify(frame);
+            expect(byteLength(text)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldClientFrame(text)).toEqual(frame);
+        });
+
+        it('fits the emote payload the service really sends into one msg frame', async () => {
+            const { sent } = await join();
+            session!.sendEmote('Tackle');
+            const emote = sent.find(s => s.name === 'emote');
+            expect(emote).toBeDefined();
+            const frame = { t: 'msg', a: 'emote', d: emote!.payload };
+            expect(parseWorldClientFrame(JSON.stringify(frame))).toEqual(frame);
+        });
+    });
+
+    describe('client → server frames', () => {
+        const valid = {
+            hello: { t: 'hello', v: WORLD_PROTOCOL_VERSION, ticket: 'eyJ.a.b', world: 'auto', build: '2026.9.29' },
+            resume: { t: 'hello', v: WORLD_PROTOCOL_VERSION, resume: 'r.tok', world: 'zosma', build: '2026.9.29' },
+            room: { t: 'room', key: 'north' },
+            noRoom: { t: 'room', key: null },
+            state: { t: 'state', a: 'presence', d: { x: 12, y: 40, dir: 'down', mv: 1 } },
+            fullState: { t: 'state', a: 'presence', d: { name: 'Team', x: 0 }, full: 1 },
+            msg: { t: 'msg', a: 'chat', d: QUICK_CHAT },
+            whisper: { t: 'msg', a: 'emote', d: { move: 'Tackle' }, to: 'p-7' },
+        };
+
+        for (const [name, frame] of Object.entries(valid)) {
+            it(`round-trips ${name}`, () => {
+                expect(WorldClientFrameSchema.parse(frame)).toEqual(frame);
+                expect(parseWorldClientFrame(JSON.stringify(frame))).toEqual(frame);
+            });
+        }
+
+        const tooManyKeys = Object.fromEntries(
+            Array.from({ length: WORLD_PAYLOAD_LIMITS.maxKeys + 1 }, (_, i) => [`k${i}`, i]),
+        );
+        const malformed: Record<string, unknown> = {
+            'hello with both ticket and resume': { ...valid.hello, resume: 'r.tok' },
+            'hello with neither': { t: 'hello', v: 1, world: 'auto', build: 'x' },
+            'hello to a world id that is not a slug': { ...valid.hello, world: 'Zosma!' },
+            'room into a dungeon': { t: 'room', key: 'dungeon' },
+            'state on a channel other than presence': { t: 'state', a: 'chat', d: QUICK_CHAT },
+            'state with a nested payload': { t: 'state', a: 'presence', d: { pos: { x: 1 } } },
+            'state with a boolean': { t: 'state', a: 'presence', d: { mv: true } },
+            'state with too many keys': { t: 'state', a: 'presence', d: tooManyKeys },
+            'msg on a 13-byte action': { t: 'msg', a: 'floorHistReqX', d: {} },
+            'msg with an overlong string': {
+                t: 'msg',
+                a: 'chat',
+                d: { ...QUICK_CHAT, t: 'x'.repeat(WORLD_PAYLOAD_LIMITS.maxStringChars + 1) },
+            },
+            'an unknown frame': { t: 'roster' },
+            'a server frame': { t: 'bye', reason: 'idle' },
+        };
+
+        for (const [name, frame] of Object.entries(malformed)) {
+            it(`rejects ${name}`, () => {
+                expect(WorldClientFrameSchema.safeParse(frame).success).toBe(false);
+                expect(parseWorldClientFrame(JSON.stringify(frame))).toBeNull();
+            });
+        }
+
+        it('rejects a frame over WORLD_MAX_FRAME_BYTES before parsing it', () => {
+            // Every value within its own bound; only the whole is too big.
+            const d = Object.fromEntries(
+                Array.from({ length: 16 }, (_, i) => [`k${i}`, 'é'.repeat(200)]),
+            );
+            const text = JSON.stringify({ t: 'state', a: 'presence', d });
+            expect(WorldClientFrameSchema.safeParse(JSON.parse(text)).success).toBe(true);
+            expect(byteLength(text)).toBeGreaterThan(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldClientFrame(text)).toBeNull();
+        });
+
+        it('rejects text that is not JSON', () => {
+            expect(parseWorldClientFrame('{"t":"hello"')).toBeNull();
+        });
+
+        it('accepts another protocol version, so the server can refuse it by name', () => {
+            expect(parseWorldClientFrame(JSON.stringify({ ...valid.hello, v: 2 }))).not.toBeNull();
+        });
+    });
+
+    describe('server → client frames', () => {
+        const valid = {
+            welcome: {
+                t: 'welcome',
+                self: 'p-7',
+                world: { id: 'zosma', name: 'Zosma', capacity: 50 },
+                resume: 'r.tok',
+            },
+            refuse: { t: 'refuse', reason: 'full' },
+            peers: {
+                t: 'peers',
+                room: 'hub',
+                join: [{ id: 'p-2', d: { name: 'Brave Charizard #4821', x: 3, y: 4 } }],
+                leave: ['p-3'],
+            },
+            leaveAll: { t: 'peers', room: null, join: [], leave: ['p-2', 'p-3'] },
+            tick: { t: 'tick', s: { 'p-2': { x: 4 }, 'p-3': { dir: 'up', mv: 0 } } },
+            msg: { t: 'msg', a: 'chat', d: QUICK_CHAT, from: 'p-2' },
+            bye: { t: 'bye', reason: 'moved' },
+        };
+
+        for (const [name, frame] of Object.entries(valid)) {
+            it(`round-trips ${name}`, () => {
+                expect(WorldServerFrameSchema.parse(frame)).toEqual(frame);
+                expect(parseWorldServerFrame(JSON.stringify(frame))).toEqual(frame);
+            });
+        }
+
+        const crowd = Array.from({ length: WORLD_CAPACITY_MAX + 1 }, (_, i) => `p-${i}`);
+        const malformed: Record<string, unknown> = {
+            'welcome without resume': { ...valid.welcome, resume: undefined },
+            'welcome over the capacity ceiling': {
+                ...valid.welcome,
+                world: { ...valid.welcome.world, capacity: WORLD_CAPACITY_MAX + 1 },
+            },
+            'refuse for an unknown reason': { t: 'refuse', reason: 'nope' },
+            'peers into a dungeon': { ...valid.peers, room: 'dungeon' },
+            'peers naming more than a world holds': { ...valid.peers, leave: crowd },
+            'tick with a nested payload': { t: 'tick', s: { 'p-2': { pos: { x: 1 } } } },
+            'tick naming more than a world holds': {
+                t: 'tick',
+                s: Object.fromEntries(crowd.map(id => [id, { x: 1 }])),
+            },
+            'msg without a sender': { t: 'msg', a: 'chat', d: QUICK_CHAT },
+            'bye for an unknown reason': { t: 'bye', reason: 'bored' },
+            'a client frame': { t: 'room', key: 'hub' },
+        };
+
+        for (const [name, frame] of Object.entries(malformed)) {
+            it(`rejects ${name}`, () => {
+                expect(WorldServerFrameSchema.safeParse(frame).success).toBe(false);
+                expect(parseWorldServerFrame(JSON.stringify(frame))).toBeNull();
+            });
+        }
+    });
+
+    describe('chat kinds (§10.4, decided 2026-09-29: A)', () => {
+        it('keeps free text out of phase 1', () => {
+            const kinds: readonly string[] = WORLD_CHAT_KINDS_DEFAULT;
+            expect(kinds).not.toContain('t');
+            expect([...kinds].sort()).toEqual(['e', 'q']);
+        });
+
+        it('names exactly the kinds the client’s chat protocol has', () => {
+            // Type-level half: a world kind the client does not know fails to compile.
+            const kinds: readonly ChatKind[] = WorldChatKindSchema.options;
+            expect([...kinds].sort()).toEqual(['e', 'q', 't']);
+        });
+    });
+});
