@@ -2221,9 +2221,28 @@ export const BALANCE = {
     chatRateLimitMs: 1000,
     /** Session log line cap — chat is never persisted, this bounds memory. */
     chatLogCap: 200,
-    /** Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs. */
-    chatBubbleMinMs: 2500,
-    chatBubblePerCharMs: 40,
+    /**
+     * Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs.
+     * Was 2500 + 40 (owner 2026-09-29: "chat bubble shouldn't disappear so
+     * quick"): a two-word line was gone in under three seconds, before
+     * anyone walking past had looked up. 60 per char is ~16 chars a second,
+     * a comfortable reading pace, so the 140-char cap holds 12.9 s. The
+     * ambient town chatter paces its lines on the same per-char rate
+     * (`chatterLineDelay`, capped by `hubChatterLineMaxMs`), so the two
+     * still read at one speed.
+     */
+    chatBubbleMinMs: 4500,
+    chatBubblePerCharMs: 60,
+    /**
+     * World px from the speaker's topmost drawn pixel up to a chat bubble's
+     * tail tip (`chatBubbleAnchor`). The anchor used to be a fixed 26 px in
+     * the square and 0.55 x the frame height in the dungeon, and PMD frames
+     * carry 2-20 px of empty padding above the head, so the bubble floated
+     * about its own height clear of it (owner 2026-09-29: "lowered more,
+     * like the whole bubble height"). Small on purpose: the tail should
+     * nearly touch the head.
+     */
+    chatBubbleHeadGapPx: 2,
     /**
      * How long the CLOSED corner log stays up after the newest line before
      * it fades out of the way (owner, 2026-09-20: "the chat when closed is
@@ -2266,6 +2285,22 @@ export const BALANCE = {
     emoteAnimReducedMs: 400,
     /** Reaction bubble (portrait/glyph) lifetime — shorter than a sentence. */
     emoteBubbleMs: 2200,
+    /**
+     * An emoji emote shows its glyph bubble and its PMD `Emote_*` particle
+     * together, both over the head, so the particle is moved clear of the
+     * bubble (owner 2026-09-29: "put the particle above the bubble or to the
+     * side"; `placeEmoteParticle`). Above, its centre sits this far over the
+     * bubble's top edge: 12 is the furthest any of the nine sheets draws
+     * below its centre (Exclaim; Question 10, Sweatdrop 9).
+     */
+    emoteParticleOverBubblePx: 12,
+    /**
+     * How far a particle may draw from its centre in any direction: half the
+     * largest `Emote_*` frame (Sweating, 64x64). "Above" is taken only when
+     * the particle's top would still be on screen by this much; beside the
+     * bubble, the particle's centre sits this far out from the bubble's edge.
+     */
+    emoteParticleReachPx: 32,
     /** Portrait size in world px inside the bubble. The source art is 40×40. */
     emotePortraitWorldPx: 40,
     // ─── Ambient hub chatter (doc 20 §5) ───

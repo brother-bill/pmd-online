@@ -83,4 +83,31 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
             expect(manager.count()).toBe(0);
         }
     });
+
+    it("reads a live bubble's size above its anchor, and nothing once it is gone", () => {
+        const { scene, timers } = stubScene();
+        const manager = new ChatBubbleManager(scene, () => ({
+            setPosition: vi.fn(),
+            destroy: vi.fn(),
+            extent: () => ({ width: 24, height: 18 }),
+        }));
+        expect(manager.extentOf('self')).toBeNull();
+        manager.show('self', 'hello');
+        expect(manager.extentOf('self')).toEqual({ width: 24, height: 18 });
+        timers[0]();
+        expect(manager.extentOf('self')).toBeNull();
+    });
+
+    it('holds a line long enough to read (owner 2026-09-29: "shouldn\'t disappear so quick")', () => {
+        const lifetimes: number[] = [];
+        const manager = new ChatBubbleManager(
+            { time: { delayedCall: (ms: number) => void lifetimes.push(ms) } },
+            () => ({ setPosition: vi.fn(), destroy: vi.fn() }),
+        );
+        manager.show('self', 'hi');
+        manager.show('peer-1', 'x'.repeat(140));
+        // Was 2580 ms for "hi" — gone before anyone walking past looked up.
+        expect(lifetimes[0]).toBeGreaterThanOrEqual(4500);
+        expect(lifetimes[1]).toBeGreaterThan(lifetimes[0]);
+    });
 });

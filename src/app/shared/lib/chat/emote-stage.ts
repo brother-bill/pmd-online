@@ -24,10 +24,13 @@ import type { EmoteDef } from '../../config/emote-registry';
  *   A species with no portrait manifest, or a load that fails, falls back to
  *   the glyph bubble; `PortraitLoaderService` returns null rather than
  *   throwing, so this path is reached, not crashed into.
- * - `emoji` — a PMD row plays its `Emote_*` particle over the head AND
- *   bubbles its glyph; a plain row just bubbles the glyph. The particle is
- *   never the only channel, which is what makes a surface with no particle
- *   layer still show the emote.
+ * - `emoji` — a PMD row bubbles its glyph AND plays its `Emote_*` particle;
+ *   a plain row just bubbles the glyph. The particle is never the only
+ *   channel, which is what makes a surface with no particle layer still show
+ *   the emote. The two go up TOGETHER, and the scene draws the particle
+ *   clear of the bubble — above it, or beside it when above would leave the
+ *   screen (owner 2026-09-29, `placeEmoteParticle`). The glyph goes first so
+ *   the bubble the particle has to clear already exists.
  *
  * Every path ends in something visible. That is the one invariant worth
  * holding onto here: an emote that resolves to nothing is indistinguishable
@@ -153,6 +156,7 @@ export class EmoteStage {
      * The glyph, plus the PMD particle where there is one. Both, never one
      * or the other: the particle is the PMD-native flourish and the glyph is
      * what a log reader, a particle-less surface and a 404 all still get.
+     * Glyph FIRST: the scene places the particle clear of that bubble.
      */
     private performEmoji(speakerId: string, def: EmoteDef): void {
         this.hooks.bubble(speakerId, def.glyph);

@@ -229,6 +229,7 @@ import type { PmdPitPartyMember } from '../../services/database/database.service
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
@@ -1025,24 +1026,11 @@ export class DungeonScene extends BaseScene {
                     : {}),
             }),
         );
-        // The head offset is a WHOLE world px: the bubble snaps to the pixel
-        // the renderer floors the sprite to (speech-bubble.ts (4)), and
-        // floor(y - 13.2) only tracks floor(y) if the 13.2 is whole — a
-        // fractional offset re-opens the one-pixel wobble on a vertical glide.
-        const headOffset = (sprite: { displayHeight: number }): number =>
-            Math.round(sprite.displayHeight * 0.55);
+        // Just over the speaker's own drawn head (bubble-anchor.ts), which
+        // also keeps it still when Idle's taller frame swaps in for Walk's.
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
-            if (key === 'self') {
-                const s = this.player?.sprite;
-                return s ? { x: s.x, y: s.y - headOffset(s) } : null;
-            }
-            const ghost = this.ghostSprites.get(key);
-            return ghost
-                ? {
-                      x: ghost.sprite.x,
-                      y: ghost.sprite.y - headOffset(ghost.sprite),
-                  }
-                : null;
+            const sprite = key === 'self' ? this.player?.sprite : this.ghostSprites.get(key)?.sprite;
+            return sprite ? chatBubbleAnchor(sprite) : null;
         };
         // Emotes (doc 23 §11.3) ride the same speakers and the same bubbles.
         this.emoteStage = createSceneEmoteStage({

@@ -19,6 +19,8 @@ interface Harness {
     particles: string[];
     timers: { ms: number; cb: () => void }[];
     runTimers(): void;
+    /** Every hook call in order — bubbles as `bubble:<text>`, particles as `particle:<sheet>`. */
+    calls: string[];
 }
 
 function harness(
@@ -34,6 +36,7 @@ function harness(
     const idled: string[] = [];
     const particles: string[] = [];
     const timers: Harness['timers'] = [];
+    const calls: string[] = [];
 
     const driver: EmoteDriverLike = {
         direction: 'left',
@@ -45,12 +48,18 @@ function harness(
         driver: () => (options.noDriver ? null : driver),
         // Default: a "full sheet" species — it has everything in the sample.
         hasAnimation: (_id, name) => (options.hasAnimation ?? (() => true))(name),
-        bubble: (speakerId, text, icon) => void bubbles.push({ speakerId, text, icon }),
+        bubble: (speakerId, text, icon) => {
+            calls.push(`bubble:${text}`);
+            bubbles.push({ speakerId, text, icon });
+        },
         loadPortrait:
             options.portrait === undefined
                 ? undefined
                 : () => Promise.resolve(options.portrait ?? null),
-        playParticle: (_id, sheet) => void particles.push(sheet),
+        playParticle: (_id, sheet) => {
+            calls.push(`particle:${sheet}`);
+            particles.push(sheet);
+        },
         delay: (ms, cb) => void timers.push({ ms, cb }),
         reducedMotion: options.reducedMotion,
     };
@@ -63,6 +72,7 @@ function harness(
         particles,
         timers,
         runTimers: () => timers.splice(0).forEach(t => t.cb()),
+        calls,
     };
 }
 
@@ -165,12 +175,23 @@ describe('EmoteStage — portrait (doc 23 §11.3)', () => {
 });
 
 describe('EmoteStage — emoji (doc 23 §11.3)', () => {
-    it('bubbles the glyph AND plays the PMD particle, never one or the other', () => {
+    const pmd = getEmoteDef('emoji.happy')!;
+
+    it('bubbles the glyph AND plays the PMD particle together, never one or the other', () => {
+        // Owner 2026-09-29: shown at the same time, the particle drawn clear
+        // of the bubble (placeEmoteParticle) — not held back until it ends.
         const h = harness();
-        const pmd = getEmoteDef('emoji.happy')!;
         h.stage.perform('self', pmd, 'Happy');
-        expect(h.bubbles[0].text).toBe(pmd.glyph);
+        expect(h.bubbles).toEqual([{ speakerId: 'self', text: pmd.glyph, icon: undefined }]);
         expect(h.particles).toEqual([pmd.sheet]);
+        // Nothing is deferred: no timer stands between the two.
+        expect(h.timers).toEqual([]);
+    });
+
+    it('puts the glyph up FIRST, so the particle has a bubble to clear', () => {
+        const h = harness();
+        h.stage.perform('self', pmd, 'Happy');
+        expect(h.calls).toEqual([`bubble:${pmd.glyph}`, `particle:${pmd.sheet}`]);
     });
 
     it('bubbles a plain glyph row with no particle', () => {
