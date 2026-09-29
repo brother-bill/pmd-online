@@ -2,20 +2,25 @@ import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
 import {
     WORLD_ACTIONS,
+    WORLD_AWAY_RE,
     WORLD_CAPACITY_MAX,
     WORLD_CHAT_KINDS_DEFAULT,
     WORLD_MAX_FRAME_BYTES,
+    WORLD_PARTY_TAG_RE,
     WORLD_PAYLOAD_LIMITS,
+    WORLD_PRESENCE_KEYS,
     WORLD_PROTOCOL_VERSION,
     WORLD_PUBLIC_ROOMS,
     WorldChatKindSchema,
     WorldClientFrameSchema,
     WorldServerFrameSchema,
+    hashString,
     parseWorldClientFrame,
     parseWorldServerFrame,
 } from '@singularity/pmd-contracts';
 import { JOIN_ROOM, PartySessionService } from '../../../core/services/party/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
 
@@ -105,15 +110,22 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const { declared } = await join();
             expect(declared.size).toBeGreaterThan(0);
             for (const actions of Object.values(WORLD_ACTIONS)) {
-                for (const name of Object.keys(actions)) {
-                    expect(declared, name).toContain(name);
+                for (const [name, spec] of Object.entries(actions)) {
                     expect(byteLength(name), name).toBeLessThanOrEqual(12);
+                    // Targeted actions (the party invite) exist only on the world.
+                    if (!('targeted' in spec)) expect(declared, name).toContain(name);
                 }
             }
         });
 
-        it('rides phase 1 as presence (state), chat and emote (msg)', () => {
-            expect(WORLD_ACTIONS[1]).toEqual({ presence: 'state', chat: 'msg', emote: 'msg' });
+        it('rides phase 1 as presence (state), chat, emote and the targeted invite pair (msg)', () => {
+            expect(WORLD_ACTIONS[1]).toEqual({
+                presence: { kind: 'state' },
+                chat: { kind: 'msg' },
+                emote: { kind: 'msg' },
+                pInvite: { kind: 'msg', targeted: true },
+                pInviteRe: { kind: 'msg', targeted: true },
+            });
         });
 
         it('fits the presence record the service really sends into one state frame', async () => {
@@ -143,6 +155,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             resume: { t: 'hello', v: WORLD_PROTOCOL_VERSION, resume: 'r.tok', world: 'zosma', build: '2026.9.29' },
             room: { t: 'room', key: 'north' },
             noRoom: { t: 'room', key: null },
+            away: { t: 'room', key: null, away: 'tiny-woods' },
             state: { t: 'state', a: 'presence', d: { x: 12, y: 40, dir: 'down', mv: 1 } },
             fullState: { t: 'state', a: 'presence', d: { name: 'Team', x: 0 }, full: 1 },
             msg: { t: 'msg', a: 'chat', d: QUICK_CHAT },
@@ -164,6 +177,8 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             'hello with neither': { t: 'hello', v: 1, world: 'auto', build: 'x' },
             'hello to a world id that is not a slug': { ...valid.hello, world: 'Zosma!' },
             'room into a dungeon': { t: 'room', key: 'dungeon' },
+            'away that is not a dungeon id': { t: 'room', key: null, away: 'Tiny Woods' },
+            'away over 40 characters': { t: 'room', key: null, away: 'a'.repeat(41) },
             'state on a channel other than presence': { t: 'state', a: 'chat', d: QUICK_CHAT },
             'state with a nested payload': { t: 'state', a: 'presence', d: { pos: { x: 1 } } },
             'state with a boolean': { t: 'state', a: 'presence', d: { mv: true } },
@@ -223,6 +238,17 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             leaveAll: { t: 'peers', room: null, join: [], leave: ['p-2', 'p-3'] },
             tick: { t: 'tick', s: { 'p-2': { x: 4 }, 'p-3': { dir: 'up', mv: 0 } } },
             msg: { t: 'msg', a: 'chat', d: QUICK_CHAT, from: 'p-2' },
+            roster: {
+                t: 'roster',
+                full: 1,
+                set: [
+                    { id: 'p-2', alias: 'Brave Charizard #4821', room: 'hub', pt: '3fa' },
+                    { id: 'p-3', alias: 'Calm Oddish #0007', room: null, away: 'tiny-woods', pt: '3fa' },
+                    { id: 'p-4', alias: 'Shy Eevee #1200', room: null },
+                ],
+                drop: [],
+            },
+            rosterDelta: { t: 'roster', set: [], drop: ['p-4'] },
             bye: { t: 'bye', reason: 'moved' },
         };
 
@@ -249,6 +275,18 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 s: Object.fromEntries(crowd.map(id => [id, { x: 1 }])),
             },
             'msg without a sender': { t: 'msg', a: 'chat', d: QUICK_CHAT },
+            'roster with a party tag that is not three hex digits': {
+                t: 'roster',
+                set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'hub', pt: '3FA0' }],
+                drop: [],
+            },
+            'roster placing a peer in a dungeon room': {
+                t: 'roster',
+                set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'dungeon' }],
+                drop: [],
+            },
+            'roster without an alias': { t: 'roster', set: [{ id: 'p-2', room: 'hub' }], drop: [] },
+            'roster dropping more than a world holds': { t: 'roster', set: [], drop: crowd },
             'bye for an unknown reason': { t: 'bye', reason: 'bored' },
             'a client frame': { t: 'room', key: 'hub' },
         };
@@ -259,6 +297,46 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 expect(parseWorldServerFrame(JSON.stringify(frame))).toBeNull();
             });
         }
+    });
+
+    describe('parties in the world (§6, §7a, #1114)', () => {
+        it('projects presence onto town keys, never the party-only ones', () => {
+            const keys: readonly string[] = WORLD_PRESENCE_KEYS;
+            for (const partyOnly of [
+                'floor',
+                'hp',
+                'maxHp',
+                'st',
+                'stg',
+                'atk',
+                'def',
+                'spa',
+                'spd',
+                'rc',
+                'homeOwner',
+                'homeRoom',
+                'wid',
+            ]) {
+                expect(keys, partyOnly).not.toContain(partyOnly);
+            }
+            expect(keys).toContain('pt');
+            expect(keys.length).toBeLessThanOrEqual(WORLD_PAYLOAD_LIMITS.maxKeys);
+        });
+
+        it('accepts every dungeon id as an away marker', () => {
+            expect(DUNGEON_REGISTRY.length).toBeGreaterThan(0);
+            for (const dungeon of DUNGEON_REGISTRY) expect(dungeon.id).toMatch(WORLD_AWAY_RE);
+        });
+
+        it('accepts the party tag every member computes from the code (§7a.3)', () => {
+            const tagFor = (code: string) =>
+                ((hashString(`pmd-party-tag:${code}`) >>> 0) & 0xfff).toString(16).padStart(3, '0');
+            for (const code of ['ABCDEF', 'ZZZZZZ', '234567', 'QWERTY']) {
+                expect(tagFor(code)).toMatch(WORLD_PARTY_TAG_RE);
+            }
+            expect('3FA').not.toMatch(WORLD_PARTY_TAG_RE);
+            expect('3fa0').not.toMatch(WORLD_PARTY_TAG_RE);
+        });
     });
 
     describe('chat kinds (§10.4, decided 2026-09-29: A)', () => {
