@@ -315,9 +315,18 @@ export const BALANCE = {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
         sparPoolLifetimeMs: 15 * 60 * 1000,
         minBet: 10,
-        maxBet: 1000,
+        // Owner, 2026-09-29: "coin toss and blackjack should allow you to bet
+        // a lot more". Still capped by what the player carries (`betCap`).
+        maxBet: 50_000,
+        // The stake grain stays 10 at every size: large stakes are reached by
+        // the quick-bet buttons below, not by 5,000 slider steps.
         betStep: 10,
         defaultBet: 100,
+        /** The fixed quick-bet presets beside Max, ½ and ×2 (doc 34 §Limits). */
+        quickBets: [100, 1_000, 10_000],
+        // Spar pools keep the old ceiling: `isSparWager` validates PEER wagers
+        // with it, so raising it is a wire change between game versions.
+        sparMaxBet: 1000,
         headsChance: 0.5,
         // Presentation only: the result is saved before either flip starts.
         coinFlipMs: 1400,

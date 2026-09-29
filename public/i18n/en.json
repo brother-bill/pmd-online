@@ -1272,7 +1272,18 @@
             "player-turn": "Your turn — hand {{n}}",
             "settled": "Round complete",
             "double": "Double (+{{bet}} Poké)",
-            "split": "Split (+{{bet}} Poké)"
+            "split": "Split (+{{bet}} Poké)",
+            "idle": "No hand in play. Set your stake, then press Bet & deal.",
+            "last-hand": "Your last hand: {{outcome}}. Stake: {{bet}} Poké. Returned: {{payout}} Poké.",
+            "quick-bets": "Quick stakes",
+            "quick-set": "Stake {{bet}} Poké",
+            "quick-max": "Max",
+            "quick-max-label": "Max stake: {{bet}} Poké",
+            "quick-half": "½: halve the stake",
+            "quick-double": "×2: double the stake",
+            "short": "You carry {{money}} Poké. The smallest stake is {{min}} Poké.",
+            "over-purse": "You carry {{money}} Poké, not enough to stake {{bet}}.",
+            "over-limit": "The table limit is {{max}} Poké."
         },
         "common": {
             "castswap": {

@@ -30,7 +30,7 @@ import { BALANCE } from '../../../config/balance.config';
             id="spar-bet"
             type="range"
             [min]="rules.minBet"
-            [max]="rules.maxBet"
+            [max]="rules.sparMaxBet"
             [step]="rules.betStep"
             [value]="amount()"
             [disabled]="busy()"

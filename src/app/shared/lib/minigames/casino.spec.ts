@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { resetGameplayRng, setGameplayRng } from '../dungeon/rng';
 import {
+    betCap,
     blackjackRound,
     casinoDeck,
+    clampBet,
     coinRound,
     handTotal,
     handValue,
@@ -16,9 +18,49 @@ afterEach(resetGameplayRng);
 
 describe('casino rules', () => {
     it('rejects non-integer, out-of-range and off-step stakes', () => {
-        for (const bet of [NaN, Infinity, -10, 0, 1, 10.5, 11, 1010])
+        for (const bet of [NaN, Infinity, -10, 0, 1, 10.5, 11, 1015, 50_010, 100_000])
             expect(validBet(bet)).toBe(false);
-        for (const bet of [10, 100, 1000]) expect(validBet(bet)).toBe(true);
+        for (const bet of [10, 100, 1000, 10_000, 50_000]) expect(validBet(bet)).toBe(true);
+    });
+
+    it('takes stakes up to 50,000 at the table and keeps spar pools at 1,000 (owner, 2026-09-29)', () => {
+        expect(BALANCE.casino.minBet).toBe(10);
+        expect(BALANCE.casino.maxBet).toBe(50_000);
+        expect(validBet(BALANCE.casino.maxBet)).toBe(true);
+        // Spar wagers are validated on the wire by peers on other versions.
+        expect(validBet(1000, BALANCE.casino.sparMaxBet)).toBe(true);
+        expect(validBet(1010, BALANCE.casino.sparMaxBet)).toBe(false);
+        expect(validBet(10_000, BALANCE.casino.sparMaxBet)).toBe(false);
+        // Every quick preset is itself a valid stake.
+        for (const preset of BALANCE.casino.quickBets) expect(validBet(preset)).toBe(true);
+    });
+
+    it('caps a stake at the table limit or the carried Poké, on the stake grain', () => {
+        expect(betCap(0)).toBe(0);
+        expect(betCap(9)).toBe(0);
+        expect(betCap(10)).toBe(10);
+        expect(betCap(3_456)).toBe(3_450);
+        expect(betCap(49_999)).toBe(49_990);
+        expect(betCap(1_000_000)).toBe(50_000);
+        expect(betCap(NaN)).toBe(0);
+        expect(betCap(-500)).toBe(0);
+    });
+
+    it('clamps any requested stake into a placeable one', () => {
+        expect(clampBet(55, 1000)).toBe(50);
+        expect(clampBet(5, 1000)).toBe(10);
+        expect(clampBet(20_000, 3_456)).toBe(3_450);
+        expect(clampBet(80_000, 1_000_000)).toBe(50_000);
+        expect(clampBet(NaN, 1000)).toBe(10);
+        // Under the minimum carried: the minimum, which betCap says is unaffordable.
+        expect(clampBet(100, 5)).toBe(10);
+        for (const [bet, money] of [
+            [55, 1000],
+            [20_000, 3_456],
+            [80_000, 1_000_000],
+            [25, 25],
+        ])
+            expect(validBet(clampBet(bet, money))).toBe(true);
     });
 
     it('shuffles one full deck with one helper draw per selection', () => {

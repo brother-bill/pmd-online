@@ -28,13 +28,36 @@ export interface CasinoRound {
     payout: number;
 }
 
-export function validBet(bet: number): boolean {
+/** `max` is the table's ceiling; spar pools pass their own (`sparMaxBet`). */
+export function validBet(bet: number, max: number = RULES.maxBet): boolean {
     return (
         Number.isSafeInteger(bet) &&
         bet >= RULES.minBet &&
-        bet <= RULES.maxBet &&
+        bet <= max &&
         bet % RULES.betStep === 0
     );
+}
+
+/**
+ * The largest stake the player can place right now: the table limit or the
+ * carried Poké, whichever is smaller, down to the stake grain. Under
+ * `minBet` means they cannot bet at all.
+ */
+export function betCap(money: number): number {
+    const carried = Number.isFinite(money) ? Math.max(0, Math.floor(money)) : 0;
+    return Math.min(RULES.maxBet, carried - (carried % RULES.betStep));
+}
+
+/**
+ * Any requested stake, made placeable: snapped down to the grain and held
+ * between `minBet` and `betCap(money)`. With less than `minBet` carried it
+ * returns `minBet`, which `betCap` then says is unaffordable.
+ */
+export function clampBet(bet: number, money: number): number {
+    const cap = Math.max(RULES.minBet, betCap(money));
+    const whole = Number.isFinite(bet) ? Math.floor(bet) : RULES.minBet;
+    const snapped = whole - (whole % RULES.betStep);
+    return Math.min(cap, Math.max(RULES.minBet, snapped));
 }
 
 /** A fresh single deck. Each Fisher–Yates selection consumes exactly one helper draw. */

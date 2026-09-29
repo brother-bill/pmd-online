@@ -121,7 +121,8 @@ schemas to be right rather than compatible): `pmdTownRecords.daily` now holds
 `coinFlip*`. Nothing reads the old fields, so an existing save simply looks
 like it has not played today. The cost of the change is one day's daily.
 
-All betting rules live in `BALANCE.casino`: 10–1000 carried Poké in steps of 10;
+All betting rules live in `BALANCE.casino`: 10–50,000 carried Poké in steps of 10
+(the ceiling was 1,000 until 2026-09-29, see §Stakes and arrival below);
 a fair coin returns twice the stake on a correct call. Blackjack uses the following
 house rules, checked against [Bicycle's blackjack rules](https://bicyclecards.com/how-to-play/blackjack)
 and the [Washington State Gambling Commission's blackjack description](https://wsgc.wa.gov/sites/default/files/2024-03/Blackjack%20Game%20and%20Special%20bets%20-%20Description_WA-specific_v1.0.1.pdf).
@@ -172,6 +173,54 @@ hole card stays hidden during play, and rules/results distinguish gross returns
 from profit. English, Spanish and Japanese copy is keyed under `story.casino`.
 
 
+## Stakes and arrival (owner decision, 2026-09-29)
+
+The owner: "coin toss and blackjack should allow you to bet a lot more
+pokedollars, also blackjack immediately begins when talking to meowth which
+stops you from going to other tabs." The calls below were delegated to the
+operator and made that day.
+
+**Limits.** `maxBet` 1,000 → **50,000**; `minBet` stays 10 and the stake grain
+(`betStep`) stays 10 at every size. The slider's top is `betCap(money)` — the
+table limit or the carried Poké, whichever is less — so it never offers a stake
+the purse cannot cover, and a stake a loss leaves uncovered comes down to the
+new cap when the receipt lands. Payout ratios are unchanged. The bank is still
+never touched.
+
+**Quick stakes.** Under the slider: **100 / 1,000 / 10,000 / Max / ½ / ×2**
+(`BALANCE.casino.quickBets` holds the three presets). A big stake is one press
+instead of thousands of 10-Poké slider steps, which is why the grain did not
+have to scale. ½ halves down to the grain and never under 10; ×2 doubles onto
+the cap. A preset over the purse stays in the focus walk as `aria-disabled`,
+and pressing it — or ×2 at the cap — changes nothing and says why in a polite
+status line ("You carry 3,000 Poké, not enough to stake 10,000", or the table
+limit at 50,000). With under 10 Poké carried the row, the slider and the bet
+commands are disabled and the same line says so. Every quick button is a
+native button (keyboard, the pad's dialog walk, touch), at least 24px, with an
+accessible name that begins with its visible label.
+
+**Spar pools keep 1,000.** The dojo's spectator pool shared `maxBet` and
+validates PEER wagers with it (`isSparWager`), so raising it there is a wire
+change between game versions; it now reads `BALANCE.casino.sparMaxBet`
+(1,000) and was not part of the request.
+
+**Arriving deals nothing.** No code path ever bought a hand on open; what the
+owner saw was the felt. Opening Meowth's counter now lands focus on the tab
+strip with an EMPTY blackjack table and a "No hand in play" line, and a hand
+starts only on the player's own **Bet & deal**. Before this, the last receipt
+was laid out as cards on arrival, which reads as a hand already dealt. A hand
+that settled on an earlier visit is now a single "Your last hand" result line;
+a hand dealt this visit stays on the felt once it settles, as before. With no
+hand in progress, every tab switches freely.
+
+**A paid hand in progress keeps today's rule.** One left unfinished on an
+earlier visit is still owed its play (no surrender, above): it resumes on the
+Blackjack tab, and the Coin toss tab refuses a second wager until it is played
+out. Switching tabs mid-hand is allowed and loses nothing, because the hand is
+in the save. Each paid tab now has its own table instance, so the tab coming
+back re-reads it. They used to share one, which carried a receipt, a busy
+flag and a deal animation across the switch.
+
 ## Card presentation and asset audit
 
 The table uses the existing shared dialog frame, PMD gold/panel colors, pixelated
@@ -188,7 +237,9 @@ Opening cards alternate player/house with one deal animation per card. Later hit
 and split cards animate individually; dealer settlement flips the existing hole
 card before any dealer draws. Controls stay locked while presenting the committed
 receipt. Closing during animation cannot cancel a bet; reopening displays the saved
-state immediately. Reduced-motion preference removes both animations and their
+state immediately — for blackjack, a hand that SETTLED on an earlier visit is
+one "Your last hand" result line rather than cards on the felt (§Stakes and
+arrival). Reduced-motion preference removes both animations and their
 presentation delays.
 
 Turn text and a highlighted hand identify the active player; soft/hard/bust total
