@@ -31,6 +31,8 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DIALOG_TAB_NEXT]: 'story.controls.action.dialogTabNext',
     [INPUT_ACTIONS.DIALOG_PAGE_PREV]: 'story.controls.action.dialogPagePrev',
     [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: 'story.controls.action.dialogPageNext',
+    [INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY]: 'story.controls.action.dialogDetailPrimary',
+    [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: 'story.controls.action.dialogDetailActions',
     [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
     [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
 };

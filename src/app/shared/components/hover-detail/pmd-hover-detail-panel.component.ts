@@ -1,4 +1,31 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+/**
+ * One thing a player can DO to the item a card describes — Withdraw, Deposit,
+ * Buy (owner, 2026-09-29: "can we add the withdraw and deposit buttons in the
+ * panel that appears when hovering too? … Should be reachable via controller
+ * too.").
+ *
+ * An action on a card is only ever a second DOOR to a button the dialog
+ * already has: `run` calls the same method that button's `(click)` calls, so
+ * there is one code path per move and the card cannot do something the
+ * dialog's own menu refuses.
+ */
+export interface PmdHoverDetailAction {
+    /** What the button says, already translated — like every field here. */
+    label: string;
+    /** Its accessible name, when the label alone does not say what it acts on. */
+    ariaLabel?: string;
+    /** The dialog's own handler for this move. Awaited when it returns a promise. */
+    run: () => unknown;
+    /** A move that cannot happen now (a stuck pile, a sold-out shelf). */
+    disabled?: boolean;
+    /**
+     * The one move `DIALOG_DETAIL_PRIMARY` (Y / F) makes straight from the
+     * focused cell, without going into the card. At most one per card.
+     */
+    primary?: boolean;
+}
 
 /**
  * What a hovered cell says about itself — the SAME three facts the dialog's
@@ -20,6 +47,12 @@ export interface PmdHoverDetail {
     body?: string;
     /** Artwork, if the cell has any; the popout draws nothing when it fails. */
     iconUrl?: string;
+    /**
+     * The item's moves, drawn as real buttons along the card's foot. Omit
+     * for a card that only describes (the card is then exactly what it was
+     * before it had any).
+     */
+    actions?: readonly PmdHoverDetailAction[];
 }
 
 /**
@@ -37,14 +70,22 @@ export interface PmdHoverDetail {
  * text would make that measurement a frame stale and the clamp wrong at
  * exactly the edges of the grid. Keep it content-independent.
  *
- * ## It is purely visual, and that is load-bearing
+ * ## Its words are purely visual, and that is load-bearing
  *
- * `aria-hidden="true"` on the host, no focusable content, nothing announced.
- * The cell's own `aria-label` and the dialog's footer pane are the
- * accessible surfaces and they already say all of this; a live popout
- * carrying the same words would make a screen reader read every item twice.
- * The roving cursor is what a keyboard and a controller move, so the popout
- * is a second RENDERING of the cursor's item, never a second source of it.
+ * `aria-hidden="true"` on everything that DESCRIBES, nothing announced. The
+ * cell's own `aria-label` and the dialog's footer pane are the accessible
+ * surfaces and they already say all of this; a live popout carrying the same
+ * words would make a screen reader read every item twice. The roving cursor
+ * is what a keyboard and a controller move, so the description is a second
+ * RENDERING of the cursor's item, never a second source of it.
+ *
+ * The ACTIONS are the exception, and have to be: a control inside an
+ * `aria-hidden` subtree is a focusable thing AT is told does not exist
+ * (4.1.2). So they sit outside the hidden part, as a named group of real
+ * buttons, and focus only ever arrives there on purpose — X / R from the
+ * focused cell (`PmdHoverDetailDirective.enterActions`). A mouse press on one
+ * does not move focus at all (`mousedown` is prevented), so pointing at the
+ * card never pulls the cursor out of the grid behind the player's back.
  *
  * ## Screen space
  *
@@ -60,25 +101,51 @@ export interface PmdHoverDetail {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
-        // Decorative, and mirrored by the cell's own label — see above.
-        'aria-hidden': 'true',
+        // No aria-hidden HERE any more: the description inside is hidden,
+        // the actions beside it are not — see above.
         class: 'pmd-hover-detail',
     },
     template: `
         @if (detail(); as item) {
-        <div class="head">
-            @if (item.iconUrl) {
-            <img class="art" [src]="item.iconUrl" alt="" />
-            }
-            <div class="lines">
-                <p class="name">{{ item.title }}</p>
-                @if (item.subtitle) {
-                <p class="sub">{{ item.subtitle }}</p>
+        <div class="info" aria-hidden="true">
+            <div class="head">
+                @if (item.iconUrl) {
+                <img class="art" [src]="item.iconUrl" alt="" />
                 }
+                <div class="lines">
+                    <p class="name">{{ item.title }}</p>
+                    @if (item.subtitle) {
+                    <p class="sub">{{ item.subtitle }}</p>
+                    }
+                </div>
             </div>
+            @if (item.body) {
+            <p class="body">{{ item.body }}</p>
+            }
         </div>
-        @if (item.body) {
-        <p class="body">{{ item.body }}</p>
+        @if (item.actions?.length) {
+        <!-- Tracked by position: a label carries a count that changes with
+             every move, and a button rebuilt under the focus it holds drops
+             that focus. -->
+        <div class="actions" role="group" [attr.aria-label]="actionsLabel() || null">
+            @for (action of item.actions; track $index) {
+            <button
+                type="button"
+                class="pmd-button action"
+                [class.primary]="action.primary"
+                [disabled]="action.disabled"
+                [attr.aria-label]="action.ariaLabel || null"
+                (mousedown)="$event.preventDefault()"
+                (click)="act.emit(action)">
+                {{ action.label }}
+            </button>
+            }
+        </div>
+        @if (hint()) {
+        <!-- The same shortcuts the cell answers to, in the device's own
+             words. Decoration: the buttons carry their names. -->
+        <p class="hint" aria-hidden="true">{{ hint() }}</p>
+        }
         }
         }
     `,
@@ -148,9 +215,47 @@ export interface PmdHoverDetail {
                 opacity: 0.9;
                 overflow-wrap: anywhere;
             }
+
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.4em;
+                margin-top: 0.5em;
+            }
+
+            /* WCAG 2.2 AA's 24 CSS px target (2.5.8) as a floor, in real
+               pixels because this is screen space; the em term is what it
+               grows to at every magnification above the floor. */
+            .action {
+                min-width: max(24px, 2.2em);
+                min-height: max(24px, 2.2em);
+                padding: 0.3em 0.8em;
+                font-size: 1em;
+                line-height: 1.2;
+            }
+
+            /* The move Y and F make — a thicker edge as well as a gold one,
+               never colour alone (1.4.1), and the hint line names it. No
+               bold: the pixel font has no bold face to switch to. */
+            .action.primary {
+                border: 2px solid var(--pmd-gold, #d4af37);
+            }
+
+            .hint {
+                margin-top: 0.35em;
+                font-size: 0.85em;
+                line-height: 1.35;
+                opacity: 0.8;
+            }
         `,
     ],
 })
 export class PmdHoverDetailPanelComponent {
     readonly detail = input<PmdHoverDetail | null>(null);
+    /** The actions group's accessible name ("Actions for Oran Berry"). */
+    readonly actionsLabel = input('');
+    /** The keyboard or pad shortcuts line; empty hides it. */
+    readonly hint = input('');
+    /** A card button was pressed. The directive runs it, so every door is one. */
+    readonly act = output<PmdHoverDetailAction>();
 }

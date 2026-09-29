@@ -4,27 +4,54 @@ import {
     Directive,
     ElementRef,
     EnvironmentInjector,
+    Injector,
+    afterNextRender,
+    computed,
     createComponent,
     effect,
     inject,
     input,
+    signal,
 } from '@angular/core';
 import type { ComponentRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { OVERLAY_DEFAULT_CONFIG, Overlay } from '@angular/cdk/overlay';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
-import { createLibOverlay } from '@singularity/ngx-ui';
+import { TranslateService } from '@ngx-translate/core';
+import { LibGamepadService, createLibOverlay } from '@singularity/ngx-ui';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { BALANCE } from '../../config/balance.config';
+import { DIALOG_DETAIL_ACTIONS, INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { acceptsTypedText } from '../../lib/input/typed-text';
 import { PmdHoverDetailPanelComponent } from './pmd-hover-detail-panel.component';
-import type { PmdHoverDetail } from './pmd-hover-detail-panel.component';
+import type { PmdHoverDetail, PmdHoverDetailAction } from './pmd-hover-detail-panel.component';
 import { PmdPointerMediaService } from './pmd-pointer-media.service';
 import { hoverDetailPlacement, hoverDetailPositions } from './hover-detail-placement';
 import type { HoverDetailPlacement, HoverDetailPlacementInput } from './hover-detail-placement';
 
-export type { PmdHoverDetail } from './pmd-hover-detail-panel.component';
+export type { PmdHoverDetail, PmdHoverDetailAction } from './pmd-hover-detail-panel.component';
 
 /** What counts as a cell, unless a consumer names something else. */
 const DEFAULT_CELL_SELECTOR = '[role="gridcell"]';
+
+/**
+ * Pad actions for the card's two shortcuts, namespaced per doc 10's two
+ * input worlds. `LibGamepadService.registerAction` is keyed by name on a ROOT
+ * singleton, so `padHolders` counts the live grids, and the last one out is
+ * the one that unregisters (the tab strip's rule).
+ */
+const PAD = {
+    PRIMARY: 'pmdHoverDetailPrimary',
+    ACTIONS: 'pmdHoverDetailActions',
+} as const;
+
+const padHolders = new WeakMap<LibGamepadService, number>();
+
+/** A control focus can land on inside a cell — the cell's own widget. */
+const CELL_FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Where the card sits before anything has been measured — under the hovered
@@ -63,14 +90,41 @@ const UNMEASURED_POSITION: ConnectedPosition = {
  *
  * ## What it is NOT
  *
- * Not an accessible surface. The popout is `aria-hidden` and holds nothing
- * focusable; the cell's own `aria-label` and the dialog's footer pane are
- * what a screen reader gets, unchanged. That is the whole reason this can be
- * driven by FOCUS as well as by hover without anything being announced
- * twice — the popout is a second rendering of the roving cursor, never a
- * second source of it. Which in turn is what gives requirement 4 (a
- * controller sees the same popout) for free: the d-pad arrives at the grid
- * as real keydowns, the grid moves DOM focus, and focus is already wired.
+ * Not an accessible DESCRIPTION. The card's words are `aria-hidden`; the
+ * cell's own `aria-label` and the dialog's footer pane are what a screen
+ * reader gets, unchanged. That is the whole reason this can be driven by
+ * FOCUS as well as by hover without anything being announced twice — the
+ * popout is a second rendering of the roving cursor, never a second source
+ * of it. Which in turn is what gives requirement 4 (a controller sees the
+ * same popout) for free: the d-pad arrives at the grid as real keydowns, the
+ * grid moves DOM focus, and focus is already wired.
+ *
+ * ## Its actions (owner, 2026-09-29)
+ *
+ * > "can we add the withdraw and deposit buttons in the panel that appears
+ * > when hovering too? On PC with mouse, its annoying to hover each then
+ * > click the item then move the cursor down to deposit/withdraw … Should
+ * > be reachable via controller too."
+ *
+ * A detail may carry `actions` — each one a second door to a button the
+ * dialog already has (`PmdHoverDetailAction`). Every input reaches them:
+ *
+ * - **Mouse** — hover a cell, travel onto the card (the 1.4.13 grace below
+ *   is the bridge), click. The press does not move focus.
+ * - **Keyboard and pad, one press** — `DIALOG_DETAIL_PRIMARY` (Y / F) on a
+ *   focused cell runs the card's PRIMARY action on that cell, card open or
+ *   not (`runPrimary`).
+ * - **Keyboard and pad, the rest** — `DIALOG_DETAIL_ACTIONS` (X / R) moves
+ *   focus into the card's buttons (`enterActions`). While it is there the
+ *   card CLAIMS the pad (`DialogService.claimInput`, the row menu's rule — a
+ *   portaled card is a sibling of the dialog, not inside it), so the d-pad
+ *   and the arrows walk the buttons, A and Enter press one, and B and Escape
+ *   come back to the cell with the card still up. Right from the last column
+ *   is NOT a way in: it already means "next row" and, on the last cell, "next
+ *   page" (`PmdIconGridDirective`), and a third meaning would break both.
+ * - **Touch** — nothing here; see "Coarse pointers" below. A tap activates
+ *   the cell, and every adopter's tap opens its own action menu, which
+ *   carries the same moves (and the quantity picker a card has no room for).
  *
  * Not a replacement for the footer pane either. The pane stays: it is the
  * one surface a coarse pointer, a screen reader and a player who has not
@@ -122,6 +176,10 @@ const UNMEASURED_POSITION: ConnectedPosition = {
  * gate exists to stop one layer down (doc 29 §3.4). Touch keeps tap-to-open;
  * what changes there is where the pane sits, which is a layout rule the
  * consumer owns (`PmdPointerMediaService.portraitDetail`).
+ *
+ * The one thing that survives the gate is Y / F: it acts on the focused
+ * cell, not on the card, so a pad on a touch device still has it. X / R
+ * needs the card to go into, and does nothing where it cannot show.
  */
 @Directive({
     selector: '[appPmdHoverDetail]',
@@ -131,7 +189,7 @@ const UNMEASURED_POSITION: ConnectedPosition = {
     providers: [Overlay, { provide: OVERLAY_DEFAULT_CONFIG, useValue: { usePopover: true } }],
     host: {
         '(pointerover)': 'onPointerOver($event)',
-        '(pointerleave)': 'scheduleDismiss()',
+        '(pointerleave)': 'onPointerLeave()',
         // A press is a decision — the action panel is opening over the grid,
         // and a preview of what was just chosen is in the way of it.
         '(pointerdown)': 'dismiss()',
@@ -161,8 +219,50 @@ export class PmdHoverDetailDirective {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly documentRef = inject(DOCUMENT);
     private readonly environment = inject(EnvironmentInjector);
+    private readonly injector = inject(Injector);
     private readonly appRef = inject(ApplicationRef);
     private readonly media = inject(PmdPointerMediaService);
+    private readonly dialogs = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly trans = inject(TranslateService);
+    private readonly crashReports = inject(CrashReportService);
+
+    /**
+     * Is DOM focus on one of this grid's cells (or inside the card it
+     * opened)? Kept as a signal because the hint line depends on it: the
+     * shortcuts only work from a focused cell, so they are only printed then.
+     */
+    private readonly focusInside = signal(false);
+
+    /** The shortcuts line, in the current device's words — or nothing. */
+    private readonly hint = computed(() => {
+        const detail = this.detail();
+        const actions = detail?.actions ?? [];
+        if (!this.focusInside() || actions.length === 0) return '';
+        const more = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS);
+        // Touch has no shortcut to name (`InputDeviceService.choose`).
+        if (!more) return '';
+        const primary = actions.find(action => action.primary && !action.disabled);
+        const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
+        return primary && key
+            ? this.t('story.common.hoverDetail.hint', { primary: key, action: primary.label, more })
+            : this.t('story.common.hoverDetail.hintMore', { more });
+    });
+
+    /** The actions group's name — "Actions for Oran Berry". */
+    private readonly actionsLabel = computed(() => {
+        const detail = this.detail();
+        return detail?.actions?.length
+            ? this.t('story.common.hoverDetail.actions', { item: detail.title })
+            : '';
+    });
+
+    /** Releases the pad claim the card holds while focus is inside it. */
+    private releaseClaim: (() => void) | null = null;
+    /** Pad actions held down now — the lib re-emits "down" while held. */
+    private readonly padHeld = new Set<string>();
 
     private panel: ComponentRef<PmdHoverDetailPanelComponent> | null = null;
     /**
@@ -227,10 +327,46 @@ export class PmdHoverDetailDirective {
             if (detail === null) this.dismiss();
         });
         effect(() => {
+            const hint = this.hint();
+            const label = this.actionsLabel();
+            this.panel?.setInput('hint', hint);
+            this.panel?.setInput('actionsLabel', label);
+        });
+        effect(() => {
             if (this.hoverDetailDisabled() || !this.media.finePointer()) this.dismiss();
         });
 
+        const holders = padHolders.get(this.gamepad) ?? 0;
+        if (holders === 0) this.registerPad();
+        padHolders.set(this.gamepad, holders + 1);
+        const pad = this.gamepad.buttonEvents().subscribe(event => {
+            if (event.action !== PAD.PRIMARY && event.action !== PAD.ACTIONS) return;
+            // Held-button bookkeeping first, so a release that lands anywhere
+            // still counts: one press is one withdrawal, never a stream.
+            if (event.type === 'up') {
+                this.padHeld.delete(event.action);
+                return;
+            }
+            if (event.type !== 'down' || this.padHeld.has(event.action)) return;
+            this.padHeld.add(event.action);
+            // Every grid in the app sees this press; the one whose cell has
+            // focus, in the dialog the pad is driving, is the one it is for.
+            const cell = this.focusedCell();
+            if (!cell || !this.detail()?.actions?.length) return;
+            if (!this.dialogs.drivesInput(this.host)) return;
+            if (event.action === PAD.PRIMARY) this.runPrimary();
+            else this.enterActions(cell);
+        });
+
         inject(DestroyRef).onDestroy(() => {
+            pad.unsubscribe();
+            const left = (padHolders.get(this.gamepad) ?? 1) - 1;
+            padHolders.set(this.gamepad, left);
+            if (left === 0) {
+                this.gamepad.unregisterAction(PAD.PRIMARY);
+                this.gamepad.unregisterAction(PAD.ACTIONS);
+            }
+            this.releaseInput();
             this.clearTimers();
             this.overlay.close();
             if (this.panel) {
@@ -270,6 +406,7 @@ export class PmdHoverDetailDirective {
     protected onFocusIn(event: FocusEvent): void {
         const cell = this.cellFor(event.target);
         if (!cell) return;
+        this.focusInside.set(true);
         this.cancelDismiss();
         if (cell === this.anchor && this.isOpen()) return;
         this.anchor = cell;
@@ -286,6 +423,19 @@ export class PmdHoverDetailDirective {
     protected onFocusOut(event: FocusEvent): void {
         const next = event.relatedTarget as Node | null;
         if (next && this.host.contains(next)) return;
+        // Into the card's own buttons is not leaving: that is X / R.
+        if (next && this.cardContains(next)) return;
+        this.focusInside.set(false);
+        this.scheduleDismiss();
+    }
+
+    /**
+     * The pointer left the grid. A grace, as ever — unless focus is in the
+     * card: a keyboard player whose mouse happens to be resting on the grid
+     * must not have the buttons they are on closed under them by a nudge.
+     */
+    protected onPointerLeave(): void {
+        if (this.cardHoldsFocus()) return;
         this.scheduleDismiss();
     }
 
@@ -297,10 +447,223 @@ export class PmdHoverDetailDirective {
      * allowed to become another thing a player has to escape from twice.
      */
     protected onKeydown(event: KeyboardEvent): void {
+        if (this.onShortcut(event)) return;
         if (event.key !== 'Escape' || !this.isOpen()) return;
         event.preventDefault();
         event.stopPropagation();
         this.dismiss();
+    }
+
+    /**
+     * The keyboard half of Y and X (`DIALOG_DETAIL_ACTIONS`: F and R by
+     * default), from a focused cell. Declined on anything that takes typed
+     * text, and on a held key: one press is one move.
+     */
+    private onShortcut(event: KeyboardEvent): boolean {
+        if (event.defaultPrevented || event.isComposing) return false;
+        if (acceptsTypedText(event.target)) return false;
+        const action = this.bindings.actionFor(event, DIALOG_DETAIL_ACTIONS);
+        if (!action) return false;
+        const cell = this.cellFor(event.target);
+        if (!cell || this.hoverDetailDisabled() || !this.detail()?.actions?.length) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return true;
+        if (action === INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY) this.runPrimary();
+        else this.enterActions(cell);
+        return true;
+    }
+
+    // ─── Actions ───
+
+    /**
+     * Y / F: the focused cell's primary move, straight from the grid. The
+     * detail IS the focused cell's — every adopter points its cursor on
+     * `(focus)` — so this acts on exactly what the cell and the card say.
+     */
+    runPrimary(): void {
+        if (this.hoverDetailDisabled()) return;
+        const primary = this.detail()?.actions?.find(action => action.primary);
+        if (primary) this.run(primary);
+    }
+
+    /**
+     * X / R: into the card, on its first enabled button. The card opens
+     * NOW if it is not up yet — the open delay is for a pointer sweeping
+     * past, and this is a request. Nothing happens where the card cannot
+     * show at all (a coarse pointer, a disabled grid), which leaves the
+     * cell's own menu as the way to the same moves.
+     */
+    enterActions(cell: HTMLElement): void {
+        if (this.hoverDetailDisabled()) return;
+        const actions = this.detail()?.actions ?? [];
+        if (!actions.some(action => !action.disabled)) return;
+        this.cancelDismiss();
+        if (this.anchor !== cell || !this.isOpen()) {
+            this.clearTimer('openTimer');
+            this.anchor = cell;
+            this.show(cell);
+        }
+        if (!this.isOpen() || !this.panel) return;
+        // Rendered NOW: a button the card has not drawn yet cannot be focused.
+        this.panel.changeDetectorRef.detectChanges();
+        const card = this.panel.location.nativeElement as HTMLElement;
+        card.querySelector<HTMLElement>('.actions button:not([disabled])')?.focus();
+    }
+
+    /**
+     * Run one action — the card's buttons, Y and F all end here. Awaited, so
+     * that once the move has landed the card can re-measure against a grid
+     * that may have lost the very cell it was anchored to (the last copy
+     * withdrawn), and focus that fell with that cell can be put back.
+     */
+    private run(action: PmdHoverDetailAction): void {
+        if (action.disabled) return;
+        const hadFocus = this.focusInside() || this.cardHoldsFocus();
+        // Where the acted-on cell sits, so the cell that slides into its
+        // place can take focus if this one is gone afterwards.
+        const at = this.cellIndex(this.anchor ?? this.focusedCell());
+        const report = this.crashReports.reportRejection('hover-detail/action');
+        let result: unknown;
+        try {
+            // Called in the press's own task, not a microtask later — a
+            // handler that opens something may need the user activation.
+            result = action.run();
+        } catch (error) {
+            report(error);
+        }
+        void Promise.resolve(result)
+            .catch(report)
+            .then(() =>
+                afterNextRender(() => this.afterAction(hadFocus, at), { injector: this.injector }),
+            );
+    }
+
+    private afterAction(hadFocus: boolean, at: number): void {
+        this.reposition();
+        if (!hadFocus) return;
+        const active = this.documentRef.activeElement;
+        const lost = !active || active === this.documentRef.body || !active.isConnected;
+        if (lost) this.homeFocus(this.anchor, at);
+    }
+
+    /**
+     * B / Escape from inside the card: back onto the cell it describes, card
+     * still up — "return to the cell", not "close everything".
+     */
+    private returnToCell(): void {
+        this.homeFocus(this.anchor);
+    }
+
+    /**
+     * Put focus back in the grid: on `cell`'s control when it is still
+     * there; else on whichever cell now sits where it was (`at` — after the
+     * last copy is withdrawn, the next item slides into its place); else on
+     * the grid's own tab stop.
+     */
+    private homeFocus(cell: HTMLElement | null, at = -1): void {
+        const cells = this.cells();
+        const standIn = at >= 0 && cells.length > 0 ? cells[Math.min(at, cells.length - 1)] : null;
+        const home = cell?.isConnected && this.host.contains(cell) ? cell : standIn;
+        const target =
+            (home ? this.focusableIn(home) : null) ??
+            this.host.querySelector<HTMLElement>('[tabindex="0"]') ??
+            this.focusableIn(this.host);
+        target?.focus();
+    }
+
+    private cells(): HTMLElement[] {
+        return [...this.host.querySelectorAll<HTMLElement>(this.hoverDetailCell())];
+    }
+
+    private cellIndex(cell: HTMLElement | null): number {
+        return cell ? this.cells().indexOf(cell) : -1;
+    }
+
+    private focusableIn(root: HTMLElement): HTMLElement | null {
+        return root.matches(CELL_FOCUSABLE) ? root : root.querySelector<HTMLElement>(CELL_FOCUSABLE);
+    }
+
+    /** The cell holding DOM focus, if one of this grid's does. */
+    private focusedCell(): HTMLElement | null {
+        return this.cellFor(this.documentRef.activeElement);
+    }
+
+    private cardContains(node: Node | null): boolean {
+        const card = this.panel?.location.nativeElement as HTMLElement | undefined;
+        return !!node && !!card && card.contains(node);
+    }
+
+    private cardHoldsFocus(): boolean {
+        return this.cardContains(this.documentRef.activeElement);
+    }
+
+    /**
+     * Focus arrived in the card: take the pad for it, so the d-pad walks
+     * ITS buttons, A presses the focused one, and B comes back to the cell
+     * rather than closing the dialog (`DialogService.claimInput`).
+     */
+    private onCardFocusIn(): void {
+        this.focusInside.set(true);
+        this.cancelDismiss();
+        if (this.releaseClaim) return;
+        const card = this.panel?.location.nativeElement as HTMLElement | undefined;
+        if (!card) return;
+        this.releaseClaim = this.dialogs.claimInput({
+            element: card,
+            cancel: () => this.returnToCell(),
+        });
+    }
+
+    private onCardFocusOut(event: FocusEvent): void {
+        const next = event.relatedTarget as Node | null;
+        if (next && this.cardContains(next)) return;
+        this.releaseInput();
+        if (next && this.host.contains(next)) return;
+        this.focusInside.set(false);
+        this.scheduleDismiss();
+    }
+
+    /**
+     * The card's own keys while focus is in it. Escape is "back to the cell"
+     * and is stopped here, so neither the card's overlay nor the dialog under
+     * it sees it. Tab wraps inside the card: it is a claimed panel, and a Tab
+     * that walked off the end of the document would strand the player.
+     */
+    private onCardKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            this.returnToCell();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const card = this.panel?.location.nativeElement as HTMLElement | undefined;
+        const buttons = [...(card?.querySelectorAll<HTMLElement>('.actions button:not([disabled])') ?? [])];
+        if (buttons.length === 0) return;
+        event.preventDefault();
+        const at = buttons.indexOf(this.documentRef.activeElement as HTMLElement);
+        const step = event.shiftKey ? -1 : 1;
+        buttons[(at + step + buttons.length) % buttons.length].focus();
+    }
+
+    private releaseInput(): void {
+        this.releaseClaim?.();
+        this.releaseClaim = null;
+    }
+
+    private registerPad(): void {
+        this.gamepad.registerAction(PAD.PRIMARY, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY)] },
+        });
+        this.gamepad.registerAction(PAD.ACTIONS, {
+            gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS)] },
+        });
+    }
+
+    private t(key: string, params?: Record<string, string | number>): string {
+        const value: unknown = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
     }
 
     // ─── Open / close ───
@@ -409,16 +772,24 @@ export class PmdHoverDetailDirective {
         this.clearTimer('dismissTimer');
     }
 
-    /** Close now, whatever was about to happen. */
+    /**
+     * Close now, whatever was about to happen. Focus that was in the card
+     * goes back to the grid first — the card is about to leave the document,
+     * and focus inside a removed element falls to body, where the next
+     * press does nothing.
+     */
     dismiss(): void {
+        const refocus = this.cardHoldsFocus() ? this.anchor : undefined;
         this.clearTimers();
         this.anchor = null;
         this.lastPlacement = null;
         this.overlay.close();
+        if (refocus !== undefined) this.homeFocus(refocus);
     }
 
     /** The overlay has gone, by any route — stop listening for movement. */
     private afterClose(): void {
+        this.releaseInput();
         this.documentRef.removeEventListener('scroll', this.onViewportChange, true);
         this.documentRef.defaultView?.removeEventListener('resize', this.onViewportChange);
     }
@@ -462,6 +833,9 @@ export class PmdHoverDetailDirective {
         // application so its OnPush inputs actually render.
         this.appRef.attachView(ref.hostView);
         ref.setInput('detail', this.detail());
+        ref.setInput('hint', this.hint());
+        ref.setInput('actionsLabel', this.actionsLabel());
+        ref.instance.act.subscribe(action => this.run(action));
         // Rendered NOW, not on the next cycle: the first `measure()` happens
         // in this same task and an unrendered card has no width to read.
         ref.changeDetectorRef.detectChanges();
@@ -473,7 +847,12 @@ export class PmdHoverDetailDirective {
         // cells, and closing on the way out would make the one it lands on
         // pay the open delay again. `pointerover` on a cell cancels this;
         // nothing else does.
-        element.addEventListener('pointerleave', () => this.scheduleDismiss());
+        element.addEventListener('pointerleave', () => {
+            if (!this.cardHoldsFocus()) this.scheduleDismiss();
+        });
+        element.addEventListener('focusin', () => this.onCardFocusIn());
+        element.addEventListener('focusout', event => this.onCardFocusOut(event));
+        element.addEventListener('keydown', event => this.onCardKeydown(event));
         return element;
     }
 
