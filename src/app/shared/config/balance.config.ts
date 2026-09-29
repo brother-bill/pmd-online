@@ -183,6 +183,18 @@ export const BALANCE = {
      */
     partyPresenceIntervalMs: 3_000,
     /**
+     * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
+     * socket that drops, attempt `n` (from 0) waits a uniform draw from
+     * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
+     * so a restarted pod's 50 players do not all knock on the same
+     * millisecond: 1–2 s, then 1–4 s, then 1–5 s. `worldReconnectMaxTries`
+     * attempts that never reach `welcome` and the room reports `closed`
+     * ("Lost connection to Zosma").
+     */
+    worldReconnectBaseMs: 1_000,
+    worldReconnectMaxMs: 5_000,
+    worldReconnectMaxTries: 5,
+    /**
      * The floor host's desync fingerprint cadence (doc 10 §4): every this
      * many ms the host broadcasts `stateHash` and a follower that disagrees
      * pulls a snapshot.
