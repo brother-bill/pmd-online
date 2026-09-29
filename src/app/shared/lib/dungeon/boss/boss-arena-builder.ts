@@ -1,6 +1,7 @@
 import { Tile } from '../../dungeon-mystery';
 import { TerrainType } from '../../dungeon-mystery';
 import type { GridPosition } from '../turn-system/entity-types';
+import { BALANCE } from '../../../config/balance.config';
 
 export interface BossArena {
     tiles: Tile[][];
@@ -12,7 +13,7 @@ export interface BossArena {
      * boss cutscene already flanks with). Derived from the arena geometry
      * alone: no RNG and no peer list, so every client computes the identical
      * list and can assign slots without coordinating. A party is at most
-     * self + 7 peers, and the list always covers that.
+     * `BALANCE.partyMaxPlayers`, and the list always covers that.
      */
     partySpawns: GridPosition[];
     /** North-side boss positions (spread for swarm fights). */
@@ -24,8 +25,8 @@ const ARENA_GRID_HEIGHT = 17;
 const ROOM_MARGIN_X = 4;
 const ROOM_MARGIN_Y = 3;
 
-/** Self + MAX_PEERS (party-session) — a full party always has its own tile. */
-const PARTY_SLOT_COUNT = 8;
+/** The party cap — a full party always has its own tile. */
+const PARTY_SLOT_COUNT = BALANCE.partyMaxPlayers;
 /** Fan offsets within a row: nearest flanks first, then the wider pair. */
 const PARTY_SLOT_DX = [-1, 1, -2, 2];
 /** Row order: the spawn row, then the row behind it, then ahead. */

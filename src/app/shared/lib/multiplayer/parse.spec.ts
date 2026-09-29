@@ -2,6 +2,7 @@ import { floorStateHash, initialFloorState, upsertPeer } from './floor-state';
 import type { FloorSimState } from './floor-state';
 import { FloorHost } from './floor-host';
 import {
+    MAX_SHARED_MISSIONS,
     parseFloorEvent,
     parseFloorIntent,
     parseFloorSnapshot,
@@ -667,7 +668,7 @@ describe('parse gate — runStart', () => {
             [{ ...mission, reward: { money: -1, rp: 0 } }],
             [null],
             [mission, 'and one more'],
-            Array.from({ length: 33 }, (_, i) => ({ ...mission, id: `m-${i}` })),
+            Array.from({ length: MAX_SHARED_MISSIONS + 1 }, (_, i) => ({ ...mission, id: `m-${i}` })),
         ]) {
             expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions })).toBeNull();
         }

@@ -12,6 +12,8 @@
  * multi-peer tests without WebRTC or clocks.
  */
 
+import { BALANCE } from '../../config/balance.config';
+
 export type SharedCutscenePhase = 'active' | 'finishing' | 'complete' | 'cancelled';
 
 export interface SharedCutsceneState {
@@ -54,7 +56,8 @@ export interface SharedCutsceneTransport {
 }
 
 const MAX_ID = 192;
-const MAX_PARTICIPANTS = 8;
+/** A full party, every member in the scene (`BALANCE.partyMaxPlayers`). */
+const MAX_PARTICIPANTS = BALANCE.partyMaxPlayers;
 
 function record(value: unknown): Record<string, unknown> | null {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
