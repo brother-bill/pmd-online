@@ -1,6 +1,8 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { WORLD_CHAT_KINDS_DEFAULT } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../party/party-session.service';
+import type { ArrivedVia, PeerPresence } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
 import { FeatureGateService } from '../town/feature-gate.service';
 import { TownRecordsService } from '../town-records/town-records.service';
@@ -14,6 +16,7 @@ import {
 } from '../../../shared/config/quick-chat.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { ChatLog } from '../../../shared/lib/chat/chat-log';
+import type { ChatSenderInfo } from '../../../shared/lib/chat/chat-log';
 import {
     CHAT_SELF,
     ChatSendThrottle,
@@ -69,6 +72,36 @@ const PENDING_PER_PEER = 8;
 const LEGACY_SETTING_UNLOCKED = 'quickChatUnlocked';
 
 /**
+ * Which conversation a line belongs to (doc 50 §7a.4): the world we hold
+ * (its id; `''` while the first `welcome` is still on its way; null when we
+ * hold none) and the party code (null outside a party).
+ */
+interface ChatScope {
+    world: string | null;
+    party: string | null;
+}
+
+/**
+ * Is `next` still the world `prev` was? Only the one transition that is not
+ * a change: `''` → an id, which is the world we asked to join answering
+ * `welcome`. Everything else — join, leave, a move to another world — is.
+ */
+function sameWorld(prev: string | null, next: string | null): boolean {
+    return prev === next || (prev === '' && next !== null);
+}
+
+/** Who a line is from, as the log records them. */
+interface ResolvedSender {
+    /** The log's key for them: a party-mate's PARTY id whichever room carried it. */
+    id: string;
+    info: ChatSenderInfo;
+}
+
+function senderInfo(peer: PeerPresence): ChatSenderInfo {
+    return { name: peer.name, badge: peer.badge, rankTier: peer.rankTier ?? 0 };
+}
+
+/**
  * Party chat state (doc 23): one service owns the session log, the Team
  * Talk opt-in, mutes, the send throttle, and phrase unlocks. The widget
  * renders its signals; scenes float bubbles off the CHAT_BUBBLE bus event.
@@ -76,9 +109,14 @@ const LEGACY_SETTING_UNLOCKED = 'quickChatUnlocked';
  * Hard rules: session log only (never persisted, cleared with the party),
  * filter on send AND receive, P2P never writes saves (MP-1 — mutes/the Team
  * Talk switch are OUR profile, nothing a peer asserts), and the party code is
- * the consent boundary for everything that LEAVES this machine (doc 23 §7).
- * Sending with no party is local-only and always allowed — see
- * `sendTeamTalk`.
+ * the consent boundary for free text (doc 23 §7). Sending with no company is
+ * local-only and always allowed — see `sendTeamTalk`.
+ *
+ * Two rooms (doc 50 §7a.4): Quick Chat and emotes reach the world room
+ * (strangers standing here) AND the party room; Team Talk reaches the party
+ * room only, and a `t` the world carries is dropped on receive. A party-mate
+ * standing here is heard through both, and the log keeps one line — see
+ * `resolveSender`.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
@@ -113,18 +151,32 @@ export class ChatService {
     private seq = 0;
     /**
      * Lines waiting for their sender's presence — see PENDING_PRESENCE_MS.
+     * Keyed `via:peerId`, because a world id and a party id are two
+     * namespaces and the same person holds one of each.
      *
-     * Each carries the share code it was said under. That is not belt and
-     * braces: the log-clear effect below cannot do this job, because an
-     * effect runs a tick AFTER the signal it watches changes, and a line
-     * parked inside that tick would be wiped by a party change it arrived
-     * before. Stamping the code answers "does this still belong here?"
-     * at the moment it is asked instead.
+     * Each line carries the (world, party) scope it was said under. That is
+     * not belt and braces: the log rule below cannot do this job, because a
+     * line parked under one scope and flushed under the next would otherwise
+     * land in a conversation it was never part of. Stamping the scope answers
+     * "does this still belong here?" at the moment it is asked.
      */
     private readonly pending = new Map<
         string,
-        { payload: ChatPayload; at: number; code: string | null }[]
+        {
+            fromPeerId: string;
+            via: ArrivedVia;
+            lines: { payload: ChatPayload; at: number; scope: ChatScope }[];
+        }
     >();
+    /**
+     * Lines the world could hear: every one the world room carried to us,
+     * and our own Quick Chat and emotes said while we held a world. A party
+     * change keeps exactly these (doc 50 §7a.4) — Team Talk is never one,
+     * and neither is a party-mate's line heard only through the party room.
+     */
+    private readonly worldLines = new WeakSet<ChatEntry>();
+    /** The scope the log currently belongs to — see `applyScope`. */
+    private logScope: ChatScope;
 
     private readonly _entries = signal<readonly ChatEntry[]>([]);
     readonly entries = this._entries.asReadonly();
@@ -183,36 +235,32 @@ export class ChatService {
         this.busReady = import('../../../shared/events')
             .then(m => void (this.bus = m))
             .catch(() => undefined);
-        this.session.onChat = (payload, fromPeerId) => this.receive(payload, fromPeerId);
+        this.session.onChat = (payload, fromPeerId, via) =>
+            this.receive(payload, fromPeerId, via ?? 'party');
         // Evaluates the Charter, which is what `chatEnabled` follows. Total:
         // an unreadable save leaves chat shut, never throws.
         void this.gates.isRemembered('chat');
         void this.loadSettings();
 
-        // Session log only (doc 23): joining/leaving a party wipes the log —
-        // there is deliberately no history across parties or reloads.
-        effect(() => {
-            this.session.shareCode();
-            this.log.clear();
-            this._entries.set([]);
-            this._unread.set(0);
-        });
+        // Session log only (doc 23, doc 50 §7a.4): a world change wipes the
+        // log, a party change drops the party's own lines — there is
+        // deliberately no history across parties, worlds or reloads. The
+        // send and receive paths apply the same rule before they write, so a
+        // line never lands in the tick before this effect catches up.
+        this.logScope = this.currentScope();
+        effect(() => this.applyScope());
 
         // Presence landing is what makes a parked line renderable (see
-        // PENDING_PRESENCE_MS). Reading `peers()` here is the subscription:
-        // every presence packet re-runs this, and it is a no-op — not even a
-        // map iteration — while nothing is waiting.
+        // PENDING_PRESENCE_MS). The reads before the early return are the
+        // subscription — party presence, the world roster, world presence
+        // here — so every presence packet re-runs this, and it is a no-op,
+        // not even a map iteration, while nothing is waiting.
         effect(() => {
-            const peers = this.session.peers();
+            this.session.peers();
+            this.session.worldRoster();
+            this.session.townPeersIn(this.session.localWhereabouts().location);
             if (this.pending.size === 0) return;
-            for (const peer of peers) this.flushPending(peer.peerId);
-            // A sender who never resolved (they left before their presence
-            // landed, or they were never really there) would otherwise hold
-            // their queue for the life of the party.
-            const cutoff = Date.now() - PENDING_PRESENCE_MS;
-            for (const [peerId, queue] of this.pending) {
-                if ((queue[queue.length - 1]?.at ?? 0) < cutoff) this.pending.delete(peerId);
-            }
+            this.flushPending();
         });
     }
 
@@ -262,7 +310,10 @@ export class ChatService {
         const seq = this.seq++;
         // Solo: nothing on the wire (§7). The bubble and the log line below
         // are the whole act — see sendTeamTalk for the owner's reasoning.
-        if (this.session.isActive()) {
+        // With company it reaches both rooms: the session sends Quick Chat
+        // to the world and the party alike (doc 50 §7a.4).
+        this.applyScope();
+        if (this.session.hasCompany()) {
             this.session.sendChat({ k: 'q', p: phraseId, t: '', ts: now, seq });
         }
         const entry = this.log.addLocal(
@@ -272,7 +323,7 @@ export class ChatService {
             now,
             seq,
         );
-        if (entry) this.onEntryAdded(entry, CHAT_SELF);
+        if (entry) this.onLocalEntry(entry);
         return entry !== null;
     }
 
@@ -298,6 +349,7 @@ export class ChatService {
         const now = Date.now();
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
+        this.applyScope();
         // Filter on SEND too (doc 19 §6) — receive-side filtering protects
         // us from modified clients; this pass protects everyone else.
         const entry = this.log.addLocal(
@@ -308,11 +360,13 @@ export class ChatService {
             seq,
         );
         if (!entry) return false;
-        // No party → no peers → nothing goes on the wire.
+        // No party → no peers → nothing goes on the wire. A world is not a
+        // party: free text never reaches strangers (doc 50 §10.4 A), and the
+        // session would drop a `t` bound for the world room anyway.
         if (this.session.isActive()) {
             this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
         }
-        this.onEntryAdded(entry, CHAT_SELF);
+        this.onLocalEntry(entry);
         return true;
     }
 
@@ -334,8 +388,10 @@ export class ChatService {
         // spammer, and two budgets would let someone be both at once.
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
-        // Solo works, on §7's terms: no party → no room → nothing sent.
-        if (this.session.isActive()) {
+        // Solo works, on §7's terms: no company → no room → nothing sent.
+        // With company, both rooms, as Quick Chat.
+        this.applyScope();
+        if (this.session.hasCompany()) {
             this.session.sendChat({ k: 'e', p: emoteId, t: '', ts: now, seq });
         }
         const entry = this.log.addLocal(
@@ -345,7 +401,7 @@ export class ChatService {
             now,
             seq,
         );
-        if (entry) this.onEntryAdded(entry, CHAT_SELF);
+        if (entry) this.onLocalEntry(entry);
         return entry !== null;
     }
 
@@ -360,9 +416,9 @@ export class ChatService {
     /**
      * Wipe the session's chat state (e2e only — `__pmdTestApi.resetGame`).
      *
-     * The same four things joining or leaving a party wipes (the effect in
-     * the constructor), plus the send THROTTLE, which that effect does not
-     * touch because a party change is not a reason to forgive a spammer.
+     * The same four things a world change wipes (`applyScope`), plus the
+     * send THROTTLE, which that rule does not touch because a party or world
+     * change is not a reason to forgive a spammer.
      *
      * A page reload used to be how the suite got a clean chat: the log is
      * session-only by design (doc 23) and never persisted, so nothing here
@@ -382,56 +438,163 @@ export class ChatService {
 
     // ─── receiving ───
 
-    private receive(payload: ChatPayload, fromPeerId: string): void {
+    private receive(payload: ChatPayload, fromPeerId: string, via: ArrivedVia): void {
         if (!this.chatEnabled()) return;
-        const peer = this.session.peers().find(p => p.peerId === fromPeerId);
+        // Free text never comes from strangers (doc 50 §10.4 A). The session
+        // already drops it and so does the server; this is the third wall,
+        // and the one this service can promise on its own.
+        if (via === 'world' && !this.worldCarries(payload)) return;
+        this.applyScope();
+        const sender = this.resolveSender(fromPeerId, via);
         // Presence hasn't landed yet — no name means no mute check is
         // possible, so this cannot render YET. Park it (see
         // PENDING_PRESENCE_MS): dropping it was a permanent loss for a race
         // that resolves itself in well under a second.
-        if (!peer) {
-            const queue = this.pending.get(fromPeerId) ?? [];
-            queue.push({ payload, at: Date.now(), code: this.session.shareCode() });
+        if (!sender) {
+            const key = `${via}:${fromPeerId}`;
+            const queue = this.pending.get(key) ?? { fromPeerId, via, lines: [] };
+            queue.lines.push({ payload, at: Date.now(), scope: this.currentScope() });
             // Oldest out first: a flood is a peer we may never identify, and
             // the newest line is the one still worth showing if we do.
-            this.pending.set(fromPeerId, queue.slice(-PENDING_PER_PEER));
+            queue.lines = queue.lines.slice(-PENDING_PER_PEER);
+            this.pending.set(key, queue);
             return;
         }
-        const entry = this.log.addRemote(payload, fromPeerId, {
-            name: peer.name,
-            badge: peer.badge,
-            rankTier: peer.rankTier ?? 0,
-        });
-        if (entry) this.onEntryAdded(entry, fromPeerId);
+        this.deliver(payload, sender, via);
+    }
+
+    /** Only Quick Chat and emotes ride the world room (`WORLD_CHAT_KINDS_DEFAULT`). */
+    private worldCarries(payload: ChatPayload): boolean {
+        const kind: unknown = (payload as { k?: unknown }).k;
+        return (WORLD_CHAT_KINDS_DEFAULT as readonly unknown[]).includes(kind);
     }
 
     /**
-     * Deliver whatever was parked for a peer whose presence has now landed.
+     * Who said it, or null while their presence is still on its way.
+     *
+     * - Through the party room: a party member, by team name.
+     * - Through the world: a party-mate standing here first (their presence
+     *   `wid`), logged under their PARTY id and team name — which is what
+     *   makes the copy the party room also carried the same (sender, `seq`)
+     *   and a duplicate (doc 50 §7.2). Otherwise a stranger, by pseudonym:
+     *   their world presence here, or failing that the world roster, which
+     *   names everyone in the world and often lands before presence does.
+     *
+     * Until a party-mate's first presence carrying `wid` lands, their world
+     * copy reads as a stranger's and may show once more — the same one
+     * heartbeat §7.2 accepts for their ghost.
+     */
+    private resolveSender(fromPeerId: string, via: ArrivedVia): ResolvedSender | null {
+        const partyPeer = (id: string): ResolvedSender | null => {
+            const peer = this.session.peers().find(p => p.peerId === id);
+            return peer ? { id: peer.peerId, info: senderInfo(peer) } : null;
+        };
+        if (via === 'party') return partyPeer(fromPeerId);
+
+        const partyId = this.session.partyPeerForWorldId(fromPeerId);
+        const mate = partyId ? partyPeer(partyId) : null;
+        if (mate) return mate;
+        const here = this.session
+            .townPeersIn(this.session.localWhereabouts().location)
+            .find(p => p.peerId === fromPeerId);
+        if (here) return { id: fromPeerId, info: senderInfo(here) };
+        const listed = this.session.worldRoster().find(entry => entry.id === fromPeerId);
+        // The roster carries a pseudonym and nothing else (§9): no badge, no
+        // tier, which the row renders as unranked.
+        if (listed) return { id: fromPeerId, info: { name: listed.alias, badge: '', rankTier: 0 } };
+        return null;
+    }
+
+    private deliver(payload: ChatPayload, sender: ResolvedSender, via: ArrivedVia): void {
+        const entry = this.log.addRemote(payload, sender.id, sender.info);
+        if (via === 'world') {
+            // The world heard it — even when the party's copy got here first
+            // and this one is the duplicate the log just refused.
+            const line = entry ?? this.log.find(sender.id, payload.seq);
+            if (line) this.worldLines.add(line);
+        }
+        if (entry) this.onEntryAdded(entry, sender.id);
+    }
+
+    /**
+     * Deliver whatever was parked for senders whose presence has now landed.
      *
      * Order is preserved (the queue is arrival order, and `ChatLog.insert`
      * re-sorts by the wire's own (ts, peerId, seq) anyway), and the log's
      * (peerId, seq) de-duplication makes a double flush harmless — which is
      * what lets the effect above run on every presence packet without
-     * tracking which peers it has already drained.
+     * tracking which senders it has already drained.
      */
-    private flushPending(fromPeerId: string): void {
-        const queue = this.pending.get(fromPeerId);
-        if (!queue) return;
-        const peer = this.session.peers().find(p => p.peerId === fromPeerId);
-        if (!peer) return;
-        this.pending.delete(fromPeerId);
+    private flushPending(): void {
+        this.applyScope();
         const cutoff = Date.now() - PENDING_PRESENCE_MS;
-        const code = this.session.shareCode();
-        for (const { payload, at, code: saidUnder } of queue) {
-            // Too old to read as live, or said in a party this is no longer.
-            if (at < cutoff || saidUnder !== code) continue;
-            const entry = this.log.addRemote(payload, fromPeerId, {
-                name: peer.name,
-                badge: peer.badge,
-                rankTier: peer.rankTier ?? 0,
-            });
-            if (entry) this.onEntryAdded(entry, fromPeerId);
+        const scope = this.currentScope();
+        for (const [key, queue] of this.pending) {
+            const sender = this.resolveSender(queue.fromPeerId, queue.via);
+            if (!sender) {
+                // A sender who never resolved (they left before their
+                // presence landed, or they were never really there) would
+                // otherwise hold their queue for the life of the session.
+                if ((queue.lines[queue.lines.length - 1]?.at ?? 0) < cutoff) this.pending.delete(key);
+                continue;
+            }
+            this.pending.delete(key);
+            for (const { payload, at, scope: saidUnder } of queue.lines) {
+                // Too old to read as live, or said in a conversation this is no longer.
+                if (at < cutoff || !this.sameScope(saidUnder, scope)) continue;
+                this.deliver(payload, sender, queue.via);
+            }
         }
+    }
+
+    // ─── the log rule (doc 50 §7a.4) ───
+
+    private currentScope(): ChatScope {
+        return {
+            world: this.session.inWorld() ? (this.session.worldId() ?? '') : null,
+            party: this.session.shareCode(),
+        };
+    }
+
+    private sameScope(prev: ChatScope, next: ChatScope): boolean {
+        return sameWorld(prev.world, next.world) && prev.party === next.party;
+    }
+
+    /**
+     * Bring the log up to the current (world, party):
+     * - a **world** change (join, leave, another world) wipes it, as a party
+     *   change always did (doc 23);
+     * - a **party** change drops the party's own lines and keeps what the
+     *   world heard (`worldLines`). Wiping the whole town conversation
+     *   because you accepted an invite would read as a bug, and doc 23's
+     *   rule — nothing said to one party reaches the next — only needs the
+     *   party's lines gone (decided, #1114).
+     *
+     * Outside a world nothing is a world line, so a party change there wipes
+     * everything, exactly as before.
+     */
+    private applyScope(): void {
+        const next = this.currentScope();
+        const prev = this.logScope;
+        this.logScope = next;
+        if (!sameWorld(prev.world, next.world)) {
+            this.log.clear();
+            this._entries.set([]);
+            this._unread.set(0);
+            this.pending.clear();
+            return;
+        }
+        if (prev.party === next.party) return;
+        this.log.retain(entry => this.worldLines.has(entry));
+        const kept = this.log.list();
+        this._entries.set([...kept]);
+        this._unread.update(n => Math.min(n, kept.length));
+    }
+
+    /** Our own line: a world line when it is Quick Chat or an emote said in a world. */
+    private onLocalEntry(entry: ChatEntry): void {
+        if (entry.kind !== 't' && this.session.inWorld()) this.worldLines.add(entry);
+        this.onEntryAdded(entry, CHAT_SELF);
     }
 
     private onEntryAdded(entry: ChatEntry, speakerId: string): void {

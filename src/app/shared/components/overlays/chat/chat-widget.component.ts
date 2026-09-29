@@ -68,6 +68,9 @@ const PAD_ACTIONS = {
     CLOSE: 'chatClose',
 } as const;
 
+/** Who hears a line said now — see `ChatWidgetComponent.reach`. */
+type ChatReach = 'solo' | 'world' | 'party' | 'worldParty';
+
 /** Quick Chat menu payload: a group drill-down or a sendable phrase. */
 type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
 
@@ -298,9 +301,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     }
                 </button>
                 } } @empty {
-                <p class="empty">
-                    {{ inParty() ? t('story.chat.empty') : t('story.chat.emptySolo') }}
-                </p>
+                <p class="empty">{{ t(emptyKey()) }}</p>
                 }
             </div>
 
@@ -309,7 +310,13 @@ const LOG_STICK_EPSILON_PX = 24;
                 <button type="button" class="pmd-button" (click)="openQuick()">
                     {{ t('story.chat.quick') }}
                 </button>
-                @if (chat.teamTalkOn()) {
+                @if (reach() === 'world') {
+                <!-- In the world with no party: strangers hear Quick Chat and
+                     emotes, and free text needs a party (doc 50 §10.4 A), so
+                     there is no field to type into — and saying why beats a
+                     row that silently lost its input. -->
+                <p class="notice world-notice">{{ t('story.chat.world') }}</p>
+                } @else if (chat.teamTalkOn()) {
                 <input
                     #talkInput
                     class="talk-input"
@@ -320,7 +327,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     [readOnly]="keyboardOpen()"
                     [attr.placeholder]="talkPlaceholder()"
                     [attr.aria-label]="talkPlaceholder()"
-                    [attr.aria-describedby]="inParty() ? null : noPartyReasonId"
+                    [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
                     (keydown)="onInputKeydown($event)" />
                 <button type="button" class="pmd-button keyboard-toggle"
                     [attr.aria-expanded]="keyboardOpen()"
@@ -350,7 +357,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 </button>
             </div>
 
-            @if (keyboardOpen() && chat.teamTalkOn()) {
+            @if (keyboardOpen() && canTalk()) {
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
                 (send)="sendTeamTalk(draft())" />
             }
@@ -360,9 +367,13 @@ const LOG_STICK_EPSILON_PX = 24;
                     <summary>{{ t('story.chat.help') }}</summary>
                     <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
                     @if (!inParty()) {
+                    @if (reach() === 'world') {
+                    <p class="notice">{{ t('story.chat.world') }}</p>
+                    } @else {
                     <p class="notice" [attr.id]="noPartyReasonId">
                         {{ t('story.chat.soloHint') }}
                     </p>
+                    }
                     <button
                         type="button"
                         class="pmd-button start-party"
@@ -970,7 +981,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 opacity: 0.9;
             }
 
-            .off-notice {
+            .off-notice,
+            .world-notice {
                 align-self: center;
             }
 
@@ -1246,8 +1258,41 @@ export class ChatWidgetComponent {
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
     );
 
-    /** In a party = peers can hear us (there is no global/lobby chat). */
-    protected readonly inParty = computed(() => this.session.isActive());
+    /**
+     * Who hears what we say (doc 50 §7a.4):
+     * - `solo` — nobody; every line is local (doc 23 §7, owner 2026-09-15);
+     * - `world` — in a world with no party: Quick Chat and emotes reach
+     *   everyone here, and there is no Team Talk field (§10.4 A);
+     * - `party` — the party hears everything;
+     * - `worldParty` — both: Quick Chat and emotes reach everyone here and
+     *   the party, Team Talk the party only.
+     */
+    protected readonly reach = computed<ChatReach>(() => {
+        const inWorld = this.session.inWorld();
+        if (this.session.isActive()) return inWorld ? 'worldParty' : 'party';
+        return inWorld ? 'world' : 'solo';
+    });
+
+    /** In a party = the party can hear us, Team Talk included. */
+    protected readonly inParty = computed(
+        () => this.reach() === 'party' || this.reach() === 'worldParty',
+    );
+
+    /** The Team Talk field is up: switched on, and not in a world without a party. */
+    protected readonly canTalk = computed(
+        () => this.chat.teamTalkOn() && this.reach() !== 'world',
+    );
+
+    /** The empty log's line: what a first line would reach. */
+    protected readonly emptyKey = computed(
+        () =>
+            ({
+                solo: 'story.chat.emptySolo',
+                world: 'story.chat.emptyWorld',
+                party: 'story.chat.empty',
+                worldParty: 'story.chat.emptyWorldParty',
+            })[this.reach()],
+    );
 
     /**
      * The sender's rank badge. NAMED here (not decorative): a chat row shows
@@ -1307,9 +1352,11 @@ export class ChatWidgetComponent {
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
-        // Solo carries the same one-liner the panel's notice does, so "is
-        // there anyone to talk to?" is answerable without opening anything.
-        return this.inParty() ? this.t('story.chat.open') : this.t('story.chat.openNoParty');
+        // Solo (and the world) carries the same one-liner the panel's
+        // notice does, so "is there anyone to talk to?" is answerable
+        // without opening anything.
+        if (this.inParty()) return this.t('story.chat.open');
+        return this.t(this.reach() === 'world' ? 'story.chat.openWorld' : 'story.chat.openNoParty');
     });
 
     /**
@@ -1317,9 +1364,11 @@ export class ChatWidgetComponent {
      * plus the solo one-liner, so the pill says what it needs before it is
      * clicked as well as after.
      */
-    protected readonly pillTitle = computed(() =>
-        this.inParty() ? this.hintText() : `${this.t('story.chat.solo')} ${this.hintText()}`,
-    );
+    protected readonly pillTitle = computed(() => {
+        if (this.inParty()) return this.hintText();
+        const reach = this.t(this.reach() === 'world' ? 'story.chat.world' : 'story.chat.solo');
+        return `${reach} ${this.hintText()}`;
+    });
 
     /**
      * The field's own label. Solo it says whose ear the line reaches (its
@@ -1600,7 +1649,7 @@ export class ChatWidgetComponent {
 
     protected openPanel(withKeyboard = false): void {
         if (this.pickerBlocked()) return;
-        this.keyboardOpen.set(withKeyboard && this.chat.teamTalkOn());
+        this.keyboardOpen.set(withKeyboard && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
         this.followLatest = true;
@@ -1936,7 +1985,7 @@ export class ChatWidgetComponent {
                 this.destroyRef.destroyed ||
                 !this.chat.panelOpen() ||
                 this.quickOpen() ||
-                (this.keyboardOpen() && this.chat.teamTalkOn()) ||
+                (this.keyboardOpen() && this.canTalk()) ||
                 this.dialogService.hasOpenDialogs()
             )
                 return;
