@@ -11,6 +11,9 @@ import { interactCells } from '../../../shared/lib/home/home-interact';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPromptTarget } from '../district/district.scene';
+import type { GhostLabelView } from '../district/town-peers';
+import type { PeerPresence } from '../../services/party/party-session.service';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictPropSet } from '../district/district-props';
@@ -3190,6 +3193,15 @@ export class PlotScene extends DistrictScene {
      * everyone on a plot is on the same one. That filter is the one thing the
      * plot cannot take from `peersIn('plot')`, which is why this hook exists.
      */
+    /**
+     * A plot is no world room (doc 50 §5.1): everyone on it is a party-mate,
+     * so a label says the name alone, as it always has — "your party" over
+     * every body in the garden would mark nothing.
+     */
+    protected override ghostLabel(peer: PeerPresence): GhostLabelView {
+        return { text: peer.name, colour: PMD_INFO };
+    }
+
     protected override peersHere() {
         return this.session
             .peersOnPlot(this.visits.plotKey())

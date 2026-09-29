@@ -1651,6 +1651,7 @@ export class TestApiService {
 
                 this.bindings.reset();
                 this.chat.resetSession();
+                this.session.unstageWorld();
                 await this.emotes.refresh();
 
                 // A scene reads the save once, in `onCreate`. If the LEADER
@@ -2630,6 +2631,43 @@ export class TestApiService {
                     y: peer.y,
                     dir: peer.dir ?? 'down',
                     mv: 0,
+                    lastSeen: Date.now(),
+                }),
+
+            /**
+             * `stagePeer`'s world twin (doc 50 §7a.3): a STRANGER in Zosma,
+             * with their party's tag (`pt`, three hex digits) when they are in
+             * one. Drawn by the town scenes from `townPeersIn`, as a real
+             * world peer would be — the pseudonym, the tag's colour and glyph,
+             * and hidden while that pseudonym is muted. Nothing is connected
+             * or sent; `resetGame` drops it.
+             *
+             *   __pmdTestApi.stageWorldPeer({ name: 'Brave Charizard #4821', species: 'Charizard', x: 900, y: 700, pt: '3a7' })
+             */
+            stageWorldPeer: (peer: {
+                name: string;
+                species: string;
+                x: number;
+                y: number;
+                dir?: string;
+                location?: PresenceLocation;
+                peerId?: string;
+                pt?: string;
+            }) =>
+                this.session.stageWorldPeer({
+                    peerId: peer.peerId ?? `staged-world-${peer.name}`,
+                    name: peer.name,
+                    species: peer.species,
+                    badge: '',
+                    location: peer.location ?? 'hub',
+                    floor: 0,
+                    hp: 0,
+                    maxHp: 0,
+                    x: peer.x,
+                    y: peer.y,
+                    dir: peer.dir ?? 'down',
+                    mv: 0,
+                    ...(peer.pt === undefined ? {} : { pt: peer.pt }),
                     lastSeen: Date.now(),
                 }),
 

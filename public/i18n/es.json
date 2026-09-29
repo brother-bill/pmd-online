@@ -2679,6 +2679,9 @@
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
             "teammates": "tus compañeros",
+            "tag": {
+                "yours": "tu equipo"
+            },
             "done": "listo",
             "menu": {
                 "title": "Equipo",
