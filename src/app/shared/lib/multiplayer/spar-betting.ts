@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { validBet } from '../minigames/casino';
 
 export interface SparWager {
@@ -28,7 +29,7 @@ export function isSparWager(value: unknown): value is SparWager {
     if (!value || typeof value !== 'object') return false;
     const wager = value as SparWager;
     return (
-        identifier(wager.id) && validBet(wager.amount) && (wager.team === 'a' || wager.team === 'b')
+        identifier(wager.id) && validBet(wager.amount, BALANCE.casino.sparMaxBet) && (wager.team === 'a' || wager.team === 'b')
     );
 }
 

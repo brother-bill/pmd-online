@@ -12,7 +12,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { TemplateRef } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
@@ -20,9 +20,11 @@ import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/cas
 import { BALANCE } from '../../../config/balance.config';
 import { uiDialogHeightCap } from '../../../config/ui-scale.config';
 import {
+    betCap,
     blackjackHands,
     blackjackActionCost,
     canBlackjackAct,
+    clampBet,
     handValue,
     handTotal,
     totalWager,
@@ -62,6 +64,17 @@ import { AssetService } from '../../../../core/services/asset.service';
  * is declared HERE because every binding in it is this table's state; the
  * DOM order (tabs, rules, stake slider, commands, Leave) is the one the
  * dialog walk and Tab always followed.
+ *
+ * ## Stakes (owner, 2026-09-29: "bet a lot more pokedollars")
+ *
+ * The table limit is `BALANCE.casino.maxBet` (50,000) but the slider ends at
+ * `betCap(money)` — what the player carries, when that is less — so the
+ * range never offers a stake the purse cannot cover. The grain stays 10 at
+ * every size; the quick row (100 / 1,000 / 10,000 / Max / half / double) is
+ * how a large stake is reached in one press from a pad. A preset over the
+ * purse is `aria-disabled`, not `disabled`: it keeps its place in the walk,
+ * and pressing it says why nothing changed. A stake a loss leaves uncovered
+ * comes down to the new cap when the receipt lands.
  */
 @Component({
     selector: 'app-casino-table',
@@ -78,7 +91,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             <details>
                 <summary tabindex="0">{{ t('table-rules') }}</summary>
                 <p>{{ rulesLine() }}</p>
-                <p>{{ t('limits', { min: rules.minBet, max: rules.maxBet, step: rules.betStep }) }}</p>
+                <p>{{ t('limits', { min: rules.minBet, max: amount(rules.maxBet), step: rules.betStep }) }}</p>
             </details>
             @if (game() === 'blackjack' && displayRound()?.game === 'blackjack' && !activeOther()) {
             <p class="turn">{{ turnLabel() }}</p>
@@ -106,7 +119,17 @@ import { AssetService } from '../../../../core/services/asset.service';
                 </p>
             </div>
         </div>
-        } @else {
+        } @else { @if (!displayRound()) {
+        <!-- No hand on the felt until the player deals one: opening the
+             counter never starts a round, and an earlier visit's settled
+             hand is a result line, not cards laid out as if in play. -->
+        <div class="idle">
+            <p>{{ t('idle') }}</p>
+            @if (lastHand(); as last) {
+            <p class="last">{{ t('last-hand', resultParams(last)) }}</p>
+            }
+        </div>
+        }
         @for (hand of displayRounds(); track hand.id) { @if (hand.game === 'blackjack') {
         <section
             class="table"
@@ -170,19 +193,70 @@ import { AssetService } from '../../../../core/services/asset.service';
         <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
         } @if (active()) {
         <p class="note">{{ t('resume') }}</p>
-        } @else {
+        } @else if (loaded()) {
+        <!-- Not before the purse is read: a range drawn against a purse of 0
+             clamps its value to the minimum, and the later max change does
+             not re-apply a value binding that never changed. -->
         <div class="bet">
-            <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ bet() }} Poké</label>
+            <label [for]="'casino-bet-' + game()">{{ t('bet') }}: {{ amount(bet()) }} Poké</label>
+            <!-- The range ends at what the player can actually stake: the
+                 table limit or their carried Poké, whichever is less. -->
             <input
                 [id]="'casino-bet-' + game()"
                 type="range"
                 [min]="rules.minBet"
-                [max]="rules.maxBet"
+                [max]="sliderMax()"
                 [step]="rules.betStep"
                 [value]="bet()"
-                [disabled]="busy()"
+                [disabled]="busy() || !canAfford()"
                 (input)="setBet($event)" />
         </div>
+        <!-- Quick stakes: a big bet is one press, not thousands of slider
+             steps. A preset over the purse stays reachable (aria-disabled)
+             so pressing it can say why it did nothing. -->
+        <div class="quick" role="group" [attr.aria-label]="t('quick-bets')">
+            @for (preset of rules.quickBets; track preset) {
+            <button
+                type="button"
+                class="pmd-button"
+                [disabled]="busy() || !canAfford()"
+                [attr.aria-disabled]="preset > cap() ? 'true' : null"
+                [attr.aria-label]="t('quick-set', { bet: amount(preset) })"
+                (click)="quick(preset)">
+                {{ amount(preset) }}
+            </button>
+            }
+            <button
+                type="button"
+                class="pmd-button"
+                [disabled]="busy() || !canAfford()"
+                [attr.aria-label]="t('quick-max-label', { bet: amount(cap()) })"
+                (click)="quick(cap())">
+                {{ t('quick-max') }}
+            </button>
+            <button
+                type="button"
+                class="pmd-button"
+                [disabled]="busy() || !canAfford()"
+                [attr.aria-label]="t('quick-half')"
+                (click)="halveStake()">
+                ½
+            </button>
+            <button
+                type="button"
+                class="pmd-button"
+                [disabled]="busy() || !canAfford()"
+                [attr.aria-disabled]="bet() >= cap() ? 'true' : null"
+                [attr.aria-label]="t('quick-double')"
+                (click)="doubleStake()">
+                ×2
+            </button>
+        </div>
+        <!-- Why a stake was refused, in words. Always in the DOM so the
+             polite announcement is heard; it takes no height when empty. -->
+        <p class="note refusal" role="status" aria-live="polite" aria-atomic="true">
+            {{ betRefusal() }}
+        </p>
         } } @if (error()) {
         <p role="alert">{{ error() }}</p>
         }
@@ -295,6 +369,27 @@ import { AssetService } from '../../../../core/services/asset.service';
                 min-width: 0;
                 margin: 0;
                 min-height: 24px;
+            }
+            .quick {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+                margin: 4px 0;
+            }
+            /* Compact, but never under the 24px target (WCAG 2.5.8), and
+               5px of padding, not less: the frame paints its focus ring 5px
+               in from the border edge (dialog-focus-indicator.spec.ts). */
+            .quick .pmd-button {
+                min-height: 24px;
+                min-width: 24px;
+                padding: 5px 8px;
+                line-height: 1.2;
+            }
+            .refusal:empty {
+                margin: 0;
+            }
+            .idle {
+                margin-bottom: 4px;
             }
             .coin-row {
                 display: flex;
@@ -445,6 +540,34 @@ export class CasinoTableComponent {
     protected readonly busy = signal(true);
     protected readonly error = signal('');
     protected readonly bet = signal<number>(BALANCE.casino.defaultBet);
+    /** The purse has been read at least once (see the stake row's comment). */
+    protected readonly loaded = signal(false);
+    /** The most the player can stake now: the table limit or their purse. */
+    protected readonly cap = computed(() => betCap(this.state().money));
+    protected readonly canAfford = computed(() => this.cap() >= this.rules.minBet);
+    /** A range needs max >= min even when nothing is affordable (it is disabled then). */
+    protected readonly sliderMax = computed(() => Math.max(this.rules.minBet, this.cap()));
+    /** Why the last quick stake was refused; cleared by any accepted change. */
+    private readonly betNote = signal('');
+    protected readonly betRefusal = computed(() =>
+        this.canAfford()
+            ? this.betNote()
+            : this.t('short', {
+                  min: this.rules.minBet,
+                  money: this.amount(this.state().money),
+              }),
+    );
+    /**
+     * A settled blackjack receipt found on ARRIVAL: an earlier visit's hand.
+     * It is shown as one result line, not laid out on the felt — cards on the
+     * table the moment Meowth's counter opens read as a hand already dealt
+     * (owner, 2026-09-29: "blackjack immediately begins when talking to
+     * meowth").
+     */
+    protected readonly lastHand = signal<CasinoRound | null>(null);
+    /** Set once this visit has a hand on the felt; from then on a settled hand stays shown. */
+    private feltLive = false;
+    private readonly lang = inject(DOCUMENT).documentElement.lang || 'en';
     protected readonly round = computed(() =>
         this.state().round?.game === this.game() ? this.state().round : null,
     );
@@ -494,14 +617,7 @@ export class CasinoTableComponent {
                 this.dealerLabel(round)
             );
         const side = round.side ? `${this.t(round.side)}. ` : '';
-        return (
-            side +
-            this.t('result', {
-                outcome: this.t(round.outcome === 'blackjack' ? 'blackjack-result' : round.outcome),
-                bet: totalWager(round),
-                payout: round.payout,
-            })
-        );
+        return side + this.t('result', this.resultParams(round));
     });
 
     constructor() {
@@ -517,7 +633,7 @@ export class CasinoTableComponent {
         }
         try {
             const snapshot = await this.casino.snapshot();
-            this.state.set(snapshot);
+            this.setState(snapshot);
             this.showSaved(snapshot.round);
         } catch {
             this.error.set(this.t('error'));
@@ -543,7 +659,63 @@ export class CasinoTableComponent {
     }
 
     protected setBet(event: Event): void {
-        this.bet.set(Number((event.target as HTMLInputElement).value));
+        this.setStake(Number((event.target as HTMLInputElement).value));
+    }
+
+    /** A quick stake: taken if the player can cover it, refused in words if not. */
+    protected quick(stake: number): void {
+        if (this.busy() || !this.canAfford()) return;
+        if (stake > this.cap()) {
+            this.betNote.set(
+                this.cap() >= this.rules.maxBet
+                    ? this.t('over-limit', { max: this.amount(this.rules.maxBet) })
+                    : this.t('over-purse', {
+                          bet: this.amount(stake),
+                          money: this.amount(this.state().money),
+                      }),
+            );
+            return;
+        }
+        this.setStake(stake);
+    }
+
+    protected halveStake(): void {
+        this.quick(clampBet(this.bet() / 2, this.state().money));
+    }
+
+    /** Doubling past the cap lands ON the cap; doubling at the cap is refused. */
+    protected doubleStake(): void {
+        const doubled = this.bet() * 2;
+        this.quick(this.bet() >= this.cap() ? doubled : Math.min(doubled, this.cap()));
+    }
+
+    private setStake(stake: number): void {
+        this.bet.set(clampBet(stake, this.state().money));
+        this.betNote.set('');
+    }
+
+    /**
+     * Publish a snapshot; a stake the purse no longer covers comes down to
+     * it (to the minimum when nothing is affordable), so the stake and the
+     * range's own clamped value never disagree.
+     */
+    private setState(snapshot: CasinoSnapshot): void {
+        this.state.set({ money: snapshot.money, round: snapshot.round });
+        this.bet.set(clampBet(this.bet(), snapshot.money));
+        this.loaded.set(true);
+    }
+
+    /** Poké amounts in the page's language: 50,000 rather than 50000. */
+    protected amount(value: number): string {
+        return value.toLocaleString(this.lang);
+    }
+
+    protected resultParams(round: CasinoRound): Record<string, string | number> {
+        return {
+            outcome: this.t(round.outcome === 'blackjack' ? 'blackjack-result' : round.outcome!),
+            bet: totalWager(round),
+            payout: round.payout,
+        };
     }
 
     protected async start(choice: CoinSide = 'heads'): Promise<void> {
@@ -571,10 +743,12 @@ export class CasinoTableComponent {
             // before the coin came down. Blackjack deals cards ONTO a receipt
             // that is already on screen, so it keeps publishing first.
             const coin = result.ok && result.round?.game === 'coin';
-            if (!coin) this.state.set(result);
+            // A hand dealt (or played) in this visit stays on the felt once it settles.
+            if (result.ok) this.feltLive = true;
+            if (!coin) this.setState(result);
             if (result.ok && result.round) await this.present(result.round, choice);
             else this.showSaved(result.round);
-            if (coin) this.state.set(result);
+            if (coin) this.setState(result);
             if (!result.ok) this.error.set(this.t('refused'));
         } catch {
             this.error.set(this.t('error'));
@@ -582,7 +756,7 @@ export class CasinoTableComponent {
             // its receipt before enabling any subsequent command.
             try {
                 const snapshot = await this.casino.snapshot();
-                this.state.set(snapshot);
+                this.setState(snapshot);
                 this.showSaved(snapshot.round);
             } catch {
                 return;
@@ -652,7 +826,11 @@ export class CasinoTableComponent {
     }
 
     private showSaved(round: CasinoRound | null): void {
-        this.displayRound.set(round?.game === this.game() ? round : null);
+        const mine = round?.game === this.game() ? round : null;
+        if (mine && !mine.outcome) this.feltLive = true;
+        const earlier = mine?.game === 'blackjack' && !!mine.outcome && !this.feltLive;
+        this.lastHand.set(earlier ? mine : null);
+        this.displayRound.set(earlier ? null : mine);
         this.holeRevealed.set(!!round?.outcome);
         this.phase.set(round?.outcome ? 'settled' : 'player-turn');
     }
