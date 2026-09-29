@@ -168,7 +168,7 @@ export class SparBettingService {
 
     async bet(team: 'a' | 'b', amount: number): Promise<boolean> {
         await this.initialized;
-        if (!this.canBet() || !validBet(amount) || !['a', 'b'].includes(team)) return false;
+        if (!this.canBet() || !validBet(amount, BALANCE.casino.sparMaxBet) || !['a', 'b'].includes(team)) return false;
         const pool = this.pool()!;
         const wager: SparWager = { id: crypto.randomUUID(), amount, team };
         const ok = await this.save.mutateProfile(profile => {

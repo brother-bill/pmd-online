@@ -57,6 +57,23 @@ type CasinoGame = (typeof GAMES)[number];
  * nobody is looking at. (It is also what `preserveContent: false` used to
  * buy, said in one fewer moving part.)
  *
+ * ## Arriving deals nothing (owner, 2026-09-29)
+ *
+ * "blackjack immediately begins when talking to meowth which stops you from
+ * going to other tabs." Opening the counter lands on this strip (the CDK's
+ * first-tabbable autofocus is the selected tab) with an empty felt: a hand is
+ * bought only by the player's own Bet & deal, and an earlier visit's SETTLED
+ * hand is one result line rather than cards laid out as if in play
+ * (`CasinoTableComponent.lastHand`). With no hand in progress every tab is a
+ * free switch. A PAID hand left unfinished on an earlier visit is still in
+ * progress and keeps its rule (doc 34): it resumes on the Blackjack tab, and
+ * the Coin toss tab refuses a second wager until it is played out. Switching
+ * tabs mid-hand stays allowed and loses nothing — the hand is in the save,
+ * and each paid tab gets its OWN table instance (a `@switch`, not one table
+ * whose `game` input flips), so the tab coming back re-reads it. A shared
+ * instance used to carry the last game's receipt, busy flag and deal
+ * animation into the other tab.
+ *
  * ## The footer is the table's command row
  *
  * The paid table's buttons (Deal, Hit/Stand/Double/Split, heads/tails) are
@@ -94,10 +111,18 @@ type CasinoGame = (typeof GAMES)[number];
                 role="tabpanel"
                 [id]="strip.panelId(game())"
                 [attr.aria-labelledby]="strip.tabId(game())">
-                @if (game() === 'dig') {
+                <!-- One table INSTANCE per paid tab: a shared one kept the other
+                     game's receipt and flags across a switch. -->
+                @switch (game()) {
+                @case ('dig') {
                 <app-daily-dig />
-                } @else {
-                <app-casino-table [game]="game() === 'coin' ? 'coin' : 'blackjack'" />
+                }
+                @case ('coin') {
+                <app-casino-table game="coin" />
+                }
+                @default {
+                <app-casino-table game="blackjack" />
+                }
                 }
             </div>
 

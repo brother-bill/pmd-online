@@ -387,7 +387,18 @@
             "player-turn": "Tu turno — mano {{n}}",
             "settled": "Ronda terminada",
             "double": "Doblar (+{{bet}} Poké)",
-            "split": "Dividir (+{{bet}} Poké)"
+            "split": "Dividir (+{{bet}} Poké)",
+            "idle": "No hay mano en juego. Elige tu apuesta y pulsa Apostar y repartir.",
+            "last-hand": "Tu última mano: {{outcome}}. Apuesta: {{bet}} Poké. Devuelto: {{payout}} Poké.",
+            "quick-bets": "Apuestas rápidas",
+            "quick-set": "Apostar {{bet}} Poké",
+            "quick-max": "Máx.",
+            "quick-max-label": "Máx.: apostar {{bet}} Poké",
+            "quick-half": "½: reducir la apuesta a la mitad",
+            "quick-double": "×2: doblar la apuesta",
+            "short": "Llevas {{money}} Poké. La apuesta mínima es de {{min}} Poké.",
+            "over-purse": "Llevas {{money}} Poké, no alcanza para apostar {{bet}}.",
+            "over-limit": "El límite de la mesa es de {{max}} Poké."
         },
         "common": {
             "castswap": {
