@@ -72,6 +72,19 @@ export type WorldCloseReason =
     /** `leave()` was called. */
     | 'left';
 
+/**
+ * A `getTicket` rejection that is an ANSWER rather than a failed attempt:
+ * api-time will not mint this player a ticket (signed out → `auth`, not on
+ * the beta allow-list → `closed`, doc 50 §7.3, §8). The room stops refused
+ * with that reason at once, the way a relay `refuse` does, instead of
+ * spending `worldReconnectMaxTries` asking again and reading as "lost".
+ */
+export class WorldTicketRefusal extends Error {
+    constructor(readonly reason: Extract<WorldRefuseReason, 'auth' | 'closed'>) {
+        super(`world ticket refused: ${reason}`);
+    }
+}
+
 export type WorldRoomStatus =
     | { state: 'connecting' }
     | { state: 'open' }
@@ -99,7 +112,11 @@ export interface WorldSocket {
 export interface WorldRoomOptions {
     /** The relay, e.g. `wss://world.pmd-online.com`. */
     url: string;
-    /** api-time's 60 s world ticket (doc 50 §8). Asked for only when there is no resume token. */
+    /**
+     * api-time's 60 s world ticket (doc 50 §8). Asked for only when there is
+     * no resume token. Rejecting with a `WorldTicketRefusal` ends the room
+     * refused; any other rejection is one failed attempt.
+     */
     getTicket: () => Promise<string>;
     /** `hello.build`: which client this is, for the server's logs. */
     build: string;
@@ -344,8 +361,10 @@ export class WorldRoom implements Room {
         } else {
             try {
                 credential = { ticket: await this.options.getTicket() };
-            } catch {
-                if (epoch === this.epoch) this.connectionLost();
+            } catch (error) {
+                if (epoch !== this.epoch) return;
+                if (error instanceof WorldTicketRefusal) this.finish(error.reason);
+                else this.connectionLost();
                 return;
             }
             if (epoch !== this.epoch) return;

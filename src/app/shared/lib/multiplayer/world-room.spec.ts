@@ -2,7 +2,7 @@ import { WORLD_PROTOCOL_VERSION } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../config/balance.config';
 import { FakeWorldSocket as FakeSocket } from '../../../../testing/fake-world-socket';
-import { WorldRoom, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
+import { WorldRoom, WorldTicketRefusal, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
 
 /**
  * `WorldRoom` against a fake socket: the tests play the relay's side of doc 50
@@ -28,9 +28,9 @@ interface Received {
     peerId: string;
 }
 
-function harness() {
+/** `getTicket` is asked at once, so a spec that wants it to fail hands it in here. */
+function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1'))) {
     const sockets: FakeSocket[] = [];
-    const getTicket = vi.fn(() => Promise.resolve('ticket-1'));
     const room = new WorldRoom({
         url: 'wss://world.test',
         getTicket,
@@ -439,6 +439,30 @@ describe('WorldRoom (doc 50 §7)', () => {
             await vi.advanceTimersByTimeAsync(longestWait * 4);
             expect(full.sockets).toHaveLength(1);
             expect(moved.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('a ticket api-time will not mint', () => {
+        it('ends the room refused at once, rather than as five failed attempts', async () => {
+            for (const reason of ['auth', 'closed'] as const) {
+                const h = harness(vi.fn(() => Promise.reject(new WorldTicketRefusal(reason))));
+                await vi.advanceTimersByTimeAsync(0);
+                expect(h.room.status()).toEqual({ state: 'closed', reason });
+                await vi.advanceTimersByTimeAsync(longestWait * 6);
+                expect(h.getTicket).toHaveBeenCalledTimes(1);
+                expect(h.sockets).toHaveLength(0);
+            }
+        });
+
+        it('still retries a ticket that simply failed', async () => {
+            const getTicket = vi.fn(() => Promise.resolve('ticket-1'));
+            getTicket.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+            const h = harness(getTicket);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            await vi.advanceTimersByTimeAsync(longestWait);
+            expect(h.getTicket).toHaveBeenCalledTimes(2);
+            expect(h.sockets).toHaveLength(1);
         });
     });
 

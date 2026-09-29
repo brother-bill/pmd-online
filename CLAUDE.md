@@ -6,7 +6,18 @@ a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
 the daily board, `pmd/registry` (the Guild Register), the Post Vault market
 and parcels, raid claims, rescues, home layouts. "No server" in this repo's
 docs always means "no server in THIS loop"), assets from the R2 CDN
-(assets.tahatime.com). Monorepo-wide rules (WCAG 2.2 AA, Definition of
+(assets.tahatime.com).
+
+**The one exception is Zosma** (doc 50 §1), the public town world. A signed-in
+player who joins it talks to `apps/pmd-world`, a WebSocket relay, through
+`WorldRoom` (the `WORLD_ROOM` token in `PartySessionService`). The relay never
+simulates the game. It fans presence, Quick Chat, emotes and the targeted
+party invite out to one room, under its `WORLD_ACTIONS` allow-list, and every
+frame still goes through the same `parse*` validators on receive. Dungeons,
+floor sync, tables, spars, the café, home visits and Team Talk stay in the
+P2P party room, which is held beside the world room. With
+`environment.worldUrl` empty (every build until launch), no world UI exists
+at all. Monorepo-wide rules (WCAG 2.2 AA, Definition of
 Done) live in `../../guidelines/PROJECT.md` — this file adds the app-specific
 parts.
 
