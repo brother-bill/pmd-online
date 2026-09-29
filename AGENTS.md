@@ -119,6 +119,26 @@ Video game application
 - Angular zoneless architecture
 - Game-specific patterns
 
+### apps/pmd-world
+Zosma, pmd-online's world relay (`@singularity/pmd-world`; pmd-online
+`docs/design/50-zosma-world-server.md`)
+- **The one server in pmd-online's live loop.** pmd-online's rule is "no
+  backend in the live session loop": parties, dungeons, tables, spars and the
+  café are peer-to-peer (Trystero), and api-time answers requests but relays
+  nothing between players. pmd-world is the exception. It holds the public
+  worlds of up to 50 players, so a change here reaches every player in town at
+  once. If it is down, the game falls back to P2P parties.
+- Plain Node 22 + `ws` + zod: no NestJS, no database, nothing at rest. It
+  relays presence, Quick Chat and emotes within a room and simulates nothing;
+  the wire is `libs/pmd-contracts/src/world.ts`, shared with the client.
+- In-tree, not a submodule, so a protocol change is one pull request with no
+  pointer bump. One process owns its worlds (one replica, `Recreate`, region
+  `eu`), which is why it is not an api-time module.
+- Deploy: `Dockerfile.pmd-world.prod`, the `pmd-world` entry in
+  `deploy/registry.yaml` (`world.pmd-online.com`), and the image workflow
+  staged at `deploy/github/build-pmd-world.yml`. Read
+  `apps/pmd-world/README.md` before changing it.
+
 ### apps/mediabot
 Local-first video production desk (Electron + Angular + Python GPU sidecar)
 - Transcript-driven editing: transcribe narration locally, cut by striking
@@ -1021,7 +1041,18 @@ a backend, api-time, for durable cross-player state: `pmd/save` snapshots,
 the daily board, `pmd/registry` (the Guild Register), the Post Vault market
 and parcels, raid claims, rescues, home layouts. "No server" in this repo's
 docs always means "no server in THIS loop"), assets from the R2 CDN
-(assets.tahatime.com). Monorepo-wide rules (WCAG 2.2 AA, Definition of
+(assets.tahatime.com).
+
+**The one exception is Zosma** (doc 50 §1), the public town world. A signed-in
+player who joins it talks to `apps/pmd-world`, a WebSocket relay, through
+`WorldRoom` (the `WORLD_ROOM` token in `PartySessionService`). The relay never
+simulates the game. It fans presence, Quick Chat, emotes and the targeted
+party invite out to one room, under its `WORLD_ACTIONS` allow-list, and every
+frame still goes through the same `parse*` validators on receive. Dungeons,
+floor sync, tables, spars, the café, home visits and Team Talk stay in the
+P2P party room, which is held beside the world room. With
+`environment.worldUrl` empty (every build until launch), no world UI exists
+at all. Monorepo-wide rules (WCAG 2.2 AA, Definition of
 Done) live in `../../guidelines/PROJECT.md` — this file adds the app-specific
 parts.
 
@@ -1090,10 +1121,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — eight do:
+    `{ page }` and **says why in its header** (grep `COLD BOOT` — ten do:
     the reload specs, `move-wheel`'s viewports, `ui-scale-probe`'s phone
-    and its three DPRs, `dungeon-run`, `quiz`). Every one of those is a page
-    load back on the bill.
+    and its three DPRs, `dungeon-run`, `quiz`, `zosma-party`'s two
+    players). Every one of those is a page load back on the bill.
+  - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
+    `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
+    (skipped in a checkout without one). The client reaches it through
+    `__pmdTestApi.useWorldRelay`, which is `WorldConfigService.useTestRelay`
+    (dev or `debugHooks` only): the relay's address, and tickets asked for
+    with no session, answered by a `page.route` stub the relay's own mint
+    script signs. It closes every other WebSocket, so the P2P party link
+    never forms there — the world is what it tests.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
