@@ -13,6 +13,7 @@ import {
     untracked,
 } from '@angular/core';
 import { AUTO_SCROLL } from '../../../config/auto-scroll.config';
+import { PmdDialogFrameMotion } from './frame-height-smoother';
 
 /**
  * The attribute every live dialog scroll region carries, whether or not it
@@ -70,6 +71,15 @@ export class PmdDialogFrameName {
  * scroll hosts become labelled regions while they overflow, but never gain a
  * tab stop. The separate scrollbar points back with `aria-controls`.
  *
+ * ## …measured once the frame has stopped moving
+ *
+ * While the frame is between heights (`PmdDialogFrameMotion.settling` — a
+ * tab switch, content arriving) the region's content is expected to overflow
+ * the held frame for a moment, so `overflowing` keeps the value it had and is
+ * re-read when the frame settles. Held, not forced off: a cursor moving in an
+ * overflowing list changes a class, which counts as a change, and the bar it
+ * is scrolling must not blink out under it.
+ *
  * The focus ring is the canonical one (`styles.scss`, inset gold, `:focus`)
  * and stays on the narrow scrollbar control instead of outlining the text
  * container.
@@ -92,6 +102,7 @@ export class PmdDialogScrollDirective {
 
     readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly frameName = inject(PmdDialogFrameName, { optional: true });
+    private readonly frameMotion = inject(PmdDialogFrameMotion, { optional: true });
 
     /** Preserve a consumer's static role and name (the pond tabpanel). */
     protected readonly ownRole = this.element.getAttribute('role');
@@ -175,6 +186,7 @@ export class PmdDialogScrollDirective {
         });
         effect(() => {
             this.enabled();
+            this.frameMotion?.settling();
             untracked(() => this.remeasure());
         });
         inject(DestroyRef).onDestroy(() => {
@@ -193,6 +205,8 @@ export class PmdDialogScrollDirective {
         this.maxScrollTop.set(max);
         this.scrollTop.set(Math.max(0, Math.min(max, this.element.scrollTop)));
         this.geometryRevision.update(value => value + 1);
+        // Held while the frame settles; the effect above re-reads it after.
+        if (this.frameMotion?.settling()) return;
         this.overflowing.set(this.enabled() && max > AUTO_SCROLL.overflowEpsilonPx);
     }
 
