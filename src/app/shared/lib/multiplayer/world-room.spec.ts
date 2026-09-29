@@ -270,6 +270,19 @@ describe('WorldRoom (doc 50 §7)', () => {
             expect(h.socket().sent).toEqual(before);
         });
 
+        it('sends a targeted action (the party invite) only to a peer, never to the room', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const invite = h.room.makeAction('pInvite');
+            void invite.send({ c: 'ABCDEF', v: 1 });
+            void invite.send({ c: 'ABCDEF', v: 1 }, { target: null });
+            expect(h.socket().framesOf('msg')).toEqual([]);
+            void invite.send({ c: 'ABCDEF', v: 1 }, { target: 'alice' });
+            expect(h.socket().framesOf('msg')).toEqual([
+                { t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, to: 'alice' },
+            ]);
+        });
+
         it('delivers nothing on an action outside it, even if the relay sends one', async () => {
             const h = harness();
             await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
