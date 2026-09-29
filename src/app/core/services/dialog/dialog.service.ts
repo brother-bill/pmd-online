@@ -67,6 +67,13 @@ export interface PmdDialogOptions {
      * those pushes them off-screen. Defaults to scaled.
      */
     scaled?: boolean;
+    /**
+     * Hold the confirm input to a yes/no prompt's rule (`ConfirmGrace`), as
+     * `confirm()` does: for a question of the dialog's own that opens
+     * unasked, in the middle of play — a party invite (doc 50 §7a.2) lands
+     * under whatever the player was pressing.
+     */
+    prompt?: boolean;
 }
 
 /**
@@ -356,6 +363,11 @@ export class DialogService {
         };
         const ref = this.dialog.open(component, mergedConfig);
         this.arrival.set(ref, ++this.arrivals);
+        // Every prompt, not only the ones that spend something: the input
+        // that raised it is still under the player's thumb when it opens.
+        if (options?.prompt) {
+            this.confirmGraces.set(ref as DialogRef<unknown>, new ConfirmGrace(Date.now(), this.padConfirmHeld));
+        }
         this.openRefs.push(ref as DialogRef<unknown>);
         this.openCount.set(this.openRefs.length);
         ref.closed.subscribe(() => {
@@ -395,12 +407,7 @@ export class DialogService {
                 ...config,
                 data,
             },
-        );
-        // Every prompt, not only the ones that spend something: the input
-        // that raised it is still under the player's thumb when it opens.
-        this.confirmGraces.set(
-            ref as DialogRef<unknown>,
-            new ConfirmGrace(Date.now(), this.padConfirmHeld),
+            { prompt: true },
         );
         return (await firstValueFrom(ref.closed)) === true;
     }

@@ -4,6 +4,11 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import {
+    PartyInviteService,
+    type PartyInviteOutcome,
+} from '../../../../core/services/party/party-invite.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
 import { locationKeyFor } from '../../../config/scene-registry';
@@ -18,7 +23,9 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
  * alone), "Your party" for our own party (through `wid`, so a tag collision
  * cannot make a stranger look like a teammate), and a Mute & hide toggle on
  * every stranger. Muting reuses the chat mute list, keyed on the name we see,
- * and the town hides a muted pseudonym's ghost too.
+ * and the town hides a muted pseudonym's ghost too. Every stranger who is
+ * not muted also has Invite, and the answer (joined, declined, busy, party
+ * full, no answer) is read out on their row.
  *
  * It is one list that keyboard, pad and touch all reach: every control is a
  * native button in the dialog frame, which supplies the focus trap, and
@@ -72,8 +79,23 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
                                 {{ t('story.zosma.roster.mute') }}
                             </button>
                             }
-                            <!-- Ticket 1b-9: the Invite button goes here, beside Mute & hide. -->
+                            @if (row.canInvite) {
+                            <!-- aria-disabled, not disabled, while an invite is out: a
+                                 disabled button would drop the pad's focus. The service
+                                 ignores the second press. -->
+                            <button
+                                type="button"
+                                class="pmd-button invite"
+                                [attr.aria-disabled]="outcomeOf(row) === 'pending'"
+                                [attr.aria-label]="t('story.zosma.invite.button-aria', { name: row.alias })"
+                                (click)="invite(row)">
+                                {{ t('story.zosma.invite.button') }}
+                            </button>
+                            }
                         </div>
+                        @if (outcomeOf(row); as outcome) {
+                        <p class="invite-status" role="status">{{ t(outcomeKeys[outcome], { name: row.alias }) }}</p>
+                        }
                     </li>
                     }
                 </ul>
@@ -170,6 +192,12 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
                 font-size: 11px;
             }
 
+            .invite-status {
+                margin: 0;
+                font-size: 11px;
+                color: var(--pmd-info);
+            }
+
             .row-actions {
                 display: flex;
                 flex-wrap: wrap;
@@ -179,6 +207,10 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
 
             .row-actions:empty {
                 display: none;
+            }
+
+            .invite[aria-disabled='true'] {
+                opacity: 0.6;
             }
 
             .mute[aria-pressed='true'] {
@@ -197,6 +229,18 @@ export class WorldRosterDialogComponent {
     private readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly invites = inject(PartyInviteService);
+    private readonly crashReports = inject(CrashReportService);
+
+    /** What a row says about the invite we sent them (doc 50 §7a.2). */
+    protected readonly outcomeKeys: Record<PartyInviteOutcome, string> = {
+        pending: 'story.zosma.invite.status.pending',
+        joined: 'story.zosma.invite.status.joined',
+        declined: 'story.zosma.invite.status.declined',
+        busy: 'story.zosma.invite.status.busy',
+        full: 'story.zosma.invite.status.full',
+        'no-answer': 'story.zosma.invite.status.no-answer',
+    };
 
     protected readonly rows = computed(() =>
         buildWorldRosterRows({
@@ -233,6 +277,15 @@ export class WorldRosterDialogComponent {
 
     protected toggleMute(row: WorldRosterRow): void {
         if (row.canMute) this.chat.toggleMute(row.alias);
+    }
+
+    protected outcomeOf(row: WorldRosterRow): PartyInviteOutcome | null {
+        return this.invites.outcomes().get(row.id) ?? null;
+    }
+
+    protected invite(row: WorldRosterRow): void {
+        if (!row.canInvite) return;
+        this.invites.invite(row.id).catch(this.crashReports.reportRejection('WorldRoster.invite'));
     }
 }
 

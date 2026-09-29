@@ -14,6 +14,11 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { partyTag } from '../../../lib/multiplayer/party-tag';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import {
+    PartyInviteService,
+    type PartyInviteOutcome,
+} from '../../../../core/services/party/party-invite.service';
 import { WorldRosterDialogComponent } from './world-roster-dialog.component';
 
 /**
@@ -54,14 +59,24 @@ class FakeChat {
     });
 }
 
+class FakeInvites {
+    readonly outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
+    invite = vi.fn(async (id: string) => {
+        this.outcomes.set(new Map([...this.outcomes(), [id, 'pending']]));
+    });
+}
+
 async function setup() {
     const session = new FakeSession();
     const chat = new FakeChat();
+    const invites = new FakeInvites();
     await TestBed.configureTestingModule({
         imports: [WorldRosterDialogComponent],
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: ChatService, useValue: chat },
+            { provide: PartyInviteService, useValue: invites },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: WorldDirectoryService, useValue: { load: async () => null } },
             { provide: PmdAuthService, useValue: { isSignedIn: () => true } },
             { provide: DialogRef, useValue: { close: vi.fn() } },
@@ -85,7 +100,7 @@ async function setup() {
     const root: HTMLElement = fixture.nativeElement;
     const rowOf = (alias: string) =>
         [...root.querySelectorAll<HTMLLIElement>('li.row')].find(li => li.textContent?.includes(alias))!;
-    return { fixture, root, session, chat, rowOf };
+    return { fixture, root, session, chat, invites, rowOf };
 }
 
 describe('WorldRosterDialogComponent', () => {
@@ -137,6 +152,49 @@ describe('WorldRosterDialogComponent', () => {
         muted.querySelector<HTMLButtonElement>('button.mute')!.click();
         fixture.detectChanges();
         expect(rowOf('Bold Mudkip').classList).not.toContain('muted');
+    });
+
+    it('offers Invite on a stranger, and none on ourselves or our party', async () => {
+        const { rowOf } = await setup();
+        const button = rowOf('Bold Mudkip').querySelector<HTMLButtonElement>('button.invite')!;
+        expect(button.textContent).toContain('story.zosma.invite.button');
+        expect(button.getAttribute('aria-label')).toContain('Bold Mudkip #0420');
+        expect(rowOf('Quiet Eevee').querySelector('.invite')).toBeNull();
+        expect(rowOf('Brave Charizard').querySelector('.invite')).toBeNull();
+    });
+
+    it('takes Invite away from a row the moment it is muted', async () => {
+        const { fixture, rowOf } = await setup();
+        rowOf('Bold Mudkip').querySelector<HTMLButtonElement>('button.mute')!.click();
+        fixture.detectChanges();
+        expect(rowOf('Bold Mudkip').querySelector('.invite')).toBeNull();
+    });
+
+    it('invites that row\'s world peer, and reads the answer on the row', async () => {
+        const { fixture, invites, rowOf } = await setup();
+        rowOf('Bold Mudkip').querySelector<HTMLButtonElement>('button.invite')!.click();
+        fixture.detectChanges();
+        expect(invites.invite).toHaveBeenCalledWith('x');
+        const row = rowOf('Bold Mudkip');
+        expect(row.querySelector('button.invite')?.getAttribute('aria-disabled')).toBe('true');
+        const status = row.querySelector('.invite-status')!;
+        expect(status.getAttribute('role')).toBe('status');
+        expect(status.textContent).toContain('story.zosma.invite.status.pending {"name":"Bold Mudkip #0420"}');
+
+        const said: Record<PartyInviteOutcome, string> = {
+            pending: 'status.pending',
+            joined: 'status.joined',
+            declined: 'status.declined',
+            busy: 'status.busy',
+            full: 'status.full',
+            'no-answer': 'status.no-answer',
+        };
+        for (const [outcome, key] of Object.entries(said)) {
+            invites.outcomes.set(new Map([['x', outcome as PartyInviteOutcome]]));
+            fixture.detectChanges();
+            expect(rowOf('Bold Mudkip').querySelector('.invite-status')?.textContent).toContain(`story.zosma.invite.${key}`);
+        }
+        expect(rowOf('Calm Squirtle').querySelector('.invite-status')).toBeNull();
     });
 
     it('says how to see anyone when not in a world', async () => {

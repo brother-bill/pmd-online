@@ -239,6 +239,15 @@ describe('WorldRoom (doc 50 §7)', () => {
             ]);
         });
 
+        it('sends the targeted pair from no room too: away in a dungeon, busy is still an answer', async () => {
+            const h = harness();
+            await h.openIn(null);
+            const reply = h.room.makeAction('pInviteRe');
+            void h.actions.chat.send({ k: 'q', p: 'x' });
+            void reply.send({ r: 'busy' }, { target: 'alice' });
+            expect(h.socket().framesOf('msg')).toEqual([{ t: 'msg', a: 'pInviteRe', d: { r: 'busy' }, to: 'alice' }]);
+        });
+
         it('delivers nothing on an action outside it, even if the relay sends one', async () => {
             const h = harness();
             await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
@@ -308,6 +317,22 @@ describe('WorldRoom (doc 50 §7)', () => {
             const h = harness();
             await h.openIn('hub');
             h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q', p: 'x' }, from: 'stranger' });
+            expect(h.received).toEqual([]);
+        });
+
+        it('takes the targeted invite pair from anyone in the world, in any room or none', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const invites: string[] = [];
+            h.room.makeAction('pInvite').onMessage = (_data, context) => {
+                invites.push(context.peerId);
+            };
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, from: 'bob-in-north' });
+            // Never our own id echoed back.
+            h.socket().frame({ t: 'msg', a: 'pInvite', d: { c: 'ABCDEF', v: 1 }, from: 'me' });
+            expect(invites).toEqual(['bob-in-north']);
+            // Room traffic from the same stranger is still dropped.
+            h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q', p: 'x' }, from: 'bob-in-north' });
             expect(h.received).toEqual([]);
         });
 

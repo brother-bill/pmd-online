@@ -58,6 +58,16 @@ describe('world roster rows', () => {
         expect(row('me', { isMuted }).muted).toBe(false);
     });
 
+    it('offers Invite to strangers only: never ourselves, our party or a muted pseudonym', () => {
+        const isMuted = (alias: string) => alias === HOMEBODY.alias;
+        expect(row('x', { isMuted }).canInvite).toBe(true);
+        // Away still offers it: they answer "is busy".
+        expect(row('odd', { isMuted }).canInvite).toBe(true);
+        expect(row('home', { isMuted }).canInvite).toBe(false);
+        expect(row('mate', { isMuted }).canInvite).toBe(false);
+        expect(row('me', { isMuted }).canInvite).toBe(false);
+    });
+
     it('has no self row before welcome, and no party outside one', () => {
         const list = rows({ selfId: null, partyWorldIds: new Set() });
         expect(list.some(r => r.isSelf || r.yourParty)).toBe(false);
