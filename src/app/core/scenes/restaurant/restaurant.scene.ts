@@ -1074,7 +1074,12 @@ export class RestaurantScene extends DistrictScene {
         return this.kitchen ? [] : super.promptTargets();
     }
 
-    /** Ghosts are presence-driven, and presence is far too slow for a service (§4.1). */
+    /**
+     * The lobby draws everyone standing in the café, strangers in a world
+     * included (doc 50 §7.1). Ghosts are presence-driven, and presence is far
+     * too slow for a service (§4.1), so a running kitchen draws none: its
+     * chefs are the party's, over the kitchen transport.
+     */
     protected override peersHere(): PeerPresence[] {
         return this.kitchen ? [] : super.peersHere();
     }

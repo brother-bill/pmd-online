@@ -12,12 +12,11 @@ import { SaveService } from '../../services/save/save.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { MusicService } from '../../services/music/music.service';
 import { PartySessionService } from '../../services/party/party-session.service';
-import type { PeerPresence } from '../../services/party/party-session.service';
+import type { PeerPresence, PresenceLocation } from '../../services/party/party-session.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { WorldMapService } from '../../services/world-map/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryStateService, type StoryCast } from '../../services/story/story-state.service';
@@ -80,6 +79,8 @@ import {
 } from './district-plumbing';
 import { installDistrictPhysics } from './district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
+import { townGhostLabel, visibleTownPeers } from './town-peers';
+import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { deltaToDir } from '../../../shared/lib/dungeon/grid-util';
@@ -1345,7 +1346,8 @@ export abstract class DistrictScene extends BaseScene {
     // ─── presence and ghosts (doc 10 §2) ───
 
     protected syncPresence(): void {
-        if (!this.session.isActive()) {
+        // A party, a world, or both (doc 50 §7.1): anyone to see us and be seen.
+        if (!this.session.hasCompany()) {
             if (this.ghosts().size > 0) this.destroyGhosts();
             return;
         }
@@ -1371,11 +1373,23 @@ export abstract class DistrictScene extends BaseScene {
         return {};
     }
 
-    /** Peers whose ghost belongs on THIS map, excluding ourselves. */
+    /**
+     * Peers whose ghost belongs on THIS map, excluding ourselves: the party
+     * and, in a world, the strangers standing here too (doc 50 §7.2), less
+     * any stranger we muted (§10.3).
+     */
     protected peersHere(): PeerPresence[] {
-        return this.session
-            .peersIn(this.descriptor.presence)
-            .filter(peer => peer.peerId !== this.session.selfId);
+        return this.visiblePeersIn(this.descriptor.presence);
+    }
+
+    /** `visibleTownPeers` for any town location — the café sign counts the one next door. */
+    protected visiblePeersIn(location: PresenceLocation): PeerPresence[] {
+        return visibleTownPeers(this.session, location, name => this.chatCapture.isMuted(name));
+    }
+
+    /** A ghost's floating label: the name, and its party tag (doc 50 §7a.3). */
+    protected ghostLabel(peer: PeerPresence): GhostLabelView {
+        return townGhostLabel(this.session, peer, this.storyText('story.party.tag.yours'));
     }
 
     /**
@@ -1390,10 +1404,11 @@ export abstract class DistrictScene extends BaseScene {
     private ghosts(): PeerGhostLayer {
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
             labelDy: 26,
-            addLabel: (x, y, name) =>
-                this.addDistrictText(x, y, name, 8, { color: PMD_INFO })
+            addLabel: (x, y, view) =>
+                this.addDistrictText(x, y, view.text, 8, { color: view.colour })
                     .setOrigin(0.5, 1)
                     .setDepth(DISTRICT_DEPTHS.ghostLabel),
+            labelFor: peer => this.ghostLabel(peer),
             sort: (sprite, shadow) => void sortMonByFeet(sprite, shadow),
             isActive: () => this.scene.isActive(),
         });

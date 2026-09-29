@@ -6,9 +6,12 @@ import type { PeerPresence } from '../../services/party/party-session.service';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import type { GhostLabelView } from './town-peers';
 
 /**
- * A party peer's body, drawn in the room you are BOTH standing in (doc 10 §2).
+ * A peer's body, drawn in the room you are BOTH standing in (doc 10 §2) — a
+ * party-mate, or in a world a stranger too (doc 50 §7.1).
  *
  * This was `DistrictScene`'s private ghost reconcile until the Stadium needed
  * one too (owner 2026-09-21: "players aren't able to see each other in there").
@@ -54,9 +57,14 @@ interface GhostShadow {
     destroy(): unknown;
 }
 
-/** A floating name label: positioned, and destroyed with its body. */
-interface GhostLabel {
+/**
+ * A floating name label: positioned, re-worded and re-coloured as presence
+ * changes (a party tag lands, a peer joins our party), destroyed with its body.
+ */
+export interface GhostLabel {
     setPosition(x: number, y: number): unknown;
+    setText(text: string): unknown;
+    setColor(colour: string): unknown;
     destroy(): unknown;
 }
 
@@ -65,6 +73,8 @@ interface PeerGhost {
     sprite: GhostSprite;
     shadow: GhostShadow;
     label: GhostLabel;
+    /** What the label shows now — rewritten only when it changes (a re-raster). */
+    labelView: GhostLabelView;
     driver: PMDAnimationDriver;
     direction: Direction8;
     walking: boolean;
@@ -85,7 +95,13 @@ export interface PeerGhostOptions {
      * Build the name label. The room's own text factory, because the raster
      * rule depends on the camera zoom it will be read at (`addWorldText`).
      */
-    addLabel(x: number, y: number, name: string): GhostLabel;
+    addLabel(x: number, y: number, view: GhostLabelView): GhostLabel;
+    /**
+     * What a peer's label says and in which colour, asked on every presence
+     * tick so the name and the party tag follow presence (doc 50 §7a.3). The
+     * bare name in `PMD_INFO` by default.
+     */
+    labelFor?(peer: PeerPresence): GhostLabelView;
     /** Put this body on its row — the room's own y-sort. */
     sort(sprite: GhostSprite, shadow: GhostShadow): void;
     /** Animation set to load a ghost with; the hub NPC set by default. */
@@ -176,6 +192,8 @@ export class PeerGhostLayer {
         walking: boolean;
         species: string;
         accessories: string[];
+        /** The label as drawn — the name, and any party tag (doc 50 §7a.3). */
+        label: string;
     }[] {
         return [...this.ghosts.entries()].map(([peerId, ghost]) => ({
             peerId,
@@ -186,6 +204,7 @@ export class PeerGhostLayer {
             walking: ghost.walking,
             species: ghost.species,
             accessories: [...ghost.accessories],
+            label: ghost.labelView.text,
         }));
     }
 
@@ -242,6 +261,7 @@ export class PeerGhostLayer {
         ghost.shadow.x = x;
         ghost.shadow.y = y;
         ghost.label.setPosition(x, y - this.opts.labelDy);
+        this.relabel(ghost, peer);
         // A teammate who walks past you has to pass BEHIND you and then in
         // front, the same as you do past them (W8).
         this.opts.sort(ghost.sprite, ghost.shadow);
@@ -256,6 +276,17 @@ export class PeerGhostLayer {
             ghost.walking = false;
         }
         ghost.direction = dir;
+    }
+
+    private labelView(peer: PeerPresence): GhostLabelView {
+        return this.opts.labelFor?.(peer) ?? { text: peer.name, colour: PMD_INFO };
+    }
+
+    private relabel(ghost: PeerGhost, peer: PeerPresence): void {
+        const view = this.labelView(peer);
+        if (view.text !== ghost.labelView.text) ghost.label.setText(view.text);
+        if (view.colour !== ghost.labelView.colour) ghost.label.setColor(view.colour);
+        ghost.labelView = view;
     }
 
     /**
@@ -311,13 +342,15 @@ export class PeerGhostLayer {
             sprites.sprite.setAlpha(GHOST_ALPHA);
             sprites.shadow.setAlpha(GHOST_SHADOW_ALPHA);
             this.opts.sort(sprites.sprite, sprites.shadow);
-            const label = this.opts.addLabel(latest.x, latest.y - this.opts.labelDy, latest.name);
+            const labelView = this.labelView(latest);
+            const label = this.opts.addLabel(latest.x, latest.y - this.opts.labelDy, labelView);
             this.opts.onSpawn?.(peerId, sprites.sprite, driver);
             this.ghosts.set(peerId, {
                 species,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
+                labelView,
                 driver,
                 direction,
                 walking: false,

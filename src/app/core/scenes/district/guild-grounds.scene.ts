@@ -295,7 +295,9 @@ export class GuildGroundsScene extends DistrictScene {
             addText: (at, text, size, colour) =>
                 this.addDistrictText(at.x, at.y, text, size, { color: colour }).setOrigin(0.5, 0.5),
             walkerAt: () => this.player?.sprite,
-            inside: () => (this.session.isActive() ? this.session.peersIn('restaurant').length : 0),
+            // Everyone visible in the café: the party and, in a world, the
+            // strangers there too, less any we muted (doc 50 §7.1, §10.3).
+            inside: () => (this.session.hasCompany() ? this.visiblePeersIn('restaurant').length : 0),
             busyLabel: count =>
                 this.storyText('story.square.restaurant.busy', { count: String(count) }),
         });

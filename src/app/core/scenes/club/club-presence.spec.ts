@@ -18,6 +18,7 @@ import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../district/peer-ghosts';
 import { SHADOW_DEPTH_GAP } from '../district/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../district/peer-ghosts';
+import type { GhostLabelView } from '../district/town-peers';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 
@@ -104,19 +105,38 @@ function fakeSprite(x: number, y: number): FakeSprite {
 interface FakeLabel {
     x: number;
     y: number;
+    text: string;
+    colour: string;
+    /** Every re-raster a label paid for: `setText` and `setColor` calls. */
+    rewrites: number;
     destroyed: boolean;
     setPosition(x: number, y: number): FakeLabel;
+    setText(text: string): FakeLabel;
+    setColor(colour: string): FakeLabel;
     destroy(): void;
 }
 
-function fakeLabel(x: number, y: number): FakeLabel {
+function fakeLabel(x: number, y: number, view?: GhostLabelView): FakeLabel {
     const label: FakeLabel = {
         x,
         y,
+        text: view?.text ?? '',
+        colour: view?.colour ?? '',
+        rewrites: 0,
         destroyed: false,
         setPosition(nx, ny) {
             label.x = nx;
             label.y = ny;
+            return label;
+        },
+        setText(text) {
+            label.text = text;
+            label.rewrites += 1;
+            return label;
+        },
+        setColor(colour) {
+            label.colour = colour;
+            label.rewrites += 1;
             return label;
         },
         destroy() {
@@ -519,5 +539,36 @@ describe('a ghost on the dance floor', () => {
         layer.render([far]);
         expect(seen.at(-1)!.x).toBe(far.x);
         expect(seen.at(-1)!.y).toBe(far.y);
+    });
+
+    it('rewrites the label when presence changes what it says, and only then', async () => {
+        // Doc 50 §7a.3: a stranger's party tag lands, or a peer joins our
+        // party, AFTER their body spawned. The label used to be built once
+        // and could never change; a re-raster per frame would be the
+        // opposite bug, so it is rewritten on a change and not otherwise.
+        const labels: FakeLabel[] = [];
+        const layer = clubLayer({
+            addLabel: (x, y, view) => {
+                const label = fakeLabel(x, y, view);
+                labels.push(label);
+                return label;
+            },
+            labelFor: p => ({ text: p.pt ? `◆K ${p.name}` : p.name, colour: p.pt ? '#82b1ff' : '#fff' }),
+        });
+
+        await settle(layer, [peer()]);
+        expect(labels[0]).toMatchObject({ text: 'Ember', colour: '#fff', rewrites: 0 });
+
+        layer.render([peer({ pt: '3a7' })]);
+        expect(labels[0]).toMatchObject({ text: '◆K Ember', colour: '#82b1ff' });
+        const rewrites = labels[0]!.rewrites;
+        for (let tick = 0; tick < 10; tick++) layer.render([peer({ pt: '3a7' })]);
+        expect(labels[0]!.rewrites).toBe(rewrites);
+        expect(layer.snapshot()[0]?.label).toBe('◆K Ember');
+
+        layer.render([peer({ name: 'Blaze', pt: '3a7' })]);
+        expect(labels[0]!.text).toBe('◆K Blaze');
+        // One body throughout: a new label is a rewrite, never a respawn.
+        expect(labels).toHaveLength(1);
     });
 });

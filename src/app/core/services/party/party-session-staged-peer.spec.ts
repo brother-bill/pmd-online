@@ -61,6 +61,30 @@ describe('PartySessionService.stagePeer', () => {
         expect(join).not.toHaveBeenCalled();
     });
 
+    it('stages a world stranger with their tag, holding no world room', () => {
+        session.stageWorldPeer({ ...eevee, peerId: 'staged-world-Eve', name: 'Calm Oddish #0007', pt: '3a7' });
+
+        expect(session.inWorld()).toBe(true);
+        expect(session.hasCompany()).toBe(true);
+        expect(session.isActive()).toBe(false);
+        expect(session.worldState()).toEqual({ state: 'off' });
+        expect(session.isPartyPeer('staged-world-Eve')).toBe(false);
+        expect(session.townPeersIn('hub').map(p => [p.name, p.pt])).toEqual([['Calm Oddish #0007', '3a7']]);
+        expect(join).not.toHaveBeenCalled();
+    });
+
+    it('drops a staged world on unstageWorld and on leaveWorld', () => {
+        session.stageWorldPeer({ ...eevee, peerId: 'staged-world-Eve' });
+        session.unstageWorld();
+        expect(session.inWorld()).toBe(false);
+        expect(session.townPeersIn('hub')).toEqual([]);
+
+        session.stageWorldPeer({ ...eevee, peerId: 'staged-world-Eve' });
+        session.leaveWorld();
+        expect(session.hasCompany()).toBe(false);
+        expect(session.townPeersIn('hub')).toEqual([]);
+    });
+
     it('is dropped by leaveParty like any other peer', () => {
         session.stagePeer(eevee);
         session.leaveParty();

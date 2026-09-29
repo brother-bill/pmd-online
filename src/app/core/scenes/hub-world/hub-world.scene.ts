@@ -131,7 +131,8 @@ import type { PmdRosterEntry, PmdRunState } from '../../services/database/databa
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import { townPeerLabelMark } from '../district/town-peers';
+import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
@@ -224,7 +225,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private hubVisitId = 0;
 
-    /** Party members mirrored in the square (doc 10 §2 presence), by peer id. */
+    /** Everyone mirrored in the square (doc 10 §2 presence; strangers too in a world, doc 50 §7.1), by peer id. */
     private hubGhosts = new Map<
         string,
         {
@@ -232,6 +233,8 @@ export class HubWorldScene extends DistrictScene {
             sprite: Phaser.GameObjects.Sprite;
             shadow: Phaser.GameObjects.Sprite;
             label: Phaser.GameObjects.Text;
+            /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
+            labelColour: string;
             driver: PMDAnimationDriver;
             /** Timestamped position+facing reports — rendered INTERP_DELAY in the past. */
             snaps: { t: number; x: number; y: number; dir?: Direction8; mv?: number }[];
@@ -463,7 +466,7 @@ export class HubWorldScene extends DistrictScene {
                 this.player.playMoveAnim(moveName);
                 this.playMoveVfx(moveName, sprite.x, sprite.y, this.player.direction);
             }
-            if (this.session.isActive()) this.session.sendEmote(moveName);
+            if (this.session.hasCompany()) this.session.sendEmote(moveName);
         };
 
         // Ambient props (doc 30 §3.2, A6). Deliberately NOT awaited, like the
@@ -1282,6 +1285,7 @@ export class HubWorldScene extends DistrictScene {
             direction: ghost.direction,
             walking: ghost.walking,
             species: ghost.species,
+            label: ghost.label.text,
         }));
     }
 
@@ -1297,7 +1301,7 @@ export class HubWorldScene extends DistrictScene {
      * steady as local motion.
      */
     protected override syncPresence(): void {
-        if (!this.session.isActive()) {
+        if (!this.session.hasCompany()) {
             if (this.hubGhosts.size > 0) this.destroyHubGhosts();
             return;
         }
@@ -1408,8 +1412,14 @@ export class HubWorldScene extends DistrictScene {
                     existing.snaps.push(snap);
                     if (existing.snaps.length > 20) existing.snaps.shift();
                 }
-                // Cutscene marker (doc 13): teammates see why this player is idle
-                existing.label.setText(this.hubGhostLabel(peer));
+                // Cutscene marker (doc 13): teammates see why this player is idle.
+                // The party tag follows presence too (doc 50 §7a.3).
+                const label = this.hubGhostLabel(peer);
+                existing.label.setText(label.text);
+                if (label.colour !== existing.labelColour) {
+                    existing.labelColour = label.colour;
+                    existing.label.setColor(label.colour);
+                }
                 // Splash edge (fs 2 = bite/landing): same '!' the owner sees
                 const fs = peer.fs ?? 0;
                 if (fs !== existing.fs) {
@@ -1425,29 +1435,29 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
-     * A hub ghost's floating label: team name, the cutscene marker, and the
-     * guild seal (doc 28 §2).
+     * A hub ghost's floating label: the name (a team name for a party-mate, a
+     * pseudonym for a stranger), the cutscene marker, the guild seal (doc 28
+     * §2) and the party tag (doc 50 §7a.3), in the tag's colour.
      *
      * Canvas text can't host the SVG seal the Angular surfaces draw, so this
      * is the emoji glyph AND the keyed word — the same "never colour or icon
-     * alone" rule, met with the only two ingredients Phaser text has.
+     * alone" rule, met with the only two ingredients Phaser text has. The tag
+     * obeys it the same way: its colour always comes with its glyph.
      * Unsealed peers get no marker: absence of a credential is the quiet
      * state, and every roster/register surface spells it out in full.
      */
-    private hubGhostLabel(peer: {
-        name: string;
-        inCutscene?: number;
-        vf?: number;
-        fs?: number;
-    }): string {
+    private hubGhostLabel(peer: PeerPresence): GhostLabelView {
+        const mark = townPeerLabelMark(this.session, peer, this.storyText('story.party.tag.yours'));
         const seal =
             peer.vf === 1
                 ? ` ${REGISTERED_SEAL_EMOJI} ${this.storyText(REGISTERED_LABEL_KEY)}`
                 : '';
-        if (peer.inCutscene) return `${peer.name} 🎬 in a scene…${seal}`;
         // Fishing pose (doc 27, presence fs): the ghost shows the rod.
-        if ((peer.fs ?? 0) > 0) return `${peer.name} 🎣${seal}`;
-        return `${peer.name}${seal}`;
+        const pose = peer.inCutscene ? ' 🎬 in a scene…' : (peer.fs ?? 0) > 0 ? ' 🎣' : '';
+        return {
+            text: `${mark.prefix}${peer.name}${pose}${seal}${mark.suffix}`,
+            colour: mark.colour,
+        };
     }
 
     private async spawnHubGhost(peer: PeerPresence): Promise<void> {
@@ -1481,12 +1491,13 @@ export class HubWorldScene extends DistrictScene {
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
+            const labelView = this.hubGhostLabel(latest);
             const label = this.addDistrictText(
                 latest.x,
                 latest.y - 26,
-                this.hubGhostLabel(latest),
+                labelView.text,
                 8,
-                { color: PMD_INFO },
+                { color: labelView.colour },
             )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
@@ -1495,6 +1506,7 @@ export class HubWorldScene extends DistrictScene {
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
+                labelColour: labelView.colour,
                 driver,
                 snaps: [{ t: Date.now(), x: latest.x, y: latest.y, dir }],
                 lastSeen: 0,

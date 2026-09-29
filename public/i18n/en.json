@@ -3564,6 +3564,9 @@
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
             "teammates": "teammates",
+            "tag": {
+                "yours": "your party"
+            },
             "done": "done",
             "menu": {
                 "title": "Party",

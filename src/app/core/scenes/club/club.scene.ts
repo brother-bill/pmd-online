@@ -19,7 +19,6 @@ import {
     type ClubCastMember,
 } from '../../../shared/config/rhythm.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { CLUB_BGM } from '../../../shared/config/music-registry';
 import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -42,6 +41,8 @@ import { buildColliders } from '../district/district-plumbing';
 import { installDistrictPhysics } from '../district/district-physics';
 import { PeerGhostLayer } from '../district/peer-ghosts';
 import type { GhostSprite } from '../district/peer-ghosts';
+import { townGhostLabel, visibleTownPeers } from '../district/town-peers';
+import { ChatService } from '../../services/chat/chat.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
@@ -389,6 +390,8 @@ export class ClubScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly session = inject(PartySessionService);
+    /** Mute & hide (doc 50 §10.3): a muted stranger is not drawn on the floor. */
+    private readonly chat = inject(ChatService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly run = inject(DungeonRunService);
     private readonly raidSchedule = inject(RaidScheduleService);
@@ -447,7 +450,7 @@ export class ClubScene extends BaseScene {
     /** One bar purchase at a time — the dialog is awaited, the pad is not. */
     private ordering = false;
 
-    /** Party peers on THIS dance floor (doc 26 §10.6) — see `syncPresence`. */
+    /** Peers on THIS dance floor (doc 26 §10.6; doc 50 §7.1) — see `syncPresence`. */
     private ghostLayer?: PeerGhostLayer;
     /** Next wall-clock ms at which our own position goes on the wire. */
     private lastPresenceSync = 0;
@@ -1551,7 +1554,7 @@ export class ClubScene extends BaseScene {
      * with no map outside at all.
      */
     private announceArrival(): void {
-        if (!this.session.isActive()) return;
+        if (!this.session.hasCompany()) return;
         this.session.updateLocalStatus({
             location: 'club',
             x: Math.round(CLUB_WALK.spawnX),
@@ -1575,7 +1578,8 @@ export class ClubScene extends BaseScene {
      * different y-sort and a bigger sprite.
      */
     private syncPresence(): void {
-        if (!this.session.isActive()) {
+        // A party, a world, or both (doc 50 §7.1): the Stadium is a public room.
+        if (!this.session.hasCompany()) {
             if (this.ghostLayer && this.ghostLayer.size > 0) this.ghostLayer.destroyAll();
             return;
         }
@@ -1604,11 +1608,13 @@ export class ClubScene extends BaseScene {
         return this.ghostLayer?.snapshot() ?? [];
     }
 
-    /** Party members on this dance floor, excluding ourselves. */
+    /**
+     * Everyone on this dance floor, excluding ourselves: the party and, in a
+     * world, the strangers dancing here too, less any we muted (doc 50 §7.1,
+     * §10.3) — the districts' rule, from the same helper.
+     */
     private peersHere(): PeerPresence[] {
-        return this.session
-            .peersIn('club')
-            .filter(peer => peer.peerId !== this.session.selfId);
+        return visibleTownPeers(this.session, 'club', name => this.chat.isMuted(name));
     }
 
     /** The ghost layer for this room, built on first use. */
@@ -1621,13 +1627,15 @@ export class ClubScene extends BaseScene {
             // 0.1 bracket would sort a teammate's hat a quarter of the floor
             // in front of them, over whoever is dancing in between.
             accessoryDepthOffset: BALANCE.accessoryDepthOffsetSorted,
-            addLabel: (x, y, name) =>
-                addWorldText(this, 1, x, y, name, ClubScene.GHOST_LABEL_PX, {
-                    color: PMD_INFO,
+            addLabel: (x, y, view) =>
+                addWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
+                    color: view.colour,
                     align: 'center',
                 })
                     .setOrigin(0.5, 1)
                     .setDepth(DEPTH.ghostLabel),
+            labelFor: peer =>
+                townGhostLabel(this.session, peer, this.trans.instant('story.party.tag.yours')),
             sort: (sprite, shadow) => void sortClubActor(sprite, shadow, CLUB_WALK.scale),
             isActive: () => this.scene.isActive(),
             // A room where everyone else is mirrored and your teammate is not
