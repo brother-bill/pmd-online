@@ -23,6 +23,10 @@ describe('environments', () => {
         // must never land in the tracker next to players' real failures.
         expect(dev.sentryLoaderUrl).toBe('');
         expect(e2e.sentryLoaderUrl).toBe('');
+        // …and the shipped one does: the pmd-online project's Loader Script.
+        expect(prod.sentryLoaderUrl).toMatch(
+            /^https:\/\/js\.sentry-cdn\.com\/[0-9a-f]{32}\.min\.js$/,
+        );
     });
 
     it('the e2e build skips the password gate and keeps the real CDN', () => {
