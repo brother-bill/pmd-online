@@ -1,0 +1,477 @@
+# 50 — Zosma: a public world server for the hub
+
+_Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
+owner's vision the same day. **Plan only. No code has changed.** The children
+are the FLEET tickets filed under #1103; §16 lists them. Two things could not
+be read from this run: the api-time source (the submodule is empty in
+planning worktrees) and singularity-infra. Every brief tells its agent to
+check the claims below against those before building on them._
+
+> **Owner vision (2026-09-29):** "one server process that allows players to
+> join a public room with all of each other. Instead of p2p, it would try to
+> hold 50 connections at once. The world server would be full (can give it a
+> name like Zosma), and players instead of creating a party, can join the
+> world of players. It would just be the hub world but all players can
+> interact with each other like the usual hub world. Players can be in
+> different rooms in Zosma all at the same time, and chat and other
+> functionality would work as it does before. … I want the game to feel more
+> like an MMO almost."
+
+## §0 In one screen
+
+- **A new in-tree app, `apps/pmd-world`.** It is a small Node WebSocket relay,
+  one process, holding several **worlds** of up to 50 players each. Zosma is
+  the first world, and the next one opens only when Zosma is full. It is
+  **not** part of api-time and it is **not** an SFU.
+- **It is only a relay.** It never simulates the game. It stamps who sent each
+  frame, fans a frame out to the sender's **room** only, coalesces presence
+  into deltas on a 100 ms tick, and enforces caps and rate limits. The
+  existing `parse*` validators still run on the receiving client, unchanged.
+- **The client seam is a Trystero `Room` look-alike over a WebSocket.** It is
+  handed to the existing `PartySessionService` through the `JOIN_ROOM` seam
+  that already exists for tests. So the 33 consumers of that service (the
+  ghosts, the chat, the sidebar, the emote wheel) work in the world without
+  being edited. A server-side **action allow-list** decides which
+  channels ride the world in each phase.
+- **Dungeons, tables, spars, the café and home visits stay P2P parties.** In
+  phase 1 a player is in the world *or* in a party, never both.
+- **Auth works like `/auth/sse-token`.** api-time mints a 60-second world
+  ticket with a dedicated secret, and the world server verifies it locally.
+  The world server never holds `JWT_ACCESS_SECRET`. Guests cannot enter, and
+  keep P2P parties.
+- **Strangers see pseudonyms, not team names.** The server overwrites
+  `presence.name` with the ticket's pseudonym. This follows the owner's
+  2026-09-22 rule in `libs/pmd-contracts/src/pseudonym.ts`.
+- **Hosting:** k3s on `hub-eu-1`, one replica, `world.pmd-online.com`
+  through the `singularity-prod` tunnel. This adds **€0/month**. The US box has
+  no room for it (§3.3).
+- **Fallback is today's game.** If the world is down, closed, full or
+  unreachable, the Zosma row says so and P2P parties work exactly as they do
+  now.
+- **Strangers exchange Quick Chat and emotes only** (decided 2026-09-29,
+  §10.4). Free text stays in code-gated P2P parties. A flag-gated
+  free-text phase is designed but not built.
+
+## §1 What this reverses, on purpose
+
+Four earlier documents rule out exactly this. The owner's 2026-09-29 vision
+supersedes them for the world, but the reasons they gave are still true.
+Each one has to be answered here, not ignored.
+
+| Earlier rule | Where | Answered by |
+|---|---|---|
+| "No shared persistent town, no global lobby." A Trystero mesh falls over past about 8 peers | doc 19 §4, doc 20 §6 | A server relay (§3). The mesh limit was the reason, and a relay removes it |
+| "A server-relayed global chat is a moderation surface this project cannot staff" | doc 19 §4, doc 23 §1 | §10. Free text in the world is the one open owner question (§10.4) |
+| "No backend in the live session loop" | doc 10, app CLAUDE.md | Still true for dungeons and every table. The world is a second loop with a relay in it. That app CLAUDE.md line gets a Zosma exception when phase 1 ships (ticket 8) |
+| Party scoping is the consent boundary for Team Talk (owner, 2026-09-09) | doc 23 §1, §7 | §10.4 |
+
+## §2 Shape
+
+```
+ browser (pmd-online)                         hub-eu-1 (k3s, FSN)
+ ┌──────────────────────────┐   wss://world.pmd-online.com   ┌──────────────────────┐
+ │ PartySessionService      │ ─────── Cloudflare Tunnel ───▶ │ pmd-world (1 pod)    │
+ │   mode: 'world'          │                                │  worlds: Zosma(≤50)  │
+ │   room = WorldRoom (WS)  │ ◀── tick deltas / msgs ─────── │          Chertan …   │
+ │ same 38 actions, same    │                                │  rooms per world     │
+ │ parse* on receive        │                                │  allow-list, limits  │
+ └──────────┬───────────────┘                                └──────────▲───────────┘
+            │ POST /api/pmd/world/ticket (bearer)                        │ verify ticket
+            ▼                                                            │ (shared HS256 secret,
+      api-time (US) ── mints a 60 s ticket {sub, alias, aud:'pmd-world'} ─┘  not JWT_ACCESS_SECRET)
+```
+
+## §3 Transport, and where it runs
+
+### §3.1 WebSocket relay, not an SFU and not TURN
+
+What the world carries is small JSON: presence, chat lines and emotes. It has
+no media, and nothing needs WebRTC. An SFU (mediasoup, LiveKit) is built to
+forward RTP media, and running one here would bring UDP ports that
+Cloudflare Tunnel cannot carry (orchestration plan §0a.5). A WebSocket fits
+behind the existing tunnel, and brobot already runs one there
+(`/api/ashketchum`). Moving the Trystero mesh onto TURN would still be a
+mesh: 50 peers means 1,225 connections, with every presence packet sent 49
+times by its sender. **Decision: a WebSocket relay.**
+
+### §3.2 A new app, not an api-time module
+
+| | Inside api-time | **New `apps/pmd-world`** |
+|---|---|---|
+| State | api-time "must not store state in memory", because it runs N replicas (`guidelines/backend/realtime-communication.md`, #723 child 2). A world IS in-memory state that must live on one process | One process owns its worlds. Nothing is shared |
+| Deploys | Every API deploy would drop 50 sockets | Deploys only when the relay changes |
+| Memory | The US box is the tight one (§3.3); api-time's limit is 768 Mi | Its own pod, sized for itself |
+| Auth | Local | A ticket (§8), the `sse-token` pattern |
+
+**Decision: `apps/pmd-world`, in-tree in singularity, like `fleet-runner`.**
+It is not a new submodule. It sits next to `libs/pmd-contracts`, whose wire
+contract it shares with the client, and a submodule would add a pointer-bump
+ceremony to every protocol change. It is plain Node 22 + `ws` + zod, and has
+no NestJS: there is no database, no DI need, and `pnpm new:api` does not
+exist yet. It keeps the platform's API shape: `env.schema.ts` (zod, validated
+at boot, synced to the config store), `/health`, `/version`, a non-root
+Dockerfile, and JSON logs.
+
+### §3.3 Where it runs: EU, for now
+
+- `tahatime-prod` (US, `ash`) has about 1.55 GB allocatable and a plan that
+  already spends about 1.3 GB of it (tahatime-on-k3s §2.3). Adding a pod
+  there means buying a second US node, which is €17.49/mo.
+- `hub-eu-1` (cx33, 4 vCPU / 8 GB) runs the k3s control plane, brobot and
+  CI, and has room to spare. **Decision: `hub-eu-1`, region `eu`,
+  `replicas: 1`, strategy `Recreate`.** Two pods would split one world in two.
+  Estimated memory: 64 Mi request, 192 Mi limit.
+- **Latency cost.** A US player reaches FSN in about 90–150 ms each way. So
+  a ghost's position arrives about 200–300 ms late, NA to NA. That is fine for
+  walking and talking in a town: the square already interpolates ghosts
+  120 ms behind (`GHOST_INTERP_DELAY_MS`). It would not be fine for combat,
+  which is one more reason dungeons stay P2P (§6).
+- **Moving it later is a values change** (`region: us`), once a second US node
+  exists. No client change is needed.
+- **Ingress:** `singularity-prod` tunnel → Traefik Gateway → HTTPRoute
+  `world.pmd-online.com` → Service `pmd-world:8080`. Cloudflare closes a
+  WebSocket that is idle for 100 s, so the server pings every 30 s.
+- **Cost: €0/mo extra.** Worst-case egress, with 50 players walking
+  non-stop in one room, is about 1 MB/s (§5.3). The EU box includes 20 TB of
+  traffic.
+
+### §3.4 How far one process goes
+
+The 50 is a **social and bandwidth cap per world**, not a CPU limit. One Node
+process relays a few hundred sockets at these rates. The first build runs
+`WORLD_MAX_WORLDS=4` (200 players) in one pod. Past that, a StatefulSet whose
+ordinal picks a disjoint slice of `WORLD_NAMES` scales out with no protocol
+change. The directory (§4) then aggregates across pods. That is future work
+and has no ticket.
+
+## §4 Worlds, capacity and names
+
+- **`WORLD_NAMES`** defaults to the stars of Leo, beginning with **Zosma**:
+  `Zosma, Chertan, Denebola, Algieba, Adhafera, Rasalas`. The count is
+  capped by `WORLD_MAX_WORLDS`, and each world is capped by
+  `WORLD_CAPACITY=50`.
+- **Fill order: Zosma first.** A world opens only when every open world is
+  full. The directory lists the non-empty worlds plus the next open one. An
+  emptied overflow world closes once it is empty.
+- **`GET /worlds`** (CORS: pmd-online origins) returns
+  `[{ id, name, population, capacity, open }]`. It is public and needs no
+  ticket, so the UI can show "Zosma 23/50" before sign-in.
+- **`hello.world = 'auto'`** puts the player in the fullest world that still
+  has room. Naming a world asks for that one, and gets `refuse{full}` if it
+  is full.
+- **One connection per account.** A second `hello` with the same `sub` ends
+  the first with `bye{moved}`, the way a second tab would.
+
+## §5 Interest management: rooms, and why presence needs a tick
+
+### §5.1 A room is the presence location
+
+The server keys fan-out on a **room key** that the client sets with a
+`room` frame whenever its presence location changes:
+
+- Phase 1 rooms: `hub`, `north`, `south`, `club`, `restaurant`
+  (`WORLD_PUBLIC_ROOMS` in the contract, and a spec pins it as a subset of
+  `PresenceLocation`).
+- `dungeon` and `plot` map to **no room**. The socket stays connected, sends
+  nothing and receives nothing, so walking back out of a solo dungeon or your
+  own plot drops you straight into the town again.
+- Clients keep filtering by `location` exactly as they do today
+  (`peersIn`, `DistrictScene.peersHere`). The server's filter is for
+  bandwidth, not correctness.
+
+### §5.2 Two relay kinds: state and msg
+
+Today a town scene pushes the **full** ~30-field presence record every 50 ms
+(`PRESENCE_SEND_MS`, `SQUARE_PRESENCE_SEND_MS`), about 20 Hz, with no check
+for changes. That is harmless with seven peers, but in a world it would be:
+
+> 50 players × 49 receivers × 20 Hz × ~450 B ≈ **22 MB/s** out of one pod,
+> and ~440 KB/s into every phone.
+
+So the contract has two relay kinds:
+
+| Kind | Channels (phase 1) | Server behaviour |
+|---|---|---|
+| **state** | `presence` | Latest wins, per sender. The client sends only the keys that changed, plus a full record every heartbeat (3 s). The server merges them into that peer's record, and on each `WORLD_TICK_MS` (100 ms, i.e. 10 Hz) sends every room member **one** `tick` frame with each peer's changed keys since the last tick. On a room change it sends the whole room's full records once (`peers`). |
+| **msg** | `chat`, `emote` | Relayed at once to the sender's room. Nothing is retained. |
+
+On the client, `WorldRoom` merges each peer's deltas back into a **full**
+record and hands that to the `presence` receiver. So `parsePresence` still
+sees whole records and does not change. The "everyone re-broadcasts on
+`onPeerJoin`" behaviour costs nothing either, because the server coalesces
+it.
+
+### §5.3 The numbers after the tick (estimates)
+
+With 50 players walking non-stop in one room, a motion delta (`x, y, dir,
+mv`) is about 40 B:
+
+- **Per client, down:** 49 × 10 Hz × ~40 B ≈ **20 KB/s**.
+- **Server, out:** ≈ **1 MB/s** in that worst case.
+- **Server, in:** 50 × 20 Hz × ~60 B ≈ 60 KB/s.
+
+A normal town is spread across five rooms and mostly standing still, so it
+runs well under this. Ticket 2's load script measures the real figures, and
+its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
+50 synthetic walkers.
+
+## §6 Authority: a relay, with an allow-list per phase
+
+- **The server simulates nothing.** It knows the envelope (kind, action,
+  target, room) and, for two actions, one field each: it stamps `name` on
+  `presence` (§9) and reads `k` on `chat` (§10.4). Everything else in a payload
+  is opaque, bounded by a byte cap, and validated by the **receiving client's
+  unchanged `parse*`**, exactly as P2P does today.
+- **The allow-list is the phase gate.** `WORLD_ACTIONS` in the contract
+  lists, for each phase, which of `PartySessionService`'s 38 actions may ride
+  the world and as which kind. The server drops anything else and counts a
+  strike (§10.1). `WorldRoom` drops it **client-side** first, so party-only
+  traffic never leaves the browser. That covers `runStart`, `intent`,
+  `tblIntent`, `ckFrame`, `whereReq` and every other party channel.
+  - Phase 1: `presence` (state), `chat` (msg), `emote` (msg).
+  - Per-peer `rttProbe`/`rttReply` is O(n²) and **off**. The world's RTT is
+    the socket's own ping, which `WorldRoom` reports.
+- **Why emotes are in phase 1.** The ticket text put emotes "later", but the
+  emote-wheel emotes already ride the `chat` channel (`ChatPayload.k = 'e'`),
+  so leaving them out would take extra work, not less. The move-flourish
+  `emote` channel is one more allow-list line, and cosmetic.
+- **What stays P2P, and why.** Dungeon runs (floor host, turn rotation and
+  the determinism guard in `combat-replay.golden.spec.ts`), Play Yard tables,
+  the dojo and spars, the café kitchen, and home visits. They all depend on
+  `electHost()` over a small, code-gated set of peers, and they are fine on
+  P2P. A relay adds nothing to them in phase 1. Launching a party *from* the
+  world is phase 3 (§15).
+
+## §7 The client seam
+
+- `shared/lib/multiplayer/world-room.ts` gets a `WorldRoom` class that
+  implements the parts of Trystero's `Room` that `PartySessionService` uses:
+  `makeAction` (send/receive with an optional target), `onPeerJoin`,
+  `onPeerLeave`, `getPeers`, `leave` and `ping`. Media methods throw. It
+  opens the socket, sends `hello`, does the §5.2 state merge, reconnects with
+  jittered backoff, and re-`hello`s with the server's `resume` token (§8).
+- `PartySessionService.joinWorld(worldId)` opens that room through a
+  `WORLD_ROOM` token, the same way `JOIN_ROOM` opens a Trystero one. Then
+  `mode` becomes `'world'`. In world mode it skips the `MAX_PEERS`
+  handshake, the RTT probes and the party-rejoin memory. It sends
+  `room.setRoom(...)` when the local presence location changes, and it keys
+  the chat-log wipe on the world id instead of `shareCode()`.
+- **World and party are mutually exclusive in phase 1.** Joining one leaves
+  the other, which is what the owner described ("instead of creating a
+  party"). The service holds one room.
+- `selfId`: in world mode the peer id is the one the server assigns in
+  `welcome`, and presence, `homeOwner` and the rest read it from the service
+  as they already do.
+- **Feature switch:** `environment.worldUrl` (`''` means no world UI at all,
+  and that is the value in `environment.prod.ts` until launch). At runtime,
+  api-time's ticket endpoint refusing `world_closed` hides the row for users
+  not on the allow-list (§8), and the server's `WORLD_OPEN=false` refuses
+  everyone. **Launch** means one PR setting `worldUrl` in prod, plus setting
+  the allow-list to `*`.
+
+## §8 Auth: a world ticket
+
+- api-time signs access tokens with a symmetric `JWT_ACCESS_SECRET`
+  (HS256 per docs), and there is no JWKS. Handing that secret to the world
+  server would let it mint API tokens. **Decision: copy `/auth/sse-token`.**
+- `POST /api/pmd/world/ticket`, bearer-authenticated, returns
+  `{ ticket, expiresIn: 60 }`. The ticket is an HS256 JWT signed with a new
+  secret, **`PMD_WORLD_TICKET_SECRET`**, which is shared only by api-time and
+  pmd-world. Its claims are
+  `{ sub: <user id>, alias: <pseudonym>, aud: 'pmd-world', iat, exp }`, and
+  the shape is `WorldTicketClaimsSchema` in the contract.
+- **Beta gate:** the endpoint answers `403 { code: 'world_closed' }` unless
+  the user is allowed by `PMD_WORLD_ALLOWLIST` (comma-separated user ids, or
+  `*`). If api-time's `feature_flag` entity already supports per-user rules,
+  the ticket uses that instead (verify in the code).
+- **Resume:** `welcome` carries a `resume` token that the world server signs
+  with its own key, valid for 10 min. A reconnect uses it, so an api-time
+  outage or a world pod restart does not need a fresh ticket from api-time.
+- **Guests have no account and so cannot enter.** They keep P2P parties.
+  The Zosma row says "Sign in to join Zosma".
+- The account id never leaves the world server. Clients see a per-connection
+  peer id and the pseudonym.
+
+## §9 Names
+
+`libs/pmd-contracts/src/pseudonym.ts` (owner, 2026-09-22) is the rule: on
+every surface another player can read, a player is `Brave Charizard #4821`,
+never something they typed. In the world, the server **overwrites
+`presence.name` with the ticket's `alias`**, so ghosts, the chat log, bubbles
+and the sidebar all show the pseudonym without any client change. A P2P
+party still shows team names, because a party is people who swapped a code.
+The client already knows its own pseudonym (`PlayerAliasService`,
+`GET /pmd/players/me`).
+
+## §10 Moderation and limits
+
+### §10.1 Server-side (ticket 2)
+
+- **Frame cap:** 4 KB. Anything bigger is dropped with a strike.
+- **Token buckets per connection:**
+  - `presence`: 30/s, burst 40.
+  - `chat`: 1/s, burst 3, matching `chatRateLimitMs`.
+  - `emote`: 2/s.
+  - `room`: 5/s.
+- **Strikes:** an unknown action, a malformed frame or an over-budget send
+  each counts one. 20 in a minute ends the connection with `bye{abuse}`.
+- **`WORLD_BANNED_USER_IDS`** (config store) is checked on `hello` and on
+  reload.
+- The server never logs message content (§11).
+
+### §10.2 Client-side, already there
+
+- **Mute is keyed on a name hash** (`ChatService.toggleMute(name)`,
+  `profile.settings.chatMutedNameHashes`). A name is a stable pseudonym in the
+  world, so muting persists across sessions with no schema change.
+- **The word filter** (`chat-filter.ts`) already runs on receive, which is
+  the pass that matters.
+
+### §10.3 Client-side, new (ticket 8)
+
+In world mode, a **muted pseudonym's ghost is hidden too** ("Mute & hide").
+Muting a stranger who follows you around should make them go away, not only
+their text. The mute list is reused, so no save-schema bump is needed.
+Muting and unmuting is done from the world roster in the party-status
+dialog.
+
+### §10.4 Free text to strangers: **decided 2026-09-29: A**
+
+> **Decision (operator for the owner, 2026-09-29, under the owner's
+> 2026-09-28 "stability first" delegation):** **A** for phase 1. Strangers
+> in Zosma exchange Quick Chat phrases and emotes only. The server drops
+> `k: 't'` (`WORLD_CHAT_KINDS = q,e`), and the chat widget hides the Team
+> Talk input in world mode. Free text stays inside code-gated P2P parties.
+> **B** is designed below as a later, flag-gated phase (§15, phase 2b).
+> **C** is out of scope until the owner asks for it.
+
+What the question was:
+
+Team Talk (`k: 't'`) is free text. The owner allowed it on 2026-09-09
+**because** a party is code-gated. Zosma removes that gate, while the vision
+says chat should "work as it does before". The options:
+
+| | What strangers can send each other in Zosma | Cost |
+|---|---|---|
+| **A (recommended)** | Quick Chat phrases (keyed, i18n'd) and emotes. The server drops `k: 't'`, and Team Talk stays inside P2P parties | None. It matches every earlier decision |
+| B | A, plus free text, with the existing receive-side word filter, mute & hide, and the server rate limit. No report flow | A children's game shows strangers' free text, and nobody reviews it |
+| C | B, plus a Report button that sends the last 20 lines to an owner review queue in api-time | A persistence surface, and a commitment that somebody reads the queue |
+
+The difference is one server line (`WORLD_CHAT_KINDS`) and whether the
+chat widget shows the Team Talk input in world mode.
+
+**B, as a later phase (2b), designed now and not built:**
+
+- **Flag.** `WORLD_CHAT_KINDS=q,e,t` on the server, plus a client flag
+  (`BALANCE.worldTeamTalk`, off by default) that shows the Team Talk input
+  in world mode. Both have to be on. Turning either off returns the world to A
+  with no deploy of the other side.
+- **Filter.** The receive-side `filterChatText` already runs on every
+  client, so nothing moves. The server also rejects a `t` longer than
+  `chatMaxChars`.
+- **Per-profile opt-in.** The existing Team Talk switch gains a separate
+  "Team Talk with strangers" setting, off by default. It is a reading
+  preference, applied on receive, so a player who leaves it off never sees
+  stranger free text even when the world allows it.
+- **Rate limit.** `t` shares the `chat` bucket (1/s, burst 3).
+- **Mute & hide** as in §10.3.
+- **No report flow.** That is C, which stays out of scope until the owner
+  asks.
+
+**C** (report queue) is out of scope until the owner asks.
+
+## §11 Persistence and privacy
+
+There is nothing new at rest. The world holds sockets, rooms, merged presence
+and rate buckets, all in memory, and all gone on restart. api-time stores
+nothing new either: the ticket is derived from existing rows. Logs record
+connects, refusals, strikes and populations, **never content**. That keeps
+doc 23's promise that nobody stores what a player typed.
+
+## §12 Failure modes
+
+| Failure | What the player sees | Mechanism |
+|---|---|---|
+| World pod down, or tunnel down | The Zosma row reads "Zosma is unavailable". Parties work | `GET /worlds` fails, and so does the socket |
+| Pod restarts mid-session (a deploy) | Ghosts freeze briefly, then return | `bye{restart}`, then a jittered reconnect in 1–5 s with `resume` |
+| Connection lost, and 5 reconnect attempts fail | A toast says "Lost connection to Zosma"; you are back to solo in the same spot | `mode` goes to `null`. Nothing to recover, because nothing is persisted |
+| api-time down | New joins fail with "Zosma is unavailable". Players already in stay, and reconnects work | `resume` needs no api-time |
+| World full | "Zosma is full" plus the next world's row; if all are full, "All worlds are full; start a party instead" | `refuse{full}` |
+| `WORLD_OPEN=false`, or not on the beta list | Row hidden (`world_closed`) or unavailable | §7, §8 |
+| An old client after a protocol bump | "Update to join Zosma" | `refuse{version}` on a `v` mismatch |
+| Abusive client | Disconnected; a banned account is refused | §10.1 |
+
+## §13 The wire (the contract, `libs/pmd-contracts/src/world.ts`)
+
+Every frame is a JSON text frame, zod-validated on both ends,
+`WORLD_PROTOCOL_VERSION = 1`.
+
+| Direction | Frame | Fields |
+|---|---|---|
+| C→S | `hello` | `v, ticket \| resume, world ('auto' \| id), build` |
+| C→S | `room` | `key: WorldRoomKey \| null` |
+| C→S | `state` | `a: 'presence', d: partial record, full?: 1` |
+| C→S | `msg` | `a, d, to?: peerId` |
+| S→C | `welcome` | `self, world {id, name, capacity}, resume` |
+| S→C | `refuse` | `reason: 'auth' \| 'full' \| 'closed' \| 'version' \| 'banned'` |
+| S→C | `peers` | `room, join: [{id, d}], leave: [id]` (a full snapshot on each room change) |
+| S→C | `tick` | `s: { [peerId]: partial record }` |
+| S→C | `msg` | `a, d, from` |
+| S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` |
+
+The contract also exports:
+
+- `WORLD_PUBLIC_ROOMS`
+- `WORLD_ACTIONS` (phase → action → kind)
+- `WORLD_CHAT_KINDS`
+- `WorldTicketClaimsSchema`
+- `WorldDirectoryEntrySchema`
+- the default limits: `WORLD_CAPACITY_DEFAULT = 50`, `WORLD_TICK_MS = 100`,
+  `WORLD_MAX_FRAME_BYTES = 4096`
+
+## §14 Names shared by parallel children
+
+| Thing | Name |
+|---|---|
+| App / package | `apps/pmd-world` / `@singularity/pmd-world` |
+| Image | `ghcr.io/brother-bill/pmd-world`, tags `sha-<unix>-<singularity12>` (the `build-brobot.yml` shape) |
+| Port, health | `8080`; `/health` (population per world), `/version`, `/worlds` |
+| Hostname | `world.pmd-online.com` (proxied CNAME to the `singularity-prod` tunnel) |
+| k8s | namespace `pmd-world`, region `eu`, replicas 1, `Recreate`, 64Mi/192Mi |
+| Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL` |
+| api-time env | `PMD_WORLD_TICKET_SECRET`, `PMD_WORLD_ALLOWLIST` |
+| Client | `environment.worldUrl` (`wss://world.pmd-online.com`; the directory is the same host over https) |
+
+## §15 Phased rollout
+
+| Phase | Scope | Gate |
+|---|---|---|
+| **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
+| 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | Owner call after phase 1 soaks |
+| 2 | A **world roster**: who is online and in which room. This is the world's version of "whereabouts": a server-sent `roster` frame, since the party's `whereReq`/`whereAt` question has no meaning among 50 people. It also adds room population badges on the town map | Filed after phase 1 has soaked for a week |
+| 3 | **Party formation from the world.** An "Invite to party" on a ghost relays a fresh share code to that peer only, and both join a P2P party for a dungeon or table. This needs the service to hold a world *and* a party (two rooms) and a dedupe of the same person in both | Filed after phase 2 |
+| 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
+
+## §16 Phase 1 tickets
+
+| # | Deliverable | App(s) | Depends on | Runs beside |
+|---|---|---|---|---|
+| 1 | Wire contract `world.ts` (+ a pmd-online spec pinning it) | singularity, pmd-online | — | — |
+| 2 | `apps/pmd-world` relay server, with load script and tests | singularity | 1 | 4, 5, 6 |
+| 3 | Deploy wiring: Dockerfile, registry entry, image workflow | singularity | 2 | 5, 6, 7 |
+| 4 | Infra: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS, runbook | singularity-infra | — (names from §14) | 2, 5, 6 |
+| 5 | api-time world ticket endpoint and allow-list | api-time | 1 | 2, 4, 6 |
+| 6 | Client `WorldRoom` adapter | pmd-online | 1 | 2, 4, 5 |
+| 7 | Client world mode in `PartySessionService`, plus the directory service | pmd-online | 6 | 3, 4, 5 |
+| 8 | Client UI: the Zosma row, world roster with mute & hide, i18n, CLAUDE.md exception | pmd-online | 7 | — |
+| 9 | E2E: two pages meet in Zosma through a local pmd-world | pmd-online | 8 | — |
+
+**The owner's part (none of it is on a ticket):**
+
+- Merge the PRs.
+- Copy `deploy/github/build-pmd-world.yml` into `.github/workflows`.
+- Approve the Terraform apply (tunnel hostname and DNS).
+- Enter `PMD_WORLD_TICKET_SECRET` and `WORLD_RESUME_SECRET` in Configure →
+  Environment for both apps.
+- Press Deploy.
+- Merge the launch PR (`worldUrl`).
