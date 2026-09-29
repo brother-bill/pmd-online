@@ -7,7 +7,7 @@ import type {
     TableHelloPayload,
     TableSnapshotRequestPayload,
 } from '../../../core/services/party/party-session.service';
-import { BALANCE } from '../../config/balance.config';
+import { BALANCE, BOARD } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { DIR_ORDER } from '../dungeon/grid-util';
@@ -117,19 +117,27 @@ const MAX_STATUS = Object.keys(STATUS_META).length;
 const MAX_BOOSTS = 16;
 const MAX_VFX = 32;
 const MAX_HITS = 32;
-/** Party ceiling is 8 (`MAX_PEERS` + self); snapshots get room to spare. */
-const MAX_PEERS_IN_SNAPSHOT = 16;
+/**
+ * Peers in one snapshot/plan list. Deliberately NOT derived: it is room to
+ * spare over `BALANCE.partyMaxPlayers` (8 today), and `party-cap.spec.ts`
+ * fails the day the cap outgrows it.
+ */
+export const MAX_PEERS_IN_SNAPSHOT = 16;
 /** Claimed tiles / dead enemies / reinforcements accumulated over a floor. */
 const MAX_TILE_KEYS = 2048;
 const MAX_ENEMY_IDS = 512;
 /**
- * Missions in one `runStart`. The daily board offers at most 12 (board-gen's
- * `MAX_MISSIONS`) and story/rescue jobs ride the same list, so 32 covers a
- * hoarder; a forged list of 10 000 costs us one truncation.
+ * Missions in one `runStart` (doc 50 §7a.7). Every board — daily, story,
+ * rescue — accepts through `SaveService.acceptMission`, which caps a player
+ * at `BOARD.maxAcceptedMissions`, so a full party of hoarders holding only
+ * distinct jobs builds a plan of exactly this many entries. It was a flat 32
+ * once, and five such players built a plan every follower's `parseRunStart`
+ * refused whole — they silently stayed behind. A forged list of 10 000 still
+ * costs us one truncation.
  */
-const MAX_SHARED_MISSIONS = 32;
+export const MAX_SHARED_MISSIONS = BALANCE.partyMaxPlayers * BOARD.maxAcceptedMissions;
 /** Seats/spectators at one table, and team entries in one arena. */
-const MAX_SEATS = 16;
+export const MAX_SEATS = 16;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);

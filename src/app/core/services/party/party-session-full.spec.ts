@@ -6,8 +6,11 @@ import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 
+/** The party cap, self included (8 today). */
+const CAP = BALANCE.partyMaxPlayers;
+
 /**
- * The party cap (`MAX_PEERS` = 7, so 8 players with self), enforced at the
+ * The party cap (`BALANCE.partyMaxPlayers`, `MAX_PEERS` + self), enforced at the
  * session's own join handshake (audit 2026-09-11 F7).
  *
  * Trystero lets anyone holding the code connect, so "refused" cannot mean
@@ -153,9 +156,9 @@ describe('party cap (MAX_PEERS)', () => {
 
     const peerIds = (session: PartySessionService) => session.peers().map(peer => peer.peerId);
 
-    it('admits the eighth player, and the party is then full', async () => {
+    it('admits the player who takes the last seat, and the party is then full', async () => {
         const bus = partyBus();
-        const members = await party(bus, 7);
+        const members = await party(bus, CAP - 1);
         expect(members[0].isFull()).toBe(false);
 
         const { session, room } = await arrive(bus, members);
@@ -168,9 +171,9 @@ describe('party cap (MAX_PEERS)', () => {
         }
     });
 
-    it('refuses the ninth cleanly: told why, left the room, and admitted by nobody', async () => {
+    it('refuses one past the cap cleanly: told why, left the room, and admitted by nobody', async () => {
         const bus = partyBus();
-        const members = await party(bus, 8);
+        const members = await party(bus, CAP);
         const joined = vi.fn();
         for (const member of members) member.onSparLobbyPeer = joined;
 
@@ -179,7 +182,7 @@ describe('party cap (MAX_PEERS)', () => {
         // The joiner was told, and has gone.
         expect(session.refusedFull()).toBe(CODE);
         expect(session.isActive()).toBe(false);
-        expect(session.maxPlayers).toBe(8);
+        expect(session.maxPlayers).toBe(CAP);
         // Every member was settled and full, so each refused it on the
         // handshake: none ran a join callback for it and none lists it.
         expect(joined).not.toHaveBeenCalled();
@@ -189,12 +192,12 @@ describe('party cap (MAX_PEERS)', () => {
             expect(member.isActive()).toBe(true);
         }
         // Nobody left the room with it.
-        expect(members.every(member => member.peers().length === 7)).toBe(true);
+        expect(members.every(member => member.peers().length === CAP - 1)).toBe(true);
     });
 
     it('a leave frees the slot for the next arrival', async () => {
         const bus = partyBus();
-        const members = await party(bus, 8);
+        const members = await party(bus, CAP);
         await arrive(bus, members);
         expect(members[0].isFull()).toBe(true);
 
@@ -222,7 +225,7 @@ describe('party cap (MAX_PEERS)', () => {
         // A refused peer that does NOT leave — an older build, which has no
         // `partyFull` — must still reach no handler.
         const bus = partyBus();
-        const members = await party(bus, 8);
+        const members = await party(bus, CAP);
         const host = members[0];
         host.onChat = vi.fn();
         host.onEmote = vi.fn();
@@ -262,16 +265,16 @@ describe('party cap (MAX_PEERS)', () => {
     });
 
     it('an arriving peer refuses nobody, even once its own count is full', async () => {
-        // A party of eight where everyone but the creator JUST joined, then a
-        // ninth. The seven arrivals are full by count, but their counts cannot
-        // tell a ninth player from a teammate who got in ten seconds earlier,
-        // so they admit; the creator is the settled member who holds the cap.
+        // A full party where everyone but the creator JUST joined, then one
+        // more. The arrivals are full by count, but their counts cannot tell
+        // one-too-many from a teammate who got in ten seconds earlier, so
+        // they admit; the creator is the settled member who holds the cap.
         const bus = partyBus();
-        const members = await party(bus, 8, { arriving: true });
+        const members = await party(bus, CAP, { arriving: true });
         const session = await open();
         const room = bus.rooms[bus.rooms.length - 1];
         for (let i = 1; i < members.length; i++) bus.linkPeers(bus.rooms[i], room);
-        // The ninth is full by its own count now, and still admits the
+        // The newcomer is full by its own count now, and still admits the
         // creator — whose refusal is what sends it away.
         expect(session.isFull()).toBe(true);
         bus.linkPeers(room, bus.rooms[0]);

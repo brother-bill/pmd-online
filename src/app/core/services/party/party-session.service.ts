@@ -359,8 +359,9 @@ const CHAT_HOLD_MAX = 10;
 /** App-level ping samples kept per peer for `connectionDiagnostics` (one minute at 5s). */
 const RTT_SAMPLES_KEPT = 12;
 /**
- * Up to 8 players per session including self. Trystero is a full WebRTC
- * mesh, so connection count grows quadratically — 8 is the practical top.
+ * Up to `BALANCE.partyMaxPlayers` players per session including self (the
+ * one party cap, doc 50 §7a.7). Trystero is a full WebRTC mesh, so
+ * connection count grows quadratically.
  *
  * Enforced at the session's own join handshake (`onPeerJoin`), not at the
  * transport. A settled member (see `arriving`) who already has this many
@@ -378,7 +379,7 @@ const RTT_SAMPLES_KEPT = 12;
  * that errs toward a clean room over a half-admitted player. A peer on an
  * older build neither refuses nor leaves, so a mixed party behaves as before.
  */
-const MAX_PEERS = 7;
+const MAX_PEERS = BALANCE.partyMaxPlayers - 1;
 
 /** The share code `stagePeer` marks a roomless session with (see there). */
 const STAGED_PARTY_CODE = 'STAGED';
