@@ -15,6 +15,8 @@ export interface BubbleLike {
     /** Crispness/geometry readout for `__pmdTestApi.chatBubbles()` (optional
      *  so a spec's stub bubble stays two lines). */
     metrics?(): unknown;
+    /** Frame size above the tail tip, world px (the anchor is the tip). */
+    extent?(): { width: number; height: number };
 }
 
 export interface BubbleTimerScene {
@@ -68,6 +70,15 @@ export class ChatBubbleManager {
             if (anchor) bubble.setPosition(anchor.x, anchor.y);
             else this.destroyOne(key);
         }
+    }
+
+    /**
+     * The speaker's live bubble as a size above its anchor (the tail tip),
+     * or null if they have none. Relative on purpose: a bubble created this
+     * frame has not been positioned yet, and the caller knows the anchor.
+     */
+    extentOf(key: string): { width: number; height: number } | null {
+        return this.bubbles.get(key)?.bubble.extent?.() ?? null;
     }
 
     count(): number {

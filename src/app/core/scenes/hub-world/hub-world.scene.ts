@@ -86,6 +86,7 @@ import {
 import { HUB_AMBIENT_PROPS, ambientPropDepth } from './hub-ambient-props';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
@@ -1151,7 +1152,7 @@ export class HubWorldScene extends DistrictScene {
     // ─── chat bubbles (doc 23 §2) ───
 
     /**
-     * One bubble per speaker, above where the ghost name label sits, glued on
+     * One bubble per speaker, its tail just over the speaker's head, glued on
      * postupdate like the interact prompt. A SECOND layer from the ambient
      * chatter above: the two have different anchors and different lifetimes,
      * and a teammate's message must never be evicted by Kecleon having an
@@ -1177,13 +1178,11 @@ export class HubWorldScene extends DistrictScene {
                     : {}),
             }),
         );
+        // Just over the speaker's own drawn head, whatever its species —
+        // see bubble-anchor.ts for why not a fixed offset.
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
-            if (key === 'self') {
-                const s = this.player?.sprite;
-                return s ? { x: s.x, y: s.y - 26 } : null;
-            }
-            const ghost = this.hubGhosts.get(key);
-            return ghost ? { x: ghost.sprite.x, y: ghost.sprite.y - 26 } : null;
+            const sprite = key === 'self' ? this.player?.sprite : this.hubGhosts.get(key)?.sprite;
+            return sprite ? chatBubbleAnchor(sprite) : null;
         };
         this.emoteStage = this.buildEmoteStage(bubbleAnchor, reducedMotion);
         this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {

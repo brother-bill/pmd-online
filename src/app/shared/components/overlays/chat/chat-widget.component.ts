@@ -151,6 +151,13 @@ const LOG_STICK_EPSILON_PX = 24;
  * Only peer chat gets a polite live announcement. Resting and quiet for
  * `BALANCE.chatIdleFadeMs`, the log fades out and leaves the compact Chat
  * button behind.
+ *
+ * Outside a dungeon the resting transcript used to be dungeon-only: shut,
+ * the hub showed the bare pill and a teammate's line lived on only as a
+ * speech bubble and an unread count (owner 2026-09-29: chat "should be
+ * viewable in the logs … especially in multiplayer rooms like in the hub
+ * world"). Now the pill is only what a map with nothing said yet shows; the
+ * first line turns it into the same resting log, with the same fade.
  */
 @Component({
     selector: 'app-chat-widget',
@@ -162,7 +169,11 @@ const LOG_STICK_EPSILON_PX = 24;
         '(window:resize)': 'onViewportResize()',
     },
     template: `
-        @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive()) {
+        <!-- The bare pill is only for a hub or district with nothing said
+             yet. Once a line exists it rests as the transcript, exactly as
+             the dungeon does, so a party standing in the square can read
+             each other without opening anything (owner 2026-09-29). -->
+        @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive() && transcript().length === 0) {
         <button
             #pillButton
             type="button"

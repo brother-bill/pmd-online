@@ -34,6 +34,8 @@ function stubScene(
         textures?: string[];
         camera?: { zoom: number; roundPixels: boolean };
         game?: unknown;
+        /** Unscaled Text height for a given string — how a wrap to N lines looks. */
+        textHeight?: (value: string) => number;
     } = {},
 ) {
     const draws: DrawCall[] = [];
@@ -139,8 +141,9 @@ function stubScene(
     const textureKeys = new Set(options.textures ?? []);
     const scene = {
         add: {
-            text: (_x: number, _y: number, _value: string, style: Record<string, unknown>) => {
+            text: (_x: number, _y: number, value: string, style: Record<string, unknown>) => {
                 const text = makeText();
+                if (options.textHeight) text.height = options.textHeight(value);
                 text.style.resolution = style['resolution'] as number;
                 created.push({ style, text });
                 return text;
@@ -250,6 +253,43 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         bubble.setPosition(120.4, 63.7);
         expect([container.x, container.y]).toEqual([120.4, 63.7]);
         expect([bubble.metrics().x, bubble.metrics().y]).toEqual([120.4, 63.7]);
+    });
+
+    it('grows a multi-line message UP from the tail, never down over the speaker', () => {
+        // One 16px-grid line is 19 texels here; the wrap makes three.
+        const lineH = 19;
+        const bubbleFor = (text: string) => {
+            const stub = stubScene({ textHeight: value => lineH * value.split('\n').length });
+            const bubble = createSpeechBubble(stub.scene, text, {
+                zoom: 4,
+                textSizeWorldPx: 8,
+                reducedMotion: true,
+            });
+            bubble.setPosition(200, 120);
+            const box = stub.draws.find(d => d.op === 'fillRoundedRect')!.args;
+            return { box: { top: box[1], bottom: box[1] + box[3] }, stub, bubble };
+        };
+        const one = bubbleFor('hi');
+        const three = bubbleFor('one\ntwo\nthree');
+
+        // The tail tip is the anchor either way, so the head it points at is
+        // exactly as clear under a paragraph as under a word…
+        expect([three.stub.container.x, three.stub.container.y]).toEqual([200, 120]);
+        expect(three.box.bottom).toBe(one.box.bottom);
+        expect(three.box.bottom).toBeLessThan(0);
+        // …and the text is pinned by its bottom edge, just over the tail.
+        expect(three.stub.created[0].text.y).toBe(one.stub.created[0].text.y);
+        expect(three.stub.created[0].text.setOrigin).toHaveBeenCalledWith(0.5, 1);
+        // The extra lines went upwards: the box is taller only at the top.
+        expect(three.bubble.metrics().boxH).toBeGreaterThan(one.bubble.metrics().boxH);
+        expect(three.box.top).toBe(one.box.top - (three.bubble.metrics().boxH - one.bubble.metrics().boxH));
+        // …and extent() is everything it covers above the tail tip, which is
+        // what an emote particle is placed clear of.
+        expect(three.bubble.extent()).toEqual({
+            width: three.bubble.metrics().boxW,
+            height: -three.box.top,
+        });
+        expect(one.bubble.extent().height).toBe(-one.box.top);
     });
 
     it('stops moving once destroyed', () => {

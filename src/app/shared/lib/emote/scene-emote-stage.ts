@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import { EMOTE_BUBBLE_MS, EmoteStage } from '../chat/emote-stage';
 import type { EmoteDriverLike } from '../chat/emote-stage';
 import { loadEmotePortrait } from './emote-portrait';
+import { placeEmoteParticle } from './emote-particle-placement';
+import type { WorldEdges } from './emote-particle-placement';
 import type { PortraitSource } from './emote-portrait';
 import type { ChatBubbleManager } from '../chat/chat-bubbles';
 
@@ -68,9 +70,12 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
             ? (id, sheetKey) => {
                   const head = deps.speaker(id).head;
                   if (!head) return;
+                  // The glyph bubble went up a moment ago: draw the particle
+                  // clear of it — above, or beside it at the screen's top.
+                  const at = placeEmoteParticle(head, bubbles.extentOf(id), cameraEdges(scene));
                   // Best-effort and deliberately un-awaited: the glyph bubble
                   // is already up, so a sheet that 404s costs nothing.
-                  void deps.particles!.playOnceAt(scene, sheetKey, head.x, head.y).catch(
+                  void deps.particles!.playOnceAt(scene, sheetKey, at.x, at.y).catch(
                       () => undefined,
                   );
               }
@@ -78,6 +83,13 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
         delay: (ms, cb) => void scene.time.delayedCall(ms, cb),
         reducedMotion: deps.reducedMotion,
     });
+}
+
+/** The main camera's view in world px, or null on a scene with none. */
+function cameraEdges(scene: Phaser.Scene): WorldEdges | null {
+    const view = scene.cameras?.main?.worldView;
+    if (!view) return null;
+    return { top: view.y, right: view.x + view.width };
 }
 
 /** Alias kept for readability at the call sites. */
