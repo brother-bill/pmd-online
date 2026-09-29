@@ -7,12 +7,12 @@ import {
     WorldRoomKeySchema,
     parseWorldServerFrame,
     utf8,
+    type WorldActionSpec,
     type WorldByeReason,
     type WorldClientFrame,
     type WorldPayload,
     type WorldPhase,
     type WorldRefuseReason,
-    type WorldRelayKind,
     type WorldRoomKey,
     type WorldServerFrame,
 } from '@singularity/pmd-contracts';
@@ -147,7 +147,7 @@ export class WorldRoom implements Room {
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
 
-    private readonly kinds: ReadonlyMap<string, WorldRelayKind>;
+    private readonly kinds: ReadonlyMap<string, WorldActionSpec>;
     private readonly createSocket: (url: string) => WorldSocket;
     private readonly random: () => number;
     private readonly actions = new Map<string, MessageAction>();
@@ -182,7 +182,7 @@ export class WorldRoom implements Room {
     private rttMs: number | null = null;
 
     constructor(private readonly options: WorldRoomOptions) {
-        this.kinds = new Map(Object.entries(WORLD_ACTIONS[options.phase ?? 1]));
+        this.kinds = new Map<string, WorldActionSpec>(Object.entries(WORLD_ACTIONS[options.phase ?? 1]));
         this.createSocket = options.createSocket ?? (url => new WebSocket(url));
         this.random = options.random ?? Math.random;
         this.worldChoice = options.world ?? 'auto';
@@ -478,7 +478,7 @@ export class WorldRoom implements Room {
     }
 
     private message(frame: Extract<WorldServerFrame, { t: 'msg' }>): void {
-        if (this.kinds.get(frame.a) !== 'msg' || !this.members.has(frame.from)) return;
+        if (this.kinds.get(frame.a)?.kind !== 'msg' || !this.members.has(frame.from)) return;
         void this.actions.get(frame.a)?.onMessage?.(frame.d, { peerId: frame.from });
     }
 
@@ -501,12 +501,15 @@ export class WorldRoom implements Room {
     // ── Outbound ─────────────────────────────────────────────────────────────
 
     private sendAction(name: string, data: DataPayload, target: PeerTarget | undefined): void {
-        const kind = this.kinds.get(name);
+        const spec = this.kinds.get(name);
         // Not on this phase's allow-list: the socket never hears of it.
-        if (kind === undefined || this.closed) return;
+        if (spec === undefined || this.closed) return;
+        // A targeted action (the party invite) is never broadcast: the server
+        // strikes one without `to`, and its payload is not for the room.
+        if (spec.targeted && (target === null || target === undefined)) return;
         const d = asPayload(data);
         if (!d) return;
-        if (kind === 'state') {
+        if (spec.kind === 'state') {
             // State has no addressee; the relay fans it out to the room.
             this.localRecord = d;
             this.flushPresence(false);
