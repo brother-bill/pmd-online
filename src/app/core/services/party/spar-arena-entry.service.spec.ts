@@ -185,6 +185,8 @@ describe('spar lobby to arena', () => {
         expect(arena).toEqual(buildDojoArena(s.run.runSeed(), 2, s.run.dojoArenaRules()));
         const spawns = DungeonScene.prototype['mpSpawnAssignments'].call({
             run: s.run, session: s.session, dojoArena: arena,
+            // The mat is the floor the party sets off onto: everyone ranks.
+            openingFloor: true,
             dungeonRenderer: { getDataManager: () => ({ getTileAt: () => ({ type: 1 }) }) },
         } as unknown as DungeonScene, 1, 1);
         expect(spawns.get('a-host')).toEqual(arena.westSpawns[0]);

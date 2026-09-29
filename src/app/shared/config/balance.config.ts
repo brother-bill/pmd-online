@@ -100,6 +100,8 @@ const CAFE_TICK_HZ = 20;
 const CAFE_UNITS_PER_PX = 16;
 /** The walker's walk pace in café units a tick, straight (160 px/s → 128). Machine positions are integers. */
 const CAFE_WALK_UNITS_PER_TICK = Math.floor((WALKER_WALK_PX_PER_SECOND * CAFE_UNITS_PER_PX) / CAFE_TICK_HZ);
+/** The party cap, self included — `BALANCE.partyMaxPlayers` (doc 50 §7a.7). */
+const PARTY_MAX_PLAYERS = 8;
 
 /**
  * Global difficulty tuning layer (design doc 01-difficulty-and-balance.md).
@@ -150,7 +152,17 @@ export const BALANCE = {
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**
-     * The party cap (`MAX_PEERS` in `party-session.service.ts`): how long a
+     * Players one party holds, self included (doc 50 §7a.7). THE party cap:
+     * `PartySessionService`'s admission count, the dojo's ffa seats, the
+     * boss arena's spawn slots, the shared-cutscene barrier's roster and the
+     * mission plan's ceiling in `parse.ts` are all sized from this, and
+     * `party-cap.spec.ts` fails if any wire ceiling falls below it.
+     * Trystero is a full WebRTC mesh, so connections grow quadratically —
+     * raise it with that in mind.
+     */
+    partyMaxPlayers: PARTY_MAX_PLAYERS,
+    /**
+     * The party cap (`partyMaxPlayers`, enforced in `party-session.service.ts`): how long a
      * joiner counts as ARRIVING after opening the room. An arrival honours a
      * full party's `partyFull` and refuses nobody; after this it is settled,
      * refuses arrivals when full, and ignores a `partyFull` — which could
@@ -1624,11 +1636,10 @@ export const BALANCE = {
 
     // ─── Sparring (doc 25 §4–§6) ───
     /**
-     * Sparring seats. 8 is the party ceiling (Trystero is a full WebRTC
-     * mesh — see PartySessionService.MAX_PEERS), so a free-for-all can seat
-     * everyone; 1v1 and 2v2 fix their own counts.
+     * Sparring seats: the party cap (`partyMaxPlayers`), so a free-for-all
+     * can seat everyone; 1v1 and 2v2 fix their own counts.
      */
-    dojoMaxSeats: 8,
+    dojoMaxSeats: PARTY_MAX_PLAYERS,
     /**
      * Rounds a match runs before the turn limit decides it on team HP%.
      * Long enough that a cagey 2v2 is a real match, short enough that two
