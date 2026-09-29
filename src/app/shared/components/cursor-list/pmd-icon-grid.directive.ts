@@ -192,10 +192,9 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     );
 
     /**
-     * Page-ALIGNED, unlike the cursor list's edge-triggered window. A
-     * one-dimensional list can slide its window by a row and still be
-     * describable ("rows 2–9 of 104"); a grid cannot — a window starting
-     * mid-row would put the same row number on two screen rows and make
+     * Page-ALIGNED, as the cursor list's window is too (since 2026-09-29).
+     * Here it could never have been otherwise: a window starting mid-row
+     * would put the same row number on two screen rows and make
      * `aria-rowindex` a lie. So the page is derived from the cursor and the
      * offset is always a multiple of the window, which is also what lets the
      * counter and the rendered rows agree by construction (doc 29 §3.1).
