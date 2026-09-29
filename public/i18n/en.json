@@ -3721,6 +3721,12 @@
                     "stale": "{{ms}}ms?",
                     "disconnected": "offline"
                 }
+            },
+            "follow": {
+                "title": "Your party is entering {{dungeon}}",
+                "body": "Follow them in, or stay here? Following leaves whatever you are doing now.",
+                "follow": "Follow",
+                "stay": "Stay"
             }
         },
         "settings": {

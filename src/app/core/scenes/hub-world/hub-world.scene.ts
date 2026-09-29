@@ -25,7 +25,6 @@ import { PlotScene } from '../plot/plot.scene';
 import { GuildGroundsScene } from '../district/guild-grounds.scene';
 import { LandingScene } from '../district/landing.scene';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
-import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { ProgressService } from '../../services/progress/progress.service';
@@ -59,8 +58,6 @@ import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
 } from '../../../shared/config/registry.config';
-import { runDisplayName } from '../../../shared/config/run-display-name';
-import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
@@ -139,6 +136,8 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
+import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
@@ -186,10 +185,8 @@ interface RoadState {
  */
 export class HubWorldScene extends DistrictScene {
     private readonly grants = inject(ItemGrantService);
-    private readonly run = inject(DungeonRunService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
-    private readonly raidSchedule = inject(RaidScheduleService);
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
@@ -298,6 +295,28 @@ export class HubWorldScene extends DistrictScene {
             MISSION_BOARD_KEY,
             this.assetService.getAssetUrl(`objects/${MISSION_BOARD_KEY}.png`),
         );
+    }
+
+    /**
+     * Arrived from elsewhere in town to follow a party run (doc 50 §7a.5):
+     * the member answered Follow on another map, which walked them here with
+     * the run. Read per entry — the instance is reused, and a stale one would
+     * send the next visit into last week's dungeon.
+     */
+    private arrivalFollow: RunStartPayload | null = null;
+
+    protected override onInit(data?: object): void {
+        this.arrivalFollow = followRunIn(data);
+    }
+
+    /**
+     * The square follows on the spot, as it always has: the gate is here,
+     * and this path's own dialogs (SOS, parked run, raid week) are the only
+     * questions. Every other town map asks Follow / Stay first.
+     */
+    protected override onPartyRunStart(payload: RunStartPayload): void {
+        if (this.run.isActive()) return;
+        void this.followPartyRun(payload);
     }
 
     protected override resetVisitState(): void {
@@ -416,11 +435,6 @@ export class HubWorldScene extends DistrictScene {
         this.installAudioSettingsKey();
         if (isDevMode()) this.setupDevZoomKeys();
 
-        // A party member started a shared-seed run (doc 10 §2) — follow them
-        this.session.onRunStart = payload => {
-            if (this.run.isActive()) return;
-            void this.followPartyRun(payload);
-        };
         this.session.onMissionPlanRequest = dungeonId => this.acceptedMissionsFor(dungeonId);
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
         // presence would otherwise claim we are standing in the square while
@@ -1688,6 +1702,16 @@ export class HubWorldScene extends DistrictScene {
      * are actually staying in the square.
      */
     private async runHubEntryFlow(): Promise<void> {
+        // Walked here to follow the party (doc 50 §7a.5): that comes first,
+        // before anything else in this sequence can own the screen. A follow
+        // that sits out (SOS, parked run kept, another raid week) leaves the
+        // member in the square, and the ordinary entry carries on.
+        const follow = this.arrivalFollow;
+        this.arrivalFollow = null;
+        if (follow && !this.run.isActive()) {
+            await this.followPartyRun(follow);
+            if (this.run.isActive() || !this.scene.isActive()) return;
+        }
         // Lazy repair before anything reads the home ladder: a save that met
         // the registry's old auto-mark has the plot beat and no home tier,
         // which locks the deeds forever (audit 2026-09-11 §F1). Silent and
@@ -1761,16 +1785,6 @@ export class HubWorldScene extends DistrictScene {
         const sprites: DistrictStationNpc | undefined = this.stationNpcs.get(key);
         sprites?.sprite.setVisible(visible);
         sprites?.shadow.setVisible(visible);
-    }
-
-    /**
-     * Display name for any id an SOS or parked-run message can hold — the
-     * pit and the weekly raid aren't registry entries, so the raw ids would
-     * otherwise leak into dialogue as 'the-pit' / 'weekly-raid'.
-     */
-    private runDisplayName(dungeonId: string): string {
-        const week = this.raidSchedule.current() ?? this.raidSchedule.localWeek();
-        return runDisplayName(dungeonId, week.raid);
     }
 
     /**
@@ -2569,7 +2583,6 @@ export class HubWorldScene extends DistrictScene {
         this.emoteStage = undefined;
         this.river?.destroy();
         this.river = undefined;
-        this.session.onRunStart = undefined;
         this.session.onMissionPlanRequest = undefined;
         this.session.onEmote = undefined;
         this.hubMenu.onUseMove = undefined;

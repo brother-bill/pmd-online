@@ -2836,6 +2836,12 @@
                     "stale": "{{ms}} ms?",
                     "disconnected": "fuera"
                 }
+            },
+            "follow": {
+                "title": "Tu equipo está entrando en {{dungeon}}",
+                "body": "¿Los sigues o te quedas aquí? Si los sigues, dejarás lo que estás haciendo ahora.",
+                "follow": "Seguir",
+                "stay": "Quedarse"
             }
         },
         "settings": {

@@ -44,6 +44,11 @@ import { PeerGhostLayer } from '../district/peer-ghosts';
 import type { GhostSprite } from '../district/peer-ghosts';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
+import { runDisplayName } from '../../../shared/config/run-display-name';
+import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import { TownRunFollow, claimRunStartSlot } from '../district/town-run-follow';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import {
     approachZoom,
@@ -385,9 +390,15 @@ export class ClubScene extends BaseScene {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly session = inject(PartySessionService);
     private readonly hubMenu = inject(HubMenuService);
+    private readonly run = inject(DungeonRunService);
+    private readonly raidSchedule = inject(RaidScheduleService);
 
     /** Drops this visit's Tab-menu veto — identity-checked, see the service. */
     private releaseHubMenuGate?: () => void;
+    /** Gives back `session.onRunStart` — identity-checked, see `claimRunStartSlot`. */
+    private releaseRunStart?: () => void;
+    /** The room's Follow / Stay prompt (doc 50 §7a.5), made on first use. */
+    private runFollow?: TownRunFollow;
 
     private returnTo: string = Scenes.HubWorld;
     private chartId = DEFAULT_CHART_ID;
@@ -517,6 +528,14 @@ export class ClubScene extends BaseScene {
             () => !this.rhythm.active() && !this.ordering,
         );
 
+        // The dance floor is town, so a party run start is honoured here too
+        // (doc 50 §7a.5) — the room is not a `DistrictScene`, so it takes
+        // the slot itself, on the same terms the maps do.
+        this.releaseRunStart?.();
+        this.releaseRunStart = claimRunStartSlot(this.session, payload =>
+            this.onPartyRunStart(payload),
+        );
+
         // Hold-to-zoom. A HELD key, so it is `addKey` + `isDown` every frame
         // (the walker's SHIFT-run idiom), not a keydown listener — a keydown
         // repeat rate is the OS's, and this has to answer to the beat.
@@ -576,6 +595,8 @@ export class ClubScene extends BaseScene {
         if (this.rhythm.active()) void this.rhythm.abandon();
         this.releaseHubMenuGate?.();
         this.releaseHubMenuGate = undefined;
+        this.releaseRunStart?.();
+        this.releaseRunStart = undefined;
         this.noticeTimer?.remove();
         this.noticeTimer = null;
         // The bodies go with the room. Our own departure is announced by
@@ -1988,6 +2009,28 @@ export class ClubScene extends BaseScene {
     async startRun(): Promise<void> {
         if (!this.scene.isActive() || this.rhythm.active()) return;
         await this.rhythm.start(this.chartId);
+    }
+
+    /**
+     * A party member started a run: ask Follow / Stay, never just go — a
+     * chart mid-run is the player's own. Follow leaves for the square with
+     * the run (its shutdown settles the chart), where the square's follow
+     * path takes over.
+     */
+    private onPartyRunStart(payload: RunStartPayload): void {
+        this.runFollow ??= new TownRunFollow({
+            dialogs: this.dialogs,
+            trans: this.trans,
+            isActive: () => this.scene.isActive(),
+            runActive: () => this.run.isActive(),
+            dungeonName: dungeonId =>
+                runDisplayName(
+                    dungeonId,
+                    (this.raidSchedule.current() ?? this.raidSchedule.localWeek()).raid,
+                ),
+            leaveToFollow: arrival => this.transitionToKey(Scenes.HubWorld, arrival),
+        });
+        void this.runFollow.offer(payload);
     }
 
     /** Leave the club, back to whichever map sent us here. */
