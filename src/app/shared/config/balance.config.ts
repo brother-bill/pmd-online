@@ -207,6 +207,21 @@ export const BALANCE = {
     worldReconnectMaxMs: 5_000,
     worldReconnectMaxTries: 5,
     /**
+     * How long the relay's `resume` token is good for (doc 50 §8: the server
+     * signs it for 10 min). A socket that died while its player was away in a
+     * dungeon reconnects on the return to town (§7a.5), usually long after;
+     * past this the reconnect asks api-time for a fresh ticket instead of
+     * spending a round trip on a `refuse{auth}`.
+     */
+    worldResumeTtlMs: 10 * 60 * 1000,
+    /**
+     * A rejoin whose party answered "in a dungeon" puts the world side away
+     * at once (doc 50 §7a.6), before the follow has started the run. That pin
+     * lasts until presence reaches the dungeon, or this long if it never does
+     * (the player chose "Stay behind" on a parked-run prompt).
+     */
+    worldAwayPinMs: 20_000,
+    /**
      * The floor host's desync fingerprint cadence (doc 10 §4): every this
      * many ms the host broadcasts `stateHash` and a follower that disagrees
      * pulls a snapshot.

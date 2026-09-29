@@ -17,6 +17,8 @@ import {
     parseTableSnapReq,
     parseTableSnapshot,
     parseWhereabouts,
+    parsePartyInvite,
+    parsePartyInviteReply,
 } from './parse';
 import type { PresenceBody } from './parse';
 import type { FloorEventBody, FloorIntent } from './protocol';
@@ -722,6 +724,39 @@ describe('parse gate — whereabouts (reload → rejoin)', () => {
     });
 });
 
+describe('parse gate — party invites (doc 50 §7a.2)', () => {
+    it('accepts a share code exactly as the generator writes it', () => {
+        expect(parsePartyInvite({ c: 'ABCDEF', v: 1 })).toEqual({ c: 'ABCDEF', v: 1 });
+        expect(parsePartyInvite({ c: 'Q7R2TX', v: 1, extra: 'dropped' })).toEqual({ c: 'Q7R2TX', v: 1 });
+    });
+
+    it('refuses a code it would have to repair, an unknown version and hostile shapes', () => {
+        for (const raw of [
+            { c: 'abcdef', v: 1 },
+            { c: ' ABCDEF', v: 1 },
+            { c: 'ABC-DEF', v: 1 },
+            { c: 'ABCDE0', v: 1 },
+            { c: 'ABCDEFG', v: 1 },
+            { c: 'ABCDEF', v: 2 },
+            { c: 'ABCDEF' },
+            { c: 123456, v: 1 },
+            ...HOSTILE,
+        ]) {
+            expect(() => parsePartyInvite(raw)).not.toThrow();
+            expect(parsePartyInvite(raw)).toBeNull();
+        }
+    });
+
+    it('answers are one of four words, nothing else', () => {
+        for (const r of ['accept', 'decline', 'busy', 'full']) {
+            expect(parsePartyInviteReply({ r })).toEqual({ r });
+        }
+        for (const raw of [{ r: 'maybe' }, { r: 1 }, {}, ...HOSTILE]) {
+            expect(parsePartyInviteReply(raw)).toBeNull();
+        }
+    });
+});
+
 describe('parse gate — tables (doc 26 §2)', () => {
     it('passes real table intents and events, opaque move and all', () => {
         const envelope: TableIntentEnvelope = {
@@ -957,6 +992,14 @@ describe('parse gate — presence', () => {
 
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
+    });
+
+    it('keeps a world peer id (wid) and a party tag (pt), and refuses malformed ones (doc 50 §7.2, §7a.3)', () => {
+        expect(parsePresence({ ...minimal, wid: 'w-7', pt: '3fa' })).toEqual({ ...minimal, wid: 'w-7', pt: '3fa' });
+        expect(parsePresence({ ...minimal, wid: '' })).toEqual({ ...minimal, wid: '' });
+        for (const bad of [{ wid: 'has space' }, { wid: 'x'.repeat(33) }, { wid: 7 }, { pt: '3FA' }, { pt: '3fa0' }, { pt: 3 }]) {
+            expect(parsePresence({ ...minimal, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
     });
 
     it('never throws on null or wrong types', () => {

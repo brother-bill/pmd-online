@@ -29,6 +29,14 @@ describe('environments', () => {
         );
     });
 
+    it('no build opens Zosma before launch (doc 50 §7.3)', () => {
+        // Launch is ONE PR that sets the prod value; until then an empty
+        // `worldUrl` means no world UI at all and P2P parties exactly as today.
+        expect(prod.worldUrl).toBe('');
+        expect(dev.worldUrl).toBe('');
+        expect(e2e.worldUrl).toBe('');
+    });
+
     it('the e2e build skips the password gate and keeps the real CDN', () => {
         // `password-gate.ts` returns early when production is false; a gate
         // in front of the suite would fail every spec at the first goto.

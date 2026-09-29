@@ -1,57 +1,13 @@
 import { WORLD_PROTOCOL_VERSION } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../config/balance.config';
-import { WorldRoom, worldRoomKeyFor, type WorldRoomStatus, type WorldSocket } from './world-room';
+import { FakeWorldSocket as FakeSocket } from '../../../../testing/fake-world-socket';
+import { WorldRoom, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
 
 /**
  * `WorldRoom` against a fake socket: the tests play the relay's side of doc 50
  * §13 by hand, so nothing here touches the network.
  */
-
-class FakeSocket implements WorldSocket {
-    readyState = 0;
-    /** Every frame the room sent, parsed. */
-    readonly sent: Record<string, unknown>[] = [];
-    closedWith: number | null = null;
-    onopen: WorldSocket['onopen'] = null;
-    onmessage: WorldSocket['onmessage'] = null;
-    onclose: WorldSocket['onclose'] = null;
-    onerror: WorldSocket['onerror'] = null;
-
-    send(text: string): void {
-        this.sent.push(JSON.parse(text) as Record<string, unknown>);
-    }
-
-    close(code?: number): void {
-        this.closedWith = code ?? null;
-        this.readyState = 3;
-    }
-
-    // ── The relay's side ──
-    open(): void {
-        this.readyState = 1;
-        this.onopen?.(new Event('open'));
-    }
-
-    raw(data: unknown): void {
-        this.onmessage?.({ data } as MessageEvent);
-    }
-
-    frame(frame: unknown): void {
-        this.raw(JSON.stringify(frame));
-    }
-
-    /** The connection dropping without a goodbye (an error, then a close). */
-    drop(): void {
-        this.readyState = 3;
-        this.onerror?.(new Event('error'));
-        this.onclose?.({ code: 1006 } as CloseEvent);
-    }
-
-    framesOf(t: string): Record<string, unknown>[] {
-        return this.sent.filter(frame => frame['t'] === t);
-    }
-}
 
 /** Past the longest single reconnect wait. */
 const longestWait = BALANCE.worldReconnectMaxMs;
@@ -512,6 +468,85 @@ describe('WorldRoom (doc 50 §7)', () => {
             await h.room.leave();
             await vi.advanceTimersByTimeAsync(0);
             expect(h.sockets).toHaveLength(0);
+        });
+    });
+
+    describe('away and the roster (#1114)', () => {
+        it('sends away with no room, a plot as plain no room, and drops an id the contract refuses', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.room.setRoom(null, 'tiny-woods');
+            h.room.setRoom(null);
+            h.room.setRoom(null, 'Tiny Woods!');
+            h.room.setRoom('hub', 'tiny-woods');
+            expect(h.socket().framesOf('room')).toEqual([
+                { t: 'room', key: 'hub' },
+                { t: 'room', key: null, away: 'tiny-woods' },
+                { t: 'room', key: null },
+                { t: 'room', key: 'hub' },
+            ]);
+        });
+
+        it('keeps the world roster from a full snapshot and its deltas', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const seen: unknown[] = [];
+            h.room.onRoster = roster => seen.push(roster);
+            const alice = { id: 'alice', alias: 'Brave Charizard #4821', room: 'hub', pt: '3fa' };
+            const bob = { id: 'bob', alias: 'Calm Squirtle #0007', room: null, away: 'tiny-woods' };
+            h.socket().frame({ t: 'roster', full: 1, set: [alice, bob], drop: [] });
+            h.socket().frame({ t: 'roster', set: [{ ...alice, room: 'north' }], drop: ['bob'] });
+            expect(h.room.roster()).toEqual([{ ...alice, room: 'north' }]);
+            expect(seen).toHaveLength(2);
+            h.socket().frame({ t: 'roster', full: 1, set: [bob], drop: [] });
+            expect(h.room.roster()).toEqual([bob]);
+        });
+
+        it('parks a socket lost while away, and reconnects with resume on the way back to town', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.socket().drop();
+            expect(h.room.status()).toEqual({ state: 'parked' });
+            await vi.advanceTimersByTimeAsync(longestWait * 20);
+            expect(h.sockets).toHaveLength(1);
+            // Still away on a later floor: still parked.
+            h.room.setRoom(null, 'tiny-woods');
+            await vi.advanceTimersByTimeAsync(longestWait);
+            expect(h.sockets).toHaveLength(1);
+
+            h.room.setRoom('hub');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.sockets).toHaveLength(2);
+            h.socket().open();
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ resume: 'r.tok' });
+            h.socket().frame(WELCOME);
+            expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: 'hub' }]);
+        });
+
+        it('asks for a fresh ticket once the parked resume token has expired', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.room.setRoom(null, 'tiny-woods');
+            h.socket().drop();
+            await vi.advanceTimersByTimeAsync(BALANCE.worldResumeTtlMs + 1);
+            h.room.setRoom('south');
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.socket().framesOf('hello')[0]).toMatchObject({ ticket: 'ticket-1' });
+            expect(h.socket().framesOf('hello')[0]).not.toHaveProperty('resume');
+        });
+
+        it('holds a retry already pending when the run begins', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().drop();
+            expect(h.room.status()).toEqual({ state: 'reconnecting', attempt: 1 });
+            h.room.setRoom(null, 'tiny-woods');
+            expect(h.room.status()).toEqual({ state: 'parked' });
+            await vi.advanceTimersByTimeAsync(longestWait * 5);
+            expect(h.sockets).toHaveLength(1);
         });
     });
 

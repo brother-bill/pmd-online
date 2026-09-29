@@ -20,6 +20,11 @@ import { join } from 'node:path';
  *    0 default, and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
+ * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
+ *    with a '' default, and `parsePresence` has a row for it — the Zosma
+ *    dedupe reads it, and an older peer without it simply shows twice for a
+ *    heartbeat. It is party-only: `world-contract.spec.ts` pins it out of
+ *    `WORLD_PRESENCE_KEYS`.
  *
  * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
  * kinds are type-level unions with no runtime value to import.
@@ -169,5 +174,30 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(peer).toMatch(new RegExp(`\\b${flag}\\?: number;`));
         // The scene can actually send it.
         expect(source).toMatch(new RegExp(`\\| '${flag}'`));
+    });
+
+    it('the party presence carries wid, the world peer id, with a \'\' default (doc 50 §7.2)', () => {
+        const source = readFileSync(
+            join(SRC, 'core/services/party/party-session.service.ts'),
+            'utf8',
+        );
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).toMatch(/\bwid: string;/);
+        const defaults = source.slice(
+            source.indexOf('private localStatus: PresencePayload'),
+            source.indexOf('private readonly _shareCode'),
+        );
+        expect(defaults).toMatch(/\bwid: '',/);
+        const peer = source.slice(
+            source.indexOf('export interface PeerPresence'),
+            source.indexOf('interface PresencePayload'),
+        );
+        expect(peer).toMatch(/\bwid\?: string;/);
+        // …and the receive gate keeps it rather than dropping it as unknown.
+        const parse = readFileSync(join(SRC, 'shared/lib/multiplayer/parse.ts'), 'utf8');
+        expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wid: /);
     });
 });
