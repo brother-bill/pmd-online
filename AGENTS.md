@@ -1275,7 +1275,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 - Errors: a write nobody awaits ends in
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through
-  `CrashReportingErrorHandler`.
+  `CrashReportingErrorHandler`. In the production build it goes to the
+  `pmd-online` Sentry project (Loader Script, fetched on the first report),
+  ERRORS ONLY for the free tier: `sentryInitOptions` zeroes tracing and
+  replay, which the loader otherwise defaults ON, and drops the SDK's own
+  window/timer capture so the dedupe and per-session cap stay the only
+  gate. Never install `@sentry/angular`; never `setUser`.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
