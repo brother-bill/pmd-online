@@ -11,7 +11,7 @@ export type WorldRosterWhere =
     | { kind: 'home' };
 
 export interface WorldRosterRow {
-    /** The world peer id: the key an Invite (ticket 1b-9) targets. */
+    /** The world peer id: the key an Invite targets. */
     id: string;
     /** The pseudonym (§9). A roster never carries a team name. */
     alias: string;
@@ -28,6 +28,12 @@ export interface WorldRosterRow {
      * party's own mute already covers.
      */
     canMute: boolean;
+    /**
+     * Whether this row offers Invite (doc 50 §7a.2): not ourselves, not our
+     * own party, and not a muted pseudonym — a mute is an invite block both
+     * ways (§10.3). An away row keeps it; they answer "is busy".
+     */
+    canInvite: boolean;
 }
 
 export interface WorldRosterInput {
@@ -47,6 +53,7 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
     const rows = input.roster.map((entry): WorldRosterRow => {
         const isSelf = entry.id === input.selfId;
         const yourParty = !isSelf && input.partyWorldIds.has(entry.id);
+        const muted = !isSelf && input.isMuted(entry.alias);
         return {
             id: entry.id,
             alias: entry.alias,
@@ -54,8 +61,9 @@ export function buildWorldRosterRows(input: WorldRosterInput): WorldRosterRow[] 
             tag: partyTagMark(entry.pt),
             isSelf,
             yourParty,
-            muted: !isSelf && input.isMuted(entry.alias),
+            muted,
             canMute: !isSelf && !yourParty,
+            canInvite: !isSelf && !yourParty && !muted,
         };
     });
     const rank = (row: WorldRosterRow): number => (row.isSelf ? 0 : row.yourParty ? 1 : 2);

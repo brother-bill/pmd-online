@@ -504,6 +504,32 @@ or Team Talk needs.
   world move in phase 1.** Moving someone between worlds unasked is the
   kind of surprise this phase avoids, and the fallback is correct, only
   less social.
+- **Shipped (1b-9).** What the build settled beyond the text above:
+  - `PartyInviteService` (`core/services/party/`) owns both ends and is
+    built by `PhaserGameComponent`, like `PartyRejoinService`, because an
+    invite can land before the roster was ever opened. The roster row reads
+    its `outcomes()`: pending, joined, declined, busy, party full, no answer.
+    A late answer replaces "no answer", because the invitee did choose.
+  - `WorldRoom` used to drop a `msg` from anyone outside our town room and
+    to send nothing from no room. The targeted pair is now exempt both
+    ways, matching the relay: an invite reaches a player in another room,
+    and a player away in a dungeon can send `busy`.
+  - Busy is read, never written: a run or a spar (`DungeonRunService`), a
+    table (`TableSessionService`, the café lobby included), a kitchen shift
+    (`RestaurantSessionService.active`), or our own roster row being away.
+    The mute is checked first, so a muted inviter never learns we are busy.
+  - An invite into the party we are already in is answered `accept` without
+    a prompt. One from a peer the roster cannot name gets no prompt and no
+    answer, since the prompt has to name them (§9).
+  - The prompt opens as a prompt (`DialogService.open`'s `prompt` option,
+    the `ConfirmGrace` that `confirm()` uses) with focus on Decline. ESC,
+    B or a scene handoff closing it reads as a decline. A replaced prompt
+    sends no answer.
+  - After Accept, the answer waits for the party's verdict: `full` on
+    `refusedFull` (and the prompt's pane shows `story.party.full`), `accept`
+    once the inviter's own presence is admitted. If neither happens within
+    `partyFullRefusalWindowMs`, nothing is sent, and the inviter reads "no
+    answer".
 
 ### §7a.3 The party tag: many parties, visibly
 

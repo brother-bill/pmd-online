@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
+import { PartyInviteService } from '../../services/party/party-invite.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
 import type { AfterViewInit, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import {
@@ -120,6 +121,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // land at any moment — including before this client has ever opened
         // the banner it also drives.
         inject(PartyRejoinService);
+        // The same for Zosma's party invites (doc 50 §7a.2): one can land
+        // before this client has opened the world roster that sends them.
+        inject(PartyInviteService);
         // Touch devices: match the game's internal aspect to the VIEWPORT so
         // FIT fills the screen edge-to-edge in landscape (no letterbox bands
         // — the camera just shows more world horizontally). The DOM HUD keeps

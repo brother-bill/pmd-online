@@ -4804,6 +4804,23 @@
                 "home": "en casa",
                 "mute": "Silenciar y ocultar",
                 "mute-aria": "Silenciar y ocultar a {{name}}"
+            },
+            "invite": {
+                "button": "Invitar",
+                "button-aria": "Invitar a {{name}} a tu equipo",
+                "title": "Invitación de equipo",
+                "body": "{{name}} te invita a su equipo.",
+                "leaves-party": "Saldrás de tu equipo.",
+                "accept": "Aceptar",
+                "decline": "Rechazar",
+                "status": {
+                    "pending": "Invitación enviada a {{name}}…",
+                    "joined": "{{name}} se ha unido",
+                    "declined": "{{name}} ha rechazado",
+                    "busy": "{{name}} está ocupado",
+                    "full": "Tu equipo está lleno",
+                    "no-answer": "{{name}} no ha respondido"
+                }
             }
         }
     },

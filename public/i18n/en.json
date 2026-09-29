@@ -5689,6 +5689,23 @@
                 "home": "at home",
                 "mute": "Mute & hide",
                 "mute-aria": "Mute and hide {{name}}"
+            },
+            "invite": {
+                "button": "Invite",
+                "button-aria": "Invite {{name}} to your party",
+                "title": "Party invite",
+                "body": "{{name}} invites you to their party.",
+                "leaves-party": "You'll leave your party.",
+                "accept": "Accept",
+                "decline": "Decline",
+                "status": {
+                    "pending": "Invite sent to {{name}}…",
+                    "joined": "{{name}} joined",
+                    "declined": "{{name}} declined",
+                    "busy": "{{name}} is busy",
+                    "full": "Your party is full",
+                    "no-answer": "No answer from {{name}}"
+                }
             }
         }
     },
