@@ -29,7 +29,7 @@ import { openLastRunLog } from '../../dialog/dungeon-defeat-dialog/last-run-log-
 import { openWorldRoster } from '../../dialog/world-roster/world-roster-dialog.component';
 import { zosmaShown } from '../../dialog/zosma-row/zosma-row-view';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
-import { environment } from '../../../../../environments/environment';
+import { WorldConfigService } from '../../../../core/services/world/world-config.service';
 import { rosterStatusSubject } from '../../../lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
@@ -398,7 +398,7 @@ export class HubMenuComponent {
      * never constructs it from here.
      */
     protected readonly zosmaShown = computed(() => {
-        if (!environment.worldUrl) return false;
+        if (!this.injector.get(WorldConfigService).configured()) return false;
         return zosmaShown(true, this.injector.get(PartySessionService).worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
