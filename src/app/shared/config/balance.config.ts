@@ -143,6 +143,15 @@ export const BALANCE = {
      */
     floorHostHandoverTimeoutMs: 15_000,
     /**
+     * A peer that asked for a floor snapshot before the host had ordered a
+     * single intent of theirs is not electable as that floor's host for this
+     * long after asking (doc 52 §3.3 cause 3). It is the backstop only: the
+     * bench ends the moment the shared state records one of their intents.
+     * A cold joiner re-asks every sweep (`FLOOR_SWEEP_INTERVAL_MS`, 3s) until
+     * it has taken the floor, so this must stay above that cadence.
+     */
+    floorSnapshotRequestHoldMs: 10_000,
+    /**
      * Party stairs wait before the floor advances without full quorum.
      * 10s since 2026-09-30 (owner: "it should only take 10 seconds, not 30,
      * to pull everyone into the next floor"). The log lines that announce
