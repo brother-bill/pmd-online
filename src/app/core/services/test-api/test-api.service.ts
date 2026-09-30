@@ -2917,9 +2917,9 @@ export class TestApiService {
              * "Wait" submits.
              *
              * A two-client probe cannot walk without it: round lockstep holds
-             * the mover until every engaged peer has acted, and the AFK
-             * backstop that covers an idle one is a full minute
-             * (`ROUND_TIMER_MS`). The client that is not walking spends its
+             * the mover until every engaged peer has acted, and the turn
+             * timeout that covers an idle one is 15s a round
+             * (`BALANCE.coopTurnTimeoutMs`). The client that is not walking spends its
              * action here instead, so a probe costs steps rather than
              * minutes — and, unlike sleeping, it never encodes a wall-clock
              * assumption about how fast the other client is.

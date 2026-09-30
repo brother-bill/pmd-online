@@ -2668,6 +2668,7 @@
             "your-move": "きみのばんだ！",
             "waiting": "{{names}}を まっています…",
             "waiting-on": "⏳ {{names}}を まっています · のこり{{seconds}}びょう",
+            "your-clock": "⏳ きみの ばん · のこり{{seconds}}びょう",
             "enemy-near": "⚔ てきが ちかい",
             "enemy-near-label": "てきが せんとうはんいに います",
             "floor-host-label": "この かいの ホスト",
@@ -2881,6 +2882,27 @@
                 "label": "バージョン",
                 "revision": "singularity {{singularity}}、pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            }
+        },
+        "issueReport": {
+            "open": "不具合がありますか？報告を送る",
+            "title": "報告を送る",
+            "messageLabel": "何が起きましたか？（任意）",
+            "count": "{{count}} / {{max}} 文字",
+            "whatIsSent": "メッセージと一緒に送られるもの：ゲームのバージョン、接続の匿名の概要（パーティの人数、現在地、階層、ホストかどうか、仲間ごとのピングと接続経路、同期の問題）、最近のマルチプレイのログ。名前、チャット、アカウント情報は送られません。",
+            "send": "報告を送る",
+            "retry": "もう一度送る",
+            "sending": "送信中…",
+            "copy": "報告をコピー",
+            "close": "閉じる",
+            "copied": "報告をクリップボードにコピーしました。",
+            "fallbackLabel": "報告の内容（選択してコピー）",
+            "select": "すべて選択",
+            "status": {
+                "sending": "報告を送信中…",
+                "sent": "報告を送りました。ありがとうございます！",
+                "blocked": "報告を送れませんでした。広告ブロッカーやネットワークが妨げている可能性があります。もう一度送るか、コピーしてください。",
+                "unavailable": "このバージョンでは報告を送れません。コピーはできます。"
             }
         },
         "cast": {
@@ -6267,9 +6289,11 @@
                 "peer-item-hit": "{{name}}が {{item}}を あててきた！",
                 "peer-item-landed": "{{item}}の こうかが あらわれた！",
                 "peer-friendly-fire": "{{name}}の {{move}}に まきこまれた！",
-                "detour-vote": "なかまが べつの くだりみちを みつけた！ あつまろう — 30びょうで しゅっぱつ。",
-                "stairs-vote": "なかまが かいだんを みつけた！ あつまろう — 30びょうで しゅっぱつ。",
-                "waiting-at-stairs": "かいだんで なかまを まっている — ここなら あんぜんだ。（30びょう）",
+                "detour-vote": "なかまが べつの くだりみちを みつけた！ あつまろう — {{seconds}}びょうで しゅっぱつ。",
+                "stairs-vote": "なかまが かいだんを みつけた！ あつまろう — {{seconds}}びょうで しゅっぱつ。",
+                "waiting-at-stairs": "かいだんで なかまを まっている — ここなら あんぜんだ。（{{seconds}}びょう）",
+                "turn-timed-out": "{{name}}は じかんぎれ — ターンが とばされた。",
+                "turn-timed-out-self": "じかんぎれ — きみの ターンが とばされた。",
                 "woke-on-new-floor": "あたらしい フロアで めを さました — HPは 1。 きをつけて！",
                 "caught-up": "チームに おいついた！",
                 "peer-defeated": "なかまが {{name}}を たおした！",

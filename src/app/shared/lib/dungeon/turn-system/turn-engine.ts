@@ -425,6 +425,36 @@ export class TurnEngine implements TurnEngineContext {
         if (this.running) this.playerAdapter.tickIdleWait();
         return done;
     }
+    /**
+     * The party's round counter was replaced, not advanced: the floor was
+     * adopted whole from its host (a cold join, or the handover to a host
+     * that built the floor after us — doc 51 §3 B) at `round`, and the next
+     * completed round is `round + 1`.
+     *
+     * `requestExternalTick` treats any other next round as a desync and
+     * halts the engine, which locks input for the rest of the floor. Before
+     * this, nothing re-anchored `lastProcessedRound` on an adoption, so:
+     *
+     *  - a cold join onto a floor already past round 0 halted on the host's
+     *    first `roundAdvanced` ("expected 1, received R+1");
+     *  - a handover to a host whose round had passed ours halted the same
+     *    way — the player whose turn it was could not act, and the partner's
+     *    screen said it was waiting on them (owner report 2026-09-30);
+     *  - a handover to a host BEHIND us resolved its next rounds as already
+     *    done, silently skipping their world ticks until it caught up.
+     *
+     * The rounds jumped over had no world tick on this client, and none can
+     * be replayed: the snapshot carries positions, not the effects of the
+     * ticks. FloorSync adopts only between effects, so nothing is queued
+     * here when it calls this; anything that somehow is belongs to the
+     * replaced stream and is settled rather than left to hang its caller.
+     */
+    rebaseExternalRound(round: number): void {
+        if (this.halted || !Number.isSafeInteger(round) || round < 0) return;
+        for (const tick of this.pendingExternalTicks.splice(0)) tick.resolve();
+        this.lastProcessedRound = round;
+    }
+
     /** Keep-4 move prompt (doc 03 §5) — the scene supplies the dialog. */
     onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
 

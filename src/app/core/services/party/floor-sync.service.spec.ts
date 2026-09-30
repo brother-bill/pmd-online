@@ -1,3 +1,7 @@
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
 import { Injector } from '@angular/core';
@@ -10,9 +14,14 @@ import {
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
     SWEEP_STRIKES_GONE,
+    SWEEP_STRIKES_HUB,
 } from '../../../shared/lib/multiplayer/protocol';
 import type { FloorEvent, FloorHistoryRequest, FloorHistoryPage, GridPos, IntentEnvelope } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
+import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
+import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { PartySessionService } from './party-session.service';
 
 /**
@@ -37,6 +46,7 @@ interface FakePresence {
     location: 'dungeon' | 'hub';
     hp: number;
     maxHp: number;
+    inCutscene?: number;
 }
 
 /**
@@ -2204,6 +2214,274 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
     });
 });
 
+/**
+ * A real turn engine on the far end of a client's round stream: the run
+ * loop, its prompt and its world-round ledger (`requestExternalTick`), with
+ * input, animation and rendering faked the way
+ * turn-engine-external-ticks.spec.ts fakes them.
+ */
+function roundEngine() {
+    let active = true;
+    let turns = 0;
+    let prompts = 0;
+    let prompt: ((action: EntityAction) => void) | undefined;
+    const store = {
+        dungeonActive: () => active,
+        turnNumber: () => turns,
+        advanceTurn: () => void turns++,
+        belly: () => 100,
+        depleteBelly: vi.fn(),
+        currentWeather: () => null,
+        tickWeather: vi.fn(() => null),
+        inventory: () => [],
+        setMaxBelly: vi.fn(),
+        markExplored: vi.fn(),
+        setMinimapPois: vi.fn(),
+        syncEntities: vi.fn(),
+        setPhase: vi.fn(),
+        addMessage: vi.fn(),
+    };
+    const player = {
+        id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
+        position: { x: 1, y: 1 }, direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 10), moves: ['Tackle'],
+        isPlayer: true, isAlly: false, statuses: [],
+        setConfusionRedirect: vi.fn(),
+        waitForAction: () => {
+            prompts++;
+            return new Promise<EntityAction>(resolve => { prompt = resolve; });
+        },
+        executeAction: () => Promise.resolve(),
+        tickIdleWait: () => {
+            if (!prompt) return false;
+            prompt({ type: 'wait', synthetic: true });
+            prompt = undefined;
+            return true;
+        },
+        lockInput: () => {
+            prompt?.({ type: 'wait', synthetic: true });
+            prompt = undefined;
+        },
+    };
+    const engine = new TurnEngine(
+        store as never, new EntityGrid(), { getTileAt: () => null } as never,
+        player as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [] } as never,
+    );
+    engine.mpRoundMode = () => true;
+    engine.mpSelfEngaged = () => true;
+    engine.puppetEnemyPhase = () => true;
+    vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
+    const run = engine.run();
+    return {
+        engine,
+        /** World ticks the engine has run. */
+        ticks: () => turns,
+        /** Is the player at an open action prompt right now? */
+        prompting: () => prompt !== undefined,
+        prompts: () => prompts,
+        stop: async () => {
+            active = false;
+            engine.halt();
+            await run;
+        },
+    };
+}
+
+/**
+ * The co-op softlock (owner report 2026-09-30): "as host, I saw a pokemon
+ * and entered combat. My friend was beside me, but couldn't see the pokemon,
+ * so they moved past me and entered combat, and then it said they were
+ * waiting on me, but any buttons I pressed weren't doing anything."
+ *
+ * "Host" is the party leader, who launched the run. The friend has the
+ * lower id, so the friend is the rightful floor host, and was still at the
+ * Follow prompt when the leader went down the stairs. The leader hosts
+ * alone and fights; rounds advance on the LEADER's stream. The friend builds
+ * the floor later on its own stream, from round 0, and plays on it (the
+ * enemy it cannot see is the one the leader's stream fought: doc 51 §3 A/B).
+ * The leader then hands over and adopts the friend's floor at the friend's
+ * round.
+ *
+ * Root cause: nothing re-anchored the leader's TURN ENGINE on that
+ * adoption. `TurnEngine.lastProcessedRound` (turn-engine.ts, written only
+ * where a world tick finishes) still held the leader's own round count, and
+ * `requestExternalTick` treats any round but the next one as a desync. So
+ * the friend's next `roundAdvanced` halted the engine, `halt()` locked the
+ * leader's input for the rest of the floor, and floor-sync desynced. The
+ * friend's round kept waiting on a player who could no longer act. Before
+ * #539 the same fork failed one step earlier: the leader's intents kept the
+ * old stream's numbers, were buffered "ahead" by the friend forever, and
+ * their unacknowledged spends held the leader's turn gate shut.
+ *
+ * Fix: floor-sync reports every adoption (`onRoundRebased`), and the scene
+ * re-anchors the engine (`TurnEngine.rebaseExternalRound`).
+ */
+describe('FloorSyncService — the player whose turn it is can act after adopting a floor (owner report 2026-09-30)', () => {
+    const FRIEND = 'aaa';
+    const LEADER = 'bbb';
+    const SPAWNS = [
+        { peerId: FRIEND, pos: { x: 5, y: 5 }, roomIndex: 0 },
+        { peerId: LEADER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+    ];
+    /** The enemy both fight, in range of both spawns. */
+    const FIGHT = { enemyId: 'enemy-0', pos: { x: 8, y: 5 }, dir: 'down', species: 'Rattata', level: 5, shiny: false };
+    const inTown = (peerId: string): FakePresence => ({ ...dungeonPresence(peerId, 0), location: 'hub' });
+
+    let clients: FloorSyncService[] = [];
+    let engines: ReturnType<typeof roundEngine>[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        clients = [];
+        engines = [];
+    });
+
+    afterEach(async () => {
+        for (const sync of clients) sync.stopFloor();
+        for (const engine of engines) await engine.stop();
+        vi.useRealTimers();
+    });
+
+    /** Deliver everything and let each engine finish the world tick it owes. */
+    async function settle(net: FakeNet): Promise<void> {
+        for (let pass = 0; pass < 5; pass++) {
+            net.flush();
+            await vi.advanceTimersByTimeAsync(500);
+        }
+        net.flush();
+    }
+
+    /** Wire a client's round stream to a real engine, as DungeonScene does. */
+    function wire(sync: FloorSyncService) {
+        const rig = roundEngine();
+        engines.push(rig);
+        sync.onRoundAdvanced = (round, engaged) => rig.engine.requestExternalTick(round, engaged);
+        sync.onRoundRebased = round => rig.engine.rebaseExternalRound(round);
+        rig.engine.rebaseExternalRound(sync.round());
+        return rig;
+    }
+
+    it('the leader takes its turn on the friend’s floor, rounds ahead of its own', async () => {
+        const net = new FakeNet();
+        const leader = net.client(LEADER);
+        clients.push(leader.sync);
+        leader.session.presence = [inTown(FRIEND)];
+        leader.sync.startFloor(1);
+        leader.sync.seedExpectedPeers(SPAWNS);
+        leader.sync.seedFloorEnemies([FIGHT]);
+        const leaderEngine = wire(leader.sync);
+        await vi.advanceTimersByTimeAsync(BALANCE.floorArrivalGraceMs);
+        leader.sync.reevaluateHost();
+        expect(leader.sync.isHosting()).toBe(true);
+        // The friend is still in town, so the sweep takes their seat.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_HUB);
+        await settle(net);
+        expect(leader.sync.roundPeers().map(p => p.peerId)).toEqual([LEADER]);
+
+        // Alone, the leader fights: two rounds on its own stream.
+        const own = leader.sync.round();
+        for (let round = 1; round <= 2; round++) {
+            leader.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+            await settle(net);
+            expect(leader.sync.round()).toBe(own + round);
+        }
+        const ticksAlone = leaderEngine.ticks();
+        expect(ticksAlone).toBe(own + 2);
+
+        // The friend builds the floor at last and plays it on its own stream,
+        // rounds past the leader's. (Its round waits on the leader, whose
+        // presence is on this floor, so each is closed by the turn timeout.)
+        const friend = net.client(FRIEND);
+        clients.push(friend.sync);
+        friend.session.presence = [dungeonPresence(LEADER, 1)];
+        friend.sync.startFloor(1);
+        friend.sync.seedExpectedPeers(SPAWNS);
+        friend.sync.seedFloorEnemies([FIGHT]);
+        expect(friend.sync.isHosting()).toBe(true);
+        const ahead = own + 4;
+        for (let round = 1; round <= ahead; round++) {
+            friend.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs);
+            net.flush();
+            expect(friend.sync.round()).toBe(round);
+        }
+
+        // The leader's presence catches up: it hands over and adopts.
+        leader.session.presence = [dungeonPresence(FRIEND, 1)];
+        leader.sync.reevaluateHost();
+        net.flush();
+        await settle(net);
+        expect(leader.sync.isHosting()).toBe(false);
+        expect(leader.sync.round()).toBe(ahead);
+
+        // The friend moves in and acts; the round now waits on the leader.
+        friend.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+        net.flush();
+        await settle(net);
+        expect(friend.sync.roundPeers().find(p => p.peerId === LEADER)).toMatchObject({
+            engaged: true,
+            spent: 0,
+        });
+
+        // ...and the leader CAN act: its gate is open, its prompt is up, and
+        // its action reaches the host and closes the round on both screens.
+        expect(leader.sync.desync()).toBeNull();
+        expect(leader.sync.myTurn()).toBe(true);
+        expect(leaderEngine.prompting()).toBe(true);
+        leader.sync.submitIntent({ kind: 'attack', direction: 'left', moveName: 'Tackle' });
+        net.flush();
+        await settle(net);
+        expect(friend.sync.round()).toBe(ahead + 1);
+        expect(leader.sync.round()).toBe(ahead + 1);
+        expect(leader.sync.desync()).toBeNull();
+        // The adopted round ran its world tick, and the prompt came back.
+        expect(leaderEngine.ticks()).toBe(ticksAlone + 1);
+        expect(leaderEngine.prompting()).toBe(true);
+    });
+
+    it('a cold join onto a floor already past round 0 takes its first turn', async () => {
+        const net = new FakeNet();
+        const host = net.client(FRIEND);
+        clients.push(host.sync);
+        host.session.presence = [dungeonPresence(LEADER, 1)];
+        host.sync.startFloor(1);
+        host.sync.seedExpectedPeers(SPAWNS);
+        host.sync.seedFloorEnemies([FIGHT]);
+        // Three rounds go by before the joiner arrives.
+        for (let round = 1; round <= 3; round++) {
+            host.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+            net.flush();
+            await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs);
+            net.flush();
+        }
+        expect(host.sync.round()).toBe(3);
+
+        const joiner = net.client(LEADER);
+        clients.push(joiner.sync);
+        joiner.session.presence = [dungeonPresence(FRIEND, 1)];
+        joiner.sync.startFloor(1, undefined, { joiningInProgress: true });
+        const joinerEngine = wire(joiner.sync);
+        joiner.sync.seedExpectedPeers(SPAWNS);
+        joiner.sync.seedFloorEnemies([FIGHT]);
+        net.flush();
+        await settle(net);
+        expect(joiner.sync.round()).toBe(3);
+
+        host.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+        joiner.sync.submitIntent({ kind: 'attack', direction: 'left', moveName: 'Tackle' });
+        net.flush();
+        await settle(net);
+        expect(host.sync.round()).toBe(4);
+        expect(joiner.sync.round()).toBe(4);
+        expect(joiner.sync.desync()).toBeNull();
+        expect(joinerEngine.ticks()).toBe(1);
+        expect(joinerEngine.prompting()).toBe(true);
+        expect(joiner.sync.myTurn()).toBe(true);
+    });
+});
+
 describe('FloorSyncService — the launcher waits for a follower answering the run start (doc 51 §3 B)', () => {
     const FOLLOWER = '000-follower';
     let sync: FloorSyncService;
@@ -2338,3 +2616,144 @@ describe('FloorSyncService.hostId', () => {
         expect(sync.hostId()).toBe('aaa-next');
     });
 });
+
+describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)', () => {
+    const HOST_ID = 'aaa';
+    const GUEST = 'bbb';
+    const SPAWNS = [
+        { peerId: HOST_ID, pos: { x: 5, y: 5 }, roomIndex: 0 },
+        { peerId: GUEST, pos: { x: 6, y: 5 }, roomIndex: 0 },
+    ];
+    /** In combat range of both spawns: every round gates on both players. */
+    const FIGHT = [{ enemyId: 'enemy-0', pos: { x: 7, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }];
+
+    let clients: FloorSyncService[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        clients = [];
+    });
+
+    afterEach(() => {
+        for (const sync of clients) sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    function party(net: FakeNet) {
+        const host = net.client(HOST_ID);
+        const guest = net.client(GUEST);
+        host.session.presence = [dungeonPresence(GUEST, 1)];
+        guest.session.presence = [dungeonPresence(HOST_ID, 1)];
+        for (const side of [host, guest]) {
+            clients.push(side.sync);
+            side.sync.startFloor(1);
+            side.sync.seedExpectedPeers(SPAWNS);
+            side.sync.seedFloorEnemies(FIGHT);
+        }
+        net.flush();
+        expect(host.sync.isHosting()).toBe(true);
+        expect(guest.sync.isHosting()).toBe(false);
+        return { host, guest };
+    }
+
+    const timedOut = (sent: FloorEvent[]) =>
+        sent.filter(e => e.body.kind === 'peerWaited' && e.body.timedOut === true);
+
+    it('skips the stalled player’s turn once, at 15s, and the round goes on on both clients', async () => {
+        const net = new FakeNet();
+        const { host, guest } = party(net);
+        const skipped = { host: vi.fn(), guest: vi.fn() };
+        host.sync.onTurnTimedOut = skipped.host;
+        guest.sync.onTurnTimedOut = skipped.guest;
+
+        // The host takes its turn; the guest sits on theirs.
+        host.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect(host.sync.round()).toBe(0);
+        expect(guest.sync.myTurn()).toBe(true);
+        // Both screens run the guest's clock, and only the guest's.
+        expect([...host.sync.turnClocks().keys()]).toEqual([GUEST]);
+        expect([...guest.sync.turnClocks().keys()]).toEqual([GUEST]);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs - 1);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(0);
+        expect(host.sync.round()).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(1);
+        net.flush();
+        expect(timedOut(host.session.sent).map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: GUEST, timedOut: true },
+        ]);
+        expect(host.sync.round()).toBe(1);
+        expect(guest.sync.round()).toBe(1);
+        expect(skipped.host.mock.calls).toEqual([[GUEST]]);
+        expect(skipped.guest.mock.calls).toEqual([[GUEST]]);
+
+        // Round 1 is an ordinary round: both act, nobody is skipped.
+        expect(host.sync.myTurn()).toBe(true);
+        expect(guest.sync.myTurn()).toBe(true);
+        host.sync.submitIntent({ kind: 'wait' });
+        guest.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect(host.sync.round()).toBe(2);
+        expect(guest.sync.round()).toBe(2);
+        expect(timedOut(host.session.sent)).toHaveLength(1);
+    });
+
+    it('starts a player’s clock when the round starts waiting on them, not at the last round boundary', async () => {
+        const net = new FakeNet();
+        const { host, guest } = party(net);
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs - 2_000);
+        net.flush();
+        // Both were owed a turn all along; the guest acts late, and the
+        // host's own clock has not been reset by it.
+        guest.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect([...host.sync.turnClocks().keys()]).toEqual([HOST_ID]);
+        await vi.advanceTimersByTimeAsync(2_000);
+        net.flush();
+        expect(timedOut(host.session.sent).map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: HOST_ID, timedOut: true },
+        ]);
+        expect(guest.sync.round()).toBe(1);
+        // Round 1 starts a fresh 15s for both.
+        const deadline = host.sync.turnClocks().get(GUEST)!;
+        expect(deadline - Date.now()).toBe(BALANCE.coopTurnTimeoutMs);
+        expect(guest.sync.turnClocks().get(GUEST)).toBe(deadline);
+    });
+
+    it('never arms alone: a solo floor runs no clock at all', async () => {
+        const net = new FakeNet();
+        const solo = net.client(HOST_ID);
+        clients.push(solo.sync);
+        solo.sync.startFloor(1);
+        solo.sync.seedExpectedPeers([SPAWNS[0]]);
+        solo.sync.seedFloorEnemies(FIGHT);
+        expect(solo.sync.isHosting()).toBe(true);
+        expect(solo.sync.turnClocks().size).toBe(0);
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs * 10);
+        net.flush();
+        expect(timedOut(solo.session.sent)).toHaveLength(0);
+        expect(solo.sync.round()).toBe(0);
+        expect(solo.sync.myTurn()).toBe(true);
+    });
+
+    it('waits for a cutscene watcher instead of skipping them', async () => {
+        const net = new FakeNet();
+        const { host } = party(net);
+        host.session.presence = [{ ...dungeonPresence(GUEST, 1), inCutscene: 1 }];
+        host.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs * 3);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(0);
+        // The cinematic ends: the next check skips them.
+        host.session.presence = [dungeonPresence(GUEST, 1)];
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnClockRetryMs);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(1);
+        expect(host.sync.round()).toBe(1);
+    });
+});
+

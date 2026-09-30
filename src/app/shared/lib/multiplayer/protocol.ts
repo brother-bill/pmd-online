@@ -403,8 +403,11 @@ export type FloorEventBody =
     | { kind: 'intentsSeen'; through: Record<string, number> }
     | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
     | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
-    /** A peer passed their action (explicit wait, or timer auto-wait). */
-    | { kind: 'peerWaited'; peerId: string; spd?: number }
+    /**
+     * A peer passed their action: an explicit wait, or — `timedOut` — the
+     * host resolved a turn they sat on past `BALANCE.coopTurnTimeoutMs`.
+     */
+    | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
     | { kind: 'roundAdvanced'; round: number }
     /**
@@ -707,13 +710,6 @@ export interface ReplicatedHit {
     heal?: number;
 }
 
-/**
- * Round timer (doc 10 §3): a generous AFK backstop. Expiry auto-waits
- * laggards (never drops them) so one absent player can't freeze the party
- * forever — but within the window, enemies CANNOT act until every player
- * on the floor has taken their turn.
- */
-export const ROUND_TIMER_MS = 60_000;
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */
 export const FLOOR_SWEEP_INTERVAL_MS = 3_000;
 /** Sweep strikes before a hub-located peer is removed from the round roster. */

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -16,6 +16,7 @@ import {
     type PeerConnectionView,
 } from '../../../lib/multiplayer/party-status';
 import { formatConnectionReport } from './party-connection-report';
+import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -168,6 +169,11 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                     {{ t(reportStatus() === 'preparing' ? 'story.party.status.report.preparing' : 'story.party.status.report.copy') }}
                 </button>
                 }
+                <!-- The anonymised report that goes to us (doc 51 §6); the
+                     copy beside it names the team, for the player's own use. -->
+                <button type="button" class="pmd-button issue-report" (click)="openIssueReport()">
+                    {{ t('story.issueReport.open') }}
+                </button>
                 <button type="button" class="pmd-button close" (click)="close()">
                     {{ t('story.status.close') }}
                 </button>
@@ -351,6 +357,7 @@ export class PartyStatusDialogComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly dialogs = inject(DialogService);
     protected readonly reportText = signal('');
     protected readonly reportStatus = signal<'idle' | 'preparing' | 'copied' | 'fallback' | 'unavailable'>('idle');
     protected readonly reportStatusKey = computed(() => {
@@ -460,6 +467,10 @@ export class PartyStatusDialogComponent {
         } catch {
             this.reportStatus.set('unavailable');
         }
+    }
+
+    protected openIssueReport(): void {
+        openIssueReport(this.dialogs);
     }
 
     protected close(): void {

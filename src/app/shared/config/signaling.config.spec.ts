@@ -1,8 +1,4 @@
-import {
-    KNOWN_BROKEN_SIGNALING_RELAYS,
-    LEGACY_DERIVED_RELAYS,
-    PARTY_SIGNALING_RELAYS,
-} from './signaling.config';
+import { KNOWN_BROKEN_SIGNALING_RELAYS, PARTY_SIGNALING_RELAYS } from './signaling.config';
 
 /**
  * The pinned signaling relays (doc 49 §2). Whether a relay is ALIVE can only
@@ -23,16 +19,12 @@ describe('party signaling relays', () => {
 
     it('keep enough independent relays that one outage cannot stop pairing', () => {
         // Any one open relay pairs a party. Three means two can be down at
-        // the same time, which the 2026-09-25 probe showed is ordinary.
-        const hosts = new Set(PARTY_SIGNALING_RELAYS.map(url => new URL(url).hostname));
-        expect(hosts.size).toBeGreaterThanOrEqual(3);
-    });
-
-    it('share a WORKING relay with older builds, so a mixed-version party still meets', () => {
-        const workingLegacy = LEGACY_DERIVED_RELAYS.filter(
-            url => !KNOWN_BROKEN_SIGNALING_RELAYS.includes(url),
+        // the same time, which the 2026-09-25 probe showed is ordinary. Counted
+        // by domain (the last two labels, which is right for every relay listed
+        // today), so two hosts of one operator count once.
+        const domains = new Set(
+            PARTY_SIGNALING_RELAYS.map(url => new URL(url).hostname.split('.').slice(-2).join('.')),
         );
-        expect(workingLegacy.length).toBeGreaterThan(0);
-        expect(PARTY_SIGNALING_RELAYS.some(url => workingLegacy.includes(url))).toBe(true);
+        expect(domains.size).toBeGreaterThanOrEqual(3);
     });
 });

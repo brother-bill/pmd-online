@@ -298,6 +298,62 @@ and 5 make them true.
   re-species a body without running the annihilation check. A failed
   sprite load is retried after `BALANCE.enemyBodyRetryMs`.
 
+### §3.1 "It said they were waiting on me, but my buttons did nothing"
+
+Owner report, 2026-09-30, live co-op: the leader engaged an enemy the friend
+could not see; the friend walked past and engaged; the friend's screen said
+the round was waiting on the leader, and the leader's input did nothing.
+The enemy nobody else could see is cause A or B above. The softlock is what
+cause B does to the leader's TURN, and it is reproduced two-client in
+`floor-sync.service.spec.ts` ("the player whose turn it is can act after
+adopting a floor").
+
+"Host" in the report is the leader, who launched the run; the friend had
+the lower id and was the rightful floor host (§10). The leader hosted
+alone while the friend read the Follow prompt, and fought: the rounds
+advanced on the leader's stream. The friend then built the floor on its
+own stream from round 0 and played on it. On presence the leader handed
+over and adopted the friend's floor at the friend's round.
+
+- **Before #539 (the build the owner played).** The leader's intents kept
+  the numbers of the stream it had been hosting. The friend buffered them
+  "ahead" forever and never acknowledged them (`intent-seen.ts`), so the
+  leader's `pendingSpends` never cleared. The turn gate
+  (`me.spent + this.pendingSpends.length < me.allowance`,
+  `floor-sync.service.ts:2924`) stayed shut: the buttons did nothing. The
+  friend never applied the leader's action and kept showing "waiting on"
+  the leader. #539 renumbers the outbox on the handover.
+- **On HEAD after #539: the same handover still killed the turn, one layer
+  down.** Nothing re-anchored the leader's turn engine. `lastProcessedRound`
+  (`turn-engine.ts:366`) is written only where a world tick finishes
+  (`:1374`), so it still held the leader's own round count. When the
+  friend's round had passed it, the friend's next `roundAdvanced` failed
+  the gap check (`:414`). `halt()` then locked the input for the rest of the
+  floor (`:1531`), and the scene's rethrow desynced floor-sync. A cold join
+  onto a floor past round 0 hit the same gap on the host's first round. A
+  handover to a host BEHIND us instead resolved its next rounds as already
+  done and silently skipped their world ticks.
+
+**Fix (landed 2026-09-30).** Every whole-floor adoption reports its round
+(`FloorSyncService.onRoundRebased`, `floor-sync.service.ts:506`). The scene
+re-anchors the engine (`TurnEngine.rebaseExternalRound`,
+`dungeon.scene.ts:3510`), once more when it wires the hooks, from wherever
+the floor already is. With the rebase removed, both repro specs fail with
+"World round gap".
+
+**Safety net.** No player's turn can now hold a co-op round past 15s. Each
+waited-on player has a clock (`BALANCE.coopTurnTimeoutMs`), and at expiry
+the host waits out the rest of their allowance as ordered
+`peerWaited { timedOut }` events. A clock shows over the sprite after 5s,
+and the sidebar gives the seconds left. Solo, and any floor with one player
+standing, runs no clock (doc 10 §3 item 2).
+
+One limit remains. The host acts on a clock only between its own replay
+effects (`isCatchingUp`). A host whose own scene effect never settles
+therefore times nobody out, and the clock checks again every second. A guest
+whose effect hangs is covered, because the host skips that guest's turn and
+the party goes on.
+
 ## §4 Chat "T" does nothing for the non-host
 
 - The widget renders only while `chat.chatEnabled()`
@@ -477,6 +533,33 @@ release.
   offers the copy fallback. It never says "sent" when nothing was.
 - In dev and e2e (`sentryLoaderUrl` empty) the send logs to the console, like
   `captureMessage` does today.
+
+*Landed (2026-09-30):* `issue-report.ts` (the summary, tags, attachments,
+copy text), `IssueReportService`, `IssueReportDialogComponent`, and
+`CrashReportService.captureFeedback`. The live loader was checked that day:
+it serves `@sentry/browser` 10.75.3 (`bundle.tracing.replay.min.js`), which
+has `captureFeedback`, hint attachments and the client's `afterSendEvent`
+hook. No project setting needs to change. Choices the plan left open:
+- **"Sent" means Sentry answered the upload with a 2xx.** That status is
+  read off `afterSendEvent` for this event's id. Handing the event to the SDK
+  is not enough. A loader that errors, a bundle that never runs, a non-2xx
+  answer or `BALANCE.issueReportSendTimeoutMs` (20 s) all read `blocked`. A
+  bundle that turns up after the timeout sends nothing. An SDK without
+  `captureFeedback` or `getClient().on`, or an empty loader URL, reads
+  `unavailable`.
+- **The loader's stub has no `captureFeedback`.** Its stub methods are init,
+  capture*, withScope and showReportDialog. So the send waits on the stub's
+  `onLoad` for the real bundle.
+- **The message is optional.** A pad cannot type, and the log alone is still
+  a report. Sentry receives a fixed English placeholder for an empty
+  message.
+- **The attachments are `issue-summary.json` and `mp-event-log.json`.** The
+  tags are `build`, `party.size`, `in_world`, `location`, `floor.host` and
+  `desyncs`.
+- **Blocked offers Try again beside Copy report.** Unavailable offers only
+  Copy.
+- **Over the 3D café, the dialog opens as a full-view panel,** like the
+  Options dialog it came from.
 
 ## §7 Zosma shares the layer
 
