@@ -178,8 +178,6 @@ export interface DojoStartPayload {
 /** Serializable move-VFX geometry (grid tiles) riding attack intents/events
  *  so observers replay the attacker's real particles — see combat-vfx.ts. */
 export interface PeerVfxHit {
-    /** Cosmetic timing of a multi-hit strike relative to the first. */
-    replayDelayMs?: number;
     particleKey?: string;
     fallbackKey?: string;
     animationType?: string;
@@ -194,7 +192,21 @@ export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
      *  sender's live actions-per-round allowance (travel speed, 1..2). */
     | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean }
-    | { kind: 'attack'; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
+    /**
+     * One of our strikes, sent at its hit frame with the geometry it just
+     * resolved (doc 51 §1). The first strike of a turn IS the turn: it spends
+     * allowance. `followUp` marks every later strike of that same turn — a
+     * multi-hit move's next hit, a linked chain's next move, an Extra Striker
+     * swing — which the host fans out for the particles and never charges.
+     */
+    | {
+          kind: 'attack';
+          direction: string;
+          moveName: string;
+          spd?: number;
+          vfx?: PeerVfxHit[];
+          followUp?: boolean;
+      }
     /**
      * I walked onto a floor item and took it. SNATCH arbitration (owner
      * ruling 2026-09-21): the first claim the host resolves wins, whoever
@@ -402,7 +414,16 @@ export type FloorEventBody =
     /** Highest contiguous intent received from each sender. */
     | { kind: 'intentsSeen'; through: Record<string, number> }
     | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
-    | { kind: 'peerActed'; peerId: string; direction: string; moveName: string; spd?: number; vfx?: PeerVfxHit[] }
+    /** `followUp`: a later strike of a turn already spent (see the `attack` intent). */
+    | {
+          kind: 'peerActed';
+          peerId: string;
+          direction: string;
+          moveName: string;
+          spd?: number;
+          vfx?: PeerVfxHit[];
+          followUp?: boolean;
+      }
     /**
      * A peer passed their action: an explicit wait, or — `timedOut` — the
      * host resolved a turn they sat on past `BALANCE.coopTurnTimeoutMs`.

@@ -138,6 +138,14 @@ Multi-hit offsets are the attacker's `performance.now()` deltas
 (`turn-engine.ts:2506-2508`), replayed with `time.delayedCall` from receipt.
 That is the right shape and stays.
 
+_Superseded by ticket 6 (2026-09-30): each strike now goes on the wire at its
+own hit frame. The first `attack` intent spends the turn, and every later
+strike of that turn (a multi-hit's next hit, a linked chain's next move, an
+Extra Striker swing) is an `attack` with `followUp: true`, which the host fans
+out as `peerActed { followUp }` and never charges. `replayDelayMs` is gone
+from the wire. An observer renders each strike when it arrives, so the
+offsets are the network's, not replayed ones._
+
 **One timeline (ticket 7).** An attack is one ordered event carrying
 `{ hitDelayMs, animMs, vfx[] (with replay offsets) }`. Every screen, the
 attacker's included, runs the same sequence **relative to the moment it

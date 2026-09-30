@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, URL, console, window, setTimeout -- a Node script (window is only read inside page.evaluate); docs/audit gets no Node globals from the lint config */
+/* global process, URL, console, setTimeout, window -- a Node script (window is only read inside page.evaluate); docs/audit gets no Node globals from the lint config */
 /**
  * Two real browsers pair through real Trystero and real relays, timed
  * (design doc 49 §4).
@@ -20,6 +20,21 @@
  *              in the list must not delay or block pairing
  *   all-dead   both on known-broken relays only: must NOT pair, and must
  *              give up cleanly (the failure a player sees as "no one joins")
+ *   reload     (doc 52 §3.2) A and B pair on the pinned relays; B's page
+ *              RELOADS (a new document, so a new selfId) and joins again.
+ *              B leaves on pagehide, as the app now does. Measures
+ *              `rejoinMs` (the new B's join until it pairs with A) and
+ *              `goodbyeMs` (the reload until A drops the old id). Chromium
+ *              also fires beforeunload, where Trystero leaves on its own, so
+ *              `goodbyeMs` here is the best case; iOS Safari is why the app
+ *              does it on pagehide.
+ *   same-id-retry  (doc 52 §3.2 cause 2) the old rejoin loop: A and B pair,
+ *              then B leaves and re-joins the same room from the SAME page
+ *              (same selfId) 1 s later. Measures `rejoinMs` for that second
+ *              join, which is the hazard the one-window rejoin removed.
+ *              Measure-only (asExpected '-'): on 2026-09-30, 5 of 9 runs
+ *              went half-open, A seeing the id back within ~20 ms and B
+ *              never pairing inside the 30 s timeout.
  *
  * Both pages share one machine, so the route is LAN-local (`direct-lan`,
  * or now and then `direct-nat` when ICE nominates a STUN pair first). What
@@ -92,6 +107,10 @@ const SCENARIOS = [
     { name: 'pinned', a: PINNED, b: PINNED, expectPair: true },
     { name: 'dead-first', a: ['wss://strfry.openhoofd.nl', ...PINNED], b: ['wss://strfry.openhoofd.nl', ...PINNED], expectPair: true },
     { name: 'all-dead', a: BROKEN, b: BROKEN, expectPair: false },
+    { name: 'reload', kind: 'reload', a: PINNED, b: PINNED, expectPair: true },
+    // Measured, not asserted: it demonstrates a hazard, and whether a run
+    // trips it is a coin flip.
+    { name: 'same-id-retry', kind: 'same-id-retry', a: PINNED, b: PINNED, measureOnly: true },
 ].filter(s => !ONLY.length || ONLY.includes(s.name));
 
 // Serve Trystero's ESM straight from node_modules behind an import map. The
@@ -115,7 +134,7 @@ const PAGE = `<!doctype html><meta charset="utf-8">
     },
 })}</script>
 <script type="module">
-import { joinRoom, getRelaySockets } from 'trystero';
+import { joinRoom, getRelaySockets, selfId } from 'trystero';
 import { summarizeLinkStats } from '/diag.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 window.runPeer = async ({ relays, roomId, timeoutMs }) => {
@@ -161,9 +180,11 @@ window.runPeer = async ({ relays, roomId, timeoutMs }) => {
     void room.leave();
     return { relayMs, joinMs, route: link?.route ?? null, iceRttMs: link?.iceRttMs ?? null, pings, openRelays };
 };
-// --allocations: join, stay, and let Node sample. Every RTCPeerConnection
-// Trystero builds goes through this subclass, so the page can say how many
-// are open and how many relay candidates they gathered.
+// A room held across evaluate calls, for the reload scenarios and for
+// --allocations. Events carry Date.now() so Node can line them up with a
+// reload it performed. Given a turnConfig, every RTCPeerConnection Trystero
+// builds goes through a counting subclass, so the page can say how many are
+// open and how many relay candidates they gathered.
 const pcs = new Set();
 class CountedPeerConnection extends RTCPeerConnection {
     constructor(config) {
@@ -175,13 +196,16 @@ class CountedPeerConnection extends RTCPeerConnection {
         pcs.add(this);
     }
 }
-let heldRoom = null;
+let held = null;
+const heldEvents = [];
 window.holdRoom = ({ relays, roomId, turnConfig }) => {
-    heldRoom = joinRoom(
-        { appId: 'pmd-online-probe', relayConfig: { urls: relays }, turnConfig, rtcPolyfill: CountedPeerConnection },
-        roomId,
-    );
+    const config = { appId: 'pmd-online-probe', relayConfig: { urls: relays } };
+    held = joinRoom(turnConfig ? { ...config, turnConfig, rtcPolyfill: CountedPeerConnection } : config, roomId);
+    held.onPeerJoin = id => heldEvents.push({ kind: 'join', id, at: Date.now() });
+    held.onPeerLeave = id => heldEvents.push({ kind: 'leave', id, at: Date.now() });
+    return selfId;
 };
+window.heldEvents = () => heldEvents.slice();
 window.pcStats = () => {
     const open = [...pcs].filter(pc => pc.signalingState !== 'closed');
     return {
@@ -190,12 +214,24 @@ window.pcStats = () => {
         connected: open.filter(pc => pc.connectionState === 'connected').length,
         withRelay: open.filter(pc => pc.relayCandidates > 0).length,
         relayCandidates: open.reduce((n, pc) => n + pc.relayCandidates, 0),
-        peers: heldRoom ? Object.keys(heldRoom.getPeers()).length : 0,
+        peers: held ? Object.keys(held.getPeers()).length : 0,
     };
 };
 window.leaveHeld = async () => {
-    await heldRoom?.leave();
-    heldRoom = null;
+    const room = held;
+    held = null;
+    await room?.leave();
+};
+// PartyRejoinService's goodbye: leave the room on pagehide.
+window.goodbyeOnPagehide = () => addEventListener('pagehide', () => void held?.leave(), { once: true });
+window.waitPeer = async ({ since, timeoutMs }) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const join = heldEvents.find(e => e.kind === 'join' && e.at >= since);
+        if (join) return join.at;
+        await sleep(20);
+    }
+    return null;
 };
 window.ready = true;
 </script>`;
@@ -248,6 +284,58 @@ const median = xs => {
     return s.length ? s[Math.floor(s.length / 2)] : null;
 };
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hold = (p, relays, roomId) => p.page.evaluate(opts => window.holdRoom(opts), { relays, roomId });
+const waitPeer = (p, since) =>
+    p.page.evaluate(opts => window.waitPeer(opts), { since, timeoutMs: CONNECT_TIMEOUT_MS });
+
+/**
+ * B pairs with A, then comes back as a new join: after a real page reload
+ * (`reload`), or after leaving and re-joining from the same page with the
+ * same selfId (`same-id-retry`, the loop doc 52 §3.2 cause 2 removed).
+ */
+async function rejoinRun(scenario, roomId) {
+    const [a, b] = await Promise.all([page(), page()]);
+    try {
+        await hold(a, scenario.a, roomId);
+        const firstStart = Date.now();
+        const oldId = await hold(b, scenario.b, roomId);
+        const firstAt = await waitPeer(b, firstStart);
+        if (firstAt === null) return { paired: false, rejoined: false };
+        // Both ends have to have activated the link before B goes.
+        await waitPeer(a, firstStart);
+
+        const goneAt = Date.now();
+        if (scenario.kind === 'reload') {
+            await b.page.evaluate(() => window.goodbyeOnPagehide());
+            await b.page.reload();
+            await b.page.waitForFunction(() => window.ready === true);
+        } else {
+            await b.page.evaluate(() => window.leaveHeld());
+            await sleep(1_000); // the old loop's first backoff
+        }
+        const againStart = Date.now();
+        const newId = await hold(b, scenario.b, roomId);
+        const againAt = await waitPeer(b, againStart);
+        // Give A a moment to report the old id's departure if it has not yet.
+        await sleep(500);
+        const events = await a.page.evaluate(() => window.heldEvents());
+        const oldLeave = events.find(e => e.kind === 'leave' && e.id === oldId && e.at >= goneAt);
+        const newJoin = events.find(e => e.kind === 'join' && e.id === newId && e.at >= againStart);
+        return {
+            paired: true,
+            joinMs: firstAt - firstStart,
+            rejoined: againAt !== null,
+            rejoinMs: againAt === null ? null : againAt - againStart,
+            aSawRejoinMs: newJoin ? newJoin.at - againStart : null,
+            goodbyeMs: oldLeave ? oldLeave.at - goneAt : null,
+            sameId: newId === oldId,
+        };
+    } finally {
+        await Promise.all([a.context.close(), b.context.close()]);
+    }
+}
+
 /** The TURN REST scheme api-time uses (doc 52 §2.4). */
 function mintTurn(id) {
     const username = `${Math.floor(Date.now() / 1000) + 3600}:${id}`;
@@ -273,7 +361,6 @@ function liveAllocations() {
 
 async function measureAllocations() {
     const rows = [];
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
     for (const size of SIZES) {
         const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const roomId = `probe-turn-${size}-${runId}`;
@@ -338,6 +425,22 @@ if (ALLOCATIONS) {
 const results = [];
 for (const scenario of SCENARIOS) {
     for (let run = 0; run < RUNS; run++) {
+        if (scenario.kind) {
+            const roomId = `probe-${scenario.name}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const r = await rejoinRun(scenario, roomId);
+            results.push({
+                scenario: scenario.name,
+                run: run + 1,
+                paired: r.paired,
+                asExpected: scenario.measureOnly ? '-' : r.paired && r.rejoined,
+                joinMs: r.joinMs ?? null,
+                rejoinMs: r.rejoinMs ?? null,
+                aSawRejoinMs: r.aSawRejoinMs ?? null,
+                goodbyeMs: r.goodbyeMs ?? null,
+                sameId: r.sameId ?? null,
+            });
+            continue;
+        }
         const roomId = `probe-${scenario.name}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const [a, b] = await Promise.all([page(), page()]);
         const [ra, rb] = await Promise.all([
@@ -369,4 +472,4 @@ if (args.includes('--json')) {
     console.log(`party connect probe — ${RUNS} run(s) per scenario (both pages on this machine)\n`);
     console.table(results);
 }
-process.exitCode = results.every(r => r.asExpected) ? 0 : 1;
+process.exitCode = results.every(r => r.asExpected !== false) ? 0 : 1;

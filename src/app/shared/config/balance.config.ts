@@ -185,19 +185,26 @@ export const BALANCE = {
      * TTL keeps yesterday's code from being retried at all; the wait below is
      * what catches a code that died an hour ago but inside the window.
      *
-     * `partyRejoinPeerWaitMs` is how long one discovery/ICE attempt gets to
-     * prove the room has somebody in it. `partyRejoinBackoffMs` gives the
-     * public signaling mesh two fresh, bounded attempts: relay selection and
-     * announcements can miss one another without the room itself being dead.
+     * `partyRejoinWindowMs` is how long ONE room is held open for a
+     * teammate to turn up (doc 52 §3.2). One window, never a leave-and-retry:
+     * `selfId` is fixed per page load, so a retry re-announces the SAME id to
+     * a peer that may still hold its half-finished offer, and throws away
+     * the pairing that needed a few more seconds. Trystero keeps announcing
+     * and its relay sockets keep reconnecting on their own inside it; 45 s
+     * outlasts a slow relay, a strict NAT's ICE checks and a teammate's tab
+     * waking up. The banner's Try again opens one more.
      *
      * `partyWhereaboutsWaitMs` bounds the follow-up question ("what are you
      * doing?"): peers answer immediately, so anything past this is nobody
-     * being in a run, which is the hub.
+     * being in a run, which is the hub. `partyWhereaboutsRetryMs` re-asks
+     * inside it (doc 52 §3.3 cause 2): the first `whereReq` goes out the
+     * instant OUR end activates the link, and can land before the far end
+     * has activated its own.
      */
     partyRejoinTtlMs: 30 * 60 * 1000,
-    partyRejoinPeerWaitMs: 12_000,
-    partyRejoinBackoffMs: [1_000, 2_500] as const,
+    partyRejoinWindowMs: 45_000,
     partyWhereaboutsWaitMs: 6_000,
+    partyWhereaboutsRetryMs: 1_500,
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**
@@ -308,6 +315,14 @@ export const BALANCE = {
      * pulls a snapshot.
      */
     floorHashIntervalMs: 5_000,
+    /**
+     * The longest a closed co-op turn gate sleeps before the turn loop looks
+     * again on its own (doc 51 §1). The gate WAKES the loop the moment it
+     * opens (`FloorSyncService.whenMyTurn`), so this is a safety net for a
+     * wake nobody sent, never the cadence: it used to be a 250ms poll, which
+     * rounded every non-host's post-move wait up to the next quarter second.
+     */
+    turnGateWakeBoundMs: 1_000,
     /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the
@@ -861,8 +876,6 @@ export const BALANCE = {
         { hits: 4, cumulativeChance: 0.85 },
         { hits: 5, cumulativeChance: 1 },
     ],
-    /** Bound cosmetic peer replay timers, including the longest multi-hit casts. */
-    maxCombatReplayDelayMs: 30000,
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */

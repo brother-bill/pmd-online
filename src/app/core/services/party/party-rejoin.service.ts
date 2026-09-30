@@ -1,9 +1,11 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
-import { PartySessionService } from './party-session.service';
+import { MpEventLogService } from './mp-event-log.service';
+import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
+import { RELAY_RECONNECT } from './relay-reconnect';
 import type { RememberedParty } from './remembered-party';
 import { forgetParty, recallParty, restoreParty } from './remembered-party';
 import { recallWorld } from './remembered-world';
@@ -11,22 +13,16 @@ import { recallWorld } from './remembered-world';
 /**
  * What the rejoin is doing, for the banner (and for e2e).
  *
- * `rejoining` and `retrying` are the cancellable in-flight states: an
- * automatic, irreversible re-entry would trap a player who refreshed to LEAVE.
- * `empty` means no peer was reachable after every bounded attempt (not proof
- * that nobody exists); `offline` is a synchronous signaling failure, which is
- * not the code's fault and does not clear it. `full` means the party filled
- * our seat while we were away (`MAX_PEERS`): the session was refused and has
- * left, and the code is forgotten with it.
+ * `rejoining` is the cancellable in-flight state: an automatic, irreversible
+ * re-entry would trap a player who refreshed to LEAVE. `empty` means no peer
+ * was reachable inside the window (not proof that nobody exists), so the
+ * code is kept for Try again until Dismiss or the TTL; `offline` is a
+ * synchronous signaling failure, which is not the code's fault and does not
+ * clear it either. `full` means the party filled our seat while we were away
+ * (`MAX_PEERS`): the session was refused and has left, and the code is
+ * forgotten with it.
  */
-export type RejoinStatus =
-    | 'idle'
-    | 'rejoining'
-    | 'retrying'
-    | 'rejoined'
-    | 'empty'
-    | 'offline'
-    | 'full';
+export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offline' | 'full';
 
 /**
  * Reload → back in the party (owner, 2026-09-21).
@@ -36,14 +32,17 @@ export type RejoinStatus =
  * ask a friend to read the code out again while the run continued without
  * them.
  *
- * Three jobs:
+ * Four jobs:
  *
  * 1. **Try the remembered room.** `attemptRejoin` joins the code stored by
  *    `PartySessionService.joinParty`, and then has to PROVE the room is
  *    alive. Trystero rooms are ad-hoc: joining an empty room succeeds and
- *    leaves the player sitting alone believing they reconnected. A missed
- *    discovery window is retried with bounded backoff; only exhausting every
- *    attempt clears the code, and the banner reports exactly what was observed.
+ *    leaves the player sitting alone believing they reconnected. It holds
+ *    ONE room for `partyRejoinWindowMs` and settles on the first live link
+ *    (doc 52 §3.2 cause 2). It never leaves and rejoins inside the window:
+ *    this page's `selfId` would announce itself again to a peer that may
+ *    still hold its half-finished offer. A window that closes empty leaves
+ *    the room but keeps the code, and the banner's Try again opens another.
  * 2. **Answer other people's rejoins.** Every client answers `whereReq` with
  *    its own location and, if it is in a run, the payload needed to build
  *    that run. This is the half that makes somebody ELSE's refresh work, so
@@ -52,6 +51,13 @@ export type RejoinStatus =
  * 3. **Follow the party.** `followRejoinedParty` asks where they are and
  *    hands the caller the run to follow. Hub → stay, dungeon →
  *    `followPartyRun`, which is the same path a live `runStart` takes.
+ * 4. **Look after the page's lifecycle** (doc 52 §3.2 causes 3-4). On
+ *    `pagehide` it says goodbye to the room so a teammate does not keep a
+ *    ghost of this page's id, while keeping the code for the reload; a
+ *    page restored from the back/forward cache rejoins. While the page is
+ *    hidden it holds Trystero's relay-reconnect lock, and on returning it
+ *    releases it, so a relay socket the OS closed in the background
+ *    reconnects at once instead of after its backoff (`relay-reconnect.ts`).
  *
  * With Zosma (doc 50 §7a.6) the WORLD is rejoined first, then the party: a
  * remembered world (`pmd.world.rejoin`) is reopened before the party attempt
@@ -74,22 +80,41 @@ export type RejoinStatus =
 export class PartyRejoinService {
     private readonly session = inject(PartySessionService);
     private readonly run = inject(DungeonRunService);
+    private readonly document = inject(DOCUMENT);
+    private readonly relaySockets = inject(RELAY_SOCKETS);
+    private readonly relayReconnect = inject(RELAY_RECONNECT);
+    /** The relay lock is logged, so the trade-off it makes shows up in a report. */
+    private readonly eventLog = inject(MpEventLogService);
 
     private readonly _status = signal<RejoinStatus>('idle');
     private readonly _code = signal<string | null>(null);
-    private readonly _attempt = signal(0);
     /** Dismissed by the player — the banner stays gone until the next attempt. */
     private readonly _dismissed = signal(false);
 
     readonly status = this._status.asReadonly();
     readonly code = this._code.asReadonly();
-    readonly attempt = this._attempt.asReadonly();
-    readonly attemptLimit = BALANCE.partyRejoinBackoffMs.length + 1;
+    /** How long one window waits for a teammate, for the banner's wording. */
+    readonly windowMs = BALANCE.partyRejoinWindowMs;
     /** Is the banner worth drawing at all? */
     readonly notifying = computed(() => this._status() !== 'idle' && !this._dismissed());
+    /** A settled window the player can open again (the banner's Try again). */
+    readonly canTryAgain = computed(() => this._status() === 'empty' || this._status() === 'offline');
+    /**
+     * A follow answer is still owed: the caller of `followRejoinedParty` has
+     * not heard yet, and could still be told to go underground (doc 52 §3.3
+     * cause 1). The square's entry flow holds the Expedition Board on this —
+     * the board lists the player's own co-op quicksave, and Resume there
+     * solo-launches the very run the party is about to pull them back into.
+     * False whenever no answer can come: no rejoin, a window that already
+     * failed, a follow already given.
+     */
+    private readonly _followPending = signal(false);
+    readonly followPending = this._followPending.asReadonly();
+    private followWaiters: (() => void)[] = [];
 
-    private peerWaitTimer: ReturnType<typeof setTimeout> | null = null;
+    private windowTimer: ReturnType<typeof setTimeout> | null = null;
     private whereWaitTimer: ReturnType<typeof setTimeout> | null = null;
+    private whereResendTimer: ReturnType<typeof setInterval> | null = null;
     private attempted = false;
     private followed = false;
     /** The world half of the rejoin runs once per session, like the party half. */
@@ -100,15 +125,27 @@ export class PartyRejoinService {
     private cycle = 0;
     /** The room this attempt opened. Same-code replacement rooms differ here. */
     private activeSessionEpoch: number | null = null;
-    private opening = false;
+    /**
+     * A join is in flight. A signal, not a flag: the live-link effect below
+     * returns early on it, and has to run again when it clears, or a peer
+     * that connected mid-join would wait out the whole window.
+     */
+    private readonly opening = signal(false);
+    /** The caller's follow, kept so a window opened by Try again can answer it too. */
+    private followCallback: ((run: RunStartPayload | null) => void) | null = null;
     /** One follow question in flight; its answers land here. */
     private following: ((run: RunStartPayload | null) => void) | null = null;
     /** Work parked until the rejoin stops being in-flight. */
     private onSettled: (() => void) | null = null;
+    /** `pagehide` said goodbye to a party, so a back/forward-cache restore rejoins it. */
+    private rejoinOnPageshow = false;
+    /** We hold Trystero's relay-reconnect lock (taken on hide, released on show). */
+    private holdingRelayLock = false;
 
     constructor() {
         this.session.onWhereRequest = peerId => this.answerWhereabouts(peerId);
         this.session.onWhereabouts = (payload, peerId) => this.receiveWhereabouts(payload, peerId);
+        this.watchPageLifecycle();
 
         // Refused as full. Checked before anything else here: the session has
         // already left, which the check below would otherwise read as a
@@ -117,9 +154,9 @@ export class PartyRejoinService {
             const refused = this.session.refusedFull();
             const status = this._status();
             if (refused === null || refused !== this._code()) return;
-            if (status !== 'rejoining' && status !== 'retrying' && status !== 'rejoined') return;
+            if (status !== 'rejoining' && status !== 'rejoined') return;
             this.cycle += 1;
-            this.clearPeerWait();
+            this.clearWindow();
             this.activeSessionEpoch = null;
             this.finishFollow(null);
             this.settle('full');
@@ -131,7 +168,7 @@ export class PartyRejoinService {
         effect(() => {
             if (this._status() !== 'rejoining') return;
             if (this.session.refusedFull() === this._code()) return;
-            if (this.opening) return;
+            if (this.opening()) return;
             if (!this.ownsActiveAttempt()) {
                 this.abandonSupersededAttempt();
                 return;
@@ -152,13 +189,30 @@ export class PartyRejoinService {
         this.attempted = true;
         const remembered = recallParty();
         if (!remembered) return;
+        this.openWindow(remembered);
+    }
 
-        this._code.set(remembered.code);
-        this._dismissed.set(false);
-        this._status.set('rejoining');
-        mplog('host', `rejoining party ${remembered.code}…`);
-        const cycle = ++this.cycle;
-        void this.openAttempt(remembered, cycle, 1);
+    /**
+     * One more window for the same code, after `empty` or `offline`. The TTL
+     * still bounds it: a code that aged out while the banner waited is
+     * forgotten rather than tried, and so is one the player has since
+     * replaced with a party of their own.
+     */
+    tryAgain(): void {
+        if (!this.canTryAgain()) return;
+        const remembered = recallParty();
+        if (!remembered || remembered.code !== this._code() || this.session.isActive()) {
+            mplog('host', `try again: party ${this._code() ?? ''} is no longer the one to try`);
+            this.abandonSupersededAttempt();
+            return;
+        }
+        this.openWindow(remembered);
+        // The first window's follow already heard "nowhere". This window can
+        // still find the party underground, so the caller hears once more.
+        if (this.followCallback && !this.following) {
+            this._followPending.set(true);
+            this.whenSettled(() => this.askWhereabouts());
+        }
     }
 
     /**
@@ -168,19 +222,26 @@ export class PartyRejoinService {
      */
     cancel(): void {
         this.cycle += 1;
-        this.clearPeerWait();
+        this.clearWindow();
         this.activeSessionEpoch = null;
         this.onSettled = null;
         this.finishFollow(null);
+        // A follow parked behind the window was just dropped with it, and
+        // will never be asked: nothing is owed any more.
+        this.releaseFollowWaiters();
         void this.session.leaveParty();
         this._status.set('idle');
         this._code.set(null);
-        this._attempt.set(0);
     }
 
-    /** Hide the banner without leaving the party. */
+    /**
+     * Hide the banner. After `empty` this also forgets the code: Try again
+     * was the offer, and declining it is the player saying they are done.
+     * Every other state keeps whatever the room is doing.
+     */
     dismiss(): void {
         this._dismissed.set(true);
+        if (this._status() === 'empty' && recallParty()?.code === this._code()) forgetParty();
     }
 
     /**
@@ -191,10 +252,14 @@ export class PartyRejoinService {
      * safety of it: the hub runs this on entry, and entering the hub is also
      * what happens at the END of an expedition — without the latch, walking
      * home from a floor your teammates are still on would ask the question
-     * and march you straight back down.
+     * and march you straight back down. The one exception is a window the
+     * player opened with Try again, which asks again when it succeeds.
      *
      * Asked fresh rather than cached from the handshake: a player who sat on
      * the title card is a party that may have descended two floors since.
+     * Re-asked every `partyWhereaboutsRetryMs` inside the wait, because the
+     * first question goes out the moment OUR end of the link is up, which
+     * can be before the far end's is.
      */
     followRejoinedParty(follow: (run: RunStartPayload | null) => void): void {
         if (this.followed) return;
@@ -206,22 +271,84 @@ export class PartyRejoinService {
             return;
         }
         this.followed = true;
-        this.whenSettled(() => {
-            if (this._status() !== 'rejoined') {
-                follow(null);
-                return;
-            }
-            this.following = follow;
-            this.session.requestWhereabouts();
-            this.whereWaitTimer = setTimeout(() => {
-                // Nobody claimed a run. That is the hub answer — and it is
-                // also what a party that has already come home looks like.
-                this.finishFollow(null);
-            }, BALANCE.partyWhereaboutsWaitMs);
-        });
+        this.followCallback = follow;
+        this._followPending.set(true);
+        this.whenSettled(() => this.askWhereabouts());
+    }
+
+    /**
+     * Resolves once no follow answer is owed: at once when none is, else
+     * right after the `followRejoinedParty` callback has run (so whatever it
+     * started is already under way), or when the player cancelled the rejoin
+     * that would have given it.
+     */
+    whenFollowSettled(): Promise<void> {
+        if (!this._followPending()) return Promise.resolve();
+        return new Promise(resolve => this.followWaiters.push(resolve));
     }
 
     // ─── internals ───
+
+    /** Open ONE room for the remembered code and wait for somebody in it. */
+    private openWindow(remembered: RememberedParty): void {
+        this._code.set(remembered.code);
+        this._dismissed.set(false);
+        this._status.set('rejoining');
+        mplog('host', `rejoining party ${remembered.code}…`);
+        const cycle = ++this.cycle;
+        void this.joinForWindow(remembered, cycle);
+    }
+
+    private async joinForWindow(remembered: RememberedParty, cycle: number): Promise<void> {
+        this.opening.set(true);
+        const joined = await this.session.joinParty(remembered.code);
+        this.opening.set(false);
+        if (cycle !== this.cycle) return;
+        if (!joined) {
+            // Signaling is unreachable. The code is not what is broken, so
+            // put it back at its original timestamp: offline boots cannot
+            // keep a dead code alive forever.
+            restoreParty(remembered);
+            this.activeSessionEpoch = null;
+            this.settle('offline');
+            return;
+        }
+
+        this.activeSessionEpoch = this.session.connectionEpoch();
+        if (this.session.hasLivePeers()) {
+            this.settle('rejoined');
+            return;
+        }
+        this.windowTimer = setTimeout(
+            () => this.windowClosed(remembered, cycle),
+            BALANCE.partyRejoinWindowMs,
+        );
+    }
+
+    /**
+     * The window ran out with nobody in the room. Leave it, and put the code
+     * back at its ORIGINAL timestamp — the join and the presence heartbeat
+     * refreshed it, and a code nobody answered must not have its TTL
+     * extended by the attempt itself.
+     */
+    private windowClosed(remembered: RememberedParty, cycle: number): void {
+        this.windowTimer = null;
+        if (cycle !== this.cycle) return;
+        if (!this.ownsActiveAttempt()) {
+            this.abandonSupersededAttempt();
+            return;
+        }
+        if (this.session.hasLivePeers()) {
+            this.settle('rejoined');
+            return;
+        }
+        this.activeSessionEpoch = null;
+        // Settled BEFORE the leave, so nothing reads our own leave as a room
+        // somebody else replaced this attempt with.
+        this.settle('empty');
+        void this.session.leaveParty();
+        restoreParty(remembered);
+    }
 
     /**
      * Reopen the remembered world, before the party (§7a.6). Synchronous:
@@ -235,6 +362,29 @@ export class PartyRejoinService {
         if (!remembered || this.session.inWorld()) return;
         mplog('host', `rejoining world ${remembered.id}…`);
         this.worldRejoined = this.session.joinWorld(remembered.id);
+    }
+
+    /** One follow question: asked now, re-asked on a timer, bounded by the wait. */
+    private askWhereabouts(): void {
+        const follow = this.followCallback;
+        if (!follow) return;
+        if (this._status() !== 'rejoined') {
+            this.answerFollow(follow, null);
+            return;
+        }
+        this.following = follow;
+        this.session.requestWhereabouts();
+        // The wait is armed before the resend, so when the two land on the
+        // same tick the question is over and nothing is sent into it.
+        this.whereWaitTimer = setTimeout(() => {
+            // Nobody claimed a run. That is the hub answer — and it is
+            // also what a party that has already come home looks like.
+            this.finishFollow(null);
+        }, BALANCE.partyWhereaboutsWaitMs);
+        this.whereResendTimer = setInterval(() => {
+            mplog('host', 'whereReq again — no dungeon answer yet');
+            this.session.requestWhereabouts();
+        }, BALANCE.partyWhereaboutsRetryMs);
     }
 
     /** Our own answer to somebody else's "where is the party?". */
@@ -266,10 +416,31 @@ export class PartyRejoinService {
 
     private finishFollow(run: RunStartPayload | null): void {
         if (this.whereWaitTimer) clearTimeout(this.whereWaitTimer);
+        if (this.whereResendTimer) clearInterval(this.whereResendTimer);
         this.whereWaitTimer = null;
+        this.whereResendTimer = null;
         const follow = this.following;
         this.following = null;
-        follow?.(run);
+        if (follow) this.answerFollow(follow, run);
+    }
+
+    /** The caller hears, THEN the waiters: what it started is under way when they wake. */
+    private answerFollow(
+        follow: (run: RunStartPayload | null) => void,
+        run: RunStartPayload | null,
+    ): void {
+        try {
+            follow(run);
+        } finally {
+            this.releaseFollowWaiters();
+        }
+    }
+
+    private releaseFollowWaiters(): void {
+        this._followPending.set(false);
+        const waiters = this.followWaiters;
+        this.followWaiters = [];
+        for (const wake of waiters) wake();
     }
 
     /** Run `fn` now unless a rejoin is still in flight, in which case: after. */
@@ -282,93 +453,12 @@ export class PartyRejoinService {
     }
 
     private settle(status: RejoinStatus): void {
-        this.clearPeerWait();
+        this.clearWindow();
         this._status.set(status);
-        if (status === 'rejoined') mplog('host', `rejoined party ${this._code() ?? ''}`);
+        mplog('host', `rejoin ${status}: party ${this._code() ?? ''}`);
         const settled = this.onSettled;
         this.onSettled = null;
         settled?.();
-    }
-
-    /** Open one bounded discovery/ICE attempt for the remembered room. */
-    private async openAttempt(
-        remembered: RememberedParty,
-        cycle: number,
-        attempt: number,
-        expectedIdleEpoch?: number,
-    ): Promise<void> {
-        if (cycle !== this.cycle) return;
-        if (
-            expectedIdleEpoch !== undefined &&
-            (this.session.connectionEpoch() !== expectedIdleEpoch || this.session.isActive())
-        ) {
-            this.abandonSupersededAttempt();
-            return;
-        }
-        this.opening = true;
-        this._attempt.set(attempt);
-        this._status.set('rejoining');
-        const joined = await this.session.joinParty(remembered.code);
-        this.opening = false;
-        if (cycle !== this.cycle) return;
-        if (!joined) {
-            // Signaling is unreachable. The code is not what is broken, so
-            // put it back at its original timestamp: offline boots cannot
-            // keep a dead code alive forever.
-            restoreParty(remembered);
-            this.activeSessionEpoch = null;
-            this.settle('offline');
-            return;
-        }
-
-        this.activeSessionEpoch = this.session.connectionEpoch();
-        if (this.session.hasLivePeers()) {
-            this.settle('rejoined');
-            return;
-        }
-        this.peerWaitTimer = setTimeout(
-            () => void this.attemptTimedOut(remembered, cycle, attempt),
-            BALANCE.partyRejoinPeerWaitMs,
-        );
-    }
-
-    private async attemptTimedOut(
-        remembered: RememberedParty,
-        cycle: number,
-        attempt: number,
-    ): Promise<void> {
-        if (cycle !== this.cycle || !this.ownsActiveAttempt()) return;
-        if (this.session.hasLivePeers()) {
-            this.settle('rejoined');
-            return;
-        }
-
-        const closingEpoch = this.session.connectionEpoch() + 1;
-        this.activeSessionEpoch = null;
-        this.clearPeerWait();
-        await this.session.leaveParty();
-        if (cycle !== this.cycle) return;
-        // A dialog may have opened another room while Trystero's asynchronous
-        // goodbye was draining. That room belongs to the player, not this
-        // timer, even when it uses the same code.
-        if (this.session.connectionEpoch() !== closingEpoch || this.session.isActive()) {
-            this.abandonSupersededAttempt();
-            return;
-        }
-
-        const delay = BALANCE.partyRejoinBackoffMs[attempt - 1];
-        if (delay === undefined) {
-            forgetParty();
-            this.settle('empty');
-            return;
-        }
-
-        restoreParty(remembered);
-        this._status.set('retrying');
-        this.peerWaitTimer = setTimeout(
-            () => void this.openAttempt(remembered, cycle, attempt + 1, closingEpoch),
-            delay,
-        );
     }
 
     private ownsActiveAttempt(): boolean {
@@ -384,11 +474,116 @@ export class PartyRejoinService {
         this.activeSessionEpoch = null;
         this.settle('idle');
         this._code.set(null);
-        this._attempt.set(0);
     }
 
-    private clearPeerWait(): void {
-        if (this.peerWaitTimer) clearTimeout(this.peerWaitTimer);
-        this.peerWaitTimer = null;
+    private clearWindow(): void {
+        if (this.windowTimer) clearTimeout(this.windowTimer);
+        this.windowTimer = null;
+    }
+
+    // ─── page lifecycle (doc 52 §3.2 causes 3-4) ───
+
+    private watchPageLifecycle(): void {
+        const win = this.document.defaultView;
+        if (!win) return;
+        const hide = () => this.pageHidden();
+        const show = (event: PageTransitionEvent) => this.pageShown(event.persisted);
+        const visibility = () => this.visibilityChanged();
+        win.addEventListener('pagehide', hide);
+        win.addEventListener('pageshow', show);
+        this.document.addEventListener('visibilitychange', visibility);
+        inject(DestroyRef).onDestroy(() => {
+            win.removeEventListener('pagehide', hide);
+            win.removeEventListener('pageshow', show);
+            this.document.removeEventListener('visibilitychange', visibility);
+            // The lock is process-wide; never leave it held by a service that is gone.
+            if (this.holdingRelayLock) this.relayReconnect.resume();
+            this.holdingRelayLock = false;
+        });
+    }
+
+    /**
+     * The page is going away (reload, navigation, or into the back/forward
+     * cache). Leave the room, which is Trystero's goodbye: the teammate drops
+     * this page's id at once instead of keeping its presence, its seat and
+     * its floor-sweep slot until WebRTC notices. `leaveParty` forgets the
+     * code, and the reload needs it, so it goes straight back.
+     *
+     * Best effort by nature: the goodbye is a data-channel message sent from
+     * the microtask after this handler, and a page torn down hard sends none.
+     */
+    private pageHidden(): void {
+        if (!this.session.isActive()) return;
+        const remembered = recallParty();
+        // Everything in flight belonged to the page that is leaving.
+        this.cycle += 1;
+        this.clearWindow();
+        this.activeSessionEpoch = null;
+        if (this._status() === 'rejoining') this._status.set('idle');
+        mplog('host', `pagehide: goodbye to party ${remembered?.code ?? ''}, code kept`);
+        void this.session.leaveParty();
+        if (!remembered) return;
+        restoreParty(remembered);
+        this.rejoinOnPageshow = true;
+    }
+
+    /**
+     * Back from the back/forward cache: the page is exactly where it was,
+     * minus the room `pagehide` left. Rejoin it now, from whatever scene is
+     * up — a restored page is not a boot, so "wait for the hub" does not
+     * apply. The follow latch is untouched: this page never lost its place.
+     */
+    private pageShown(persisted: boolean): void {
+        if (!persisted || !this.rejoinOnPageshow) return;
+        this.rejoinOnPageshow = false;
+        this.attempted = false;
+        this.attemptRejoin();
+    }
+
+    /**
+     * Hidden → take Trystero's relay-reconnect lock, while in a party; visible
+     * → release it, which reconnects at once every relay socket that closed
+     * in between (`relay-reconnect.ts`). A backgrounded phone's sockets are
+     * closed by the OS, and without this they come back only after their own
+     * backoff, which can outlast the teammate's whole rejoin window.
+     *
+     * Released even when links are live — a held lock would park every relay
+     * socket forever — but not while the browser reports itself offline:
+     * then the lock is Trystero's own, and its `online` listener lifts it.
+     *
+     * The cost, accepted for the backgrounded-iPhone case (owner, 2026-09-30):
+     * a hidden DESKTOP tab whose relay socket drops cannot be found by a
+     * teammate's reload until it is brought back. Every take and release is a
+     * `relay-lock` entry in the multiplayer event log, with the socket counts,
+     * so a report shows when that happened.
+     */
+    private visibilityChanged(): void {
+        if (this.document.visibilityState === 'hidden') {
+            if (this.holdingRelayLock || !this.session.isActive()) return;
+            this.holdingRelayLock = true;
+            this.relayReconnect.pause();
+            this.eventLog.system('party', 'relay-lock', { detail: `pause ${this.relayCounts()}` });
+            return;
+        }
+        if (!this.holdingRelayLock) return;
+        this.holdingRelayLock = false;
+        if (this.document.defaultView?.navigator.onLine === false) {
+            this.eventLog.system('party', 'relay-lock', { detail: 'left to trystero (offline)' });
+            return;
+        }
+        const links = this.session.hasLivePeers() ? 'links live' : 'no live links';
+        this.eventLog.system('party', 'relay-lock', { detail: `resume ${this.relayCounts()} ${links}` });
+        this.relayReconnect.resume();
+    }
+
+    /**
+     * Relay sockets by state, as `open:2 closed:1` — counts only, never a
+     * URL (doc 49 §3). Read before a resume, so a closed count there is the
+     * sockets the release is about to bring back.
+     */
+    private relayCounts(): string {
+        const sockets = Object.values(this.relaySockets() ?? {});
+        const open = sockets.filter(socket => socket?.readyState === 1).length;
+        return `open:${open} closed:${sockets.length - open}`;
     }
 }

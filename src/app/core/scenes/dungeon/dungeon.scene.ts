@@ -89,7 +89,7 @@ import type {
     LeaderSwitchHost,
     SwitchCandidate,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
+import type { EnemyCarry, PlayerStrike } from '../../../shared/lib/dungeon/turn-system';
 import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
@@ -473,7 +473,7 @@ export class DungeonScene extends BaseScene {
     private selfDriftStrikes = 0;
     /** Last locally committed step — self-drift checks wait out the echo. */
     private lastMoveCommitAt = 0;
-    /** Host: last enemy HP broadcast per id — onRoundCompleted diffs against it. */
+    /** Host: last enemy HP broadcast per id — our strikes and onRoundCompleted diff against it. */
     private lastEnemyHpSync = new Map<string, number>();
     /** Escort completions reached during floor construction, reported after the floor ledger starts. */
     private pendingEscortCompletions: string[] = [];
@@ -1197,17 +1197,9 @@ export class DungeonScene extends BaseScene {
         // host later learns to use.
         const spd = this.playerAdapter.stats.travelSpeed ?? 1;
         if (action.type === 'attack') {
-            // Menu-picked moves carry no direction — use the live facing
-            // (the same one the local CombatResolver aims with)
-            this.floorSync.submitIntent({
-                kind: 'attack',
-                direction: action.direction ?? this.playerAdapter.direction,
-                moveName: action.moveName ?? 'Tackle',
-                spd,
-                // Resolved VFX geometry: observers replay the same
-                // particles at the same tiles (no ghost dependency)
-                vfx: this.turnEngine?.consumeLastAttackVfx() ?? undefined,
-            });
+            // Refused before any strike resolved (a seal, no PP): nothing to
+            // draw, but the turn is still spent
+            this.submitAttack(action, spd);
         } else if (action.type === 'throwItem' && action.itemKey) {
             // Peers replay the flight from our tile (visual; damage lands
             // via the regular enemy-damage report)
@@ -1231,6 +1223,55 @@ export class DungeonScene extends BaseScene {
                 this.turnEngine?.consumeLastMoveSwappedPeer() || undefined,
             );
         }
+    }
+
+    /**
+     * One of our strikes, at its hit frame (doc 51 §1): the attack goes on
+     * the wire now, so the host's reply races the rest of the swing instead
+     * of starting after it. The host follows it with the HP the strike left
+     * each enemy on — its peers used to wait for the round-end diff to see
+     * the host's own damage. The strike's other reports (a guest's damage,
+     * statuses, KOs) were held by FloorSync while it resolved
+     * (`onPlayerStrikeResolving`), and follow it out from here.
+     */
+    private mirrorStrikeToParty(strike: PlayerStrike): void {
+        try {
+            if (!this.session.isActive() || !this.playerAdapter) return;
+            this.submitAttack(
+                strike.action,
+                this.playerAdapter.stats.travelSpeed ?? 1,
+                strike.vfx,
+                strike.followUp,
+            );
+            if (!this.floorSync.isHosting()) return;
+            for (const enemy of this.enemies) {
+                if (this.lastEnemyHpSync.get(enemy.id) === enemy.stats.hp) continue;
+                this.lastEnemyHpSync.set(enemy.id, enemy.stats.hp);
+                this.floorSync.hostReportStrikeHp(enemy.id, enemy.stats.hp);
+            }
+        } finally {
+            this.floorSync.releaseStrikeReports();
+        }
+    }
+
+    private submitAttack(
+        action: { direction?: string; moveName?: string },
+        spd: number,
+        vfx: MoveVfxHit[] = [],
+        followUp = false,
+    ): void {
+        this.floorSync.submitIntent({
+            kind: 'attack',
+            // Menu-picked moves carry no direction — use the live facing
+            // (the same one the local CombatResolver aims with)
+            direction: action.direction ?? this.playerAdapter!.direction,
+            moveName: action.moveName ?? 'Tackle',
+            spd,
+            // Resolved VFX geometry: observers replay the same particles at
+            // the same tiles (no ghost dependency)
+            vfx: vfx.length > 0 ? vfx : undefined,
+            ...(followUp ? { followUp } : {}),
+        });
     }
 
     /**
@@ -3220,8 +3261,11 @@ export class DungeonScene extends BaseScene {
                 this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
             };
             this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
+            this.turnEngine.externalTurnGateOpened = () => this.floorSync.whenMyTurn();
             this.turnEngine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
+            this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
+            this.turnEngine.onPlayerStrikeHit = strike => this.mirrorStrikeToParty(strike);
             this.floorSync.onRevived = byPeerId => this.handleCoopRevive(byPeerId);
             // Somebody is down (doc 10 §5) — tell the party, mark the body.
             this.floorSync.onPeerFainted = peerId => this.announceTeammateDown(peerId);
@@ -6689,27 +6733,9 @@ export class DungeonScene extends BaseScene {
         direction: string;
         moveName?: string;
         vfx?: MoveVfxHit[];
-    }, finishAnimation = true): void {
-        // One intent contains all of a multi-hit cast. Replay each resolved
-        // strike (including misses) at its recorded offset, without rolls.
-        if (act.vfx?.some(hit => (hit.replayDelayMs ?? 0) > 0)) {
-            const groups = new Map<number, MoveVfxHit[]>();
-            for (const hit of act.vfx) {
-                const delay = hit.replayDelayMs ?? 0;
-                const group = groups.get(delay) ?? [];
-                group.push({ ...hit, replayDelayMs: undefined });
-                groups.set(delay, group);
-            }
-            const entries = [...groups.entries()];
-            entries.forEach(([delay, vfx], index) => {
-                const render = () => this.renderPeerAttack(
-                    { ...act, vfx }, index === entries.length - 1,
-                );
-                if (delay === 0) render();
-                else this.time.delayedCall(delay, render);
-            });
-            return;
-        }
+    }): void {
+        // One event per strike, each sent at the attacker's hit frame (doc 51
+        // §1): a multi-hit cast arrives as its first strike plus follow-ups.
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
@@ -6728,7 +6754,7 @@ export class DungeonScene extends BaseScene {
             ghost.direction = dir;
             if (anim === 'Attack') ghost.driver.playAttack(dir);
             else ghost.driver.playNamed(anim, dir);
-            if (finishAnimation) this.time.delayedCall(900, () => {
+            this.time.delayedCall(900, () => {
                 if (!ghost.walking && this.ghostSprites.has(act.peerId)) {
                     ghost.driver.setIdle(ghost.direction);
                 }
@@ -7027,7 +7053,12 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Host: broadcast authoritative HP for every enemy that changed this round. */
+    /**
+     * Host: broadcast authoritative HP for every enemy that changed this
+     * round. Our own strikes already sent theirs at the hit frame
+     * (`mirrorStrikeToParty`); this is the back-stop for everything else —
+     * status and weather ticks, regen, an enemy hitting an enemy.
+     */
     private broadcastEnemyHpDiffs(): void {
         if (!this.session.isActive() || !this.floorSync.isHosting()) return;
         for (const enemy of this.enemies) {
