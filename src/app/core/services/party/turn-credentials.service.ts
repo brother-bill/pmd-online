@@ -1,0 +1,160 @@
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
+import { environment } from '../../../../environments/environment';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+
+/** One set, and the local clock it is judged by (never the server's `expiresAt`). */
+interface CachedSet {
+    credentials: TurnCredentials;
+    /** When a new set is asked for: `turnCredentialsRefreshFraction` of the TTL. */
+    refreshAt: number;
+    /** When this set stops being handed out at all. */
+    expiresAt: number;
+}
+
+/**
+ * api-time's short-lived TURN credentials (doc 52 §2.4): `GET
+ * /pmd/turn-credentials` with the player's bearer, answered with the
+ * `TurnCredentials` contract. The party room hands them to Trystero as its
+ * `turnConfig`, so a pair that no direct route connects (two phones on
+ * cellular, doc 52 §1) can still meet through the relay.
+ *
+ * TURN is an extra, never a gate, so nothing here rejects: signed out, a 503
+ * (`turn_unconfigured`, every deployment until the relay is applied), a body
+ * the contract refuses, a network error or a timeout are all `null`, and the
+ * caller joins STUN-only exactly as it did before TURN existed. Unlike
+ * `WorldTicketService`, which rejects because a failed ticket IS a failed
+ * attempt.
+ *
+ * `current()` answers within `BALANCE.turnCredentialsTimeoutMs`. The request
+ * behind it keeps going for up to `turnCredentialsFetchTimeoutMs`, and a set
+ * that lands after the answer was `null` still reaches every `watch`er — so a
+ * slow first fetch on a cold phone costs the room its TURN for a second, not
+ * for its whole life. While somebody watches, a set is re-fetched at
+ * `turnCredentialsRefreshFraction` of its TTL and handed to them.
+ */
+@Injectable({ providedIn: 'root' })
+export class TurnCredentialsService {
+    private readonly auth = inject(PmdAuthService);
+
+    private cached: CachedSet | null = null;
+    private inFlight: Promise<TurnCredentials | null> | null = null;
+    private readonly listeners = new Set<(credentials: TurnCredentials) => void>();
+    private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.disarmRefresh());
+    }
+
+    /**
+     * The set to join with: the cached one while it is short of its refresh
+     * point, otherwise a fresh fetch — or, if that fails, the cached one while
+     * it has not yet expired. `null` once `turnCredentialsTimeoutMs` has
+     * passed with no answer.
+     */
+    async current(): Promise<TurnCredentials | null> {
+        const now = Date.now();
+        if (this.cached && now < this.cached.refreshAt) return this.cached.credentials;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const bound = new Promise<null>(resolve => {
+            timer = setTimeout(() => resolve(null), BALANCE.turnCredentialsTimeoutMs);
+        });
+        try {
+            return (await Promise.race([this.fetchShared(), bound])) ?? this.stillValid();
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    /**
+     * Call `listener` with every set fetched from now on, until the returned
+     * function is called. The refresh timer runs only while somebody watches:
+     * an idle square asks api-time for nothing.
+     */
+    watch(listener: (credentials: TurnCredentials) => void): () => void {
+        this.listeners.add(listener);
+        this.armRefresh();
+        return () => {
+            this.listeners.delete(listener);
+            if (this.listeners.size === 0) this.disarmRefresh();
+        };
+    }
+
+    private stillValid(): TurnCredentials | null {
+        return this.cached && Date.now() < this.cached.expiresAt ? this.cached.credentials : null;
+    }
+
+    /** One request at a time: a join and a refresh that overlap share it. */
+    private fetchShared(): Promise<TurnCredentials | null> {
+        this.inFlight ??= this.fetchOnce().finally(() => {
+            this.inFlight = null;
+        });
+        return this.inFlight;
+    }
+
+    private async fetchOnce(): Promise<TurnCredentials | null> {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), BALANCE.turnCredentialsFetchTimeoutMs);
+        try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return null;
+            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/turn-credentials`, {
+                headers: { Authorization: `Bearer ${token}` },
+                signal: controller.signal,
+            });
+            if (!res.ok) return null;
+            const parsed = TurnCredentialsSchema.safeParse(await res.json());
+            if (!parsed.success) return null;
+            this.store(parsed.data);
+            return parsed.data;
+        } catch {
+            // Offline, aborted, a body that is not JSON, or an auth service
+            // that could not be asked: STUN-only, as before TURN existed.
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    private store(credentials: TurnCredentials): void {
+        const now = Date.now();
+        const ttlMs = credentials.ttlSeconds * 1000;
+        this.cached = {
+            credentials,
+            refreshAt: now + ttlMs * BALANCE.turnCredentialsRefreshFraction,
+            expiresAt: now + ttlMs,
+        };
+        for (const listener of [...this.listeners]) listener(credentials);
+        this.disarmRefresh();
+        this.armRefresh();
+    }
+
+    private armRefresh(): void {
+        if (this.refreshTimer !== undefined || this.listeners.size === 0 || !this.cached) return;
+        const delay = Math.max(0, this.cached.refreshAt - Date.now());
+        this.refreshTimer = setTimeout(() => {
+            this.refreshTimer = undefined;
+            void this.refresh();
+        }, delay);
+    }
+
+    private disarmRefresh(): void {
+        clearTimeout(this.refreshTimer);
+        this.refreshTimer = undefined;
+    }
+
+    /**
+     * A successful fetch re-arms through `store`. A failed one tries again
+     * every `turnCredentialsRetryMs` while the old set still works, and then
+     * gives up: the next join asks for itself.
+     */
+    private async refresh(): Promise<void> {
+        if (await this.fetchShared()) return;
+        if (this.listeners.size === 0 || this.refreshTimer !== undefined || !this.stillValid()) return;
+        this.refreshTimer = setTimeout(() => {
+            this.refreshTimer = undefined;
+            void this.refresh();
+        }, BALANCE.turnCredentialsRetryMs);
+    }
+}
