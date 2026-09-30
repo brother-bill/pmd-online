@@ -8,6 +8,8 @@ import {
     PartySessionService,
     type PeerPresence,
 } from '../../../../core/services/party/party-session.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { IssueReportDialogComponent } from '../issue-report-dialog/issue-report-dialog.component';
 import type { PartyConnectionDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
 import type { DepartedPeer, PeerConnectionView } from '../../../lib/multiplayer/party-status';
 import {
@@ -287,6 +289,19 @@ describe('party status dialog', () => {
             expect(root.querySelector('.select-report')).not.toBeNull();
         } finally {
             restoreClipboard();
+        }
+    });
+
+    it('offers the anonymised issue report beside the connection report, in a party or not', () => {
+        for (const active of [true, false]) {
+            const session = new FakeSession();
+            session.isActive.set(active);
+            const { root } = render(session);
+            const open = vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({} as never);
+            const button = root.querySelector<HTMLButtonElement>('.actions .issue-report')!;
+            expect(button.textContent).toContain('Experiencing issues? Send a report');
+            button.click();
+            expect(open).toHaveBeenCalledWith(IssueReportDialogComponent);
         }
     });
 

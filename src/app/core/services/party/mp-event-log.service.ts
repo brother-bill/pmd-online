@@ -136,6 +136,14 @@ export class MpEventLogService {
         };
     }
 
+    /**
+     * The alias `peerId` is logged under — what the issue report names a
+     * teammate's link by (doc 51 §6), so its route and its round trip meet.
+     */
+    alias(peerId: string): string {
+        return this.aliases.alias(peerId);
+    }
+
     /** One of our own ids (the party's `selfId`, the world's from `welcome`): it logs as `me`. */
     noteSelf(id: string | null): void {
         if (id) this.aliases.self(id);
