@@ -420,6 +420,12 @@ your world room (a server id, their pseudonym).
   not on the allow-list (§8), and the server's `WORLD_OPEN=false` refuses
   everyone. **Launch** means one PR setting `worldUrl` in prod, plus setting
   the allow-list to `*`.
+- **Launched 2026-09-30.** `environment.prod.ts` sets
+  `worldUrl: 'wss://world.pmd-online.com'`. The owner opened it to every
+  signed-in player at once: api-time's `pmd.world.open` feature flag has
+  `default_value: true`, with no per-account soft launch. Closing it again is
+  that flag set back to `false` (the row hides for everyone, no deploy), or
+  pmd-world's `WORLD_OPEN=false` for the server itself.
 - **Shipped (1b-8).** What the build settled beyond the text above:
   - The row (`zosma-row/`) is a pure function of `worldState()`, the
     directory and the sign-in state (`zosmaRowView`), and it heads both the
