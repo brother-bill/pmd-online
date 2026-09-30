@@ -197,16 +197,49 @@ export class ParticleLoaderService {
         scene.load.atlas(key, baseUrl + p.image, baseUrl + p.json);
 
         return new Promise<void>((resolve, reject) => {
-            scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
+            // Only THIS key's failure rejects: several keys load in one
+            // batch (a teammate's moveset preload), and one 404 among them
+            // used to mark every sheet in the batch missing for good.
+            const onError = (file: Phaser.Loader.File) => {
+                if (file.key !== key) return;
+                settle();
+                reject(new Error(`load error: ${key}`));
+            };
+            const onComplete = () => {
+                settle();
                 this.loaded.add(key);
                 this.createAnimations(scene, p);
                 resolve();
-            });
-            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () =>
-                reject(new Error(`load error: ${key}`)),
-            );
+            };
+            const settle = () => {
+                scene.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+                scene.load.off(Phaser.Loader.Events.COMPLETE, onComplete);
+            };
+            scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+            scene.load.once(Phaser.Loader.Events.COMPLETE, onComplete);
             scene.load.start();
         });
+    }
+
+    /**
+     * Fetch every sheet a moveset can play, ahead of its first cast (doc 51
+     * §2): a teammate's ghost arriving is the cue, so their first move on
+     * our screen does not stall on a CDN fetch while its damage number is
+     * already up. Resolution is `resolveKeysWithFallback`, the one a play
+     * uses, so this fetches exactly what that play will ask for. A missing
+     * sheet degrades the way a play's does — never a rejection.
+     */
+    async preloadMoves(
+        scene: Phaser.Scene,
+        moves: readonly { particleKey?: string; particleFallbackKey?: string }[],
+    ): Promise<void> {
+        const keys = new Set<string>();
+        for (const move of moves) {
+            if (!move.particleKey) continue;
+            const resolved = this.resolveKeysWithFallback(move.particleKey, move.particleFallbackKey);
+            for (const key of resolved.keys) keys.add(key);
+        }
+        await Promise.all([...keys].map(key => this.ensureLoadedSafe(scene, key)));
     }
 
     /** This key's atlas 404'd — the flag the asset gallery shows as "broken". */

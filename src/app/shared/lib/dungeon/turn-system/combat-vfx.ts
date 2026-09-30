@@ -3,7 +3,7 @@ import { tileToWorld } from '../../../config/dungeon.config';
 import { chebyshev, dirToDelta } from '../grid-util';
 import { columnSource } from '../sheets/column-vfx';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../../config/beam-vfx.config';
-import type { CombatResult } from './combat-resolver';
+import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import type { PMDBeamShape } from '../../pokemon-data';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 
@@ -63,6 +63,71 @@ export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
             attacker: r.attackerPosition ? { ...r.attackerPosition } : undefined,
             target: r.targetPosition ? { ...r.targetPosition } : undefined,
         }));
+}
+
+/**
+ * The sound cues of one strike, off its resolved results — serializable so
+ * an observer plays the attacker's hit/miss/crit at ITS hit frame instead of
+ * only the `use` cue (doc 51 §2). Both screens go through `emitStrikeSfx`.
+ */
+export interface StrikeSfx {
+    /** `hit`: a damaging hit landed. `miss`: it whiffed at a target. */
+    outcome?: 'hit' | 'miss';
+    /** Type effectiveness of the landed hit: 1.4 super, 0.7 not very, else 1. */
+    eff?: number;
+    /** Hit frame → the landed hit's impact (projectile flight). */
+    impactMs?: number;
+    /** Hit frame → the critical hit's impact. Absent = no critical. */
+    critMs?: number;
+}
+
+/** One outcome cue per strike: a landed damaging hit beats a whiff. */
+export function strikeSfxFromResults(results: CombatResult[]): StrikeSfx {
+    const sfx: StrikeSfx = {};
+    const landed = results.find(r => r.hit && r.damage > 0);
+    if (landed) {
+        sfx.outcome = 'hit';
+        // Keyed, not substring-sniffed: the sentence is in the language
+        // packs now and a Spanish log would never have matched an English
+        // substring (doc 30 §1.7).
+        if (landed.messages.some(m => m.key === 'dungeon.log.combat.super-effective')) {
+            sfx.eff = 1.4;
+        } else if (landed.messages.some(m => m.key === 'dungeon.log.combat.not-very-effective')) {
+            sfx.eff = 0.7;
+        }
+        const impactMs = resultImpactDelayMs(landed);
+        if (impactMs > 0) sfx.impactMs = impactMs;
+    } else if (results.some(r => !r.hit && r.targetPosition)) {
+        sfx.outcome = 'miss';
+    }
+    // The critical accent, once per strike and timed to its own impact
+    const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
+    if (crit) sfx.critMs = resultImpactDelayMs(crit);
+    return sfx;
+}
+
+/**
+ * Play one strike's sounds from its hit frame: the move's `use` cue now, the
+ * hit (projectiles: at impact) or miss, and the critical accent. The one
+ * implementation — the attacker's engine and a teammate's replay both call it.
+ */
+export function emitStrikeSfx(sfx: StrikeSfx, moveName?: string): void {
+    const later = (delayMs: number | undefined, play: () => void) => {
+        if (delayMs && delayMs > 0) setTimeout(play, delayMs);
+        else play();
+    };
+    if (moveName) EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName });
+    if (sfx.outcome === 'hit') {
+        const effectiveness = sfx.eff ?? 1;
+        later(sfx.impactMs, () =>
+            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness }),
+        );
+    } else if (sfx.outcome === 'miss') {
+        EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'miss' });
+    }
+    if (sfx.critMs !== undefined) {
+        later(sfx.critMs, () => EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'critical' }));
+    }
 }
 
 /**

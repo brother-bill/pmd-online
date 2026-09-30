@@ -8,11 +8,12 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { describe, expect, it } from 'vitest';
-import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { EventBus, AppEvents } from '../../../events';
 import { tileToWorld } from '../../../config/dungeon.config';
-import type { CombatResult } from './combat-resolver';
+import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
+import { logLine } from './log-line';
 
 /** Capture PLAY_PARTICLE emissions for one call. */
 function captured(fn: () => void): object[] {
@@ -172,5 +173,98 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
                 worldY: tileToWorld(3),
             },
         ]);
+    });
+});
+
+/**
+ * Doc 51 §2: a strike's sounds ride the wire with it, so an observer plays
+ * the attacker's hit/miss/crit at its hit frame instead of only `use`. The
+ * attacker's engine and the observer's replay both play through
+ * `emitStrikeSfx`, so these are one implementation's tests.
+ */
+describe('combat-vfx — strike sounds (attacker and observer parity)', () => {
+    function result(overrides: Partial<CombatResult> = {}): CombatResult {
+        return {
+            hit: true, damage: 10, messages: [], targetDefeated: false,
+            targetPosition: { x: 4, y: 1 }, ...overrides,
+        };
+    }
+
+    /** Every PLAY_BATTLE_SFX, stamped with the fake time it played at. */
+    function sounds(fn: () => void, runForMs = 5000): { at: number; data: object }[] {
+        const played: { at: number; data: object }[] = [];
+        const start = Date.now();
+        const spy = vi.spyOn(EventBus, 'emit').mockImplementation(((event: string, data: object) => {
+            if (event === AppEvents.PLAY_BATTLE_SFX) played.push({ at: Date.now() - start, data });
+            return true;
+        }) as never);
+        fn();
+        vi.advanceTimersByTime(runForMs);
+        spy.mockRestore();
+        return played;
+    }
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('a landed projectile: its effectiveness, its impact, and a critical timed to its own impact', () => {
+        const shot = result({
+            isCritical: true,
+            messages: [logLine('dungeon.log.combat.super-effective')],
+            animationType: 'projectile',
+            attackerPosition: { x: 1, y: 1 },
+        });
+        const impactMs = resultImpactDelayMs(shot);
+        expect(impactMs).toBeGreaterThan(0);
+        expect(strikeSfxFromResults([shot])).toEqual({
+            outcome: 'hit', eff: 1.4, impactMs, critMs: impactMs,
+        });
+    });
+
+    it('a whiff at a target is a miss; a strike at nothing has no outcome at all', () => {
+        expect(strikeSfxFromResults([result({ hit: false, damage: 0 })])).toEqual({ outcome: 'miss' });
+        expect(strikeSfxFromResults([result({ hit: false, damage: 0, targetPosition: undefined })])).toEqual({});
+        expect(strikeSfxFromResults([])).toEqual({});
+    });
+
+    it('a landed hit beats a whiff, and a not-very-effective one says so', () => {
+        const sfx = strikeSfxFromResults([
+            result({ hit: false, damage: 0 }),
+            result({ messages: [logLine('dungeon.log.combat.not-very-effective')] }),
+        ]);
+        expect(sfx).toEqual({ outcome: 'hit', eff: 0.7 });
+    });
+
+    it('plays use now, the hit at impact and the critical once', () => {
+        const played = sounds(() =>
+            emitStrikeSfx({ outcome: 'hit', eff: 1.4, impactMs: 200, critMs: 200 }, 'Ember'),
+        );
+        expect(played).toEqual([
+            { at: 0, data: { kind: 'use', moveName: 'Ember' } },
+            { at: 200, data: { kind: 'hit', effectiveness: 1.4 } },
+            { at: 200, data: { kind: 'critical' } },
+        ]);
+    });
+
+    it('plays a melee hit and a miss at once, and a neutral hit at effectiveness 1', () => {
+        expect(sounds(() => emitStrikeSfx({ outcome: 'hit' }, 'Tackle'))).toEqual([
+            { at: 0, data: { kind: 'use', moveName: 'Tackle' } },
+            { at: 0, data: { kind: 'hit', effectiveness: 1 } },
+        ]);
+        expect(sounds(() => emitStrikeSfx({ outcome: 'miss' }, 'Tackle'))).toEqual([
+            { at: 0, data: { kind: 'use', moveName: 'Tackle' } },
+            { at: 0, data: { kind: 'miss' } },
+        ]);
+    });
+
+    it('what the attacker derives is what the observer plays: the JSON round trip changes nothing', () => {
+        const results = [
+            result({ isCritical: true, animationType: 'projectile', attackerPosition: { x: 1, y: 1 } }),
+        ];
+        const local = sounds(() => emitStrikeSfx(strikeSfxFromResults(results), 'Ember'));
+        const wire = JSON.parse(JSON.stringify(strikeSfxFromResults(results)));
+        const remote = sounds(() => emitStrikeSfx(wire, 'Ember'));
+        expect(remote).toEqual(local);
+        expect(local.map(s => (s.data as { kind: string }).kind)).toEqual(['use', 'hit', 'critical']);
     });
 });

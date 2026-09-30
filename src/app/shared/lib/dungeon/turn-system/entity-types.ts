@@ -440,6 +440,8 @@ export interface DungeonEntity {
     playSpeedUpAnim?(): Promise<void>;
     /** Time in ms from attack animation start to the hitFrame (moment of impact). */
     getAttackHitDelayMs?(): number;
+    /** Length in ms of the attack animation now playing, start to end. */
+    getAttackAnimMs?(): number;
     /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
     returnToIdle?(): void;
     /** Refresh the row of status badges shown above the sprite. */

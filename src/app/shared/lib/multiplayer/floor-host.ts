@@ -285,6 +285,9 @@ export class FloorHost {
                     moveName: intent.moveName,
                     spd: intent.spd,
                     vfx: intent.vfx,
+                    hitDelayMs: intent.hitDelayMs,
+                    animMs: intent.animMs,
+                    sfx: intent.sfx,
                     ...(followUp ? { followUp } : {}),
                 });
                 // A later strike of a turn its first strike already spent:
@@ -1023,8 +1026,8 @@ export class FloorHost {
     }
 
     /** Authoritative enemy HP after host-applied damage (any peer's hit). */
-    setEnemyHp(enemyId: string, hp: number): FloorEvent {
-        return this.emit({ kind: 'enemyHpSet', enemyId, hp });
+    setEnemyHp(enemyId: string, hp: number, byPeerId?: string): FloorEvent {
+        return this.emit({ kind: 'enemyHpSet', enemyId, hp, ...(byPeerId ? { byPeerId } : {}) });
     }
 
     escortMoved(escortId: string, to: { x: number; y: number }, direction: string): FloorEvent {

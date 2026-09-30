@@ -188,6 +188,31 @@ export interface PeerVfxHit {
     target?: GridPos;
 }
 
+/**
+ * A strike's hit/miss/crit sound cues riding the attack (doc 51 §2), so an
+ * observer plays the attacker's sounds at its hit frame — see `StrikeSfx`
+ * in combat-vfx.ts.
+ */
+export interface PeerStrikeSfx {
+    outcome?: 'hit' | 'miss';
+    eff?: number;
+    impactMs?: number;
+    critMs?: number;
+}
+
+/**
+ * The attack's own timeline (doc 51 §2, ticket 7): swing start → hit frame
+ * and → animation end on the ATTACKER's sprite. Every observer runs the
+ * strike on that shape from the moment it starts the swing
+ * (`AttackTimeline`), so particles, sound, damage and faint land in the
+ * attacker's order at the attacker's intervals.
+ */
+export interface PeerStrikeTiming {
+    hitDelayMs?: number;
+    animMs?: number;
+    sfx?: PeerStrikeSfx;
+}
+
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
      *  sender's live actions-per-round allowance (travel speed, 1..2). */
@@ -199,14 +224,14 @@ export type FloorIntent =
      * multi-hit move's next hit, a linked chain's next move, an Extra Striker
      * swing — which the host fans out for the particles and never charges.
      */
-    | {
+    | ({
           kind: 'attack';
           direction: string;
           moveName: string;
           spd?: number;
           vfx?: PeerVfxHit[];
           followUp?: boolean;
-      }
+      } & PeerStrikeTiming)
     /**
      * I walked onto a floor item and took it. SNATCH arbitration (owner
      * ruling 2026-09-21): the first claim the host resolves wins, whoever
@@ -415,7 +440,7 @@ export type FloorEventBody =
     | { kind: 'intentsSeen'; through: Record<string, number> }
     | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
     /** `followUp`: a later strike of a turn already spent (see the `attack` intent). */
-    | {
+    | ({
           kind: 'peerActed';
           peerId: string;
           direction: string;
@@ -423,7 +448,7 @@ export type FloorEventBody =
           spd?: number;
           vfx?: PeerVfxHit[];
           followUp?: boolean;
-      }
+      } & PeerStrikeTiming)
     /**
      * A peer passed their action: an explicit wait, or — `timedOut` — the
      * host resolved a turn they sat on past `BALANCE.coopTurnTimeoutMs`.
@@ -547,7 +572,12 @@ export type FloorEventBody =
           hits?: ReplicatedHit[];
       }
     /** Authoritative enemy HP (host-applied damage from any peer). */
-    | { kind: 'enemyHpSet'; enemyId: string; hp: number }
+    /**
+     * `byPeerId`: whose strike left it at this HP, when one did. An observer
+     * holds that strike's damage number until its swing reaches the hit
+     * (doc 51 §2); absent (round-end diff, a tick) draws on arrival.
+     */
+    | { kind: 'enemyHpSet'; enemyId: string; hp: number; byPeerId?: string }
     /** A host-simulated escort step, replayed by every other floor peer. */
     | { kind: 'escortMoved'; escortId: string; to: GridPos; direction: string }
     /** Authoritative escort HP after a host-simulated or peer-reported hit. */

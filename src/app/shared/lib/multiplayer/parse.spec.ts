@@ -143,13 +143,57 @@ describe('parse gate — floor intents', () => {
         }
     });
 
+    it("carries a strike's timeline and sounds through both wire directions (doc 51 §2)", () => {
+        const timing = {
+            hitDelayMs: 283,
+            animMs: 667,
+            sfx: { outcome: 'hit', eff: 1.4, impactMs: 218, critMs: 218 },
+        };
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Ember', ...timing };
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
+        const event = {
+            seq: 1, floor: 1,
+            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Ember', ...timing },
+        };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+        // A whiff and a strike with no sound of its own are strikes too
+        for (const sfx of [{ outcome: 'miss' }, {}]) {
+            expect(parseFloorIntent({ ...intent, sfx })).toEqual({ ...intent, sfx });
+        }
+    });
+
+    it("refuses a strike whose timeline or sounds are malformed rather than dropping them", () => {
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Ember' };
+        const event = { seq: 1, floor: 1, body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Ember' } };
+        const malformed: Record<string, unknown>[] = [
+            { hitDelayMs: -1 },
+            { hitDelayMs: 283.5 },
+            { hitDelayMs: '283' },
+            { hitDelayMs: 5001 },
+            { animMs: NaN },
+            { animMs: Infinity },
+            { animMs: null },
+            { sfx: 'hit' },
+            { sfx: [] },
+            { sfx: { outcome: 'crit' } },
+            { sfx: { eff: -1 } },
+            { sfx: { eff: 99 } },
+            { sfx: { impactMs: 10_000 } },
+            { sfx: { critMs: true } },
+        ];
+        for (const field of malformed) {
+            expect(parseFloorIntent({ ...intent, ...field }), JSON.stringify(field)).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, ...field } }), JSON.stringify(field)).toBeNull();
+        }
+    });
+
     it('passes every intent kind the game actually sends, unchanged', () => {
         const intents: FloorIntent[] = [
             { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },
             { kind: 'move', to: { x: 0, y: 0 } },
             { kind: 'attack', direction: 'down', moveName: 'Ember', spd: 1, vfx: [
                 { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
-            ] },
+            ], hitDelayMs: 250, animMs: 600, sfx: { outcome: 'miss' } },
             { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry' },
             { kind: 'adoptMissionItem', missionId: 'daily-find-berry' },
             { kind: 'reviveTeammate', targetPeerId: 'peer-b' },
@@ -367,6 +411,10 @@ describe('parse gate — floor events', () => {
             { kind: 'intentsSeen', through: { p: 3 } },
             { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
+            {
+                kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1,
+                hitDelayMs: 250, animMs: 600, sfx: { outcome: 'hit', eff: 0.7, impactMs: 145 },
+            },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
             { kind: 'roundAdvanced', round: 4 },
             {
@@ -422,6 +470,8 @@ describe('parse gate — floor events', () => {
                 ],
             },
             { kind: 'enemyHpSet', enemyId: 'e', hp: 0 },
+            // Whose strike did it: the observer's number waits for that swing
+            { kind: 'enemyHpSet', enemyId: 'e', hp: 3, byPeerId: 'p' },
             { kind: 'escortMoved', escortId: 'escort-daily', to: { x: 4, y: 5 }, direction: 'right' },
             { kind: 'escortHpSet', escortId: 'escort-daily', hp: 6 },
             { kind: 'escortDefeated', escortId: 'escort-daily' },
@@ -494,6 +544,11 @@ describe('parse gate — floor events', () => {
         ).toBeNull();
         expect(parseFloorEvent({ seq: -1, floor: 1, body: { kind: 'peerLeftFloor', peerId: 'p' } }))
             .toBeNull();
+        // Whose strike an HP belongs to is a peer id, when it is anything
+        for (const byPeerId of ['', 7, null, 'x'.repeat(65)]) {
+            expect(parseFloorEvent({ seq: 1, floor: 1, body: { kind: 'enemyHpSet', enemyId: 'e', hp: 3, byPeerId } }))
+                .toBeNull();
+        }
         // A forged drop of an item that does not exist dies at the boundary,
         // whether or not the sender bothered to pretend to be the host.
         expect(
@@ -1014,6 +1069,7 @@ describe('parse gate — presence', () => {
         spa: 28,
         spd: 22,
         mega: '',
+        mvs: 'Ember,Tackle,Quick Attack',
         rc: 0,
         vf: 1,
         fs: 2,
@@ -1050,7 +1106,7 @@ describe('parse gate — presence', () => {
             name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
             accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
             dir: 1, mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
-            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, rc: 'yes', vf: true, fs: '1',
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
         };
         for (const [key, value] of Object.entries(wrong)) {
             expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();

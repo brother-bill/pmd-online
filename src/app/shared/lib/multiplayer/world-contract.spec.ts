@@ -347,6 +347,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 'homeOwner',
                 'homeRoom',
                 'wid',
+                'mvs',
             ]) {
                 expect(keys, partyOnly).not.toContain(partyOnly);
             }

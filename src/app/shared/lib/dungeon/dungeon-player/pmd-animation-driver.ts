@@ -32,6 +32,8 @@ export interface IDungeonAnimationDriver {
     getAvailableDirections(animName: string): Direction8[];
     /** Time in ms from animation start to the Attack hitFrame (when the strike connects). */
     getAttackHitDelayMs?(): number;
+    /** Length in ms of one play of an animation (0 = no metadata for it). */
+    getAnimDurationMs?(animName: string): number;
     /** Check if a specific animation exists and is playable for the current sprite. */
     hasAnimation?(animName: string, direction: Direction8): boolean;
     /**
@@ -357,6 +359,15 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         for (let i = 0; i < meta.hitFrame && i < meta.durations.length; i++) {
             ticks += meta.durations[i];
         }
+        return ticks * (1000 / 60);
+    }
+
+    getAnimDurationMs(animName: string): number {
+        const meta = this.manager._getAnimMetadata(animName);
+        if (!meta?.durations) return 0;
+        // Same unit as the hit delay: each duration is 1/60s
+        let ticks = 0;
+        for (const duration of meta.durations) ticks += duration;
         return ticks * (1000 / 60);
     }
 

@@ -188,6 +188,21 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         expect(host.validate(state, PEER, attack)).toEqual([]);
     });
 
+    it("hands every observer the strike's timeline and sounds (doc 51 §2)", () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const timing = { hitDelayMs: 283, animMs: 667, sfx: { outcome: 'hit' as const, eff: 1.4 } };
+        const events = host.validate(state, PEER, {
+            kind: 'attack', direction: 'up', moveName: 'Ember', ...timing,
+        });
+        expect(events[0].body).toEqual({
+            kind: 'peerActed', peerId: PEER, direction: 'up', moveName: 'Ember', ...timing,
+        });
+        // …and the HP a strike left names whose strike it was
+        expect(host.setEnemyHp('e1', 4, PEER).body).toEqual({ kind: 'enemyHpSet', enemyId: 'e1', hp: 4, byPeerId: PEER });
+        expect(host.setEnemyHp('e1', 4).body).toEqual({ kind: 'enemyHpSet', enemyId: 'e1', hp: 4 });
+    });
+
     it('doubled travel speed grants two actions per round', () => {
         const host = new FloorHost(2);
         let state = seedCombat(seedState());
