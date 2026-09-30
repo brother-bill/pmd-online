@@ -109,6 +109,140 @@ describe('CrashReportService', () => {
         });
     });
 
+    describe('captureFeedback (the issue report, doc 51 §6)', () => {
+        const report = {
+            message: 'It froze on B4F',
+            tags: { build: 'dev', 'party.size': '2' },
+            attachments: [
+                { filename: 'mp-event-log.json', data: '[]', contentType: 'application/json' },
+            ],
+        };
+
+        /** The SDK once its bundle has run: a client whose uploads the test answers. */
+        function loadedSdk() {
+            let afterSend: ((event: { event_id?: string }, response?: { statusCode?: number }) => void) | null =
+                null;
+            const unsubscribe = vi.fn();
+            const sentry = {
+                captureException: vi.fn(),
+                captureMessage: vi.fn(),
+                captureFeedback: vi.fn(() => 'evt-1'),
+                getClient: () => ({
+                    on: (_hook: string, callback: typeof afterSend) => {
+                        afterSend = callback;
+                        return unsubscribe;
+                    },
+                }),
+                onLoad: (callback: () => void) => callback(),
+            };
+            const answer = (eventId: string, response?: { statusCode?: number }) =>
+                afterSend?.({ event_id: eventId }, response);
+            return { sentry, answer, unsubscribe };
+        }
+
+        function loaderScript(): HTMLScriptElement {
+            const script = [...document.head.querySelectorAll('script')].find(
+                s => s.src === environment.sentryLoaderUrl,
+            )!;
+            script.setAttribute('data-test-sentry', '');
+            return script;
+        }
+
+        beforeEach(() => {
+            vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        });
+
+        it('with no tracker configured, logs the report, fetches nothing and never says sent', async () => {
+            const info = vi.mocked(console.info);
+            // Even with an SDK on the page (a browser extension's, say): no call.
+            const { sentry } = loadedSdk();
+            (window as LoaderWindow).Sentry = sentry;
+            const reports = TestBed.inject(CrashReportService);
+            const before = document.head.querySelectorAll('script').length;
+            await expect(reports.captureFeedback(report)).resolves.toBe('unavailable');
+            expect(sentry.captureFeedback).not.toHaveBeenCalled();
+            expect(document.head.querySelectorAll('script').length).toBe(before);
+            expect(info).toHaveBeenCalledWith('[crash-report] feedback', report.tags, report.message, {
+                attachments: ['mp-event-log.json'],
+            });
+        });
+
+        it('sends the message with the attachments, no name and no email, and is sent only on a 2xx', async () => {
+            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+            const reports = TestBed.inject(CrashReportService);
+            const outcome = reports.captureFeedback(report);
+
+            const { sentry, answer, unsubscribe } = loadedSdk();
+            (window as LoaderWindow).Sentry = sentry;
+            loaderScript().onload?.(new Event('load'));
+
+            expect(sentry.captureFeedback).toHaveBeenCalledOnce();
+            expect(sentry.captureFeedback).toHaveBeenCalledWith(
+                { message: report.message, tags: report.tags },
+                { attachments: report.attachments },
+            );
+            const [feedback] = sentry.captureFeedback.mock.calls[0] as unknown as [object];
+            expect(feedback).not.toHaveProperty('name');
+            expect(feedback).not.toHaveProperty('email');
+
+            // Somebody else's upload is not ours.
+            answer('evt-other', { statusCode: 200 });
+            answer('evt-1', { statusCode: 200 });
+            await expect(outcome).resolves.toBe('sent');
+            expect(unsubscribe).toHaveBeenCalled();
+        });
+
+        it('a failed upload (the transport answers without a 2xx) is blocked, not sent', async () => {
+            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+            const { sentry, answer } = loadedSdk();
+            (window as LoaderWindow).Sentry = sentry;
+            const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
+            answer('evt-1', {});
+            await expect(outcome).resolves.toBe('blocked');
+        });
+
+        it('an SDK without captureFeedback is unavailable, and nothing is sent in its place', async () => {
+            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+            const { sentry } = loadedSdk();
+            const old = { ...sentry, captureFeedback: undefined };
+            (window as LoaderWindow).Sentry = old;
+            await expect(TestBed.inject(CrashReportService).captureFeedback(report)).resolves.toBe(
+                'unavailable',
+            );
+            expect(sentry.captureMessage).not.toHaveBeenCalled();
+            expect(sentry.captureException).not.toHaveBeenCalled();
+        });
+
+        it('a blocked loader script is blocked', async () => {
+            environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+            const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
+            loaderScript().onerror?.(new Event('error'));
+            await expect(outcome).resolves.toBe('blocked');
+        });
+
+        it('a bundle that never runs ends at the bound as blocked, and a late one sends nothing', async () => {
+            vi.useFakeTimers();
+            try {
+                environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+                const { sentry } = loadedSdk();
+                let onLoad: (() => void) | null = null;
+                (window as LoaderWindow).Sentry = {
+                    ...sentry,
+                    onLoad: (callback: () => void) => {
+                        onLoad = callback;
+                    },
+                };
+                const outcome = TestBed.inject(CrashReportService).captureFeedback(report);
+                vi.advanceTimersByTime(BALANCE.issueReportSendTimeoutMs);
+                await expect(outcome).resolves.toBe('blocked');
+                (onLoad as (() => void) | null)?.();
+                expect(sentry.captureFeedback).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     describe('sentryInitOptions', () => {
         it('is errors only: every sampled feature is an explicit 0, over the loader defaults of 1 / 0.1 / 1', () => {
             const { integrations, ...options } = sentryInitOptions('2026.09.29+abc1234');

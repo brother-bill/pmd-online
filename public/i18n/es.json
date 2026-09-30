@@ -2884,6 +2884,27 @@
                 "revisionSingularity": "singularity {{singularity}}"
             }
         },
+        "issueReport": {
+            "open": "¿Tienes problemas? Envía un informe",
+            "title": "Enviar un informe",
+            "messageLabel": "¿Qué ha pasado? (opcional)",
+            "count": "{{count}} / {{max}} caracteres",
+            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
+            "send": "Enviar informe",
+            "retry": "Reintentar",
+            "sending": "Enviando…",
+            "copy": "Copiar informe",
+            "close": "Cerrar",
+            "copied": "Informe copiado al portapapeles.",
+            "fallbackLabel": "Tu informe (selecciónalo y cópialo)",
+            "select": "Seleccionar todo",
+            "status": {
+                "sending": "Enviando tu informe…",
+                "sent": "Informe enviado. ¡Gracias!",
+                "blocked": "No se pudo enviar el informe. Puede que un bloqueador de anuncios o la red lo hayan impedido. Vuelve a intentarlo o cópialo.",
+                "unavailable": "Esta versión del juego no puede enviar informes. Puedes copiarlo."
+            }
+        },
         "cast": {
             "shop": {
                 "name": "Kecleon (Provisiones)"

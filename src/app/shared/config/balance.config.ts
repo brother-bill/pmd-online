@@ -360,6 +360,16 @@ export const BALANCE = {
     crashReportMaxDistinctPerSession: 20,
 
     /**
+     * The player's issue report (doc 51 §6): the most characters the message
+     * box takes, and how long a send may wait for Sentry to answer — the
+     * loader, its SDK bundle and the upload together — before the dialog
+     * stops waiting, says it could not confirm the send and offers the copy
+     * fallback. A give-up bound, not balance.
+     */
+    issueReportMaxChars: 1000,
+    issueReportSendTimeoutMs: 20_000,
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
