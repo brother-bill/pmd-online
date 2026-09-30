@@ -33,7 +33,7 @@ function seedState(): FloorSimState {
     state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
     state = upsertPeer(state, PEER, { x: 30, y: 30 }, 1);
     state = upsertPeer(state, BYSTANDER, { x: 60, y: 60 }, 2);
-    return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 7, y: 6 }, dir: 'down' }]);
+    return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 7, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
 }
 
 /** Feed one peer's step through the host so it is ordered like a real one. */

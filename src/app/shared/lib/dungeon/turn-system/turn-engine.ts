@@ -1885,6 +1885,50 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Place an enemy the HOST placed (doc 51 §3 C): on its tile when it can
+     * be had — a teammate mirror yields it, as in `addEnemy` — and on the
+     * nearest free one when a real body holds it. `addEnemy` alone destroyed
+     * the copy, so the enemy stood on every screen but this one.
+     *
+     * The shared state keeps the host's tile; the drift back-stop walks the
+     * body onto it once whoever holds it moves off. False only when no tile
+     * within reach is free, and then the enemy is destroyed, as `addEnemy`
+     * would have.
+     */
+    addReplicatedEnemy(enemy: DungeonEntity & { warpTo(pos: GridPosition): void }): boolean {
+        const occupant = this.entityGrid.getAt(enemy.position);
+        if (occupant && occupant.id !== enemy.id && !occupant.isRemotePeer) {
+            const free = this.findNearestFreeTile(enemy, enemy.position);
+            if (!free) {
+                enemy.destroy();
+                return false;
+            }
+            enemy.warpTo(free);
+        }
+        return this.addEnemy(enemy);
+    }
+
+    /**
+     * Swap one enemy body for another under the same id (doc 51 §3 — the
+     * roster repair's re-species). The old body leaves without the
+     * annihilation check `removeEntity` runs: the floor is never one enemy
+     * short, even between the two halves, so a boss floor cannot be "won"
+     * by a repair. The new body is placed like any replicated one
+     * (`addReplicatedEnemy`), on whatever tile it was built for.
+     */
+    replaceEnemy(
+        previous: DungeonEntity,
+        next: DungeonEntity & { warpTo(pos: GridPosition): void },
+    ): boolean {
+        this.entityGrid.remove(previous);
+        this.ppTracker.removeEntity(previous.id);
+        this.enemies = this.enemies.filter(e => e !== previous);
+        this.replicatedMoveAnims.delete(previous.id);
+        previous.destroy();
+        return this.addReplicatedEnemy(next);
+    }
+
+    /**
      * The OTHER half of the travel-speed scale, and the one place it is
      * spelled: a half-speed entity (`travelSpeed` 0.5 — Slow Trap, String
      * Shot) takes its turn every OTHER turn. Above 1 is the sub-rounds

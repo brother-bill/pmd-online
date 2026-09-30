@@ -541,7 +541,11 @@ describe('parse gate — floor snapshots', () => {
             reinforcements: [
                 { enemyId: 'enemy-9', species: 'Caterpie', level: 7, at: { x: 2, y: 2 } },
             ],
-            enemies: { 'enemy-2': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1 } },
+            enemies: {
+                'enemy-2': { pos: { x: 4, y: 9 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true },
+                // Minted by an event before anybody told us who it is.
+                'enemy-3': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1, species: '', level: 0, shiny: false },
+            },
         };
     }
 
@@ -603,6 +607,41 @@ describe('parse gate — floor snapshots', () => {
             parseFloorSnapshot({ ...sampleState(), items: { '5,6': { id: 'i', itemKey: 'x_cash', count: 1 } } }),
         ).toBeNull();
         for (const raw of HOSTILE) expect(parseFloorSnapshot(raw)).toBeNull();
+    });
+
+    /**
+     * Enemy identity (doc 51 §3) is what the state hash and the scene's
+     * roster repair read, so a snapshot entry without it is refused rather
+     * than defaulted: a guessed species would be spawned on screen.
+     */
+    it('checks every enemy entry\'s species, level and shininess', () => {
+        const withEnemy = (enemy: Record<string, unknown>) => ({
+            ...sampleState(),
+            enemies: { 'enemy-2': enemy },
+        });
+        const honest = { pos: { x: 4, y: 9 }, dir: 'down', hp: 12, species: 'Caterpie', level: 7, shiny: true };
+        expect(parseFloorSnapshot(withEnemy(honest))?.enemies).toEqual({ 'enemy-2': honest });
+        for (const field of ['species', 'level', 'shiny']) {
+            const missing: Record<string, unknown> = { ...honest };
+            delete missing[field];
+            expect(parseFloorSnapshot(withEnemy(missing))).toBeNull();
+        }
+        for (const forged of [
+            { ...honest, species: 7 },
+            { ...honest, species: 'x'.repeat(65) },
+            { ...honest, level: 201 },
+            { ...honest, level: 2.5 },
+            { ...honest, level: -1 },
+            { ...honest, shiny: 'yes' },
+            // Half a sentinel is not a state any reducer writes.
+            { ...honest, species: '' },
+            { ...honest, level: 0 },
+        ]) {
+            expect(parseFloorSnapshot(withEnemy(forged))).toBeNull();
+        }
+        // The whole "not known yet" identity is honest traffic.
+        const unknown = { ...honest, species: '', level: 0, shiny: false };
+        expect(parseFloorSnapshot(withEnemy(unknown))?.enemies).toEqual({ 'enemy-2': unknown });
     });
 
     it('refuses a match on a floor with no teams — that is not a state we reduce', () => {

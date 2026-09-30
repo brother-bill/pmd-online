@@ -291,7 +291,7 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
         state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
         state = upsertPeer(state, PEER, { x: 7, y: 7 }, 0);
         state = upsertPeer(state, FAR, { x: 60, y: 60 }, 9);
-        return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 6, y: 6 }, dir: 'down' }]);
+        return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
     }
 
     /** Host-ordered play: everyone reports in, then `killer` swings. */
