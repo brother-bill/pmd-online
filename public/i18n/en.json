@@ -3769,6 +3769,27 @@
                 "revisionSingularity": "singularity {{singularity}}"
             }
         },
+        "issueReport": {
+            "open": "Experiencing issues? Send a report",
+            "title": "Send a report",
+            "messageLabel": "What happened? (optional)",
+            "count": "{{count}} / {{max}} characters",
+            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems) and the recent multiplayer log. No names, no chat and no account details.",
+            "send": "Send report",
+            "retry": "Try again",
+            "sending": "Sending…",
+            "copy": "Copy report",
+            "close": "Close",
+            "copied": "Report copied to the clipboard.",
+            "fallbackLabel": "Your report (select it and copy)",
+            "select": "Select all",
+            "status": {
+                "sending": "Sending your report…",
+                "sent": "Report sent. Thank you!",
+                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
+                "unavailable": "This version of the game cannot send reports. You can copy it instead."
+            }
+        },
         "cast": {
             "shop": {
                 "name": "Kecleon (Provisions)"

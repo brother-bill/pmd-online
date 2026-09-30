@@ -1,0 +1,85 @@
+import { Injectable, inject } from '@angular/core';
+import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    buildIssueReportSummary,
+    formatIssueReportText,
+    issueReportAttachments,
+    issueReportTags,
+    type IssueReportSummary,
+} from '../../../shared/lib/multiplayer/issue-report';
+import type { PartyConnectionDiagnostics } from '../../../shared/lib/multiplayer/connection-diagnostics';
+import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
+import { BuildVersionService } from '../build-version/build-version.service';
+import { CrashReportService, type FeedbackOutcome } from '../crash-report/crash-report.service';
+import { MpEventLogService } from '../party/mp-event-log.service';
+import { PartySessionService } from '../party/party-session.service';
+
+/** One report, taken at the moment the player pressed Send. */
+export interface IssueReport {
+    message: string;
+    summary: IssueReportSummary;
+    log: MpLogEntry[];
+}
+
+/**
+ * What Sentry's feedback inbox shows for a report sent with no words: the
+ * log and summary are still worth having, and a pad player cannot type.
+ * For the developer reading it, so not translated.
+ */
+export const ISSUE_REPORT_NO_MESSAGE = '(no message: sent with the log only)';
+
+/**
+ * "Experiencing issues? Send a report" (doc 51 §6): gathers the anonymised
+ * summary (`issue-report.ts`), the multiplayer event log and the build, and
+ * hands them to `CrashReportService.captureFeedback`.
+ */
+@Injectable({ providedIn: 'root' })
+export class IssueReportService {
+    private readonly session = inject(PartySessionService);
+    private readonly eventLog = inject(MpEventLogService);
+    private readonly build = inject(BuildVersionService);
+    private readonly crashReports = inject(CrashReportService);
+
+    /** The report as it stands now. The ICE routes are read from the party's links, so this awaits. */
+    async prepare(message: string): Promise<IssueReport> {
+        const inParty = this.session.isActive();
+        let diagnostics: PartyConnectionDiagnostics | null = null;
+        if (inParty) {
+            try {
+                diagnostics = await this.session.connectionDiagnostics();
+            } catch {
+                // The routes are one field of many: report without them.
+            }
+        }
+        const { location, floor } = this.session.localWhereabouts();
+        const summary = buildIssueReportSummary({
+            build: this.build.version(),
+            inParty,
+            connectedPeers: this.session.peers().length,
+            inWorld: this.session.inWorld(),
+            location,
+            floor,
+            log: this.eventLog.summary(),
+            diagnostics,
+            alias: peerId => this.eventLog.alias(peerId),
+        });
+        return {
+            message: message.trim().slice(0, BALANCE.issueReportMaxChars),
+            summary,
+            log: this.eventLog.snapshot(),
+        };
+    }
+
+    send(report: IssueReport): Promise<FeedbackOutcome> {
+        return this.crashReports.captureFeedback({
+            message: report.message || ISSUE_REPORT_NO_MESSAGE,
+            tags: issueReportTags(report.summary),
+            attachments: issueReportAttachments(report.summary, report.log),
+        });
+    }
+
+    /** The copy fallback's text: the same message, summary and log. */
+    text(report: IssueReport): string {
+        return formatIssueReportText(report.message, report.summary, report.log);
+    }
+}
