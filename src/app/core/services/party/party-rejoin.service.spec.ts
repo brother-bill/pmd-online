@@ -6,6 +6,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { PartyRejoinService } from './party-rejoin.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import type { PresenceLocation } from './party-session.service';
+import { MpEventLogService } from './mp-event-log.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from './remembered-party';
 
@@ -110,16 +111,19 @@ describe('PartyRejoinService', () => {
     let run: DungeonRunService;
     let relayLock: FakeRelayLock;
     let relaySockets: Record<string, { readyState: number }>;
+    let eventLog: { system: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {
         vi.useFakeTimers();
         relayLock = new FakeRelayLock();
         relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
+        eventLog = { system: vi.fn() };
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
                 { provide: RELAY_RECONNECT, useValue: relayLock },
                 { provide: RELAY_SOCKETS, useValue: () => relaySockets },
+                { provide: MpEventLogService, useValue: eventLog },
             ],
         });
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
@@ -664,6 +668,29 @@ describe('PartyRejoinService', () => {
             // A later hide is ours again.
             setVisibility('hidden');
             expect(relayLock.pauses).toBe(2);
+        });
+
+        it('records every take and release in the multiplayer event log, counts only', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            relaySockets['wss://b'] = { readyState: 3 };
+            setVisibility('visible');
+            expect(eventLog.system.mock.calls).toEqual([
+                ['party', 'relay-lock', { detail: 'pause open:1 closed:1' }],
+                ['party', 'relay-lock', { detail: 'resume open:0 closed:2 no live links' }],
+            ]);
+            // Never a relay URL: that is the log's rule, not only this entry's.
+            expect(JSON.stringify(eventLog.system.mock.calls)).not.toContain('wss://');
+        });
+
+        it('logs a release it left to Trystero while offline', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            setVisibility('visible');
+            expect(eventLog.system).toHaveBeenLastCalledWith('party', 'relay-lock', {
+                detail: 'left to trystero (offline)',
+            });
         });
 
         it('never leaves the process-wide lock held by a service that is gone', () => {

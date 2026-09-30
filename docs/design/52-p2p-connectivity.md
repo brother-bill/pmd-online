@@ -364,6 +364,24 @@ In order of likelihood:
    (ticket 6):** the longer window; Try again; and on `visibilitychange` →
    visible, while in a party with no live links, nudge Trystero's relay
    reconnect instead of waiting out the backoff.
+   **As built (ticket 6, 2026-09-30).** Trystero 0.25.2 has no call that
+   shortens a backoff already scheduled. A relay socket's `onclose` either
+   waits `random() × period` (3.3 s doubling to 60 s) or, while the
+   process-wide reconnect lock is held, waits on the lock. Releasing it
+   reconnects every waiting socket at once. That lock
+   (`pauseRelayReconnection` / `resumeRelayReconnection`) is the one
+   supported trigger, and it is what Trystero's own `online` / `offline`
+   listeners call. So `PartyRejoinService` takes it when the page goes
+   hidden while in a party, and releases it on visible, whether or not
+   links are live, because a held lock parks every socket. It does not
+   release while `navigator.onLine` is false, when the lock is Trystero's
+   (`relay-reconnect.ts`, token `RELAY_RECONNECT`).
+   **The trade-off, accepted by the owner (2026-09-30):** a hidden DESKTOP
+   tab whose relay socket drops cannot be found by a teammate's reload until
+   that tab is brought back. It needs both at once, and the case this is
+   for, a backgrounded iPhone, is the one the owner reported. Every take and
+   release is a `relay-lock` entry in the multiplayer event log (§4), so a
+   report shows when it happened.
 4. **The old id is never said goodbye to.** With no `pagehide` hook, the
    remaining peer learns the old `selfId` is gone only when WebRTC notices:
    the data channel closing, or ICE consent failing, which can take tens of
@@ -462,8 +480,9 @@ log, and adds nothing to the report except its summary line.
 | `ice-route` | once after `connected` | the selected pair's route and relay protocol (`connection-diagnostics.ts`'s reducer, reused) |
 | `turn-creds` | each credential fetch | `ok ttl=3600` / `unconfigured` / `signed-out` / `timeout` / `error` |
 | `relay-sockets` | on `joinRoom`, on every `visibilitychange`, and on each rejoin attempt | open/connecting/closed counts from `getRelaySockets()` (never the URLs) |
-| `rejoin` | every `RejoinStatus` transition in `PartyRejoinService`, and the follow outcome | `rejoining 1/3`, `rejoined`, `empty`, `follow dungeon`, `follow none`, `follow blocked:<reason>` |
+| `rejoin` | every `RejoinStatus` transition in `PartyRejoinService`, and the follow outcome | `rejoining`, `rejoined` (ticket 6 removed the attempts: one window, then Try again), `empty`, `follow dungeon`, `follow none`, `follow blocked:<reason>` |
 | `page` | `visibilitychange`, `pagehide` | `hidden` / `visible` / `pagehide persisted=…` |
+| `relay-lock` | **landed with ticket 6.** `PartyRejoinService` taking Trystero's relay-reconnect lock on hide (in a party) and releasing it on visible (§3.2 cause 3) | `pause open:2 closed:0`, `resume open:0 closed:2 no live links`, `left to trystero (offline)` |
 
 **How the PCs are reached.** Trystero creates its peer connections
 internally, and `room.getPeers()` returns only connected ones. So a pairing

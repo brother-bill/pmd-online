@@ -3,6 +3,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { mplog, sid } from '../../../shared/lib/multiplayer/mp-debug';
 import type { PartyWhereabouts, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
+import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import type { RememberedParty } from './remembered-party';
@@ -82,6 +83,8 @@ export class PartyRejoinService {
     private readonly document = inject(DOCUMENT);
     private readonly relaySockets = inject(RELAY_SOCKETS);
     private readonly relayReconnect = inject(RELAY_RECONNECT);
+    /** The relay lock is logged, so the trade-off it makes shows up in a report. */
+    private readonly eventLog = inject(MpEventLogService);
 
     private readonly _status = signal<RejoinStatus>('idle');
     private readonly _code = signal<string | null>(null);
@@ -498,24 +501,40 @@ export class PartyRejoinService {
      * Released even when links are live — a held lock would park every relay
      * socket forever — but not while the browser reports itself offline:
      * then the lock is Trystero's own, and its `online` listener lifts it.
+     *
+     * The cost, accepted for the backgrounded-iPhone case (owner, 2026-09-30):
+     * a hidden DESKTOP tab whose relay socket drops cannot be found by a
+     * teammate's reload until it is brought back. Every take and release is a
+     * `relay-lock` entry in the multiplayer event log, with the socket counts,
+     * so a report shows when that happened.
      */
     private visibilityChanged(): void {
         if (this.document.visibilityState === 'hidden') {
             if (this.holdingRelayLock || !this.session.isActive()) return;
             this.holdingRelayLock = true;
             this.relayReconnect.pause();
+            this.eventLog.system('party', 'relay-lock', { detail: `pause ${this.relayCounts()}` });
             return;
         }
         if (!this.holdingRelayLock) return;
         this.holdingRelayLock = false;
-        if (this.document.defaultView?.navigator.onLine === false) return;
-        const sockets = Object.values(this.relaySockets() ?? {});
-        const closed = sockets.filter(socket => socket?.readyState !== 1).length;
-        mplog(
-            'host',
-            `foreground: relay reconnect released (${closed}/${sockets.length} not open,` +
-                ` ${this.session.hasLivePeers() ? 'links live' : 'no live links'})`,
-        );
+        if (this.document.defaultView?.navigator.onLine === false) {
+            this.eventLog.system('party', 'relay-lock', { detail: 'left to trystero (offline)' });
+            return;
+        }
+        const links = this.session.hasLivePeers() ? 'links live' : 'no live links';
+        this.eventLog.system('party', 'relay-lock', { detail: `resume ${this.relayCounts()} ${links}` });
         this.relayReconnect.resume();
+    }
+
+    /**
+     * Relay sockets by state, as `open:2 closed:1` — counts only, never a
+     * URL (doc 49 §3). Read before a resume, so a closed count there is the
+     * sockets the release is about to bring back.
+     */
+    private relayCounts(): string {
+        const sockets = Object.values(this.relaySockets() ?? {});
+        const open = sockets.filter(socket => socket?.readyState === 1).length;
+        return `open:${open} closed:${sockets.length - open}`;
     }
 }
