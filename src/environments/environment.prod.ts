@@ -14,6 +14,10 @@ export const environment = {
      * only, and initialised errors-only — see `CrashReportService`.
      */
     sentryLoaderUrl: 'https://js.sentry-cdn.com/8ca24e97f68771e611cbfb693075489c.min.js',
-    /** The Zosma relay — empty until launch (doc 50 §7.3); see `environment.ts`. */
-    worldUrl: '',
+    /**
+     * The Zosma relay (doc 50 §7.3), launched 2026-09-30, open to every
+     * signed-in player. Who may join is api-time's `pmd.world.open` flag; the
+     * server's `WORLD_OPEN=false` is the kill switch. See `environment.ts`.
+     */
+    worldUrl: 'wss://world.pmd-online.com',
 };

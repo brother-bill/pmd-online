@@ -29,10 +29,10 @@ describe('environments', () => {
         );
     });
 
-    it('no build opens Zosma before launch (doc 50 §7.3)', () => {
-        // Launch is ONE PR that sets the prod value; until then an empty
-        // `worldUrl` means no world UI at all and P2P parties exactly as today.
-        expect(prod.worldUrl).toBe('');
+    it('only the shipped build opens Zosma (doc 50 §7.3)', () => {
+        // Launch set the prod value; dev and e2e stay empty (no world UI, P2P
+        // parties only) — the e2e suite points at its own local relay.
+        expect(prod.worldUrl).toBe('wss://world.pmd-online.com');
         expect(dev.worldUrl).toBe('');
         expect(e2e.worldUrl).toBe('');
     });
