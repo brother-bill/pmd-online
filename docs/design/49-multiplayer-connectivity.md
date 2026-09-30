@@ -86,13 +86,13 @@ upstream's pruned 0.25.4 list:
 | relay-can.zombi.cloudrodion.com | 78 | 39 | |
 | schnorr.me | 100 | 126 | |
 
-**Mixed versions.** A build from before this change still signals on the
-derived five. The one working relay in that set, data.haus, is in the new
-list, so an old client and a new one still meet. The `mixed` row in §4
-shows it. Drop data.haus only once no pre-2026-09-25 build is expected in a
-party. `signaling.config.spec.ts` fails if the list stops sharing a working
-relay with the legacy set, lists a relay proven broken, or falls below three
-hosts.
+**Mixed versions** (superseded 2026-09-30, see the re-probe below). A build
+from before this change still signals on the derived five. The one working
+relay in that set, data.haus, is in the new list, so an old client and a new
+one still meet. The `mixed` row in §4 shows it. Drop data.haus only once no
+pre-2026-09-25 build is expected in a party. `signaling.config.spec.ts`
+fails if the list stops sharing a working relay with the legacy set, lists a
+relay proven broken, or falls below three hosts.
 
 **Fallback and backoff are Trystero's, and they hold.** Each relay is opened
 and announced on separately. One relay that is dead, slow or hanging blocks
@@ -106,6 +106,35 @@ without it.
 (and `-- --all` to scout replacements) when joins get slow, and prune.
 Move a relay into `KNOWN_BROKEN_SIGNALING_RELAYS` only when the probe shows
 it cannot signal, not merely that it is slow.
+
+**Re-probe, 2026-09-30** (doc 52 §3.2 cause 5, ticket 10). Five trials per
+relay, from a US fleet box, pinned list and `--all`. Raw output, the pinned
+relays' NIP-11 `software` and a connect-probe run are in
+[`../audit/2026-09-30-signaling-probe.json`](../audit/2026-09-30-signaling-probe.json).
+
+- **All six pinned relays delivered 5/5**, again in a second full run.
+  Nothing needed pruning, so the list is unchanged: six domains, four
+  implementations (strfry ×2, bucket, nogringo, nostr-rs-relay ×2).
+- **The legacy bridge rule is gone.** The owner waived support for older
+  clients in a party (doc 52), so `LEGACY_DERIVED_RELAYS` and the spec's
+  overlap rule were removed. data.haus stays because it delivered 5/5, not
+  for the overlap. It is the slowest of the six (open about 460 ms, echo
+  about 210 ms from the US). The `legacy` and `mixed` scenarios are gone from
+  `probe-party-connect.mjs`, so the §4 rows for them are history.
+- **Known-broken list.** relay-rpi.edufeed.org (`ephemeral kinds are not
+  accepted`) and hornetstorage.net/relay (rejects the event) were added.
+  Each failed the same way on both dates. relay.mostro.network was
+  **removed**: it delivered 10/10 today after its silence on 09-25. It is
+  not pinned, because it serves the Mostro app and has been silent once.
+- **Across all 47 defaults, 25 delivered 5/5** (21 at 3/3 on 09-25). nos.lol
+  now delivers from Node too, which bears out the "not proven, not dead"
+  caveat above. relay.damus.io refused some upgrades (2/5), which looks like
+  rate limiting.
+- **Connect probe:** `pinned` paired 3/3 (242 to 540 ms), `dead-first` paired
+  3/3 (264 to 343 ms), and `all-dead` (the five known-broken relays) did not
+  pair, as expected.
+- The spec now counts **domains** (the last two host labels), not host
+  names, toward its floor of three.
 
 ## §3 Diagnostics: what a browser can tell us
 

@@ -16,8 +16,6 @@
  *
  * Scenarios:
  *   pinned     both sides on PARTY_SIGNALING_RELAYS (this build)
- *   legacy     both sides on LEGACY_DERIVED_RELAYS (every earlier build)
- *   mixed      one side each (a party that straddles the update)
  *   dead-first both on [strfry.openhoofd.nl, ...pinned]: a dead relay FIRST
  *              in the list must not delay or block pairing
  *   all-dead   both on known-broken relays only: must NOT pair, and must
@@ -31,7 +29,7 @@
  *
  * Usage (from apps/pmd-online):
  *   node docs/audit/probe-party-connect.mjs                  # every scenario, 3 runs
- *   node docs/audit/probe-party-connect.mjs --runs 5 --only pinned,mixed --json
+ *   node docs/audit/probe-party-connect.mjs --runs 5 --only pinned,dead-first --json
  */
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
@@ -57,13 +55,10 @@ const listOf = name => {
     return [...block[1].matchAll(/'(wss:\/\/[^']+)'/g)].map(m => m[1]);
 };
 const PINNED = listOf('PARTY_SIGNALING_RELAYS');
-const LEGACY = listOf('LEGACY_DERIVED_RELAYS');
 const BROKEN = listOf('KNOWN_BROKEN_SIGNALING_RELAYS');
 
 const SCENARIOS = [
     { name: 'pinned', a: PINNED, b: PINNED, expectPair: true },
-    { name: 'legacy', a: LEGACY, b: LEGACY, expectPair: true },
-    { name: 'mixed', a: LEGACY, b: PINNED, expectPair: true },
     { name: 'dead-first', a: ['wss://strfry.openhoofd.nl', ...PINNED], b: ['wss://strfry.openhoofd.nl', ...PINNED], expectPair: true },
     { name: 'all-dead', a: BROKEN, b: BROKEN, expectPair: false },
 ].filter(s => !ONLY.length || ONLY.includes(s.name));
