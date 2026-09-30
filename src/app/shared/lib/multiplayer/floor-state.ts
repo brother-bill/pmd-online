@@ -760,6 +760,17 @@ export function roundShouldAdvance(before: FloorSimState, after: FloorSimState):
     return dangerEnded || obligationRosterEmptied;
 }
 
+/**
+ * Does the co-op turn timeout run on this floor at all? Only with two or
+ * more players STANDING on it (owner, 2026-09-30: "when playing alone, we
+ * don't need this timer"). Alone includes a party whose every other member
+ * is down or parked on the stairs: nobody else can take a turn, so a clock
+ * would only ever skip the one player still deciding.
+ */
+export function turnClockApplies(state: FloorSimState): boolean {
+    return activePeers(state).length >= 2;
+}
+
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
     const engaged = engagedPeers(state);

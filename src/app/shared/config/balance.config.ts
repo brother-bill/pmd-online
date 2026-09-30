@@ -142,8 +142,38 @@ export const BALANCE = {
      * the wait is reported as a desync rather than held forever.
      */
     floorHostHandoverTimeoutMs: 15_000,
-    /** Party stairs wait before the floor advances without full quorum. */
-    stairsVoteMs: 30_000,
+    /**
+     * Party stairs wait before the floor advances without full quorum.
+     * 10s since 2026-09-30 (owner: "it should only take 10 seconds, not 30,
+     * to pull everyone into the next floor"). The log lines that announce
+     * the wait print this number, so they cannot drift from it.
+     */
+    stairsVoteMs: 10_000,
+    /**
+     * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
+     * seconds, it should just skip the player's turn to try to unsoftlock").
+     * A player the round is waiting on who has not acted this long has the
+     * rest of their turn resolved as a wait by the floor host
+     * (`FloorHost.timeoutRound`). Each player's clock starts when the round
+     * starts waiting on THEM — a new round, the step that brought them into
+     * combat range, or their previous action of a two-action turn — never at
+     * some earlier round boundary. Replaced the 60s `ROUND_TIMER_MS` AFK
+     * backstop. Only armed with two or more players standing on the floor:
+     * alone (solo, or everyone else down or on the stairs) there is no timer.
+     */
+    coopTurnTimeoutMs: 15_000,
+    /**
+     * How long a co-op turn runs before its clock is SHOWN (over the player's
+     * sprite and in the party sidebar), so an ordinary turn never flashes a
+     * countdown. The clock appears with `coopTurnTimeoutMs - this` left.
+     */
+    coopTurnClockGraceMs: 5_000,
+    /**
+     * The host found an overdue turn clock it could not act on yet (mid
+     * replay, or the player is watching a cutscene): it looks again after
+     * this long instead of spinning on the same deadline.
+     */
+    coopTurnClockRetryMs: 1_000,
 
     /**
      * Reload → rejoin (doc 10 §2 session lifecycle).

@@ -37,6 +37,7 @@ interface FakePresence {
     location: 'dungeon' | 'hub';
     hp: number;
     maxHp: number;
+    inCutscene?: number;
 }
 
 /**
@@ -2288,5 +2289,145 @@ describe('FloorSyncService.hostId', () => {
             'aaa-next',
         );
         expect(sync.hostId()).toBe('aaa-next');
+    });
+});
+
+describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)', () => {
+    const HOST_ID = 'aaa';
+    const GUEST = 'bbb';
+    const SPAWNS = [
+        { peerId: HOST_ID, pos: { x: 5, y: 5 }, roomIndex: 0 },
+        { peerId: GUEST, pos: { x: 6, y: 5 }, roomIndex: 0 },
+    ];
+    /** In combat range of both spawns: every round gates on both players. */
+    const FIGHT = [{ enemyId: 'enemy-0', pos: { x: 7, y: 6 }, dir: 'down' }];
+
+    let clients: FloorSyncService[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        clients = [];
+    });
+
+    afterEach(() => {
+        for (const sync of clients) sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    function party(net: FakeNet) {
+        const host = net.client(HOST_ID);
+        const guest = net.client(GUEST);
+        host.session.presence = [dungeonPresence(GUEST, 1)];
+        guest.session.presence = [dungeonPresence(HOST_ID, 1)];
+        for (const side of [host, guest]) {
+            clients.push(side.sync);
+            side.sync.startFloor(1);
+            side.sync.seedExpectedPeers(SPAWNS);
+            side.sync.seedFloorEnemies(FIGHT);
+        }
+        net.flush();
+        expect(host.sync.isHosting()).toBe(true);
+        expect(guest.sync.isHosting()).toBe(false);
+        return { host, guest };
+    }
+
+    const timedOut = (sent: FloorEvent[]) =>
+        sent.filter(e => e.body.kind === 'peerWaited' && e.body.timedOut === true);
+
+    it('skips the stalled player’s turn once, at 15s, and the round goes on on both clients', async () => {
+        const net = new FakeNet();
+        const { host, guest } = party(net);
+        const skipped = { host: vi.fn(), guest: vi.fn() };
+        host.sync.onTurnTimedOut = skipped.host;
+        guest.sync.onTurnTimedOut = skipped.guest;
+
+        // The host takes its turn; the guest sits on theirs.
+        host.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect(host.sync.round()).toBe(0);
+        expect(guest.sync.myTurn()).toBe(true);
+        // Both screens run the guest's clock, and only the guest's.
+        expect([...host.sync.turnClocks().keys()]).toEqual([GUEST]);
+        expect([...guest.sync.turnClocks().keys()]).toEqual([GUEST]);
+
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs - 1);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(0);
+        expect(host.sync.round()).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(1);
+        net.flush();
+        expect(timedOut(host.session.sent).map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: GUEST, timedOut: true },
+        ]);
+        expect(host.sync.round()).toBe(1);
+        expect(guest.sync.round()).toBe(1);
+        expect(skipped.host.mock.calls).toEqual([[GUEST]]);
+        expect(skipped.guest.mock.calls).toEqual([[GUEST]]);
+
+        // Round 1 is an ordinary round: both act, nobody is skipped.
+        expect(host.sync.myTurn()).toBe(true);
+        expect(guest.sync.myTurn()).toBe(true);
+        host.sync.submitIntent({ kind: 'wait' });
+        guest.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect(host.sync.round()).toBe(2);
+        expect(guest.sync.round()).toBe(2);
+        expect(timedOut(host.session.sent)).toHaveLength(1);
+    });
+
+    it('starts a player’s clock when the round starts waiting on them, not at the last round boundary', async () => {
+        const net = new FakeNet();
+        const { host, guest } = party(net);
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs - 2_000);
+        net.flush();
+        // Both were owed a turn all along; the guest acts late, and the
+        // host's own clock has not been reset by it.
+        guest.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        expect([...host.sync.turnClocks().keys()]).toEqual([HOST_ID]);
+        await vi.advanceTimersByTimeAsync(2_000);
+        net.flush();
+        expect(timedOut(host.session.sent).map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: HOST_ID, timedOut: true },
+        ]);
+        expect(guest.sync.round()).toBe(1);
+        // Round 1 starts a fresh 15s for both.
+        const deadline = host.sync.turnClocks().get(GUEST)!;
+        expect(deadline - Date.now()).toBe(BALANCE.coopTurnTimeoutMs);
+        expect(guest.sync.turnClocks().get(GUEST)).toBe(deadline);
+    });
+
+    it('never arms alone: a solo floor runs no clock at all', async () => {
+        const net = new FakeNet();
+        const solo = net.client(HOST_ID);
+        clients.push(solo.sync);
+        solo.sync.startFloor(1);
+        solo.sync.seedExpectedPeers([SPAWNS[0]]);
+        solo.sync.seedFloorEnemies(FIGHT);
+        expect(solo.sync.isHosting()).toBe(true);
+        expect(solo.sync.turnClocks().size).toBe(0);
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs * 10);
+        net.flush();
+        expect(timedOut(solo.session.sent)).toHaveLength(0);
+        expect(solo.sync.round()).toBe(0);
+        expect(solo.sync.myTurn()).toBe(true);
+    });
+
+    it('waits for a cutscene watcher instead of skipping them', async () => {
+        const net = new FakeNet();
+        const { host } = party(net);
+        host.session.presence = [{ ...dungeonPresence(GUEST, 1), inCutscene: 1 }];
+        host.sync.submitIntent({ kind: 'wait' });
+        net.flush();
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnTimeoutMs * 3);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(0);
+        // The cinematic ends: the next check skips them.
+        host.session.presence = [dungeonPresence(GUEST, 1)];
+        await vi.advanceTimersByTimeAsync(BALANCE.coopTurnClockRetryMs);
+        net.flush();
+        expect(timedOut(host.session.sent)).toHaveLength(1);
+        expect(host.sync.round()).toBe(1);
     });
 });

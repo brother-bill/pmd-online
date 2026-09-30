@@ -23,6 +23,7 @@ import {
     peersInDanger,
     roundLaggards,
     roundShouldAdvance,
+    turnClockApplies,
     seedEnemies,
     seedEscorts,
     seedMissionFloorItems,
@@ -63,7 +64,6 @@ import {
     FLOOR_SWEEP_INTERVAL_MS,
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
-    ROUND_TIMER_MS,
     SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
@@ -498,7 +498,6 @@ export class FloorSyncService {
         );
         this.pendingSpends = [];
         this.lastActions.clear();
-        this.armRoundTimer();
         // The items half of the adoption, through the ONE ledger path (the
         // snatch ruling, 2026-09-21). A cold joiner built its floor from the
         // run seed, so what it needs is the difference: tiles already
@@ -515,7 +514,12 @@ export class FloorSyncService {
         if (reason === 'handover') this.sweepIntentOutbox();
     }
 
+    /** Host only: the co-op turn timeout, on the earliest turn clock. */
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Epoch ms `roundTimer` fires at (0 = not armed). */
+    private turnTimerDue = 0;
+    /** When each laggard's current turn started, and at which (round, spent). */
+    private turnClockSince = new Map<string, { round: number; spent: number; since: number }>();
     private hashTimer: ReturnType<typeof setInterval> | null = null;
     private sweepTimer: ReturnType<typeof setInterval> | null = null;
     /** Presence-sweep strikes per peer (host only) — see sweepDepartedPeers. */
@@ -564,14 +568,15 @@ export class FloorSyncService {
 
     private readonly _round = signal(0);
     /**
-     * When the current round's AFK backstop fires (epoch ms), or 0 while no
-     * round is running. Every client arms the same `ROUND_TIMER_MS` window on
-     * the same ordered `roundAdvanced`, so a non-host can show the countdown
-     * without the host having to publish it — and that countdown is what the
-     * HUD's "waiting for <name>" line spends, so a player who IS stuck can
-     * see how long the wait can still last instead of guessing.
+     * Co-op turn clocks (owner report 2026-09-30): peer id → the epoch ms at
+     * which that player's turn times out, for every player the round is
+     * waiting on. Empty with fewer than two players standing on the floor —
+     * alone there is no timer at all. Every client derives the same clocks
+     * from the same ordered events (`updateTurnClocks`), so the countdown
+     * over a sprite agrees on both screens to within a network hop; only
+     * the HOST acts on one (`onTurnClockExpired`).
      */
-    private readonly _roundDeadline = signal(0);
+    private readonly _turnClocks = signal<ReadonlyMap<string, number>>(new Map());
     private readonly _myTurn = signal(true);
     private readonly _roundPeers = signal<RoundPeerStatus[]>([]);
     private readonly _syncing = signal(false);
@@ -582,8 +587,8 @@ export class FloorSyncService {
 
     /** Current world round (doc 10 §3). */
     readonly round = this._round.asReadonly();
-    /** Epoch ms the round's AFK backstop expires at (0 = no round running). */
-    readonly roundDeadline = this._roundDeadline.asReadonly();
+    /** Peer id → epoch ms their co-op turn times out (see `_turnClocks`). */
+    readonly turnClocks = this._turnClocks.asReadonly();
     /** Do I still have actions left this round? Gates the local engine. */
     readonly myTurn = this._myTurn.asReadonly();
     /** Per-peer spent/allowance/last-action — the round HUD reads this. */
@@ -763,6 +768,12 @@ export class FloorSyncService {
      * broadcasts the resulting enemyActed events.
      */
     onRoundAdvanced?: (round: number, engaged: boolean) => void | Promise<void>;
+    /**
+     * The host resolved this player's turn as a wait: they sat on it past
+     * `BALANCE.coopTurnTimeoutMs` (owner report 2026-09-30). Ordered, so
+     * every client hears it at the same seq; the scene logs it.
+     */
+    onTurnTimedOut?: (peerId: string) => void;
     /** Sparring: a seat went down (doc 25 §5) — the arena narrates it. */
     onPeerFainted?: (peerId: string, byPeerId?: string) => void;
     /** Sparring: a seat gave up, or the sweep proved them gone. */
@@ -1116,7 +1127,6 @@ export class FloorSyncService {
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
-        this.armRoundTimer();
         this._syncing.set(true);
         this.refreshRoundSignals();
     }
@@ -1199,6 +1209,7 @@ export class FloorSyncService {
         this.pendingWorldReports = [];
         this._desync.set(null);
         this.onRoundAdvanced = undefined;
+        this.onTurnTimedOut = undefined;
         this.onMatchEnded = undefined;
         this.onMatchRestarted = undefined;
         this.selfVitals = undefined;
@@ -1236,7 +1247,9 @@ export class FloorSyncService {
         this.intentResends = 0;
         this.intentGiveUps = 0;
         this._round.set(0);
-        this._roundDeadline.set(0);
+        this._turnClocks.set(new Map());
+        this.turnClockSince.clear();
+        this.turnTimerDue = 0;
         this._myTurn.set(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
@@ -2186,6 +2199,11 @@ export class FloorSyncService {
             this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');
         }
         if (event.body.kind === 'peerWaited') this.lastActions.set(event.body.peerId, 'waited');
+        // A turn the host timed out: say so once, on the wait that finished it
+        if (event.body.kind === 'peerWaited' && event.body.timedOut) {
+            const peer = this.state.peers[event.body.peerId];
+            if (peer && peer.spent >= peer.allowance) this.onTurnTimedOut?.(event.body.peerId);
+        }
 
         // SNATCH, settled (owner ruling 2026-09-21). Every resolved claim
         // reaches every client, so there are exactly three cases here and
@@ -2363,7 +2381,8 @@ export class FloorSyncService {
         if (event.body.kind === 'matchRestarted' && this.state.match !== before.match) {
             this.pendingSpends = [];
             this.lastActions.clear();
-            this.armRoundTimer();
+            // A new game is a new turn for everyone, whatever the round says
+            this.turnClockSince.clear();
             this.refreshRoundSignals();
             this.onMatchRestarted?.(event.body.game);
         }
@@ -2474,7 +2493,6 @@ export class FloorSyncService {
             mplog('turn', `round ${event.body.round} begins — world tick`);
             this.lastActions.clear();
             this.pendingSpends = [];
-            this.armRoundTimer();
             this.worldTickPending = true;
             const generation = this.floorGeneration;
             const tick = this.onRoundAdvanced?.(
@@ -2650,44 +2668,97 @@ export class FloorSyncService {
             this.finishIntentRecovery();
             this.publishHost();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
-            this.armRoundTimer();
-        }
+            }
     }
 
     /**
-     * Host only: the AFK backstop. After a generous window, laggards are
-     * auto-waited (NEVER dropped — presence decides floor membership).
-     * Peers watching a cutscene are exempt: they'll act when it ends, and
-     * auto-waiting them let boss-cinematic watchers get skipped round
-     * after round while a teammate's rounds free-ran.
+     * Keep one clock per player the round is waiting on (every client), and
+     * the host's timer on the earliest of them. Called from
+     * `refreshRoundSignals`, i.e. after every applied event.
+     *
+     * A player's clock starts when the round starts waiting on THEM: the
+     * first time this client sees them as a laggard at this (round, spent).
+     * So a new round restarts it, an action inside a two-action turn
+     * restarts it, and so does stepping into combat range mid-round (they
+     * were not a laggard before). The one thing it never does is inherit an
+     * earlier round boundary: the 60s backstop this replaced was armed on
+     * `roundAdvanced`, so somebody who walked into a fight 50s into a
+     * free-roam round was timed out 10s later.
+     *
+     * The clocks are per client, but every client builds them from the same
+     * ordered events, so they agree to within the hop that delivered the
+     * event. Only the host's clock ever ORDERS anything.
      */
-    private armRoundTimer(): void {
+    private updateTurnClocks(): void {
+        const state = this.state;
+        const next = new Map<string, { round: number; spent: number; since: number }>();
+        const clocks = new Map<string, number>();
+        if (state && !this._desync() && turnClockApplies(state)) {
+            const now = Date.now();
+            for (const peerId of roundLaggards(state)) {
+                const spent = state.peers[peerId]?.spent ?? 0;
+                const prev = this.turnClockSince.get(peerId);
+                const since =
+                    prev && prev.round === state.round && prev.spent === spent ? prev.since : now;
+                next.set(peerId, { round: state.round, spent, since });
+                clocks.set(peerId, since + BALANCE.coopTurnTimeoutMs);
+            }
+        }
+        this.turnClockSince = next;
+        const current = this._turnClocks();
+        const same =
+            current.size === clocks.size &&
+            [...clocks].every(([peerId, at]) => current.get(peerId) === at);
+        if (!same) this._turnClocks.set(clocks);
+        this.armTurnTimer();
+    }
+
+    /** Host only: one timer, on the earliest clock. Idempotent. */
+    private armTurnTimer(retryAt?: number): void {
+        const deadlines = [...this._turnClocks().values()];
+        const due = !this.host || deadlines.length === 0
+            ? 0
+            : Math.max(Math.min(...deadlines), retryAt ?? 0);
+        if (due === this.turnTimerDue) return;
         if (this.roundTimer) clearTimeout(this.roundTimer);
-        // Armed on every client, not just the host: the callback below is
-        // host-only, but the DEADLINE is what the HUD counts down, and every
-        // client arms it on the same ordered event.
-        this._roundDeadline.set(Date.now() + ROUND_TIMER_MS);
-        this.roundTimer = setTimeout(() => {
-            if (!this.host || !this.state || this._desync()) return;
-            if (this.isCatchingUp()) {
-                this.armRoundTimer();
-                return;
-            }
-            const inCutscene = new Set(
-                this.session
-                    .peers()
-                    .filter(p => p.inCutscene === 1)
-                    .map(p => p.peerId),
-            );
-            const timeout = this.host.timeoutRound(this.state, inCutscene);
-            if (timeout.length > 0) {
-                mplog('turn', `round timer expired — auto-waiting AFK laggards`);
-                this.broadcastAndApply(timeout);
-            } else {
-                // Nothing owed (empty floor / everyone exempt) — re-arm
-                this.armRoundTimer();
-            }
-        }, ROUND_TIMER_MS);
+        this.roundTimer = null;
+        this.turnTimerDue = due;
+        if (due === 0) return;
+        this.roundTimer = setTimeout(
+            () => this.onTurnClockExpired(),
+            Math.max(0, due - Date.now()),
+        );
+    }
+
+    /**
+     * Host only: a player sat on their turn for `BALANCE.coopTurnTimeoutMs`
+     * — resolve it as a wait (`FloorHost.timeoutRound`) so the round goes
+     * on. Peers watching a cutscene are exempt: they'll act when it ends,
+     * and auto-waiting them let boss-cinematic watchers get skipped round
+     * after round while a teammate's rounds free-ran. When nothing can be
+     * resolved right now (mid-replay, or the only overdue player is in a
+     * cutscene), look again in a second rather than spinning.
+     */
+    private onTurnClockExpired(): void {
+        this.roundTimer = null;
+        this.turnTimerDue = 0;
+        if (!this.host || !this.state || this._desync()) return;
+        const now = Date.now();
+        const retry = () => this.armTurnTimer(now + BALANCE.coopTurnClockRetryMs);
+        if (this.isCatchingUp()) return retry();
+        const inCutscene = new Set(
+            this.session
+                .peers()
+                .filter(p => p.inCutscene === 1)
+                .map(p => p.peerId),
+        );
+        const overdue = [...this._turnClocks()]
+            .filter(([, at]) => at <= now)
+            .map(([peerId]) => peerId);
+        const timeout = this.host.timeoutRound(this.state, overdue, inCutscene);
+        if (timeout.length === 0) return retry();
+        mplog('turn', `turn clock expired — skipping [${overdue.map(sid).join(',')}]`);
+        this.broadcastAndApply(timeout);
     }
 
     /**
@@ -2796,6 +2867,7 @@ export class FloorSyncService {
 
     private refreshRoundSignals(): void {
         this.publishHost();
+        this.updateTurnClocks();
         if (!this.state) return;
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, this.state);
         // In-flight spends retire only through the ordered intent watermark.
