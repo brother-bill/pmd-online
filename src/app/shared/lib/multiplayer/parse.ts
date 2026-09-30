@@ -651,7 +651,12 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const spd = optional(raw['spd'], num);
             if (!peerId || bad(spd)) return null;
-            return { kind: 'peerWaited', peerId, spd: spd ?? undefined };
+            return {
+                kind: 'peerWaited',
+                peerId,
+                spd: spd ?? undefined,
+                ...(raw['timedOut'] === true ? { timedOut: true as const } : {}),
+            };
         }
         case 'roundAdvanced': {
             const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);

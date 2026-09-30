@@ -815,6 +815,25 @@ export function roundShouldAdvance(before: FloorSimState, after: FloorSimState):
     return dangerEnded || obligationRosterEmptied;
 }
 
+/**
+ * Who the co-op turn timeout runs for: the active players (not down, not on
+ * the stairs) who are actually HERE — `present` is the local client's
+ * presence view of this floor, self included. Empty unless at least two
+ * are (owner, 2026-09-30: "when playing alone, we don't need this timer").
+ *
+ * Alone includes a party whose every other member is down, on the stairs,
+ * or not on this floor yet: a teammate still reading the Follow prompt is
+ * seeded into the roster (`seedExpectedPeers`) but is not standing here, and
+ * a clock would only ever skip the one player who is. A roster seat that
+ * never arrives is the presence sweep's to remove, not the clock's.
+ */
+export function turnClockPeers(state: FloorSimState, present: ReadonlySet<string>): string[] {
+    const here = activePeers(state)
+        .map(p => p.peerId)
+        .filter(peerId => present.has(peerId));
+    return here.length >= 2 ? here : [];
+}
+
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
 export function roundLaggards(state: FloorSimState): string[] {
     const engaged = engagedPeers(state);

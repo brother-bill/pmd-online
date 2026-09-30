@@ -244,6 +244,7 @@ import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
+import { TurnClockLayer, visibleTurnClocks } from '../../../shared/lib/multiplayer/turn-clock';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
@@ -524,6 +525,8 @@ export class DungeonScene extends BaseScene {
     >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /** Co-op turn countdowns over waited-on players ('self' | peerId). */
+    private turnClocks?: TurnClockLayer;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
     private emoteStage?: EmoteStage;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
@@ -1100,6 +1103,21 @@ export class DungeonScene extends BaseScene {
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
+
+        // Co-op turn clock (owner report 2026-09-30): over whoever the round
+        // is waiting on, once their turn has run past the grace. The same
+        // crisp bubble and the same head anchor as chat, stacked over a chat
+        // bubble when one is up. Depth 60 keeps it under a new chat bubble.
+        this.turnClocks = new TurnClockLayer(text =>
+            createSpeechBubble(this, text, {
+                zoom: this.cameras.main.zoom,
+                textSizeWorldPx: 8,
+                depth: 60,
+                // Rebuilt every second: a pop each time would be a flicker
+                reducedMotion: true,
+            }),
+        );
+        this.events.on('postupdate', () => this.updateTurnClocks(bubbleAnchor));
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
@@ -2363,6 +2381,33 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The co-op turn clock (owner report 2026-09-30), per frame so it rides
+     * the glide tweens like a chat bubble. `FloorSyncService.turnClocks` is
+     * empty in solo and with one player standing, so this draws nothing
+     * there.
+     */
+    private updateTurnClocks(head: (key: string) => { x: number; y: number } | null): void {
+        if (!this.turnClocks) return;
+        const views =
+            this.floorSync.isSyncing() && this.dungeonTurnStore.dungeonActive()
+                ? visibleTurnClocks(this.floorSync.turnClocks(), Date.now())
+                : [];
+        this.turnClocks.sync(
+            views.map(v => ({
+                key: v.peerId === this.session.selfId ? 'self' : v.peerId,
+                seconds: v.seconds,
+            })),
+            key => {
+                const at = head(key);
+                if (!at) return null;
+                // Above a chat bubble the speaker already has up, not over it
+                const chat = this.chatBubbles?.extentOf(key);
+                return chat ? { x: at.x, y: at.y - chat.height - 1 } : at;
+            },
+        );
+    }
+
+    /**
      * Teammate status badges (doc 10 §2.1): presence carries each player's
      * active statuses and stat stages, so a burned or sleeping teammate reads
      * the same on every screen.
@@ -3476,6 +3521,28 @@ export class DungeonScene extends BaseScene {
                     // Teardown cancels remaining ticks; it is not a desync.
                     if (this.dungeonTurnStore.dungeonActive()) throw error;
                 });
+            // An adopted floor replaces the round counter; without this the
+            // host's next round reads as a gap, the engine halts, and our
+            // turn can never be taken again (owner report 2026-09-30). The
+            // floor may already be past round 0 by the time we get here (a
+            // cold join's snapshot, a partner's free steps while we loaded):
+            // those rounds had no tick here either, so start from where the
+            // floor is, not from 0.
+            this.floorSync.onRoundRebased = round => roundEngine.rebaseExternalRound(round);
+            roundEngine.rebaseExternalRound(this.floorSync.round());
+            // Co-op turn timeout (owner report 2026-09-30): the host skipped
+            // somebody's turn. The log is the lasting record, next to the
+            // clock that counted it down.
+            this.floorSync.onTurnTimedOut = peerId => {
+                if (peerId === this.session.selfId) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.turn-timed-out-self');
+                    return;
+                }
+                const name = this.session.peers().find(p => p.peerId === peerId)?.name;
+                this.dungeonTurnStore.addMessage('dungeon.log.party.turn-timed-out', {
+                    name: name ?? A_TEAMMATE,
+                });
+            };
             this.floorSync.onRecoveryChanged = recovering => {
                 this.dungeonTurnStore.addMessage(
                     recovering
@@ -3511,13 +3578,14 @@ export class DungeonScene extends BaseScene {
                     this.detourPending
                         ? 'dungeon.log.party.detour-vote'
                         : 'dungeon.log.party.stairs-vote',
+                    { seconds: Math.round(BALANCE.stairsVoteMs / 1000) },
                 );
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
                     BALANCE.stairsVoteMs,
                 );
                 // A downed spectator can't walk to the stairs — count them
-                // ready at once so they never anchor the 30s wait
+                // ready at once so they never anchor the stairs wait
                 if (this.playerAdapter && this.playerAdapter.stats.hp <= 0) {
                     this.session.signalStairsReady(floor);
                 }
@@ -3791,7 +3859,9 @@ export class DungeonScene extends BaseScene {
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
         this.session.proposeStairsVote(floor, detour ? DETOUR_WIRE_CODE[detour] : 0);
-        this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs');
+        this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs', {
+            seconds: Math.round(BALANCE.stairsVoteMs / 1000),
+        });
         this.stairsVote.timer = setTimeout(
             () => void this.resolveStairsVote(),
             BALANCE.stairsVoteMs,
@@ -3870,6 +3940,7 @@ export class DungeonScene extends BaseScene {
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
+        this.turnClocks?.destroyAll();
         // The stage holds the bubble manager and resolves speakers against
         // maps this teardown is about to empty; drop it with them.
         this.emoteStage = undefined;
