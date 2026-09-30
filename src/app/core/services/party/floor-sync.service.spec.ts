@@ -697,41 +697,65 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
     });
 
-    it('orders jittered attack then damage by intent seq and presents each once', () => {
+    it('orders a guest strike as it leaves the guest — attack, damage, KO — through jitter, once each', () => {
         hostFloor();
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
+        ]);
         session.sent = [];
         const order: string[] = [];
         sync.onPeerActed = () => void order.push('vfx');
         sync.onEnemyDamageIntent = () => void order.push('damage');
+        sync.onEnemyDefeated = () => void order.push('ko');
 
-        // Controlled jitter: #2 arrives before #1. It must wait, not replace
-        // #1 or land its authoritative outcome ahead of presentation.
-        session.onFloorIntent!(
-            { from: PEER, seq: 2, intent: { kind: 'damageEnemy', enemyId: 'enemy-1', damage: 7 }, sentAt: 20 },
-            PEER,
-        );
+        // PEER's own client, driven the way the turn engine drives it at a
+        // hit frame (doc 51 §1): the strike's damage and KO are reported
+        // from INSIDE its resolution, before the attack itself can be sent.
+        const peerSession = Object.assign(new FakeSession(), { selfId: PEER });
+        peerSession.presence = [dungeonPresence(SELF, 1), dungeonPresence(VICTIM, 1)];
+        const guest = Injector.create({
+            providers: [FloorSyncService, { provide: PartySessionService, useValue: peerSession }],
+        }).get(FloorSyncService);
+        guest.startFloor(1);
+        guest.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: PEER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+            { peerId: VICTIM, pos: { x: 7, y: 5 }, roomIndex: 0 },
+        ]);
+        guest.holdStrikeReports();
+        guest.reportEnemyDamage('enemy-1', 7);
+        guest.reportEnemyDefeated('enemy-1');
+        guest.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
+        guest.releaseStrikeReports();
+        const wire = peerSession.intentsSent;
+        guest.stopFloor();
+        expect(wire.map(envelope => [envelope.seq, envelope.intent.kind])).toEqual([
+            [1, 'attack'], [2, 'damageEnemy'], [3, 'defeatEnemy'],
+        ]);
+
+        // Controlled jitter: the KO and the damage overtake their attack.
+        // They must wait for it, not replace it or land ahead of its swing.
+        const deliver = (envelope: IntentEnvelope) =>
+            session.onFloorIntent!(structuredClone(envelope), PEER);
+        deliver(wire[2]);
+        deliver(wire[1]);
         expect(order).toEqual([]);
         expect(session.sent).toEqual([]);
 
-        session.onFloorIntent!(
-            { from: PEER, seq: 1, intent: { kind: 'attack', direction: 'right', moveName: 'Tackle' }, sentAt: 10 },
-            PEER,
-        );
-        expect(order).toEqual(['vfx', 'damage']);
+        deliver(wire[0]);
+        expect(order).toEqual(['vfx', 'damage', 'ko']);
+        // The kill ended the fight, so the round closes behind it.
         expect(session.sent.map(event => event.body.kind)).toEqual([
-            'peerActed', 'roundAdvanced', 'intentsSeen',
+            'peerActed', 'enemyDefeated', 'roundAdvanced', 'intentsSeen',
         ]);
-        expect(session.sent.at(-1)?.body).toEqual({ kind: 'intentsSeen', through: { [PEER]: 2 } });
+        expect(session.sent.at(-1)?.body).toEqual({ kind: 'intentsSeen', through: { [PEER]: 3 } });
 
-        // A retry after the ack is a transport duplicate, not a second move,
-        // particle or damage application.
-        session.onFloorIntent!(
-            { from: PEER, seq: 1, intent: { kind: 'attack', direction: 'right', moveName: 'Tackle' }, sentAt: 10 },
-            PEER,
-        );
-        expect(order).toEqual(['vfx', 'damage']);
-        expect(session.sent).toHaveLength(3);
-        expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 2 } } });
+        // A retry after the ack is a transport duplicate, not a second swing,
+        // particle, damage application or kill.
+        deliver(wire[0]);
+        expect(order).toEqual(['vfx', 'damage', 'ko']);
+        expect(session.sent).toHaveLength(4);
+        expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 3 } } });
     });
 
     it('measures one retained intent through loss, retry and ordered acknowledgement', async () => {

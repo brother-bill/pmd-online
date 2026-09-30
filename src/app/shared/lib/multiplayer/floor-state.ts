@@ -1040,8 +1040,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         }
 
         case 'peerActed':
-            // combat resolution is local-deterministic; position unchanged
-            return spendAction(next, body.peerId, body.spd);
+            // combat resolution is local-deterministic; position unchanged.
+            // A follow-up strike belongs to a turn already spent.
+            return body.followUp ? next : spendAction(next, body.peerId, body.spd);
 
         case 'peerWaited':
             return spendAction(next, body.peerId, body.spd);

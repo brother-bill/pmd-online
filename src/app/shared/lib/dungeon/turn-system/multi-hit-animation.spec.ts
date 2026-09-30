@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 );
 
 import { TurnEngine } from './turn-engine';
+import type { PlayerStrike } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
@@ -49,6 +50,7 @@ function harness() {
         executeAttackStrike(action: EntityAction, deductPp: boolean): Promise<void>;
         applyStruggleDamage(attacker: DungeonEntity, action: { direction?: string }): CombatResult[];
         performEntityAttack(attacker: DungeonEntity, action: EntityAction): Promise<void>;
+        attackMirror: { action: EntityAction; sent: boolean } | null;
         playCombatStrikes(attacker: DungeonEntity, action: EntityAction, first: Promise<void>,
             report: (results: CombatResult[]) => void): Promise<void>;
         buildReplicatedHits(results: CombatResult[]): ReplicatedHit[];
@@ -75,11 +77,19 @@ describe('multi-hit animation and replication', () => {
     it('lands each player hit at its own hit frame, flashes separately, and pays PP once', async () => {
         const { engine, internal, player, enemy, store } = harness();
         const ppBefore = engine.getPpSnapshot(player.id)![0];
+        // Doc 51 §1: each strike goes on the wire at its own hit frame — the
+        // first carries the turn, the rest are follow-ups.
+        const strikes: { at: number; strike: PlayerStrike }[] = [];
+        engine.onPlayerStrikeHit = strike => void strikes.push({ at: Date.now(), strike });
+        internal.attackMirror = { action, sent: false };
+        const started = Date.now();
         const pending = internal.executeAttackStrike(action, true);
         expect(player.executeAction).toHaveBeenCalledTimes(1);
         await vi.advanceTimersByTimeAsync(19);
         expect(enemy.stats.hp).toBe(1000);
+        expect(strikes).toEqual([]);
         await vi.advanceTimersByTimeAsync(1);
+        expect(strikes).toHaveLength(1);
         expect(store.addDamageTrace).toHaveBeenCalledTimes(1);
         expect(enemy.playDamageFlash).toHaveBeenCalledTimes(1);
         await vi.advanceTimersByTimeAsync(40);
@@ -92,11 +102,10 @@ describe('multi-hit animation and replication', () => {
         expect(player.executeAction).toHaveBeenCalledTimes(3);
         expect(enemy.playDamageFlash).toHaveBeenCalledTimes(3);
         expect(engine.getPpSnapshot(player.id)![0]).toBe(ppBefore - 1);
-        const replay = engine.consumeLastAttackVfx()!;
-        expect(replay).toHaveLength(3);
-        expect(replay[0].replayDelayMs).toBe(0);
-        expect(replay[1].replayDelayMs).toBeGreaterThan(replay[0].replayDelayMs!);
-        expect(replay[2].replayDelayMs).toBeGreaterThan(replay[1].replayDelayMs!);
+        expect(strikes.map(({ strike }) => strike.followUp)).toEqual([false, true, true]);
+        expect(strikes.map(({ at }) => at - started)).toEqual([20, 80, 140]);
+        expect(strikes.every(({ strike }) => strike.action.moveName === 'Fury Attack')).toBe(true);
+        expect(strikes.every(({ strike }) => strike.vfx.length === 1)).toBe(true);
     });
 
     it('does not start another animation after a KO and handles the defeat once', async () => {
