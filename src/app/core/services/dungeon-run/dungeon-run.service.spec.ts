@@ -9,6 +9,9 @@ import {
 } from './dungeon-run.service';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import type { joinRoom } from 'trystero';
+import { JOIN_ROOM, PartySessionService } from '../party/party-session.service';
+import { SaveService } from '../save/save.service';
 
 describe('DungeonRunService', () => {
     let service: DungeonRunService;
@@ -103,6 +106,96 @@ describe('pinned run seed (e2e determinism)', () => {
         service.endRun();
         service.startRun(getDungeonByIndex(1)!);
         expect(service.runSeed()).not.toBe(20260905);
+    });
+});
+
+describe('the party-run latch (doc 51 §3 E)', () => {
+    let service: DungeonRunService;
+    const raid = { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 };
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('is off for a solo run', () => {
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(false);
+    });
+
+    it('latches at startRun and startRaidRun when a party with peers is present', () => {
+        service.notePartyPresence(true);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(true);
+        service.endRun();
+        expect(service.startRaidRun({ weekKey: '2026-W38', raid } as never, 9)).toBe(true);
+        expect(service.partyRun()).toBe(true);
+    });
+
+    it('survives a later empty peer list — the link blip a floor build can land in', () => {
+        service.notePartyPresence(true);
+        service.startRun(getDungeonByIndex(1)!);
+        service.notePartyPresence(false);
+        expect(service.partyRun()).toBe(true);
+    });
+
+    it('latches when a party forms mid-run, and holds after it empties', () => {
+        service.startRun(getDungeonByIndex(1)!);
+        service.notePartyPresence(true);
+        expect(service.partyRun()).toBe(true);
+        service.notePartyPresence(false);
+        expect(service.partyRun()).toBe(true);
+    });
+
+    it('resets on run end, and a solo run after it starts clear', () => {
+        service.notePartyPresence(true);
+        service.startRun(getDungeonByIndex(1)!);
+        service.notePartyPresence(false);
+        service.endRun();
+        expect(service.partyRun()).toBe(false);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(false);
+    });
+
+    it('is not set by presence heard in town, once that party has gone', () => {
+        service.notePartyPresence(true);
+        expect(service.partyRun()).toBe(false);
+        service.notePartyPresence(false);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.partyRun()).toBe(false);
+    });
+
+    it('hears the real party session: a staged peer latches it, leaving the party does not clear it', () => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: JOIN_ROOM, useValue: vi.fn() as unknown as typeof joinRoom },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
+                        getLeader: async () => ({ species: 'Pikachu' }),
+                    },
+                },
+            ],
+        });
+        const run = TestBed.inject(DungeonRunService);
+        const session = TestBed.inject(PartySessionService);
+        session.stagePeer({
+            peerId: 'staged-Eevee', name: 'Eevee', species: 'Eevee', badge: '',
+            location: 'dungeon', floor: 1, hp: 1, maxHp: 1, x: 0, y: 0, lastSeen: 0,
+        });
+        TestBed.tick();
+        run.startRun(getDungeonByIndex(1)!);
+        expect(run.partyRun()).toBe(true);
+
+        session.leaveParty();
+        TestBed.tick();
+        expect(session.peers()).toEqual([]);
+        expect(run.partyRun()).toBe(true);
+
+        run.endRun();
+        expect(run.partyRun()).toBe(false);
     });
 });
 
