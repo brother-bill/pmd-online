@@ -19,6 +19,7 @@ import {
     stairsTransitionWatermark,
     teamOf,
     trapReportWatermark,
+    turnClockPeers,
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
@@ -203,7 +204,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             for (const event of host.validate(state, HOST, { kind: 'wait' })) {
                 state = applyEvent(state, event);
             }
-            for (const event of host.timeoutRound(state)) {
+            for (const event of host.timeoutRound(state, [PEER])) {
                 state = applyEvent(state, event);
             }
         };
@@ -225,7 +226,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of host.validate(state, HOST, { kind: 'wait' })) {
             state = applyEvent(state, event);
         }
-        const events = host.timeoutRound(state, new Set([PEER]));
+        const events = host.timeoutRound(state, [PEER], new Set([PEER]));
         expect(events).toEqual([]); // nobody auto-waited, round stays open
         expect(roundComplete(state)).toBe(false);
 
@@ -233,6 +234,39 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of host.validate(state, PEER, { kind: 'wait' })) {
             state = applyEvent(state, event);
         }
+        expect(state.round).toBe(1);
+    });
+
+    it('turn timeout: only the players whose clock ran out are skipped (owner, 2026-09-30)', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        // Nobody has acted: both are laggards, but only PEER's clock expired
+        const events = host.timeoutRound(state, [PEER]);
+        expect(events.map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: PEER, timedOut: true },
+        ]);
+        state = replay(events, state);
+        expect(state.peers[PEER].spent).toBe(1);
+        expect(state.peers[HOST].spent).toBe(0);
+        expect(roundLaggards(state)).toEqual([HOST]);
+        // A clock for somebody who already acted is a no-op, not a second skip
+        expect(host.timeoutRound(state, [PEER])).toEqual([]);
+    });
+
+    it('turn timeout: a two-action turn is waited out whole, so the round can close', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        state = replay(host.validate(state, HOST, { kind: 'wait' }), state);
+        // PEER is fast (allowance 2) and has spent one of its two actions
+        state = replay(
+            host.validate(state, PEER, { kind: 'attack', direction: 'up', moveName: 'Tackle', spd: 2 }),
+            state,
+        );
+        expect(state.peers[PEER]).toMatchObject({ spent: 1, allowance: 2 });
+        const events = host.timeoutRound(state, [PEER]);
+        expect(events.map(e => e.body.kind)).toEqual(['peerWaited', 'roundAdvanced']);
+        expect(events[0].body).toMatchObject({ peerId: PEER, timedOut: true });
+        state = replay(events, state);
         expect(state.round).toBe(1);
     });
 
@@ -1131,14 +1165,14 @@ describe('a defeated player leaves the board and leaves the round', () => {
  *
  * Same defect as the fallen body above, reached by the other door: stepping
  * ONTO the stairs spends an action, so `spent > 0` kept the waiter in
- * `engagedPeers` — and the vote window they are standing in is 30s long, so
+ * `engagedPeers` — and the vote window they are standing in was 30s long (10s since 2026-09-30), so
  * the teammate mid-fight got one turn per 60s AFK backstop for the whole of
  * it. The waiter cannot act: `enterStairsWait` has already taken their body
  * off the combat grid.
  */
 describe('a player waiting on the stairs leaves the round', () => {
-    it('uses the canonical 30-second party wait', () => {
-        expect(BALANCE.stairsVoteMs).toBe(30_000);
+    it('uses the canonical 10-second party wait (owner, 2026-09-30)', () => {
+        expect(BALANCE.stairsVoteMs).toBe(10_000);
     });
 
     /** PEER steps onto the stairs at (7,5) and parks there. */
@@ -2288,5 +2322,35 @@ describe('a trap resolves once and reveals everywhere (doc 30 §1.2)', () => {
             trapType: 'Slow',
             outcome: 'sprung',
         }).map(e => e.body.kind)).toEqual(['trapResolved']);
+    });
+});
+
+/**
+ * The co-op turn timeout runs only with somebody else to wait on (owner,
+ * 2026-09-30: "when playing alone, we don't need this timer").
+ */
+describe('turnClockPeers', () => {
+    const everyone = new Set([HOST, PEER]);
+
+    it('is both players when both stand on the floor', () => {
+        expect(turnClockPeers(seedCombat(seedState()), everyone)).toEqual([HOST, PEER]);
+    });
+
+    it('is nobody alone: a one-player floor, or a partner down, on the stairs, or not here yet', () => {
+        let alone = initialFloorState(2, HOST);
+        alone = upsertPeer(alone, HOST, { x: 5, y: 5 }, 0);
+        expect(turnClockPeers(alone, everyone)).toEqual([]);
+
+        // Seeded into the roster, but still reading the Follow prompt in town
+        expect(turnClockPeers(seedCombat(seedState()), new Set([HOST]))).toEqual([]);
+
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        state = replay(host.validate(state, PEER, { kind: 'stairsWait', waiting: true }), state);
+        expect(state.atStairs).toEqual([PEER]);
+        expect(turnClockPeers(state, everyone)).toEqual([]);
+
+        state = { ...seedCombat(seedState()), downed: [PEER] };
+        expect(turnClockPeers(state, everyone)).toEqual([]);
     });
 });

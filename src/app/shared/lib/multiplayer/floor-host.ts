@@ -797,21 +797,41 @@ export class FloorHost {
     }
 
     /**
-     * Round timer expiry (doc 10 §3): the AFK backstop. Auto-waits every
-     * laggard not in `exclude` (peers watching a cutscene are excluded —
-     * they'll act the moment it ends) and advances the round if that
-     * completes it. NEVER drops anyone: floor membership is presence-
-     * driven (see FloorSyncService.sweepDepartedPeers) — being slow is not
-     * the same as being gone, and timeout-drops were how a player watching
-     * the boss cinematic got kicked out of the round roster while their
-     * teammate's rounds free-ran.
+     * Co-op turn timeout (doc 10 §3; owner report 2026-09-30): the players
+     * in `peers` sat on their turn for `BALANCE.coopTurnTimeoutMs`, so their
+     * turn is resolved as a wait and the round goes on. `peers` is the
+     * host's per-player clock (`FloorSyncService`); anyone in it who is no
+     * longer a laggard — they acted while the timer was in flight — is left
+     * alone, and so is anyone in `exclude` (watching a cutscene: they act the
+     * moment it ends).
+     *
+     * A timed-out player's WHOLE remaining allowance is waited out, one
+     * `peerWaited` per action owed, each marked `timedOut`. A fast mover
+     * (allowance 2) waited only once would still gate the round, and the
+     * skip would not have unstuck anything. The events are ordinary ordered
+     * events, so every client applies the same skip at the same seq.
+     *
+     * NEVER drops anyone: floor membership is presence-driven (see
+     * FloorSyncService.sweepDepartedPeers). Being slow is not the same as
+     * being gone, and timeout-drops were how a player watching the boss
+     * cinematic got kicked out of the round roster while their teammate's
+     * rounds free-ran.
      */
-    timeoutRound(state: FloorSimState, exclude?: ReadonlySet<string>): FloorEvent[] {
-        const laggards = roundLaggards(state).filter(id => !exclude?.has(id));
+    timeoutRound(
+        state: FloorSimState,
+        peers: Iterable<string>,
+        exclude?: ReadonlySet<string>,
+    ): FloorEvent[] {
+        const due = new Set(peers);
+        const laggards = roundLaggards(state).filter(id => due.has(id) && !exclude?.has(id));
         if (laggards.length === 0) return [];
-        const events: FloorEvent[] = laggards.map(peerId =>
-            this.emit({ kind: 'peerWaited', peerId }),
-        );
+        const events: FloorEvent[] = [];
+        for (const peerId of laggards) {
+            const peer = state.peers[peerId];
+            for (let owed = peer.allowance - peer.spent; owed > 0; owed--) {
+                events.push(this.emit({ kind: 'peerWaited', peerId, timedOut: true }));
+            }
+        }
         // Whatever remains after the waits completes the round
         let scratch = state;
         for (const event of events) scratch = applyEvent(scratch, event);
