@@ -3,6 +3,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
@@ -20,9 +21,11 @@ import { formatConnectionReport } from './party-connection-report';
  * Each connection state's full sentence and its glyph. Static keys so
  * `validate:story-keys` can see them; the glyph is decoration — the words
  * carry the state, so nothing here is told by colour alone (WCAG 1.4.1).
+ * `poor` is also painted `--pmd-warn`, on top of its word, never instead.
  */
 export const CONNECTION_TEXT: Record<PeerConnectionView['state'], { key: string; glyph: string }> = {
     connected: { key: 'story.party.status.conn.connected', glyph: '●' },
+    poor: { key: 'story.party.status.conn.poor', glyph: '▲' },
     measuring: { key: 'story.party.status.conn.measuring', glyph: '◌' },
     unavailable: { key: 'story.party.status.conn.unavailable', glyph: '?' },
     stale: { key: 'story.party.status.conn.stale', glyph: '⌛' },
@@ -32,6 +35,7 @@ export const CONNECTION_TEXT: Record<PeerConnectionView['state'], { key: string;
 /** The compact form the HUD rail shows beside a teammate's name. */
 export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = {
     connected: 'story.party.status.chip.connected',
+    poor: 'story.party.status.chip.poor',
     measuring: 'story.party.status.chip.measuring',
     unavailable: 'story.party.status.chip.unavailable',
     stale: 'story.party.status.chip.stale',
@@ -54,6 +58,10 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
  * live. The rows are a list of headed cards: a screen reader can jump member
  * to member by heading, and the only live region is the head count — per-ping
  * updates are left out of it on purpose, or it would talk every five seconds.
+ * On a dungeon floor the member whose game referees it wears a crown and
+ * the word "Host" (doc 51 §5), read from `FloorSyncService.hostId`. In town
+ * nobody does: the town is a full mesh, and crowning whoever created the
+ * party would teach a host that does not exist there.
  * The frame supplies the dialog role, focus trap and scroll owner;
  * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
  * the footer controls.
@@ -87,6 +95,13 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                             @if (row.isSelf) {
                             <span class="you">{{ t('story.party.status.you') }}</span>
                             }
+                            @if (row.isHost) {
+                            <!-- The word is the label; the crown is its picture -->
+                            <span class="host"
+                                ><span class="crown" aria-hidden="true">👑</span>
+                                {{ t('story.party.status.host') }}</span
+                            >
+                            }
                         </h3>
                         <p class="detail">
                             <span class="where">{{ identityLine(row) }}</span>
@@ -115,6 +130,9 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                     }
                 </ul>
                 <p class="note">{{ t('story.party.status.note') }}</p>
+                @if (floorSync.hostId()) {
+                <p class="note host-note">{{ t('story.party.status.host-note') }}</p>
+                }
                 @if (reportStatusKey(); as statusKey) {
                 <p
                     class="report-status"
@@ -262,6 +280,16 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
                 opacity: 0.8;
             }
 
+            .host {
+                font-size: 11px;
+                color: white;
+            }
+
+            /* The word carries "poor"; the warn colour only repeats it */
+            .link[data-state='poor'] {
+                color: var(--pmd-warn);
+            }
+
             .detail,
             .conditions,
             .link {
@@ -321,6 +349,7 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
 export class PartyStatusDialogComponent {
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
+    protected readonly floorSync = inject(FloorSyncService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly reportText = signal('');
     protected readonly reportStatus = signal<'idle' | 'preparing' | 'copied' | 'fallback' | 'unavailable'>('idle');
@@ -352,6 +381,7 @@ export class PartyStatusDialogComponent {
             departed: this.session.departedPeers(),
             connectionFor: peerId => this.session.connectionFor(peerId),
             now: Date.now(),
+            floorHostId: this.floorSync.hostId(),
         });
     });
 

@@ -18,6 +18,8 @@ import type { StatusType } from '../dungeon/turn-system/entity-types';
 export type PeerConnectionState =
     /** A probe answered within `partyPingStaleMs`; `rttMs` is that answer. */
     | 'connected'
+    /** As `connected`, but that answer took `partyPingPoorMs` or longer. */
+    | 'poor'
     /** Connected, first probe still in flight. */
     | 'measuring'
     /** Connected for a whole stale window and never answered a probe (an
@@ -66,7 +68,10 @@ export function deriveConnection(
     if (now - metric.measuredAt >= BALANCE.partyPingStaleMs) {
         return { state: 'stale', rttMs: metric.rttMs };
     }
-    return { state: 'connected', rttMs: metric.rttMs };
+    return {
+        state: metric.rttMs >= BALANCE.partyPingPoorMs ? 'poor' : 'connected',
+        rttMs: metric.rttMs,
+    };
 }
 
 /** The presence fields the screen reads — a structural slice of `PeerPresence`. */
@@ -120,6 +125,12 @@ export interface PartyStatusRow {
     statuses: StatusType[];
     /** `null` for our own row: there is no link to ourselves to measure. */
     connection: PeerConnectionView | null;
+    /**
+     * This member's game referees the floor we are on (doc 51 §5). Never
+     * true in town — the town is a full mesh with no host — nor on a
+     * departed row, which can no longer referee anything.
+     */
+    isHost: boolean;
 }
 
 export interface PartyStatusInput<P extends PartyStatusPresence = PartyStatusPresence> {
@@ -128,6 +139,8 @@ export interface PartyStatusInput<P extends PartyStatusPresence = PartyStatusPre
     departed: readonly DepartedPeer<P>[];
     connectionFor: (peerId: string) => PeerConnectionView;
     now: number;
+    /** `FloorSyncService.hostId`: the floor host, or null off a floor. */
+    floorHostId?: string | null;
 }
 
 /** Parse the comma-joined `st` wire field, keeping only statuses we know. */
@@ -155,6 +168,7 @@ function toRow(
     isSelf: boolean,
     connection: PeerConnectionView | null,
     now: number,
+    isHost = false,
 ): PartyStatusRow {
     const maxHp = Math.max(0, Math.round(finite(presence.maxHp)));
     const hp = Math.min(maxHp, Math.max(0, Math.round(finite(presence.hp))));
@@ -180,6 +194,7 @@ function toRow(
         hpFreshness: maxHp <= 0 ? 'unknown' : presenceStale ? 'stale' : 'live',
         statuses: parsePresenceStatuses(presence.st),
         connection,
+        isHost,
     };
 }
 
@@ -193,12 +208,13 @@ export function buildPartyStatusRows<P extends PartyStatusPresence>(
     input: PartyStatusInput<P>,
 ): PartyStatusRow[] {
     const { self, peers, departed, connectionFor, now } = input;
+    const hostId = input.floorHostId ?? null;
     const present = new Set(peers.map(peer => peer.peerId));
     const byName = (a: PartyStatusRow, b: PartyStatusRow) =>
         compareText(a.name, b.name) || compareText(a.peerId, b.peerId);
     const live = peers
         .filter(peer => peer.peerId !== self.peerId)
-        .map(peer => toRow(peer, false, connectionFor(peer.peerId), now))
+        .map(peer => toRow(peer, false, connectionFor(peer.peerId), now, peer.peerId === hostId))
         .sort(byName);
     const gone = departed
         .filter(
@@ -209,5 +225,5 @@ export function buildPartyStatusRows<P extends PartyStatusPresence>(
         )
         .sort((a, b) => b.leftAt - a.leftAt || compareText(a.presence.peerId, b.presence.peerId))
         .map(entry => toRow(entry.presence, false, connectionFor(entry.presence.peerId), now));
-    return [toRow(self, true, null, now), ...live, ...gone];
+    return [toRow(self, true, null, now, self.peerId === hostId), ...live, ...gone];
 }

@@ -384,6 +384,28 @@ broken, with a message about story progress in the middle of a co-op run.
     asserts the string appears nowhere in the serialized log.
 - Exposed as `__pmdTestApi.mpLog()` for e2e and probes.
 
+*Landed (2026-09-30):* `mp-event-log.ts` (the ring, `PeerAliases`,
+`payloadFacts`, `mplogDetail`) and `MpEventLogService`. Choices the plan
+left open:
+- Our own ids (party `selfId`, world `welcome` id) log as `me`, not a `P`
+  number, so "the host is me" reads directly.
+- An `mplog` line keeps its string and number arguments only; object
+  arguments (intents, event bodies) are payloads and are dropped. After the
+  aliases are applied, anything shaped like a share code becomes `[code]` and
+  any unaliased 16+ character id becomes `[id]` (party-rejoin's lines name
+  the code).
+- The relay RTT is logged against `relay`, not a peer alias, because the
+  world has one link. It is sampled when a `peers` frame seats someone,
+  which is when `WorldRoom.ping` has a fresh round trip.
+- `summary()` covers what the log knows: counts, evictions, per-link RTT
+  median and jitter (last 12 samples, kept outside the ring so eviction
+  cannot erase them), the current host alias, and host-change, desync and
+  recovery counts. Party size, floor and ICE route stay with their own
+  services, and ticket 10 reads them there.
+- Floor sync is watched through a root effect that resolves
+  `FloorSyncService` lazily. That breaks the DI cycle floor sync → party
+  session → log.
+
 **The host and ping (ticket 9).**
 
 - **The crown goes on the floor host** (`FloorSyncService`'s host signal) in
@@ -396,6 +418,23 @@ broken, with a message about story progress in the middle of a co-op run.
   (300) reads as poor. `deriveConnection` (`party-status.ts:52-70`) gains the
   state and the chip gets `--pmd-warn`. It is a word, not a colour alone (WCAG
   1.4.1).
+
+*Landed (2026-09-30):* `PartyStatusRow.isHost` (`buildPartyStatusRows`'s
+`floorHostId`), `poor` in `deriveConnection`, and the crown in both places.
+Choices the plan left open:
+- `poor` needs a FRESH answer. An old slow answer reads as `stale` first,
+  because "no recent reply" is the worse news, and a closed link is
+  `disconnected` however slow it was.
+- A departed row is never crowned, even while `hostId` still names it for
+  the moment before migration: a peer that has gone cannot referee.
+- The rail lists teammates only, so when WE host it shows one extra line,
+  "👑 You host this floor". Without it a host player would see no crown at
+  all and could read that as "there is no host".
+- In the rail the crown is a `role="img"` with the "Floor host" label, like
+  the danger chip. In Party Status it is the visible word "Host" inside the
+  member's heading, so it is spoken with the name.
+- The host note is its own line under the ping note, shown only on a floor.
+  In town there is no host to explain.
 
 ## §6 In-game issue report
 
