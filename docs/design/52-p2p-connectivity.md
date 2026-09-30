@@ -469,6 +469,18 @@ guarantee the remaining attempts miss too.
    (`:131-139`), so this case has no test. **Fix (ticket 8):** a cold joiner
    is not electable until it has adopted the incumbent's snapshot, on its
    own side and on everyone else's.
+   **Built (2026-09-30), no wire change:** the joiner leaves itself out of
+   the election, closes input and holds its intents until it has taken
+   anything from the party's stream, re-asking every sweep. Every client,
+   the asker included, benches from election a peer that asked for a
+   snapshot while the shared state held no ordered intent of theirs. The
+   bench ends at their first ordered intent (`intentSeen`, the same seq
+   everywhere, and the joiner's first is its post-adoption re-announce), or
+   after `floorSnapshotRequestHoldMs`. A request also abandons a handover
+   the incumbent had begun towards the asker on presence alone. After
+   that, normal election resumes: a lowest-id joiner then takes the floor
+   at the party's seq, and the incumbent hands over a floor that is still
+   the party's. See `floor-rejoin.spec.ts`.
 
 **Why it "worked once".** Three coin flips have to land. The player must
 not touch the board before the whereabouts answer. The new id must sort

@@ -176,6 +176,13 @@ export class FloorSyncService {
     private host: FloorHost | null = null;
     /** We arrived on a floor the party was already playing — see `canAdoptSnapshot`. */
     private coldJoin = false;
+    /**
+     * Peers benched from this floor's host election, ourselves included: they
+     * asked for the floor's snapshot before the host had ordered a single
+     * intent of theirs, so they may be about to replace what they hold with
+     * it. Value = when the bench lapses. See `isBenched`.
+     */
+    private readonly snapshotRequesters = new Map<string, number>();
     /** Living escort carry survives the reducer reset at a floor rebuild. */
     private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
@@ -251,7 +258,7 @@ export class FloorSyncService {
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
         return this.pendingEffects > 0 || this.pendingWork.length > 0 || this.recovery !== null ||
-            this.handover !== null || this._desync() !== null;
+            this.handover !== null || this._desync() !== null || this.coldJoinPending();
     }
 
     private enqueue(work: () => void): void {
@@ -358,8 +365,8 @@ export class FloorSyncService {
             if (this.canAdoptSnapshot()) {
                 this.clearRecovery();
                 this.onRecoveryChanged?.(false);
-            if (this.intentRecoveryTimer) this.session.requestSnapshot(this.state.floor);
-                this.session.requestSnapshot(this.state.floor);
+            if (this.intentRecoveryTimer) this.requestSnapshot(this.state.floor);
+                this.requestSnapshot(this.state.floor);
                 return;
             }
             this.failDesync('Host event history is no longer available');
@@ -439,6 +446,60 @@ export class FloorSyncService {
             this.coldJoin && this.state !== null && this.state.seq === 0 && !this.host &&
             !this._desync()
         );
+    }
+
+    /**
+     * A cold joiner that has taken nothing from the party's stream yet — no
+     * snapshot, no event. Until then it holds only the floor the seed built,
+     * so it never names itself host while anybody else could be named
+     * (`electFloorHost`), keeps input closed (`isCatchingUp`) and sends no
+     * intent, and asks for the floor on every sweep (doc 52 §3.3 cause 3).
+     *
+     * Before this a joiner whose fresh id sorted lowest hosted its seed-fresh
+     * floor, and the teammate holding the live one handed over TO it: the
+     * whole party was moved to a fresh copy of the floor.
+     *
+     * Not `state`-based, because `startFloor` elects before the floor's state
+     * exists.
+     */
+    private coldJoinPending(): boolean {
+        return this.coldJoin && this.streamAuthor === null && this.host === null && !this._desync();
+    }
+
+    /**
+     * Is `peerId` benched from host election on this floor? It asked for a
+     * snapshot while the shared state held no intent of theirs, and neither
+     * of the two things that end that has happened yet:
+     *
+     * - the host has ordered one of their intents (`intentSeen`, applied at
+     *   the same seq on every client — a cold joiner's first is the position
+     *   it re-announces right after adopting), or
+     * - `floorSnapshotRequestHoldMs` has passed since they last asked.
+     *
+     * The same rule runs on the asker's side (`requestSnapshot` benches
+     * ourselves), so every client reaches the same election. The receiver
+     * cannot tell a cold joiner's request from anybody else's without a wire
+     * change, and a peer with no ordered intent that asks for the floor is
+     * not one to hand it to either way.
+     */
+    private isBenched(peerId: string): boolean {
+        const until = this.snapshotRequesters.get(peerId);
+        if (until === undefined) return false;
+        if (Date.now() < until && (this.state?.intentSeen?.[peerId] ?? 0) === 0) return true;
+        this.snapshotRequesters.delete(peerId);
+        return false;
+    }
+
+    /** Bench `peerId` if the shared state holds no ordered intent of theirs. */
+    private benchSnapshotRequester(peerId: string): void {
+        if (!this.state || (this.state.intentSeen?.[peerId] ?? 0) > 0) return;
+        this.snapshotRequesters.set(peerId, Date.now() + BALANCE.floorSnapshotRequestHoldMs);
+    }
+
+    /** Ask the host for the floor — and bench ourselves, as every receiver will. */
+    private requestSnapshot(floor: number): void {
+        this.benchSnapshotRequester(this.session.selfId);
+        this.session.requestSnapshot(floor);
     }
 
     /**
@@ -523,7 +584,9 @@ export class FloorSyncService {
         this.syncFloorEnemies();
         this.onFloorAdopted?.(snapshot, reason);
         this.refreshRoundSignals();
-        if (reason === 'handover') this.sweepIntentOutbox();
+        // A handover renumbered what we held for the new host; a cold join
+        // held everything it queued before this floor existed (`submitIntent`).
+        this.sweepIntentOutbox();
     }
 
     /** Host only: the co-op turn timeout, on the earliest turn clock. */
@@ -1094,6 +1157,11 @@ export class FloorSyncService {
         };
         this.session.onFloorHistoryPage = (page, fromPeerId) => this.receiveHistoryPage(page, fromPeerId);
         this.session.onSnapshotRequest = peerId => {
+            // Before answering: a handover we began towards this asker (its
+            // presence reached the floor before its request did) is abandoned
+            // here, and the answer then comes from the host we still are.
+            this.benchSnapshotRequester(peerId);
+            if (this.handover) this.retargetHandover();
             if (this.host && this.state) {
                 this.session.sendSnapshot(this.state, peerId);
             }
@@ -1169,7 +1237,7 @@ export class FloorSyncService {
         // than waiting out the 5s hash or the party's next action —
         // `canAdoptSnapshot` decides what may be done with the answer.
         if (this.coldJoin && hostId !== this.session.selfId) {
-            this.session.requestSnapshot(floor);
+            this.requestSnapshot(floor);
         }
 
         // Periodic desync fingerprint from the host (doc 10 §4)
@@ -1179,7 +1247,9 @@ export class FloorSyncService {
         this.sweepTimer = setInterval(() => {
             // A snapshot request is one unacknowledged message, and the host
             // we are waiting on may not have built the floor when it landed.
-            if (this.handover && this.state) this.session.requestSnapshot(this.state.floor);
+            if (this.handover && this.state) this.requestSnapshot(this.state.floor);
+            // …and the scene stops calling `reevaluateHost` while we catch up.
+            if (this.coldJoinPending()) this.followColdJoinElection(true);
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
@@ -1247,6 +1317,7 @@ export class FloorSyncService {
             this.carriedEscorts = {};
         }
         this.floorArrivals.clear();
+        this.snapshotRequesters.clear();
         this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
@@ -1338,7 +1409,7 @@ export class FloorSyncService {
             this.strikeReports.push(() => this.submitIntent(intent));
             return;
         }
-        if ((this.recovery || this.handover) && this.isSpendingIntent(intent)) return;
+        if ((this.recovery || this.handover || this.coldJoinPending()) && this.isSpendingIntent(intent)) return;
         const now = Date.now();
         const allocated = allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
@@ -1358,8 +1429,10 @@ export class FloorSyncService {
                 this.refreshRoundSignals();
             }
             // Mid-handover the number is the old stream's; the host we are
-            // moving to may not see it until the adoption renumbers it.
-            const sent = !this.handover && this.session.sendFloorIntent({
+            // moving to may not see it until the adoption renumbers it. A
+            // cold joiner's would be ordered before it has the floor, and
+            // would end its election bench (`isBenched`) early.
+            const sent = !this.handover && !this.coldJoinPending() && this.session.sendFloorIntent({
                 from: this.session.selfId,
                 floor: this.state!.floor,
                 intent,
@@ -1948,7 +2021,19 @@ export class FloorSyncService {
         const arriving = this.session.peers()
             .filter(peer => this.sparArrivals.has(peer.peerId) || this.floorArrivals.has(peer.peerId))
             .map(peer => peer.peerId);
-        return electHost([...onFloor, ...arriving]);
+        const candidates = [...onFloor, ...arriving];
+        // A cold joiner is not a candidate until it has the party's floor —
+        // unless nobody else is, and then its seed floor is the only one.
+        const pool = this.coldJoinPending()
+            ? candidates.filter(peerId => peerId !== this.session.selfId)
+            : candidates;
+        if (pool.length === 0) return electHost(candidates);
+        const settled = pool.filter(peerId => !this.isBenched(peerId));
+        if (settled.length > 0) return electHost(settled);
+        // Everyone left is benched (a joiner asked while a handover from the
+        // incumbent was in flight): the floor stays with whoever it seats.
+        const seated = pool.filter(peerId => this.state?.peers[peerId] !== undefined);
+        return electHost(seated.length > 0 ? seated : pool);
     }
 
     /**
@@ -2040,8 +2125,8 @@ export class FloorSyncService {
 
     /** Resend only at the transport edge; presentation is never replayed. */
     private sweepIntentOutbox(): void {
-        if (!this.state || this._desync() || this.handover || this.intentRecoveryTimer ||
-            this.intentOutbox.entries.length === 0) return;
+        if (!this.state || this._desync() || this.handover || this.coldJoinPending() ||
+            this.intentRecoveryTimer || this.intentOutbox.entries.length === 0) return;
         const now = Date.now();
         const timing = {
             intervalMs: INTENT_RESEND_INTERVAL_MS,
@@ -2086,7 +2171,7 @@ export class FloorSyncService {
                 this.intentRecoveryTimer = null;
                 this.failDesync('Host did not reconcile unacknowledged actions');
             }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
-            this.session.requestSnapshot(this.state.floor);
+            this.requestSnapshot(this.state.floor);
         }
     }
 
@@ -2656,6 +2741,10 @@ export class FloorSyncService {
             this.retargetHandover();
             return;
         }
+        if (this.coldJoinPending()) {
+            this.followColdJoinElection(false);
+            return;
+        }
         if (this.isCatchingUp()) return;
         const rightful = this.electFloorHost(this.state.floor);
         if (this.host && rightful !== this.session.selfId) {
@@ -2669,7 +2758,7 @@ export class FloorSyncService {
             if (this.mustHandOverTo(rightful)) {
                 this.beginHandover(rightful);
             } else {
-                this.session.requestSnapshot(this.state.floor);
+                this.requestSnapshot(this.state.floor);
                 this.refreshRoundSignals();
             }
         } else if (!this.host && rightful === this.session.selfId) {
@@ -2729,7 +2818,29 @@ export class FloorSyncService {
             }, BALANCE.floorHostHandoverTimeoutMs),
         };
         this.onReplayPending?.();
-        this.session.requestSnapshot(floor);
+        this.requestSnapshot(floor);
+        this.refreshRoundSignals();
+    }
+
+    /**
+     * A cold joiner waiting for the floor follows the election among the
+     * OTHERS on it: the snapshot has to come from whoever holds it now. Left
+     * alone on the floor, it claims the one it built, which is then the only
+     * one there is. `ask` re-sends the request (the sweep's cadence); a
+     * request is one unacknowledged message, like the handover's.
+     */
+    private followColdJoinElection(ask: boolean): void {
+        if (!this.state) return;
+        const rightful = this.electFloorHost(this.state.floor);
+        if (rightful === this.session.selfId) {
+            mplog('host', 'cold join — nobody else holds this floor, claiming the seed floor');
+            this.migrateHostIfNeeded();
+            this.refreshRoundSignals();
+            return;
+        }
+        const moved = rightful !== this.state.hostId;
+        if (moved) this.state = { ...this.state, hostId: rightful };
+        if (moved || ask) this.requestSnapshot(this.state.floor);
         this.refreshRoundSignals();
     }
 
@@ -2986,7 +3097,7 @@ export class FloorSyncService {
         if (this.state.seq !== seq) return;
         if (floorStateHash(this.state) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
-            this.session.requestSnapshot(this.state.floor);
+            this.requestSnapshot(this.state.floor);
         }
     }
 
