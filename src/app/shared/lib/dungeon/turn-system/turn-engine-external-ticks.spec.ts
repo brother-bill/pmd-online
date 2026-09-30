@@ -164,6 +164,32 @@ describe('completed multiplayer rounds', () => {
         expect(store.turnNumber()).toBe(5);
     });
 
+    it('takes the next round after an adopted floor’s, ahead of its own (owner report 2026-09-30)', async () => {
+        const { engine, store, player } = fixture(3);
+        player.stats.travelSpeed = 2; // no extra input prompt may block catch-up
+        const run = engine.run();
+        await engine.requestExternalTick(1);
+        // The floor was adopted whole at round 6: rounds 2..6 had no tick here
+        engine.rebaseExternalRound(6);
+        await engine.requestExternalTick(7);
+        await engine.requestExternalTick(8);
+        await run;
+        expect(store.turnNumber()).toBe(3);
+    });
+
+    it('runs every round again after adopting a floor BEHIND its own', async () => {
+        const { engine, store, player } = fixture(3);
+        player.stats.travelSpeed = 2;
+        const run = engine.run();
+        await engine.requestExternalTick(1);
+        await engine.requestExternalTick(2);
+        // Handed over to a host at round 0: its round 1 is a new round here
+        engine.rebaseExternalRound(0);
+        await engine.requestExternalTick(1);
+        await run;
+        expect(store.turnNumber()).toBe(3);
+    });
+
     it('halts loudly on a missing round without inventing historical state', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {

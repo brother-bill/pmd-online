@@ -19,7 +19,7 @@ import {
     stairsTransitionWatermark,
     teamOf,
     trapReportWatermark,
-    turnClockApplies,
+    turnClockPeers,
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
@@ -2219,23 +2219,28 @@ describe('a trap resolves once and reveals everywhere (doc 30 §1.2)', () => {
  * The co-op turn timeout runs only with somebody else to wait on (owner,
  * 2026-09-30: "when playing alone, we don't need this timer").
  */
-describe('turnClockApplies', () => {
-    it('is on with two players standing on the floor', () => {
-        expect(turnClockApplies(seedCombat(seedState()))).toBe(true);
+describe('turnClockPeers', () => {
+    const everyone = new Set([HOST, PEER]);
+
+    it('is both players when both stand on the floor', () => {
+        expect(turnClockPeers(seedCombat(seedState()), everyone)).toEqual([HOST, PEER]);
     });
 
-    it('is off alone: a one-player floor, or a partner who is down or on the stairs', () => {
+    it('is nobody alone: a one-player floor, or a partner down, on the stairs, or not here yet', () => {
         let alone = initialFloorState(2, HOST);
         alone = upsertPeer(alone, HOST, { x: 5, y: 5 }, 0);
-        expect(turnClockApplies(alone)).toBe(false);
+        expect(turnClockPeers(alone, everyone)).toEqual([]);
+
+        // Seeded into the roster, but still reading the Follow prompt in town
+        expect(turnClockPeers(seedCombat(seedState()), new Set([HOST]))).toEqual([]);
 
         const host = new FloorHost(2);
         let state = seedCombat(seedState());
         state = replay(host.validate(state, PEER, { kind: 'stairsWait', waiting: true }), state);
         expect(state.atStairs).toEqual([PEER]);
-        expect(turnClockApplies(state)).toBe(false);
+        expect(turnClockPeers(state, everyone)).toEqual([]);
 
         state = { ...seedCombat(seedState()), downed: [PEER] };
-        expect(turnClockApplies(state)).toBe(false);
+        expect(turnClockPeers(state, everyone)).toEqual([]);
     });
 });

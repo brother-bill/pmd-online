@@ -159,7 +159,8 @@ export const BALANCE = {
      * combat range, or their previous action of a two-action turn — never at
      * some earlier round boundary. Replaced the 60s `ROUND_TIMER_MS` AFK
      * backstop. Only armed with two or more players standing on the floor:
-     * alone (solo, or everyone else down or on the stairs) there is no timer.
+     * alone (solo, or everyone else down, on the stairs or not here yet)
+     * there is no timer (`turnClockPeers`).
      */
     coopTurnTimeoutMs: 15_000,
     /**

@@ -3500,6 +3500,15 @@ export class DungeonScene extends BaseScene {
                     // Teardown cancels remaining ticks; it is not a desync.
                     if (this.dungeonTurnStore.dungeonActive()) throw error;
                 });
+            // An adopted floor replaces the round counter; without this the
+            // host's next round reads as a gap, the engine halts, and our
+            // turn can never be taken again (owner report 2026-09-30). The
+            // floor may already be past round 0 by the time we get here (a
+            // cold join's snapshot, a partner's free steps while we loaded):
+            // those rounds had no tick here either, so start from where the
+            // floor is, not from 0.
+            this.floorSync.onRoundRebased = round => roundEngine.rebaseExternalRound(round);
+            roundEngine.rebaseExternalRound(this.floorSync.round());
             // Co-op turn timeout (owner report 2026-09-30): the host skipped
             // somebody's turn. The log is the lasting record, next to the
             // clock that counted it down.

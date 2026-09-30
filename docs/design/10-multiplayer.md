@@ -276,8 +276,9 @@ This ticket provisions neither.
 >    never drops them — an earlier timeout-drop kicked cinematic watchers and
 >    slow loaders, which let one player free-run rounds solo. Peers reporting
 >    `inCutscene` are exempt. **No clock with fewer than two players standing
->    on the floor** (`turnClockApplies`): solo, or a partner down or on the
->    stairs. Every client builds the same clocks from the same ordered
+>    on the floor** (`turnClockPeers`): solo, or a partner down, on the
+>    stairs, or seeded into the roster but not here yet (presence decides;
+>    the sweep, not the clock, removes a seat that never arrives). Every client builds the same clocks from the same ordered
 >    events, so the countdown over the waited-on sprite (after a 5s grace,
 >    `BALANCE.coopTurnClockGraceMs`; `turn-clock.ts`) and the sidebar's
 >    "Waiting for <name> · Ns" agree on every screen; only the host's clock

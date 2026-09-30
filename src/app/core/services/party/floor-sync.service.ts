@@ -23,7 +23,7 @@ import {
     peersInDanger,
     roundLaggards,
     roundShouldAdvance,
-    turnClockApplies,
+    turnClockPeers,
     seedEnemies,
     seedEscorts,
     seedMissionFloorItems,
@@ -498,6 +498,12 @@ export class FloorSyncService {
         );
         this.pendingSpends = [];
         this.lastActions.clear();
+        // The round counter jumped with the floor, and no world tick ran for
+        // the rounds it skipped (or the rounds it went back over). The
+        // engine checks every `roundAdvanced` for a gap, so it has to be told
+        // BEFORE the host's next one, or that one halts it and locks input
+        // for the rest of the floor (owner report 2026-09-30).
+        this.onRoundRebased?.(snapshot.round);
         // The items half of the adoption, through the ONE ledger path (the
         // snatch ruling, 2026-09-21). A cold joiner built its floor from the
         // run seed, so what it needs is the difference: tiles already
@@ -518,6 +524,8 @@ export class FloorSyncService {
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
     /** Epoch ms `roundTimer` fires at (0 = not armed). */
     private turnTimerDue = 0;
+    /** An overdue clock we could not act on is looked at again no sooner. */
+    private turnTimerNotBefore = 0;
     /** When each laggard's current turn started, and at which (round, spent). */
     private turnClockSince = new Map<string, { round: number; spent: number; since: number }>();
     private hashTimer: ReturnType<typeof setInterval> | null = null;
@@ -768,6 +776,14 @@ export class FloorSyncService {
      * broadcasts the resulting enemyActed events.
      */
     onRoundAdvanced?: (round: number, engaged: boolean) => void | Promise<void>;
+    /**
+     * The floor's round counter was REPLACED rather than advanced: we
+     * adopted a whole floor (a cold join, or the handover to a host that
+     * built the floor after us) at `round`. The next `onRoundAdvanced` is
+     * `round + 1`. The scene re-anchors the engine's own round ledger here
+     * (`TurnEngine.rebaseExternalRound`).
+     */
+    onRoundRebased?: (round: number) => void;
     /**
      * The host resolved this player's turn as a wait: they sat on it past
      * `BALANCE.coopTurnTimeoutMs` (owner report 2026-09-30). Ordered, so
@@ -1209,6 +1225,7 @@ export class FloorSyncService {
         this.pendingWorldReports = [];
         this._desync.set(null);
         this.onRoundAdvanced = undefined;
+        this.onRoundRebased = undefined;
         this.onTurnTimedOut = undefined;
         this.onMatchEnded = undefined;
         this.onMatchRestarted = undefined;
@@ -1250,6 +1267,7 @@ export class FloorSyncService {
         this._turnClocks.set(new Map());
         this.turnClockSince.clear();
         this.turnTimerDue = 0;
+        this.turnTimerNotBefore = 0;
         this._myTurn.set(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
@@ -2668,7 +2686,7 @@ export class FloorSyncService {
             this.finishIntentRecovery();
             this.publishHost();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
-            }
+        }
     }
 
     /**
@@ -2693,9 +2711,12 @@ export class FloorSyncService {
         const state = this.state;
         const next = new Map<string, { round: number; spent: number; since: number }>();
         const clocks = new Map<string, number>();
-        if (state && !this._desync() && turnClockApplies(state)) {
+        const eligible = state && !this._desync()
+            ? new Set(turnClockPeers(state, this.presentOnFloor(state.floor)))
+            : new Set<string>();
+        if (state && eligible.size > 0) {
             const now = Date.now();
-            for (const peerId of roundLaggards(state)) {
+            for (const peerId of roundLaggards(state).filter(id => eligible.has(id))) {
                 const spent = state.peers[peerId]?.spent ?? 0;
                 const prev = this.turnClockSince.get(peerId);
                 const since =
@@ -2713,12 +2734,23 @@ export class FloorSyncService {
         this.armTurnTimer();
     }
 
-    /** Host only: one timer, on the earliest clock. Idempotent. */
-    private armTurnTimer(retryAt?: number): void {
+    /** Us, and every teammate whose presence puts them on this floor. */
+    private presentOnFloor(floor: number): Set<string> {
+        const here = new Set(this.session.peersOnFloor(floor).map(p => p.peerId));
+        here.add(this.session.selfId);
+        return here;
+    }
+
+    /**
+     * Host only: one timer, on the earliest clock (never before
+     * `turnTimerNotBefore`, the retry floor). Idempotent, so every refresh
+     * may call it.
+     */
+    private armTurnTimer(): void {
         const deadlines = [...this._turnClocks().values()];
         const due = !this.host || deadlines.length === 0
             ? 0
-            : Math.max(Math.min(...deadlines), retryAt ?? 0);
+            : Math.max(Math.min(...deadlines), this.turnTimerNotBefore);
         if (due === this.turnTimerDue) return;
         if (this.roundTimer) clearTimeout(this.roundTimer);
         this.roundTimer = null;
@@ -2744,7 +2776,10 @@ export class FloorSyncService {
         this.turnTimerDue = 0;
         if (!this.host || !this.state || this._desync()) return;
         const now = Date.now();
-        const retry = () => this.armTurnTimer(now + BALANCE.coopTurnClockRetryMs);
+        const retry = () => {
+            this.turnTimerNotBefore = now + BALANCE.coopTurnClockRetryMs;
+            this.armTurnTimer();
+        };
         if (this.isCatchingUp()) return retry();
         const inCutscene = new Set(
             this.session
