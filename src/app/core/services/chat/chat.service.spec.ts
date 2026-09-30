@@ -648,18 +648,21 @@ describe('ChatService — two rooms', () => {
 /**
  * The chat gate is the Charter's `chat` row (doc 19 §3.1 row 1: the guild
  * induction, or Bronze rank) — the interim `BALANCE.chatEnabled` switch is
- * gone. Forgotten means every surface is down and nothing is sent, received
- * or emoted; remembered is everything above.
+ * gone — OR an active party (doc 51 §4). Forgotten and solo, or forgotten in
+ * a world with no party, means every surface is down and nothing is sent,
+ * received or emoted. Forgotten in a party is everything an inducted player
+ * has: Play Together is ungated, so a friend on a newer save joins a host's
+ * party and must be able to talk to them (owner report 2026-09-29: "The chat
+ * when pressing T doesn't open up for the non host player.").
  */
 describe('ChatService — the Charter gate', () => {
-    it('forgotten: chat is off and every send is refused', async () => {
+    it('forgotten + solo: chat is off and every send is refused', async () => {
         const ui = await setup({ chatRemembered: false });
         try {
             expect(ui.chat.chatEnabled()).toBe(false);
             expect(ui.chat.quickChatReady(), 'no Quick Chat wheel').toBe(false);
             expect(ui.chat.canSend()).toBe(false);
 
-            ui.session.join('QK7PW3');
             expect(ui.chat.sendTeamTalk('hello?')).toBe(false);
             // Not even the test hook's bypass — that one is for the per-profile
             // switch, not the feature gate.
@@ -667,13 +670,79 @@ describe('ChatService — the Charter gate', () => {
             expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(false);
             expect(ui.chat.sendEmote('emoji.happy')).toBe(false);
 
-            // A peer's line is not rendered either: no chat means no log.
-            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '⚪' }]);
-            ui.session.onChat?.({ k: 't', p: '', t: 'hi!', ts: 1000, seq: 0 }, 'peer-a');
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+            expect(ui.session.sent).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('forgotten + world only: still shut — a world is not a party', async () => {
+        const ui = await setup({ chatRemembered: false });
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+
+            expect(ui.chat.chatEnabled()).toBe(false);
+            expect(ui.chat.quickChatReady()).toBe(false);
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(false);
+            expect(ui.chat.sendEmote('emoji.happy')).toBe(false);
+            expect(ui.chat.sendTeamTalk('hello?', true)).toBe(false);
+
+            // A stranger's Quick Chat is not rendered either.
+            ui.session.onChat?.(
+                { k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1000, seq: 0 },
+                'w-a',
+                'world',
+            );
 
             expect(ui.chat.entries()).toEqual([]);
             expect(ui.bubbles).toEqual([]);
             expect(ui.session.sent).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('forgotten + party: Team Talk, Quick Chat and emotes send, and a peer is heard', async () => {
+        const ui = await setup({ chatRemembered: false });
+        try {
+            ui.session.join('QK7PW3');
+
+            expect(ui.chat.chatEnabled()).toBe(true);
+            expect(ui.chat.quickChatReady(), 'the Quick Chat wheel').toBe(true);
+            expect(TestBed.inject(EmoteService).enabled()).toBe(true);
+
+            expect(ui.chat.sendTeamTalk('hello?')).toBe(true);
+            ui.chat.resetSession(); // the throttle, not the rule under test
+            expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(true);
+            ui.chat.resetSession();
+            expect(ui.chat.sendEmote('emoji.happy')).toBe(true);
+            expect(ui.session.sent.map(p => p['k'])).toEqual(['t', 'q', 'e']);
+
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Rascal', badge: '⚪' }]);
+            ui.session.onChat?.({ k: 't', p: '', t: 'hi!', ts: 1000, seq: 0 }, 'peer-a');
+            expect(ui.chat.entries().find(e => e.peerId === 'peer-a')?.text).toBe('hi!');
+            expect(ui.bubbles.map(b => b.text)).toContain('hi!');
+
+            // One-way only while the party lasts: gone with it, because the
+            // row is still forgotten.
+            ui.session.leave();
+            expect(ui.chat.chatEnabled()).toBe(false);
+            expect(ui.chat.sendTeamTalk('anyone?', true)).toBe(false);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('remembered: leaving the party does not shut it', async () => {
+        const ui = await setup();
+        try {
+            ui.session.join('QK7PW3');
+            ui.session.leave();
+            expect(ui.chat.chatEnabled()).toBe(true);
+            expect(ui.chat.sendTeamTalk('still here')).toBe(true);
         } finally {
             ui.release();
         }
