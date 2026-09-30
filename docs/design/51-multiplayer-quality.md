@@ -406,6 +406,23 @@ left open:
   state and the chip gets `--pmd-warn`. It is a word, not a colour alone (WCAG
   1.4.1).
 
+*Landed (2026-09-30):* `PartyStatusRow.isHost` (`buildPartyStatusRows`'s
+`floorHostId`), `poor` in `deriveConnection`, and the crown in both places.
+Choices the plan left open:
+- `poor` needs a FRESH answer. An old slow answer reads as `stale` first,
+  because "no recent reply" is the worse news, and a closed link is
+  `disconnected` however slow it was.
+- A departed row is never crowned, even while `hostId` still names it for
+  the moment before migration: a peer that has gone cannot referee.
+- The rail lists teammates only, so when WE host it shows one extra line,
+  "👑 You host this floor". Without it a host player would see no crown at
+  all and could read that as "there is no host".
+- In the rail the crown is a `role="img"` with the "Floor host" label, like
+  the danger chip. In Party Status it is the visible word "Host" inside the
+  member's heading, so it is spoken with the name.
+- The host note is its own line under the ping note, shown only on a floor.
+  In town there is no host to explain.
+
 ## §6 In-game issue report
 
 **Where it goes: Sentry User Feedback, not api-time.**
