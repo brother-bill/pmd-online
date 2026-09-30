@@ -265,7 +265,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             h.session.updateLocalStatus({
                 location: 'north', x: 5, y: 6, floor: 3, hp: 4, maxHp: 9, st: 'burn', stg: 'atk:1',
                 atk: 11, def: 12, spa: 13, spd: 14, rc: 1, homeOwner: 'someone', homeRoom: 'den',
-                level: 30, mega: 'x', atStairs: 1,
+                level: 30, mega: 'x', atStairs: 1, mvs: 'Ember,Tackle',
             });
             await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
             const states = h.worldFrames().filter(f => f['t'] === 'state');
@@ -274,7 +274,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }

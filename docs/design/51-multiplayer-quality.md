@@ -160,6 +160,38 @@ particle cache on ghost spawn. The observer is still one-way latency behind
 the attacker. That is physics, and it is fine as long as the ORDER and the
 intervals match.
 
+_Built by ticket 7 (2026-09-30). Where it differs from the plan above:_
+
+- _**Each strike is its own timeline.** Ticket 6 already sends every strike
+  of a multi-hit at its own hit frame, so there are no replay offsets to
+  carry. `AttackTimeline` (`turn-system/attack-timeline.ts`, pure) queues an
+  attacker's strikes back to back, the way the attacker plays them, whatever
+  the network did to the gap between them, and bounds how far that queue may
+  lag (`BALANCE.peerStrikeMaxLagMs`)._
+- _**On the wire:** `attack` / `peerActed` carry `hitDelayMs`, `animMs` and
+  `sfx` (`{ outcome: hit|miss, eff, impactMs, critMs }`, the strike's
+  hit/miss/crit cues, from `strikeSfxFromResults`). The attacker's engine and
+  the observer both play them through `emitStrikeSfx`. `enemyHpSet` carries
+  `byPeerId`, whose strike left that HP. There is no strike id: an outcome
+  belongs to the latest strike its attacker has in progress, which ticket 6's
+  ordering makes exact. The host's `damageEnemy` handler already knows the
+  sender, and `enemyDefeated` already had `byPeerId`._
+- _**Held, not delayed.** HP and removal apply on arrival, so the sim, the
+  hash and the roster repair never wait on a picture. Only the damage
+  number waits (`visualDelayMs`), and so does the faint: the KO'd enemy
+  leaves the board at once (`removeEntity(…, { keepBody: true })`) and its
+  body faints at the hit. A KO with no swing in progress faints on arrival.
+  Before, it vanished with no faint at all._
+- _**Movesets were not in presence.** Presence gained `mvs` (the leader's
+  moves, comma-joined, party-only, never a world key).
+  `ParticleLoaderService.preloadMoves` fetches through the same
+  `resolveKeysWithFallback` a play uses. A load error now rejects only its
+  own key: a batch with one 404 used to mark every sheet in it missing._
+- _The observer's swing no longer waits for presence to stop reporting a
+  walk. A ghost mid-glide swings when the glide lands
+  (`BALANCE.ghostGlideMs`), and while it swings a late position sample moves
+  the body without cutting the animation._
+
 ## §3 "A player sees Pokémon others cannot"
 
 How enemies reach each client today:

@@ -366,6 +366,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.getAttackHitDelayMs();
     }
 
+    getAttackAnimMs(): number {
+        return this.player.getAttackAnimMs();
+    }
+
     async playDamageFlash(): Promise<void> {
         await this.player.playDamageFlash();
     }

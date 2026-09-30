@@ -113,6 +113,7 @@ function engineOn(sync: FloorSyncService, actions: EntityAction[]) {
         setConfusionRedirect: vi.fn(),
         waitForAction: prompts,
         getAttackHitDelayMs: () => HIT_MS,
+        getAttackAnimMs: () => SWING_MS,
         executeAction: (action: EntityAction) => {
             if (action.type !== 'attack') return Promise.resolve();
             swingSettled = false;
@@ -283,8 +284,10 @@ describe('co-op turn gate and strike wire order (doc 51 §1)', () => {
         const [attack, damage, ko] = session.intentsSent.map(sent => sent.seq!);
         expect(attack).toBeLessThan(damage);
         expect(damage).toBeLessThan(ko);
+        // …carrying the swing's shape, so every observer replays it on the
+        // same timeline (doc 51 §2)
         expect(session.intentsSent[0].intent).toMatchObject({
-            kind: 'attack', direction: 'right', moveName: 'Tackle',
+            kind: 'attack', direction: 'right', moveName: 'Tackle', hitDelayMs: HIT_MS, animMs: SWING_MS,
         });
         expect((session.intentsSent[0].intent as { followUp?: boolean }).followUp).toBeUndefined();
         expect(sync.myTurn()).toBe(false);
@@ -313,6 +316,8 @@ describe('co-op turn gate and strike wire order (doc 51 §1)', () => {
         await settle();
         expect(session.intentsSent.map(sent => sent.intent.kind)).toEqual(['attack']);
         expect((session.intentsSent[0].intent as { vfx?: unknown }).vfx).toBeUndefined();
+        // The swing still played on our screen, so it plays on theirs
+        expect(session.intentsSent[0].intent).toMatchObject({ hitDelayMs: 0, animMs: SWING_MS });
         await fx.stop();
     });
 
@@ -333,7 +338,7 @@ describe('co-op turn gate and strike wire order (doc 51 §1)', () => {
         expect(kinds.indexOf('peerActed')).toBeLessThan(kinds.indexOf('enemyHpSet'));
         expect(fx.enemy.stats.hp).toBeLessThan(1000);
         expect(session.sent.find(event => event.body.kind === 'enemyHpSet')?.body)
-            .toEqual({ kind: 'enemyHpSet', enemyId: 'enemy-1', hp: fx.enemy.stats.hp });
+            .toEqual({ kind: 'enemyHpSet', enemyId: 'enemy-1', hp: fx.enemy.stats.hp, byPeerId: HOST });
         await fx.stop();
     });
 });

@@ -89,8 +89,12 @@ import type {
     LeaderSwitchHost,
     SwitchCandidate,
 } from '../../../shared/lib/dungeon/turn-system';
-import type { EnemyCarry, PlayerStrike } from '../../../shared/lib/dungeon/turn-system';
-import type { ReplicatedHit, TrapOutcome } from '../../../shared/lib/multiplayer/protocol';
+import type { DungeonEntity, EnemyCarry, PlayerStrike } from '../../../shared/lib/dungeon/turn-system';
+import type {
+    PeerStrikeTiming,
+    ReplicatedHit,
+    TrapOutcome,
+} from '../../../shared/lib/multiplayer/protocol';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import type { BossScript } from '../../../shared/config/dungeon-registry';
 import {
@@ -140,7 +144,9 @@ import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import { emitMoveVfx, emitStrikeSfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import { AttackTimeline } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
+import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import {
     assignArenaSlots,
@@ -500,6 +506,26 @@ export class DungeonScene extends BaseScene {
      * pay us a second time.
      */
     private creditedDefeats = new Set<string>();
+    /**
+     * Teammates' strikes on this screen's clock (doc 51 §2): each swing,
+     * its particles and sound, and the damage numbers and faints it causes,
+     * at the attacker's offsets from the moment the swing starts here.
+     */
+    private readonly attackTimeline = new AttackTimeline(
+        {
+            now: () => this.time.now,
+            after: (delayMs, run) => this.time.delayedCall(delayMs, run),
+        },
+        BALANCE.peerStrikeMaxLagMs,
+    );
+    /**
+     * Enemies a teammate felled, off the board already and waiting for the
+     * strike that did it to land here before they faint. The damage number
+     * that lands with it finds its body here.
+     */
+    private readonly faintingEnemies = new Map<string, DungeonEntity>();
+    /** Peer id → the moveset whose particle sheets we already fetched. */
+    private readonly peerMovesPreloaded = new Map<string, string>();
 
     /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
     private ghostSprites = new Map<
@@ -515,6 +541,10 @@ export class DungeonScene extends BaseScene {
             walking: boolean;
             /** Peer's last reported mid-step flag — holds the walk cycle between glides. */
             lastMv?: number;
+            /** When the current glide tween lands (scene clock) — a swing waits for it. */
+            glideEndsAt?: number;
+            /** A replayed swing owns the animation until its idle cue. */
+            swinging?: boolean;
         }
     >();
     private ghostsLoading = new Map<string, string>();
@@ -1198,8 +1228,15 @@ export class DungeonScene extends BaseScene {
         const spd = this.playerAdapter.stats.travelSpeed ?? 1;
         if (action.type === 'attack') {
             // Refused before any strike resolved (a seal, no PP): nothing to
-            // draw, but the turn is still spent
-            this.submitAttack(action, spd);
+            // draw, but the turn is still spent — and the swing still played
+            this.submitAttack({
+                action,
+                vfx: [],
+                sfx: {},
+                hitDelayMs: 0,
+                animMs: Math.round(this.playerAdapter.getAttackAnimMs()),
+                followUp: false,
+            }, spd);
         } else if (action.type === 'throwItem' && action.itemKey) {
             // Peers replay the flight from our tile (visual; damage lands
             // via the regular enemy-damage report)
@@ -1237,12 +1274,7 @@ export class DungeonScene extends BaseScene {
     private mirrorStrikeToParty(strike: PlayerStrike): void {
         try {
             if (!this.session.isActive() || !this.playerAdapter) return;
-            this.submitAttack(
-                strike.action,
-                this.playerAdapter.stats.travelSpeed ?? 1,
-                strike.vfx,
-                strike.followUp,
-            );
+            this.submitAttack(strike, this.playerAdapter.stats.travelSpeed ?? 1);
             if (!this.floorSync.isHosting()) return;
             for (const enemy of this.enemies) {
                 if (this.lastEnemyHpSync.get(enemy.id) === enemy.stats.hp) continue;
@@ -1255,11 +1287,10 @@ export class DungeonScene extends BaseScene {
     }
 
     private submitAttack(
-        action: { direction?: string; moveName?: string },
+        strike: Omit<PlayerStrike, 'action'> & { action: { direction?: string; moveName?: string } },
         spd: number,
-        vfx: MoveVfxHit[] = [],
-        followUp = false,
     ): void {
+        const { action, vfx, followUp } = strike;
         this.floorSync.submitIntent({
             kind: 'attack',
             // Menu-picked moves carry no direction — use the live facing
@@ -1270,6 +1301,11 @@ export class DungeonScene extends BaseScene {
             // Resolved VFX geometry: observers replay the same particles at
             // the same tiles (no ghost dependency)
             vfx: vfx.length > 0 ? vfx : undefined,
+            // The swing's shape and its sounds: every observer runs this
+            // strike on the same timeline we just did (doc 51 §2)
+            hitDelayMs: strike.hitDelayMs,
+            animMs: strike.animMs,
+            sfx: strike.sfx,
             ...(followUp ? { followUp } : {}),
         });
     }
@@ -1452,6 +1488,9 @@ export class DungeonScene extends BaseScene {
                 /** Mega forme suffix ('' = not mega) — stats above already
                  *  reflect it; this drives the teammate's sprite + badge. */
                 mega: adapter.megaForme ?? '',
+                // Teammates fetch these moves' particles before our first
+                // cast reaches them (doc 51 §2)
+                mvs: adapter.moves.join(','),
             });
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
@@ -1873,6 +1912,7 @@ export class DungeonScene extends BaseScene {
                 y: peer.y,
                 mega: peer.mega ?? '',
             });
+            this.preloadPeerMoves(peer.peerId, peer.mvs);
         }
         for (const peerId of this.ghostWanted.keys()) {
             if (!present.has(peerId)) this.ghostWanted.delete(peerId);
@@ -1925,6 +1965,20 @@ export class DungeonScene extends BaseScene {
         }
 
         this.reconcilePeerMirrors(onFloor, present);
+    }
+
+    /**
+     * Fetch a teammate's moves' particle sheets as their ghost arrives (doc
+     * 51 §2), once per moveset. A sheet fetched on first play landed after
+     * the damage number it belonged to.
+     */
+    private preloadPeerMoves(peerId: string, mvs: string | undefined): void {
+        if (!mvs || this.peerMovesPreloaded.get(peerId) === mvs) return;
+        this.peerMovesPreloaded.set(peerId, mvs);
+        // A leader's moveset — anything longer is not one, and the rest
+        // would be a stranger choosing what we download
+        const moves = mvs.split(',').slice(0, MAX_MOVES).map(name => getPMDMove(name));
+        void this.particleLoader.preloadMoves(this, moves);
     }
 
     /** A presence species we can actually render (identity has loaded). */
@@ -2269,7 +2323,9 @@ export class DungeonScene extends BaseScene {
 
         if (Math.hypot(dx, dy) > 1) {
             const moveDir = this.directionFromDelta(dx, dy) ?? idleDir;
-            if (!ghost.walking || moveDir !== ghost.direction) {
+            // A replayed swing keeps its animation; the glide still moves
+            // the body, so a late position sample cannot cut the attack
+            if (!ghost.swinging && (!ghost.walking || moveDir !== ghost.direction)) {
                 ghost.driver.playWalk(moveDir);
                 ghost.walking = true;
                 ghost.direction = moveDir;
@@ -2277,23 +2333,26 @@ export class DungeonScene extends BaseScene {
             // One tween at a time per ghost — reconcile ticks every 100ms
             this.tweens.killTweensOf(ghost.sprite);
             this.tweens.killTweensOf(ghost.shadow);
+            ghost.glideEndsAt = this.time.now + BALANCE.ghostGlideMs;
             this.tweens.add({
                 targets: [ghost.sprite, ghost.shadow],
                 x: targetX,
                 y: targetY,
-                duration: 160,
+                duration: BALANCE.ghostGlideMs,
                 ease: 'Linear',
                 onComplete: () => {
                     // Peer still mid-step (mv=1): hold the walk cycle so the
                     // next glide continues it seamlessly instead of the old
                     // idle-flicker between every 160ms tween
-                    if (ghost.walking && ghost.lastMv !== 1) {
+                    if (!ghost.swinging && ghost.walking && ghost.lastMv !== 1) {
                         ghost.walking = false;
                         ghost.direction = idleDir;
                         ghost.driver.setIdle(idleDir);
                     }
                 },
             });
+        } else if (ghost.swinging) {
+            // The swing's own idle cue settles it (AttackTimeline)
         } else if (ghost.walking && reportedMv === 0) {
             // Arrived and the peer reports standing — settle to idle
             ghost.walking = false;
@@ -3332,9 +3391,9 @@ export class DungeonScene extends BaseScene {
             // sim — the award reads the species and level off our own copy
             // of the enemy, which is the one thing in this that never
             // crossed the wire.
-            this.floorSync.onEnemyDefeated = (enemyId, _byPeerId, participants) => {
+            this.floorSync.onEnemyDefeated = (enemyId, byPeerId, participants) => {
                 this.creditSharedDefeat(enemyId, participants);
-                this.removeReplicatedEnemy(enemyId);
+                this.removeReplicatedEnemy(enemyId, byPeerId);
             };
             // Only BALANCE.multiplayerXpShare 'split' reads this.
             this.turnEngine.xpParticipantCount = enemyId =>
@@ -3484,9 +3543,16 @@ export class DungeonScene extends BaseScene {
             };
             this.turnEngine.onRoundCompleted = () => this.broadcastEnemyHpDiffs();
             this.floorSync.onEnemyActed = act => this.applyReplicatedEnemyAction(act);
-            this.floorSync.onEnemyHpSet = (enemyId, hp) => {
+            this.floorSync.onEnemyHpSet = (enemyId, hp, byPeerId) => {
                 this.lastEnemyHpSync.set(enemyId, hp);
-                this.turnEngine?.setReplicatedEnemyHp(enemyId, hp);
+                // The HP is ours at once; the number waits for the strike
+                // that caused it to land on this screen (doc 51 §2)
+                const at = this.enemies.find(e => e.id === enemyId)?.position;
+                this.turnEngine?.setReplicatedEnemyHp(
+                    enemyId,
+                    hp,
+                    this.attackTimeline.outcomeDelayMs(byPeerId, at),
+                );
             };
             this.floorSync.onEscortMoved = (escortId, to, direction) =>
                 this.turnEngine?.applyReplicatedEscortMove(escortId, to, direction as Direction8);
@@ -3509,21 +3575,22 @@ export class DungeonScene extends BaseScene {
                     e.status ?? [],
                     e.boosts ?? {},
                 );
-            this.floorSync.onEnemyDamageIntent = (enemyId, damage) => {
+            this.floorSync.onEnemyDamageIntent = (enemyId, damage, fromPeerId) => {
                 if (!this.floorSync.isHosting() || !this.turnEngine) return;
                 const enemy = this.enemies.find(e => e.id === enemyId);
                 if (!enemy || enemy.stats.hp <= 0) return;
                 enemy.stats.hp = Math.max(0, enemy.stats.hp - damage);
                 this.lastEnemyHpSync.set(enemyId, enemy.stats.hp);
-                this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp);
+                this.floorSync.hostSetEnemyHp(enemyId, enemy.stats.hp, fromPeerId);
                 // The host sees the teammate's hit as a floating number
                 // too (its own enemyHpSet event is host-authored — the
-                // puppet-side delta emit never runs here)
+                // puppet-side delta emit never runs here), at that
+                // teammate's hit on this screen, not on arrival (doc 51 §2)
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: enemyId,
                     damage,
                     remainingHp: enemy.stats.hp,
-                    visualDelayMs: 0,
+                    visualDelayMs: this.attackTimeline.outcomeDelayMs(fromPeerId, enemy.position),
                     replicated: true,
                 });
             };
@@ -3602,6 +3669,7 @@ export class DungeonScene extends BaseScene {
             this.enemyDriftStrikes.clear();
             this.enemyBodyRetryAt.clear();
             this.creditedDefeats.clear();
+            this.faintingEnemies.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
             this.session.onStairsVote = (payload, fromPeerId) => {
@@ -3805,7 +3873,9 @@ export class DungeonScene extends BaseScene {
             );
             return;
         }
-        const entity = this.turnEngine.getEntitiesById(entityId);
+        // A teammate's KO takes the body off the board before its strike
+        // lands here; the number that lands with it still has somewhere to go
+        const entity = this.turnEngine.getEntitiesById(entityId) ?? this.faintingEnemies.get(entityId);
         if (!entity) return;
         const tile = DungeonConfig.TILE.TILE_SIZE;
         // Stack concurrent numbers upward — overlapping copies at random
@@ -6680,16 +6750,33 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    private removeReplicatedEnemy(enemyId: string): void {
+    /**
+     * A teammate's KO. The enemy leaves the board NOW — the shared roster
+     * already says it is gone, so nothing here may target it, path around
+     * it or wait on its turn — but the body stays up until the strike that
+     * felled it reaches its hit on this screen, then faints the way our own
+     * kills do (doc 51 §2). It used to vanish on arrival, before the swing.
+     */
+    private removeReplicatedEnemy(enemyId: string, byPeerId?: string): void {
         const engine = this.turnEngine;
         const enemy = engine?.getAllEnemies().find(e => e.id === enemyId);
         if (!engine || !enemy) return;
+        const faintInMs = this.attackTimeline.outcomeDelayMs(byPeerId, enemy.position);
         enemy.stats.hp = 0;
-        engine.removeEntity(enemy);
+        engine.removeEntity(enemy, { keepBody: true });
         this.enemies = engine.getAllEnemies() as EnemyEntity[];
-        this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
-            name: enemy.speciesName,
-        });
+        this.faintingEnemies.set(enemyId, enemy);
+        const faint = () => {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-defeated', {
+                name: enemy.speciesName,
+            });
+            void Promise.resolve(enemy.playFaint?.()).finally(() => {
+                this.faintingEnemies.delete(enemyId);
+                enemy.destroy();
+            });
+        };
+        if (faintInMs > 0) this.time.delayedCall(faintInMs, faint);
+        else faint();
     }
 
     /**
@@ -6725,73 +6812,64 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A teammate attacked — replay the swing + move VFX on their ghost
-     * (visual only: damage flows through the enemy-damage intent).
+     * A teammate's strike, sent at their hit frame (doc 51 §1) — replay it
+     * on the attacker's own timeline (doc 51 §2): swing now (or when their
+     * previous swing or walk glide ends), particles and sound at their hit
+     * delay, idle when their animation would end. The damage and KO that
+     * follow it on the wire wait for the same hit (`outcomeDelayMs`).
+     * Visual only: damage flows through the enemy-damage intent.
      */
     private renderPeerAttack(act: {
         peerId: string;
         direction: string;
         moveName?: string;
         vfx?: MoveVfxHit[];
-    }): void {
-        // One event per strike, each sent at the attacker's hit frame (doc 51
-        // §1): a multi-hit cast arrives as its first strike plus follow-ups.
+    } & PeerStrikeTiming): void {
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
         const ghost = this.ghostSprites.get(act.peerId);
         const dir = (act.direction || ghost?.direction || 'down') as Direction8;
-        const move = act.moveName ? getPMDMove(act.moveName) : undefined;
-
-        // The swing ANIMATION needs the ghost; the particles do not — a
-        // teammate's move VFX must render even while their ghost is still
-        // loading (species/sprite fetch) or was rebuilt (the old ghost
-        // gate silently dropped ALL peer particles in those windows)
-        if (ghost && !ghost.walking) {
-            const anim = move
-                ? ghost.driver.resolveAttackAnim(move.animationType, act.moveName, dir)
-                : 'Attack';
-            ghost.direction = dir;
-            if (anim === 'Attack') ghost.driver.playAttack(dir);
-            else ghost.driver.playNamed(anim, dir);
-            this.time.delayedCall(900, () => {
-                if (!ghost.walking && this.ghostSprites.has(act.peerId)) {
-                    ghost.driver.setIdle(ghost.direction);
-                }
-            });
-        }
-
-        if (act.moveName) {
-            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName: act.moveName });
-        }
-        if (act.vfx && act.vfx.length > 0) {
-            // Attacker-resolved geometry: same particles, same tiles, same
-            // animation-type branching the attacker's own client rendered
-            emitMoveVfx(act.vfx, dir);
-        } else if (move?.particleKey) {
-            // Legacy peers (no vfx payload): best-effort single particle
-            // anchored to whatever position we know for the attacker
-            const at = ghost
-                ? { x: ghost.sprite.x, y: ghost.sprite.y }
-                : this.peerWorldPos(act.peerId);
-            if (at) {
-                EventBus.emit(AppEvents.PLAY_PARTICLE, {
-                    key: move.particleKey,
-                    mode: move.animationType === 'projectile' ? ('to' as const) : ('once' as const),
-                    distanceTiles: 3,
-                    direction: dir,
-                    worldX: at.x,
-                    worldY: at.y,
-                });
-            }
-        }
+        // A ghost still gliding onto its tile swings when it gets there,
+        // rather than never (the old walking gate dropped the swing)
+        const glideLeft = ghost?.walking ? Math.max(0, (ghost.glideEndsAt ?? 0) - this.time.now) : 0;
+        const vfx = act.vfx ?? [];
+        this.attackTimeline.strike(
+            act.peerId,
+            { hitDelayMs: act.hitDelayMs ?? 0, animMs: act.animMs ?? 0 },
+            {
+                swing: () => this.swingGhost(act.peerId, dir, act.moveName),
+                // The particles need no ghost: a teammate's move VFX renders
+                // even while their ghost is loading or being rebuilt
+                hit: () => {
+                    emitStrikeSfx(act.sfx ?? {}, act.moveName);
+                    emitMoveVfx(vfx, dir);
+                },
+                idle: () => this.settleGhost(act.peerId),
+            },
+            { vfx, startDelayMs: glideLeft },
+        );
     }
 
-    /** A peer's last-known world position from presence (ghost optional). */
-    private peerWorldPos(peerId: string): { x: number; y: number } | null {
-        const peer = this.session.peers().find(p => p.peerId === peerId);
-        if (!peer || peer.x == null || peer.y == null) return null;
-        return { x: tileToWorld(peer.x), y: tileToWorld(peer.y) };
+    /** The swing beat of a teammate's strike, on whichever ghost is up now. */
+    private swingGhost(peerId: string, dir: Direction8, moveName?: string): void {
+        const ghost = this.ghostSprites.get(peerId);
+        if (!ghost) return;
+        const move = moveName ? getPMDMove(moveName) : undefined;
+        const anim = move ? ghost.driver.resolveAttackAnim(move.animationType, moveName, dir) : 'Attack';
+        ghost.walking = false;
+        ghost.swinging = true;
+        ghost.direction = dir;
+        if (anim === 'Attack') ghost.driver.playAttack(dir);
+        else ghost.driver.playNamed(anim, dir);
+    }
+
+    /** The swing is over: back to idle unless presence has them walking. */
+    private settleGhost(peerId: string): void {
+        const ghost = this.ghostSprites.get(peerId);
+        if (!ghost) return;
+        ghost.swinging = false;
+        if (!ghost.walking) ghost.driver.setIdle(ghost.direction);
     }
 
     /**

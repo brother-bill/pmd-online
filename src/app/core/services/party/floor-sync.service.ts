@@ -60,6 +60,7 @@ import type {
     FloorIntent,
     GridPos,
     ReplicatedHit,
+    PeerStrikeTiming,
     PeerVfxHit,
     TrapOutcome,
 } from '../../../shared/lib/multiplayer/protocol';
@@ -835,8 +836,12 @@ export class FloorSyncService {
         at?: GridPos;
         hits?: ReplicatedHit[];
     }) => void | Promise<void>;
-    /** Authoritative enemy HP from the host — non-hosts clamp their copy. */
-    onEnemyHpSet?: (enemyId: string, hp: number) => void;
+    /**
+     * Authoritative enemy HP from the host — non-hosts clamp their copy.
+     * `byPeerId`: whose strike did it, when one did (the damage number
+     * waits for that strike's hit, doc 51 §2).
+     */
+    onEnemyHpSet?: (enemyId: string, hp: number, byPeerId?: string) => void;
     /** A peer's move put status/stage effects on an enemy — apply to our copy. */
     onEnemyEffect?: (e: {
         enemyId: string;
@@ -854,7 +859,7 @@ export class FloorSyncService {
         direction: string;
         moveName?: string;
         vfx?: PeerVfxHit[];
-    }) => void;
+    } & PeerStrikeTiming) => void;
     /**
      * The round completed — every client runs exactly ONE world tick
      * (enemy + world phases). The host's tick also simulates enemy AI and
@@ -1487,7 +1492,7 @@ export class FloorSyncService {
      */
     hostReportStrikeHp(enemyId: string, hp: number): void {
         if (!this.host || !this.state) return;
-        this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp));
+        this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp, this.session.selfId));
     }
 
     /** Does this intent spend round allowance? (in-place reports don't). */
@@ -1938,10 +1943,10 @@ export class FloorSyncService {
         ]);
     }
 
-    /** Authoritative enemy HP after the host applied damage. */
-    hostSetEnemyHp(enemyId: string, hp: number): void {
+    /** Authoritative enemy HP after the host applied damage (`byPeerId`'s strike, if one). */
+    hostSetEnemyHp(enemyId: string, hp: number, byPeerId?: string): void {
         if (!this.host || !this.state) return;
-        this.broadcastAndApply([this.host.setEnemyHp(enemyId, hp)]);
+        this.broadcastAndApply([this.host.setEnemyHp(enemyId, hp, byPeerId)]);
     }
 
     /** Host-ordered escort movement, for every other peer to replay. */
@@ -2634,7 +2639,7 @@ export class FloorSyncService {
             }));
         }
         if (event.body.kind === 'enemyHpSet' && !this.host) {
-            this.onEnemyHpSet?.(event.body.enemyId, event.body.hp);
+            this.onEnemyHpSet?.(event.body.enemyId, event.body.hp, event.body.byPeerId);
         }
         if (event.body.kind === 'escortMoved' && !this.host) {
             this.onEscortMoved?.(event.body.escortId, { ...event.body.to }, event.body.direction);
@@ -2679,6 +2684,9 @@ export class FloorSyncService {
                 direction: event.body.direction,
                 moveName: event.body.moveName,
                 vfx: event.body.vfx,
+                hitDelayMs: event.body.hitDelayMs,
+                animMs: event.body.animMs,
+                sfx: event.body.sfx,
             });
         }
 
