@@ -80,6 +80,8 @@ export interface FakeSprite {
         ignoreIfPlaying?: boolean,
     ): FakeSprite;
     setFrame(frame: string): FakeSprite;
+    /** Swap the texture (and frame) — a sprite's placeholder goes on this way. */
+    setTexture(texture: string, frame?: string): FakeSprite;
     setPosition(x: number, y: number): FakeSprite;
     setDepth(depth: number): FakeSprite;
     setAlpha(alpha: number): FakeSprite;
@@ -92,9 +94,10 @@ export interface FakeSprite {
     tintMode: number;
     setTintMode(mode: number): FakeSprite;
     clearTint(): FakeSprite;
-    on(event: string, fn: () => void): FakeSprite;
-    once(event: string, fn: () => void): FakeSprite;
-    off(event: string, fn: () => void): FakeSprite;
+    /** `context` is `this` for `fn`, as Phaser's emitter binds it. */
+    on(event: string, fn: () => void, context?: unknown): FakeSprite;
+    once(event: string, fn: () => void, context?: unknown): FakeSprite;
+    off(event: string, fn: () => void, context?: unknown): FakeSprite;
     /** Fire the sprite's listeners for `event` (animation completion). */
     emit(event: string): void;
     destroy(): void;
@@ -230,7 +233,7 @@ export function makeAnimDataXml(animNames: readonly string[]): Document {
 }
 
 function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite {
-    const listeners = new Map<string, (() => void)[]>();
+    const listeners = new Map<string, { fn: () => void; context?: unknown }[]>();
     const sprite: FakeSprite = {
         x,
         y,
@@ -280,6 +283,11 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
             sprite.frame = frame;
             return sprite;
         },
+        setTexture(texture, frame = '') {
+            sprite.texture = texture;
+            sprite.frame = frame;
+            return sprite;
+        },
         setPosition(x, y) {
             sprite.x = x;
             sprite.y = y;
@@ -314,20 +322,20 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
             return sprite;
         },
         clearTint: () => sprite,
-        on(event, fn) {
-            listeners.set(event, [...(listeners.get(event) ?? []), fn]);
+        on(event, fn, context) {
+            listeners.set(event, [...(listeners.get(event) ?? []), { fn, context }]);
             return sprite;
         },
-        once(event, fn) {
-            return sprite.on(event, fn);
+        once(event, fn, context) {
+            return sprite.on(event, fn, context);
         },
         off(event, fn) {
-            const rest = (listeners.get(event) ?? []).filter(entry => entry !== fn);
+            const rest = (listeners.get(event) ?? []).filter(entry => entry.fn !== fn);
             listeners.set(event, rest);
             return sprite;
         },
         emit(event) {
-            for (const fn of [...(listeners.get(event) ?? [])]) fn();
+            for (const { fn, context } of [...(listeners.get(event) ?? [])]) fn.call(context);
         },
         destroy() {
             sprite.destroyed = true;

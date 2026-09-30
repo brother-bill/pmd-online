@@ -42,6 +42,8 @@ import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { TitleVideoService } from '../../services/title-video/title-video.service';
+import { CrashReportService } from '../../services/crash-report/crash-report.service';
+import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-player/sprite-fallback';
 
 @Component({
     selector: 'app-phaser-game',
@@ -73,6 +75,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
+    private readonly crashReports = inject(CrashReportService);
 
     /** The intro film's layer (doc 40 §3) — above the canvas, below nothing. */
     protected readonly introLayer = viewChild<ElementRef<HTMLDivElement>>('introLayer');
@@ -256,6 +259,19 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // or 0.67 — the grain on every world label and bubble (R22). The game
         // size above is untouched; see device-pixel-canvas.ts
         this.releaseDevicePixels = installDevicePixelCanvas(this.game);
+        // …and a sprite whose art cannot be drawn falls back (base coat →
+        // Substitute → placeholder) through the asset base every other load
+        // uses, leaving one warning per distinct failure rather than a throw
+        // from inside the walker's frame (owner report 2026-09-30)
+        provideSpriteFallback(this.game, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            report: fault =>
+                this.crashReports.captureDegradation(
+                    'sprite-fallback',
+                    `sprite fallback: ${fault.reason} (${fault.species} ${fault.variant})`,
+                    { ...fault },
+                ),
+        });
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();

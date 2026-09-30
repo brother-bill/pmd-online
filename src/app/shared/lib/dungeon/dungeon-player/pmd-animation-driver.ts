@@ -1,12 +1,20 @@
 import { isDevMode } from '@angular/core';
 import type { GameObjects, Scene } from 'phaser';
-import type { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../../config/accessories.config';
 import { BALANCE } from '../../../config/balance.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
+import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../config/sprite-animation-sets';
+import {
+    SUBSTITUTE_SPRITE_ID,
+    ensurePlaceholderTexture,
+    reportSpriteFault,
+    spriteFallbackUrl,
+} from './sprite-fallback';
+import type { SpriteFaultReason } from './sprite-fallback';
 
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
@@ -69,6 +77,15 @@ export type Direction8 =
 /** Tried in order when the requested animation was never loaded. */
 const FALLBACK_ANIMS = ['Idle', 'Walk'];
 
+/** Where a sprite stands in the fallback chain (sprite-fallback.ts). */
+type FallbackState =
+    /** Drawing with `manager`, or waiting for it to finish loading. */
+    | 'none'
+    /** The manager failed: the placeholder is up and a fallback is loading. */
+    | 'recovering'
+    /** Every fallback failed too: the placeholder stays. */
+    | 'exhausted';
+
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private accessoryDefinitions: AccessoryDefinition[] = [];
     private accessoryRig?: PokemonAccessoryRig;
@@ -83,8 +100,39 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * requested once per name, and the dev warning printed once per name.
      */
     private readonly upgradesRequested = new Set<string>();
+    /**
+     * What this driver draws with. Replaced only by the fallback chain —
+     * every read goes through `live()`, never straight through this field.
+     */
+    private manager: PokemonSpriteManager | undefined;
+    /**
+     * The species this sprite IS, whatever it is drawn as meanwhile — the
+     * constructor's hint, or the failed manager's id once it falls back.
+     */
+    private speciesId: string | undefined;
+    private fallbackState: FallbackState = 'none';
+    /** Fallback steps already spent, so a failing fallback moves on, never loops. */
+    private readonly fallbacksTried = new Set<'base-coat' | 'substitute'>();
+    /** Managers the fallback chain built — this driver's to destroy. */
+    private readonly ownedManagers: PokemonSpriteManager[] = [];
+    /** The shadow was visible when the placeholder hid it. */
+    private shadowHidden = false;
 
-    constructor(private readonly scene: Scene, private readonly manager: PokemonSpriteManager) {}
+    /**
+     * `manager` may be undefined — a load that came back empty — and
+     * `speciesId` then names what the sprite was meant to be, for the
+     * breadcrumb and the base-coat fallback. Neither ever throws later: see
+     * `live()`. Nothing is read off the manager here: construction is as
+     * cheap as it always was.
+     */
+    constructor(
+        private readonly scene: Scene,
+        manager: PokemonSpriteManager | undefined,
+        speciesId?: string,
+    ) {
+        this.manager = manager;
+        this.speciesId = speciesId?.padStart(4, '0');
+    }
 
     /**
      * Does this sprite's MANIFEST list the animation? (doc 23 §11.1)
@@ -96,19 +144,26 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * session would be a spin and every later one a dance.
      */
     hasAnimationInManifest(animName: string): boolean {
-        return this.manager.hasAnimationInManifest(animName);
+        return this.live()?.hasAnimationInManifest(animName) ?? false;
     }
 
     /** The 4-digit sprite id this driver animates — for the portrait fetch. */
     get spriteId(): string {
-        return this.manager.getPokemonId();
+        return this.speciesId ?? this.manager?.getPokemonId() ?? SUBSTITUTE_SPRITE_ID;
     }
 
     initSprites(x: number, y: number) {
         this.accessoryRig?.destroy();
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
+        // Fallback managers live exactly as long as the sprite they draw.
+        this.sprite.once?.('destroy', () => this.releaseOwnedManagers());
         this.mountAccessories();
+        // A sprite with no manager at all shows the placeholder from its
+        // first frame, not Phaser's missing-texture box. (A broken one is
+        // found by the first play, which follows in the same frame.)
+        if (this.fallbackState !== 'none') this.showPlaceholder();
+        else if (!this.manager) this.live();
         return { sprite: this.sprite, shadow: this.shadow };
     }
 
@@ -154,7 +209,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (!this.sprite?.scene || !this.accessoryDefinitions.length) return;
         this.accessoryRig = new PokemonAccessoryRig(
             this.scene, this.sprite, this.accessoryDefinitions,
-            (animation, texture) => this.manager.getFrameOffsetData(animation, texture),
+            (animation, texture) => this.manager?.getFrameOffsetData(animation, texture),
             this.accessoryDepthOffset,
         );
     }
@@ -174,11 +229,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     playWalk(direction: Direction8, fast = false): void {
         if (!this.spritesAlive()) return;
-        const animName = this.resolveLoadedAnim('Walk', direction);
-        const d = this.resolvePlayableDirection(animName, direction);
+        const manager = this.live();
+        if (!manager) return;
+        const animName = this.resolveLoadedAnim(manager, 'Walk', direction);
+        const d = this.resolvePlayableDirection(manager, animName, direction);
         this.currentDirection = d;
-        const ak = this.manager.getAnimationKey(animName, d);
-        const sk = this.manager.getShadowAnimationKey(animName, d);
+        const ak = manager.getAnimationKey(animName, d);
+        const sk = manager.getShadowAnimationKey(animName, d);
         const timeScale = fast ? 2.5 : 1;
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             // Don't restart if already playing the same walk direction
@@ -197,16 +254,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     setIdle(direction: Direction8): void {
         if (!this.spritesAlive()) return;
+        const manager = this.live();
+        if (!manager) return;
         // Prefer dedicated Idle animation, fall back to Walk played slowly
         // (or, on a set that loaded neither, whatever this sprite does have)
-        const animName = this.resolveLoadedAnim('Idle', direction);
+        const animName = this.resolveLoadedAnim(manager, 'Idle', direction);
         const hasIdle = animName === 'Idle';
 
-        const d = this.resolvePlayableDirection(animName, direction);
+        const d = this.resolvePlayableDirection(manager, animName, direction);
         this.currentDirection = d;
 
-        const ak = this.manager.getAnimationKey(animName, d);
-        const sk = this.manager.getShadowAnimationKey(animName, d);
+        const ak = manager.getAnimationKey(animName, d);
+        const sk = manager.getShadowAnimationKey(animName, d);
 
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             const current = this.sprite.anims.currentAnim;
@@ -242,7 +301,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     hasAnimation(animName: string, direction: Direction8): boolean {
-        return this.hasPlayableAnimation(animName, direction);
+        const manager = this.live();
+        return !!manager && this.hasPlayableAnimation(manager, animName, direction);
     }
 
     /**
@@ -254,11 +314,14 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         moveName: string | undefined,
         direction: Direction8,
     ): string {
+        const manager = this.live();
+        if (!manager) return 'Attack';
+
         // 1. Try move-specific animation (e.g. "Withdraw" for the Withdraw move)
         if (moveName) {
             // Capitalize first letter to match animation names (e.g. "withdraw" → "Withdraw")
             const moveAnim = moveName.charAt(0).toUpperCase() + moveName.slice(1).toLowerCase();
-            if (this.hasPlayableAnimation(moveAnim, direction)) {
+            if (this.hasPlayableAnimation(manager, moveAnim, direction)) {
                 return moveAnim;
             }
         }
@@ -270,7 +333,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             status: 'Charge',
         };
         const typeAnim = animationType ? typeAnimMap[animationType] : undefined;
-        if (typeAnim && this.hasPlayableAnimation(typeAnim, direction)) {
+        if (typeAnim && this.hasPlayableAnimation(manager, typeAnim, direction)) {
             return typeAnim;
         }
 
@@ -281,34 +344,25 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     /**
      * Check if a given animation has any playable direction registered.
      */
-    private hasPlayableAnimation(animName: string, preferredDirection: Direction8): boolean {
-        const atlas = this.manager._getAnimAtlasKey(animName);
+    private hasPlayableAnimation(
+        manager: PokemonSpriteManager,
+        animName: string,
+        preferredDirection: Direction8,
+    ): boolean {
+        const atlas = manager._getAnimAtlasKey(animName);
         if (!atlas || !this.scene.textures.exists(atlas)) return false;
         // Check if at least the preferred direction or any fallback has a registered animation
-        const d = this.resolvePlayableDirection(animName, preferredDirection);
-        const ak = this.manager.getAnimationKey(animName, d);
+        const d = this.resolvePlayableDirection(manager, animName, preferredDirection);
+        const ak = manager.getAnimationKey(animName, d);
         return this.scene.anims.exists(ak);
     }
 
     playAttack(direction: Direction8): void {
-        if (!this.spritesAlive()) return;
-        const animName = this.resolveLoadedAnim('Attack', direction);
-        const d = this.resolvePlayableDirection(animName, direction);
-        this.currentDirection = d;
-        const ak = this.manager.getAnimationKey(animName, d);
-        const sk = this.manager.getShadowAnimationKey(animName, d);
-        if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
-            this.sprite.anims.timeScale = 1;
-            this.sprite.play(ak);
-        }
-        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
-            this.shadow.anims.timeScale = 1;
-            this.shadow.play(sk);
-        }
+        this.playOnce('Attack', direction);
     }
 
     updateAttackTint(sprite: Phaser.GameObjects.Sprite, frameIndex: number): void {
-        const data = this.manager._getAnimMetadata('Attack');
+        const data = this.live()?._getAnimMetadata('Attack');
         if (!data) {
             sprite.clearTint();
             return;
@@ -322,37 +376,75 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     playNamed(animName: string, direction: Direction8): void {
-        if (!this.spritesAlive()) return;
         // Use current direction as fallback, then resolve to an animation
         // that is actually loaded, then to a playable direction of it
-        const targetDirection = direction || this.currentDirection;
-        const resolved = this.resolveLoadedAnim(animName, targetDirection);
-        const d = this.resolvePlayableDirection(resolved, targetDirection);
-        const ak = this.manager.getAnimationKey(resolved, d);
-        const sk = this.manager.getShadowAnimationKey(resolved, d);
+        this.playOnce(animName, direction || this.currentDirection);
+    }
 
+    /**
+     * Play `animName` on the body and its shadow — the shared half of
+     * `playAttack` and `playNamed`.
+     *
+     * Whoever asked for a one-shot is usually WAITING for its end: the
+     * leader's attack lock clears on `animationcomplete`, and so does the
+     * turn it spends. So a one-shot always ends. A stand-in for it (Idle
+     * while Attack loads) plays once instead of looping, and when nothing
+     * could be played at all — the placeholder is up, the frames are gone —
+     * the completion is sent anyway, a frame later. Without that, a sprite
+     * with no art was a player who could never act again.
+     */
+    private playOnce(animName: string, direction: Direction8): void {
+        if (!this.spritesAlive()) return;
+        const oneShot = !isLoopingAnimation(animName);
+        const manager = this.live();
+        if (!manager) {
+            if (oneShot) this.completeUnplayed();
+            return;
+        }
+        const resolved = this.resolveLoadedAnim(manager, animName, direction);
+        const d = this.resolvePlayableDirection(manager, resolved, direction);
+        this.currentDirection = d;
+        const ak = manager.getAnimationKey(resolved, d);
+        const sk = manager.getShadowAnimationKey(resolved, d);
+        // The stand-in takes the REQUESTED animation's looping, not its own.
+        const play = (key: string) =>
+            resolved === animName ? key : { key, repeat: oneShot ? 0 : -1 };
+
+        let played = false;
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             this.sprite.anims.timeScale = 1;
-            this.sprite.play(ak);
+            this.sprite.play(play(ak));
+            played = true;
         }
 
         if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
             this.shadow.anims.timeScale = 1;
-            this.shadow.play(sk);
+            this.shadow.play(play(sk));
         }
+        if (!played && oneShot) this.completeUnplayed();
+    }
+
+    /** End a one-shot that had nothing to play (see `playOnce`). */
+    private completeUnplayed(): void {
+        const finish = () => {
+            if (this.spritesAlive()) this.sprite.emit('animationcomplete');
+        };
+        const time = (this.scene as { time?: Phaser.Time.Clock }).time;
+        if (time) time.delayedCall(0, finish);
+        else finish();
     }
 
     getOffsets(animName: string): any {
-        return this.manager.getOffsetData(animName);
+        return this.live()?.getOffsetData(animName);
     }
 
     getWalkFrameCount(): number {
-        const meta = this.manager._getAnimMetadata('Walk');
+        const meta = this.live()?._getAnimMetadata('Walk');
         return meta?.durations?.length ?? 1;
     }
 
     getAttackHitDelayMs(): number {
-        const meta = this.manager._getAnimMetadata('Attack');
+        const meta = this.live()?._getAnimMetadata('Attack');
         if (!meta?.durations || meta.hitFrame == null) return 0;
         // Sum frame durations up to hitFrame; each duration unit = 1/60s
         let ticks = 0;
@@ -363,7 +455,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     getAnimDurationMs(animName: string): number {
-        const meta = this.manager._getAnimMetadata(animName);
+        const meta = this.live()?._getAnimMetadata(animName);
         if (!meta?.durations) return 0;
         // Same unit as the hit delay: each duration is 1/60s
         let ticks = 0;
@@ -376,7 +468,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     }
 
     getAvailableDirections(animName: string): Direction8[] {
-        const atlas = this.manager._getAnimAtlasKey(animName);
+        const manager = this.live();
+        if (!manager) return [];
+        const atlas = manager._getAnimAtlasKey(animName);
         if (!atlas || !this.scene.textures.exists(atlas)) return [];
 
         const available: Direction8[] = [];
@@ -393,6 +487,185 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private spritesAlive(): boolean {
         return !!this.sprite?.scene && !!this.sprite.anims &&
             !!this.shadow?.scene && !!this.shadow.anims;
+    }
+
+    // ---------------------------------------------------------- the guard
+
+    /**
+     * THE guard: the manager to draw with, or undefined when there is
+     * nothing to draw with right now. Every read of the manager in this
+     * driver goes through here, so no play, metadata or manifest read can
+     * reach through a missing, evicted or broken one.
+     *
+     * A manager that is still LOADING is returned as it is — it is not a
+     * fault, and the reads above already treat "no atlas yet" as "nothing to
+     * play". A manager that never will draw (see `PokemonSpriteManager.fault`)
+     * starts the fallback chain here, once.
+     */
+    private live(): PokemonSpriteManager | undefined {
+        if (this.fallbackState !== 'none') return undefined;
+        const fault: SpriteFaultReason | undefined = this.manager
+            ? this.manager.fault()
+            : 'no-manager';
+        if (!fault) return this.manager;
+        this.degrade(fault);
+        return undefined;
+    }
+
+    /**
+     * Fall back: one breadcrumb, the placeholder on screen now, and the
+     * next step of the chain loading behind it — the base coat of the same
+     * species, then the Substitute doll (sprite-fallback.ts).
+     *
+     * A sprite already torn down is not degraded: the scene that drew it is
+     * gone, and a report for it would be noise from an eviction that was
+     * right to happen.
+     */
+    private degrade(reason: SpriteFaultReason): void {
+        if (this.fallbackState !== 'none') return;
+        if (this.sprite && !this.spritesAlive()) return;
+        const failed = this.manager;
+        this.speciesId ??= failed?.getPokemonId();
+        reportSpriteFault(this.scene, {
+            species: this.speciesId ?? 'unknown',
+            variant: failed
+                ? (failed.getCurrentVariant()?.name ?? failed.getCurrentVariantId())
+                : 'none',
+            reason,
+        });
+        this.fallbackState = 'recovering';
+        this.showPlaceholder();
+        void this.recover(failed, reason).then(next => this.adoptFallback(next));
+    }
+
+    /** The first fallback that can actually draw, or undefined. Never rejects. */
+    private async recover(
+        failed: PokemonSpriteManager | undefined,
+        reason: SpriteFaultReason,
+    ): Promise<PokemonSpriteManager | undefined> {
+        const species = this.speciesId;
+        if (
+            species &&
+            species !== SUBSTITUTE_SPRITE_ID &&
+            !this.fallbacksTried.has('base-coat') &&
+            this.baseCoatCouldHelp(failed, reason)
+        ) {
+            this.fallbacksTried.add('base-coat');
+            const baseCoat = await this.attempt(() => this.loadBaseCoat(failed, species));
+            if (baseCoat) return baseCoat;
+        }
+        if (!this.fallbacksTried.has('substitute')) {
+            this.fallbacksTried.add('substitute');
+            return this.attempt(() => this.loadOwned(failed, SUBSTITUTE_SPRITE_ID, DECOY_ANIMATIONS));
+        }
+        return undefined;
+    }
+
+    /**
+     * Would the same species' base coat draw where this failed? Not when
+     * the base coat IS what failed, and not when the manifest they share is
+     * what is missing.
+     */
+    private baseCoatCouldHelp(
+        failed: PokemonSpriteManager | undefined,
+        reason: SpriteFaultReason,
+    ): boolean {
+        if (reason === 'manifest-missing') return false;
+        if (reason !== 'no-playable-animation') return true;
+        return !!failed && failed.getCurrentVariantId() !== failed.getDefaultVariantId();
+    }
+
+    /**
+     * The base coat: switched to in place when the failed manager is still
+     * alive and knows its manifest (only its coat is wrong), loaded fresh
+     * when it was evicted or never existed.
+     */
+    private async loadBaseCoat(
+        failed: PokemonSpriteManager | undefined,
+        species: string,
+    ): Promise<PokemonSpriteManager | undefined> {
+        const base = failed?.getDefaultVariantId();
+        if (failed && base && failed.fault() !== 'destroyed-manager') {
+            await failed.loadVariant(base);
+            return failed;
+        }
+        return this.loadOwned(failed, species, undefined);
+    }
+
+    /** A fresh manager this driver builds, loads and owns. */
+    private async loadOwned(
+        failed: PokemonSpriteManager | undefined,
+        pokemonId: string,
+        animations: readonly string[] | undefined,
+    ): Promise<PokemonSpriteManager> {
+        const manager = failed
+            ? failed.sibling(pokemonId, animations)
+            : new PokemonSpriteManager(this.scene, pokemonId, {
+                  resolveUrl: spriteFallbackUrl(this.scene),
+                  // No failed manager to take a scope from: the wide
+                  // combatant set, never a guessed narrow one.
+                  animations: animations ?? DUNGEON_ACTOR_ANIMATIONS,
+              });
+        this.ownedManagers.push(manager);
+        await manager.loadStandalone();
+        return manager;
+    }
+
+    /** Run one fallback step; a throw or an undrawable result is a miss. */
+    private async attempt(
+        load: () => Promise<PokemonSpriteManager | undefined>,
+    ): Promise<PokemonSpriteManager | undefined> {
+        try {
+            const manager = await load();
+            if (manager && !manager.fault() && manager.isReady() &&
+                manager.getAnimationNames().length > 0) {
+                return manager;
+            }
+        } catch {
+            /* the next step of the chain, or the placeholder */
+        }
+        return undefined;
+    }
+
+    /** A fallback landed (or none did): draw with it, or keep the placeholder. */
+    private adoptFallback(next: PokemonSpriteManager | undefined): void {
+        if (!next) {
+            this.fallbackState = 'exhausted';
+            return;
+        }
+        this.manager = next;
+        this.upgradesRequested.clear();
+        this.fallbackState = 'none';
+        if (!this.spritesAlive()) {
+            this.releaseOwnedManagers();
+            return;
+        }
+        if (this.shadowHidden) {
+            this.shadowHidden = false;
+            this.shadow.setVisible(true);
+        }
+        this.setIdle(this.currentDirection);
+    }
+
+    /**
+     * The in-memory placeholder, in place of whatever the sprite held —
+     * Phaser's green-edged missing-texture box, when it had nothing. The
+     * shadow has no placeholder of its own and hides until art arrives.
+     */
+    private showPlaceholder(): void {
+        if (!this.spritesAlive()) return;
+        const key = ensurePlaceholderTexture(this.scene);
+        this.sprite.anims.stop();
+        if (key) this.sprite.setTexture(key);
+        this.shadow.anims.stop();
+        if (this.shadow.visible) {
+            this.shadow.setVisible(false);
+            this.shadowHidden = true;
+        }
+    }
+
+    private releaseOwnedManagers(): void {
+        for (const owned of this.ownedManagers.splice(0)) owned.destroy();
     }
 
     private hasFrame(scene: Phaser.Scene, atlas: string, frame: string): boolean {
@@ -416,21 +689,27 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * deliberate: the caller's `anims.exists()` guards then skip the play
      * and the sprite holds its last frame, exactly as before.
      */
-    private resolveLoadedAnim(animName: string, direction: Direction8): string {
-        if (this.hasPlayableAnimation(animName, direction)) return animName;
+    private resolveLoadedAnim(
+        manager: PokemonSpriteManager,
+        animName: string,
+        direction: Direction8,
+    ): string {
+        if (this.hasPlayableAnimation(manager, animName, direction)) return animName;
 
-        const fallback = this.firstPlayableAnim(animName, direction);
-        this.requestUpgrade(animName, fallback, direction);
+        const fallback = this.firstPlayableAnim(manager, animName, direction);
+        this.requestUpgrade(manager, animName, fallback, direction);
         return fallback ?? animName;
     }
 
     /** Idle → Walk → the first loaded animation with a playable direction. */
-    private firstPlayableAnim(requested: string, direction: Direction8): string | undefined {
+    private firstPlayableAnim(
+        manager: PokemonSpriteManager,
+        requested: string,
+        direction: Direction8,
+    ): string | undefined {
         const playable = (name: string) =>
-            name !== requested && this.hasPlayableAnimation(name, direction);
-        return (
-            FALLBACK_ANIMS.find(playable) ?? this.manager.getAnimationNames().find(playable)
-        );
+            name !== requested && this.hasPlayableAnimation(manager, name, direction);
+        return FALLBACK_ANIMS.find(playable) ?? manager.getAnimationNames().find(playable);
     }
 
     /**
@@ -446,9 +725,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * rather than merely wrong, and waiting for the name the manifest does
      * not have would keep it blank forever. Then the fallback CHAIN is
      * asked for instead, restricted to names this variant really has, and
-     * `showWhenBlank` puts the first of them on screen when it lands.
+     * `showWhenBlank` puts the first of them on screen when it lands. When
+     * the variant has none of them either, there is nothing left to ask
+     * this manager for, and the sprite falls back (`degrade`).
      */
     private requestUpgrade(
+        manager: PokemonSpriteManager,
         animName: string,
         playing: string | undefined,
         direction: Direction8,
@@ -456,23 +738,25 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.upgradesRequested.has(animName)) return;
         this.upgradesRequested.add(animName);
 
-        const inManifest = this.manager.hasAnimationInManifest(animName);
+        const inManifest = manager.hasAnimationInManifest(animName);
         // Read the loaded set BEFORE the upgrade widens it — the warning is
         // about what was held at the moment of the miss.
-        const species = this.manager.getSpeciesLabel();
-        const loaded = this.manager.getRequestedAnimationNames().join(', ') || 'none';
+        const species = manager.getSpeciesLabel();
+        const loaded = manager.getRequestedAnimationNames().join(', ') || 'none';
         const shown = playing ? `"${playing}"` : 'its last frame';
 
         const request = inManifest
             ? [animName]
             : playing
               ? []
-              : FALLBACK_ANIMS.filter(name => this.manager.hasAnimationInManifest(name));
+              : FALLBACK_ANIMS.filter(name => manager.hasAnimationInManifest(name));
         if (request.length > 0) {
-            void this.manager
+            void manager
                 .loadAnimations(request)
                 .then(() => this.showWhenBlank(direction))
                 .catch(() => undefined);
+        } else if (!playing && manager.isReady()) {
+            this.degrade('no-playable-animation');
         }
 
         if (!isDevMode()) return;
@@ -493,15 +777,28 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * `resolveLoadedAnim`, which now finds what just arrived. A sprite that
      * IS playing something is left alone — interrupting a walk or an attack
      * to idle would be a worse bug than the one this fixes.
+     *
+     * Still blank after the load, with nothing loaded at all? Then the
+     * atlases themselves did not arrive (a 404 under a good manifest), and
+     * waiting longer changes nothing: fall back.
      */
     private showWhenBlank(direction: Direction8): void {
         if (!this.spritesAlive()) return;
         if (this.sprite.anims.currentAnim) return;
         this.setIdle(direction);
+        if (this.sprite.anims.currentAnim) return;
+        const manager = this.live();
+        if (manager?.isReady() && manager.getAnimationNames().length === 0) {
+            this.degrade('no-playable-animation');
+        }
     }
 
-    private resolvePlayableDirection(animName: string, direction: Direction8): Direction8 {
-        const atlas = this.manager._getAnimAtlasKey(animName);
+    private resolvePlayableDirection(
+        manager: PokemonSpriteManager,
+        animName: string,
+        direction: Direction8,
+    ): Direction8 {
+        const atlas = manager._getAnimAtlasKey(animName);
         if (!atlas || !this.scene.textures.exists(atlas)) return direction;
 
         // Check both frame existence AND animation registration
@@ -510,7 +807,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             const fname = `${animName}-Anim_${idx}_000.png`;
             if (!this.hasFrame(this.scene, atlas, fname)) return false;
             // Also verify the animation was actually registered
-            const ak = this.manager.getAnimationKey(animName, d);
+            const ak = manager.getAnimationKey(animName, d);
             return this.scene.anims.exists(ak);
         };
 

@@ -326,5 +326,24 @@ describe('CrashReportService', () => {
                 expect.objectContaining({ message: `frame ${bound}` }),
             );
         });
+
+        it('sends a degradation once, as a warning, with its tags — never as an exception', () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const reports = TestBed.inject(CrashReportService);
+            const exception = vi.spyOn(reports, 'captureException');
+            const message = vi.spyOn(reports, 'captureMessage');
+            const tags = { species: '0383', variant: 'Shiny', reason: 'no-manager' };
+
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: no-manager', tags);
+            reports.captureDegradation('sprite-fallback', 'sprite fallback: no-manager', tags);
+
+            expect(exception).not.toHaveBeenCalled();
+            expect(message).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledWith('sprite fallback: no-manager', {
+                tags: { ...tags, where: 'sprite-fallback' },
+                fingerprint: ['sprite-fallback', 'sprite fallback: no-manager'],
+                level: 'warning',
+            });
+        });
     });
 });

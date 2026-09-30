@@ -271,14 +271,21 @@ describe('PMDAnimationDriver with nothing playable at all', () => {
         expect(sprite.played).toEqual([manager.getAnimationKey('Walk', 'down')]);
     });
 
-    it('asks for nothing at all when the variant has neither', async () => {
+    it('asks this manager for nothing when the variant has neither — and falls back', async () => {
         const { manager, driver, sprite } = await emptyManager(['Attack', 'Hurt']);
         const upgrade = vi.spyOn(manager, 'loadAnimations');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
         expect(() => driver.setIdle('down')).not.toThrow();
 
         expect(upgrade).not.toHaveBeenCalled();
         expect(sprite.played).toEqual([]);
+        // Nothing left to ask this manager for used to mean blank forever;
+        // now the Substitute doll stands in (sprite-fallback.spec.ts).
+        await vi.waitFor(() =>
+            expect(sprite.played.some(key => key.startsWith('0000_'))).toBe(true),
+        );
+        warn.mockRestore();
     });
 
     it('does not interrupt a sprite that found something to play meanwhile', async () => {

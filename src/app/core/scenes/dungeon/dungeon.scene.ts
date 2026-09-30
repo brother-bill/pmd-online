@@ -412,6 +412,17 @@ export class DungeonScene extends BaseScene {
      */
     private ownedManagers: PokemonSpriteManager[] = [];
     private currentPokemonId = '0001'; // Bulbasaur
+    /**
+     * The manager the leader is DRAWN with — its own coat (shiny, mega).
+     * Every rebuild of the leader's sprite (a floor advance, the boss floor,
+     * a dungeon switch) builds from this, never from `pokemonManagers`: that
+     * map holds base coats only, so a shiny or mega leader is not in it at
+     * all (#555), and the old read handed the new floor's player an
+     * undefined manager — the floor-2 crash (owner report 2026-09-30).
+     * Set wherever a leader's sprite is built: `onCreate`,
+     * `rebuildLeaderSprite`, `megaEvolveLeader`.
+     */
+    private leaderManager?: PokemonSpriteManager;
 
     private particleLoader = inject(ParticleLoaderService);
     private sheetLoader = inject(SheetLoaderService);
@@ -953,6 +964,9 @@ export class DungeonScene extends BaseScene {
         this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
 
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
+        // A load that fails still builds the player: the driver draws a
+        // fallback (sprite-fallback.ts), and input and turns never wait on
+        // art. Returning here used to leave a floor with no leader at all.
         let activeManager = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
         if (!activeManager) {
             const leaderName =
@@ -965,15 +979,21 @@ export class DungeonScene extends BaseScene {
                 leaderName,
                 { ...leaderVariant, animations: this.leaderAnimations() },
             );
-            if (!activeManager) return;
-            if (baseCoat) this.pokemonManagers.set(this.currentPokemonId, activeManager);
+            if (activeManager && baseCoat) {
+                this.pokemonManagers.set(this.currentPokemonId, activeManager);
+            }
         } else {
-            await activeManager.initialize();
-            // The preloaded manager carries the generic combatant scope, not
-            // this leader's moves — widen it in place rather than asking the
-            // loader for a second, wider manager the sprites aren't bound to.
-            await activeManager.loadAnimations(this.leaderAnimations());
+            try {
+                await activeManager.initialize();
+                // The preloaded manager carries the generic combatant scope, not
+                // this leader's moves — widen it in place rather than asking the
+                // loader for a second, wider manager the sprites aren't bound to.
+                await activeManager.loadAnimations(this.leaderAnimations());
+            } catch {
+                /* manifest 404: the manager reports it (`fault()`), the driver falls back */
+            }
         }
+        this.leaderManager = activeManager;
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
         // Entities build their own badge rigs (doc 30 §3.1, A2) and are
@@ -998,14 +1018,7 @@ export class DungeonScene extends BaseScene {
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
-        const driver = new PMDAnimationDriver(this, activeManager);
-        this.player = new DungeonPlayer(
-            this,
-            spawnX,
-            spawnY,
-            this.dungeonRenderer.getDataManager(),
-            driver,
-        );
+        this.spawnLeader(spawnX, spawnY);
 
         // Camera. `followDungeonLeader` carries the follow parameters AND the
         // screen-pixel scroll grid — read camera-pixel-grid.ts before adding
@@ -5134,33 +5147,26 @@ export class DungeonScene extends BaseScene {
             }
         }
 
-        // 3) last resort: create & load fresh
-        if (!newManager) {
-            const cfg = allPokemonList.find(p => p.id === pokemonId);
-            if (!cfg) return;
-
+        // 3) last resort: create & load fresh. The turn system is already
+        // torn down, so a failed load must still rebuild the leader — with
+        // the fallback sprite — or the run is left with no one to control.
+        const cfg = newManager ? undefined : allPokemonList.find(p => p.id === pokemonId);
+        if (cfg) {
             newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name, {
                 ...variant,
                 animations: this.leaderAnimations(),
             });
-            if (!newManager) return;
-            if (baseCoat) this.pokemonManagers.set(pokemonId, newManager);
+            if (newManager && baseCoat) this.pokemonManagers.set(pokemonId, newManager);
         }
 
-        if (!newManager.getCurrentVariant()) {
-            await newManager.initialize();
+        if (newManager && !newManager.getCurrentVariant()) {
+            await newManager.initialize().catch(() => undefined);
         }
 
         this.player?.destroy();
-        const driver = new PMDAnimationDriver(this, newManager);
-        this.player = new DungeonPlayer(
-            this,
-            startX,
-            startY,
-            this.dungeonRenderer.getDataManager(),
-            driver,
-        );
         this.currentPokemonId = pokemonId;
+        this.leaderManager = newManager;
+        this.spawnLeader(startX, startY);
         this.followLeader();
 
         // Re-initialize turn system with new player
@@ -7699,6 +7705,28 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A driver for the leader's sprite, in the coat `leaderManager` holds —
+     * the ONE way the leader's `DungeonPlayer` gets its visual. The species
+     * id rides along so a leader whose load came back empty still names
+     * itself in the fallback's breadcrumb and base-coat retry.
+     */
+    private leaderDriver(): PMDAnimationDriver {
+        return new PMDAnimationDriver(this, this.leaderManager, this.currentPokemonId);
+    }
+
+    /** Build the input-driven leader at a tile, drawn by `leaderDriver()`. */
+    private spawnLeader(x: number, y: number): DungeonPlayer {
+        this.player = new DungeonPlayer(
+            this,
+            x,
+            y,
+            this.dungeonRenderer.getDataManager(),
+            this.leaderDriver(),
+        );
+        return this.player;
+    }
+
+    /**
      * What the leader's sprite has to be able to play: the shared combatant
      * set plus whatever its own moves can name.
      *
@@ -7743,7 +7771,12 @@ export class DungeonScene extends BaseScene {
                 adapter.speciesName,
                 { ...this.leaderSpriteVariant(), animations: this.leaderAnimations() },
             );
-            if (manager) this.player.swapVisual(new PMDAnimationDriver(this, manager));
+            if (manager) {
+                // Held for the next floor's rebuild too, or the mega rode
+                // across floors in its stats and not in its sprite.
+                this.leaderManager = manager;
+                this.player.swapVisual(this.leaderDriver());
+            }
         } catch {
             /* keep the base sprite; stats still transform */
         }
@@ -8574,9 +8607,6 @@ export class DungeonScene extends BaseScene {
         // Clean up turn system
         this.cleanupTurnSystem(true);
 
-        // Keep current pokemon manager
-        const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
-
         this.player?.destroy();
 
         // A detour keeps the floor NUMBER (the treasure room, the bazaar and
@@ -8622,14 +8652,7 @@ export class DungeonScene extends BaseScene {
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
-        const driver = new PMDAnimationDriver(this, activeMgr!);
-        this.player = new DungeonPlayer(
-            this,
-            spawnX,
-            spawnY,
-            this.dungeonRenderer.getDataManager(),
-            driver,
-        );
+        this.spawnLeader(spawnX, spawnY);
         this.followLeader();
 
         // Re-initialize turn system
@@ -8754,7 +8777,6 @@ export class DungeonScene extends BaseScene {
         this.enemyCarry = null; // a new floor never restores the old one's mobs
         this.cleanupTurnSystem(true);
 
-        const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
         this.player?.destroy();
 
         // Fixed arena replaces PIGO generation for this floor
@@ -8781,14 +8803,7 @@ export class DungeonScene extends BaseScene {
         const arenaSpawn = this.bossArena.playerSpawn;
         this.mpSeededSpawn = { ...arenaSpawn };
         const spawn = this.resolveMpSpawn(arenaSpawn.x, arenaSpawn.y);
-        const driver = new PMDAnimationDriver(this, activeMgr!);
-        this.player = new DungeonPlayer(
-            this,
-            spawn.x,
-            spawn.y,
-            this.dungeonRenderer.getDataManager(),
-            driver,
-        );
+        this.spawnLeader(spawn.x, spawn.y);
         this.followLeader();
 
         await this.initTurnSystem(spawn.x, spawn.y, false);
@@ -9917,8 +9932,6 @@ export class DungeonScene extends BaseScene {
         // Clean up turn system before destroying player
         this.cleanupTurnSystem(true);
 
-        // Keep current pokemon manager
-        const activeMgr = this.pokemonManagers.get(this.currentPokemonId);
         // Destroy old player so their sprites are not bound to removed textures
         this.player?.destroy();
 
@@ -9936,14 +9949,7 @@ export class DungeonScene extends BaseScene {
         this.mpSeededSpawn = seededSpawn;
         const { x: spawnX, y: spawnY } = this.resolveMpSpawn(seededSpawn.x, seededSpawn.y);
 
-        const driver = new PMDAnimationDriver(this, activeMgr!);
-        this.player = new DungeonPlayer(
-            this,
-            spawnX,
-            spawnY,
-            this.dungeonRenderer.getDataManager(),
-            driver,
-        );
+        this.spawnLeader(spawnX, spawnY);
         this.followLeader();
 
         // Re-initialize turn system with new dungeon
