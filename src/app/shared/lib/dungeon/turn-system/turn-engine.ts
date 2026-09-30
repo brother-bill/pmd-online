@@ -1,8 +1,8 @@
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, vfxHitsFromResults } from './combat-vfx';
-import type { MoveVfxHit } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../dungeon-mystery';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
@@ -164,6 +164,15 @@ export interface PlayerStrike {
     action: EntityAction;
     /** The geometry this strike just resolved, for the observers' particles. */
     vfx: MoveVfxHit[];
+    /** Its hit/miss/crit cues, for the observers' sound. */
+    sfx: StrikeSfx;
+    /**
+     * The swing's shape (doc 51 §2): swing start → this hit frame, and →
+     * the animation's end. An observer replays the strike on that timeline
+     * from the moment it starts the swing.
+     */
+    hitDelayMs: number;
+    animMs: number;
     /** A later strike of a turn the first one already spent. */
     followUp: boolean;
 }
@@ -2681,6 +2690,9 @@ export class TurnEngine implements TurnEngineContext {
             this.onPlayerStrikeHit({
                 action: followUp ? action : mirror.action,
                 vfx: vfxHitsFromResults(results),
+                sfx: strikeSfxFromResults(results),
+                hitDelayMs: Math.round(attacker.getAttackHitDelayMs?.() ?? 0),
+                animMs: Math.round(attacker.getAttackAnimMs?.() ?? 0),
                 followUp,
             });
         }
@@ -3397,11 +3409,16 @@ export class TurnEngine implements TurnEngineContext {
         return tile?.roomIndex ?? 0xff;
     }
 
-    removeEntity(entity: DungeonEntity): void {
+    /**
+     * Take an entity off the board. `keepBody` leaves its sprite up for the
+     * caller to faint and destroy later — a teammate's kill, whose strike
+     * has not reached its hit on this screen yet (doc 51 §2).
+     */
+    removeEntity(entity: DungeonEntity, opts: { keepBody?: boolean } = {}): void {
         this.entityGrid.remove(entity);
         this.ppTracker.removeEntity(entity.id);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
-        entity.destroy();
+        if (!opts.keepBody) entity.destroy();
         this.checkAnnihilationVictory();
     }
 
@@ -4666,8 +4683,12 @@ export class TurnEngine implements TurnEngineContext {
         this.checkWeatherMove(moveName);
     }
 
-    /** MP: clamp a local enemy copy to the host's authoritative HP. */
-    setReplicatedEnemyHp(enemyId: string, hp: number): void {
+    /**
+     * MP: clamp a local enemy copy to the host's authoritative HP. The HP is
+     * applied now; its damage number waits `visualDelayMs` — the teammate's
+     * strike that caused it still has to land on this screen (doc 51 §2).
+     */
+    setReplicatedEnemyHp(enemyId: string, hp: number, visualDelayMs = 0): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
         const clamped = Math.max(0, Math.min(enemy.stats.maxHp, hp));
@@ -4682,7 +4703,7 @@ export class TurnEngine implements TurnEngineContext {
                 entityId: enemyId,
                 damage: delta,
                 remainingHp: clamped,
-                visualDelayMs: 0,
+                visualDelayMs,
                 replicated: true,
             });
         }
@@ -5360,49 +5381,8 @@ export class TurnEngine implements TurnEngineContext {
         moveName?: string,
         attackerDir?: Direction8,
     ): void {
-        this.emitBattleSfx(results, moveName);
-        this.emitCriticalSfx(results);
+        emitStrikeSfx(strikeSfxFromResults(results), moveName);
         emitMoveVfx(vfxHitsFromResults(results), attackerDir);
-    }
-
-    /** Critical-hit accent, once per action and timed to its impact. */
-    private emitCriticalSfx(results: CombatResult[]): void {
-        const crit = results.find(r => r.hit && r.damage > 0 && r.isCritical);
-        if (!crit) return;
-        const delayMs = resultImpactDelayMs(crit);
-        const play = () => EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'critical' });
-        if (delayMs > 0) setTimeout(play, delayMs);
-        else play();
-    }
-
-    /** Move-use + hit/miss audio cues (sound/battle rip via BattleSfxService). */
-    private emitBattleSfx(results: CombatResult[], moveName?: string): void {
-        if (moveName) {
-            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'use', moveName });
-        }
-        // One outcome cue per action: a landed damaging hit beats a whiff
-        const landed = results.find(r => r.hit && r.damage > 0);
-        if (landed) {
-            let effectiveness = 1;
-            // Keyed, not substring-sniffed: the sentence is in the language
-            // packs now and a Spanish log would never have matched an English
-            // substring (doc 30 §1.7).
-            if (landed.messages.some(m => m.key === 'dungeon.log.combat.super-effective')) {
-                effectiveness = 1.4;
-            } else if (
-                landed.messages.some(m => m.key === 'dungeon.log.combat.not-very-effective')
-            ) {
-                effectiveness = 0.7;
-            }
-            // Projectiles: the impact cue waits for the projectile
-            const delayMs = resultImpactDelayMs(landed);
-            const emitHit = () =>
-                EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness });
-            if (delayMs > 0) setTimeout(emitHit, delayMs);
-            else emitHit();
-        } else if (results.some(r => !r.hit && r.targetPosition)) {
-            EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'miss' });
-        }
     }
 
     private async playDamageFlashes(results: CombatResult[]): Promise<void> {

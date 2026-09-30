@@ -3,6 +3,7 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import { dirToDelta } from '../grid-util';
 import { AppEvents, EventBus, type EventMap } from '../../../events';
 import { BEAM_HOLD_MS } from '../../../config/beam-vfx.config';
+import { BALANCE } from '../../../config/balance.config';
 import type { ParticleLoaderService } from './particle-loader.service';
 
 /** The `AppEvents.PLAY_PARTICLE` payload, named so handlers can spell it. */
@@ -116,7 +117,9 @@ export async function playParticleEvent(
                 }
                 await loader.playTo(scene, key, posX, posY, targetX, targetY, {
                     dir,
-                    speed: 220,
+                    // The same speed the damage number's impactDelayMs
+                    // assumes, so the number lands with the particle
+                    speed: BALANCE.projectileSpeedPxPerSec,
                 });
                 return;
             }
