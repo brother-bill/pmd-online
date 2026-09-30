@@ -87,7 +87,6 @@ describe('parse gate — move VFX', () => {
     it('preserves beam geometry and per-client fallbacks through JSON', () => {
         const hits: MoveVfxHit[] = [
             {
-                replayDelayMs: 240,
                 particleKey: 'Thunder',
                 fallbackKey: 'electric',
                 animationType: 'projectile',
@@ -129,17 +128,18 @@ describe('parse gate — move VFX', () => {
 });
 
 describe('parse gate — floor intents', () => {
-    it('preserves multi-hit visual timing through both wire directions', () => {
-        const vfx = [0, 240, 480].map(replayDelayMs => ({ particleKey: 'normal', replayDelayMs }));
-        const intent = { kind: 'attack', direction: 'right', moveName: 'Fury Attack', vfx };
+    it('carries a follow-up strike through both wire directions, and nothing else in its place', () => {
+        const vfx = [{ particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } }];
+        const intent = { kind: 'attack', direction: 'right', moveName: 'Fury Attack', vfx, followUp: true };
         expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toEqual(intent);
         const event = {
             seq: 1, floor: 1,
-            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Fury Attack', vfx },
+            body: { kind: 'peerActed', peerId: 'peer-a', direction: 'right', moveName: 'Fury Attack', vfx, followUp: true },
         };
         expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
-        for (const replayDelayMs of [-1, NaN, Infinity, 30001, '240']) {
-            expect(parseFloorIntent({ ...intent, vfx: [{ replayDelayMs }] })).toBeNull();
+        for (const followUp of [1, 'true', null]) {
+            expect(parseFloorIntent({ ...intent, followUp })).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, followUp } })).toBeNull();
         }
     });
 

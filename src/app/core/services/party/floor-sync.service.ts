@@ -300,7 +300,7 @@ export class FloorSyncService {
         this.clearIntentRecovery();
         this.pendingWork = [];
         this.pendingWorldReports = [];
-        this._myTurn.set(false);
+        this.setMyTurn(false);
         this.onDesync?.(reason);
     }
 
@@ -605,6 +605,13 @@ export class FloorSyncService {
     readonly turnClocks = this._turnClocks.asReadonly();
     /** Do I still have actions left this round? Gates the local engine. */
     readonly myTurn = this._myTurn.asReadonly();
+    /** Callers parked in `whenMyTurn`, released the moment the gate opens. */
+    private myTurnWaiters: (() => void)[] = [];
+    /**
+     * Reports raised while one of our strikes resolves, held until that
+     * strike is on the wire (doc 51 §1; `holdStrikeReports`). Null = none.
+     */
+    private strikeReports: (() => void)[] | null = null;
     /** Per-peer spent/allowance/last-action — the round HUD reads this. */
     readonly roundPeers = this._roundPeers.asReadonly();
     /** A floor is being synced. A real signal — `this.state` is a plain
@@ -1302,7 +1309,8 @@ export class FloorSyncService {
         this.turnClockSince.clear();
         this.turnTimerDue = 0;
         this.turnTimerNotBefore = 0;
-        this._myTurn.set(true);
+        this.strikeReports = null;
+        this.setMyTurn(true);
         this._roundPeers.set([]);
         this._syncing.set(false);
         this._match.set(null);
@@ -1325,6 +1333,11 @@ export class FloorSyncService {
     /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
         if (!this.state || this._desync()) return;
+        // A strike's own reports wait for the strike (`holdStrikeReports`).
+        if (this.strikeReports && intent.kind !== 'attack') {
+            this.strikeReports.push(() => this.submitIntent(intent));
+            return;
+        }
         if ((this.recovery || this.handover) && this.isSpendingIntent(intent)) return;
         const now = Date.now();
         const allocated = allocate(this.intentOutbox, intent, now);
@@ -1332,15 +1345,13 @@ export class FloorSyncService {
         const seq = allocated.entry.seq;
         mplog('intent-out', `#${seq}`, intent.kind, intent, this.host ? '(self-host)' : '→host');
         if (this.host) {
-            const report = () => this.handleIntentEnvelope(this.session.selfId, {
+            this.runAsHost(() => this.handleIntentEnvelope(this.session.selfId, {
                 from: this.session.selfId,
                 floor: this.state!.floor,
                 intent,
                 sentAt: now,
                 seq,
-            });
-            if (this.worldTickPending) this.pendingWorldReports.push(report);
-            else this.enqueue(report);
+            }));
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(seq);
@@ -1368,10 +1379,49 @@ export class FloorSyncService {
         }
     }
 
+    /**
+     * The host's own report, in the same order a peer's would reach it:
+     * behind the round the host is simulating, and behind any replay.
+     */
+    private runAsHost(report: () => void): void {
+        if (this.worldTickPending) this.pendingWorldReports.push(report);
+        else this.enqueue(report);
+    }
+
+    /**
+     * One of our strikes is resolving (doc 51 §1). Its damage and KOs are
+     * reported from inside the resolution, before the strike itself can be
+     * sent, so hold every intent but the attack until
+     * `releaseStrikeReports`. The two bracket one synchronous resolution:
+     * nothing from the network can arrive between them.
+     */
+    holdStrikeReports(): void {
+        this.strikeReports ??= [];
+    }
+
+    /** The strike is on the wire — its held reports follow it, in order. */
+    releaseStrikeReports(): void {
+        const held = this.strikeReports;
+        this.strikeReports = null;
+        for (const report of held ?? []) report();
+    }
+
+    /**
+     * Host: the authoritative HP our own strike just left an enemy on, sent
+     * at the hit frame (doc 51 §1) instead of at round end. Ordered through
+     * the host's own queue so it lands right behind the strike's
+     * `peerActed`; the round-end diff stays as the back-stop.
+     */
+    hostReportStrikeHp(enemyId: string, hp: number): void {
+        if (!this.host || !this.state) return;
+        this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp));
+    }
+
     /** Does this intent spend round allowance? (in-place reports don't). */
     private isSpendingIntent(intent: FloorIntent): boolean {
         switch (intent.kind) {
             case 'attack':
+                return !intent.followUp;
             case 'wait':
             case 'throwItem':
                 return true;
@@ -2940,6 +2990,24 @@ export class FloorSyncService {
         }
     }
 
+    /**
+     * Resolves the moment `myTurn` is open — now, if it already is (doc 51
+     * §1). The turn engine sleeps on this instead of polling the gate, so
+     * the host's reply, or the end of a replay that closed input, wakes it
+     * in the same task that opened the gate.
+     */
+    whenMyTurn(): Promise<void> {
+        if (this._myTurn()) return Promise.resolve();
+        return new Promise(resolve => this.myTurnWaiters.push(resolve));
+    }
+
+    /** The one writer of `myTurn`: opening it releases `whenMyTurn`. */
+    private setMyTurn(open: boolean): void {
+        this._myTurn.set(open);
+        if (!open || this.myTurnWaiters.length === 0) return;
+        for (const wake of this.myTurnWaiters.splice(0)) wake();
+    }
+
     private refreshRoundSignals(): void {
         this.publishHost();
         this.updateTurnClocks();
@@ -2970,7 +3038,7 @@ export class FloorSyncService {
                     : `allowance spent — waiting on [${roundLaggards(this.state).map(sid).join(',')}]`,
             );
         }
-        this._myTurn.set(canAct);
+        this.setMyTurn(canAct);
         this._round.set(this.state.round);
         this._match.set(this.state.match ?? null);
         const danger = peersInDanger(this.state);
