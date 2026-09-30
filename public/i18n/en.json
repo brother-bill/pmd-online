@@ -3553,6 +3553,7 @@
             "your-move": "your move!",
             "waiting": "waiting for {{names}}…",
             "waiting-on": "⏳ Waiting for {{names}} · {{seconds}}s",
+            "your-clock": "⏳ Your move · {{seconds}}s left",
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
             "floor-host-label": "Floor host",
@@ -3766,6 +3767,27 @@
                 "label": "Version",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            }
+        },
+        "issueReport": {
+            "open": "Experiencing issues? Send a report",
+            "title": "Send a report",
+            "messageLabel": "What happened? (optional)",
+            "count": "{{count}} / {{max}} characters",
+            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems) and the recent multiplayer log. No names, no chat and no account details.",
+            "send": "Send report",
+            "retry": "Try again",
+            "sending": "Sending…",
+            "copy": "Copy report",
+            "close": "Close",
+            "copied": "Report copied to the clipboard.",
+            "fallbackLabel": "Your report (select it and copy)",
+            "select": "Select all",
+            "status": {
+                "sending": "Sending your report…",
+                "sent": "Report sent. Thank you!",
+                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
+                "unavailable": "This version of the game cannot send reports. You can copy it instead."
             }
         },
         "cast": {
@@ -6269,9 +6291,11 @@
                 "peer-item-hit": "{{name}} hit you with the {{item}}!",
                 "peer-item-landed": "The {{item}} took effect!",
                 "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
-                "detour-vote": "A teammate found another way down! Gather up — leaving in 30s.",
-                "stairs-vote": "A teammate found the stairs! Gather up — leaving in 30s.",
-                "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. (30s)",
+                "detour-vote": "A teammate found another way down! Gather up — leaving in {{seconds}}s.",
+                "stairs-vote": "A teammate found the stairs! Gather up — leaving in {{seconds}}s.",
+                "waiting-at-stairs": "You wait on the stairs for your party — safe from harm. ({{seconds}}s)",
+                "turn-timed-out": "{{name}} took too long — their turn was skipped.",
+                "turn-timed-out-self": "You took too long — your turn was skipped.",
                 "woke-on-new-floor": "You came to on the new floor — 1 HP, tread carefully!",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",

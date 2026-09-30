@@ -17,6 +17,7 @@ import { FloorSyncService } from '../../../../core/services/party/floor-sync.ser
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { DANGER_RANGE_TILES } from '../../../lib/multiplayer/floor-state';
+import { visibleTurnClocks } from '../../../lib/multiplayer/turn-clock';
 import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
@@ -129,6 +130,12 @@ import { locationKeyFor } from '../../../config/scene-registry';
                  so nothing is waiting for them. -->
             <div class="wait-line" role="status" aria-live="polite">
                 {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
+            </div>
+            } @else if (ownClock(); as clock) {
+            <!-- Our own turn clock, in words: the sprite's countdown is
+                 visual, and this is what a screen reader hears instead. -->
+            <div class="wait-line" role="status" aria-live="polite">
+                {{ t('story.party.your-clock', { seconds: clock.seconds }) }}
             </div>
             }
             @if (floorSync.hostId() === session.selfId) {
@@ -733,24 +740,44 @@ export class PartySidebarComponent implements OnDestroy {
      *
      * Shown only once WE have nothing left to do (`!myTurn`) — that is the
      * moment a stalled round is indistinguishable from a broken one, and it
-     * is what this line exists to answer. The seconds are the round's AFK
-     * backstop: every client arms the same window on the same ordered
-     * `roundAdvanced`, so the number agrees on both screens without anyone
-     * publishing it.
+     * is what this line exists to answer. The seconds are the soonest of the
+     * named players' co-op turn clocks (`FloorSyncService.turnClocks`, 15s a
+     * turn): every client builds them from the same ordered events, so the
+     * number agrees on both screens without anyone publishing it. No clock
+     * (one player standing) means no line: the banner already names them.
      */
     protected waitingOn(): { names: string; seconds: number } | null {
         if (!this.floorSync.isSyncing() || this.floorSync.myTurn()) return null;
         const names = this.laggardNames();
         if (names.length === 0) return null;
-        const deadline = this.floorSync.roundDeadline();
-        if (deadline === 0) return null;
         // Read the tick so the countdown re-renders (zoneless: nothing else
         // in this component moves between rounds)
         this.clockTick();
+        const now = Date.now();
+        const deadlines = [...this.floorSync.turnClocks()]
+            .filter(([peerId]) => peerId !== this.session.selfId)
+            .map(([, at]) => at);
+        if (deadlines.length === 0) return null;
         return {
             names: names.join(', '),
-            seconds: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)),
+            seconds: Math.max(0, Math.ceil((Math.min(...deadlines) - now) / 1000)),
         };
+    }
+
+    /**
+     * "Your move · <n>s left" — the text twin of the clock over OUR sprite
+     * (owner report 2026-09-30), on the same grace, so a screen reader hears
+     * that the turn is about to be skipped when a sighted player would see
+     * it. Null in solo, before the grace, and once we have acted.
+     */
+    protected ownClock(): { seconds: number } | null {
+        if (!this.floorSync.isSyncing() || !this.floorSync.myTurn()) return null;
+        this.clockTick();
+        const mine = visibleTurnClocks(this.floorSync.turnClocks(), Date.now()).find(
+            view => view.peerId === this.session.selfId,
+        );
+        // An object, not the number: 0s left is still a line to read
+        return mine ? { seconds: mine.seconds } : null;
     }
 
     /** Per-peer round status chip — only players the round is gated on. */

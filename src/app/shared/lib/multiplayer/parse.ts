@@ -651,7 +651,12 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const peerId = id(raw['peerId']);
             const spd = optional(raw['spd'], num);
             if (!peerId || bad(spd)) return null;
-            return { kind: 'peerWaited', peerId, spd: spd ?? undefined };
+            return {
+                kind: 'peerWaited',
+                peerId,
+                spd: spd ?? undefined,
+                ...(raw['timedOut'] === true ? { timedOut: true as const } : {}),
+            };
         }
         case 'roundAdvanced': {
             const round = int(raw['round'], 0, Number.MAX_SAFE_INTEGER);
@@ -1059,8 +1064,18 @@ function enemyState(value: unknown): EnemyLiveState | null {
     const pos = enemyTile(value['pos']);
     const dir = id(value['dir']);
     const hp = int(value['hp'], -1, Number.MAX_SAFE_INTEGER);
-    if (!pos || !dir || hp === null) return null;
-    return { pos, dir, hp };
+    // '' and 0 are the "not known yet" identity (`EnemyLiveState`), and an
+    // honest host can hold one, so they parse; a missing field does not.
+    const species = text(value['species']);
+    const level = int(value['level'], 0, MAX_LEVEL);
+    const shiny = flag(value['shiny']);
+    if (!pos || !dir || hp === null || species === null || level === null || shiny === null) {
+        return null;
+    }
+    // Both halves of the sentinel or neither: a named species at level 0,
+    // or a level with no species, is not a state any reducer writes.
+    if ((species === '') !== (level === 0)) return null;
+    return { pos, dir, hp, species, level, shiny };
 }
 
 function escortState(value: unknown, key: string): EscortLiveState | null {

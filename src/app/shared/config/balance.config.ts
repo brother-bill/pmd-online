@@ -142,8 +142,39 @@ export const BALANCE = {
      * the wait is reported as a desync rather than held forever.
      */
     floorHostHandoverTimeoutMs: 15_000,
-    /** Party stairs wait before the floor advances without full quorum. */
-    stairsVoteMs: 30_000,
+    /**
+     * Party stairs wait before the floor advances without full quorum.
+     * 10s since 2026-09-30 (owner: "it should only take 10 seconds, not 30,
+     * to pull everyone into the next floor"). The log lines that announce
+     * the wait print this number, so they cannot drift from it.
+     */
+    stairsVoteMs: 10_000,
+    /**
+     * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
+     * seconds, it should just skip the player's turn to try to unsoftlock").
+     * A player the round is waiting on who has not acted this long has the
+     * rest of their turn resolved as a wait by the floor host
+     * (`FloorHost.timeoutRound`). Each player's clock starts when the round
+     * starts waiting on THEM — a new round, the step that brought them into
+     * combat range, or their previous action of a two-action turn — never at
+     * some earlier round boundary. Replaced the 60s `ROUND_TIMER_MS` AFK
+     * backstop. Only armed with two or more players standing on the floor:
+     * alone (solo, or everyone else down, on the stairs or not here yet)
+     * there is no timer (`turnClockPeers`).
+     */
+    coopTurnTimeoutMs: 15_000,
+    /**
+     * How long a co-op turn runs before its clock is SHOWN (over the player's
+     * sprite and in the party sidebar), so an ordinary turn never flashes a
+     * countdown. The clock appears with `coopTurnTimeoutMs - this` left.
+     */
+    coopTurnClockGraceMs: 5_000,
+    /**
+     * The host found an overdue turn clock it could not act on yet (mid
+     * replay, or the player is watching a cutscene): it looks again after
+     * this long instead of spinning on the same deadline.
+     */
+    coopTurnClockRetryMs: 1_000,
 
     /**
      * Reload → rejoin (doc 10 §2 session lifecycle).
@@ -269,6 +300,12 @@ export const BALANCE = {
      * pulls a snapshot.
      */
     floorHashIntervalMs: 5_000,
+    /**
+     * A non-host that could not build an enemy body the shared roster names
+     * (a sprite load failed) asks again after this long, rather than on the
+     * next 100ms reconcile tick (doc 51 §3 D).
+     */
+    enemyBodyRetryMs: 2_000,
 
     /**
      * How a defeat's EXP is shared across the humans who fought it (owner
@@ -328,6 +365,16 @@ export const BALANCE = {
      * give-up bound, kept here because every number is.
      */
     crashReportMaxDistinctPerSession: 20,
+
+    /**
+     * The player's issue report (doc 51 §6): the most characters the message
+     * box takes, and how long a send may wait for Sentry to answer — the
+     * loader, its SDK bundle and the upload together — before the dialog
+     * stops waiting, says it could not confirm the send and offers the copy
+     * fallback. A give-up bound, not balance.
+     */
+    issueReportMaxChars: 1000,
+    issueReportSendTimeoutMs: 20_000,
 
     /**
      * The front door (doc 40): loading screen → intro film → title screen.

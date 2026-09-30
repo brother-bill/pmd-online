@@ -155,6 +155,9 @@ import {
 } from '../../../shared/lib/multiplayer/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../../shared/lib/multiplayer/floor-state';
 import { participantsFor } from '../../../shared/lib/multiplayer/floor-state';
+import { isEmptyRepair, planEnemyRosterRepair } from '../../../shared/lib/multiplayer/enemy-roster';
+import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
+import { mplog } from '../../../shared/lib/multiplayer/mp-debug';
 import { recallParty } from '../../services/party/remembered-party';
 import {
     BOSS_BATTLE_BGM,
@@ -241,6 +244,7 @@ import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
+import { TurnClockLayer, visibleTurnClocks } from '../../../shared/lib/multiplayer/turn-clock';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
@@ -475,6 +479,16 @@ export class DungeonScene extends BaseScene {
     private pendingEscortCompletions: string[] = [];
     /** Puppet: consecutive drift ticks per enemy before the resync snap. */
     private enemyDriftStrikes = new Map<string, number>();
+    /**
+     * Enemy ids whose body is loading right now (`placeSharedEnemy`). The
+     * `enemyReinforced` event and the roster repair both ask for the same
+     * body, and the second must not build a twin while the first awaits.
+     */
+    private readonly enemyBodiesLoading = new Set<string>();
+    /** Enemy id → when a body that failed to load may be asked for again. */
+    private readonly enemyBodyRetryAt = new Map<string, number>();
+    /** One roster repair at a time; the next tick re-plans the rest. */
+    private enemyRepairRunning = false;
     /** Puppet: shared escort position drift before the resync snap. */
     private escortDriftStrikes = new Map<string, number>();
     private escortsLoading = new WeakMap<EntityGrid, Map<string, Promise<void>>>();
@@ -511,6 +525,8 @@ export class DungeonScene extends BaseScene {
     >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
+    /** Co-op turn countdowns over waited-on players ('self' | peerId). */
+    private turnClocks?: TurnClockLayer;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
     private emoteStage?: EmoteStage;
     /** '…' markers over players who spent their round allowance ('self' | peerId). */
@@ -1088,6 +1104,21 @@ export class DungeonScene extends BaseScene {
         });
         this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
+        // Co-op turn clock (owner report 2026-09-30): over whoever the round
+        // is waiting on, once their turn has run past the grace. The same
+        // crisp bubble and the same head anchor as chat, stacked over a chat
+        // bubble when one is up. Depth 60 keeps it under a new chat bubble.
+        this.turnClocks = new TurnClockLayer(text =>
+            createSpeechBubble(this, text, {
+                zoom: this.cameras.main.zoom,
+                textSizeWorldPx: 8,
+                depth: 60,
+                // Rebuilt every second: a pop each time would be a flicker
+                reducedMotion: true,
+            }),
+        );
+        this.events.on('postupdate', () => this.updateTurnClocks(bubbleAnchor));
+
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
             this.syncSharedCutsceneControlLock();
@@ -1408,6 +1439,11 @@ export class DungeonScene extends BaseScene {
      */
     private reconcileReplicatedEnemies(): void {
         if (this.floorSync.isHosting() || !this.turnEngine || !this.entityGrid) return;
+        // WHO first (doc 51 §3), then where: this loop only moves bodies
+        // that exist, so a missing, extra or wrong-species enemy is the
+        // repair's to settle.
+        const roster = this.floorSync.sharedEnemyRoster();
+        if (roster) void this.repairEnemyRoster(roster);
         const states = this.floorSync.enemyStates();
         for (const [id, live] of Object.entries(states)) {
             const enemy = this.enemies.find(e => e.id === id);
@@ -2342,6 +2378,33 @@ export class DungeonScene extends BaseScene {
                 this.waitMarkers.delete(key);
             }
         }
+    }
+
+    /**
+     * The co-op turn clock (owner report 2026-09-30), per frame so it rides
+     * the glide tweens like a chat bubble. `FloorSyncService.turnClocks` is
+     * empty in solo and with one player standing, so this draws nothing
+     * there.
+     */
+    private updateTurnClocks(head: (key: string) => { x: number; y: number } | null): void {
+        if (!this.turnClocks) return;
+        const views =
+            this.floorSync.isSyncing() && this.dungeonTurnStore.dungeonActive()
+                ? visibleTurnClocks(this.floorSync.turnClocks(), Date.now())
+                : [];
+        this.turnClocks.sync(
+            views.map(v => ({
+                key: v.peerId === this.session.selfId ? 'self' : v.peerId,
+                seconds: v.seconds,
+            })),
+            key => {
+                const at = head(key);
+                if (!at) return null;
+                // Above a chat bubble the speaker already has up, not over it
+                const chat = this.chatBubbles?.extentOf(key);
+                return chat ? { x: at.x, y: at.y - chat.height - 1 } : at;
+            },
+        );
     }
 
     /**
@@ -3310,6 +3373,9 @@ export class DungeonScene extends BaseScene {
                 this.reportResolvedTrap(report, 'sprung');
             this.floorSync.onTrapResolved = trap => this.applyReplicatedTrap(trap);
             this.floorSync.onFloorTrapsSynced = ledger => this.reconcileFloorTraps(ledger);
+            // …and enemies (doc 51 §3): an adopted snapshot fixed the
+            // reducer's roster, and this makes the bodies on screen follow.
+            this.floorSync.onEnemiesAdopted = roster => void this.repairEnemyRoster(roster);
             this.floorSync.onEnemyReinforced = spawn =>
                 this.spawnReplicatedReinforcement(spawn);
             // Host-authoritative enemy replication (doc 10 §2 upgrade): only
@@ -3455,6 +3521,28 @@ export class DungeonScene extends BaseScene {
                     // Teardown cancels remaining ticks; it is not a desync.
                     if (this.dungeonTurnStore.dungeonActive()) throw error;
                 });
+            // An adopted floor replaces the round counter; without this the
+            // host's next round reads as a gap, the engine halts, and our
+            // turn can never be taken again (owner report 2026-09-30). The
+            // floor may already be past round 0 by the time we get here (a
+            // cold join's snapshot, a partner's free steps while we loaded):
+            // those rounds had no tick here either, so start from where the
+            // floor is, not from 0.
+            this.floorSync.onRoundRebased = round => roundEngine.rebaseExternalRound(round);
+            roundEngine.rebaseExternalRound(this.floorSync.round());
+            // Co-op turn timeout (owner report 2026-09-30): the host skipped
+            // somebody's turn. The log is the lasting record, next to the
+            // clock that counted it down.
+            this.floorSync.onTurnTimedOut = peerId => {
+                if (peerId === this.session.selfId) {
+                    this.dungeonTurnStore.addMessage('dungeon.log.party.turn-timed-out-self');
+                    return;
+                }
+                const name = this.session.peers().find(p => p.peerId === peerId)?.name;
+                this.dungeonTurnStore.addMessage('dungeon.log.party.turn-timed-out', {
+                    name: name ?? A_TEAMMATE,
+                });
+            };
             this.floorSync.onRecoveryChanged = recovering => {
                 this.dungeonTurnStore.addMessage(
                     recovering
@@ -3468,6 +3556,7 @@ export class DungeonScene extends BaseScene {
             };
             this.lastEnemyHpSync.clear();
             this.enemyDriftStrikes.clear();
+            this.enemyBodyRetryAt.clear();
             this.creditedDefeats.clear();
             this.peerMirrors.clear(); // fresh grid per floor build
             // Stair vote (doc 10 §3): teammates' proposals/readiness land here
@@ -3489,13 +3578,14 @@ export class DungeonScene extends BaseScene {
                     this.detourPending
                         ? 'dungeon.log.party.detour-vote'
                         : 'dungeon.log.party.stairs-vote',
+                    { seconds: Math.round(BALANCE.stairsVoteMs / 1000) },
                 );
                 this.stairsVote.timer = setTimeout(
                     () => void this.resolveStairsVote(),
                     BALANCE.stairsVoteMs,
                 );
                 // A downed spectator can't walk to the stairs — count them
-                // ready at once so they never anchor the 30s wait
+                // ready at once so they never anchor the stairs wait
                 if (this.playerAdapter && this.playerAdapter.stats.hp <= 0) {
                     this.session.signalStairsReady(floor);
                 }
@@ -3769,7 +3859,9 @@ export class DungeonScene extends BaseScene {
         }
         this.stairsVote = { floor, ready: new Set([this.session.selfId]) };
         this.session.proposeStairsVote(floor, detour ? DETOUR_WIRE_CODE[detour] : 0);
-        this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs');
+        this.dungeonTurnStore.addMessage('dungeon.log.party.waiting-at-stairs', {
+            seconds: Math.round(BALANCE.stairsVoteMs / 1000),
+        });
         this.stairsVote.timer = setTimeout(
             () => void this.resolveStairsVote(),
             BALANCE.stairsVoteMs,
@@ -3848,6 +3940,7 @@ export class DungeonScene extends BaseScene {
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
+        this.turnClocks?.destroyAll();
         // The stage holds the bubble manager and resolves speakers against
         // maps this teardown is about to empty; drop it with them.
         this.emoteStage = undefined;
@@ -6721,6 +6814,9 @@ export class DungeonScene extends BaseScene {
                     enemyId: e.id,
                     pos: { ...e.position },
                     dir: e.direction,
+                    species: e.speciesName,
+                    level: e.stats.level,
+                    shiny: e.isShiny === true,
                 })),
         );
     }
@@ -6985,9 +7081,116 @@ export class DungeonScene extends BaseScene {
         at: { x: number; y: number };
         shiny?: boolean;
     }): Promise<void> {
+        const enemy = await this.placeSharedEnemy({ ...spawn, shiny: spawn.shiny === true });
+        if (!enemy) return;
+        // A puppet's Monster House wave arrives down THIS path, so the
+        // ambush has to read the same here as it does on the host.
+        this.dropInAmbusher(enemy);
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.reinforcement');
+    }
+
+    /**
+     * Make this client's enemy BODIES match the shared roster (doc 51 §3):
+     * spawn what it names and we lack, re-species what disagrees, and only
+     * then remove what it lacks. That order is load-bearing: a removal runs
+     * the annihilation check, so removing first could "win" a boss floor in
+     * the gap before the right bodies arrive.
+     *
+     * Runs on snapshot adoption (`onEnemiesAdopted`) and from the drift
+     * tick, one pass at a time; whatever changed while a pass awaited is
+     * the next tick's plan. The host never plans anything.
+     */
+    private async repairEnemyRoster(roster: SharedEnemyRoster): Promise<void> {
         const engine = this.turnEngine;
-        if (!engine || !this.entityGrid) return;
-        if (engine.getAllEnemies().some(e => e.id === spawn.enemyId)) return;
+        if (roster.hosting || !engine || !this.entityGrid || this.enemyRepairRunning) return;
+        // A boss floor spawns its swarm at the END of the intro, on every
+        // screen at its own pace: until ours has, an empty roster here is the
+        // staging, not a split.
+        if (this.bossArena && !this.bossIntroDone) return;
+        // Only the hostile ids the host replicates, on BOTH sides: a body
+        // outside that set on one side must not read as missing on the other.
+        const local = (engine.getAllEnemies() as EnemyEntity[])
+            .filter(enemy => isReplicatedEnemyId(enemy.id))
+            .map(enemy => ({ id: enemy.id, species: enemy.speciesName, shiny: enemy.isShiny === true }));
+        const plan = planEnemyRosterRepair(local, {
+            ...roster,
+            enemies: Object.fromEntries(
+                Object.entries(roster.enemies).filter(([id]) => isReplicatedEnemyId(id)),
+            ),
+            // Our own kills leave our board before the host orders them.
+            // Until it does they are pending, not missing.
+            defeated: [...roster.defeated, ...this.creditedDefeats],
+        });
+        if (isEmptyRepair(plan)) return;
+        mplog(
+            'resync',
+            `enemy roster repair: spawn [${plan.spawn.map(e => e.enemyId).join(',')}]` +
+                ` respecies [${plan.respecies.map(e => e.enemyId).join(',')}]` +
+                ` remove [${plan.remove.join(',')}]`,
+        );
+        this.enemyRepairRunning = true;
+        try {
+            await Promise.all(
+                [...plan.spawn, ...plan.respecies].map(live =>
+                    this.placeSharedEnemy({
+                        enemyId: live.enemyId,
+                        species: live.species,
+                        level: live.level,
+                        shiny: live.shiny,
+                        at: { ...live.pos },
+                        dir: live.dir,
+                        hp: live.hp,
+                    }),
+                ),
+            );
+            if (this.turnEngine !== engine) return;
+            for (const enemyId of plan.remove) {
+                const enemy = engine.getAllEnemies().find(e => e.id === enemyId);
+                // Re-read: a reinforcement may have named it while we awaited.
+                if (!enemy || this.floorSync.sharedEnemyRoster()?.enemies[enemyId]) continue;
+                this.enemyDriftStrikes.delete(enemyId);
+                enemy.stats.hp = 0;
+                engine.removeEntity(enemy);
+            }
+            this.enemies = engine.getAllEnemies() as EnemyEntity[];
+        } finally {
+            this.enemyRepairRunning = false;
+        }
+    }
+
+    /**
+     * Build and place one body the shared roster names: a host-announced
+     * reinforcement, or the roster repair's spawn or re-species. A local
+     * body under the same id with another species or shininess is REPLACED
+     * (`TurnEngine.replaceEnemy`); one that already matches is left alone.
+     *
+     * Placement goes through `addReplicatedEnemy`, so a tile a real body
+     * holds costs the copy its tile, not its existence (doc 51 §3 C). Null
+     * when nothing was placed — a failed sprite load, a floor torn down
+     * under the await — and that is never final: the shared roster still
+     * names the enemy, so the repair's next tick plans it again.
+     */
+    private async placeSharedEnemy(spawn: {
+        enemyId: string;
+        species: string;
+        level: number;
+        at: { x: number; y: number };
+        shiny: boolean;
+        dir?: string;
+        /** Shared HP; -1 (or absent) keeps the fresh body's full HP. */
+        hp?: number;
+    }): Promise<EnemyEntity | null> {
+        const engine = this.turnEngine;
+        if (!engine || !this.entityGrid) return null;
+        const matches = (): boolean =>
+            engine.getAllEnemies().some(
+                e => e.id === spawn.enemyId &&
+                    e.speciesName === spawn.species &&
+                    (e as EnemyEntity).isShiny === spawn.shiny,
+            );
+        if (matches() || this.enemyBodiesLoading.has(spawn.enemyId)) return null;
+        if ((this.enemyBodyRetryAt.get(spawn.enemyId) ?? 0) > Date.now()) return null;
+        this.enemyBodiesLoading.add(spawn.enemyId);
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
             // Same order as the host's own spawn path: moveset first, because
@@ -6997,32 +7200,67 @@ export class DungeonScene extends BaseScene {
                 this,
                 sprite.spriteId,
                 spawn.species,
-                { shiny: spawn.shiny === true, animations: animationsForMoves(moves) },
+                { shiny: spawn.shiny, animations: animationsForMoves(moves) },
             );
-            if (!manager) return;
+            if (!manager) {
+                this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
+                return null;
+            }
+            // The floor can move on under the load: a rebuild, a kill that
+            // landed meanwhile, or the other caller placing it first.
+            if (this.turnEngine !== engine || matches()) return null;
+            if (
+                this.creditedDefeats.has(spawn.enemyId) ||
+                this.floorSync.sharedEnemyRoster()?.defeated.includes(spawn.enemyId)
+            ) {
+                return null;
+            }
+            const previous = engine.getAllEnemies().find(e => e.id === spawn.enemyId) as
+                | EnemyEntity
+                | undefined;
+            // An unknown shared tile (-1) re-species a body where it stands.
+            const at = spawn.at.x >= 0 ? { ...spawn.at } : previous ? { ...previous.position } : null;
+            if (!at) return null;
             const stats = isKecleonShopEnemy(spawn.enemyId)
                 ? createKecleonStats()
                 : createEntityStats(spawn.species, spawn.level);
+            if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
             const driver = new PMDAnimationDriver(this, manager);
             const enemy = new EnemyEntity(
                 spawn.enemyId,
                 spawn.species,
                 sprite.spriteId,
-                { ...spawn.at },
+                at,
                 this,
                 driver,
                 stats,
                 moves,
             );
-            enemy.isShiny = spawn.shiny === true;
-            engine.addEnemy(enemy);
+            enemy.isShiny = spawn.shiny;
+            if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {
+                enemy.isPassive = !this.dungeonTurnStore.shopHostile();
+            }
+            const placed = previous
+                ? engine.replaceEnemy(previous, enemy)
+                : engine.addReplicatedEnemy(enemy);
+            if (!placed) {
+                // No free tile within reach of the host's: ask again later.
+                this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
+                return null;
+            }
+            if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) this.shopkeeper = enemy;
+            if (spawn.dir) enemy.warpTo({ ...enemy.position }, spawn.dir as Direction8);
+            this.enemyDriftStrikes.delete(spawn.enemyId);
             this.enemies = engine.getAllEnemies() as EnemyEntity[];
-            // A puppet's Monster House wave arrives down THIS path, so the
-            // ambush has to read the same here as it does on the host.
-            this.dropInAmbusher(enemy);
-            this.dungeonTurnStore.addMessage('dungeon.log.floor.reinforcement');
-        } catch {
-            /* sprite hiccup — the periodic hash sweep resyncs the roster */
+            return enemy;
+        } catch (err) {
+            // A sprite hiccup. Not lost: the shared roster still names this
+            // enemy, and the roster repair plans it again next tick.
+            mplog('resync', `could not place ${spawn.enemyId} (${spawn.species})`, err);
+            this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
+            return null;
+        } finally {
+            this.enemyBodiesLoading.delete(spawn.enemyId);
         }
     }
 
@@ -8641,8 +8879,10 @@ export class DungeonScene extends BaseScene {
                         this.enemies.length,
                         spawnOptions,
                     );
-                    if (wave) {
-                        engine.addEnemy(wave);
+                    // Announced only once it is really on OUR board: a wave
+                    // `addEnemy` refused would otherwise stand on every
+                    // screen but the host's (doc 51 §3 C).
+                    if (wave && engine.addEnemy(wave)) {
                         called++;
                         this.floorSync.hostAnnounceReinforcement(
                             wave.id,

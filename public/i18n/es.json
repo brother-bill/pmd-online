@@ -2668,6 +2668,7 @@
             "your-move": "¡te toca!",
             "waiting": "esperando a {{names}}…",
             "waiting-on": "⏳ Esperando a {{names}} · {{seconds}} s",
+            "your-clock": "⏳ Te toca · quedan {{seconds}} s",
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
             "floor-host-label": "Anfitrión del piso",
@@ -2881,6 +2882,27 @@
                 "label": "Versión",
                 "revision": "singularity {{singularity}}, pmd-online {{app}}",
                 "revisionSingularity": "singularity {{singularity}}"
+            }
+        },
+        "issueReport": {
+            "open": "¿Tienes problemas? Envía un informe",
+            "title": "Enviar un informe",
+            "messageLabel": "¿Qué ha pasado? (opcional)",
+            "count": "{{count}} / {{max}} caracteres",
+            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
+            "send": "Enviar informe",
+            "retry": "Reintentar",
+            "sending": "Enviando…",
+            "copy": "Copiar informe",
+            "close": "Cerrar",
+            "copied": "Informe copiado al portapapeles.",
+            "fallbackLabel": "Tu informe (selecciónalo y cópialo)",
+            "select": "Seleccionar todo",
+            "status": {
+                "sending": "Enviando tu informe…",
+                "sent": "Informe enviado. ¡Gracias!",
+                "blocked": "No se pudo enviar el informe. Puede que un bloqueador de anuncios o la red lo hayan impedido. Vuelve a intentarlo o cópialo.",
+                "unavailable": "Esta versión del juego no puede enviar informes. Puedes copiarlo."
             }
         },
         "cast": {
@@ -6267,9 +6289,11 @@
                 "peer-item-hit": "¡{{name}} te golpeó con {{item}}!",
                 "peer-item-landed": "¡{{item}} surtió efecto!",
                 "peer-friendly-fire": "¡{{name}} te alcanzó con su {{move}}!",
-                "detour-vote": "¡Un compañero encontró otro camino hacia abajo! Reuníos: salida en 30 s.",
-                "stairs-vote": "¡Un compañero encontró las escaleras! Reuníos: salida en 30 s.",
-                "waiting-at-stairs": "Esperas a tu grupo en las escaleras, a salvo de todo peligro. (30 s)",
+                "detour-vote": "¡Un compañero encontró otro camino hacia abajo! Reuníos: salida en {{seconds}} s.",
+                "stairs-vote": "¡Un compañero encontró las escaleras! Reuníos: salida en {{seconds}} s.",
+                "waiting-at-stairs": "Esperas a tu grupo en las escaleras, a salvo de todo peligro. ({{seconds}} s)",
+                "turn-timed-out": "{{name}} tardó demasiado: se saltó su turno.",
+                "turn-timed-out-self": "Tardaste demasiado: se saltó tu turno.",
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso: 1 PS, ¡ten cuidado!",
                 "caught-up": "¡Alcanzaste a tu equipo!",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",

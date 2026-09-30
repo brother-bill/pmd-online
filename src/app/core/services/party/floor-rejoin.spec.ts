@@ -156,7 +156,11 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
                 '11,2': { id: 'i-2', itemKey: 'apple_red', count: 2 },
             },
             defeatedEnemies: ['enemy-1', 'enemy-2'],
-            enemies: { 'enemy-9': { pos: { x: 12, y: 3 }, dir: 'left', hp: 6 } },
+            enemies: {
+                'enemy-9': {
+                    pos: { x: 12, y: 3 }, dir: 'left', hp: 6, species: 'Rattata', level: 5, shiny: false,
+                },
+            },
         };
     }
 
@@ -242,7 +246,9 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
                     { at: { x: 11, y: 2 }, item: { id: 'i-2', itemKey: 'apple_red', count: 2 } },
                 ]),
             );
-            expect(sync.enemyStates()['enemy-9']).toEqual({ pos: { x: 12, y: 3 }, dir: 'left', hp: 6 });
+            expect(sync.enemyStates()['enemy-9']).toEqual({
+                pos: { x: 12, y: 3 }, dir: 'left', hp: 6, species: 'Rattata', level: 5, shiny: false,
+            });
             expect(sync.isEnemyDefeatedShared('enemy-1')).toBe(true);
             expect(sync.round()).toBe(7);
             expect(sync.desync()).toBeNull();
