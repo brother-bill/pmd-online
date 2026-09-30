@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import { initialFloorState, upsertPeer } from '../../../shared/lib/multiplayer/floor-state';
@@ -44,7 +45,7 @@ interface FakePresence {
  * transport supplies, never a field inside the payload.
  */
 class FakeSession {
-    readonly selfId = SELF;
+    readonly selfId: string = SELF;
     presence: FakePresence[] = [];
     /** Everything this client put on the wire, in order. */
     sent: FloorEvent[] = [];
@@ -1873,5 +1874,419 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
         expect(sync.round()).toBe(1);
         expect(sync.roundPeers().map(peer => peer.peerId)).not.toContain(VICTIM);
+    });
+});
+
+/**
+ * Doc 51 §3 B: two clients on one wire. Every send is queued and delivered by
+ * `flush()`, deep-copied the way a data channel would, and stamped with the
+ * sender's id by the transport — never read from the payload.
+ */
+class FakeNet {
+    private readonly sessions = new Map<string, LinkedSession>();
+    private queue: (() => void)[] = [];
+
+    client(selfId: string): { session: LinkedSession; sync: FloorSyncService } {
+        const session = new LinkedSession(selfId, this);
+        this.sessions.set(selfId, session);
+        const injector = Injector.create({
+            providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
+        });
+        return { session, sync: injector.get(FloorSyncService) };
+    }
+
+    post(to: string | null, from: string, deliver: (session: LinkedSession) => void): void {
+        for (const [peerId, session] of this.sessions) {
+            if (peerId === from || (to !== null && peerId !== to)) continue;
+            this.queue.push(() => deliver(session));
+        }
+    }
+
+    flush(): void {
+        for (let delivered = 0; this.queue.length > 0; delivered++) {
+            if (delivered > 10_000) throw new Error('FakeNet: delivery never settles');
+            this.queue.shift()!();
+        }
+    }
+}
+
+class LinkedSession extends FakeSession {
+    override readonly selfId: string;
+
+    constructor(selfId: string, private readonly net: FakeNet) {
+        super();
+        this.selfId = selfId;
+    }
+
+    override broadcastFloorEvents = (events: FloorEvent[]) => void this.broadcast(events);
+    override sendFloorIntent = (envelope: IntentEnvelope) => {
+        this.intentsSent.push(envelope);
+        this.net.post(null, this.selfId, peer => peer.onFloorIntent?.(structuredClone(envelope), this.selfId));
+        return true;
+    };
+    override requestSnapshot = () => void this.askForSnapshot();
+    override sendSnapshot = (state: FloorSimState, to: string) => void this.snapshotTo(state, to);
+    override requestFloorHistory = (request: FloorHistoryRequest, to: string) => void this.historyRequestTo(request, to);
+    override sendFloorHistoryPage = (page: FloorHistoryPage, to: string) => void this.historyPageTo(page, to);
+
+    private broadcast(events: FloorEvent[]): void {
+        this.sent.push(...events);
+        for (const event of events) {
+            this.net.post(null, this.selfId, peer => peer.onFloorEvent?.(structuredClone(event), this.selfId));
+        }
+    }
+
+    private askForSnapshot(): void {
+        this.snapshotRequests += 1;
+        this.net.post(null, this.selfId, peer => peer.onSnapshotRequest?.(this.selfId));
+    }
+
+    private snapshotTo(state: FloorSimState, to: string): void {
+        this.snapshotsSent.push({ state, to });
+        this.net.post(to, this.selfId, peer => peer.onSnapshot?.(structuredClone(state), this.selfId));
+    }
+
+    private historyRequestTo(request: FloorHistoryRequest, to: string): void {
+        this.historyRequests.push({ request, to });
+        this.net.post(to, this.selfId, peer => peer.onFloorHistoryRequest?.(structuredClone(request), this.selfId));
+    }
+
+    private historyPageTo(page: FloorHistoryPage, to: string): void {
+        this.historyPages.push({ page, to });
+        this.net.post(to, this.selfId, peer => peer.onFloorHistoryPage?.(structuredClone(page), this.selfId));
+    }
+}
+
+describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', () => {
+    /** The follower: the lowest id, so the rightful host once it arrives. */
+    const LOW = 'aaa';
+    /** The launcher, who built the floor first. */
+    const LAUNCHER = 'bbb';
+    const SPAWNS = [
+        { peerId: LOW, pos: { x: 5, y: 5 }, roomIndex: 0 },
+        { peerId: LAUNCHER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+    ];
+    const ROSTER = [
+        { enemyId: 'enemy-0', pos: { x: 20, y: 20 }, dir: 'down' },
+        { enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down' },
+    ];
+    /** Connected, but in town — reading the Follow / Stay prompt. */
+    const inTown = (peerId: string): FakePresence => ({ ...dungeonPresence(peerId, 0), location: 'hub' });
+
+    let clients: FloorSyncService[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        clients = [];
+    });
+
+    afterEach(() => {
+        for (const sync of clients) sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    function launcherHostsAlone(net: FakeNet) {
+        const launcher = net.client(LAUNCHER);
+        clients.push(launcher.sync);
+        launcher.session.presence = [inTown(LOW)];
+        launcher.sync.startFloor(1);
+        launcher.sync.seedExpectedPeers(SPAWNS);
+        launcher.sync.seedFloorEnemies(ROSTER);
+        expect(launcher.sync.isHosting()).toBe(false);
+        vi.advanceTimersByTime(BALANCE.floorArrivalGraceMs);
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.isHosting()).toBe(true);
+        return launcher;
+    }
+
+    function lowBuildsTheFloor(net: FakeNet) {
+        const low = net.client(LOW);
+        clients.push(low.sync);
+        low.session.presence = [dungeonPresence(LAUNCHER, 1)];
+        low.sync.startFloor(1);
+        low.sync.seedExpectedPeers(SPAWNS);
+        low.sync.seedFloorEnemies(ROSTER);
+        expect(low.sync.isHosting()).toBe(true);
+        return low;
+    }
+
+    it.each([
+        ['behind', 2],
+        ['ahead of', 12],
+    ])('the launcher converges on the rightful host’s stream when that host is %s it', (_, lowEvents) => {
+        const net = new FakeNet();
+        const launcher = launcherHostsAlone(net);
+        const adopted = vi.fn();
+        launcher.sync.onFloorAdopted = adopted;
+        // Alone on the floor, the launcher runs enemy AI and emits N events.
+        for (let step = 0; step < 5; step++) {
+            launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21 + step, y: 20 });
+        }
+        launcher.sync.hostSetEnemyHp('enemy-1', 3);
+        net.flush();
+        const launcherSeq = launcher.sync.appliedSeq();
+        expect(launcherSeq).toBe(7); // hostChanged + six
+
+        // The follower builds the floor at last, is elected, and plays on.
+        const low = lowBuildsTheFloor(net);
+        for (let step = 0; step < lowEvents; step++) {
+            low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 29 - step, y: 20 });
+        }
+        net.flush();
+
+        // The launcher's presence catches up: it demotes and hands over.
+        launcher.session.presence = [dungeonPresence(LOW, 1)];
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.isHosting()).toBe(false);
+        expect(launcher.sync.hostId()).toBe(LOW);
+        expect(launcher.sync.myTurn()).toBe(false);
+        net.flush();
+        expect(adopted).toHaveBeenCalledOnce();
+        expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ seq: lowEvents }), 'handover');
+        expect(launcher.sync.appliedSeq()).toBe(lowEvents);
+        expect(launcher.sync.myTurn()).toBe(true);
+
+        // Nothing the rightful host sends from here on is dropped.
+        low.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'down', { x: 20, y: 21 });
+        low.sync.hostSetEnemyHp('enemy-0', 7);
+        net.flush();
+        expect(launcher.sync.appliedSeq()).toBe(low.sync.appliedSeq());
+        expect(launcher.sync.enemyStates()).toEqual(low.sync.enemyStates());
+        expect(launcher.sync.enemyStates()['enemy-0']).toMatchObject({ pos: { x: 20, y: 21 }, hp: 7 });
+
+        // The hash is compared at a seq both share, and agrees.
+        const requestsBefore = launcher.session.snapshotRequests;
+        vi.advanceTimersByTime(BALANCE.floorHashIntervalMs);
+        net.flush();
+        const hash = low.session.sent.filter(event => event.body.kind === 'stateHash').at(-1);
+        expect(hash?.seq).toBe(launcher.sync.appliedSeq());
+        expect(launcher.session.snapshotRequests).toBe(requestsBefore);
+        expect(launcher.sync.desync()).toBeNull();
+        expect(low.sync.desync()).toBeNull();
+
+        // The launcher's outbox followed the handover: its next report is
+        // numbered for the new host and lands.
+        launcher.sync.reportMove({ x: 6, y: 6 }, 0);
+        net.flush();
+        expect(low.sync.peerSharedPos(LAUNCHER)).toEqual({ x: 6, y: 6 });
+        expect(launcher.sync.peerSharedPos(LAUNCHER)).toEqual({ x: 6, y: 6 });
+    });
+
+    it('a follower of the interim host hands over too', () => {
+        const net = new FakeNet();
+        const THIRD = 'ccc';
+        const launcher = launcherHostsAlone(net);
+        const third = net.client(THIRD);
+        clients.push(third.sync);
+        launcher.session.presence = [inTown(LOW), dungeonPresence(THIRD, 1)];
+        third.session.presence = [inTown(LOW), dungeonPresence(LAUNCHER, 1)];
+        third.sync.startFloor(1, undefined, { joiningInProgress: true });
+        net.flush();
+        launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
+        net.flush();
+        expect(third.sync.appliedSeq()).toBe(launcher.sync.appliedSeq());
+
+        const low = lowBuildsTheFloor(net);
+        low.session.presence.push(dungeonPresence(THIRD, 1));
+        low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 29, y: 20 });
+        net.flush();
+
+        for (const client of [launcher, third]) {
+            client.session.presence = [dungeonPresence(LOW, 1),
+                ...client.session.presence.filter(peer => peer.peerId !== LOW)];
+            client.sync.reevaluateHost();
+        }
+        net.flush();
+        low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 28, y: 20 });
+        net.flush();
+        for (const client of [launcher, third]) {
+            expect(client.sync.hostId()).toBe(LOW);
+            expect(client.sync.appliedSeq()).toBe(low.sync.appliedSeq());
+            expect(client.sync.enemyStates()).toEqual(low.sync.enemyStates());
+        }
+    });
+
+    it('an ordinary migration keeps the stream: the old host is gone, not beside us', () => {
+        const net = new FakeNet();
+        const launcher = launcherHostsAlone(net);
+        const third = net.client('ccc');
+        clients.push(third.sync);
+        launcher.session.presence = [dungeonPresence('ccc', 1)];
+        third.session.presence = [dungeonPresence(LAUNCHER, 1)];
+        third.sync.startFloor(1);
+        launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
+        net.flush();
+        const adopted = vi.fn();
+        third.sync.onFloorAdopted = adopted;
+
+        // The launcher leaves; the follower claims the floor from its own seq.
+        third.session.presence = [];
+        third.sync.reevaluateHost();
+        net.flush();
+        expect(third.sync.isHosting()).toBe(true);
+        expect(adopted).not.toHaveBeenCalled();
+        expect(third.sync.enemyStates()['enemy-0']?.pos).toEqual({ x: 21, y: 20 });
+    });
+
+    it('gives up visibly when the rightful host never hands its floor over', () => {
+        const net = new FakeNet();
+        const launcher = launcherHostsAlone(net);
+        launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
+        net.flush();
+        // Presence says LOW is on the floor, but no client answers for it.
+        launcher.session.presence = [dungeonPresence(LOW, 1)];
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.isHosting()).toBe(false);
+        vi.advanceTimersByTime(BALANCE.floorHostHandoverTimeoutMs - 1);
+        expect(launcher.sync.desync()).toBeNull();
+        // It asked again on the sweep cadence while it waited.
+        expect(launcher.session.snapshotRequests).toBeGreaterThan(1);
+        vi.advanceTimersByTime(1);
+        expect(launcher.sync.desync()).toContain('did not hand over');
+    });
+
+    it('takes its own floor back when the host it was yielding to leaves first', () => {
+        const net = new FakeNet();
+        const launcher = launcherHostsAlone(net);
+        launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
+        net.flush();
+        launcher.session.presence = [dungeonPresence(LOW, 1)];
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.hostId()).toBe(LOW);
+        launcher.session.presence = [inTown(LOW)];
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.isHosting()).toBe(true);
+        expect(launcher.sync.hostId()).toBe(LAUNCHER);
+        expect(launcher.sync.enemyStates()['enemy-0']?.pos).toEqual({ x: 21, y: 20 });
+        vi.advanceTimersByTime(BALANCE.floorHostHandoverTimeoutMs);
+        expect(launcher.sync.desync()).toBeNull();
+    });
+});
+
+describe('FloorSyncService — the launcher waits for a follower answering the run start (doc 51 §3 B)', () => {
+    const FOLLOWER = '000-follower';
+    let sync: FloorSyncService;
+    let session: FakeSession;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+            providers: [{ provide: PartySessionService, useClass: FakeSession }],
+        });
+        sync = TestBed.inject(FloorSyncService);
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+    });
+
+    afterEach(() => {
+        sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    function launch(): void {
+        session.presence = [{ ...dungeonPresence(FOLLOWER, 0), location: 'hub' }];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: FOLLOWER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+        ]);
+    }
+
+    it('an arriving follower keeps the launcher from promoting itself', async () => {
+        launch();
+        // The launcher walks while it waits; its reports go unanswered.
+        sync.reportMove({ x: 5, y: 6 }, 0);
+        // Twelve seconds used to be the whole window.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS * 4);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.hostId()).toBe(FOLLOWER);
+
+        // The follower chose Follow and arrives: it hosts, the launcher never did.
+        session.presence = [dungeonPresence(FOLLOWER, 1)];
+        await vi.advanceTimersByTimeAsync(BALANCE.floorArrivalGraceMs);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.hostId()).toBe(FOLLOWER);
+        expect(session.sent).toEqual([]);
+    });
+
+    it('a follower who chose Stay still frees the floor, before the launcher’s reports desync', async () => {
+        launch();
+        sync.reportMove({ x: 5, y: 6 }, 0);
+        await vi.advanceTimersByTimeAsync(BALANCE.floorArrivalGraceMs - 1);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+        expect(sync.hostId()).toBe(SELF);
+        // The report that waited out the grace is ordered by the new host.
+        await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+        expect(sync.selfSharedPos()).toEqual({ x: 5, y: 6 });
+        expect(sync.desync()).toBeNull();
+        expect(BALANCE.floorArrivalGraceMs).toBeLessThan(2 * INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+    });
+
+    it('a follower who disconnected is not waited for at all', () => {
+        session.presence = [];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([{ peerId: FOLLOWER, pos: { x: 6, y: 5 } }]);
+        expect(sync.isHosting()).toBe(true);
+    });
+});
+
+describe('FloorSyncService.hostId', () => {
+    let sync: FloorSyncService;
+    let session: FakeSession;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+            providers: [{ provide: PartySessionService, useClass: FakeSession }],
+        });
+        sync = TestBed.inject(FloorSyncService);
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+    });
+
+    afterEach(() => {
+        sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    it('follows election, demotion and migration, and clears off the floor', () => {
+        expect(sync.hostId()).toBeNull();
+        session.presence = [dungeonPresence(PEER, 1)];
+        sync.startFloor(1);
+        expect(sync.hostId()).toBe(SELF);
+        expect(sync.currentHostId()).toBe(SELF);
+
+        // Demotion: a lower id reaches the floor.
+        session.presence = [dungeonPresence('000-lower', 1), dungeonPresence(PEER, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+        expect(sync.hostId()).toBe('000-lower');
+        expect(sync.currentHostId()).toBe('000-lower');
+
+        // Migration: it leaves, and we claim the floor.
+        session.presence = [dungeonPresence(PEER, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+        expect(sync.hostId()).toBe(SELF);
+        expect(sync.currentHostId()).toBe(SELF);
+
+        sync.stopFloor();
+        expect(sync.hostId()).toBeNull();
+    });
+
+    it('follows a migrated host’s announcement on a follower', () => {
+        session.presence = [dungeonPresence('000-host', 1), dungeonPresence('aaa-next', 1)];
+        sync.startFloor(1);
+        expect(sync.hostId()).toBe('000-host');
+        session.presence = [dungeonPresence('aaa-next', 1)];
+        session.onFloorEvent!(
+            { seq: 1, floor: 1, body: { kind: 'hostChanged', hostId: 'aaa-next' } },
+            'aaa-next',
+        );
+        expect(sync.hostId()).toBe('aaa-next');
     });
 });

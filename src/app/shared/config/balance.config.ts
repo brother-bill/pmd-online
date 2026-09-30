@@ -124,6 +124,24 @@ export const BALANCE = {
     floorEventReplayPageSize: 128,
     /** A missing/older host must leave a visible pause, not an endless wait. */
     floorEventReplayTimeoutMs: 10000,
+    /**
+     * How long a floor keeps an expected teammate eligible for host election
+     * while they have not arrived yet (doc 51 §3 B). A member standing
+     * anywhere in town but the square is still reading the Follow / Stay
+     * prompt, and a launcher that promoted itself in the meantime used to
+     * fork the floor's event stream. This bound is what frees the floor from
+     * somebody who chose Stay. Keep it below twice the intent retry budget
+     * (`INTENT_RESEND_INTERVAL_MS × INTENT_RESEND_MAX_TRIES`, a give-up plus
+     * its reconcile window): the launcher's own unanswered reports turn into
+     * a desync after that, and promotion is what answers them.
+     */
+    floorArrivalGraceMs: 30_000,
+    /**
+     * A host we followed (or were) lost the floor to a teammate who built it
+     * late, and we wait for that host's snapshot with input closed. Past this
+     * the wait is reported as a desync rather than held forever.
+     */
+    floorHostHandoverTimeoutMs: 15_000,
     /** Party stairs wait before the floor advances without full quorum. */
     stairsVoteMs: 30_000,
 
