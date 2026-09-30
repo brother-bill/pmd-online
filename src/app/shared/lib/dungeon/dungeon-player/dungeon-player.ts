@@ -1463,6 +1463,11 @@ export class DungeonPlayer {
         return this.animationDriver?.getAttackHitDelayMs?.() ?? 0;
     }
 
+    /** The swing now playing — a move's named animation, or Attack — start to end. */
+    public getAttackAnimMs(): number {
+        return this.animationDriver?.getAnimDurationMs?.(this.currentActionName ?? 'Attack') ?? 0;
+    }
+
     /** Cutscene: face a direction without moving (idle pose). */
     public face(direction: Direction8): void {
         this.currentDirection = direction;

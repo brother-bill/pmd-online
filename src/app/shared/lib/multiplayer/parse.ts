@@ -41,6 +41,8 @@ import type {
     PartyInvitePayload,
     PartyInviteReplyPayload,
     PartyWhereabouts,
+    PeerStrikeSfx,
+    PeerStrikeTiming,
     PeerVfxHit,
     ReplicatedHit,
     RunStartPayload,
@@ -120,6 +122,12 @@ const MAX_STATUS = Object.keys(STATUS_META).length;
 /** Stat-stage maps, move-VFX lists, and the hits of one enemy attack. */
 const MAX_BOOSTS = 16;
 const MAX_VFX = 32;
+/**
+ * A strike's timeline and sound offsets, ms. The engine abandons an
+ * animation after 2s (`ANIMATION_BOUND_MS`), so no real swing comes near
+ * this; the bound refuses a forged one that would park a ghost for minutes.
+ */
+const MAX_STRIKE_MS = 5000;
 const MAX_HITS = 32;
 /**
  * Peers in one snapshot/plan list. Deliberately NOT derived: it is room to
@@ -318,6 +326,39 @@ function vfx(value: unknown): PeerVfxHit[] | null {
     });
 }
 
+const strikeMs = (value: unknown): number | null => int(value, 0, MAX_STRIKE_MS);
+
+function strikeSfx(value: unknown): PeerStrikeSfx | null {
+    if (!isRecord(value)) return null;
+    const outcome = optional(value['outcome'], v => oneOf(v, ['hit', 'miss'] as const));
+    const eff = optional(value['eff'], v => {
+        const n = num(v);
+        return n === null || n < 0 || n > 4 ? null : n;
+    });
+    const impactMs = optional(value['impactMs'], strikeMs);
+    const critMs = optional(value['critMs'], strikeMs);
+    if (bad(outcome) || bad(eff) || bad(impactMs) || bad(critMs)) return null;
+    return {
+        outcome: outcome ?? undefined,
+        eff: eff ?? undefined,
+        impactMs: impactMs ?? undefined,
+        critMs: critMs ?? undefined,
+    };
+}
+
+/** The `PeerStrikeTiming` fields an attack and its `peerActed` carry. */
+function strikeTiming(raw: Record<string, unknown>): PeerStrikeTiming | null {
+    const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
+    const animMs = optional(raw['animMs'], strikeMs);
+    const sfx = optional(raw['sfx'], strikeSfx);
+    if (bad(hitDelayMs) || bad(animMs) || bad(sfx)) return null;
+    return {
+        hitDelayMs: hitDelayMs ?? undefined,
+        animMs: animMs ?? undefined,
+        sfx: sfx ?? undefined,
+    };
+}
+
 const statuses = (value: unknown): string[] | null =>
     list(value, MAX_STATUS, entry => id(entry));
 
@@ -353,7 +394,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const spd = optional(raw['spd'], num);
             const hitVfx = optional(raw['vfx'], vfx);
             const followUp = optional(raw['followUp'], flag);
-            if (!direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp)) return null;
+            const timing = strikeTiming(raw);
+            if (!direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp) || !timing) return null;
             return {
                 kind: 'attack',
                 direction,
@@ -361,6 +403,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 spd: spd ?? undefined,
                 vfx: hitVfx ?? undefined,
                 followUp: followUp ?? undefined,
+                ...timing,
             };
         }
         case 'claimItem': {
@@ -636,7 +679,10 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const spd = optional(raw['spd'], num);
             const hitVfx = optional(raw['vfx'], vfx);
             const followUp = optional(raw['followUp'], flag);
-            if (!peerId || !direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp)) return null;
+            const timing = strikeTiming(raw);
+            if (!peerId || !direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp) || !timing) {
+                return null;
+            }
             return {
                 kind: 'peerActed',
                 peerId,
@@ -645,6 +691,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 spd: spd ?? undefined,
                 vfx: hitVfx ?? undefined,
                 followUp: followUp ?? undefined,
+                ...timing,
             };
         }
         case 'peerWaited': {
@@ -874,8 +921,9 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const enemyId = id(raw['enemyId']);
             // -1 is the "no authoritative HP yet" sentinel (EnemyLiveState).
             const hp = int(raw['hp'], -1, Number.MAX_SAFE_INTEGER);
-            if (!enemyId || hp === null) return null;
-            return { kind: 'enemyHpSet', enemyId, hp };
+            const byPeerId = optional(raw['byPeerId'], v => id(v));
+            if (!enemyId || hp === null || bad(byPeerId)) return null;
+            return { kind: 'enemyHpSet', enemyId, hp, byPeerId: byPeerId ?? undefined };
         }
         case 'escortMoved': {
             const escortId = id(raw['escortId']);
@@ -1845,6 +1893,7 @@ const PRESENCE_OPTIONAL: {
     spa: stat,
     spd: stat,
     mega: v => text(v),
+    mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
     rc: bit,
     vf: bit,
     fs: v => int(v, 0, 2),

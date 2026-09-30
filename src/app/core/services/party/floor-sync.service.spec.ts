@@ -697,6 +697,37 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         ]);
     });
 
+    it("hands the scene a strike's timeline, and whose strike an HP belongs to (doc 51 §2)", () => {
+        followFloor('aaa-host');
+        const seen: unknown[] = [];
+        sync.onPeerActed = act => void seen.push(act);
+        sync.onEnemyHpSet = (enemyId, hp, byPeerId) => void seen.push({ enemyId, hp, byPeerId });
+        const timing = { hitDelayMs: 283, animMs: 667, sfx: { outcome: 'hit' as const, eff: 1.4 } };
+        session.onFloorEvent!({
+            seq: 1, floor: 1,
+            body: { kind: 'peerActed', peerId: PEER, direction: 'up', moveName: 'Ember', ...timing },
+        }, 'aaa-host');
+        session.onFloorEvent!({
+            seq: 2, floor: 1, body: { kind: 'enemyHpSet', enemyId: 'enemy', hp: 3, byPeerId: PEER },
+        }, 'aaa-host');
+        expect(seen).toEqual([
+            { peerId: PEER, direction: 'up', moveName: 'Ember', ...timing },
+            { enemyId: 'enemy', hp: 3, byPeerId: PEER },
+        ]);
+    });
+
+    it("names the host as the striker of the HP its own strike left", () => {
+        hostFloor();
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
+        ]);
+        session.sent = [];
+        sync.hostReportStrikeHp('enemy-1', 4);
+        expect(session.sent.map(event => event.body)).toContainEqual(
+            { kind: 'enemyHpSet', enemyId: 'enemy-1', hp: 4, byPeerId: SELF },
+        );
+    });
+
     it('orders a guest strike as it leaves the guest — attack, damage, KO — through jitter, once each', () => {
         hostFloor();
         sync.seedFloorEnemies([

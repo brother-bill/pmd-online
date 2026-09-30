@@ -273,6 +273,13 @@ export interface PeerPresence {
     /** Mega forme suffix while mega-evolved ('' / absent = base forme). */
     mega?: string;
     /**
+     * The leader's moveset, comma-joined move names ('' = none/unknown).
+     * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
+     * its particle sheets when the ghost spawns, so the first cast of a move
+     * on their screen does not wait on a CDN fetch (doc 51 §2).
+     */
+    mvs?: string;
+    /**
      * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
      * Drives raid reward priority (pickRaidRecruit): every client needs the
      * same claimed/unclaimed picture to agree on who takes the prize home,
@@ -364,6 +371,8 @@ interface PresencePayload {
     spd: number;
     /** Mega forme suffix while mega-evolved ('' = base forme). */
     mega: string;
+    /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
+    mvs: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
     rc: number;
     /** 1 = leader carries the Guild Register seal (see PeerPresence). */
@@ -626,6 +635,7 @@ export class PartySessionService {
         spa: 0,
         spd: 0,
         mega: '',
+        mvs: '',
         rc: 0,
         vf: 0,
         fs: 0,
@@ -1950,6 +1960,7 @@ export class PartySessionService {
                 | 'spa'
                 | 'spd'
                 | 'mega'
+                | 'mvs'
                 | 'atStairs'
                 | 'level'
                 | 'st'

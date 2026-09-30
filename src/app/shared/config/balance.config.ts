@@ -333,6 +333,20 @@ export const BALANCE = {
      */
     turnGateWakeBoundMs: 1_000,
     /**
+     * How far behind real time a teammate's queued swings may run on an
+     * observer's screen (doc 51 §2, `AttackTimeline`). Strikes play back to
+     * back like the attacker's; a burst that would start one later than
+     * this (a tab that slept through a multi-hit) starts it at this bound,
+     * over the tail of the swing before it. About two swings — the longest
+     * attack animation is ~1s.
+     */
+    peerStrikeMaxLagMs: 2_000,
+    /**
+     * One glide of a teammate's ghost toward its latest presence tile. A
+     * swing that arrives mid-glide starts when the glide lands.
+     */
+    ghostGlideMs: 160,
+    /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the
      * next 100ms reconcile tick (doc 51 §3 D).
