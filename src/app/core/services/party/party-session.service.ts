@@ -16,6 +16,7 @@ import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { WorldTicketService } from '../world/world-ticket.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
+import { MpEventLogService } from './mp-event-log.service';
 
 /**
  * How this service opens a room, as an injectable rather than a direct import.
@@ -519,6 +520,8 @@ export class PartySessionService {
     private readonly openWorldRoom = inject(WORLD_ROOM);
     /** For the one read a world needs from the run (the away id), resolved when it is needed. */
     private readonly injector = inject(Injector);
+    /** The multiplayer event log (doc 51 §5): both rooms record into it. */
+    private readonly eventLog = inject(MpEventLogService);
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -671,6 +674,8 @@ export class PartySessionService {
     private worldRoom: WorldRoom | null = null;
     /** The world's own epoch; `connectionEpoch()` stays the party's. */
     private worldEpoch = 0;
+    /** A relay round-trip read is in flight (`sampleWorldRtt`). */
+    private worldRttSampling = false;
     private readonly _worldState = signal<WorldSessionState>({ state: 'off' });
     private readonly _worldHeld = signal(false);
     private readonly _worldSelfId = signal<string | null>(null);
@@ -901,11 +906,13 @@ export class PartySessionService {
         this.room = room;
         this.joinedAt = Date.now();
         this.joinedBy = joinedBy;
+        this.eventLog.noteSelf(this.selfId);
+        this.eventLog.system('party', 'join', { detail: joinedBy });
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
         const makeAction = <T extends DataPayload = DataPayload>(name: string): MessageAction<T> =>
-            this.admittedOnly(room.makeAction<T>(name));
+            this.admittedOnly(room.makeAction<T>(name), name);
 
         const presence = makeAction<PresencePayload>('presence');
         const rttProbe = makeAction<RttProbePayload>('rttProbe');
@@ -984,6 +991,7 @@ export class PartySessionService {
             const next = new Map(this._peerConnections());
             next.set(context.peerId, { ...metric, rttMs, measuredAt: Date.now() });
             this._peerConnections.set(next);
+            this.eventLog.rtt('party', context.peerId, rttMs);
         };
 
         runStart.onMessage = payload => {
@@ -1271,6 +1279,7 @@ export class PartySessionService {
 
         room.onPeerJoin = peerId => {
             if (!isCurrentRoom() || refuses(peerId)) return;
+            this.eventLog.system('party', 'peerJoin', { peer: peerId });
             this.peerConnectionRevision.update(value => value + 1);
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
@@ -1289,6 +1298,7 @@ export class PartySessionService {
             if (!isCurrentRoom()) return;
             // A refused peer was never admitted, so there is nothing to undo.
             if (this.refusedPeers.delete(peerId)) return;
+            this.eventLog.system('party', 'peerLeave', { peer: peerId });
             this.peerConnectionRevision.update(value => value + 1);
             this.onSparDisconnect?.(peerId);
             this.onSparLobbyPeer?.(peerId, false);
@@ -1359,6 +1369,7 @@ export class PartySessionService {
         forgetParty();
         const room = this.room;
         this.room = null;
+        if (room) this.eventLog.system('party', 'leave');
         this.roomEpoch += 1;
         this.peerConnectionRevision.update(value => value + 1);
         this.onSparDisconnect?.(this.selfId);
@@ -1468,17 +1479,62 @@ export class PartySessionService {
      * Gate one action's inbound messages on admission: a peer this room
      * refused (`MAX_PEERS`) is connected at the transport but reaches no
      * handler. A Proxy over the action rather than a check in each handler,
-     * so a channel added later cannot forget it; `send` is untouched.
+     * so a channel added later cannot forget it.
+     *
+     * The same Proxy is where the event log hears the party room (doc 51
+     * §5): every `send`, and every admitted message before its handler runs.
+     * The log keeps the channel name and the payload's size, never the
+     * payload.
      */
-    private admittedOnly<T extends DataPayload>(action: MessageAction<T>): MessageAction<T> {
+    private admittedOnly<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
         const refused = this.refusedPeers;
+        const log = this.eventLog;
+        // The caller's own arguments go on unchanged (no `options: undefined` added).
+        const send = ((...args: Parameters<MessageAction<T>['send']>) => {
+            log.send('party', name, args[0], (args[1] as { target?: string | string[] | null } | undefined)?.target);
+            return action.send(...args);
+        }) as MessageAction<T>['send'];
         return new Proxy(action, {
+            get(target, key, receiver) {
+                return key === 'send' ? send : Reflect.get(target, key, receiver);
+            },
             set(target, key, value: MessageAction<T>['onMessage']) {
                 if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
                 const handler = value;
-                const gated: MessageAction<T>['onMessage'] = (data, context) =>
-                    refused.has(context.peerId) ? undefined : handler(data, context);
+                const gated: MessageAction<T>['onMessage'] = (data, context) => {
+                    if (refused.has(context.peerId)) return undefined;
+                    log.recv('party', name, data, context.peerId);
+                    return handler(data, context);
+                };
                 return Reflect.set(target, key, gated);
+            },
+        });
+    }
+
+    /**
+     * The world room's twin of `admittedOnly`'s logging (the world has no
+     * admission of its own: the relay seats whoever it seats). Every world
+     * action is made through this, so the log interleaves both rooms.
+     */
+    private worldLogged<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
+        const log = this.eventLog;
+        // The caller's own arguments go on unchanged (no `options: undefined` added).
+        const send = ((...args: Parameters<MessageAction<T>['send']>) => {
+            log.send('world', name, args[0], (args[1] as { target?: string | string[] | null } | undefined)?.target);
+            return action.send(...args);
+        }) as MessageAction<T>['send'];
+        return new Proxy(action, {
+            get(target, key, receiver) {
+                return key === 'send' ? send : Reflect.get(target, key, receiver);
+            },
+            set(target, key, value: MessageAction<T>['onMessage']) {
+                if (key !== 'onMessage' || !value) return Reflect.set(target, key, value);
+                const handler = value;
+                const logged: MessageAction<T>['onMessage'] = (data, context) => {
+                    log.recv('world', name, data, context.peerId);
+                    return handler(data, context);
+                };
+                return Reflect.set(target, key, logged);
             },
         });
     }
@@ -1510,11 +1566,16 @@ export class PartySessionService {
         rememberWorld(world);
         const isCurrentWorld = (): boolean => this.worldRoom === room && this.worldEpoch === epoch;
 
-        const presence = room.makeAction<Record<string, string | number>>('presence');
-        const chat = room.makeAction<ChatPayload>('chat');
-        const emote = room.makeAction<{ [key: string]: string; move: string }>('emote');
-        const invite = room.makeAction<PartyInvitePayload>('pInvite');
-        const inviteReply = room.makeAction<PartyInviteReplyPayload>('pInviteRe');
+        this.eventLog.system('world', 'join');
+        // Not behind `admittedOnly` (the world has no party cap), but logged
+        // the same way.
+        const makeAction = <T extends DataPayload = DataPayload>(name: string): MessageAction<T> =>
+            this.worldLogged(room.makeAction<T>(name), name);
+        const presence = makeAction<Record<string, string | number>>('presence');
+        const chat = makeAction<ChatPayload>('chat');
+        const emote = makeAction<{ [key: string]: string; move: string }>('emote');
+        const invite = makeAction<PartyInvitePayload>('pInvite');
+        const inviteReply = makeAction<PartyInviteReplyPayload>('pInviteRe');
         this.sendWorldPresenceAction = payload => void presence.send(payload);
         this.sendWorldChatAction = payload => void chat.send(payload);
         this.sendWorldEmoteAction = payload => void emote.send(payload);
@@ -1557,8 +1618,14 @@ export class PartySessionService {
             const parsed = parsePartyInviteReply(payload);
             if (parsed) this.onPartyInviteReply?.(parsed, context.peerId);
         };
+        room.onPeerJoin = peerId => {
+            if (!isCurrentWorld()) return;
+            this.eventLog.system('world', 'peerJoin', { peer: peerId });
+            this.sampleWorldRtt(room, peerId);
+        };
         room.onPeerLeave = peerId => {
             if (!isCurrentWorld()) return;
+            this.eventLog.system('world', 'peerLeave', { peer: peerId });
             const next = new Map(this._worldPeers());
             if (next.delete(peerId)) this._worldPeers.set(next);
         };
@@ -1660,6 +1727,13 @@ export class PartySessionService {
     }
 
     private worldStatusChanged(room: WorldRoom, status: WorldRoomStatus): void {
+        this.eventLog.noteSelf(room.selfId);
+        this.eventLog.system('world', 'status', {
+            detail:
+                status.state === 'closed' ? `closed ${status.reason}`
+                : status.state === 'reconnecting' ? `reconnecting ${status.attempt}`
+                : status.state,
+        });
         switch (status.state) {
             case 'open': {
                 const world = room.world;
@@ -1696,7 +1770,8 @@ export class PartySessionService {
         }
         this.worldRoom = null;
         this.worldEpoch += 1;
-        room.onStatus = room.onRoster = room.onPeerLeave = null;
+        this.eventLog.system('world', 'leave');
+        room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -2319,6 +2394,27 @@ export class PartySessionService {
             })),
             peers,
         };
+    }
+
+    /**
+     * The relay's own round trip (`WorldRoom.ping`) into the event log. The
+     * world has one link, so every peer reports the same figure, and a new
+     * one exists only after a request/answer pair (a `peers` frame is the
+     * answer to `room`). The joins one frame seats arrive synchronously, so
+     * the first asks and the rest are the same sample.
+     */
+    private sampleWorldRtt(room: WorldRoom, peerId: string): void {
+        if (this.worldRttSampling) return;
+        this.worldRttSampling = true;
+        room.ping(peerId).then(
+            ms => {
+                this.worldRttSampling = false;
+                if (this.worldRoom === room) this.eventLog.rtt('world', null, ms);
+            },
+            () => {
+                this.worldRttSampling = false;
+            },
+        );
     }
 
     /** One targeted request; the echoed id is timed locally as a full RTT. */

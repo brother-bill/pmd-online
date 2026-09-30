@@ -208,6 +208,17 @@ export const BALANCE = {
     partyDepartedVisibleMs: 60_000,
     partyPingReplyMinGapMs: 1_000,
     /**
+     * A measured round trip at or above this reads as a POOR link (doc 51
+     * §5, ticket 9): the rail chip and the Party Status row say "poor".
+     */
+    partyPingPoorMs: 300,
+    /**
+     * How many entries the multiplayer event log keeps (doc 51 §5,
+     * `MpEventLogService`). The oldest goes first; a report carries what
+     * is left.
+     */
+    mpEventLogCap: 512,
+    /**
      * The presence heartbeat: how often we re-broadcast our location and HP
      * to the party. `partyPresenceStaleMs` is three of these missed.
      */
