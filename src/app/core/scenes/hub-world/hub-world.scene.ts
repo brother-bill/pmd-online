@@ -153,6 +153,9 @@ const MISSION_BOARD_FEET = 54 / 72;
 /** Frame size on screen — a visible board of ~36×28 world px. */
 const MISSION_BOARD_PX = 40;
 
+/** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
+type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable';
+
 /** A road's live state this visit — the parts the base class does not own. */
 interface RoadState {
     road: SquareRoad;
@@ -459,8 +462,12 @@ export class HubWorldScene extends DistrictScene {
             // we already are. A dungeon answer takes the ordinary follow
             // path: same seed, same floor, same dialogs about parked runs —
             // except the run we reloaded out of, which is simply resumed.
-            if (!run || this.run.isActive() || !this.scene.isActive()) return;
-            this.rejoinFollow = this.followPartyRun(run, true);
+            if (!run) return;
+            if (this.run.isActive()) return this.rejoin.noteFollowBlocked('run-active');
+            if (!this.scene.isActive()) return this.rejoin.noteFollowBlocked('left-square');
+            this.rejoinFollow = this.followPartyRun(run, true).then(blocked => {
+                if (blocked) this.rejoin.noteFollowBlocked(blocked);
+            });
         });
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
@@ -2348,6 +2355,9 @@ export class HubWorldScene extends DistrictScene {
      * every sit-out is VISIBLE (a silently stranded teammate reads as a
      * broken party) and any open dialog is closed before the handoff (a
      * stray dialog would gate input over the dungeon).
+     *
+     * Resolves to why the member sat out, or null once the run is starting
+     * (the rejoin logs it as its outcome, doc 52 §4).
      */
     private async followPartyRun(
         payload: {
@@ -2366,7 +2376,7 @@ export class HubWorldScene extends DistrictScene {
          * host (doc 10 §2 cold join).
          */
         inProgress = false,
-    ): Promise<void> {
+    ): Promise<FollowBlock | null> {
         const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
@@ -2377,7 +2387,7 @@ export class HubWorldScene extends DistrictScene {
                 `Your teammate set out for ${dungeonName} — but your team is still awaiting rescue.`,
                 'You stay behind until they are safe (the pit is always open).',
             ]);
-            return;
+            return 'sos';
         }
 
         // A parked run in the teammate's dungeon (pit included) would be
@@ -2399,7 +2409,7 @@ export class HubWorldScene extends DistrictScene {
                 confirmLabel: 'Send items to storage & follow',
                 cancelLabel: 'Stay behind',
             });
-            if (!follow) return;
+            if (!follow) return 'stayed';
             await this.bankLootToStorage(parked.inventory);
             await this.db.clearRunState(parked.dungeonId);
         }
@@ -2408,7 +2418,7 @@ export class HubWorldScene extends DistrictScene {
         const def = isSpecialRun ? null : getDungeonById(payload.dungeonId);
         if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
-            return;
+            return 'unknown-dungeon';
         }
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
@@ -2429,11 +2439,11 @@ export class HubWorldScene extends DistrictScene {
                     'Your teammate is raiding a different week than your game shows.',
                     'Sitting this one out rather than splitting the party.',
                 ]);
-                return;
+                return 'raid-week';
             }
             if (!this.run.startRaidRun(week, payload.runSeed)) {
                 await this.sayStory(['You could not reach this week’s raid.']);
-                return;
+                return 'raid-unreachable';
             }
         } else {
             this.run.startRun(def!, payload.runSeed);
@@ -2453,6 +2463,7 @@ export class HubWorldScene extends DistrictScene {
         this.run.setSharedMissions(payload.missionPlan ? null : (payload.missions ?? null));
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
+        return null;
     }
 
     /**

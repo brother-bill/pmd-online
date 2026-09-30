@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
+import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
 interface CachedSet {
@@ -33,10 +34,16 @@ interface CachedSet {
  * slow first fetch on a cold phone costs the room its TURN for a second, not
  * for its whole life. While somebody watches, a set is re-fetched at
  * `turnCredentialsRefreshFraction` of its TTL and handed to them.
+ *
+ * Every fetch, the join's and each refresh's, ends in one `turn-creds` entry
+ * in the multiplayer event log (doc 52 §4): `ok ttl=3600`, `unconfigured`,
+ * `signed-out`, `timeout` or `error`. A set served from the cache is no
+ * fetch and logs nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class TurnCredentialsService {
     private readonly auth = inject(PmdAuthService);
+    private readonly eventLog = inject(MpEventLogService);
 
     private cached: CachedSet | null = null;
     private inFlight: Promise<TurnCredentials | null> | null = null;
@@ -96,22 +103,27 @@ export class TurnCredentialsService {
     private async fetchOnce(): Promise<TurnCredentials | null> {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), BALANCE.turnCredentialsFetchTimeoutMs);
+        const fail = (outcome: MpTurnFetchOutcome): null => {
+            this.eventLog.turnCredentials(outcome);
+            return null;
+        };
         try {
             const token = await this.auth.getValidAccessToken();
-            if (!token) return null;
+            if (!token) return fail('signed-out');
             const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/turn-credentials`, {
                 headers: { Authorization: `Bearer ${token}` },
                 signal: controller.signal,
             });
-            if (!res.ok) return null;
+            if (!res.ok) return fail(res.status === 503 && (await isUnconfigured(res)) ? 'unconfigured' : 'error');
             const parsed = TurnCredentialsSchema.safeParse(await res.json());
-            if (!parsed.success) return null;
+            if (!parsed.success) return fail('error');
+            this.eventLog.turnCredentials(`ok ttl=${parsed.data.ttlSeconds}`);
             this.store(parsed.data);
             return parsed.data;
         } catch {
             // Offline, aborted, a body that is not JSON, or an auth service
             // that could not be asked: STUN-only, as before TURN existed.
-            return null;
+            return fail(controller.signal.aborted ? 'timeout' : 'error');
         } finally {
             clearTimeout(timer);
         }
@@ -156,5 +168,15 @@ export class TurnCredentialsService {
             this.refreshTimer = undefined;
             void this.refresh();
         }, BALANCE.turnCredentialsRetryMs);
+    }
+}
+
+/** api-time's 503 for a deployment with no TURN server, as opposed to any other 503 on the way. */
+async function isUnconfigured(res: Response): Promise<boolean> {
+    try {
+        const body: unknown = await res.json();
+        return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === TURN_UNCONFIGURED_CODE;
+    } catch {
+        return false;
     }
 }

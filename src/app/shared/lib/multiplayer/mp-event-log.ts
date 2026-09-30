@@ -81,6 +81,11 @@ export class MpEventLog<T = MpLogEntry> {
         return this.evicted;
     }
 
+    /** Replace every held entry with `fn(entry)`, in place: the order and the bound are untouched. */
+    rewrite(fn: (entry: T) => T): void {
+        for (let i = 0; i < this.slots.length; i++) this.slots[i] = fn(this.slots[i]);
+    }
+
     /** A copy, oldest first. */
     toArray(): T[] {
         return [...this.slots.slice(this.head), ...this.slots.slice(0, this.head)];
