@@ -142,7 +142,11 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { assignArenaSlots, assignSpawnTiles } from '../../../shared/lib/multiplayer/mp-spawn';
+import {
+    assignArenaSlots,
+    assignSpawnTiles,
+    reservedSpawnTiles,
+} from '../../../shared/lib/multiplayer/mp-spawn';
 import {
     bossHpMultiplier,
     entrantPeers,
@@ -2738,6 +2742,7 @@ export class DungeonScene extends BaseScene {
                 this.pokemonLoader,
                 enemyPool,
                 spawnOptions,
+                this.partySpawnReservation(),
             );
             if (this.enemies.some(e => e.isShiny)) {
                 this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
@@ -7969,10 +7974,32 @@ export class DungeonScene extends BaseScene {
             );
             return new Map([...assignments, ...spectators]);
         }
-        return assignSpawnTiles(ids, { x, y }, (tx, ty) => {
+        return assignSpawnTiles(ids, { x, y }, this.ringWalkable());
+    }
+
+    /** What a spawn ring may stand on: any non-wall tile of the built floor. */
+    private ringWalkable(): (x: number, y: number) => boolean {
+        const data = this.dungeonRenderer.getDataManager();
+        return (tx, ty) => {
             const tile = data.getTileAt(tx, ty);
             return !!tile && tile.type !== 0;
-        });
+        };
+    }
+
+    /**
+     * The spawn slots a party floor's opening roster skips — the seeded tile
+     * and a full party's ring around it (`reservedSpawnTiles`), the same set
+     * on every client whoever has arrived, so every client names and rolls
+     * the same enemies (doc 51 §3 A). Every floor build sets `mpSeededSpawn`
+     * before `initTurnSystem`, the cold join and the Pit resume included.
+     *
+     * Undefined solo, where the spawner keeps its occupancy filter. "Party"
+     * is the local-ally door's answer (`mayFieldLocalAllies`), latch and all:
+     * the two must agree on what a party floor is.
+     */
+    private partySpawnReservation(): ReadonlySet<string> | undefined {
+        if (this.mayFieldLocalAllies() || !this.mpSeededSpawn) return undefined;
+        return reservedSpawnTiles(this.mpSeededSpawn, this.ringWalkable());
     }
 
     /**

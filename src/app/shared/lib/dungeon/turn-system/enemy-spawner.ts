@@ -225,6 +225,18 @@ export class EnemySpawner {
         return [...groundTiles, ...water];
     }
 
+    /**
+     * Roll and place the floor's opening enemies.
+     *
+     * `reservedTiles` (`"x,y"` keys, `reservedSpawnTiles` in `mp-spawn.ts`)
+     * is a party floor's: the spawn slots skipped are exactly those, on every
+     * client, so ids and draws line up across the party (doc 51 §3 A). It
+     * used to be live occupancy there too, and a teammate's ring tile that
+     * was also an enemy location held ONE client's own player — that client
+     * alone skipped the slot, every later `enemy-N` and draw shifted, and it
+     * saw a roster nobody else did. Absent (solo) → today's occupancy filter,
+     * byte for byte, which seeded solo runs and rescue replays depend on.
+     */
     static async spawnEnemies(
         scene: Scene,
         listTiles: Tile[][],
@@ -232,6 +244,7 @@ export class EnemySpawner {
         pokemonLoader: PokemonLoaderService,
         enemyPool: PokemonConfig[],
         options?: SpawnOptions,
+        reservedTiles?: ReadonlySet<string>,
     ): Promise<EnemyEntity[]> {
         // Ground slots plus, on a dungeon whose secondary terrain can hold
         // anyone, a share of water/lava/chasm slots (doc 30 §1.3)
@@ -245,7 +258,9 @@ export class EnemySpawner {
         // rolls happen HERE, in the synchronous seeded-stream section, so
         // every party member's client rolls the same coats (doc 10 §2).
         const spawnTasks = selectedLocations
-            .filter(pos => !entityGrid.getAt(pos))
+            .filter(pos =>
+                reservedTiles ? !reservedTiles.has(`${pos.x},${pos.y}`) : !entityGrid.getAt(pos),
+            )
             .map((pos, i) => {
                 // A secondary tile only ever draws from species that can
                 // LIVE on it — Water types and fliers in water, Fire types
