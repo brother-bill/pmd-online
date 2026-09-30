@@ -19,6 +19,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import { spriteVariantFor, spriteVariantKey } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../services/story/story-state.service';
 import { StoryDirectorService } from '../../services/story/story-director.service';
 import { ChatService } from '../../services/chat/chat.service';
@@ -454,6 +455,7 @@ export abstract class DistrictScene extends BaseScene {
             this.spawnPoint.y,
             leaderDexId,
             this.playerAnimations(leader),
+            spriteVariantFor(leader),
         ]);
         await this.waitForPlayerInitialization();
         if (!this.scene.isActive()) return;
@@ -1133,8 +1135,12 @@ export abstract class DistrictScene extends BaseScene {
             const leader = await this.save.getLeader();
             if (!leader || !this.scene.isActive() || !this.player) return;
             const dexId = String(leader.dexNo).padStart(4, '0');
-            if (dexId !== this.player.currentPokemonId) {
-                await this.player.switchPokemon(dexId, this.playerAnimations(leader));
+            const variant = spriteVariantFor(leader);
+            if (
+                dexId !== this.player.currentPokemonId ||
+                spriteVariantKey(variant) !== this.player.currentCoat
+            ) {
+                await this.player.switchPokemon(dexId, this.playerAnimations(leader), variant);
                 if (!this.scene.isActive() || !this.player?.sprite) return;
                 this.reattachToPlayerSprite();
             }

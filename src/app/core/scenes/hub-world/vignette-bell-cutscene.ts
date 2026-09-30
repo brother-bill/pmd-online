@@ -11,6 +11,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 
 /** Everything the bell vignette needs from the hub scene. */
 export interface VignetteBellContext {
@@ -81,11 +82,12 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     const hero = await stage.spawn(script.cast.hero.species, { x: hill.x - 12, y: hill.y }, {
         facing: 'down',
         depth: 40,
+        variant: spriteVariantFor(script.cast.hero),
     });
     const partner = await stage.spawn(
         script.cast.partner.species,
         { x: hill.x + 12, y: hill.y },
-        { facing: 'down', depth: 40 },
+        { facing: 'down', depth: 40, variant: spriteVariantFor(script.cast.partner) },
     );
 
     ctx.playEveningTheme();

@@ -189,14 +189,16 @@ export function makeSpriteManifest(
                 v,
                 {
                     animations,
+                    // The CDN's shape: snake_case flags, and the NAME is
+                    // what a coat is read from (`variantTraits`).
                     metadata: {
                         id: v,
-                        name: v === variants[0] ? 'Normal' : 'Shiny',
-                        isShiny: v !== variants[0],
-                        isFemale: false,
-                        isMega: false,
-                        isGigantamax: false,
-                        isAltcolor: false,
+                        name: v === variants[0] ? '0000' : 'Shiny',
+                        is_shiny: v !== variants[0],
+                        is_female: false,
+                        is_mega: false,
+                        is_gigantamax: false,
+                        is_altcolor: false,
                         path: v,
                     },
                 },

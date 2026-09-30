@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../dungeon/dungeon-player/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../dungeon/dungeon-player/pokemon-sprite-manager';
+import { pickSpriteVariant } from '../dungeon/dungeon-player/sprite-variant';
 import { feetFromLowestOpaqueRow, feetFromShadow, type RgbaBlock } from './pmd-billboard-math';
 
 /**
@@ -157,8 +158,9 @@ export class PmdSpriteSheets {
     private async fetchSheet(id: string, set: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
         const base = `sprites/${id}/`;
         const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
+        const coats = Object.entries(manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
         const variantId =
-            (shiny ? Object.keys(manifest.variants).find(v => manifest.variants[v].metadata?.isShiny) : undefined) ??
+            pickSpriteVariant(coats, { shiny })?.id ??
             (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
         const variant = manifest.variants[variantId];
         if (!variant) throw new Error(`sprite manifest for ${id} has no variants`);

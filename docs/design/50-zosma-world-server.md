@@ -269,10 +269,12 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   - **The presence projection (#1114).** The world carries a *town*
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
     species, badge, rankTier, accessories, location, x, y, dir, mv,
-    inCutscene, fs, vf, pt`. The client sends only these to the world, and
+    inCutscene, fs, vf, shiny, pt`. The client sends only these to the world, and
     the server drops any other key in a `state` frame. That keeps the
     party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
-    `homeOwner`, `homeRoom`) away from strangers. `WorldRoom` fills the
+    `homeOwner`, `homeRoom`) away from strangers. `shiny` (0/1, the
+    leader's coat) joined on 2026-09-30 so a stranger's avatar wears it; the
+    mega forme (`mega`) stays party-only, since town never shows one. `WorldRoom` fills the
     missing keys with `parsePresence`'s defaults before the receiver sees the
     record.
   - Per-peer `rttProbe`/`rttReply` is O(n²) and **off**. The world's RTT is
