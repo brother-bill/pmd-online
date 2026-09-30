@@ -1,5 +1,11 @@
 import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    CANDIDATE_TYPES,
+    relaySocketCounts,
+    type CandidateType,
+    type IceRoute,
+} from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { attachMpLogSink } from '../../../shared/lib/multiplayer/mp-debug';
 import {
     MpEventLog,
@@ -12,6 +18,11 @@ import {
     type MpLogRoom,
     type MpRttStats,
 } from '../../../shared/lib/multiplayer/mp-event-log';
+import {
+    observePeerConnections,
+    type PeerConnectionReport,
+    type PeerConnectionSink,
+} from '../../../shared/lib/multiplayer/observed-peer-connection';
 import { FloorSyncService } from './floor-sync.service';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
@@ -27,10 +38,31 @@ export interface MpLogRttSummary extends MpRttStats {
     peer: string;
 }
 
+/** How one credential fetch ended (doc 52 §4 `turn-creds`). */
+export type MpTurnFetchOutcome = `ok ttl=${number}` | 'unconfigured' | 'signed-out' | 'timeout' | 'error';
+
+/**
+ * The connectivity line (doc 52 §4): what the issue report says about how
+ * this device reaches its party. Enums and aliases only.
+ */
+export interface MpLogConnectivity {
+    /**
+     * The route each link settled on, by alias. A link that connected before
+     * Trystero named its peer reads as its connection counter (`pc3`).
+     */
+    routes: { peer: string; route: IceRoute }[];
+    /** Every local candidate type any connection gathered this session, pooled offers included. */
+    localCandidates: CandidateType[];
+    /** Whether the party room holds TURN credentials; null before any party join. */
+    turn: boolean | null;
+    /** The last `rejoin` entry's detail (a status or a follow outcome), or null if none ran. */
+    rejoin: string | null;
+}
+
 /**
  * What the log knows about the session, anonymised (doc 51 §6 reads it for
- * the issue report). Party size, the floor and the ICE route are not the
- * log's to know; the report takes them from their own services.
+ * the issue report). Party size and the floor are not the log's to know; the
+ * report takes them from their own services.
  */
 export interface MpLogSummary {
     /** Entries held now, and entries the bound has already pushed out. */
@@ -46,6 +78,7 @@ export interface MpLogSummary {
     hostChanges: number;
     desyncs: number;
     recoveries: number;
+    connectivity: MpLogConnectivity;
 }
 
 /**
@@ -61,6 +94,10 @@ export interface MpLogSummary {
  *    console is on (`attachMpLogSink`).
  *  - This service watches `FloorSyncService`'s host, desync and recovering
  *    signals itself, so floor sync is logged without being edited.
+ *  - Connectivity (doc 52 §4): every party peer connection reports through
+ *    `peerConnectionClass()`, Trystero's `rtcPolyfill`; the TURN fetch, the
+ *    relay sockets, the page lifecycle and the rejoin through their own
+ *    methods below.
  *
  * Nothing here stores a name, a share code, a relay URL, an IP or a payload;
  * `mp-event-log.ts` says how.
@@ -84,6 +121,23 @@ export class MpEventLogService {
     private hostChanges = 0;
     private desyncs = 0;
     private recoveries = 0;
+    /** Connectivity (doc 52 §4). */
+    private readonly observedClasses = new WeakMap<typeof RTCPeerConnection, typeof RTCPeerConnection>();
+    /** A connection no peer has claimed yet, by its counter label (`pc3`). */
+    private readonly pcLabels = new WeakMap<object, string>();
+    /** A connection Trystero named on `onPeerJoin`, by peer id. */
+    private readonly pcPeers = new WeakMap<object, string>();
+    private pcCount = 0;
+    private readonly routes = new Map<string, IceRoute>();
+    private readonly localTypes = new Set<CandidateType>();
+    private turnPresent: boolean | null = null;
+    private lastRejoin: string | null = null;
+    private readonly pcSink: PeerConnectionSink = {
+        gathered: counts => {
+            for (const type of CANDIDATE_TYPES) if (counts[type] > 0) this.localTypes.add(type);
+        },
+        report: (pc, report) => this.notePeerConnection(pc, report),
+    };
 
     /** Everything held, oldest first — a signal for a view that shows the log. */
     readonly entries = computed(() => {
@@ -133,6 +187,12 @@ export class MpEventLogService {
             hostChanges: this.hostChanges,
             desyncs: this.desyncs,
             recoveries: this.recoveries,
+            connectivity: {
+                routes: [...this.routes].map(([peer, route]) => ({ peer, route })),
+                localCandidates: CANDIDATE_TYPES.filter(type => this.localTypes.has(type)),
+                turn: this.turnPresent,
+                rejoin: this.lastRejoin,
+            },
         };
     }
 
@@ -190,6 +250,97 @@ export class MpEventLogService {
         kept.samples = [...kept.samples, ms].slice(-RTT_SAMPLES_KEPT);
         this.rttSamples.set(key, kept);
         this.push({ room, dir: 'sys', kind: 'rtt', peer, detail: `${Math.round(ms)}ms` });
+    }
+
+    /**
+     * The `rtcPolyfill` for a party `joinRoom`: `base` (the browser's own
+     * class by default) with every connection it builds reporting into this
+     * log. Undefined where there is no WebRTC at all, which leaves Trystero
+     * on its own default.
+     */
+    peerConnectionClass(
+        base: typeof RTCPeerConnection | undefined = globalThis.RTCPeerConnection,
+    ): typeof RTCPeerConnection | undefined {
+        if (!base) return undefined;
+        let observed = this.observedClasses.get(base);
+        if (!observed) {
+            observed = observePeerConnections(base, this.pcSink);
+            this.observedClasses.set(base, observed);
+        }
+        return observed;
+    }
+
+    /**
+     * Trystero named the peer behind `connection` (its `onPeerJoin`, through
+     * `room.getPeers()`). Its entries so far were logged under a counter
+     * (`pc3`); they, and its route, move to the peer's alias now.
+     */
+    bindPeerConnection(peerId: string, connection: object): void {
+        if (this.pcPeers.has(connection)) return;
+        this.pcPeers.set(connection, peerId);
+        const label = this.pcLabels.get(connection);
+        if (label === undefined) return;
+        const alias = this.aliases.alias(peerId);
+        this.log.rewrite(entry => (entry.peer === label ? { ...entry, peer: alias } : entry));
+        const route = this.routes.get(label);
+        if (route !== undefined) {
+            this.routes.delete(label);
+            this.routes.set(alias, route);
+        }
+        this.revision.update(value => value + 1);
+    }
+
+    /** One TURN credential fetch ended (`TurnCredentialsService`). */
+    turnCredentials(outcome: MpTurnFetchOutcome): void {
+        this.push({ room: 'party', dir: 'sys', kind: 'turn-creds', detail: outcome });
+    }
+
+    /** Whether the party room holds TURN credentials now: set on every join, and when a late set arrives. */
+    noteTurn(present: boolean): void {
+        this.turnPresent = present;
+    }
+
+    /**
+     * Trystero's relay sockets (`RELAY_SOCKETS`), counted by state. The
+     * map's keys, the URLs, are never read, and a map that cannot be read
+     * logs nothing: a diagnostic never breaks the join it describes.
+     */
+    relaySockets(read: () => Record<string, { readyState: number } | undefined> | null): void {
+        let sockets: Record<string, { readyState: number } | undefined> | null;
+        try {
+            sockets = read();
+        } catch {
+            return;
+        }
+        this.push({ room: 'party', dir: 'sys', kind: 'relay-sockets', detail: relaySocketCounts(sockets) });
+    }
+
+    /** The page lifecycle: `hidden`, `visible`, `pagehide persisted=true`. */
+    page(detail: 'hidden' | 'visible' | `pagehide persisted=${boolean}`): void {
+        this.push({ room: 'party', dir: 'sys', kind: 'page', detail });
+    }
+
+    /**
+     * A `RejoinStatus` transition, or how the follow that came after it
+     * ended (`follow dungeon`, `follow none`, `follow blocked:<reason>`).
+     * The summary keeps the last one that is not `idle`.
+     */
+    rejoin(detail: string): void {
+        if (detail !== 'idle') this.lastRejoin = detail;
+        this.push({ room: 'party', dir: 'sys', kind: 'rejoin', detail });
+    }
+
+    private notePeerConnection(pc: object, report: PeerConnectionReport): void {
+        const peerId = this.pcPeers.get(pc);
+        let peer: string;
+        if (peerId !== undefined) {
+            peer = this.aliases.alias(peerId);
+        } else {
+            peer = this.pcLabels.get(pc) ?? `pc${++this.pcCount}`;
+            this.pcLabels.set(pc, peer);
+        }
+        if (report.route) this.routes.set(peer, report.route);
+        this.push({ room: 'party', dir: 'sys', kind: report.kind, peer, detail: report.detail });
     }
 
     private noteFloor(host: string | null, desync: string | null, recovering: boolean): void {

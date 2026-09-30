@@ -577,6 +577,40 @@ a per-PC counter (`pc3`) and joined to the alias on `onPeerJoin`.
 per alias, the local candidate types gathered, whether TURN credentials were
 present, and the last rejoin outcome.
 
+**As landed (ticket 9).** `observed-peer-connection.ts` is the subclass;
+`MpEventLogService.peerConnectionClass()` builds it once per base class, and
+`bindPeerConnection` does the `onPeerJoin` join. Decided on the way:
+
+- **A connection says nothing until it starts pairing.** Trystero keeps 20
+  pre-built offers (`offer-pool.ts` `poolSize`), each a connection that
+  gathers and usually expires unanswered, so logging every gather would open
+  each join with twenty identical `ice-gather` entries. An entry is written
+  once the ICE or PC state leaves `new`, and a gather that finished before
+  then is written at that moment. Every connection's candidate types, pooled
+  ones included, still feed the summary's "types gathered", because a pool
+  with no relay candidate answers "did TURN work?" even when nobody answered
+  an offer.
+- **The per-PC counter is rewritten, not only joined.** On `onPeerJoin` the
+  entries already logged as `pc3` are relabelled `P1` in the ring, and so is
+  its route, so one link reads under one name from its first check. A
+  pairing that failed is never named and stays `pc3`.
+- `ice-state` / `pc-state` details are the transition, `checking→failed`.
+  `ice-remote` and `ice-gather` are counts, like `host:1 srflx:0 relay:2`:
+  host, srflx and relay are always written, prflx only when non-zero.
+  `ice-route` is the route plus, when relayed, the protocol to the TURN
+  server: `relayed tls`. A stats read that fails is `ice-remote unreadable`.
+- `turn-creds`: `unconfigured` is a 503 whose body carries
+  `turn_unconfigured`. Any other failure status is `error`, and so is a
+  body the contract refuses. A set served from the cache is not a fetch and
+  logs nothing. The summary's `turn` is whether the room holds credentials:
+  set at every join, and set to true when a late set arrives.
+- `follow blocked:<reason>` comes from the square's `followPartyRun`:
+  `sos`, `stayed` (the parked-run question answered Stay behind),
+  `unknown-dungeon`, `raid-week`, `raid-unreachable`, plus `run-active`
+  and `left-square` from the rejoin callback itself.
+- `page` and `relay-sockets` are logged on every visibility change, in a
+  party or not. `relay-lock` keeps its own `open:n closed:n` counts.
+
 ## §5 Tickets
 
 | # | Deliverable | App | Depends on | Shares a file with |
