@@ -141,6 +141,7 @@ function harness() {
                 useValue: {
                     describeForParty: () => null,
                     dungeon: () => null,
+                    notePartyPresence: () => undefined,
                     isActive: busy.run,
                     sparring: busy.sparring,
                 },

@@ -109,6 +109,7 @@ import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
+import { mayFieldLocalAllies } from './coop-allies';
 import { deliverPrompt } from './deliver-prompt';
 import {
     applyCollapseItemLoss,
@@ -2895,6 +2896,11 @@ export class DungeonScene extends BaseScene {
                 shiny: recruit.shiny === true,
                 origin: 'wild',
             });
+            // A party floor holds no local-only ally (doc 51 §3 E): the roster
+            // write above is ours alone (recruitment.ts), but a body on the
+            // floor would fight and take tiles on this screen only. The
+            // recruit keeps its party slot and walks in on the next solo run.
+            if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
             if (entry.partySlot > 0 && this.entityGrid) {
                 const spawned = await this.spawnAllyEntity(entry, recruit.position);
                 if (spawned) return 'party';
@@ -5917,8 +5923,10 @@ export class DungeonScene extends BaseScene {
         // entities would diverge every client's simulation. The whole party
         // and not the run's entrants (doc 50 §7a.5): a member still reading
         // Follow / Stay in town, or rejoining later, can walk in at any time,
-        // and allies already on the floor could not be taken back.
-        if (this.session.isActive() && this.session.peers().length > 0) return;
+        // and allies already on the floor could not be taken back. Latched
+        // for the run (doc 51 §3 E): a floor built during a link blip, with
+        // `peers()` briefly empty, is still a party floor.
+        if (!this.mayFieldLocalAllies()) return;
         let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
         if (this.run.isPit()) {
             // Everyone descends as a level-5 copy (pit-config); the real
@@ -5955,6 +5963,18 @@ export class DungeonScene extends BaseScene {
             if (!pos) continue;
             await this.spawnAllyEntity(member, pos);
         }
+    }
+
+    /**
+     * The one door for a local ally's body on this floor — the saved party
+     * and a wild recruit alike (`coop-allies.ts`).
+     */
+    private mayFieldLocalAllies(): boolean {
+        return mayFieldLocalAllies({
+            partyRun: this.run.partyRun(),
+            sessionActive: this.session.isActive(),
+            peerCount: this.session.peers().length,
+        });
     }
 
     private async spawnAllyEntity(

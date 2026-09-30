@@ -129,7 +129,14 @@ export class ChatService {
     /**
      * The chat feature gate: the Charter's 'chat' row (doc 19 §3.1 row 1 —
      * guild induction, or Bronze rank), so every chat surface, the Charter
-     * page and the Guildmaster agree on whether the team has chat.
+     * page and the Guildmaster agree on whether the team has chat — OR an
+     * active party (doc 51 §4). Play Together is ungated, so a friend on a
+     * newer save can join a party whose host has chat; without the second
+     * half they had no pill, no T and nothing received (owner report
+     * 2026-09-29). Being in a party opens everything an inducted player
+     * has, the world's two-room routing included; solo, and a world with no
+     * party, stay behind the Charter. Leaving the party shuts it again only
+     * if the row is still forgotten.
      *
      * A signal rather than `isRemembered()` itself because the surfaces read
      * it synchronously (templates, `computed`s, the send guards). It is
@@ -138,9 +145,12 @@ export class ChatService {
      * on every entry and after the induction, the doors ask on every walk-up.
      * It reads false until the first evaluation lands, so a surface appears
      * a moment after boot rather than flashing away; and remembering is
-     * one-way, so once open it cannot close under a player mid-sentence.
+     * one-way, so once open it cannot close under a player mid-sentence —
+     * nor can the party half, while the party lasts.
      */
-    readonly chatEnabled = computed(() => this.gates.remembered().chat);
+    readonly chatEnabled = computed(
+        () => this.gates.remembered().chat || this.session.isActive(),
+    );
 
     private readonly log = new ChatLog(
         phraseId => this.trans.instant(quickChatKey(phraseId)) as string,
