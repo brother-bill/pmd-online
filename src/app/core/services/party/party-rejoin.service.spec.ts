@@ -562,6 +562,159 @@ describe('PartyRejoinService', () => {
         });
     });
 
+    describe('whether a follow is still owed — what the Expedition Board waits on', () => {
+        const dungeonAnswer: RunStartPayload = { dungeonId: 'tiny-woods', runSeed: 99, floor: 3 };
+
+        /** Resolved yet? Read after the microtasks it would resolve in have run. */
+        function watch(promise: Promise<void>): () => boolean {
+            let settled = false;
+            void promise.then(() => (settled = true));
+            return () => settled;
+        }
+
+        async function flush(): Promise<void> {
+            await vi.advanceTimersByTimeAsync(0);
+        }
+
+        it('owes nothing when there was nothing to rejoin (idle)', async () => {
+            rejoin.attemptRejoin();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            expect(rejoin.status()).toBe('idle');
+            expect(rejoin.followPending()).toBe(false);
+            const settled = watch(rejoin.whenFollowSettled());
+            await flush();
+            expect(settled()).toBe(true);
+            expect(follow).not.toHaveBeenCalled();
+        });
+
+        it('owes an answer from the moment the hub asks, while the window is still open', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            rejoin.followRejoinedParty(vi.fn());
+            expect(rejoin.followPending()).toBe(true);
+            const settled = watch(rejoin.whenFollowSettled());
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 1);
+            expect(settled()).toBe(false);
+        });
+
+        it('settles on a dungeon answer, only AFTER the caller has heard it', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            const order: string[] = [];
+            rejoin.followRejoinedParty(run => order.push(`follow ${run?.dungeonId}`));
+            void rejoin.whenFollowSettled().then(() => order.push('board'));
+            session.peerAppears();
+            expect(rejoin.followPending()).toBe(true);
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            expect(rejoin.followPending()).toBe(false);
+            await flush();
+            expect(order).toEqual(['follow tiny-woods', 'board']);
+        });
+
+        it('settles on the hub answer once the whereabouts wait runs out', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            const settled = watch(rejoin.whenFollowSettled());
+            session.peerAppears();
+            session.onWhereabouts?.({ location: 'hub' }, FRIEND);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs - 1);
+            expect(settled()).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(settled()).toBe(true);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(null);
+        });
+
+        it('settles when the window closes empty', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            rejoin.followRejoinedParty(vi.fn());
+            const settled = watch(rejoin.whenFollowSettled());
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+            expect(settled()).toBe(true);
+            expect(rejoin.followPending()).toBe(false);
+        });
+
+        it('owes nothing to a hub entry that finds the window already empty', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            expect(rejoin.followPending()).toBe(false);
+            const settled = watch(rejoin.whenFollowSettled());
+            await flush();
+            expect(settled()).toBe(true);
+            expect(follow).not.toHaveBeenCalled();
+        });
+
+        it('owes nothing to the next hub entry once the follow was given (already followed)', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            session.peerAppears();
+            rejoin.followRejoinedParty(vi.fn());
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            // Home from the expedition: the square asks again, the latch holds.
+            const second = vi.fn();
+            rejoin.followRejoinedParty(second);
+            expect(rejoin.followPending()).toBe(false);
+            const settled = watch(rejoin.whenFollowSettled());
+            await flush();
+            expect(settled()).toBe(true);
+            expect(second).not.toHaveBeenCalled();
+        });
+
+        it('settles when the player cancels the rejoin it was waiting behind', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            const settled = watch(rejoin.whenFollowSettled());
+            rejoin.cancel();
+            await flush();
+            expect(settled()).toBe(true);
+            expect(rejoin.followPending()).toBe(false);
+            // …and a board that opened is not then pulled out from under.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs * 2);
+            expect(follow).not.toHaveBeenCalled();
+        });
+
+        it('settles when a party that filled our seat refuses us', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            rejoin.followRejoinedParty(vi.fn());
+            const settled = watch(rejoin.whenFollowSettled());
+            session.refusedAsFull();
+            await flush();
+            expect(rejoin.status()).toBe('full');
+            expect(settled()).toBe(true);
+        });
+
+        it('owes an answer again while a Try again window could still find the party', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.followPending()).toBe(false);
+
+            rejoin.tryAgain();
+            await Promise.resolve();
+            TestBed.tick();
+            expect(rejoin.followPending()).toBe(true);
+            const settled = watch(rejoin.whenFollowSettled());
+            session.peerAppears();
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            await flush();
+            expect(settled()).toBe(true);
+            expect(follow).toHaveBeenLastCalledWith(dungeonAnswer);
+        });
+    });
+
     describe('the page going away and coming back', () => {
         function pageTransition(type: 'pagehide' | 'pageshow', persisted: boolean): void {
             const event = new Event(type);

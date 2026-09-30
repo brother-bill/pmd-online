@@ -1,0 +1,69 @@
+import type { PmdRunState } from '../../services/database/database.service';
+import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
+import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+
+/**
+ * What a parked expedition means for a party run we are about to follow
+ * (doc 52 §3.3 cause 1).
+ *
+ * - `none`: nothing parked in that dungeon — an ordinary follow.
+ * - `other`: a parked run there that is NOT this one. The shared run's first
+ *   quicksave would overwrite it, so the player is asked first (bank its
+ *   items and follow, or stay behind), as always.
+ * - `own`: the parked run IS this one — same `dungeonId` and same `runSeed`.
+ *   It is the co-op quicksave `DungeonScene` wrote on the floor the player
+ *   reloaded from, and the party is still in it. Following it is going back,
+ *   not leaving it, so there is no question to ask and nothing to bank: the
+ *   follow carries `resume` in instead.
+ *
+ * Seeds are drawn per run, so a matching seed in the same dungeon is the
+ * same expedition. The pit and the raid park under `PIT_ID` / `RAID_ID`,
+ * which is also what `describeForParty` sends, so the one rule covers both.
+ */
+export type RejoinFollowPlan =
+    | { kind: 'none' }
+    | { kind: 'other'; parked: PmdRunState }
+    | { kind: 'own'; parked: PmdRunState; resume: RunResume };
+
+export function classifyRejoinFollow(
+    parkedRuns: readonly PmdRunState[],
+    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor'>,
+): RejoinFollowPlan {
+    const parked = parkedRuns.find(state => state.dungeonId === run.dungeonId);
+    if (!parked) return { kind: 'none' };
+    if (parked.runSeed !== run.runSeed) return { kind: 'other', parked };
+    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1) };
+}
+
+/**
+ * The parked run, re-armed at the PARTY's floor rather than its own: the
+ * party may have gone down a floor or two while this page reloaded, and the
+ * floor they are on is the only one there is to join (the follow is a cold
+ * join, so the host's snapshot settles that floor once we arrive).
+ *
+ * Everything that belongs to the RUN comes back — belly, bag, team vitals,
+ * the turn count, run-locked money, theft so far, the pit's level-5 copies.
+ * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
+ * shop's hostility) only comes back when that is still the party's floor;
+ * a different floor is new ground to us, and its state is the host's.
+ */
+export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume {
+    const sameFloor = parked.floorNumber === partyFloor;
+    return {
+        floor: partyFloor,
+        belly: parked.belly,
+        inventory: parked.inventory,
+        party: parked.party,
+        turnCount: parked.turnCount,
+        shopTheftValue: parked.shopTheftValue,
+        money: parked.money,
+        ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
+        ...(sameFloor
+            ? {
+                  turnsOnFloor: parked.turnsOnFloor,
+                  shopHostile: parked.shopHostile,
+                  lootedTiles: parked.lootedTiles,
+              }
+            : {}),
+    };
+}

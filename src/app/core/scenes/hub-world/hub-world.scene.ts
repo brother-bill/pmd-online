@@ -60,6 +60,7 @@ import {
 } from '../../../shared/config/registry.config';
 import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
+import { classifyRejoinFollow } from './rejoin-follow';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import {
     HUB_PLAYER_ANIMATIONS,
@@ -308,6 +309,14 @@ export class HubWorldScene extends DistrictScene {
      */
     private arrivalFollow: RunStartPayload | null = null;
 
+    /**
+     * The follow a rejoin's dungeon answer started, while it runs. The
+     * Expedition Board waits for it as well as for the answer itself: the
+     * follow reads the parked runs and may still ask a question, and the
+     * board must not open underneath either (`awaitRejoinFollow`).
+     */
+    private rejoinFollow: Promise<void> | null = null;
+
     protected override onInit(data?: object): void {
         this.arrivalFollow = followRunIn(data);
     }
@@ -448,9 +457,10 @@ export class HubWorldScene extends DistrictScene {
         this.rejoin.followRejoinedParty(run => {
             // Hub answer (or nobody answering) is "stay here", which is where
             // we already are. A dungeon answer takes the ordinary follow
-            // path: same seed, same floor, same dialogs about parked runs.
+            // path: same seed, same floor, same dialogs about parked runs —
+            // except the run we reloaded out of, which is simply resumed.
             if (!run || this.run.isActive() || !this.scene.isActive()) return;
-            void this.followPartyRun(run, true);
+            this.rejoinFollow = this.followPartyRun(run, true);
         });
         // A teammate flourished a move — replay it on their ghost
         this.session.onEmote = (moveName, fromPeerId) =>
@@ -1745,6 +1755,8 @@ export class HubWorldScene extends DistrictScene {
         } catch (error) {
             console.error('[Hub] deed purchase recovery failed', error);
         }
+        // `resolveFrozenRun` first waits out a reload's rejoin, which may take
+        // us straight back underground instead (doc 52 §3.3 cause 1).
         try {
             await this.resolveFrozenRun();
         } catch (error) {
@@ -2037,7 +2049,8 @@ export class HubWorldScene extends DistrictScene {
      * reopens after an abandon until the player resumes or dismisses.
      */
     private async resolveFrozenRun(): Promise<void> {
-        if (this.run.isActive()) return;
+        await this.awaitRejoinFollow();
+        if (this.run.isActive() || !this.scene.isActive()) return;
         for (;;) {
             const states = await this.db.listRunStates();
             const rows: ExpeditionRow[] = [];
@@ -2098,6 +2111,28 @@ export class HubWorldScene extends DistrictScene {
             await this.bankLootToStorage(result.state.inventory);
             if (result.state.money) await this.save.earnMoney(result.state.money);
             await this.db.clearRunState(result.state.dungeonId);
+        }
+    }
+
+    /**
+     * Hold until a reload's rejoin can no longer take us underground (doc 52
+     * §3.3 cause 1). The board lists the co-op run we reloaded out of as a
+     * parked expedition, and both of its buttons are wrong while the party
+     * is still in it: Resume solo-launches that run at OUR floor and
+     * broadcasts a competing `runStart`, and a follow landing over the open
+     * board used to close it as Later. At most the rejoin window plus the
+     * whereabouts wait, and immediate when no rejoin is in flight.
+     */
+    private async awaitRejoinFollow(): Promise<void> {
+        await this.rejoin.whenFollowSettled();
+        const follow = this.rejoinFollow;
+        if (!follow) return;
+        try {
+            await follow;
+        } catch (error) {
+            console.error('[Hub] rejoin follow failed', error);
+        } finally {
+            if (this.rejoinFollow === follow) this.rejoinFollow = null;
         }
     }
 
@@ -2348,9 +2383,12 @@ export class HubWorldScene extends DistrictScene {
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
         // player choose: send its loot home and follow, or stay behind.
-        const parked = (await this.db.listRunStates()).find(
-            s => s.dungeonId === payload.dungeonId,
-        );
+        // Unless it is THIS run and we are rejoining it (doc 52 §3.3): the
+        // quicksave is our own place in the party's expedition, so it is
+        // resumed below — bag, belly and team — with nothing asked or banked.
+        const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
+        const ownRun = inProgress && plan.kind === 'own' ? plan : null;
+        const parked = plan.kind === 'none' || ownRun ? null : plan.parked;
         if (parked) {
             this.closeGateUi();
             const follow = await this.dialogService.confirm({
@@ -2401,8 +2439,12 @@ export class HubWorldScene extends DistrictScene {
             this.run.startRun(def!, payload.runSeed);
         }
         // Resumed expedition: land on the resumer's floor (same seed +
-        // different floor was the "we see different dungeons" split-brain)
-        if (payload.floor && payload.floor > 1) {
+        // different floor was the "we see different dungeons" split-brain).
+        // Our own run comes back through the resume instead, which carries
+        // that same floor and wins over a join floor in the scene.
+        if (ownRun) {
+            this.run.setResume(ownRun.resume);
+        } else if (payload.floor && payload.floor > 1) {
             this.run.setJoinFloor(payload.floor);
         }
         // The starter-negotiated union is authoritative. The old missions

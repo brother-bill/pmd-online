@@ -99,6 +99,18 @@ export class PartyRejoinService {
     readonly notifying = computed(() => this._status() !== 'idle' && !this._dismissed());
     /** A settled window the player can open again (the banner's Try again). */
     readonly canTryAgain = computed(() => this._status() === 'empty' || this._status() === 'offline');
+    /**
+     * A follow answer is still owed: the caller of `followRejoinedParty` has
+     * not heard yet, and could still be told to go underground (doc 52 §3.3
+     * cause 1). The square's entry flow holds the Expedition Board on this —
+     * the board lists the player's own co-op quicksave, and Resume there
+     * solo-launches the very run the party is about to pull them back into.
+     * False whenever no answer can come: no rejoin, a window that already
+     * failed, a follow already given.
+     */
+    private readonly _followPending = signal(false);
+    readonly followPending = this._followPending.asReadonly();
+    private followWaiters: (() => void)[] = [];
 
     private windowTimer: ReturnType<typeof setTimeout> | null = null;
     private whereWaitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -197,7 +209,10 @@ export class PartyRejoinService {
         this.openWindow(remembered);
         // The first window's follow already heard "nowhere". This window can
         // still find the party underground, so the caller hears once more.
-        if (this.followCallback && !this.following) this.whenSettled(() => this.askWhereabouts());
+        if (this.followCallback && !this.following) {
+            this._followPending.set(true);
+            this.whenSettled(() => this.askWhereabouts());
+        }
     }
 
     /**
@@ -211,6 +226,9 @@ export class PartyRejoinService {
         this.activeSessionEpoch = null;
         this.onSettled = null;
         this.finishFollow(null);
+        // A follow parked behind the window was just dropped with it, and
+        // will never be asked: nothing is owed any more.
+        this.releaseFollowWaiters();
         void this.session.leaveParty();
         this._status.set('idle');
         this._code.set(null);
@@ -254,7 +272,19 @@ export class PartyRejoinService {
         }
         this.followed = true;
         this.followCallback = follow;
+        this._followPending.set(true);
         this.whenSettled(() => this.askWhereabouts());
+    }
+
+    /**
+     * Resolves once no follow answer is owed: at once when none is, else
+     * right after the `followRejoinedParty` callback has run (so whatever it
+     * started is already under way), or when the player cancelled the rejoin
+     * that would have given it.
+     */
+    whenFollowSettled(): Promise<void> {
+        if (!this._followPending()) return Promise.resolve();
+        return new Promise(resolve => this.followWaiters.push(resolve));
     }
 
     // ─── internals ───
@@ -339,7 +369,7 @@ export class PartyRejoinService {
         const follow = this.followCallback;
         if (!follow) return;
         if (this._status() !== 'rejoined') {
-            follow(null);
+            this.answerFollow(follow, null);
             return;
         }
         this.following = follow;
@@ -391,7 +421,26 @@ export class PartyRejoinService {
         this.whereResendTimer = null;
         const follow = this.following;
         this.following = null;
-        follow?.(run);
+        if (follow) this.answerFollow(follow, run);
+    }
+
+    /** The caller hears, THEN the waiters: what it started is under way when they wake. */
+    private answerFollow(
+        follow: (run: RunStartPayload | null) => void,
+        run: RunStartPayload | null,
+    ): void {
+        try {
+            follow(run);
+        } finally {
+            this.releaseFollowWaiters();
+        }
+    }
+
+    private releaseFollowWaiters(): void {
+        this._followPending.set(false);
+        const waiters = this.followWaiters;
+        this.followWaiters = [];
+        for (const wake of waiters) wake();
     }
 
     /** Run `fn` now unless a rejoin is still in flight, in which case: after. */
