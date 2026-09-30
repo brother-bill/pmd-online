@@ -24,6 +24,7 @@ import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
+import type { SpriteVariant } from '../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { summariseCafe3dBench, type Cafe3dBench } from './cafe-3d-bench';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 import { cafe3dFacingCell, cafe3dPanFor, cafe3dSoundCues } from './cafe-3d-cues';
@@ -38,6 +39,13 @@ export interface Cafe3dSceneOptions {
     readonly onContextLost: () => void;
     readonly onSound?: (cue: Cafe3dSoundCue, pan: number) => void;
     readonly reducedMotion?: boolean;
+    /**
+     * A chef's coat by its seat's peer id — ours off the roster, a
+     * teammate's off their presence (the view's `chefCoat`, as the 2D
+     * `KitchenView`'s `coatFor`). Only `shiny` is drawn: the café is town,
+     * so never a mega. Base coat by default.
+     */
+    readonly coatFor?: (peer: string) => SpriteVariant;
 }
 
 interface TokenAsset {
@@ -138,7 +146,6 @@ export class Cafe3dScene {
     private readonly customerMounts = new Map<string, Promise<boolean>>();
     private state: KitchenState;
     private activeCustomerKeys = new Set<string>();
-    private chefShiny = false;
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
@@ -175,13 +182,12 @@ export class Cafe3dScene {
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
 
-    async showChef(dexId: string, shiny = false): Promise<boolean> {
-        this.chefShiny = shiny;
+    async showChef(dexId: string): Promise<boolean> {
         const chef = this.state.chefs[0];
         // The roster is authoritative. Keep the id as a guard for the
         // existing view API, but never let it become a second identity source.
-        if (!chef || actorSignature(chef.species, shiny) !== actorSignature(dexId, shiny)) return false;
-        return this.mountChef(0, chef, shiny);
+        if (!chef || resolveCafe3dSpriteId(chef.species) !== resolveCafe3dSpriteId(dexId)) return false;
+        return this.mountChef(0, chef, this.chefShiny(chef));
     }
 
     start(): void {
@@ -564,7 +570,7 @@ export class Cafe3dScene {
         const liveChefs = new Set<number>();
         state.chefs.forEach((data, index) => {
             liveChefs.add(index);
-            const shiny = index === 0 && this.chefShiny;
+            const shiny = this.chefShiny(data);
             const signature = actorSignature(data.species, shiny);
             const visual = this.chefs.get(index);
             if (!visual || visual.signature !== signature) {
@@ -726,7 +732,7 @@ export class Cafe3dScene {
         const pending = this.loadActorSheet(data.species, HUB_NPC_ANIMATIONS, shiny).then(sheet => {
             if (this.disposed) return false;
             const latest = this.state.chefs[index];
-            if (!latest || actorSignature(latest.species, index === 0 && this.chefShiny) !== signature) return false;
+            if (!latest || actorSignature(latest.species, this.chefShiny(latest)) !== signature) return false;
             this.chefs.get(index)?.billboard.dispose();
             const [fx, fz] = faceVector(latest.face);
             const billboard = new PmdBillboard(sheet, { facing: { x: fx, z: fz }, animation: 'Idle' });
@@ -749,6 +755,11 @@ export class Cafe3dScene {
             },
         );
         return pending;
+    }
+
+    /** Whether a chef wears its OWNER's shiny coat — every seat, not just ours. */
+    private chefShiny(chef: KitchenState['chefs'][number]): boolean {
+        return this.options.coatFor?.(chef.peer).shiny === true;
     }
 
     private mountCustomer(key: string, species: string): Promise<boolean> {

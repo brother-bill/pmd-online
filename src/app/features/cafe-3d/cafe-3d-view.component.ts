@@ -62,6 +62,11 @@ import { DEFAULT_BLUEPRINT_ID } from '../../shared/config/restaurant/blueprints'
 import { getDungeonById } from '../../shared/config/dungeon-registry';
 import { atlasSwatch, getSwatchDef } from '../../shared/config/swatch-registry';
 import { activeGamepad, padButtonPressed } from '../../shared/lib/input/gamepad-poll';
+import {
+    peerSpriteVariant,
+    spriteVariantFor,
+    type SpriteVariant,
+} from '../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { cellOfPos, gridOf, type KitchenSetup, type KitchenState } from '../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid } from '../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenDir } from '../../shared/lib/kitchen/kitchen-protocol';
@@ -272,6 +277,8 @@ export class Cafe3dViewComponent {
         light: 'story.restaurant.cafe3d.quality.light',
     };
     private readonly state = signal<KitchenState | null>(null);
+    /** The leader's coat, for our own chef (`chefCoat`). */
+    private leaderVariant: SpriteVariant = {};
     private readonly workMode = readWorkMode();
     protected readonly targetCue = computed(() => {
         const state = this.state();
@@ -532,10 +539,21 @@ export class Cafe3dViewComponent {
         try {
             const leader = await this.save.getLeader();
             if (!leader) return;
-            await this.scene?.showChef(String(leader.dexNo), leader.shiny);
+            this.leaderVariant = spriteVariantFor(leader);
+            await this.scene?.showChef(String(leader.dexNo));
         } catch (error) {
             console.error('[Cafe3D] leader could not be read', error);
         }
+    }
+
+    /**
+     * A chef's coat: ours off the roster, a teammate's off their presence —
+     * town rules both ways, so shiny and never mega (`MegaRule`).
+     */
+    private chefCoat(peer: string): SpriteVariant {
+        if (peer === this.party.selfId) return this.leaderVariant;
+        const presence = this.party.peers().find(p => p.peerId === peer);
+        return presence ? peerSpriteVariant(presence, 'town') : {};
     }
 
     /**
@@ -1016,6 +1034,7 @@ export class Cafe3dViewComponent {
                 onContextLost: () => this.interrupt(),
                 onSound: (cue, pan) => this.playSound(cue.key, cue.volume, pan),
                 reducedMotion: this.ui.reduceMotion(),
+                coatFor: peer => this.chefCoat(peer),
             });
         } catch (error) {
             console.error('[Cafe3D] renderer could not start', error);
