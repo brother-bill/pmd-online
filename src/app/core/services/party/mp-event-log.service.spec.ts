@@ -60,8 +60,11 @@ function harness() {
         sent: [] as { name: string; payload: unknown; target?: string }[],
         linked: {} as Record<string, unknown>,
         room: null as null | { onPeerJoin?: (peerId: string) => void },
+        /** What the last `joinRoom` was given. */
+        config: null as null | { rtcPolyfill?: typeof RTCPeerConnection },
     };
-    const fakeJoin: typeof joinRoom = (() => {
+    const fakeJoin: typeof joinRoom = ((config: { rtcPolyfill?: typeof RTCPeerConnection }) => {
+        party.config = config;
         party.actions.clear();
         const room: {
             onPeerJoin?: (peerId: string) => void;
@@ -285,6 +288,39 @@ describe('MpEventLogService — the party room, the world room and floor sync on
         for (const secret of [SENTINEL, 'Team Bolt', 'Calm Oddish', CODE, BOB, EVE, h.session.selfId, 'wss://', 'zosma']) {
             expect(serialized).not.toContain(secret);
             expect(summary).not.toContain(secret);
+        }
+    });
+
+    it('hands joinRoom a watched RTCPeerConnection, and names its entries on onPeerJoin (doc 52 §4)', async () => {
+        class BrowserPeerConnection extends EventTarget {
+            iceConnectionState: RTCIceConnectionState = 'new';
+            connectionState: RTCPeerConnectionState = 'new';
+            iceGatheringState: RTCIceGatheringState = 'new';
+            getStats = async () => new Map();
+        }
+        vi.stubGlobal('RTCPeerConnection', BrowserPeerConnection);
+        try {
+            const h = harness();
+            await h.session.joinParty(CODE);
+            const Polyfill = h.party.config?.rtcPolyfill;
+            expect(Polyfill).toBeDefined();
+            const pc = new Polyfill!() as unknown as BrowserPeerConnection;
+            expect(pc).toBeInstanceOf(BrowserPeerConnection);
+
+            pc.iceConnectionState = 'checking';
+            pc.dispatchEvent(new Event('iceconnectionstatechange'));
+            expect(find(h.log.snapshot(), { kind: 'ice-state' })).toMatchObject({ peer: 'pc1', detail: 'new→checking' });
+
+            // Trystero's `getPeers()` hands back the very connection it built.
+            h.party.linked[BOB] = pc;
+            h.party.room?.onPeerJoin?.(BOB);
+            const bob = find(h.log.snapshot(), { kind: 'peerJoin' })!.peer;
+            expect(bob).toMatch(/^P\d+$/);
+            expect(find(h.log.snapshot(), { kind: 'ice-state' })?.peer).toBe(bob);
+            // Signed out in this harness: the room has no TURN, and says so.
+            expect(h.log.summary().connectivity.turn).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
         }
     });
 

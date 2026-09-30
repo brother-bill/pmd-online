@@ -83,7 +83,11 @@ export class PartyRejoinService {
     private readonly document = inject(DOCUMENT);
     private readonly relaySockets = inject(RELAY_SOCKETS);
     private readonly relayReconnect = inject(RELAY_RECONNECT);
-    /** The relay lock is logged, so the trade-off it makes shows up in a report. */
+    /**
+     * The relay lock is logged, so the trade-off it makes shows up in a
+     * report; so are every status and follow outcome, the page lifecycle and
+     * the relay sockets around them (doc 52 §4).
+     */
     private readonly eventLog = inject(MpEventLogService);
 
     private readonly _status = signal<RejoinStatus>('idle');
@@ -230,7 +234,7 @@ export class PartyRejoinService {
         // will never be asked: nothing is owed any more.
         this.releaseFollowWaiters();
         void this.session.leaveParty();
-        this._status.set('idle');
+        this.setStatus('idle');
         this._code.set(null);
     }
 
@@ -277,6 +281,15 @@ export class PartyRejoinService {
     }
 
     /**
+     * The caller could not follow the run it was handed (`reason` a short
+     * kebab-case word: `sos`, `stayed`, `run-active` …). Logged as the
+     * rejoin's outcome, since it is where the player ended up.
+     */
+    noteFollowBlocked(reason: string): void {
+        this.eventLog.rejoin(`follow blocked:${reason}`);
+    }
+
+    /**
      * Resolves once no follow answer is owed: at once when none is, else
      * right after the `followRejoinedParty` callback has run (so whatever it
      * started is already under way), or when the player cancelled the rejoin
@@ -293,7 +306,8 @@ export class PartyRejoinService {
     private openWindow(remembered: RememberedParty): void {
         this._code.set(remembered.code);
         this._dismissed.set(false);
-        this._status.set('rejoining');
+        this.setStatus('rejoining');
+        this.eventLog.relaySockets(this.relaySockets);
         mplog('host', `rejoining party ${remembered.code}…`);
         const cycle = ++this.cycle;
         void this.joinForWindow(remembered, cycle);
@@ -429,6 +443,7 @@ export class PartyRejoinService {
         follow: (run: RunStartPayload | null) => void,
         run: RunStartPayload | null,
     ): void {
+        this.eventLog.rejoin(run ? 'follow dungeon' : 'follow none');
         try {
             follow(run);
         } finally {
@@ -452,9 +467,16 @@ export class PartyRejoinService {
         fn();
     }
 
+    /** Every transition is a `rejoin` entry in the event log; a repeat is not a transition. */
+    private setStatus(status: RejoinStatus): void {
+        if (this._status() === status) return;
+        this._status.set(status);
+        this.eventLog.rejoin(status);
+    }
+
     private settle(status: RejoinStatus): void {
         this.clearWindow();
-        this._status.set(status);
+        this.setStatus(status);
         mplog('host', `rejoin ${status}: party ${this._code() ?? ''}`);
         const settled = this.onSettled;
         this.onSettled = null;
@@ -486,7 +508,10 @@ export class PartyRejoinService {
     private watchPageLifecycle(): void {
         const win = this.document.defaultView;
         if (!win) return;
-        const hide = () => this.pageHidden();
+        const hide = (event: PageTransitionEvent) => {
+            this.eventLog.page(`pagehide persisted=${event.persisted === true}`);
+            this.pageHidden();
+        };
         const show = (event: PageTransitionEvent) => this.pageShown(event.persisted);
         const visibility = () => this.visibilityChanged();
         win.addEventListener('pagehide', hide);
@@ -519,7 +544,7 @@ export class PartyRejoinService {
         this.cycle += 1;
         this.clearWindow();
         this.activeSessionEpoch = null;
-        if (this._status() === 'rejoining') this._status.set('idle');
+        if (this._status() === 'rejoining') this.setStatus('idle');
         mplog('host', `pagehide: goodbye to party ${remembered?.code ?? ''}, code kept`);
         void this.session.leaveParty();
         if (!remembered) return;
@@ -558,6 +583,8 @@ export class PartyRejoinService {
      * so a report shows when that happened.
      */
     private visibilityChanged(): void {
+        this.eventLog.page(this.document.visibilityState === 'hidden' ? 'hidden' : 'visible');
+        this.eventLog.relaySockets(this.relaySockets);
         if (this.document.visibilityState === 'hidden') {
             if (this.holdingRelayLock || !this.session.isActive()) return;
             this.holdingRelayLock = true;

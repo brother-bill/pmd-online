@@ -11,7 +11,12 @@
  */
 
 import { PRESENCE_LOCATIONS, type PresenceLocation } from '../../config/scene-registry';
-import type { IceRoute, PartyConnectionDiagnostics } from './connection-diagnostics';
+import {
+    CANDIDATE_TYPES,
+    type CandidateType,
+    type IceRoute,
+    type PartyConnectionDiagnostics,
+} from './connection-diagnostics';
 import type { MpLogEntry, MpLogRoom } from './mp-event-log';
 
 /** What the event log knows, as `MpEventLogService.summary()` reports it. */
@@ -26,6 +31,20 @@ export interface IssueReportLogFacts {
     hostChanges: number;
     desyncs: number;
     recoveries: number;
+    /** The connectivity line (doc 52 §4). Absent reads as nothing known. */
+    connectivity?: IssueReportConnectivity;
+}
+
+/**
+ * The connectivity line (doc 52 §4): the route per link, the local
+ * candidate types gathered, whether TURN credentials were present, and the
+ * last rejoin outcome.
+ */
+export interface IssueReportConnectivity {
+    routes: { peer: string; route: IceRoute }[];
+    localCandidates: CandidateType[];
+    turn: boolean | null;
+    rejoin: string | null;
 }
 
 export interface IssueReportInput {
@@ -70,6 +89,7 @@ export interface IssueReportSummary {
     hostChanges: number;
     desyncs: number;
     recoveries: number;
+    connectivity: IssueReportConnectivity;
     log: {
         entries: number;
         dropped: number;
@@ -87,6 +107,10 @@ export interface IssueReportAttachment {
 
 /** An alias the event log hands out; anything else is not written down. */
 const ALIAS = /^(?:P\d{1,4}|me|relay)$/;
+/** …plus the counter a connection is logged under before Trystero names its peer. */
+const LINK_ALIAS = /^(?:P\d{1,4}|pc\d{1,5})$/;
+/** What a `rejoin` entry says (`PartyRejoinService`): a status, or how the follow ended. */
+const REJOIN_OUTCOME = /^(?:rejoining|rejoined|empty|offline|full|follow (?:dungeon|none|blocked:[a-z-]{1,32}))$/;
 const ROUTES: readonly IceRoute[] = ['direct-lan', 'direct-nat', 'relayed', 'unknown'];
 const ROOMS: readonly MpLogRoom[] = ['party', 'world'];
 
@@ -97,6 +121,16 @@ const count = (value: unknown): number =>
 
 const measure = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+
+const connectivity = (facts: IssueReportConnectivity | undefined): IssueReportConnectivity => ({
+    routes: (facts?.routes ?? []).map(link => ({
+        peer: LINK_ALIAS.test(link.peer) ? link.peer : '[peer]',
+        route: ROUTES.includes(link.route) ? link.route : 'unknown',
+    })),
+    localCandidates: CANDIDATE_TYPES.filter(type => facts?.localCandidates?.includes(type)),
+    turn: typeof facts?.turn === 'boolean' ? facts.turn : null,
+    rejoin: typeof facts?.rejoin === 'string' && REJOIN_OUTCOME.test(facts.rejoin) ? facts.rejoin : null,
+});
 
 const traffic = (log: IssueReportLogFacts): IssueReportSummary['log']['traffic'] => ({
     party: { send: count(log.traffic?.party?.send), recv: count(log.traffic?.party?.recv) },
@@ -143,6 +177,7 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         hostChanges: count(input.log.hostChanges),
         desyncs: count(input.log.desyncs),
         recoveries: count(input.log.recoveries),
+        connectivity: connectivity(input.log.connectivity),
         log: {
             entries: count(input.log.entries),
             dropped: count(input.log.dropped),

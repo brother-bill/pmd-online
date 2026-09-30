@@ -1,0 +1,320 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
+import { buildIssueReportSummary } from '../../../shared/lib/multiplayer/issue-report';
+import { FloorSyncService } from './floor-sync.service';
+import { MpEventLogService } from './mp-event-log.service';
+
+/**
+ * Connectivity into the multiplayer event log (doc 52 §4): a fake
+ * `RTCPeerConnection` built through the class `joinRoom` is given as its
+ * `rtcPolyfill`, driven through the states a real pairing goes through, and
+ * read back as the log's entries and summary.
+ */
+
+/** Every value here is something the log must never carry (doc 49 §3). */
+const SENTINELS = ['203.0.113.77', '198.51.100.9', '54321', '3478', 'turn.sentinel.example', 'SNTLufrag'];
+
+/** A stats report as Chromium shapes it: every address, port, URL and ufrag present. */
+function statsReport(remote: string[], selected: { local: string; remote: string; relayProtocol?: string } | null) {
+    const entries: Record<string, unknown>[] = [
+        {
+            id: 'L1',
+            type: 'local-candidate',
+            candidateType: selected?.local ?? 'host',
+            address: '198.51.100.9',
+            ip: '198.51.100.9',
+            port: 54321,
+            protocol: 'udp',
+            relayProtocol: selected?.relayProtocol,
+            url: 'turns:turn.sentinel.example:3478',
+            usernameFragment: 'SNTLufrag',
+        },
+        ...remote.map((candidateType, i) => ({
+            id: `R${i}`,
+            type: 'remote-candidate',
+            candidateType,
+            address: '203.0.113.77',
+            port: 54321,
+            relatedAddress: '198.51.100.9',
+            relatedPort: 3478,
+            usernameFragment: 'SNTLufrag',
+        })),
+    ];
+    if (selected) {
+        const remoteId = `R${remote.indexOf(selected.remote)}`;
+        entries.push(
+            { id: 'CP1', type: 'candidate-pair', localCandidateId: 'L1', remoteCandidateId: remoteId },
+            { id: 'T1', type: 'transport', selectedCandidatePairId: 'CP1' },
+        );
+    }
+    return new Map(entries.map(entry => [entry['id'] as string, entry]));
+}
+
+/** Just enough of `RTCPeerConnection` for the observer: three states, their events, `getStats`. */
+class FakePeerConnection extends EventTarget {
+    static built: FakePeerConnection[] = [];
+    iceConnectionState: RTCIceConnectionState = 'new';
+    connectionState: RTCPeerConnectionState = 'new';
+    iceGatheringState: RTCIceGatheringState = 'new';
+    stats = new Map<string, unknown>();
+
+    constructor(readonly configuration?: RTCConfiguration) {
+        super();
+        FakePeerConnection.built.push(this);
+    }
+
+    getStats(): Promise<Map<string, unknown>> {
+        return Promise.resolve(this.stats);
+    }
+
+    /** Gather these local candidate types, each a full candidate line with an address in it. */
+    gather(types: string[]): void {
+        this.setGathering('gathering');
+        for (const type of types) {
+            const event = Object.assign(new Event('icecandidate'), {
+                candidate: {
+                    type,
+                    candidate: `candidate:1 1 udp 2122 203.0.113.77 54321 typ ${type}`,
+                    address: '203.0.113.77',
+                    port: 54321,
+                    usernameFragment: 'SNTLufrag',
+                },
+            });
+            this.dispatchEvent(event);
+        }
+        this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: null }));
+        this.setGathering('complete');
+    }
+
+    ice(state: RTCIceConnectionState): void {
+        this.iceConnectionState = state;
+        this.dispatchEvent(new Event('iceconnectionstatechange'));
+    }
+
+    pc(state: RTCPeerConnectionState): void {
+        this.connectionState = state;
+        this.dispatchEvent(new Event('connectionstatechange'));
+    }
+
+    private setGathering(state: RTCIceGatheringState): void {
+        this.iceGatheringState = state;
+        this.dispatchEvent(new Event('icegatheringstatechange'));
+    }
+}
+
+const connectivityKinds = ['ice-gather', 'ice-state', 'pc-state', 'ice-remote', 'ice-route'];
+
+const iceEntries = (entries: MpLogEntry[]) =>
+    entries
+        .filter(entry => connectivityKinds.includes(entry.kind))
+        .map(({ kind, peer, detail }) => ({ kind, peer, detail }));
+
+/** Let a `getStats` read land. */
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+describe('MpEventLogService — connectivity (doc 52 §4)', () => {
+    let log: MpEventLogService;
+    let Observed: typeof RTCPeerConnection;
+
+    const build = (): FakePeerConnection => {
+        new Observed({ iceServers: [] });
+        return FakePeerConnection.built.at(-1)!;
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers({ now: 1_000_000 });
+        FakePeerConnection.built = [];
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: FloorSyncService,
+                    useValue: { hostId: signal(null), desync: signal(null), recovering: signal(false) },
+                },
+            ],
+        });
+        log = TestBed.inject(MpEventLogService);
+        Observed = log.peerConnectionClass(FakePeerConnection as unknown as typeof RTCPeerConnection)!;
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    it('builds the real class underneath, with the configuration it was given, once per base class', () => {
+        const pc = new Observed({ iceServers: [{ urls: 'stun:stun.example' }] });
+        expect(pc).toBeInstanceOf(FakePeerConnection);
+        expect((pc as unknown as FakePeerConnection).configuration).toEqual({
+            iceServers: [{ urls: 'stun:stun.example' }],
+        });
+        expect(log.peerConnectionClass(FakePeerConnection as unknown as typeof RTCPeerConnection)).toBe(Observed);
+    });
+
+    it('logs a pairing that FAILS: its gather, every transition, and the remote candidates the checks saw', async () => {
+        const pc = build();
+        pc.gather(['host', 'srflx']);
+        pc.stats = statsReport(['host', 'srflx'], null);
+        pc.ice('checking');
+        pc.pc('connecting');
+        pc.ice('failed');
+        await flush();
+        pc.pc('failed');
+
+        expect(iceEntries(log.snapshot())).toEqual([
+            { kind: 'ice-gather', peer: 'pc1', detail: 'host:1 srflx:1 relay:0' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'new→checking' },
+            { kind: 'pc-state', peer: 'pc1', detail: 'new→connecting' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'checking→failed' },
+            { kind: 'ice-remote', peer: 'pc1', detail: 'host:1 srflx:1 relay:0' },
+            { kind: 'pc-state', peer: 'pc1', detail: 'connecting→failed' },
+        ]);
+        // No route: it never connected, and nobody ever named its peer.
+        expect(log.summary().connectivity.routes).toEqual([]);
+        expect(log.summary().connectivity.localCandidates).toEqual(['host', 'srflx']);
+    });
+
+    it('logs a pairing that CONNECTS once: the remote candidates and the route, then its peer’s alias', async () => {
+        const pc = build();
+        pc.gather(['host', 'srflx', 'relay', 'relay']);
+        pc.ice('checking');
+        pc.stats = statsReport(['host', 'prflx', 'relay'], { local: 'relay', remote: 'prflx', relayProtocol: 'tls' });
+        pc.ice('connected');
+        await flush();
+        pc.pc('connecting');
+        pc.pc('connected');
+        // A consent blip and back: logged, but the stats are not read twice.
+        pc.ice('disconnected');
+        pc.ice('connected');
+        await flush();
+
+        const before = iceEntries(log.snapshot());
+        expect(before).toEqual([
+            { kind: 'ice-gather', peer: 'pc1', detail: 'host:1 srflx:1 relay:2' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'new→checking' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'checking→connected' },
+            { kind: 'ice-remote', peer: 'pc1', detail: 'host:1 srflx:0 prflx:1 relay:1' },
+            { kind: 'ice-route', peer: 'pc1', detail: 'relayed tls' },
+            { kind: 'pc-state', peer: 'pc1', detail: 'new→connecting' },
+            { kind: 'pc-state', peer: 'pc1', detail: 'connecting→connected' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'connected→disconnected' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'disconnected→connected' },
+        ]);
+        expect(log.summary().connectivity.routes).toEqual([{ peer: 'pc1', route: 'relayed' }]);
+
+        // Trystero names the peer on `onPeerJoin`: what was `pc1` is P1's.
+        log.bindPeerConnection('peer-bob-Hh3Jk9Lm2Nn4', pc);
+        expect(iceEntries(log.snapshot())).toEqual(before.map(entry => ({ ...entry, peer: 'P1' })));
+        expect(log.entries().filter(entry => entry.peer === 'pc1')).toEqual([]);
+        expect(log.summary().connectivity.routes).toEqual([{ peer: 'P1', route: 'relayed' }]);
+
+        // …and whatever it reports from here on goes under P1 directly.
+        pc.pc('disconnected');
+        expect(log.snapshot().at(-1)).toMatchObject({ kind: 'pc-state', peer: 'P1', detail: 'connected→disconnected' });
+    });
+
+    it('keeps a pooled offer that never pairs out of the entries, but counts its candidates for the summary', () => {
+        for (let i = 0; i < 20; i++) build().gather(['host', 'relay']);
+        expect(iceEntries(log.snapshot())).toEqual([]);
+        expect(log.summary().connectivity.localCandidates).toEqual(['host', 'relay']);
+    });
+
+    it('gives each connection its own counter, and leaves a failed one under it after another is named', async () => {
+        const failed = build();
+        const ok = build();
+        failed.ice('checking');
+        ok.ice('checking');
+        ok.stats = statsReport(['host'], { local: 'host', remote: 'host' });
+        ok.ice('connected');
+        failed.ice('failed');
+        await flush();
+        log.bindPeerConnection('peer-eve-Qq6Rr8Tt0000', ok);
+
+        expect(iceEntries(log.snapshot())).toEqual([
+            { kind: 'ice-state', peer: 'pc1', detail: 'new→checking' },
+            { kind: 'ice-state', peer: 'P1', detail: 'new→checking' },
+            { kind: 'ice-state', peer: 'P1', detail: 'checking→connected' },
+            { kind: 'ice-state', peer: 'pc1', detail: 'checking→failed' },
+            { kind: 'ice-remote', peer: 'P1', detail: 'host:1 srflx:0 relay:0' },
+            { kind: 'ice-route', peer: 'P1', detail: 'direct-lan' },
+            { kind: 'ice-remote', peer: 'pc1', detail: 'host:0 srflx:0 relay:0' },
+        ]);
+    });
+
+    it('reads a stats report that cannot be read as `unreadable`, never throwing', async () => {
+        const pc = build();
+        pc.getStats = () => Promise.reject(new Error('closed'));
+        pc.ice('checking');
+        pc.ice('failed');
+        await flush();
+        expect(log.snapshot().at(-1)).toMatchObject({ kind: 'ice-remote', detail: 'unreadable' });
+    });
+
+    it('carries the TURN presence, the last rejoin outcome and the relay counts, never a URL', () => {
+        log.turnCredentials('ok ttl=3600');
+        log.noteTurn(true);
+        log.relaySockets(() => ({
+            'wss://relay.sentinel.example': { readyState: 1 },
+            'wss://b.example': { readyState: 0 },
+            'wss://c.example': { readyState: 2 },
+        }));
+        // A map that cannot be read (Trystero not loaded) logs nothing, and throws nothing.
+        log.relaySockets(() => {
+            throw new Error('no relays');
+        });
+        log.page('hidden');
+        log.rejoin('rejoining');
+        log.rejoin('rejoined');
+        log.rejoin('follow blocked:sos');
+        log.rejoin('idle');
+
+        expect(
+            log
+                .snapshot()
+                .filter(entry => ['turn-creds', 'relay-sockets', 'page', 'rejoin'].includes(entry.kind))
+                .map(({ kind, detail }) => `${kind} ${detail}`),
+        ).toEqual([
+            'turn-creds ok ttl=3600',
+            'relay-sockets open:1 connecting:1 closed:1',
+            'page hidden',
+            'rejoin rejoining',
+            'rejoin rejoined',
+            'rejoin follow blocked:sos',
+            'rejoin idle',
+        ]);
+        expect(log.summary().connectivity).toMatchObject({ turn: true, rejoin: 'follow blocked:sos' });
+        expect(JSON.stringify(log.snapshot())).not.toContain('wss://');
+    });
+
+    it('never lets an address, port, URL or ufrag from a stats report reach the log, the summary or the report', async () => {
+        const failed = build();
+        failed.gather(['host', 'srflx', 'relay']);
+        failed.stats = statsReport(['srflx', 'relay'], null);
+        failed.ice('checking');
+        failed.ice('failed');
+        const ok = build();
+        ok.gather(['host', 'relay']);
+        ok.ice('checking');
+        ok.stats = statsReport(['host', 'relay'], { local: 'relay', remote: 'relay', relayProtocol: 'udp' });
+        ok.ice('connected');
+        await flush();
+        log.bindPeerConnection('peer-bob-Hh3Jk9Lm2Nn4', ok);
+
+        const report = buildIssueReportSummary({
+            build: 'dev',
+            inParty: true,
+            connectedPeers: 1,
+            inWorld: false,
+            location: 'hub',
+            floor: 0,
+            log: log.summary(),
+            diagnostics: null,
+            alias: id => log.alias(id),
+        });
+        // The sentinel stats really were read: the route came out of them.
+        expect(report.connectivity.routes).toEqual([{ peer: 'P1', route: 'relayed' }]);
+        const serialized = JSON.stringify({ log: log.snapshot(), summary: log.summary(), report });
+        for (const sentinel of SENTINELS) expect(serialized).not.toContain(sentinel);
+    });
+});
