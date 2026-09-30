@@ -73,10 +73,12 @@ interface StatsEntry {
     responsesReceived?: unknown;
 }
 
-const CANDIDATE_TYPES: readonly string[] = ['host', 'srflx', 'prflx', 'relay'];
+export const CANDIDATE_TYPES: readonly CandidateType[] = ['host', 'srflx', 'prflx', 'relay'];
 
-const asCandidateType = (value: unknown): CandidateType | null =>
-    typeof value === 'string' && CANDIDATE_TYPES.includes(value) ? (value as CandidateType) : null;
+export const asCandidateType = (value: unknown): CandidateType | null =>
+    typeof value === 'string' && (CANDIDATE_TYPES as readonly string[]).includes(value)
+        ? (value as CandidateType)
+        : null;
 
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
     typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : null;
@@ -167,6 +169,19 @@ const SOCKET_STATES: readonly RelaySocketState[] = ['connecting', 'open', 'closi
 /** WebSocket `readyState` (0-3) as a word; anything else reads as closed. */
 export function relaySocketState(readyState: unknown): RelaySocketState {
     return typeof readyState === 'number' ? (SOCKET_STATES[readyState] ?? 'closed') : 'closed';
+}
+
+/**
+ * Relay sockets by state, as `open:2 connecting:1 closed:0` — counts only,
+ * never a URL (doc 49 §3). A closing socket counts as closed.
+ */
+export function relaySocketCounts(sockets: Record<string, { readyState: number } | undefined> | null): string {
+    const counts = { open: 0, connecting: 0, closed: 0 };
+    for (const socket of Object.values(sockets ?? {})) {
+        const state = relaySocketState(socket?.readyState);
+        counts[state === 'closing' ? 'closed' : state] += 1;
+    }
+    return `open:${counts.open} connecting:${counts.connecting} closed:${counts.closed}`;
 }
 
 export interface PeerDiagnostics extends PeerLinkStats {

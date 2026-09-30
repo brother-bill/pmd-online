@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
 
@@ -21,14 +22,20 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
     let token: string | null;
     let fetchMock: ReturnType<typeof vi.fn>;
     let service: TurnCredentialsService;
+    /** Every `turn-creds` outcome the event log was handed. */
+    let logged: string[];
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 5_000_000 });
         token = 'bearer-1';
         fetchMock = vi.fn(async () => json(SAMPLE_TURN));
         vi.stubGlobal('fetch', fetchMock);
+        logged = [];
         TestBed.configureTestingModule({
-            providers: [{ provide: PmdAuthService, useValue: { getValidAccessToken: async () => token } }],
+            providers: [
+                { provide: PmdAuthService, useValue: { getValidAccessToken: async () => token } },
+                { provide: MpEventLogService, useValue: { turnCredentials: (outcome: string) => logged.push(outcome) } },
+            ],
         });
         service = TestBed.inject(TurnCredentialsService);
     });
@@ -108,6 +115,57 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         void service.current();
         await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsFetchTimeoutMs);
         expect(aborted).toBe(true);
+    });
+
+    describe('each fetch is one `turn-creds` entry in the event log (doc 52 §4)', () => {
+        it('ok, with the TTL', async () => {
+            await service.current();
+            expect(logged).toEqual([`ok ttl=${SAMPLE_TURN.ttlSeconds}`]);
+        });
+
+        it('nothing for a set served from the cache', async () => {
+            await service.current();
+            await service.current();
+            expect(logged).toHaveLength(1);
+        });
+
+        it('signed-out, unconfigured and error', async () => {
+            token = null;
+            await service.current();
+            token = 'bearer-1';
+            fetchMock.mockImplementation(async () => json({ code: TURN_UNCONFIGURED_CODE }, 503));
+            await service.current();
+            // A 503 that is not api-time's (a proxy in the way) is an error, not an unconfigured relay.
+            fetchMock.mockImplementation(async () => json({}, 503));
+            await service.current();
+            fetchMock.mockImplementation(async () => json({ ...SAMPLE_TURN, urls: [] }));
+            await service.current();
+            fetchMock.mockImplementation(async () => {
+                throw new TypeError('Failed to fetch');
+            });
+            await service.current();
+            expect(logged).toEqual(['signed-out', 'unconfigured', 'error', 'error', 'error']);
+        });
+
+        it('timeout, when the fetch bound aborts the request', async () => {
+            fetchMock.mockImplementation(
+                (_url: string, init: RequestInit) =>
+                    new Promise<Response>((_resolve, reject) => {
+                        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+                    }),
+            );
+            void service.current();
+            await vi.advanceTimersByTimeAsync(BALANCE.turnCredentialsFetchTimeoutMs);
+            expect(logged).toEqual(['timeout']);
+        });
+
+        it('never the credential, the username or a TURN URL', async () => {
+            await service.current();
+            const text = JSON.stringify(logged);
+            expect(text).not.toContain(SAMPLE_TURN.credential);
+            expect(text).not.toContain(SAMPLE_TURN.username);
+            for (const url of SAMPLE_TURN.urls) expect(text).not.toContain(url);
+        });
     });
 
     it('serves the cached set until the refresh point, then asks again', async () => {

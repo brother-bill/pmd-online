@@ -982,10 +982,14 @@ export class PartySessionService {
         // TURN goes in `turnConfig`, which Trystero APPENDS to its STUN list;
         // `rtcConfig.iceServers` would replace it. Never `iceTransportPolicy:
         // 'relay'` either: ICE takes a direct route whenever one exists.
+        // `rtcPolyfill` is the browser's own class, watched into the event
+        // log (doc 52 §4): the only way to see a pairing that FAILS.
+        const observed = this.eventLog.peerConnectionClass();
         const config: JoinRoomConfig = {
             appId: APP_ID,
             relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
             ...(turn ? { turnConfig: [turnServerOf(turn)] } : {}),
+            ...(observed ? { rtcPolyfill: observed } : {}),
         };
         let room: Room;
         try {
@@ -996,12 +1000,16 @@ export class PartySessionService {
         }
         this.room = room;
         this.stopTurnWatch = this.turnCredentials.watch(fresh => {
-            if (this.room === room) applyTurnCredentials(room, config, fresh);
+            if (this.room !== room) return;
+            applyTurnCredentials(room, config, fresh);
+            this.eventLog.noteTurn(true);
         });
         this.joinedAt = Date.now();
         this.joinedBy = joinedBy;
         this.eventLog.noteSelf(this.selfId);
         this.eventLog.system('party', 'join', { detail: joinedBy });
+        this.eventLog.noteTurn(turn !== null);
+        this.eventLog.relaySockets(this.relaySockets);
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
@@ -1372,7 +1380,11 @@ export class PartySessionService {
         };
 
         room.onPeerJoin = peerId => {
-            if (!isCurrentRoom() || refuses(peerId)) return;
+            if (!isCurrentRoom()) return;
+            // Before the refusal: a refused link is still a link, and its
+            // ICE entries so far are under a counter until named here.
+            this.bindPeerConnection(room, peerId);
+            if (refuses(peerId)) return;
             this.eventLog.system('party', 'peerJoin', { peer: peerId });
             this.peerConnectionRevision.update(value => value + 1);
             this.markPeerConnected(peerId);
@@ -2448,6 +2460,18 @@ export class PartySessionService {
      * cannot be read (a fake transport, a connection closing mid-read) reads
      * as `unknown` rather than failing the whole snapshot.
      */
+    /** The connection Trystero holds for `peerId`, named in the event log (see `bindPeerConnection` there). */
+    private bindPeerConnection(room: Room, peerId: string): void {
+        let connection: RTCPeerConnection | undefined;
+        try {
+            connection = room.getPeers()[peerId];
+        } catch {
+            // A fake transport in a spec need not have `getPeers`.
+            return;
+        }
+        if (connection) this.eventLog.bindPeerConnection(peerId, connection);
+    }
+
     async connectionDiagnostics(): Promise<PartyConnectionDiagnostics> {
         const room = this.room;
         const joinedAt = this.joinedAt;

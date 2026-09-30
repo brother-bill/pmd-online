@@ -111,13 +111,18 @@ describe('PartyRejoinService', () => {
     let run: DungeonRunService;
     let relayLock: FakeRelayLock;
     let relaySockets: Record<string, { readyState: number }>;
-    let eventLog: { system: ReturnType<typeof vi.fn> };
+    let eventLog: {
+        system: ReturnType<typeof vi.fn>;
+        rejoin: ReturnType<typeof vi.fn>;
+        page: ReturnType<typeof vi.fn>;
+        relaySockets: ReturnType<typeof vi.fn>;
+    };
 
     beforeEach(() => {
         vi.useFakeTimers();
         relayLock = new FakeRelayLock();
         relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
-        eventLog = { system: vi.fn() };
+        eventLog = { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn() };
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: FakeSession },
@@ -456,6 +461,28 @@ describe('PartyRejoinService', () => {
             expect(follow).toHaveBeenCalledWith(dungeonAnswer);
         });
 
+        it('logs every status transition and how the follow ended (doc 52 §4)', async () => {
+            await rejoinSuccessfully();
+            rejoin.followRejoinedParty(vi.fn());
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            rejoin.noteFollowBlocked('sos');
+            expect(eventLog.rejoin.mock.calls).toEqual([
+                ['rejoining'],
+                ['rejoined'],
+                ['follow dungeon'],
+                ['follow blocked:sos'],
+            ]);
+            // The attempt's relay sockets, handed over as their reader: the log counts them.
+            expect(eventLog.relaySockets.mock.calls[0][0]()).toBe(relaySockets);
+        });
+
+        it('logs a hub answer as `follow none`', async () => {
+            await rejoinSuccessfully();
+            rejoin.followRejoinedParty(vi.fn());
+            vi.advanceTimersByTime(BALANCE.partyWhereaboutsWaitMs);
+            expect(eventLog.rejoin).toHaveBeenLastCalledWith('follow none');
+        });
+
         it('lands on the hub when nobody claims a run', async () => {
             await rejoinSuccessfully();
             const follow = vi.fn();
@@ -733,6 +760,13 @@ describe('PartyRejoinService', () => {
             expect(recallParty()?.code).toBe('QK7PW3');
         });
 
+        it('logs every pagehide, in a party or not, with whether the page is kept', () => {
+            pageTransition('pagehide', false);
+            session.joinParty('QK7PW3');
+            pageTransition('pagehide', true);
+            expect(eventLog.page.mock.calls).toEqual([['pagehide persisted=false'], ['pagehide persisted=true']]);
+        });
+
         it('touches nothing on pagehide outside a party', () => {
             const leaves = session.leaves;
             pageTransition('pagehide', false);
@@ -803,6 +837,14 @@ describe('PartyRejoinService', () => {
             session.peerAppears();
             setVisibility('visible');
             expect(relayLock.held).toBe(false);
+        });
+
+        it('logs every visibility change with the relay sockets at that moment, in a party or not', () => {
+            setVisibility('hidden');
+            setVisibility('visible');
+            expect(eventLog.page.mock.calls).toEqual([['hidden'], ['visible']]);
+            expect(eventLog.relaySockets).toHaveBeenCalledTimes(2);
+            expect(eventLog.relaySockets.mock.lastCall![0]()).toBe(relaySockets);
         });
 
         it('touches nothing outside a party', () => {

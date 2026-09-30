@@ -112,6 +112,8 @@ describe('issue report', () => {
             hostChanges: 1,
             desyncs: 2,
             recoveries: 1,
+            // Nothing known: the log was handed no connectivity line.
+            connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
             log: {
                 entries: 3,
                 dropped: 0,
@@ -147,6 +149,54 @@ describe('issue report', () => {
         expect(summary.links.every(link => link.peer === '[peer]')).toBe(true);
         expect(JSON.stringify(summary)).not.toContain(BOB);
         expect(JSON.stringify(summary)).not.toContain(NAME);
+    });
+
+    it('carries the connectivity line: route per alias, local types, TURN, last rejoin (doc 52 §4)', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({
+            ...input,
+            log: facts({
+                connectivity: {
+                    routes: [
+                        { peer: 'P1', route: 'relayed' },
+                        { peer: 'pc3', route: 'direct-nat' },
+                    ],
+                    localCandidates: ['relay', 'host'],
+                    turn: true,
+                    rejoin: 'follow blocked:raid-week',
+                },
+            }),
+        });
+        expect(summary.connectivity).toEqual({
+            routes: [
+                { peer: 'P1', route: 'relayed' },
+                { peer: 'pc3', route: 'direct-nat' },
+            ],
+            localCandidates: ['host', 'relay'],
+            turn: true,
+            rejoin: 'follow blocked:raid-week',
+        });
+    });
+
+    it('writes down nothing in the connectivity line that is not an alias or an enum', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({
+            ...input,
+            log: facts({
+                connectivity: {
+                    routes: [{ peer: BOB, route: '203.0.113.77' as never }],
+                    localCandidates: ['host', '203.0.113.77' as never],
+                    turn: 'turn:turn.example' as never,
+                    rejoin: `rejoined ${CODE}`,
+                },
+            }),
+        });
+        expect(summary.connectivity).toEqual({
+            routes: [{ peer: '[peer]', route: 'unknown' }],
+            localCandidates: ['host'],
+            turn: null,
+            rejoin: null,
+        });
     });
 
     it('outside a party and off a floor, reads solo with no host and no floor', () => {
