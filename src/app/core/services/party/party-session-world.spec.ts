@@ -121,6 +121,7 @@ function harness() {
     const run = {
         describeForParty: vi.fn(() => ({ dungeonId: 'tiny-woods', runSeed: 7 })),
         dungeon: () => null,
+        notePartyPresence: () => undefined,
     };
 
     TestBed.configureTestingModule({

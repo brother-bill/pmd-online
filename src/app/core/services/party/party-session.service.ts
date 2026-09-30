@@ -1,5 +1,5 @@
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { Injectable, InjectionToken, Injector, computed, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
@@ -579,6 +579,13 @@ export class PartySessionService {
         // evolution is deliberately quiet: presence describes only slot 0.
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
+        });
+        // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
+        // hears every time a party with peers appears or empties; the run
+        // service decides what a report means for the run in progress.
+        effect(() => {
+            const present = this.isActive() && this.peers().length > 0;
+            untracked(() => this.injector.get(DungeonRunService).notePartyPresence(present));
         });
     }
 

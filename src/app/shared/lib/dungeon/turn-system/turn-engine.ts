@@ -5424,8 +5424,11 @@ export class TurnEngine implements TurnEngineContext {
             // (doc 30 §3.3) — the recruit takes the fallen wild's tile, so
             // this is the same square the KO just played on.
             emitColumn('recruit-joined', { at: candidate.position });
+            // On a party floor the recruit joins the roster with no body
+            // (doc 51 §3 E), so whoever stands on that tile is somebody
+            // else — only a fresh, untracked ally gets its PP set up.
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit)
+            if (recruit?.isAlly && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
                 this.ppTracker.initEntity(
                     recruit.id,
                     recruit.moves,
