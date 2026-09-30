@@ -15,10 +15,63 @@ export interface CrashReportContext {
     level?: 'error' | 'warning';
 }
 
-/** The slice of the Sentry browser SDK (and its Loader Script's stub) used here. */
+/** A file a feedback report carries (the SDK's `Attachment`, as far as it is used). */
+export interface FeedbackAttachment {
+    filename: string;
+    data: string;
+    contentType: string;
+}
+
+/** A player's report, as `captureFeedback` takes it. No name, no email: ever. */
+export interface FeedbackReport {
+    message: string;
+    tags: Record<string, string>;
+    attachments: FeedbackAttachment[];
+}
+
+/**
+ * How a feedback send ended, as far as this device can know it:
+ *  - `sent`: Sentry answered the upload with a 2xx;
+ *  - `blocked`: the loader or its bundle never ran (an ad blocker, offline),
+ *    or the upload failed, or no answer came within
+ *    `BALANCE.issueReportSendTimeoutMs`;
+ *  - `unavailable`: this build has no tracker (dev, e2e), or the SDK it
+ *    loaded cannot send feedback.
+ * Only `sent` may be told to the player as sent.
+ */
+export type FeedbackOutcome = 'sent' | 'blocked' | 'unavailable';
+
+/** The transport's answer to an upload: a status code on success, `{}` on a network failure. */
+interface SentrySendResponse {
+    statusCode?: number;
+}
+
+/** The SDK client's hook bus, for `afterSendEvent` (SDK ≥ 8). Returns its unsubscribe. */
+interface SentryClientLike {
+    on?(
+        hook: 'afterSendEvent',
+        callback: (event: { event_id?: string }, response: SentrySendResponse | undefined) => void,
+    ): (() => void) | void;
+}
+
+/**
+ * The slice of the Sentry browser SDK (and its Loader Script's stub) used
+ * here. The stub carries `captureException` / `captureMessage` (queued until
+ * the bundle runs) and `onLoad`; `captureFeedback` and `getClient` exist
+ * only once the bundle has run, which is why they are optional and read at
+ * send time (`captureFeedback` is SDK ≥ 8; the live loader serves 10.75.3,
+ * checked 2026-09-30).
+ */
 interface SentryLike {
     captureException(error: unknown, context?: object): unknown;
     captureMessage(message: string, context?: object): unknown;
+    captureFeedback?(
+        feedback: { message: string; tags?: Record<string, string> },
+        hint?: { attachments?: FeedbackAttachment[] },
+    ): string;
+    getClient?(): SentryClientLike | undefined;
+    /** The loader's: runs `callback` once the SDK bundle has run and `init` has happened. */
+    onLoad?(callback: () => void): void;
 }
 
 /** The Loader Script's `Sentry` once its bundle has run, as `sentryOnLoad` sees it. */
@@ -32,7 +85,11 @@ type SentryWindow = Window & {
     sentryOnLoad?: () => void;
 };
 
-type Pending = (sentry: SentryLike) => void;
+interface Pending {
+    send: (sentry: SentryLike) => void;
+    /** Told when the loader could not be fetched, so a caller waiting on it can stop. */
+    blocked?: () => void;
+}
 
 /** The integration shape the SDK hands `integrations`; only the name is read. */
 interface SentryIntegration {
@@ -113,6 +170,10 @@ export function sentryInitOptions(version: string): SentryInitOptions {
  *
  * Every report is ALSO logged, so a support session with devtools open sees
  * the same tags the tracker would have.
+ *
+ * The player's own issue report (doc 51 §6) goes the same way, as Sentry
+ * User Feedback on the same project (`captureFeedback`): its own quota
+ * category, and it shares a release with the errors around it.
  */
 @Injectable({ providedIn: 'root' })
 export class CrashReportService {
@@ -124,13 +185,77 @@ export class CrashReportService {
 
     captureException(error: unknown, context: CrashReportContext): void {
         console.error('[crash-report]', context.tags, error);
-        this.withSentry(sentry => sentry.captureException(error, context));
+        this.withSentry({ send: sentry => sentry.captureException(error, context) });
     }
 
     captureMessage(message: string, context: CrashReportContext): void {
         const log = context.level === 'warning' ? console.warn : console.error;
         log('[crash-report]', message, context.tags);
-        this.withSentry(sentry => sentry.captureMessage(message, context));
+        this.withSentry({ send: sentry => sentry.captureMessage(message, context) });
+    }
+
+    /**
+     * A player's issue report (doc 51 §6), as Sentry User Feedback on the same
+     * project: the message, searchable tags and the attachments, with no name
+     * and no email. Not deduplicated or capped like the error paths — the
+     * player pressed Send.
+     *
+     * Resolves how it ended (`FeedbackOutcome`). `sent` means Sentry answered
+     * the upload with a 2xx, read off the client's `afterSendEvent` for this
+     * event's id; handing the event to the SDK is not enough to say so. With
+     * no tracker configured the report is logged to the console instead and
+     * nothing is fetched.
+     */
+    captureFeedback(report: FeedbackReport): Promise<FeedbackOutcome> {
+        console.info('[crash-report] feedback', report.tags, report.message, {
+            attachments: report.attachments.map(file => file.filename),
+        });
+        if (!environment.sentryLoaderUrl) return Promise.resolve('unavailable');
+        return new Promise(resolve => {
+            let unsubscribe: (() => void) | void = undefined;
+            let settled = false;
+            let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+            const finish = (outcome: FeedbackOutcome) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                unsubscribe?.();
+                resolve(outcome);
+            };
+            timer = setTimeout(() => finish('blocked'), BALANCE.issueReportSendTimeoutMs);
+            const sendFeedback = (sentry: SentryLike) => {
+                // Given up on already: a bundle that turns up after the
+                // player was told "not sent" must not send it after all.
+                if (settled) return;
+                const client = sentry.getClient?.();
+                if (typeof sentry.captureFeedback !== 'function' || typeof client?.on !== 'function') {
+                    finish('unavailable');
+                    return;
+                }
+                const ours: { eventId?: string } = {};
+                // Subscribed before the capture; the upload answers
+                // asynchronously, so the id is known by the time it does.
+                unsubscribe = client.on('afterSendEvent', (event, response) => {
+                    if (ours.eventId === undefined || event?.event_id !== ours.eventId) return;
+                    const status = response?.statusCode;
+                    finish(status !== undefined && status >= 200 && status < 300 ? 'sent' : 'blocked');
+                });
+                ours.eventId = sentry.captureFeedback(
+                    { message: report.message, tags: report.tags },
+                    { attachments: report.attachments },
+                );
+            };
+            this.withSentry({
+                // The stub can queue an error, but it has no `captureFeedback`
+                // to queue: wait for the bundle. A bundle that never arrives
+                // (blocked after the loader got through) ends at the timer.
+                send: sentry =>
+                    typeof sentry.onLoad === 'function'
+                        ? sentry.onLoad(() => sendFeedback(sentry))
+                        : sendFeedback(sentry),
+                blocked: () => finish('blocked'),
+            });
+        });
     }
 
     /**
@@ -168,19 +293,19 @@ export class CrashReportService {
         this.captureException(error, { tags: { where }, ...(fingerprint ? { fingerprint } : {}) });
     }
 
-    private withSentry(send: Pending): void {
+    private withSentry(pending: Pending): void {
         const url = environment.sentryLoaderUrl;
         if (!url) return;
         const view = this.document.defaultView as SentryWindow | null;
         if (view?.Sentry) {
-            send(view.Sentry);
+            pending.send(view.Sentry);
             return;
         }
         if (this.loading) {
-            this.loading.push(send);
+            this.loading.push(pending);
             return;
         }
-        const queue: Pending[] = [send];
+        const queue: Pending[] = [pending];
         this.loading = queue;
         // The loader's contract: define `sentryOnLoad` BEFORE the script is
         // added, and call `Sentry.init` inside it. The loader calls it once
@@ -198,12 +323,17 @@ export class CrashReportService {
         script.onload = () => {
             this.loading = null;
             const sentry = view?.Sentry;
-            if (sentry) for (const pending of queue) pending(sentry);
+            for (const waiting of queue) {
+                if (sentry) waiting.send(sentry);
+                else waiting.blocked?.();
+            }
         };
         // A blocked tracker (an ad blocker, offline) drops the reports it was
-        // holding; the console already has them.
+        // holding; the console already has them. A caller waiting on the
+        // send (the issue report) is told, so it can offer the copy instead.
         script.onerror = () => {
             this.loading = null;
+            for (const waiting of queue) waiting.blocked?.();
         };
         this.document.head.appendChild(script);
     }

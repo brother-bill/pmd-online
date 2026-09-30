@@ -7,6 +7,9 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
+import { FullViewPanels } from '../../overlays/full-view/full-view-panels';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -202,6 +205,14 @@ import {
                 </span>
             </p>
 
+            <!-- Doc 51 §6: the player's issue report, opened over this
+                 dialog so Done still leads back to where they were. -->
+            <div class="report-row">
+                <button type="button" class="pmd-button issue-report" (click)="openIssueReport()">
+                    {{ t('story.issueReport.open') }}
+                </button>
+            </div>
+
             <div class="actions" pmdDialogFooter>
                 <button type="button" class="pmd-button" (click)="dialogRef.close()">Done</button>
             </div>
@@ -266,6 +277,13 @@ import {
 
             .version-revision {
                 opacity: 0.85;
+            }
+
+            .report-row {
+                display: flex;
+                justify-content: flex-start;
+                margin-bottom: 12px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
             .row {
@@ -358,6 +376,9 @@ export class AudioSettingsDialogComponent {
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly auth = inject(PmdAuthService);
     private readonly injector = inject(Injector);
+    private readonly dialogs = inject(DialogService);
+    /** Present when this dialog is a panel over a full-view surface (the café). */
+    private readonly panels = inject(FullViewPanels, { optional: true });
 
     /** A link start that did not leave the page, and why. */
     protected readonly linkNotice = signal('');
@@ -463,6 +484,10 @@ export class AudioSettingsDialogComponent {
 
     protected t(key: string): string {
         return this.trans.instant(key) as string;
+    }
+
+    protected openIssueReport(): void {
+        openIssueReport(this.dialogs, this.panels);
     }
 
     protected onReduceMotionToggle(event: Event): void {

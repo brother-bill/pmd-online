@@ -542,6 +542,33 @@ release.
 - In dev and e2e (`sentryLoaderUrl` empty) the send logs to the console, like
   `captureMessage` does today.
 
+*Landed (2026-09-30):* `issue-report.ts` (the summary, tags, attachments,
+copy text), `IssueReportService`, `IssueReportDialogComponent`, and
+`CrashReportService.captureFeedback`. The live loader was checked that day:
+it serves `@sentry/browser` 10.75.3 (`bundle.tracing.replay.min.js`), which
+has `captureFeedback`, hint attachments and the client's `afterSendEvent`
+hook. No project setting needs to change. Choices the plan left open:
+- **"Sent" means Sentry answered the upload with a 2xx.** That status is
+  read off `afterSendEvent` for this event's id. Handing the event to the SDK
+  is not enough. A loader that errors, a bundle that never runs, a non-2xx
+  answer or `BALANCE.issueReportSendTimeoutMs` (20 s) all read `blocked`. A
+  bundle that turns up after the timeout sends nothing. An SDK without
+  `captureFeedback` or `getClient().on`, or an empty loader URL, reads
+  `unavailable`.
+- **The loader's stub has no `captureFeedback`.** Its stub methods are init,
+  capture*, withScope and showReportDialog. So the send waits on the stub's
+  `onLoad` for the real bundle.
+- **The message is optional.** A pad cannot type, and the log alone is still
+  a report. Sentry receives a fixed English placeholder for an empty
+  message.
+- **The attachments are `issue-summary.json` and `mp-event-log.json`.** The
+  tags are `build`, `party.size`, `in_world`, `location`, `floor.host` and
+  `desyncs`.
+- **Blocked offers Try again beside Copy report.** Unavailable offers only
+  Copy.
+- **Over the 3D café, the dialog opens as a full-view panel,** like the
+  Options dialog it came from.
+
 ## §7 Zosma shares the layer
 
 The world room is a different transport (WebSocket through `apps/pmd-world`)
