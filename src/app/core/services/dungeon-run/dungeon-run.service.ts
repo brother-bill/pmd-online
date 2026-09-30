@@ -292,6 +292,19 @@ export class DungeonRunService {
      */
     private _pinnedSeed: number | null = null;
 
+    /**
+     * Is this a PARTY run (doc 10 §1: leader-only, no local allies)? A latch,
+     * not a read of `peers()`: true when a party with peers was present as
+     * the run started, or at any point during it, and it stays true until the
+     * run ends. `peers()` is presence, which a link blip empties, and a floor
+     * built in that gap used to field the saved party on one screen only
+     * (doc 51 §3 E). Fed by `notePartyPresence`; read by `mayFieldLocalAllies`.
+     */
+    private readonly _partyRun = signal(false);
+    readonly partyRun = this._partyRun.asReadonly();
+    /** The session's last word on `notePartyPresence`, for the next run start. */
+    private _partyPresent = false;
+
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
@@ -310,6 +323,17 @@ export class DungeonRunService {
         if (this.isRaid()) return 'raid';
         if (this.isDojo()) return 'dojo';
         return 'expedition';
+    }
+
+    /**
+     * `PartySessionService` reports whether a party with peers is present
+     * (active, and at least one peer's presence heard). Present during a run
+     * latches `partyRun`; the value is also kept for the next run start. An
+     * absent report never clears the latch — only the run ending does.
+     */
+    notePartyPresence(present: boolean): void {
+        this._partyPresent = present;
+        if (present && this.isActive()) this._partyRun.set(true);
     }
 
     /**
@@ -341,6 +365,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(this._partyPresent);
     }
 
     /**
@@ -365,6 +390,7 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._dojoUnrestricted.set(unrestricted);
         this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(this._partyPresent);
         return true;
     }
 
@@ -377,6 +403,7 @@ export class DungeonRunService {
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
         this._sparring.set(payload);
+        this._partyRun.set(this._partyPresent);
     }
 
     /**
@@ -447,6 +474,7 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
         this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(this._partyPresent);
         return true;
     }
 
@@ -494,6 +522,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(this._partyPresent);
     }
 
     /**
@@ -529,6 +558,7 @@ export class DungeonRunService {
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
+        this._partyRun.set(false);
         this._resume = null;
         this._joiningInProgress = false;
         this._missionPlan = null;
