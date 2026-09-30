@@ -131,11 +131,11 @@ import { locationKeyFor } from '../../../config/scene-registry';
             <div class="wait-line" role="status" aria-live="polite">
                 {{ t('story.party.waiting-on', { names: wait.names, seconds: wait.seconds }) }}
             </div>
-            } @else if (ownClock(); as seconds) {
+            } @else if (ownClock(); as clock) {
             <!-- Our own turn clock, in words: the sprite's countdown is
                  visual, and this is what a screen reader hears instead. -->
             <div class="wait-line" role="status" aria-live="polite">
-                {{ t('story.party.your-clock', { seconds }) }}
+                {{ t('story.party.your-clock', { seconds: clock.seconds }) }}
             </div>
             }
             <!-- Readouts first, then the rail's buttons -->
@@ -730,13 +730,14 @@ export class PartySidebarComponent implements OnDestroy {
      * that the turn is about to be skipped when a sighted player would see
      * it. Null in solo, before the grace, and once we have acted.
      */
-    protected ownClock(): number | null {
+    protected ownClock(): { seconds: number } | null {
         if (!this.floorSync.isSyncing() || !this.floorSync.myTurn()) return null;
         this.clockTick();
         const mine = visibleTurnClocks(this.floorSync.turnClocks(), Date.now()).find(
             view => view.peerId === this.session.selfId,
         );
-        return mine?.seconds ?? null;
+        // An object, not the number: 0s left is still a line to read
+        return mine ? { seconds: mine.seconds } : null;
     }
 
     /** Per-peer round status chip — only players the round is gated on. */
