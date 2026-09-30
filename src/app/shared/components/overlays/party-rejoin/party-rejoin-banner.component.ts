@@ -1,7 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../../../core/services/party/party-rejoin.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
+
+/** The banner's pad actions, namespaced. */
+const PAD = {
+    /** Try again, when the banner offers it. */
+    RETRY: 'pmdRejoinRetry',
+    /** The banner's "no": Cancel while in flight, Dismiss otherwise. */
+    CLOSE: 'pmdRejoinClose',
+} as const;
+
+/** Y and X: the two face buttons the square's walker leaves free (A talks, B runs). */
+export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepadButton.X } as const;
 
 /**
  * "Rejoining ABC123…" (owner, 2026-09-21).
@@ -9,7 +24,16 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
  * The rejoin is automatic but never silent and never irreversible: a player
  * who refreshed in order to LEAVE a party must be able to get out, so the
  * in-flight state carries a Cancel that leaves the room and forgets the code.
- * Every other state is a report the player can dismiss.
+ * A window that found nobody (or no network) offers Try again beside
+ * Dismiss (doc 52 §3.2); Dismiss is where the code is forgotten. Every other
+ * state is a report the player can dismiss.
+ *
+ * Every button is a real button, so keyboard (Tab, Enter/Space) and touch
+ * reach it as they reach anything. A pad reaches it through Y (Try again)
+ * and X (Cancel / Dismiss), shown on the buttons while a pad is the device
+ * in use — but only in the square with no dialog up: the rejoin runs on hub
+ * entry, and a banner that outlived it must not take X or Y from a dungeon
+ * or a dialog.
  *
  * Screen space (a sibling of the canvas in `phaser-game.component.html`), so
  * lengths are real px, `--ui-font-scale` is 1, and the line-height is an
@@ -27,12 +51,20 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
         @if (rejoin.notifying()) {
         <div class="banner" role="status">
             <span class="text">{{ message() }}</span>
-            @if (rejoin.status() === 'rejoining' || rejoin.status() === 'retrying') {
+            @if (rejoin.status() === 'rejoining') {
             <button type="button" class="pmd-button action" (click)="rejoin.cancel()">
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
                 Cancel
             </button>
             } @else {
+            @if (rejoin.canTryAgain()) {
+            <button type="button" class="pmd-button action" (click)="rejoin.tryAgain()">
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph }}</span>}
+                Try again
+            </button>
+            }
             <button type="button" class="pmd-button action" (click)="rejoin.dismiss()">
+                @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
                 Dismiss
             </button>
             }
@@ -78,6 +110,13 @@ import { PartySessionService } from '../../../../core/services/party/party-sessi
             .action {
                 flex: 0 0 auto;
                 font-size: 12px;
+                /* A tap target, not only a click one (WCAG 2.5.8). */
+                min-height: 24px;
+            }
+
+            .glyph {
+                margin-right: 4px;
+                color: var(--pmd-gold);
             }
         `,
     ],
@@ -86,25 +125,48 @@ export class PartyRejoinBannerComponent {
     protected readonly rejoin = inject(PartyRejoinService);
     private readonly session = inject(PartySessionService);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly gamepad = inject(LibGamepadService);
+
+    protected readonly retryGlyph = padGlyph(REJOIN_PAD_BUTTONS.retry);
+    protected readonly closeGlyph = padGlyph(REJOIN_PAD_BUTTONS.close);
+
+    constructor() {
+        this.gamepad.registerAction(PAD.RETRY, { gamepad: { buttons: [REJOIN_PAD_BUTTONS.retry] } });
+        this.gamepad.registerAction(PAD.CLOSE, { gamepad: { buttons: [REJOIN_PAD_BUTTONS.close] } });
+        const destroyRef = inject(DestroyRef);
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(event => {
+                if (event.type !== 'down' || event.device === LibGamepadInputDevice.KEYBOARD) return;
+                if (event.action === PAD.RETRY) this.padRetry();
+                else if (event.action === PAD.CLOSE) this.padClose();
+            });
+        destroyRef.onDestroy(() => {
+            this.gamepad.unregisterAction(PAD.RETRY);
+            this.gamepad.unregisterAction(PAD.CLOSE);
+        });
+    }
+
+    /** Pad glyphs on the buttons, while a pad is what the player is holding. */
+    protected padHints(): boolean {
+        return this.inputDevice.device() === 'gamepad';
+    }
 
     protected message(): string {
         const code = this.rejoin.code() ?? '';
+        const seconds = Math.round(this.rejoin.windowMs / 1000);
         switch (this.rejoin.status()) {
             case 'rejoining':
-                return this.rejoin.attempt() === 1
-                    ? `Rejoining party ${code}…`
-                    : `Rejoining party ${code}… Attempt ${this.rejoin.attempt()} of ${this.rejoin.attemptLimit}.`;
-            case 'retrying':
-                return `Party ${code} did not answer yet. Retrying shortly…`;
+                return `Rejoining party ${code}… waiting up to ${seconds} seconds for a teammate.`;
             case 'rejoined':
                 return `Rejoined party ${code}.`;
             case 'empty':
                 // Discovery cannot prove the host vanished; it can only say
-                // that every bounded attempt failed to reach one.
-                return (
-                    `Could not find anyone in party ${code} after ` +
-                    `${this.rejoin.attemptLimit} attempts — you are playing solo.`
-                );
+                // that nobody answered inside the window.
+                return `No teammate in party ${code} answered within ${seconds} seconds — you are playing solo.`;
             case 'offline':
                 return 'Could not reach the signaling network — your party is still saved.';
             case 'full':
@@ -115,5 +177,25 @@ export class PartyRejoinBannerComponent {
             default:
                 return '';
         }
+    }
+
+    private padRetry(): void {
+        if (!this.padReaches() || !this.rejoin.canTryAgain()) return;
+        this.rejoin.tryAgain();
+    }
+
+    private padClose(): void {
+        if (!this.padReaches()) return;
+        if (this.rejoin.status() === 'rejoining') this.rejoin.cancel();
+        else this.rejoin.dismiss();
+    }
+
+    /** The banner is up, the player is in the square, and no dialog owns the pad. */
+    private padReaches(): boolean {
+        return (
+            this.rejoin.notifying() &&
+            !this.dialogs.hasOpenDialogs() &&
+            this.session.localWhereabouts().location === 'hub'
+        );
     }
 }

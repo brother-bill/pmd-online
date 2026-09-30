@@ -185,19 +185,26 @@ export const BALANCE = {
      * TTL keeps yesterday's code from being retried at all; the wait below is
      * what catches a code that died an hour ago but inside the window.
      *
-     * `partyRejoinPeerWaitMs` is how long one discovery/ICE attempt gets to
-     * prove the room has somebody in it. `partyRejoinBackoffMs` gives the
-     * public signaling mesh two fresh, bounded attempts: relay selection and
-     * announcements can miss one another without the room itself being dead.
+     * `partyRejoinWindowMs` is how long ONE room is held open for a
+     * teammate to turn up (doc 52 §3.2). One window, never a leave-and-retry:
+     * `selfId` is fixed per page load, so a retry re-announces the SAME id to
+     * a peer that may still hold its half-finished offer, and throws away
+     * the pairing that needed a few more seconds. Trystero keeps announcing
+     * and its relay sockets keep reconnecting on their own inside it; 45 s
+     * outlasts a slow relay, a strict NAT's ICE checks and a teammate's tab
+     * waking up. The banner's Try again opens one more.
      *
      * `partyWhereaboutsWaitMs` bounds the follow-up question ("what are you
      * doing?"): peers answer immediately, so anything past this is nobody
-     * being in a run, which is the hub.
+     * being in a run, which is the hub. `partyWhereaboutsRetryMs` re-asks
+     * inside it (doc 52 §3.3 cause 2): the first `whereReq` goes out the
+     * instant OUR end activates the link, and can land before the far end
+     * has activated its own.
      */
     partyRejoinTtlMs: 30 * 60 * 1000,
-    partyRejoinPeerWaitMs: 12_000,
-    partyRejoinBackoffMs: [1_000, 2_500] as const,
+    partyRejoinWindowMs: 45_000,
     partyWhereaboutsWaitMs: 6_000,
+    partyWhereaboutsRetryMs: 1_500,
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**
