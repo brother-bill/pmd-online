@@ -44,7 +44,8 @@ side can offer:
   game never asks for either, so every host candidate it offers is mDNS.
 - **srflx** candidates: the public address and port a STUN server saw.
 - **no relay** candidates, because no TURN server is configured
-  (`connection-diagnostics.ts:26`, "We configure none").
+  (`connection-diagnostics.ts:26`, "We configure none" at `0338252b`;
+  ticket 5 adds TURN for signed-in players and rewrote that comment).
 
 **Why that fails for two iPhones.** In likely order:
 
@@ -132,7 +133,7 @@ Opening TURN is a firewall change, and so the owner's to apply.
 |---|---|---|---|
 | 3478 | UDP | TURN over UDP: the main path | A |
 | 3478 | TCP | TURN over TCP, for networks that block UDP but allow outbound TCP | A |
-| 49152-50151 | UDP | Relay ports (`min-port`/`max-port`). 1000 ports caps concurrent relay allocations. The headroom is for Trystero's offer pool (§2.3) | A |
+| 49152-59151 | UDP | Relay ports (`min-port`/`max-port`), one per allocation. 10 000 ports, sized in §2.3 from the measured 40 allocations per client (60 once phase B adds a third URL), so the rule is opened once for both phases | A |
 | 5349 | TCP | TURNS (TLS) | B |
 | 443 | TCP | TURNS on 443, for firewalls that allow only 443. **Only if nothing on the host already holds 443**: k3s' bundled ServiceLB binds Traefik's 80/443 as host ports even though the firewall hides them. Phase B checks and chooses: turn ServiceLB off for Traefik (it is reached through the tunnel only), or skip 443 | B |
 
@@ -164,7 +165,7 @@ listening-port=3478
 # phase B: tls-listening-port=5349 (+ alt 443), cert/pkey from the cert-manager Secret
 external-ip=2.28.131.7
 min-port=49152
-max-port=50151
+max-port=59151
 fingerprint
 no-tcp-relay
 no-multicast-peers
@@ -180,8 +181,8 @@ denied-peer-ip=192.168.0.0-192.168.255.255
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 # plus the node's own private network (the WireGuard/Hetzner private range) — the chart takes it as a value
-user-quota=24                # allocations per username. PROVISIONAL, see below
-total-quota=500              # under the 1000-port relay range
+user-quota=80                # allocations per username: 2x the measured 40 (below). Phase B: 120
+total-quota=6000             # 150 clients x 40. Phase B: 9000 (150 x 60), still under the 10 000 ports
 max-bps=262144               # 256 kbit/s per allocation; a party's data channel is KB/s (doc 49 §5 C)
 bps-capacity=50000000        # 50 Mbit/s for the whole server: hub-eu-1 hosts other things
 stale-nonce=600
@@ -190,20 +191,49 @@ simple-log
 prometheus                   # :9641, scraped only once the cluster has a scraper; see §2.5
 ```
 
-**Allocations per client are not one per teammate.** Trystero pairs by
-pre-generating a pool of offers, and each offer is its own
-`RTCPeerConnection`. Every PC that has a TURN server gathers a relay candidate
-per TURN URL, so an idle client in a room can hold several allocations before
-anyone arrives. They are released when the offer expires or the PC closes.
-The pool size and offer lifetime are Trystero internals that this worktree
-could not read, since its `node_modules` resolves outside the sandbox.
-Ticket 5 therefore **measures** it: allocations held by one idle client, and
-by a 2-player and a 4-player party, from coturn's log against a local
-coturn. It then writes the numbers here. `user-quota` becomes 2× the
-4-player figure, and `total-quota` and the port range are resized to match.
-Ticket 3 must not treat 24/500/1000 as settled. Only two TURN URLs are
-handed out in phase A (UDP and TCP on 3478), which bounds relay candidates
-at two per PC.
+**Allocations per client are not one per teammate (measured 2026-09-30,
+ticket 5).** Trystero 0.25.2 pairs by pre-generating a pool of offers, and each
+offer is its own `RTCPeerConnection`: `poolSize = 20` in
+`@trystero-p2p/core`'s `offer-pool.mjs`, warmed as the room opens, each
+offer re-made on the same connection after `offerTtl` (57 s). Every such
+connection that has a TURN server gathers one relay candidate per TURN URL,
+so every client holds an allocation per URL on each of its 20 pooled offers
+from the moment it joins, whether anyone else is in the room or not.
+
+`docs/audit/probe-party-connect.mjs --allocations` measured it against a
+local coturn 4.6.1, with the two phase A URLs and one TURN username per page,
+read from coturn's own log every 5 s over a 90 s hold (past one offer
+re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
+
+| Party | Allocations per client, peak = steady | Open peer connections per client |
+|---|---|---|
+| 1 (idle) | 40 | 20 |
+| 2 | 40, both clients | 20–21 |
+| 4 | 40, all four clients | 20–23 |
+
+- **The figure is flat: 20 × the number of TURN URLs.** A party's size does
+  not move it: a teammate's link uses a pooled offer, or an answer that
+  the pool's recycling absorbs. With phase B's `turns:` URL it is 60.
+- It is **held**, not transient: an idle signed-in player in a party room
+  keeps 40 allocations (40 relay ports) for as long as the room is open.
+  They cost ports and quota, not bandwidth; nothing flows through an
+  allocation no pair selected. `room.leave()` released most within 3 s
+  and the rest went when the connections closed.
+- **So `user-quota=24` would have broken TURN rather than capped it.**
+  coturn refuses allocations past the quota, so a client would get relay
+  candidates on 12 of its 20 offers, and a pair meeting on one of the
+  other 8 would have no relay, which is the case TURN exists for.
+- **Sizing.** `user-quota` is 2× the 4-player figure: 80 (one player in
+  two tabs shares one bucketed username, §2.4), 120 in phase B.
+  `total-quota` is sized for **150 signed-in players in party rooms at
+  once**: 6000 in phase A, 9000 in phase B. The relay range is 10 000 ports
+  from phase A, so phase B changes coturn's config and not the firewall.
+  Past 150, raise `total-quota` and the range together, at 40 (or 60) ports
+  a client.
+- Fewer allocations would need Trystero to pool fewer offers, and 0.25.2
+  exposes no option for that. Handing out UDP only would halve it and
+  strand players on networks that block UDP. Neither is worth it at this
+  size.
 
 Denying private peers is what stops a relay from being used as a proxy INTO
 the cluster or the Hetzner private network. It is the one setting whose
@@ -236,6 +266,11 @@ test proves it: an allocation cannot `CreatePermission` for `10.42.0.1`.
   `BALANCE.turnCredentialsTimeoutMs` (1500). **A join never waits longer
   than that and never fails because of TURN.** Signed out, a 503, a timeout
   or a network error all join exactly as today: STUN only.
+  _As built (`TurnCredentialsService`):_ the request itself runs on for up
+  to `turnCredentialsFetchTimeoutMs` (8 s), and a set that lands after the
+  join gave up is applied to the room it missed, as a refresh is (below).
+  A cold phone's slow first fetch therefore costs the room TURN for a few
+  seconds, not for its whole life.
 - **Passed as `turnConfig`, not `rtcConfig`.** `turnConfig` is appended to
   Trystero's default STUN servers, while `rtcConfig.iceServers` would REPLACE
   them. Never set `iceTransportPolicy: 'relay'`: ICE picks a direct route
@@ -246,6 +281,16 @@ test proves it: an allocation cannot `CreatePermission` for `10.42.0.1`.
   calls `pc.setConfiguration({ ...pc.getConfiguration(), iceServers })` with
   the fresh set, so an ICE restart or a network change after expiry does not
   gather with dead credentials.
+  _As built:_ the timer runs only while a party room is open, and a failed
+  refresh retries every `turnCredentialsRetryMs` (60 s) until the old set
+  expires. `setConfiguration` keeps each connection's STUN entries and
+  swaps only the TURN one, since it replaces `iceServers` whole. The same
+  refresh also replaces `turnConfig` on the config object `joinRoom` was
+  given, which Trystero reads again for every connection it builds, so a
+  teammate arriving after the first hour still gets live credentials. Only
+  the pooled offers (§2.3), which `getPeers()` does not list, keep the set
+  they were built with. The side that answers one builds a fresh connection,
+  and a relay candidate on one side is enough.
 - **Expiry during a relayed session.** Whether coturn refreshes an EXISTING
   allocation after the username's timestamp has passed is the one fact this
   plan could not settle from the repo. Ticket 3's acceptance measures it: a
@@ -293,7 +338,7 @@ In order. Each is owner-only: firewall, DNS, credentials, or a live apply.
    (`turn:turn.pmd-online.com:3478?transport=udp`,
    `turn:turn.pmd-online.com:3478?transport=tcp`).
 3. Approve the Terraform apply: the firewall rules (UDP/TCP 3478, UDP
-   49152-50151) and the `turn.pmd-online.com` DNS-only record.
+   49152-59151) and the `turn.pmd-online.com` DNS-only record.
 4. Deploy pmd-turn (Flux or the deploy dispatch), then run the runbook's
    `turnutils_uclient` check.
 5. Deploy api-time (ticket 2 merged). From then on, `GET
@@ -542,8 +587,9 @@ endpoint answers.
   joiner, not only a reloader, can win the election and reset a live floor.
   `floor-rejoin.spec.ts` never tests a joiner that sorts lowest.
 - **Trystero's offer pool and TURN** (§2.3). Pre-generated offers are
-  separate peer connections, so each can take a relay allocation. The quota
-  numbers are provisional until ticket 5 measures them.
+  separate peer connections, and each takes a relay allocation per TURN URL:
+  measured at a flat 40 per client (ticket 5), which is why the quotas and
+  the relay range in §2.3 are an order of magnitude above the first guess.
 - **The legacy relay bridge can go.** `signaling.config.ts` keeps
   `nostr.data.haus` and a spec pins the overlap with pre-2026-09-25 builds.
   The owner has waived older-client support, so ticket 10 drops that rule

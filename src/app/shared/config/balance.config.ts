@@ -255,6 +255,21 @@ export const BALANCE = {
      */
     partyPresenceIntervalMs: 3_000,
     /**
+     * TURN credentials for the party room (doc 52 §2.4,
+     * `TurnCredentialsService`). A join waits at most
+     * `turnCredentialsTimeoutMs` for them and then opens STUN-only, exactly
+     * as before TURN existed; the request itself runs on for up to
+     * `turnCredentialsFetchTimeoutMs`, and an answer that lands late is
+     * applied to the room it missed. A set is re-fetched at
+     * `turnCredentialsRefreshFraction` of its TTL, and a refresh that fails
+     * tries again every `turnCredentialsRetryMs` while the old set is still
+     * valid. api-time throttles the mint at 10 a minute per user.
+     */
+    turnCredentialsTimeoutMs: 1_500,
+    turnCredentialsFetchTimeoutMs: 8_000,
+    turnCredentialsRefreshFraction: 0.75,
+    turnCredentialsRetryMs: 60_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,

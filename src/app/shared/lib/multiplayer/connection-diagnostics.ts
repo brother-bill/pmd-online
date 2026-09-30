@@ -23,8 +23,10 @@ export type CandidateType = 'host' | 'srflx' | 'prflx' | 'relay';
 /**
  * - `direct-lan`: host to host, same network.
  * - `direct-nat`: peer to peer through NAT (STUN-discovered).
- * - `relayed`: through a TURN server. We configure none, so this only
- *   appears once one is added.
+ * - `relayed`: through a TURN server. A signed-in player's party room gets
+ *   api-time's TURN credentials (doc 52 §2.4, `TurnCredentialsService`), and
+ *   ICE picks a relay only for a pair no direct route connects; a guest, or
+ *   a deployment with no TURN server, never reads this.
  * - `unknown`: no selected pair yet, or the stats could not be read.
  */
 export type IceRoute = 'direct-lan' | 'direct-nat' | 'relayed' | 'unknown';
