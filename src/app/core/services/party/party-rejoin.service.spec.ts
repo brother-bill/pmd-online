@@ -4,8 +4,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyWhereabouts, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { PartyRejoinService } from './party-rejoin.service';
-import { PartySessionService } from './party-session.service';
+import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
 import type { PresenceLocation } from './party-session.service';
+import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from './remembered-party';
 
 const SELF = 'aaa-self';
@@ -36,6 +37,8 @@ class FakeSession {
     location: PresenceLocation = 'hub';
     floor = 0;
     private epoch = 0;
+    /** The epoch the last join opened — a leave-and-rejoin moves it. */
+    epochAtLastJoin = -1;
 
     onWhereRequest?: (from: string) => void;
     onWhereabouts?: (payload: PartyWhereabouts, from: string) => void;
@@ -53,6 +56,7 @@ class FakeSession {
         this._refusedFull.set(null);
         this.joined.push(code);
         this._shareCode.set(code);
+        this.epochAtLastJoin = this.epoch;
         rememberParty(code);
         return true;
     };
@@ -85,15 +89,38 @@ class FakeSession {
     }
 }
 
+/** Trystero's relay-reconnect lock, as `relay-reconnect.ts` reads it: one shared hold. */
+class FakeRelayLock {
+    held = false;
+    pauses = 0;
+    resumes = 0;
+    pause = () => {
+        this.pauses += 1;
+        this.held = true;
+    };
+    resume = () => {
+        this.resumes += 1;
+        this.held = false;
+    };
+}
+
 describe('PartyRejoinService', () => {
     let rejoin: PartyRejoinService;
     let session: FakeSession;
     let run: DungeonRunService;
+    let relayLock: FakeRelayLock;
+    let relaySockets: Record<string, { readyState: number }>;
 
     beforeEach(() => {
         vi.useFakeTimers();
+        relayLock = new FakeRelayLock();
+        relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
         TestBed.configureTestingModule({
-            providers: [{ provide: PartySessionService, useClass: FakeSession }],
+            providers: [
+                { provide: PartySessionService, useClass: FakeSession },
+                { provide: RELAY_RECONNECT, useValue: relayLock },
+                { provide: RELAY_SOCKETS, useValue: () => relaySockets },
+            ],
         });
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
         run = TestBed.inject(DungeonRunService);
@@ -107,10 +134,11 @@ describe('PartyRejoinService', () => {
     }
 
     afterEach(() => {
+        vi.restoreAllMocks();
         vi.useRealTimers();
     });
 
-    describe('trying the remembered room', () => {
+    describe('trying the remembered room — one window', () => {
         it('does nothing at all when no party was remembered', () => {
             rejoin.attemptRejoin();
             expect(session.joined).toEqual([]);
@@ -132,42 +160,46 @@ describe('PartyRejoinService', () => {
             await startRejoin();
             session.peerAppears();
             expect(rejoin.status()).toBe('rejoined');
-            // …and the wait timer can no longer pull the rug out.
-            vi.advanceTimersByTime(BALANCE.partyRejoinPeerWaitMs * 2);
+            // …and the window can no longer pull the rug out.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs * 2);
             expect(rejoin.status()).toBe('rejoined');
             expect(session.isActive()).toBe(true);
         });
 
-        it('retries a room before deciding nobody is in it, then clears the code', async () => {
+        it('holds ONE room for the whole window, never leaving and rejoining under the same id', async () => {
             rememberParty('QK7PW3');
             await startRejoin();
-            // The room "joined" fine — that is exactly the trap.
-            expect(session.isActive()).toBe(true);
-            for (const delay of BALANCE.partyRejoinBackoffMs) {
-                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
-                expect(rejoin.status()).toBe('retrying');
-                await vi.advanceTimersByTimeAsync(delay);
-                expect(rejoin.status()).toBe('rejoining');
-            }
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
+            const leavesAtJoin = session.leaves;
+            // Well past where the old loop cut its first attempt off (12 s)
+            // and reopened the room: still the same room, still waiting.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 1);
+            expect(rejoin.status()).toBe('rejoining');
+            expect(session.joined).toEqual(['QK7PW3']);
+            expect(session.leaves).toBe(leavesAtJoin);
+            expect(session.connectionEpoch()).toBe(session.epochAtLastJoin);
+        });
+
+        it('rejoins a teammate who turns up late in the window', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs - 1_000);
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+            expect(session.joined).toEqual(['QK7PW3']);
+        });
+
+        it('leaves an empty room when the window closes, but keeps the code at its original age', async () => {
+            const at = Date.now() - 60_000;
+            rememberParty('QK7PW3', at);
+            await startRejoin();
+            // The join refreshed the stored timestamp; the attempt must not
+            // be what keeps a dead code alive.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
             expect(rejoin.status()).toBe('empty');
             expect(session.isActive()).toBe(false);
-            expect(recallParty()).toBeNull();
-        });
-
-        it('rejoins when the host appears on a bounded retry', async () => {
-            rememberParty('QK7PW3');
-            await startRejoin();
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
-            expect(rejoin.status()).toBe('retrying');
-            expect(recallParty()?.code).toBe('QK7PW3');
-
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinBackoffMs[0]);
-            session.peerAppears();
-
-            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
-            expect(rejoin.status()).toBe('rejoined');
-            expect(session.isActive()).toBe(true);
+            expect(recallParty()).toEqual({ code: 'QK7PW3', at });
+            expect(rejoin.canTryAgain()).toBe(true);
+            expect(rejoin.notifying()).toBe(true);
         });
 
         it('reports a party that filled our seat, and neither retries nor remembers it', async () => {
@@ -180,8 +212,9 @@ describe('PartyRejoinService', () => {
             expect(rejoin.status()).toBe('full');
             expect(rejoin.code()).toBe('QK7PW3');
             expect(rejoin.notifying()).toBe(true);
+            expect(rejoin.canTryAgain()).toBe(false);
             expect(recallParty()).toBeNull();
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs * 4);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs * 2);
             expect(session.joined).toEqual(['QK7PW3']);
             expect(rejoin.status()).toBe('full');
         });
@@ -193,22 +226,21 @@ describe('PartyRejoinService', () => {
 
             session.refusedAsFull();
             expect(rejoin.status()).toBe('full');
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs * 4);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs * 2);
             expect(session.joined).toEqual(['QK7PW3']);
         });
 
-        it('does not let a delayed retry replace a room the player opened', async () => {
+        it('lets go of the window when the player opens a room of their own', async () => {
             rememberParty('QK7PW3');
             await startRejoin();
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
-            expect(rejoin.status()).toBe('retrying');
-
             session.joinParty('AB2CD3');
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinBackoffMs[0]);
+            TestBed.tick();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
 
             expect(session.joined).toEqual(['QK7PW3', 'AB2CD3']);
             expect(session.shareCode()).toBe('AB2CD3');
             expect(rejoin.status()).toBe('idle');
+            expect(recallParty()?.code).toBe('AB2CD3');
         });
 
         it('keeps the code when it is the network that is down, not the party', async () => {
@@ -217,6 +249,7 @@ describe('PartyRejoinService', () => {
             await startRejoin();
             expect(rejoin.status()).toBe('offline');
             expect(recallParty()?.code).toBe('QK7PW3');
+            expect(rejoin.canTryAgain()).toBe(true);
         });
 
         it('tries once per session, even though the hub calls it on every entry', async () => {
@@ -243,7 +276,7 @@ describe('PartyRejoinService', () => {
             expect(recallParty()).toBeNull();
             expect(rejoin.status()).toBe('idle');
             // Cancelling must not leave a timer that fires into the next scene.
-            vi.advanceTimersByTime(BALANCE.partyRejoinPeerWaitMs * 2);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs * 2);
             expect(rejoin.status()).toBe('idle');
         });
 
@@ -254,6 +287,105 @@ describe('PartyRejoinService', () => {
             rejoin.dismiss();
             expect(rejoin.notifying()).toBe(false);
             expect(session.isActive()).toBe(true);
+            expect(recallParty()?.code).toBe('QK7PW3');
+        });
+    });
+
+    describe('Try again, and Dismiss, after a window found nobody', () => {
+        async function windowFoundNobody(at = Date.now() - 60_000): Promise<void> {
+            rememberParty('QK7PW3', at);
+            await startRejoin();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+        }
+
+        it('opens one more window for the same code, and rejoins when somebody is there', async () => {
+            await windowFoundNobody();
+            rejoin.tryAgain();
+            await Promise.resolve();
+            TestBed.tick();
+            expect(rejoin.status()).toBe('rejoining');
+            expect(rejoin.notifying()).toBe(true);
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+        });
+
+        it('lands on empty again when the second window finds nobody either, code still kept', async () => {
+            const at = Date.now() - 60_000;
+            await windowFoundNobody(at);
+            rejoin.tryAgain();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('empty');
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+            expect(recallParty()).toEqual({ code: 'QK7PW3', at });
+        });
+
+        it('is still bounded by the TTL: an aged-out code is dropped, not tried', async () => {
+            await windowFoundNobody();
+            // The banner sat there until the code, not the window, ran out.
+            vi.setSystemTime(Date.now() + BALANCE.partyRejoinTtlMs);
+            rejoin.tryAgain();
+            await Promise.resolve();
+            expect(session.joined).toEqual(['QK7PW3']);
+            expect(rejoin.status()).toBe('idle');
+            expect(rejoin.notifying()).toBe(false);
+            expect(recallParty()).toBeNull();
+        });
+
+        it('does not replace a party the player has joined since', async () => {
+            await windowFoundNobody();
+            session.joinParty('AB2CD3');
+            rejoin.tryAgain();
+            await Promise.resolve();
+            expect(session.shareCode()).toBe('AB2CD3');
+            expect(session.joined).toEqual(['QK7PW3', 'AB2CD3']);
+            expect(rejoin.status()).toBe('idle');
+        });
+
+        it('also offers the network-down case one more go', async () => {
+            rememberParty('QK7PW3');
+            session.canJoin = false;
+            await startRejoin();
+            expect(rejoin.status()).toBe('offline');
+            session.canJoin = true;
+            rejoin.tryAgain();
+            await Promise.resolve();
+            TestBed.tick();
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+        });
+
+        it('is a no-op while a window is still open', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            rejoin.tryAgain();
+            await Promise.resolve();
+            expect(session.joined).toEqual(['QK7PW3']);
+        });
+
+        it('Dismiss forgets the code', async () => {
+            await windowFoundNobody();
+            rejoin.dismiss();
+            expect(rejoin.notifying()).toBe(false);
+            expect(recallParty()).toBeNull();
+        });
+
+        it('Dismiss never forgets a party the player has joined since', async () => {
+            await windowFoundNobody();
+            session.joinParty('AB2CD3');
+            rejoin.dismiss();
+            expect(recallParty()?.code).toBe('AB2CD3');
+        });
+
+        it('Dismiss on the offline report keeps the code for the next boot', async () => {
+            rememberParty('QK7PW3');
+            session.canJoin = false;
+            await startRejoin();
+            rejoin.dismiss();
+            expect(rejoin.notifying()).toBe(false);
+            expect(recallParty()?.code).toBe('QK7PW3');
         });
     });
 
@@ -346,12 +478,9 @@ describe('PartyRejoinService', () => {
             await startRejoin();
             const follow = vi.fn();
             rejoin.followRejoinedParty(follow);
-            for (const delay of BALANCE.partyRejoinBackoffMs) {
-                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs + delay);
-            }
-            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinPeerWaitMs);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
             expect(session.whereRequests).toBe(0);
-            expect(follow).toHaveBeenCalledWith(null);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(null);
         });
 
         it('asks nothing at all outside a rejoin', () => {
@@ -370,6 +499,178 @@ describe('PartyRejoinService', () => {
             rejoin.followRejoinedParty(vi.fn());
             rejoin.followRejoinedParty(vi.fn());
             expect(session.whereRequests).toBe(1);
+            // …and neither does the first question's resend outlive its wait.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs * 3);
+            const asked = session.whereRequests;
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs * 3);
+            expect(session.whereRequests).toBe(asked);
+        });
+
+        it('re-asks every partyWhereaboutsRetryMs inside the wait, then lands on the hub', async () => {
+            await rejoinSuccessfully();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            const resends = Math.ceil(BALANCE.partyWhereaboutsWaitMs / BALANCE.partyWhereaboutsRetryMs) - 1;
+            for (let i = 1; i <= resends; i++) {
+                await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsRetryMs);
+                expect(session.whereRequests).toBe(1 + i);
+            }
+            // A hub answer is not the answer that ends it.
+            session.onWhereabouts?.({ location: 'hub' }, FRIEND);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(null);
+            // Nothing is sent into a question that is over.
+            expect(session.whereRequests).toBe(1 + resends);
+        });
+
+        it('stops re-asking at the first dungeon answer, and answers the caller exactly once', async () => {
+            await rejoinSuccessfully();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            // The first question landed before the far end's link was up;
+            // the resend is what gets through.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsRetryMs);
+            expect(session.whereRequests).toBe(2);
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, 'ccc-third');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs * 2);
+            expect(session.whereRequests).toBe(2);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(dungeonAnswer);
+        });
+
+        it('asks again when Try again finds the party the first window missed', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(null);
+
+            rejoin.tryAgain();
+            await Promise.resolve();
+            TestBed.tick();
+            expect(session.whereRequests).toBe(0);
+            session.peerAppears();
+            expect(session.whereRequests).toBe(1);
+            session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
+            expect(follow).toHaveBeenLastCalledWith(dungeonAnswer);
+            expect(follow).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('the page going away and coming back', () => {
+        function pageTransition(type: 'pagehide' | 'pageshow', persisted: boolean): void {
+            const event = new Event(type);
+            Object.defineProperty(event, 'persisted', { value: persisted });
+            window.dispatchEvent(event);
+            TestBed.tick();
+        }
+
+        it('says goodbye to the party on pagehide, and keeps the code for the reload', () => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+            const leaves = session.leaves;
+            pageTransition('pagehide', false);
+            expect(session.leaves).toBe(leaves + 1);
+            expect(session.isActive()).toBe(false);
+            expect(recallParty()?.code).toBe('QK7PW3');
+        });
+
+        it('touches nothing on pagehide outside a party', () => {
+            const leaves = session.leaves;
+            pageTransition('pagehide', false);
+            expect(session.leaves).toBe(leaves);
+            expect(recallParty()).toBeNull();
+        });
+
+        it('rejoins when the page comes back from the back/forward cache', async () => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+            pageTransition('pagehide', true);
+            pageTransition('pageshow', true);
+            await Promise.resolve();
+            TestBed.tick();
+            expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+            expect(rejoin.status()).toBe('rejoining');
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+        });
+
+        it('does not rejoin on an ordinary pageshow, or one after a pagehide that left nothing', async () => {
+            pageTransition('pageshow', false);
+            pageTransition('pagehide', true);
+            pageTransition('pageshow', true);
+            await Promise.resolve();
+            expect(session.joined).toEqual([]);
+        });
+
+        it('abandons its own window on pagehide rather than letting it fire into a restored page', async () => {
+            rememberParty('QK7PW3');
+            await startRejoin();
+            pageTransition('pagehide', true);
+            expect(rejoin.status()).toBe('idle');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+            expect(rejoin.status()).toBe('idle');
+            expect(recallParty()?.code).toBe('QK7PW3');
+        });
+    });
+
+    describe('the relay nudge on returning to the foreground', () => {
+        let visibility: DocumentVisibilityState;
+
+        beforeEach(() => {
+            visibility = 'visible';
+            vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+        });
+
+        function setVisibility(next: DocumentVisibilityState): void {
+            visibility = next;
+            document.dispatchEvent(new Event('visibilitychange'));
+        }
+
+        it('holds the reconnect lock while hidden in a party, and releases it on return', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            expect(relayLock.held).toBe(true);
+            // A second hidden event (some browsers repeat it) takes nothing twice.
+            setVisibility('hidden');
+            expect(relayLock.pauses).toBe(1);
+            setVisibility('visible');
+            expect(relayLock.held).toBe(false);
+            expect(relayLock.resumes).toBe(1);
+        });
+
+        it('releases it even when links came back live, so no relay is parked for good', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            session.peerAppears();
+            setVisibility('visible');
+            expect(relayLock.held).toBe(false);
+        });
+
+        it('touches nothing outside a party', () => {
+            setVisibility('hidden');
+            setVisibility('visible');
+            expect(relayLock.pauses).toBe(0);
+            expect(relayLock.resumes).toBe(0);
+        });
+
+        it('leaves the lock to Trystero while the browser says it is offline', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            setVisibility('visible');
+            expect(relayLock.resumes).toBe(0);
+            // A later hide is ours again.
+            setVisibility('hidden');
+            expect(relayLock.pauses).toBe(2);
+        });
+
+        it('never leaves the process-wide lock held by a service that is gone', () => {
+            session.joinParty('QK7PW3');
+            setVisibility('hidden');
+            TestBed.resetTestingModule();
+            expect(relayLock.held).toBe(false);
         });
     });
 });
