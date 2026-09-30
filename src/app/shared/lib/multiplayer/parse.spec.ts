@@ -1069,6 +1069,7 @@ describe('parse gate — presence', () => {
         spa: 28,
         spd: 22,
         mega: '',
+        shiny: 1,
         mvs: 'Ember,Tackle,Quick Attack',
         rc: 0,
         vf: 1,
@@ -1106,7 +1107,7 @@ describe('parse gate — presence', () => {
             name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
             accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
             dir: 1, mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
-            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
+            stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
         };
         for (const [key, value] of Object.entries(wrong)) {
             expect(parsePresence({ ...presence, [key]: value }), key).toBeNull();

@@ -38,16 +38,7 @@ function makeManifest(animNames: string[]): PokemonManifest {
                         },
                     ]),
                 ),
-                metadata: {
-                    id: '0000',
-                    name: 'Normal',
-                    isShiny: false,
-                    isFemale: false,
-                    isMega: false,
-                    isGigantamax: false,
-                    isAltcolor: false,
-                    path: '0000',
-                },
+                metadata: { id: '0000', name: '0000', path: '0000' },
             },
         },
     };
@@ -233,5 +224,84 @@ describe('PokemonLoaderService eviction', () => {
         service.unloadPokemon('0352');
 
         for (const destroy of destroys) expect(destroy).toHaveBeenCalled();
+    });
+});
+
+/**
+ * Coats (owner report 2026-09-30). The variant table is Charizard's on the
+ * live CDN, plain Mega_X flagged `is_shiny` and all: a loader that trusted
+ * the flags — or read camelCase ones that never existed — never switched.
+ */
+describe('PokemonLoaderService coats', () => {
+    let service: PokemonLoaderService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(PokemonLoaderService);
+    });
+
+    function charizard(): PokemonManifest {
+        const base = makeManifest(['Idle', 'Walk']).variants['0000'];
+        const variant = (id: string, name: string, flags: object = {}) => ({
+            animations: base.animations,
+            metadata: { id, name, path: id.replace(/\//g, '_'), ...flags },
+        });
+        return {
+            id: '0006',
+            name: 'Charizard',
+            default_variant: '0000',
+            variants: {
+                '0000': variant('0000', '0000'),
+                '0000/0001': variant('0000/0001', 'Shiny', { is_shiny: true }),
+                '0001': variant('0001', 'Mega_X', { is_shiny: true, is_mega: true }),
+                '0001/0001': variant('0001/0001', 'Mega_X_Shiny', { is_shiny: true, is_mega: true }),
+            },
+        };
+    }
+
+    /** The variant folders a load fetched atlases from. */
+    const folders = (atlas: ReturnType<typeof vi.fn>, from = 0) =>
+        new Set(
+            atlas.mock.calls
+                .slice(from)
+                .map(call => String(call[1]).match(/sprites\/0006\/([^/]+)\//)?.[1]),
+        );
+
+    it.each([
+        [{}, '0000'],
+        [{ shiny: true }, '0000_0001'],
+        [{ mega: 'Mega-X' }, '0001'],
+        [{ shiny: true, mega: 'Mega-X' }, '0001_0001'],
+    ])('%o loads only the %s folder', async (coat, folder) => {
+        const { scene, atlas } = makeFakeScene(charizard());
+        const manager = await service.loadPokemon(scene, '0006', 'Charizard', {
+            ...coat,
+            animations: ['Idle'],
+        });
+        expect(manager?.getCurrentVariant()?.path).toBe(folder);
+        // Picked before the first atlas load, not switched to after it: a
+        // shiny never pays for the normal coat's atlases too.
+        expect(folders(atlas)).toEqual(new Set([folder]));
+    });
+
+    it('gives every coat of a species its own manager', async () => {
+        const { scene } = makeFakeScene(charizard());
+        const coats = [{}, { shiny: true }, { mega: 'Mega-X' }, { shiny: true, mega: 'Mega-X' }];
+        const managers = [];
+        for (const coat of coats) {
+            managers.push(await service.loadPokemon(scene, '0006', 'Charizard', { ...coat, animations: ['Idle'] }));
+        }
+        expect(new Set(managers).size).toBe(coats.length);
+        // …and the same coat again is the cached one.
+        expect(
+            await service.loadPokemon(scene, '0006', 'Charizard', { shiny: true, animations: ['Idle'] }),
+        ).toBe(managers[1]);
+    });
+
+    it('a species with no shiny art loads the base coat, without an error', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Idle']));
+        const manager = await service.loadPokemon(scene, '0352', 'Kecleon', { shiny: true });
+        expect(manager).toBeDefined();
+        expect(manager?.getCurrentVariant()?.id).toBe('0000');
     });
 });

@@ -1893,6 +1893,7 @@ const PRESENCE_OPTIONAL: {
     spa: stat,
     spd: stat,
     mega: v => text(v),
+    shiny: bit,
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
     rc: bit,
     vf: bit,

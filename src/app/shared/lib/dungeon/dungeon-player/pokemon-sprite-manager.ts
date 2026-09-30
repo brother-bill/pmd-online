@@ -4,16 +4,29 @@ import { spriteLoadMeter } from './sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../../config/sprite-animation-sets';
 import type { OffsetData } from './accessory-pose';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
+import { pickSpriteVariant } from './sprite-variant';
+import type { SpriteVariant } from './sprite-variant';
 
+/**
+ * A manifest variant's metadata, as the CDN writes it.
+ *
+ * WHAT a variant is — shiny, mega, female, another form — is read off its
+ * `name` by `variantTraits` (sprite-variant.ts), never off the flags. This
+ * type used to promise camelCase `isShiny`/`isMega` flags no manifest has
+ * ever carried, so every shiny and mega lookup found nothing.
+ */
 export interface PokemonVariant {
+    /** Manifest key: '0000', '0000/0001' (shiny), '0001/0001' (mega shiny)… */
     id: string;
+    /** '0000' (the base), 'Shiny', 'Mega_X', 'Mega_X_Shiny', 'Female'… */
     name: string;
-    isShiny: boolean;
-    isFemale: boolean;
-    isMega: boolean;
-    isGigantamax: boolean;
-    isAltcolor: boolean;
     path: string;
+    /** The CDN's own flags — unreliable, see `variantTraits`. Not read. */
+    is_shiny?: boolean;
+    is_female?: boolean;
+    is_mega?: boolean;
+    is_gigantamax?: boolean;
+    is_altcolor?: boolean;
 }
 
 export interface AnimationMetadata {
@@ -237,7 +250,13 @@ export class PokemonSpriteManager {
         return available;
     }
 
-    async initialize(): Promise<void> {
+    /**
+     * Read the manifest and load the first variant: `variant`'s coat when
+     * the CDN has it (`pickSpriteVariant`), the default one otherwise. Picked
+     * here rather than switched to afterwards, so a shiny sprite never
+     * downloads the normal coat's atlases first.
+     */
+    async initialize(variant?: SpriteVariant): Promise<void> {
         const manifestKey = this.getManifestKey();
         this.manifest = this.scene.cache.json.get(manifestKey);
 
@@ -245,7 +264,9 @@ export class PokemonSpriteManager {
             throw new Error(`Manifest not found for Pokemon ${this.pokemonId}`);
         }
 
-        this.currentVariant = this.manifest.default_variant;
+        this.currentVariant =
+            pickSpriteVariant(this.getAvailableVariants(), variant)?.id ??
+            this.manifest.default_variant;
         await this.loadVariant(this.currentVariant);
     }
 
@@ -612,9 +633,10 @@ export class PokemonSpriteManager {
         await this.loadVariant(variantId);
     }
 
+    /** Every variant, `id` being the manifest KEY `switchVariant` takes. */
     getAvailableVariants(): PokemonVariant[] {
         if (!this.manifest) return [];
-        return Object.values(this.manifest.variants).map(v => v.metadata);
+        return Object.entries(this.manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
     }
 
     getCurrentVariant(): PokemonVariant | null {

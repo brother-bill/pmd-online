@@ -68,6 +68,10 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import {
+    peerSpriteIdentity,
+    peerSpriteVariant,
+} from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { getPMDSpriteInfo, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
@@ -231,6 +235,8 @@ export class HubWorldScene extends DistrictScene {
         string,
         {
             species: string;
+            /** Species + coat the body was built in (`peerSpriteIdentity`). */
+            identity: string;
             sprite: Phaser.GameObjects.Sprite;
             shadow: Phaser.GameObjects.Sprite;
             label: Phaser.GameObjects.Text;
@@ -1392,8 +1398,10 @@ export class HubWorldScene extends DistrictScene {
 
         for (const peer of inHub) {
             const existing = this.hubGhosts.get(peer.peerId);
-            if (existing && existing.species !== peer.species) {
-                // Rebuild after a leader change, just like dungeon ghosts.
+            const identity = peerSpriteIdentity(peer, 'town');
+            if (existing && existing.identity !== identity) {
+                // Rebuild after a leader change or a new coat, just like
+                // dungeon ghosts.
                 existing.sprite.destroy();
                 existing.shadow.destroy();
                 existing.label.destroy();
@@ -1438,8 +1446,8 @@ export class HubWorldScene extends DistrictScene {
                 }
                 continue;
             }
-            if (this.hubGhostsLoading.get(peer.peerId) === peer.species) continue;
-            this.hubGhostsLoading.set(peer.peerId, peer.species);
+            if (this.hubGhostsLoading.get(peer.peerId) === identity) continue;
+            this.hubGhostsLoading.set(peer.peerId, identity);
             void this.spawnHubGhost(peer);
         }
     }
@@ -1472,20 +1480,23 @@ export class HubWorldScene extends DistrictScene {
 
     private async spawnHubGhost(peer: PeerPresence): Promise<void> {
         const { peerId, species } = peer;
+        const identity = peerSpriteIdentity(peer, 'town');
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost walks and flourishes like the local player, but its
             // owner's moveset is not ours to read — so it takes the WIDE
             // hub-player set, not a guessed narrow one, and playGhostEmote's
             // driver loads anything else the emote names on demand.
+            // Town coat: the peer's shiny, never a mega (`peerSpriteVariant`).
             const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, species, {
+                ...peerSpriteVariant(peer, 'town'),
                 animations: HUB_PLAYER_ANIMATIONS,
             });
             const latest = this.hubGhostsWanted.get(peerId);
             if (!manager) return;
             if (
                 !latest ||
-                latest.species !== species ||
+                peerSpriteIdentity(latest, 'town') !== identity ||
                 this.hubGhosts.has(peerId) ||
                 !this.scene.isActive()
             ) {
@@ -1513,6 +1524,7 @@ export class HubWorldScene extends DistrictScene {
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);
             this.hubGhosts.set(peerId, {
                 species,
+                identity,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
@@ -1528,7 +1540,7 @@ export class HubWorldScene extends DistrictScene {
         } catch {
             /* ghost sprite is flavor — presence still shows in the sidebar */
         } finally {
-            if (this.hubGhostsLoading.get(peerId) === species) {
+            if (this.hubGhostsLoading.get(peerId) === identity) {
                 this.hubGhostsLoading.delete(peerId);
             }
         }

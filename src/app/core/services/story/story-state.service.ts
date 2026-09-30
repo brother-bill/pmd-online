@@ -23,6 +23,8 @@ export interface StoryCastMember {
     dexNo: number;
     /** Display name — `species.<slug>` i18n key when present, else the species. */
     name: string;
+    /** The member's coat: a shiny hero is shiny in their own cutscenes. */
+    shiny: boolean;
 }
 
 /** A hero + Partner pair — the shape `StoryScript` speaks through. */
@@ -397,6 +399,7 @@ export class StoryStateService {
             species: entry.species,
             dexNo: entry.dexNo,
             name: this.speciesName(entry.species),
+            shiny: entry.shiny === true,
         };
     }
 }

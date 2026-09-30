@@ -25,6 +25,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -1148,6 +1149,7 @@ export class ClubScene extends BaseScene {
             CLUB_WALK.spawnY,
             String(leader?.dexNo ?? 0).padStart(4, '0'),
             CLUB_PLAYER_ANIMATIONS,
+            spriteVariantFor(leader),
         ]) as HubWorldPlayer;
         this.player = player;
 

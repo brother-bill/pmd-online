@@ -130,7 +130,7 @@ function harness() {
                 provide: SaveService,
                 useValue: {
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
-                    getLeader: async () => ({ species: 'Eevee' }),
+                    getLeader: async () => ({ species: 'Eevee', shiny: true }),
                 },
             },
             { provide: DungeonRunService, useValue: run },
@@ -279,7 +279,10 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
                 }
             }
             const full = states.filter(f => f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
-            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee' });
+            // The coat is town-public like the species (a stranger's shiny
+            // shows in Zosma); the mega forme is not a town key at all.
+            expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
+            expect(full).not.toHaveProperty('mega');
         });
 
         it('wears a stable three-hex-digit party tag in a party, and none outside one', async () => {

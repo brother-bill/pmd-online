@@ -75,7 +75,7 @@ function partyBus() {
  */
 describe('party presence — a leader change re-announces the identity', () => {
     const sessions: PartySessionService[] = [];
-    let leader: { species: string; level: number; registered?: boolean } | null;
+    let leader: { species: string; level: number; registered?: boolean; shiny?: boolean } | null;
     let rankPoints: number;
 
     beforeEach(() => {
@@ -152,6 +152,28 @@ describe('party presence — a leader change re-announces the identity', () => {
         // …and it travelled as presence, not as some new channel.
         expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
             expect.objectContaining({ species: 'Charizard', level: 40, vf: 1 }),
+        );
+    });
+
+    it('carries the leader coat, so a shiny made leader re-dresses our ghost', async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        expect(seen()?.shiny).toBe(0);
+
+        leader = { species: 'Pikachu', level: 12, shiny: true };
+        await sender.reannounceIdentity();
+        await settle();
+
+        // Same species: only the coat changed, and it still reached the
+        // receiver through presence — `peerSpriteIdentity` rebuilds on it.
+        expect(seen()?.species).toBe('Pikachu');
+        expect(seen()?.shiny).toBe(1);
+        expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Pikachu', shiny: 1 }),
         );
     });
 

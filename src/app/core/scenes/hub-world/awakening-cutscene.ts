@@ -11,6 +11,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 
 /** Everything the cold open needs from the hub scene. */
 export interface AwakeningContext {
@@ -154,6 +155,7 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
         const hero = await stage.spawn(script.cast.hero.species, well, {
             facing: 'down',
             depth: 40,
+            variant: spriteVariantFor(script.cast.hero),
         });
         if (cancelled) return null;
         hero?.setAlpha(0);
@@ -190,7 +192,10 @@ export async function playAwakeningScene(ctx: AwakeningContext): Promise<StoryTe
         // No exclaim, no emote, no greeting. The Partner simply notices the
         // collapsed stranger and walks over. The silence is the setup.
         const edge = ctx.waypoint('spawn', 130, 40);
-        const partner = await stage.spawn(script.cast.partner.species, edge, { depth: 40 });
+        const partner = await stage.spawn(script.cast.partner.species, edge, {
+            depth: 40,
+            variant: spriteVariantFor(script.cast.partner),
+        });
         if (cancelled || !partner || !hero) return null;
 
         await partner.walkTo({ x: well.x + 26, y: well.y + 8 });

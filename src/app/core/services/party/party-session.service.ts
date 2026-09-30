@@ -270,8 +270,19 @@ export interface PeerPresence {
     def?: number;
     spa?: number;
     spd?: number;
-    /** Mega forme suffix while mega-evolved ('' / absent = base forme). */
+    /**
+     * Mega forme suffix while mega-evolved ('' / absent = base forme).
+     * Dungeon ghosts only: it keeps the last forme fought in after the run,
+     * and town never shows a mega (`peerSpriteVariant(peer, 'town')`).
+     */
     mega?: string;
+    /**
+     * 1 while the leader is shiny (owner report 2026-09-30). IDENTITY, like
+     * `vf`: read off the roster by `loadLocalIdentity`, never patched by a
+     * scene. Every ghost — dungeon, town, Zosma — reads the coat through
+     * `peerSpriteVariant`, and a change rebuilds the ghost. Absent = normal.
+     */
+    shiny?: number;
     /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
@@ -371,6 +382,8 @@ interface PresencePayload {
     spd: number;
     /** Mega forme suffix while mega-evolved ('' = base forme). */
     mega: string;
+    /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
+    shiny: number;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
     /** 1 = already claimed this week's raid legendary (see PeerPresence). */
@@ -635,6 +648,7 @@ export class PartySessionService {
         spa: 0,
         spd: 0,
         mega: '',
+        shiny: 0,
         mvs: '',
         rc: 0,
         vf: 0,
@@ -2001,7 +2015,7 @@ export class PartySessionService {
 
     /**
      * Re-derive the IDENTITY half of presence from the save and push it now:
-     * team name, leader species, rank badge/tier, level, seal.
+     * team name, leader species and coat, rank badge/tier, level, seal.
      *
      * `updateLocalStatus` deliberately cannot carry any of those — they are
      * read off the roster, never patched by a caller — and `loadLocalIdentity`
@@ -2556,6 +2570,9 @@ export class PartySessionService {
                 // Seal state travels with the identity (doc 28 §2); the team
                 // desk re-pushes it whenever the leader or its seal changes.
                 vf: leader?.registered === true ? 1 : 0,
+                // The coat is identity too: a shiny made leader re-dresses
+                // every teammate's ghost of us through the same re-push.
+                shiny: leader?.shiny === true ? 1 : 0,
             };
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.

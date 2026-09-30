@@ -144,3 +144,28 @@ describe('CutsceneStage animation declarations', () => {
         expect(beats).toEqual(['played']);
     });
 });
+
+/**
+ * A cast member's coat (owner report 2026-09-30): the hero is the player's
+ * own leader, so a shiny one is shiny in their story too.
+ */
+describe('CutsceneStage coats', () => {
+    it('stages a coated actor on its own manager, with the declared set', async () => {
+        const { stage, loadPokemon } = makeStage();
+        await stage.ensureLoaded([{ species: CAST, animations: ['Idle', 'Walk'] }]);
+
+        const npc = await stage.spawn(CAST, { x: 0, y: 0 });
+        const hero = await stage.spawn(CAST, { x: 0, y: 0 }, { variant: { shiny: true } });
+
+        expect(loadPokemon).toHaveBeenLastCalledWith(
+            expect.anything(),
+            '0025',
+            CAST,
+            { shiny: true, animations: ['Idle', 'Walk'] },
+        );
+        expect(hero!.driver).not.toBe(npc!.driver);
+        // …and a second shiny of that species reuses the first.
+        await stage.spawn(CAST, { x: 0, y: 0 }, { variant: { shiny: true } });
+        expect(loadPokemon).toHaveBeenCalledTimes(2);
+    });
+});
