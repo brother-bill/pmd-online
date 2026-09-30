@@ -2308,8 +2308,15 @@ describe('FloorSyncService.hostId', () => {
         expect(sync.hostId()).toBe('000-lower');
         expect(sync.currentHostId()).toBe('000-lower');
 
-        // Migration: it leaves, and we claim the floor.
+        // It leaves. Standing aside, we asked for its floor, and no intent
+        // of ours has been ordered on it: until the hold lapses we are
+        // benched, on our own election as on everyone else's (doc 52 §3.3).
         session.presence = [dungeonPresence(PEER, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(false);
+
+        // Migration: the hold lapses, and we claim the floor.
+        vi.advanceTimersByTime(BALANCE.floorSnapshotRequestHoldMs);
         sync.reevaluateHost();
         expect(sync.isHosting()).toBe(true);
         expect(sync.hostId()).toBe(SELF);
