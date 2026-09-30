@@ -123,14 +123,17 @@ function tlsReason(url) {
 
 async function trial(url) {
     const topic = `pmd-probe-${Math.random().toString(36).slice(2)}`;
-    let a;
-    let b;
-    try {
-        [a, b] = await Promise.all([open(url), open(url)]);
-    } catch (error) {
-        const reason = /non-101|network error/.test(error.message) ? await tlsReason(url) : error.message;
+    // allSettled, not all: when one socket fails and the other opened (a
+    // rate-limited relay.damus.io refuses some upgrades), the open one has to
+    // be closed here, or it holds the process open after the table prints.
+    const opened = await Promise.allSettled([open(url), open(url)]);
+    const failed = opened.find(o => o.status === 'rejected');
+    if (failed) {
+        for (const o of opened) if (o.status === 'fulfilled') o.value.socket.close();
+        const reason = /non-101|network error/.test(failed.reason.message) ? await tlsReason(url) : failed.reason.message;
         return { error: reason };
     }
+    const [a, b] = opened.map(o => o.value);
     const subId = Math.random().toString(36).slice(2);
     const result = { openMs: Math.max(a.openMs, b.openMs), echoMs: null, ok: null, note: '' };
     try {
