@@ -73,6 +73,7 @@ import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
+import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { partyTagMark } from '../../../shared/config/party-tag.config';
@@ -271,6 +272,7 @@ export class TestApiService {
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly session = inject(PartySessionService);
+    private readonly mpEventLog = inject(MpEventLogService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
@@ -1210,6 +1212,11 @@ export class TestApiService {
              * this instead of out-sleeping the interval.
              */
             chatReady: () => this.chat.canSend(),
+            /**
+             * The multiplayer event log (doc 51 §5): party, world and floor
+             * sync on one clock, peers as aliases, no payloads. A copy.
+             */
+            mpLog: () => this.mpEventLog.snapshot(),
             chatLog: () =>
                 this.chat.entries().map(e => ({
                     peerId: e.peerId,
