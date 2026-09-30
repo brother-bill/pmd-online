@@ -371,6 +371,28 @@ broken, with a message about story progress in the middle of a co-op run.
     asserts the string appears nowhere in the serialized log.
 - Exposed as `__pmdTestApi.mpLog()` for e2e and probes.
 
+*Landed (2026-09-30):* `mp-event-log.ts` (the ring, `PeerAliases`,
+`payloadFacts`, `mplogDetail`) and `MpEventLogService`. Choices the plan
+left open:
+- Our own ids (party `selfId`, world `welcome` id) log as `me`, not a `P`
+  number, so "the host is me" reads directly.
+- An `mplog` line keeps its string and number arguments only; object
+  arguments (intents, event bodies) are payloads and are dropped. After the
+  aliases are applied, anything shaped like a share code becomes `[code]` and
+  any unaliased 16+ character id becomes `[id]` (party-rejoin's lines name
+  the code).
+- The relay RTT is logged against `relay`, not a peer alias, because the
+  world has one link. It is sampled when a `peers` frame seats someone,
+  which is when `WorldRoom.ping` has a fresh round trip.
+- `summary()` covers what the log knows: counts, evictions, per-link RTT
+  median and jitter (last 12 samples, kept outside the ring so eviction
+  cannot erase them), the current host alias, and host-change, desync and
+  recovery counts. Party size, floor and ICE route stay with their own
+  services, and ticket 10 reads them there.
+- Floor sync is watched through a root effect that resolves
+  `FloorSyncService` lazily. That breaks the DI cycle floor sync → party
+  session → log.
+
 **The host and ping (ticket 9).**
 
 - **The crown goes on the floor host** (`FloorSyncService`'s host signal) in
