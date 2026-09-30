@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { CARDINAL_FIRST_OFFSETS } from '../dungeon/grid-util';
 import type { GridPos } from './protocol';
 
@@ -24,6 +25,27 @@ export function assignSpawnTiles(
         assignments.set(id, rank === 0 ? { ...seed } : discovered[rank - 1] ?? { ...seed });
     });
     return assignments;
+}
+
+/**
+ * The tiles a party floor keeps free of opening enemies: the seeded tile and
+ * the ring a FULL party (`BALANCE.partyMaxPlayers`) would stand on, as
+ * `"x,y"` keys for `EnemySpawner.spawnEnemies` (doc 51 §3 A).
+ *
+ * Deliberately not the ranks actually handed out. The ring is a BFS prefix,
+ * so whoever ranks — the whole party on the opening floor, the entrants after
+ * it, a cold joiner counting itself onto a floor the others built without it —
+ * stands inside this set, and every client derives the same set from the same
+ * floor. The spawner then skips the same tiles, names the same `enemy-N` and
+ * draws the same stream on every screen, instead of each client skipping
+ * whatever its own grid happened to hold.
+ */
+export function reservedSpawnTiles(
+    seed: GridPos,
+    walkable: (x: number, y: number) => boolean,
+): Set<string> {
+    const tiles = [seed, ...discoverRing(seed, BALANCE.partyMaxPlayers - 1, walkable)];
+    return new Set(tiles.map(t => `${t.x},${t.y}`));
 }
 
 /**
