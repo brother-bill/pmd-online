@@ -1,0 +1,554 @@
+# 52 — P2P connectivity: iPhones that cannot pair, a TURN server on hub-eu-1, and a reload that loses the party
+
+_Provenance: written 2026-09-30 by the planning run of ticket #1230, from the
+owner's report of the same day. **Plan only. No code has changed.** Every
+cause below was read in the code at `0338252b`. Line numbers drift, so a
+child re-reads its lines before building on them. The api-time source and
+singularity-infra could not be read from the planning worktree (the submodule
+is empty here, and the infra repo is outside it). What this doc says about
+them comes from `guidelines/`, `deploy/registry.yaml` and docs 49/50, and the
+children that touch them re-read the real files first._
+
+> **Owner report (2026-09-30):** "on two iphones on safari, I wasn't able to
+> connect to each other in a party for some reason. Also the reconnect logic
+> can be buggy sometimes when reloading the page. it doesn't find the room
+> even though the other player was still in it. not sure if its related to
+> this. but its not sending me back to the dungeon i was in when
+> reconnecting either, it worked once though. would a custom turn server help
+> us at all here? we can use our hub eu vps since we use it for many other
+> things. We don't need to worry about supporting older clients."
+
+This doc builds on doc 49, which measured signaling and recommended
+"measure before buying TURN". The owner has now picked the TURN host (hub-eu-1),
+so this is doc 49 §5 option D, placed in the EU only, with the credential
+scheme doc 49 describes for option C.
+
+## §0 In one screen
+
+| # | Symptom | Most likely cause | Fix | Tickets |
+|---|---|---|---|---|
+| 1 | Two iPhones on Safari never pair | **No relay candidate exists.** `joinRoom` gets no `turnConfig` or `rtcConfig` (`party-session.service.ts:893-896`), so ICE has host (mDNS-obscured on Safari) and STUN srflx candidates only. Cellular carriers put phones behind symmetric CGNAT, where srflx pairs cannot connect. Two phones on one Wi-Fi need either mDNS host resolution or NAT hairpinning, and many home routers and guest networks do neither. iOS also suspends a backgrounded Safari tab, which kills its signaling sockets while the player is in Messages sharing the code | TURN relay candidates (UDP 3478, TCP 3478, later TLS), with short-lived credentials | 1–5 |
+| 2 | Reload does not find the room | The rejoin renegotiates ICE under the same NAT limits. Its retries leave and rejoin with the SAME `selfId` after 1 s and 2.5 s, which discards pairings that needed longer than 12 s. After about 40 s the code is forgotten. A backgrounded iPhone teammate cannot answer inside that budget | TURN; one continuous 45 s window with Try again; a goodbye on `pagehide`; a relay nudge when the tab returns to the foreground; a relay re-probe | 5, 6, 10 |
+| 3 | Reload does not return to the dungeon; worked once | The player's own co-op quicksave triggers the "parked expedition" flow: the board races the follow, and the dialog offers Stay behind or banks their bag. A single `whereReq` is never resent. And about half the time the new random id wins the floor-host election and resets the live floor | The follow resumes the player's own run with no dialog; `whereReq` is resent; a cold joiner is not electable until synced | 6, 7, 8 |
+| 4 | The next failure is invisible | A failed pairing leaves nothing behind. `connectionDiagnostics()` reads only CONNECTED peers (`room.getPeers()`, `party-session.service.ts:2284`), so a pair that never connects has no stats at all. `mplog` prints behind `?debug` only and stores nothing | Instrument every RTCPeerConnection Trystero creates, into doc 51's event log | 9 |
+
+## §1 iPhone ↔ iPhone: why Safari pairs fail
+
+**What ICE has today.** `joinRoom({ appId, relayConfig })` with no
+`turnConfig` makes Trystero 0.25.2 build every `RTCPeerConnection` with its
+bundled STUN list only (doc 49 §5, last paragraph; doc 10 `:226-227`). Each
+side can offer:
+
+- **host** candidates. Safari, like Chrome, hides the LAN address behind an
+  mDNS `.local` name unless the page has camera or microphone permission. This
+  game never asks for either, so every host candidate it offers is mDNS.
+- **srflx** candidates: the public address and port a STUN server saw.
+- **no relay** candidates, because no TURN server is configured
+  (`connection-diagnostics.ts:26`, "We configure none").
+
+**Why that fails for two iPhones.** In likely order:
+
+1. **Cellular (symmetric NAT / CGNAT). The most likely cause.** Mobile
+   carriers mostly map each destination to a fresh external port
+   (endpoint-dependent mapping). The srflx port a STUN server saw is then not
+   the port the peer's packets must reach, so no srflx↔srflx pair connects.
+   With both phones on cellular, NO pair is possible without a relay. With one
+   phone on cellular and the other on home Wi-Fi, it is hit or miss. Only a
+   **relay candidate** fixes this, which is what TURN adds. The relay path is
+   UDP 3478 first. TCP 3478 and TLS are for networks that block UDP.
+2. **Same Wi-Fi, no hairpin and no mDNS.** Both phones' srflx candidates carry
+   the SAME public IP, so a srflx pair needs the router to loop traffic back
+   in (NAT hairpinning), which many consumer routers do not do. The host pair
+   needs each phone to resolve the other's `.local` name over multicast DNS.
+   Guest networks, mesh systems and "client isolation" block multicast, and
+   iOS resolves `.local` names from WebKit less reliably than desktop Chrome
+   does. When both fail, a relay candidate is again the only route. TURN fixes
+   this case too. It costs a round trip through Falkenstein for two phones in
+   one room, but only when the direct paths fail.
+3. **iOS suspends background tabs.** Sharing the code means switching to
+   Messages. Within seconds iOS suspends the Safari tab and closes its
+   WebSockets, including Trystero's Nostr signaling sockets. Trystero retries
+   a closed socket after a random delay under a period that starts at 3.3 s
+   and doubles to a 60 s cap (doc 49 §2, "Fallback and backoff"). An
+   `offline`/`online` event resets it; a tab coming back to the foreground
+   does not. A host who shared the code twice can come back to relays that
+   will not reconnect for up to a minute, and the joiner's announcements go
+   unanswered in that window. TURN does not fix this. Ticket 6 nudges the
+   relays to reconnect when the tab comes back to the foreground, and
+   ticket 9 logs relay socket state on every `visibilitychange`.
+4. **Not the cause:** Safari's data channel support (Safari 15+ is complete),
+   `getUserMedia` (data channels need no permission), `crypto.subtle` (the
+   site is HTTPS), or share-code case (`normalizeShareCode` upper-cases,
+   `share-code.ts:14-21`).
+
+**How to know which one it was.** Nothing today records a failed pair. Ticket
+9 logs, per peer, the local and remote candidate TYPES gathered, the ICE and
+connection state transitions, and the selected pair's type once connected.
+"Both sides gathered srflx only, and ICE went `checking → failed`" is cause
+1 or 2. "No remote candidates arrived at all" is signaling, meaning cause 3
+or a relay outage. Types only, never addresses (doc 49 §3's sanitizing rule).
+
+## §2 TURN on hub-eu-1
+
+### §2.1 The shape
+
+```
+client ──GET /api/pmd/turn-credentials (bearer)──▶ api-time  (HMAC mint, no state)
+   │                                                     ▲ PMD_TURN_SECRET (same value)
+   └──turnConfig: [{urls, username, credential}]──▶ Trystero ──ICE──▶ coturn on hub-eu-1
+                                                                     ▲ static-auth-secret
+```
+
+- **Server: coturn**, not eturnal. It is the reference TURN REST-API
+  implementation (`use-auth-secret` + `static-auth-secret`). It has the abuse
+  controls listed below built in, and a Prometheus exporter
+  (`--prometheus`). eturnal would work too, but coturn is the one every
+  WebRTC guide assumes, which matters for the owner's upkeep.
+- **Where:** hub-eu-1, the Hetzner cx33 in Falkenstein at `2.28.131.7`
+  (`guidelines/platform/handoff-2026-09-25.md:115`). It runs k3s as the
+  control plane, so coturn is a k8s workload on that node, placed like
+  pmd-world (`deploy/registry.yaml:88-97`, doc 50 §14). It needs
+  **`hostNetwork: true`** and a `nodeSelector` for hub-eu-1. TURN hands out
+  relay ports on the host's public IP, which neither a ClusterIP, the
+  Cloudflare Tunnel nor Traefik can carry
+  (`guidelines/platform/orchestration-plan-2026-09.md:203-209`: "a Hetzner LB
+  / direct IP outside the proxy for live protocols, never through the
+  tunnel").
+- **Region trade-off, accepted by the owner's choice:** an EU relay adds a
+  transatlantic detour to an NA↔NA pair that NEEDS relaying (doc 49 §1). Only
+  relayed pairs pay it, and today those pairs do not connect at all, so "slow
+  but works" replaces "does not work". An NA TURN box is a later option if
+  the event log shows many NA relayed pairs. It would be a second `urls`
+  entry in `PMD_TURN_URLS` with the same secret, so ICE simply prefers
+  whichever relay answers faster.
+
+### §2.2 Ports, firewall and DNS
+
+The Hetzner cloud firewall today allows SSH only
+(`orchestration-plan-2026-09.md:415`, "SSH-from-you + nothing public").
+Opening TURN is a firewall change, and so the owner's to apply.
+
+| Port | Proto | Purpose | Phase |
+|---|---|---|---|
+| 3478 | UDP | TURN over UDP: the main path | A |
+| 3478 | TCP | TURN over TCP, for networks that block UDP but allow outbound TCP | A |
+| 49152-50151 | UDP | Relay ports (`min-port`/`max-port`). 1000 ports caps concurrent relay allocations. The headroom is for Trystero's offer pool (§2.3) | A |
+| 5349 | TCP | TURNS (TLS) | B |
+| 443 | TCP | TURNS on 443, for firewalls that allow only 443. **Only if nothing on the host already holds 443**: k3s' bundled ServiceLB binds Traefik's 80/443 as host ports even though the firewall hides them. Phase B checks and chooses: turn ServiceLB off for Traefik (it is reached through the tunnel only), or skip 443 | B |
+
+- No TCP relay range is opened: `no-tcp-relay`. Data channels relay over UDP
+  allocations whatever the client→server leg is.
+- **DNS:** `turn.pmd-online.com`, an A record to `2.28.131.7` (plus AAAA if
+  the box has IPv6 and coturn listens on it). **DNS-only, never proxied**:
+  Cloudflare cannot proxy TURN. Managed in singularity-infra Terraform
+  (`terraform/envs/prod`), like every other record ("Domains move through
+  Terraform, never the dashboard", `deploy/pages/README.md:23`). It is not a
+  `deploy/registry.yaml` API, because the registry derives tunnel hostnames
+  and this host is deliberately not tunnelled.
+- **TLS (phase B only):** the cluster has no certificate machinery ("no
+  public 80/443, no Let's Encrypt/certbot/DNS-01 timers",
+  `orchestration-plan-2026-09.md:434`). TURNS needs a publicly trusted
+  certificate for `turn.pmd-online.com`. The phase B ticket adds cert-manager
+  with a Cloudflare DNS-01 issuer, which needs a new Cloudflare API token
+  scoped to DNS edit on `pmd-online.com`. That token is the owner's to
+  create. This is why TLS is its own phase: UDP/TCP 3478 fixes the iPhone
+  case without it.
+
+### §2.3 coturn configuration (decided)
+
+```
+realm=turn.pmd-online.com
+use-auth-secret
+static-auth-secret=<from the k8s Secret, never in the chart>
+listening-port=3478
+# phase B: tls-listening-port=5349 (+ alt 443), cert/pkey from the cert-manager Secret
+external-ip=2.28.131.7
+min-port=49152
+max-port=50151
+fingerprint
+no-tcp-relay
+no-multicast-peers
+no-loopback-peers
+no-cli
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255          # RFC 1918, incl. k3s pods 10.42/16 and services 10.43/16
+denied-peer-ip=100.64.0.0-100.127.255.255       # CGNAT
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255      # link-local, incl. the Hetzner metadata service
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+# plus the node's own private network (the WireGuard/Hetzner private range) — the chart takes it as a value
+user-quota=24                # allocations per username. PROVISIONAL, see below
+total-quota=500              # under the 1000-port relay range
+max-bps=262144               # 256 kbit/s per allocation; a party's data channel is KB/s (doc 49 §5 C)
+bps-capacity=50000000        # 50 Mbit/s for the whole server: hub-eu-1 hosts other things
+stale-nonce=600
+log-file=stdout
+simple-log
+prometheus                   # :9641, scraped only once the cluster has a scraper; see §2.5
+```
+
+**Allocations per client are not one per teammate.** Trystero pairs by
+pre-generating a pool of offers, and each offer is its own
+`RTCPeerConnection`. Every PC that has a TURN server gathers a relay candidate
+per TURN URL, so an idle client in a room can hold several allocations before
+anyone arrives. They are released when the offer expires or the PC closes.
+The pool size and offer lifetime are Trystero internals that this worktree
+could not read, since its `node_modules` resolves outside the sandbox.
+Ticket 5 therefore **measures** it: allocations held by one idle client, and
+by a 2-player and a 4-player party, from coturn's log against a local
+coturn. It then writes the numbers here. `user-quota` becomes 2× the
+4-player figure, and `total-quota` and the port range are resized to match.
+Ticket 3 must not treat 24/500/1000 as settled. Only two TURN URLs are
+handed out in phase A (UDP and TCP on 3478), which bounds relay candidates
+at two per PC.
+
+Denying private peers is what stops a relay from being used as a proxy INTO
+the cluster or the Hetzner private network. It is the one setting whose
+absence is a security bug rather than a cost one. The phase A acceptance
+test proves it: an allocation cannot `CreatePermission` for `10.42.0.1`.
+
+### §2.4 Credentials: the TURN REST scheme (decided)
+
+- **api-time mints** on `GET /api/pmd/turn-credentials`, behind
+  `JwtAuthGuard`, like every pmd route (doc 09 §3):
+  - `username = "<expiry-unix-seconds>:<opaque user id>"`. The user id is
+    api-time's user id, never the email.
+  - `credential = base64(HMAC-SHA1(PMD_TURN_SECRET, username))`, which coturn
+    re-derives with the same secret. The server stores nothing, which fits
+    api-time's "no state in memory across replicas" rule
+    (`guidelines/backend/realtime-communication.md:9`).
+  - **The expiry is bucketed**: rounded up to the next TTL/4 boundary. A user
+    re-fetching within a bucket gets the SAME username, so coturn's
+    `user-quota` holds per user rather than per fetch. The route also has a
+    named throttle, `turn-credentials`, of 10 per minute per user.
+  - **Response** (the contract, ticket 1):
+    `{ urls: string[], username, credential, ttlSeconds, expiresAt }`. `urls`
+    come from `PMD_TURN_URLS`, so adding `turns:` in phase B is an env change
+    and not a deploy.
+  - **Unconfigured** (no `PMD_TURN_SECRET`): `503 { code: 'turn_unconfigured' }`.
+    The endpoint and the client can therefore ship before the infra is
+    applied.
+  - TTL: `PMD_TURN_TTL_SECONDS`, default **3600** (the brief's ~1 h).
+- **The client** (ticket 5) fetches before `joinRoom`, bounded by
+  `BALANCE.turnCredentialsTimeoutMs` (1500). **A join never waits longer
+  than that and never fails because of TURN.** Signed out, a 503, a timeout
+  or a network error all join exactly as today: STUN only.
+- **Passed as `turnConfig`, not `rtcConfig`.** `turnConfig` is appended to
+  Trystero's default STUN servers, while `rtcConfig.iceServers` would REPLACE
+  them. Never set `iceTransportPolicy: 'relay'`: ICE picks a direct route
+  whenever one exists, and TURN is used only by pairs that need it (doc 49
+  §6.3).
+- **Refresh.** The credentials are cached and re-fetched at 75% of TTL.
+  Every `joinRoom` uses the current set. For links already open, the client
+  calls `pc.setConfiguration({ ...pc.getConfiguration(), iceServers })` with
+  the fresh set, so an ICE restart or a network change after expiry does not
+  gather with dead credentials.
+- **Expiry during a relayed session.** Whether coturn refreshes an EXISTING
+  allocation after the username's timestamp has passed is the one fact this
+  plan could not settle from the repo. Ticket 3's acceptance measures it: a
+  2-minute TTL, a relayed pair held for 5 minutes. If the allocation dies at
+  expiry, raise `PMD_TURN_TTL_SECONDS` above the longest expected session
+  (e.g. 12 h). That is a config change, and the rest of the design stands.
+
+**Guests get no TURN.** Party play does not require sign-in: nothing in
+`core/services/party/` reads `PmdAuthService`, and doc 50 `:722` keeps P2P
+parties for guests. A bearer-only endpoint therefore leaves signed-out
+players on STUN only, exactly as today. That follows the brief ("a small
+authenticated endpoint") and keeps the relay closed to anyone who has not
+signed in. Opening it to guests would take a `@Public()` route with a per-IP
+throttle. That is a route change later, and it is listed in §6, not built.
+
+### §2.5 Cost, abuse and monitoring
+
+- **Bandwidth.** A 4-player run's data channel is KB/s (doc 49 §5 C). Even
+  every link relayed for 100 concurrent parties is well under 1 TB/month,
+  against the EU box's included 20 TB (doc 49 §5 D). `max-bps` and
+  `bps-capacity` cap it anyway, so the worst case is a slower relay, never a
+  bill.
+- **Abuse:** HMAC credentials tied to a signed-in user with a 1 h lifetime;
+  the per-user quota; the throttle on the mint; denied private peers; no TCP
+  relays; a bounded port range; `no-cli`. A leaked secret is fixed by
+  rotating `PMD_TURN_SECRET` in both places.
+- **Monitoring.** The cluster has metrics-server and the admin Cluster tab,
+  and no Prometheus (`guidelines/fleet/README.md:1739-1751`). Phase A ships:
+  - coturn's `--prometheus` endpoint (for when a scraper exists);
+  - a liveness probe on the TCP listener;
+  - a runbook check: `turnutils_uclient -T -u <user> -w <cred>
+    turn.pmd-online.com`, and the allocation count in the logs.
+  - **The game-side signal is ticket 9:** the relayed-route share and
+    `turn-credentials` failures in the event log and the issue report.
+    Nothing new is built on the cluster for it.
+
+### §2.6 Owner steps (the infra apply and the secrets)
+
+In order. Each is owner-only: firewall, DNS, credentials, or a live apply.
+
+1. Merge the singularity-infra phase A PR (ticket 3).
+2. Generate `PMD_TURN_SECRET` (for example `openssl rand -hex 32`). Enter it in
+   Configure → Environment for **api-time** (prod) and for **pmd-turn**
+   (prod, eu), together with `PMD_TURN_URLS`
+   (`turn:turn.pmd-online.com:3478?transport=udp`,
+   `turn:turn.pmd-online.com:3478?transport=tcp`).
+3. Approve the Terraform apply: the firewall rules (UDP/TCP 3478, UDP
+   49152-50151) and the `turn.pmd-online.com` DNS-only record.
+4. Deploy pmd-turn (Flux or the deploy dispatch), then run the runbook's
+   `turnutils_uclient` check.
+5. Deploy api-time (ticket 2 merged). From then on, `GET
+   /api/pmd/turn-credentials` returns credentials and signed-in players get
+   relay candidates. No client deploy is needed, because ticket 5's client
+   already asks.
+6. Phase B, later: create the Cloudflare DNS-01 token, apply cert-manager
+   and the 5349 (and possibly 443) firewall rules, and add
+   `turns:turn.pmd-online.com:5349?transport=tcp` to `PMD_TURN_URLS`.
+
+## §3 Reload: finding the room, and getting back to the floor
+
+### §3.1 What a reload does today
+
+- **The code survives.** `joinParty` writes the code to localStorage
+  `pmd.party.rejoin` (`remembered-party.ts:18`, `party-session.service.ts:1325`),
+  and the 3 s presence heartbeat refreshes its timestamp and the player's
+  tile (`:1330-1345`). The TTL is 30 min (`balance.config.ts:166`). Nothing
+  clears it on unload: `forgetParty` is called only by `leaveParty`, the TTL
+  check and the rejoin giving up. There is no `pagehide` or `beforeunload`
+  hook anywhere in the party code.
+- **The boot always reaches the square.** Preloader → Title → MainMenu →
+  `HubWorld` (`main-menu.scene.ts:151-161`). Nothing resumes a run straight
+  into `DungeonScene`, and `attemptRejoin` has exactly one caller:
+  `hub-world.scene.ts:447`.
+- **The rejoin** (`party-rejoin.service.ts:294-372`) joins the code, waits
+  `partyRejoinPeerWaitMs` (12 s) for a live link, then `leaveParty()`s and
+  reopens after 1 s, then 2.5 s (`partyRejoinBackoffMs`). Three attempts,
+  about 40 s in all. When they are exhausted the code is **forgotten**
+  (`:359-363`).
+- **The follow** (`:199-222`), once `rejoined`, broadcasts ONE `whereReq`
+  and waits `partyWhereaboutsWaitMs` (6 s) for a dungeon answer, then hands
+  the run to `HubWorldScene.followPartyRun(run, true)` (`hub-world.scene.ts:448-454`).
+- **`selfId` is Trystero's, one per page load** (`party-session.service.ts:5`,
+  `:652`). A reload is a brand-new peer to everyone else, and it is also a
+  new floor-host candidate (doc 51 §10: the host is the lowest random id).
+
+### §3.2 "It doesn't find the room even though the other player was still in it"
+
+In order of likelihood:
+
+1. **The rejoin is a new ICE negotiation, so it has the same NAT problem as
+   §1.** A reload renegotiates from scratch, and a phone may come back on a
+   different network (Wi-Fi dropped to cellular). A pair that first connected
+   over a direct path that is no longer available fails exactly as §1
+   describes, and all three attempts fail the same way. TURN (tickets 1-5)
+   is the fix for this part. Ticket 9 makes it visible as "ICE `failed`, no
+   relay candidate".
+2. **The retries throw away the attempt that was about to work.** Each
+   retry `leaveParty()`s and re-`joinRoom`s after 1 s or 2.5 s **with the
+   same `selfId`**. That is precisely the Trystero hazard the owner quoted:
+   the remaining peer can still hold that id's half-finished offer or
+   connection, and the fresh announce under the same id meets that dangling
+   state instead of a clean slate. Leaving also resets whatever Trystero's
+   own announce loop had in flight. A pairing that needed 13 s (a
+   backgrounded teammate, a slow relay, ICE checks through a strict NAT) is
+   cut off at 12 s and restarted, three times. Then the code is forgotten,
+   so a second reload does not even try.
+   **Fix (ticket 6):** one continuous discovery window of
+   `partyRejoinWindowMs` (45 s) in ONE room, with no leave in between.
+   Trystero keeps announcing and its sockets keep retrying on their own.
+   `empty` then offers **Try again**, which opens one more window, and the
+   code is kept until Dismiss or the TTL.
+3. **The teammate's iPhone was backgrounded.** Its Safari tab is suspended
+   and its signaling sockets are closed (§1 cause 3). It does not answer
+   announcements until it is foregrounded AND Trystero's socket backoff (up
+   to 60 s) has elapsed. That can outlast the whole 40 s budget. **Fix
+   (ticket 6):** the longer window; Try again; and on `visibilitychange` →
+   visible, while in a party with no live links, nudge Trystero's relay
+   reconnect instead of waiting out the backoff.
+4. **The old id is never said goodbye to.** With no `pagehide` hook, the
+   remaining peer learns the old `selfId` is gone only when WebRTC notices:
+   the data channel closing, or ICE consent failing, which can take tens of
+   seconds on a phone that simply vanished. Until then its presence stays in
+   `_peers` (`party-session.service.ts:1288-1305`), the floor sweep counts
+   it as present (`floor-sync.service.ts:2701-2757`, then
+   `SWEEP_STRIKES_GONE` × 3 s, `protocol.ts:718-722`), and it holds a party
+   seat (`isFull`, `:1442-1448`, which matters only at the cap of 8). It does
+   not block the new id from pairing. It is what makes the room look
+   occupied by a ghost of you. **Fix (ticket 6):** on `pagehide`, leave the
+   Trystero room (the goodbye) while keeping the remembered code.
+5. **Signaling relays have rotted since 2026-09-25.** They are public
+   volunteers (doc 49 §2), and the planning sandbox could not re-run
+   `probe:signaling`. **Ticket 10** re-probes, prunes, and drops the legacy
+   bridge now that older clients need not be supported.
+
+**Why it "worked once".** The rejoin succeeds when pairing lands inside the
+FIRST 12 s window: both tabs in the foreground, relays healthy, and a NAT
+pair that allows a direct route. Miss that, and causes 2 and 3 mostly
+guarantee the remaining attempts miss too.
+
+### §3.3 "It doesn't send me back to the dungeon I was in"
+
+1. **The player's own co-op quicksave gets in the way. This is the most
+   likely cause.** `DungeonScene` quicksaves the run on every floor it
+   builds, party runs included (`dungeon.scene.ts:2990-2999`,
+   `quicksaveRun` `:7030-7066`). After the reload, the square's entry flow
+   and the rejoin race each other:
+   - `runHubEntryFlow` → `resolveFrozenRun` (`hub-world.scene.ts:1748`,
+     `:2039-2065`) opens the Expedition Board (`disableClose`), listing the
+     co-op run as a frozen expedition.
+   - At the same time, the rejoin's dungeon answer →
+     `followPartyRun(run, true)` finds that same run as a "parked
+     expedition" in the dungeon (`:2351-2366`). `closeGateUi()` →
+     `dialogService.closeAll()` (`:2270-2273`) closes the board as if
+     **Later** was pressed, and then asks _"Follow into X? You have a parked
+     expedition there… Following banks its carried items to storage
+     first."_
+   - **Stay behind** leaves the player in the square. **Follow** banks the
+     player's OWN carried items from the run they are rejoining, clears it,
+     and cold-joins with an empty bag. Pressing **Resume** on the board
+     before the answer arrives runs `launchFrozenRun` (`:2236-2258`): a
+     solo resume at the player's quicksaved floor (maybe no longer the
+     party's), which broadcasts a fresh `runStart`. The follow then bails
+     on `run.isActive()` (`:452`).
+   - **Fix (ticket 7):** while a rejoin is in flight, the entry flow waits
+     for its follow before opening the board. A parked run with the same
+     `dungeonId` AND `runSeed` as the party's run is the player's own run
+     (`PmdRunState.runSeed`). The follow resumes it (belly, bag, team; the
+     same `setResume` `launchFrozenRun` uses) at the PARTY's floor, as a
+     cold join, with no dialog and nothing banked. A different seed keeps
+     today's dialog.
+2. **A single `whereReq`, never repeated** (`party-rejoin.service.ts:215`).
+   It is sent the instant the first link opens. If it, or the targeted
+   `whereAt` answer, is lost or lands before the other end has activated the
+   link (the two ends activate independently,
+   `party-session.service.ts:935-937`), the 6 s window closes on "hub".
+   **Fix (ticket 6):** resend every `partyWhereaboutsRetryMs` (1.5 s) inside
+   the window until a dungeon answer arrives.
+3. **The new id wins the floor-host election about half the time.**
+   `startFloor` elects the host BEFORE deciding to ask for a snapshot, and
+   asks only when `coldJoin && hostId !== selfId`
+   (`floor-sync.service.ts:970-973`, `:1104-1106`). `canAdoptSnapshot`
+   requires `!this.host` (`:434-438`). A rejoiner whose fresh random id sorts
+   lowest therefore hosts a floor rebuilt from the seed. The teammate, who
+   holds the live floor, sees a lower id on the floor and hands over to it
+   (`reevaluateHost` `:2527-2556`, `mustHandOverTo` `:2571-2577`). The whole
+   party is moved to a FRESH copy of the floor: enemies back, items back,
+   the stairs somewhere the player has not been. That is "not the dungeon I
+   was in", even though the scene says it is. Every cold-join case in
+   `floor-rejoin.spec.ts` uses a host that sorts below the joiner
+   (`:131-139`), so this case has no test. **Fix (ticket 8):** a cold joiner
+   is not electable until it has adopted the incumbent's snapshot, on its
+   own side and on everyone else's.
+
+**Why it "worked once".** Three coin flips have to land. The player must
+not touch the board before the whereabouts answer. The new id must sort
+above the teammate's (about 50% per reload). And pairing must land inside
+the first 12 s window. A pit run has no quicksave, so it skips the first
+flip entirely.
+
+## §4 Diagnostics: making the next failure visible
+
+Doc 51 §5 plans the multiplayer event log (`MpEventLogService`, ticket #1226)
+and §6 the issue report (#1228). Connectivity adds `sys` entries to that same
+log, and adds nothing to the report except its summary line.
+
+**What is recorded (ticket 9).** Everything is enums and numbers, per doc 49 §3.
+
+| Entry `kind` | When | `detail` |
+|---|---|---|
+| `ice-gather` | a peer connection's `icegatheringstatechange` → `complete` | local candidate counts by type, e.g. `host:2 srflx:1 relay:2` (mDNS host counted as host) |
+| `ice-state` | every `iceconnectionstatechange` | `new→checking→connected / failed / disconnected` |
+| `pc-state` | every `connectionstatechange` | the same, at the PC level |
+| `ice-remote` | on `failed`, and once after `connected` | the remote candidate counts by type seen in the checks (`getStats` `remote-candidate`) |
+| `ice-route` | once after `connected` | the selected pair's route and relay protocol (`connection-diagnostics.ts`'s reducer, reused) |
+| `turn-creds` | each credential fetch | `ok ttl=3600` / `unconfigured` / `signed-out` / `timeout` / `error` |
+| `relay-sockets` | on `joinRoom`, on every `visibilitychange`, and on each rejoin attempt | open/connecting/closed counts from `getRelaySockets()` (never the URLs) |
+| `rejoin` | every `RejoinStatus` transition in `PartyRejoinService`, and the follow outcome | `rejoining 1/3`, `rejoined`, `empty`, `follow dungeon`, `follow none`, `follow blocked:<reason>` |
+| `page` | `visibilitychange`, `pagehide` | `hidden` / `visible` / `pagehide persisted=…` |
+
+**How the PCs are reached.** Trystero creates its peer connections
+internally, and `room.getPeers()` returns only connected ones. So a pairing
+that FAILS is never visible there, and it is the case this ticket exists
+for. The hook is Trystero's `rtcPolyfill` config option: `joinRoom` is given a
+thin `RTCPeerConnection` subclass (`shared/lib/multiplayer/observed-peer-connection.ts`)
+that attaches the listeners above and forwards to the real class. If 0.25.2
+turns out to lack `rtcPolyfill`, the ticket builds no workaround. It stops
+and files a Trystero bump within 0.25.x as its own ticket. The lockfile is
+the superproject's root `pnpm-lock.yaml`, so the bump is a singularity
+change. The owner has waived older-client compatibility, and doc 49 §6.6
+already cleared 0.25.4 for relay selection. It never monkey-patches
+`window.RTCPeerConnection`.
+
+**Peer aliases.** A Trystero peer id becomes a `P1`/`P2` alias exactly as
+doc 51 §5 specifies. The ICE entries of a pairing are logged under the alias
+of the peer id Trystero passes to the connection. If that id is not
+reachable from the polyfill, which only sees the PC, they are logged under
+a per-PC counter (`pc3`) and joined to the alias on `onPeerJoin`.
+
+**The report summary** (#1228's anonymised summary) gains one line: route
+per alias, the local candidate types gathered, whether TURN credentials were
+present, and the last rejoin outcome.
+
+## §5 Tickets
+
+| # | Deliverable | App | Depends on | Shares a file with |
+|---|---|---|---|---|
+| 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-contracts`) | — | — |
+| 2 | api-time `GET /api/pmd/turn-credentials` | api-time | 1 | — |
+| 3 | coturn on hub-eu-1, phase A: UDP/TCP 3478, firewall, DNS, runbook | singularity-infra | — | 4 |
+| 4 | TURNS over TLS, phase B: cert-manager DNS-01, 5349 (and 443) | singularity-infra | 3 | 3 |
+| 5 | Client: TURN credentials into `joinRoom`, with refresh | pmd-online | 1 | 6 (`balance.config.ts`), 9 |
+| 6 | Rejoin: one continuous window, Try again, `whereReq` resend, `pagehide` goodbye, foreground relay nudge | pmd-online | — | 5 (`balance.config.ts`), 7, 9 |
+| 7 | Square: a rejoin follows into the player's OWN parked co-op run, and the board waits | pmd-online | 6 | 9 |
+| 8 | Floor host: a cold joiner is not electable until it has adopted the snapshot | pmd-online | — | doc 51's in-flight `floor-sync.service.ts` tickets |
+| 9 | Connectivity diagnostics into the multiplayer event log and report | pmd-online | 5, 7, #1226, #1228 | 5, 6, 7 |
+| 10 | Signaling: re-probe the relays, prune, drop the legacy bridge | pmd-online | — | — |
+
+**Waves.**
+
+1. **Now:** 1, 3, 6, 8 and 10. Their files are disjoint.
+2. **Next:** 2 and 5 once 1 lands, 7 once 6 lands, and 4 once 3 lands.
+   Tickets 5 and 6 both add constants to `balance.config.ts`, so the lease
+   runs them one after the other, in either order.
+3. **Last:** 9.
+
+**When the iPhone case is fixed.** The owner applies 3 (§2.6), and 2 and 5
+are deployed. 5 can ship first: it asks and falls back to STUN until the
+endpoint answers.
+
+**The reload fixes (6, 7, 8, 10) need no infra at all.**
+
+## §6 Found here, not in the request
+
+- **Doc 49 recommended Cloudflare TURN before coturn** (§6.3), for zero
+  public ports and anycast. The owner has now chosen hub-eu-1, which means
+  opening the first public ports on that box (§2.2), a first certificate
+  mechanism on the cluster (phase B), and an EU-only relay. The design keeps
+  the swap cheap: the client and api-time see only `PMD_TURN_URLS` and a
+  shared secret. Cloudflare's TURN mints differently (an API call, not an
+  HMAC), so a swap would change ticket 2's minting and nothing else.
+- **Guests get no TURN** (§2.4). Party play does not need sign-in, and the
+  owner's two iPhones may well have been signed out. If they were, TURN will
+  not fix their case until they sign in. Opening the endpoint to guests is a
+  `@Public()` route with a per-IP throttle, and is left for later.
+- **A co-op run's quicksave is treated as a solo parked expedition** in the
+  square. The bank-to-storage dialog in §3.3 costs a rejoining player their
+  carried items today. That is a data-loss bug in its own right, not only a
+  reconnect one. Ticket 7 fixes it for the rejoin path. The Expedition Board
+  still offers **Resume** on a co-op run while the party is live, which
+  solo-resumes and broadcasts a competing `runStart`. Ticket 7 hides that
+  while a rejoin is in flight. Whether Resume of a co-op run should ever
+  broadcast is a separate question, not answered here.
+- **The floor host coin flip (§3.3 cause 3) reaches past reloads.** Any cold
+  joiner, not only a reloader, can win the election and reset a live floor.
+  `floor-rejoin.spec.ts` never tests a joiner that sorts lowest.
+- **Trystero's offer pool and TURN** (§2.3). Pre-generated offers are
+  separate peer connections, so each can take a relay allocation. The quota
+  numbers are provisional until ticket 5 measures them.
+- **The legacy relay bridge can go.** `signaling.config.ts` keeps
+  `nostr.data.haus` and a spec pins the overlap with pre-2026-09-25 builds.
+  The owner has waived older-client support, so ticket 10 drops that rule
+  and picks relays on merit alone.
+- **The api-time source and singularity-infra were not readable here.**
+  Tickets 2, 3 and 4 name paths from `guidelines/`, `deploy/registry.yaml`
+  and doc 50's precedent. Their agents re-read the real layout first and
+  keep to the narrowest equivalent.
