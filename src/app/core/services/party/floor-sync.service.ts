@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { PartySessionService } from './party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../../../shared/lib/multiplayer/floor-event-journal';
@@ -76,6 +77,7 @@ import {
     dueAt,
     giveUpAt,
     reanchorOutbox,
+    rebaseOutbox,
     retireThrough,
 } from '../../../shared/lib/multiplayer/intent-outbox';
 import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
@@ -139,6 +141,12 @@ export interface ReplicatedTrap {
 }
 
 /**
+ * Why a client took the host's whole floor instead of its event stream (see
+ * `FloorSyncService.adoptSnapshot`).
+ */
+export type FloorAdoption = 'cold-join' | 'handover';
+
+/**
  * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
  * hosts validate intents through the pure FloorHost, everyone applies the
  * ordered events through the pure reducer, and this service owns the
@@ -188,6 +196,27 @@ export class FloorSyncService {
     private latestSeenSeq = 0;
     private recovery: { hostId: string; requestId: number; afterSeq: number; waiting: boolean } | null = null;
     private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * The host we followed, or were, lost this floor to a teammate who built
+     * it late, and we are waiting for that teammate's snapshot (doc 51 §3 B).
+     * See `beginHandover`.
+     */
+    private handover: { hostId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+    /**
+     * Whose ordered stream our `state.seq` counts: the sender of the last
+     * event (or snapshot) we applied, ourselves while hosting, null before
+     * anything was applied. `state.hostId` cannot answer this — it names
+     * who we WILL follow, which a late arrival changes before a single one
+     * of its events has reached us.
+     */
+    private streamAuthor: string | null = null;
+    /**
+     * Who holds this floor's authority, or null off a floor. A signal so the
+     * party UI and the event log can follow it (doc 51 tickets 8 and 9);
+     * `currentHostId()` still answers from the applied state.
+     */
+    private readonly _hostId = signal<string | null>(null);
+    readonly hostId: Signal<string | null> = this._hostId.asReadonly();
     /** Transient pause: scene ticks still run, but player input stays closed. */
     private readonly _recovering = signal(false);
     readonly recovering = this._recovering.asReadonly();
@@ -201,11 +230,12 @@ export class FloorSyncService {
     /** Close an already-open input prompt while ordered replay is pending. */
     onReplayPending?: () => void;
     /**
-     * A cold join took the host's whole floor (see `adoptSnapshot`). The
-     * scene reconciles what the reducer does not own — looted tiles, already
+     * We took the host's whole floor (see `adoptSnapshot`): a cold join, or
+     * a handover to a host that built the floor after us. The scene
+     * reconciles what the reducer does not own — looted tiles, already
      * defeated enemies — and re-announces our position.
      */
-    onFloorAdopted?: (state: FloorSimState) => void;
+    onFloorAdopted?: (state: FloorSimState, reason: FloorAdoption) => void;
     /** An objective reached the authoritative completion ledger. */
     onMissionCompleted?: (missionId: string, byPeerId: string) => void;
     /** Host-ordered escort movement, vitals and defeat fan out to the scene. */
@@ -217,7 +247,8 @@ export class FloorSyncService {
 
     /** Presence/drift repair must not overwrite a historical round mid-replay. */
     isCatchingUp(): boolean {
-        return this.pendingEffects > 0 || this.pendingWork.length > 0 || this.recovery !== null || this._desync() !== null;
+        return this.pendingEffects > 0 || this.pendingWork.length > 0 || this.recovery !== null ||
+            this.handover !== null || this._desync() !== null;
     }
 
     private enqueue(work: () => void): void {
@@ -262,6 +293,7 @@ export class FloorSyncService {
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
         this._desync.set(reason);
         this.clearRecovery();
+        this.clearHandover();
         this.clearIntentRecovery();
         this.pendingWork = [];
         this.pendingWorldReports = [];
@@ -351,7 +383,7 @@ export class FloorSyncService {
         this.recoveryTimer = null;
         recovery.waiting = false;
         this.latestSeenSeq = Math.max(this.latestSeenSeq, page.throughSeq);
-        this.pendingWork.push(...page.events.map(event => () => this.applyIncoming(event)), () => {
+        this.pendingWork.push(...page.events.map(event => () => this.applyIncoming(event, fromPeerId)), () => {
             if (!this.state || this.recovery !== recovery) return;
             if (this.state.seq < this.latestSeenSeq) {
                 if (page.events?.length === 0) {
@@ -407,29 +439,55 @@ export class FloorSyncService {
     }
 
     /**
-     * Take the host's floor as our own (cold join). The scene is told so it
-     * can settle the parts of the floor that live outside the reducer —
-     * looted tiles, enemies the party has already killed — and re-announce
-     * where we are standing, since the host has never heard from us.
+     * Take the host's floor as our own. The scene is told so it can settle
+     * the parts of the floor that live outside the reducer — looted tiles,
+     * enemies the party has already killed — and re-announce where we are
+     * standing, since the host has never heard from us.
+     *
+     * Two arrivals end here. A COLD JOIN has applied nothing (see
+     * `canAdoptSnapshot`). A HANDOVER (see `beginHandover`) has applied a
+     * whole stream, but one the rightful host never saw: its seq counts
+     * somebody else's events, so it is not history to replay and not a
+     * position to compare, and the snapshot replaces it at whatever seq the
+     * host has reached, lower included.
      */
-    private adoptSnapshot(snapshot: FloorSimState): void {
+    private adoptSnapshot(snapshot: FloorSimState, fromPeerId: string, reason: FloorAdoption): void {
         if (!this.state) return;
-        mplog('resync', `cold join — adopted host floor at seq=${snapshot.seq}`);
+        mplog('resync', `${reason} — adopted ${sid(fromPeerId)}'s floor at seq=${snapshot.seq}`);
         // One arrival, one adoption: from here on this client is an ordinary
         // member of the floor and catches up the way everybody else does.
         this.coldJoin = false;
+        this.clearHandover();
         this.clearRecovery();
         this.journal.clear();
-        this.latestSeenSeq = Math.max(this.latestSeenSeq, snapshot.seq);
+        // A handover can move the seq DOWN, and a watermark left at the old
+        // stream's height would read the host's next events as a gap.
+        this.latestSeenSeq = reason === 'handover' ? snapshot.seq : Math.max(this.latestSeenSeq, snapshot.seq);
         // Verbatim, deliberately: keeping our own locally seeded roster entry
         // would make our state hash disagree with the host's from the first
         // comparison, and the repair for THAT is another snapshot.
         this.state = snapshot;
-        this.intentOutbox = reanchorOutbox(
-            this.intentOutbox,
-            snapshot.intentSeen?.[this.session.selfId] ?? 0,
-        );
-        this.finishIntentRecovery();
+        this.streamAuthor = fromPeerId;
+        const seenOfSelf = snapshot.intentSeen?.[this.session.selfId] ?? 0;
+        if (reason === 'handover') {
+            // Our counter ran on under the other stream (as its host, or
+            // numbered for it), and this host has seen none of it. Nothing
+            // was sent to it while the handover was pending (`submitIntent`),
+            // so every entry above its watermark is one it never applied and
+            // can be renumbered to follow it — the seq-table's merge rule.
+            const now = Date.now();
+            const rebased = rebaseOutbox(this.intentOutbox, seenOfSelf);
+            this.intentOutbox = {
+                ...rebased,
+                entries: rebased.entries.map(entry => ({
+                    ...entry, tries: 0, lastSentAt: now - INTENT_RESEND_INTERVAL_MS,
+                })),
+            };
+            this.clearIntentRecovery();
+        } else {
+            this.intentOutbox = reanchorOutbox(this.intentOutbox, seenOfSelf);
+            this.finishIntentRecovery();
+        }
         this.stairsTransitionSeq = Math.max(
             this.stairsTransitionSeq,
             stairsTransitionWatermark(snapshot, this.session.selfId),
@@ -452,8 +510,9 @@ export class FloorSyncService {
         // reason: a cold joiner generated this floor's traps from the run
         // seed, so what it needs is what the party has walked onto since.
         this.syncFloorTraps();
-        this.onFloorAdopted?.(snapshot);
+        this.onFloorAdopted?.(snapshot, reason);
         this.refreshRoundSignals();
+        if (reason === 'handover') this.sweepIntentOutbox();
     }
 
     private roundTimer: ReturnType<typeof setTimeout> | null = null;
@@ -924,6 +983,7 @@ export class FloorSyncService {
         if (hostId === this.session.selfId) {
             this.host = new FloorHost(floor);
         }
+        this.publishHost();
 
         // The TRANSPORT's sender id, never `envelope.from` — that field is the
         // sender's own claim, and trusting it let any peer forfeit another
@@ -937,6 +997,10 @@ export class FloorSyncService {
                 return;
             }
             if (event.floor !== this.state?.floor) return;
+            // Mid-handover the rightful host's stream is not ours to apply
+            // yet — its seqs count a floor we have not taken. The snapshot we
+            // are waiting for covers everything it has sent so far.
+            if (this.handover) return;
             this.latestSeenSeq = Math.max(this.latestSeenSeq, event.seq);
             // The journal will supply these, including anything arriving while
             // a page's scene effects are still running. No unbounded live buffer.
@@ -979,6 +1043,14 @@ export class FloorSyncService {
                 return;
             }
             if (snapshot.floor !== this.state?.floor) return;
+            if (this.handover) {
+                if (fromPeerId !== this.handover.hostId) return;
+                this.enqueue(() => {
+                    if (this.handover?.hostId !== fromPeerId || snapshot.floor !== this.state?.floor) return;
+                    this.adoptSnapshot(snapshot, fromPeerId, 'handover');
+                });
+                return;
+            }
             this.latestSeenSeq = Math.max(this.latestSeenSeq, snapshot.seq);
             if (this.recovery) return;
             this.enqueue(() => {
@@ -987,7 +1059,7 @@ export class FloorSyncService {
                 // history. They cannot replace world ticks or combat effects.
                 if (snapshot.seq > this.state.seq) {
                     if (this.canAdoptSnapshot()) {
-                        this.adoptSnapshot(snapshot);
+                        this.adoptSnapshot(snapshot, fromPeerId, 'cold-join');
                         return;
                     }
                     this.recoverHistory(snapshot.seq, fromPeerId);
@@ -1001,6 +1073,7 @@ export class FloorSyncService {
                 }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
                 this.state = snapshot;
+                this.streamAuthor = fromPeerId;
                 this.intentOutbox = reanchorOutbox(
                     this.intentOutbox,
                     snapshot.intentSeen?.[this.session.selfId] ?? 0,
@@ -1037,6 +1110,9 @@ export class FloorSyncService {
         // Presence-driven floor membership (2026-07-14): peers leave the
         // round roster ONLY when presence proves they're gone
         this.sweepTimer = setInterval(() => {
+            // A snapshot request is one unacknowledged message, and the host
+            // we are waiting on may not have built the floor when it landed.
+            if (this.handover && this.state) this.session.requestSnapshot(this.state.floor);
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
         }, FLOOR_SWEEP_INTERVAL_MS);
@@ -1059,7 +1135,7 @@ export class FloorSyncService {
         const arrived = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
         for (const peer of peers) {
             if (peer.peerId !== this.session.selfId && !arrived.has(peer.peerId)) {
-                this.floorArrivals.set(peer.peerId, Date.now() + FLOOR_SWEEP_INTERVAL_MS * SWEEP_STRIKES_HUB);
+                this.floorArrivals.set(peer.peerId, Date.now() + BALANCE.floorArrivalGraceMs);
             }
             if (this.state.peers[peer.peerId]) continue;
             this.state = upsertPeer(this.state, peer.peerId, peer.pos, peer.roomIndex);
@@ -1112,6 +1188,8 @@ export class FloorSyncService {
         this.floorGeneration++;
         this.coldJoin = false;
         this.clearRecovery();
+        this.clearHandover();
+        this.streamAuthor = null;
         this.journal.clear();
         this.latestSeenSeq = 0;
         this.onRecoveryChanged = undefined;
@@ -1134,6 +1212,7 @@ export class FloorSyncService {
         this.onEscortDamageIntent = undefined;
         this.state = null;
         this.host = null;
+        this.publishHost();
         this.pendingClaims.clear();
         // A trap report belongs to the floor it was sprung on (doc 39 §2.7):
         // the seq space is per floor and the next floor's watermarks start
@@ -1181,7 +1260,7 @@ export class FloorSyncService {
     /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
         if (!this.state || this._desync()) return;
-        if (this.recovery && this.isSpendingIntent(intent)) return;
+        if ((this.recovery || this.handover) && this.isSpendingIntent(intent)) return;
         const now = Date.now();
         const allocated = allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
@@ -1202,7 +1281,9 @@ export class FloorSyncService {
                 this.pendingSpends.push(seq);
                 this.refreshRoundSignals();
             }
-            const sent = this.session.sendFloorIntent({
+            // Mid-handover the number is the old stream's; the host we are
+            // moving to may not see it until the adoption renumbers it.
+            const sent = !this.handover && this.session.sendFloorIntent({
                 from: this.session.selfId,
                 floor: this.state!.floor,
                 intent,
@@ -1838,7 +1919,8 @@ export class FloorSyncService {
 
     /** Resend only at the transport edge; presentation is never replayed. */
     private sweepIntentOutbox(): void {
-        if (!this.state || this._desync() || this.intentRecoveryTimer || this.intentOutbox.entries.length === 0) return;
+        if (!this.state || this._desync() || this.handover || this.intentRecoveryTimer ||
+            this.intentOutbox.entries.length === 0) return;
         const now = Date.now();
         const timing = {
             intervalMs: INTENT_RESEND_INTERVAL_MS,
@@ -2056,6 +2138,7 @@ export class FloorSyncService {
         this.journal.record(event);
         const before = this.state;
         this.state = applyEvent(this.state, event);
+        this.streamAuthor = fromPeerId ?? this.session.selfId;
 
         if (event.body.kind === 'intentsSeen') {
             const through = event.body.through[this.session.selfId];
@@ -2434,20 +2517,121 @@ export class FloorSyncService {
      * carried the new floor number. The scene calls this every presence
      * tick; the peer that is no longer the rightful host demotes itself and
      * resyncs from the winner's authoritative stream.
+     *
+     * The late-host case (doc 51 §3 B) is the same race stretched out: a
+     * launcher hosted alone because its teammate had not arrived, and the
+     * teammate, the lower id, built the floor later and started its own
+     * stream at seq 0. Whoever applied the launcher's stream — the launcher
+     * itself and anyone who followed it — hands over (`beginHandover`).
      */
     reevaluateHost(): void {
-        if (!this.state || this.isCatchingUp()) return;
+        if (!this.state) return;
+        if (this.handover) {
+            this.retargetHandover();
+            return;
+        }
+        if (this.isCatchingUp()) return;
         const rightful = this.electFloorHost(this.state.floor);
         if (this.host && rightful !== this.session.selfId) {
             mplog('host', `demoting self — rightful host is ${sid(rightful)}`);
             this.host = null;
+            this.intentSeen = {};
+            this.intentAhead = {};
+            this.bufferedIntents.clear();
+            this.pendingWorldReports = [];
             this.state = { ...this.state, hostId: rightful };
-            this.session.requestSnapshot(this.state.floor);
+            if (this.mustHandOverTo(rightful)) {
+                this.beginHandover(rightful);
+            } else {
+                this.session.requestSnapshot(this.state.floor);
+                this.refreshRoundSignals();
+            }
         } else if (!this.host && rightful === this.session.selfId) {
             // The interloper demoted (or everyone else left) without a
             // hostChanged event — claim the floor from the last seq
             this.migrateHostIfNeeded();
+        } else if (!this.host && this.mustHandOverTo(rightful)) {
+            mplog('host', `following ${sid(rightful)} — ${sid(this.streamAuthor ?? '')} hosted in its absence`);
+            this.beginHandover(rightful);
         }
+    }
+
+    /**
+     * Has our floor come from a stream `rightful` never saw, while both of
+     * them are standing on it? Then two hosts have each numbered their own
+     * events from the same seq, and neither stream can be caught up to from
+     * the other: the rightful host's events arrive at or below our seq and
+     * read as duplicates, and no hash is ever compared at a seq we share.
+     *
+     * NOT an ordinary migration. There the old host has LEFT, the new host
+     * continues from its own last seq and announces itself, and
+     * `applyIncoming`'s re-anchor keeps the world we already applied. Both
+     * hosts still on the floor is what separates the two.
+     */
+    private mustHandOverTo(rightful: string): boolean {
+        if (!this.state || rightful === this.session.selfId) return false;
+        const author = this.streamAuthor;
+        if (author === null || author === rightful) return false;
+        const onFloor = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
+        return onFloor.has(rightful) && (author === this.session.selfId || onFloor.has(author));
+    }
+
+    /**
+     * Stop applying the stream we hold and take `hostId`'s floor whole, at
+     * whatever seq it has reached (doc 51 §3 B). Input stays closed
+     * (`isCatchingUp`) until its snapshot lands, live events from it are
+     * dropped, and nothing of ours is sent to it: the snapshot covers the
+     * first, and `adoptSnapshot` renumbers the second.
+     */
+    private beginHandover(hostId: string): void {
+        if (!this.state) return;
+        mplog('host', `handover — taking ${sid(hostId)}'s floor from seq ${this.state.seq}`);
+        this.clearHandover();
+        if (this.recovery) {
+            // History from the stream we are leaving is moot.
+            this.clearRecovery();
+            this.onRecoveryChanged?.(false);
+        }
+        this.pendingWork = [];
+        this.state = { ...this.state, hostId };
+        const floor = this.state.floor;
+        this.handover = {
+            hostId,
+            timer: setTimeout(() => {
+                if (this.state?.floor !== floor) return;
+                this.failDesync(`Floor host ${sid(hostId)} did not hand over its floor`);
+            }, BALANCE.floorHostHandoverTimeoutMs),
+        };
+        this.onReplayPending?.();
+        this.session.requestSnapshot(floor);
+        this.refreshRoundSignals();
+    }
+
+    /** Presence moved while a handover was pending: follow the election. */
+    private retargetHandover(): void {
+        if (!this.state || !this.handover) return;
+        const rightful = this.electFloorHost(this.state.floor);
+        if (rightful === this.handover.hostId) return;
+        mplog('host', `handover to ${sid(this.handover.hostId)} abandoned — rightful host is ${sid(rightful)}`);
+        this.clearHandover();
+        this.state = { ...this.state, hostId: rightful };
+        if (rightful === this.session.selfId) {
+            // Nobody took our floor from us, so it is still whole: claim it.
+            this.migrateHostIfNeeded();
+        } else if (this.mustHandOverTo(rightful)) {
+            this.beginHandover(rightful);
+        }
+        this.refreshRoundSignals();
+    }
+
+    private clearHandover(): void {
+        if (this.handover) clearTimeout(this.handover.timer);
+        this.handover = null;
+    }
+
+    /** The one writer of `hostId`: whoever holds a FloorHost, else the state's host. */
+    private publishHost(): void {
+        this._hostId.set(this.host ? this.session.selfId : (this.state?.hostId ?? null));
     }
 
     /** Host drop (doc 10 §4): next lowest peer resumes from the last seq. */
@@ -2464,6 +2648,7 @@ export class FloorSyncService {
                 this.state.intentSeen?.[this.session.selfId] ?? 0,
             );
             this.finishIntentRecovery();
+            this.publishHost();
             this.broadcastAndApply([this.host.announceHost(newHostId)]);
             this.armRoundTimer();
         }
@@ -2610,6 +2795,7 @@ export class FloorSyncService {
     }
 
     private refreshRoundSignals(): void {
+        this.publishHost();
         if (!this.state) return;
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, this.state);
         // In-flight spends retire only through the ordered intent watermark.

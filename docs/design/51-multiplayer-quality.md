@@ -260,6 +260,17 @@ and 5 make them true.
   itself). Arrival expiry must not promote a lone launcher while a follower is
   still answering the run start. `FloorSyncService` also exposes the host as a
   signal (tickets 8 and 9 read it).
+  *Landed (2026-09-30):* the interim host, and anyone who followed it, hands
+  over. When the elected host and the author of our applied stream
+  (`streamAuthor`) are both on the floor, `reevaluateHost` starts a handover.
+  Input stays closed and live events are dropped until the rightful host's
+  snapshot is adopted, at whatever seq it has reached, lower included
+  (`adoptSnapshot(…, 'handover')`). The outbox is renumbered for that host,
+  as a table merge renumbers it. An ordinary migration, where the old host
+  has left, still continues the stream. An expected arrival now stays
+  electable for `BALANCE.floorArrivalGraceMs` (30 s, up from 12 s) while
+  connected, so a Stay frees the floor after that. The signal is
+  `FloorSyncService.hostId`.
 - **Ticket 4 (A):** in a party run, the spawner excludes a **deterministic**
   set, every entrant's `assignSpawnTiles` tile, instead of "whatever my grid
   holds". Every client then skips the same tiles, assigns the same ids and
