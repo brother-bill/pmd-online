@@ -2325,7 +2325,7 @@ describe('FloorSyncService — the player whose turn it is can act after adoptin
         { peerId: LEADER, pos: { x: 6, y: 5 }, roomIndex: 0 },
     ];
     /** The enemy both fight, in range of both spawns. */
-    const FIGHT = { enemyId: 'enemy-0', pos: { x: 8, y: 5 }, dir: 'down' };
+    const FIGHT = { enemyId: 'enemy-0', pos: { x: 8, y: 5 }, dir: 'down', species: 'Rattata', level: 5, shiny: false };
     const inTown = (peerId: string): FakePresence => ({ ...dungeonPresence(peerId, 0), location: 'hub' });
 
     let clients: FloorSyncService[] = [];
@@ -2618,7 +2618,7 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
         { peerId: GUEST, pos: { x: 6, y: 5 }, roomIndex: 0 },
     ];
     /** In combat range of both spawns: every round gates on both players. */
-    const FIGHT = [{ enemyId: 'enemy-0', pos: { x: 7, y: 6 }, dir: 'down' }];
+    const FIGHT = [{ enemyId: 'enemy-0', pos: { x: 7, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }];
 
     let clients: FloorSyncService[] = [];
 
