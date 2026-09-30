@@ -45,9 +45,31 @@
  * Usage (from apps/pmd-online):
  *   node docs/audit/probe-party-connect.mjs                  # every scenario, 3 runs
  *   node docs/audit/probe-party-connect.mjs --runs 5 --only pinned,dead-first --json
+ *
+ * TURN allocations (doc 52 §2.3, `--allocations`). How many relay
+ * allocations one client holds on coturn, idle and in a 2- and 4-player
+ * party, which is what `user-quota` must be sized from. Each page joins one
+ * room on the pinned relays with its OWN TURN REST username (minted here
+ * exactly as api-time mints it: `<expiry>:<id>`, base64 HMAC-SHA1), passed
+ * as `turnConfig` the way the game passes it. The probe reads the live
+ * allocations per username from coturn's log (`ALLOCATE processed, success`
+ * minus `delete:`) every 5 s over `--hold` ms, next to what the page itself
+ * holds: open `RTCPeerConnection`s (through Trystero's `rtcPolyfill`) and
+ * the relay candidates they gathered.
+ *
+ *   node docs/audit/probe-party-connect.mjs --allocations \
+ *     --turn-urls 'turn:<ip>:3478?transport=udp,turn:<ip>:3478?transport=tcp' \
+ *     --turn-secret <static-auth-secret> --turn-log <coturn stdout log> \
+ *     [--sizes 1,2,4] [--hold 90000] [--json]
+ *
+ * against a coturn run with `use-auth-secret`, `static-auth-secret`,
+ * `log-file=stdout`, `verbose`, `user-quota=0`, `total-quota=0` (so the
+ * quota being sized is not the one doing the counting) and a `relay-ip` /
+ * `listening-ip` Chromium will use: a non-loopback address of this box.
  */
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { dirname, join, normalize } from 'node:path';
@@ -61,6 +83,15 @@ const opt = (name, fallback) => {
 const RUNS = Number(opt('--runs', '3'));
 const CONNECT_TIMEOUT_MS = Number(opt('--timeout', '30000'));
 const ONLY = opt('--only', '').split(',').filter(Boolean);
+const ALLOCATIONS = args.includes('--allocations');
+const TURN_URLS = opt('--turn-urls', '').split(',').filter(Boolean);
+const TURN_SECRET = opt('--turn-secret', '');
+const TURN_LOG = opt('--turn-log', '');
+const SIZES = opt('--sizes', '1,2,4').split(',').map(Number);
+const HOLD_MS = Number(opt('--hold', '90000'));
+if (ALLOCATIONS && (!TURN_URLS.length || !TURN_SECRET || !TURN_LOG)) {
+    throw new Error('--allocations needs --turn-urls, --turn-secret and --turn-log');
+}
 
 const appRoot = fileURLToPath(new URL('../../', import.meta.url));
 const configSource = readFileSync(join(appRoot, 'src/app/shared/config/signaling.config.ts'), 'utf8');
@@ -149,17 +180,43 @@ window.runPeer = async ({ relays, roomId, timeoutMs }) => {
     void room.leave();
     return { relayMs, joinMs, route: link?.route ?? null, iceRttMs: link?.iceRttMs ?? null, pings, openRelays };
 };
-// A room held across evaluate calls, for the reload scenarios. Events carry
-// Date.now() so Node can line them up with a reload it performed.
+// A room held across evaluate calls, for the reload scenarios and for
+// --allocations. Events carry Date.now() so Node can line them up with a
+// reload it performed. Given a turnConfig, every RTCPeerConnection Trystero
+// builds goes through a counting subclass, so the page can say how many are
+// open and how many relay candidates they gathered.
+const pcs = new Set();
+class CountedPeerConnection extends RTCPeerConnection {
+    constructor(config) {
+        super(config);
+        this.relayCandidates = 0;
+        this.addEventListener('icecandidate', e => {
+            if (e.candidate && e.candidate.type === 'relay') this.relayCandidates++;
+        });
+        pcs.add(this);
+    }
+}
 let held = null;
 const heldEvents = [];
-window.holdRoom = ({ relays, roomId }) => {
-    held = joinRoom({ appId: 'pmd-online-probe', relayConfig: { urls: relays } }, roomId);
+window.holdRoom = ({ relays, roomId, turnConfig }) => {
+    const config = { appId: 'pmd-online-probe', relayConfig: { urls: relays } };
+    held = joinRoom(turnConfig ? { ...config, turnConfig, rtcPolyfill: CountedPeerConnection } : config, roomId);
     held.onPeerJoin = id => heldEvents.push({ kind: 'join', id, at: Date.now() });
     held.onPeerLeave = id => heldEvents.push({ kind: 'leave', id, at: Date.now() });
     return selfId;
 };
 window.heldEvents = () => heldEvents.slice();
+window.pcStats = () => {
+    const open = [...pcs].filter(pc => pc.signalingState !== 'closed');
+    return {
+        created: pcs.size,
+        open: open.length,
+        connected: open.filter(pc => pc.connectionState === 'connected').length,
+        withRelay: open.filter(pc => pc.relayCandidates > 0).length,
+        relayCandidates: open.reduce((n, pc) => n + pc.relayCandidates, 0),
+        peers: held ? Object.keys(held.getPeers()).length : 0,
+    };
+};
 window.leaveHeld = async () => {
     const room = held;
     held = null;
@@ -277,6 +334,92 @@ async function rejoinRun(scenario, roomId) {
     } finally {
         await Promise.all([a.context.close(), b.context.close()]);
     }
+}
+
+/** The TURN REST scheme api-time uses (doc 52 §2.4). */
+function mintTurn(id) {
+    const username = `${Math.floor(Date.now() / 1000) + 3600}:${id}`;
+    const credential = createHmac('sha1', TURN_SECRET).update(username).digest('base64');
+    return { urls: TURN_URLS, username, credential };
+}
+
+/** Live allocations per username, from coturn's verbose log. */
+function liveAllocations() {
+    const live = new Map();
+    for (const line of readFileSync(TURN_LOG, 'utf8').split('\n')) {
+        const made = line.match(/session (\d+): realm <[^>]*> user <([^>]+)>: incoming packet ALLOCATE processed, success/);
+        if (made) {
+            if (!live.has(made[2])) live.set(made[2], new Set());
+            live.get(made[2]).add(made[1]);
+            continue;
+        }
+        const gone = line.match(/session (\d+): delete: realm=<[^>]*>, username=<([^>]+)>/);
+        if (gone) live.get(gone[2])?.delete(gone[1]);
+    }
+    return username => live.get(username)?.size ?? 0;
+}
+
+async function measureAllocations() {
+    const rows = [];
+    for (const size of SIZES) {
+        const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const roomId = `probe-turn-${size}-${runId}`;
+        const clients = await Promise.all(Array.from({ length: size }, () => page()));
+        const turns = clients.map((_, i) => mintTurn(`probe-${runId}-p${i + 1}`));
+        await Promise.all(
+            clients.map((c, i) =>
+                c.page.evaluate(opts => window.holdRoom(opts), { relays: PINNED, roomId, turnConfig: [turns[i]] }),
+            ),
+        );
+        const started = Date.now();
+        const peak = clients.map(() => ({ coturn: 0, open: 0, withRelay: 0, relayCandidates: 0 }));
+        let pairedAtMs = size === 1 ? 0 : null;
+        let last = [];
+        while (Date.now() - started < HOLD_MS) {
+            await sleep(5000);
+            const count = liveAllocations();
+            last = await Promise.all(
+                clients.map(async (c, i) => ({ ...(await c.page.evaluate(() => window.pcStats())), coturn: count(turns[i].username) })),
+            );
+            last.forEach((s, i) => {
+                for (const key of Object.keys(peak[i])) peak[i][key] = Math.max(peak[i][key], s[key]);
+            });
+            if (pairedAtMs === null && last.every(s => s.peers === size - 1)) pairedAtMs = Date.now() - started;
+        }
+        await Promise.all(clients.map(c => c.page.evaluate(() => window.leaveHeld())));
+        await sleep(3000);
+        const afterLeave = liveAllocations();
+        clients.forEach((_, i) => {
+            rows.push({
+                party: size,
+                client: i + 1,
+                pairedAtMs,
+                peers: last[i].peers,
+                coturnPeak: peak[i].coturn,
+                coturnEnd: last[i].coturn,
+                coturnAfterLeave: afterLeave(turns[i].username),
+                pcOpenPeak: peak[i].open,
+                pcWithRelayPeak: peak[i].withRelay,
+                relayCandsPeak: peak[i].relayCandidates,
+                pcCreated: last[i].created,
+            });
+        });
+        await Promise.all(clients.map(c => c.context.close()));
+    }
+    return rows;
+}
+
+if (ALLOCATIONS) {
+    const rows = await measureAllocations();
+    await browser.close();
+    server.close();
+    if (args.includes('--json')) {
+        console.log(JSON.stringify({ measuredAt: new Date().toISOString(), holdMs: HOLD_MS, turnUrls: TURN_URLS.length, rows }, null, 2));
+    } else {
+        console.log(`TURN allocation probe — hold ${HOLD_MS} ms, ${TURN_URLS.length} TURN URL(s) per client\n`);
+        console.table(rows);
+    }
+    process.exit(0);
 }
 
 const results = [];

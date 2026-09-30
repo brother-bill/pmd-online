@@ -1,9 +1,9 @@
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
-import type { Mission, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
+import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
-import type { DataPayload, MessageAction, Room } from 'trystero';
+import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
 import {
     WorldRoom,
     worldRoomKeyFor,
@@ -17,6 +17,7 @@ import { WorldTicketService } from '../world/world-ticket.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
 import { MpEventLogService } from './mp-event-log.service';
+import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
  * How this service opens a room, as an injectable rather than a direct import.
@@ -419,6 +420,58 @@ export interface StairsVotePayload {
 }
 
 const APP_ID = 'pmd-online';
+
+/** One `iceServers` entry from api-time's set: the contract's time fields stay behind. */
+function turnServerOf(credentials: TurnCredentials): TurnServerConfig {
+    return { urls: [...credentials.urls], username: credentials.username, credential: credentials.credential };
+}
+
+/** A TURN entry, as opposed to the STUN servers Trystero adds on its own. */
+function isTurnServer(server: RTCIceServer): boolean {
+    const urls = typeof server.urls === 'string' ? [server.urls] : server.urls;
+    return urls.some(url => /^turns?:/i.test(url));
+}
+
+/**
+ * A refreshed set for a room that is already open (doc 52 §2.4).
+ *
+ * Its `config` is the object `joinRoom` was given, and Trystero reads its
+ * `turnConfig` again every time it builds a peer connection (a teammate
+ * arriving, an offer it answers), so replacing it keeps the NEXT links on
+ * live credentials. The open links get the new set through
+ * `setConfiguration`, which is what an ICE restart or a network change
+ * gathers with. Their STUN entries are kept: `setConfiguration` replaces
+ * `iceServers` whole.
+ *
+ * Out of reach: the offers Trystero keeps pooled are connections it built
+ * earlier, and they keep the set they were built with (`getPeers` lists only
+ * connected peers). A pair still meets, because the side that ANSWERS such an
+ * offer builds a new connection with the live set, and one relay candidate
+ * on either side is enough.
+ */
+function applyTurnCredentials(room: Room, config: JoinRoomConfig, credentials: TurnCredentials): void {
+    const server = turnServerOf(credentials);
+    config.turnConfig = [server];
+    let connections: RTCPeerConnection[];
+    try {
+        connections = Object.values(room.getPeers());
+    } catch {
+        // A fake transport in a spec need not have `getPeers`.
+        return;
+    }
+    for (const connection of connections) {
+        try {
+            const current = connection.getConfiguration();
+            connection.setConfiguration({
+                ...current,
+                iceServers: [...(current.iceServers ?? []).filter(entry => !isTurnServer(entry)), server],
+            });
+        } catch {
+            // A connection closing under us refuses new configuration; it
+            // will never gather again, so there is nothing to keep live.
+        }
+    }
+}
 /**
  * How long a chat line waits for the mesh, and how many may wait (see
  * `sendChat`).
@@ -522,6 +575,10 @@ export class PartySessionService {
     private readonly injector = inject(Injector);
     /** The multiplayer event log (doc 51 §5): both rooms record into it. */
     private readonly eventLog = inject(MpEventLogService);
+    /** api-time's TURN credentials (doc 52 §2.4); null means STUN-only. */
+    private readonly turnCredentials = inject(TurnCredentialsService);
+    /** Stops the open room following refreshed TURN credentials. */
+    private stopTurnWatch?: () => void;
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -881,29 +938,42 @@ export class PartySessionService {
         // (that is how a proven-dead code stops being retried), but a REJOIN
         // of the SAME party still wants the tile it left from.
         const carried = recallParty();
+        // Asked for first, so the request overlaps the goodbye below. It
+        // answers within `turnCredentialsTimeoutMs` and never rejects: no
+        // credentials is a STUN-only room, exactly as before TURN existed.
+        const credentials = this.turnCredentials.current();
         // Trystero retains a room in its namespace cache until `leave()` has
         // finished (currently at least 99 ms). Rejoining the same code before
         // that resolves returns the room that is already shutting down.
         const leaving = this.leaveParty();
         const joiningEpoch = this.roomEpoch;
-        await leaving;
-        // Another join/leave won while the asynchronous Trystero goodbye was
-        // draining. It owns the next room; this superseded call opens nothing.
+        const [turn] = await Promise.all([credentials, leaving]);
+        // Another join/leave won while the asynchronous Trystero goodbye (or
+        // the credential request) was pending. It owns the next room; this
+        // superseded call opens nothing.
         if (this.roomEpoch !== joiningEpoch) return false;
         this._refusedFull.set(null);
+        // The relay list is pinned, not Trystero's derived default. See
+        // `PARTY_SIGNALING_RELAYS` for why, and for the mixed-version rule.
+        // TURN goes in `turnConfig`, which Trystero APPENDS to its STUN list;
+        // `rtcConfig.iceServers` would replace it. Never `iceTransportPolicy:
+        // 'relay'` either: ICE takes a direct route whenever one exists.
+        const config: JoinRoomConfig = {
+            appId: APP_ID,
+            relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
+            ...(turn ? { turnConfig: [turnServerOf(turn)] } : {}),
+        };
         let room: Room;
         try {
-            // The relay list is pinned, not Trystero's derived default. See
-            // `PARTY_SIGNALING_RELAYS` for why, and for the mixed-version rule.
-            room = this.joinRoom(
-                { appId: APP_ID, relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] } },
-                `party-${code}`,
-            );
+            room = this.joinRoom(config, `party-${code}`);
         } catch {
             this._unavailable.set(true);
             return false;
         }
         this.room = room;
+        this.stopTurnWatch = this.turnCredentials.watch(fresh => {
+            if (this.room === room) applyTurnCredentials(room, config, fresh);
+        });
         this.joinedAt = Date.now();
         this.joinedBy = joinedBy;
         this.eventLog.noteSelf(this.selfId);
@@ -1371,6 +1441,8 @@ export class PartySessionService {
         this.room = null;
         if (room) this.eventLog.system('party', 'leave');
         this.roomEpoch += 1;
+        this.stopTurnWatch?.();
+        this.stopTurnWatch = undefined;
         this.peerConnectionRevision.update(value => value + 1);
         this.onSparDisconnect?.(this.selfId);
         this.onSparLobbyPeer?.(this.selfId, false);
