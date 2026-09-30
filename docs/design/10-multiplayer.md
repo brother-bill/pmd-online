@@ -85,7 +85,7 @@ reveals) traces back to state that silently sat in the wrong bucket.
 
 | Bucket | Who writes | How it syncs | Examples |
 |---|---|---|---|
-| **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
+| **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, trap identities (hash of floor salt + tile), the initial enemy roster *by intent* (see below) |
 | **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
 | **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **trap reveals/springs/smashes** (`traps` + `trapReports`, 2026-09-22 — the "mismatched trap reveals" above was exactly this state sitting in no bucket at all), **intent delivery watermarks** (`intentSeen`) |
 
@@ -126,11 +126,33 @@ Decision rules (apply in order):
    self-balances).
 5. **Bucket-1 state still needs to be REGISTERED in shared state** (e.g.
    seeded enemies in `state.enemies`) so hash checks and snapshot resync
-   can repair a client that diverged anyway.
-6. **Every bucket needs a reconciler**, because bugs ship: enemies snap to
-   reducer state (200ms strikes), teammates re-clamp from presence, your
-   own player re-reports then rolls back (`moveRejected`, self-drift
-   check), and the 5s state hash pulls a full snapshot on any mismatch.
+   can repair a client that diverged anyway. Register WHAT it is, not only
+   where: an enemy entry carries `species`, `level` (at spawn) and `shiny`
+   next to its tile, and the hash mixes all three. Until 2026-09-30 it
+   carried only the tile, so two clients with a different Pokémon under
+   the same `enemy-7` hashed as one (doc 51 §3).
+
+   The initial enemy roster is bucket 1 by intent and was not in practice.
+   Each client spawns it from the seed, but a spawn that skips an occupied
+   tile, a failed sprite load or a late floor host can split it (doc 51 §3
+   A, B, D). Doc 51's tickets 3 and 4 remove the known causes. Rule 5 and
+   the repair in rule 6 are what catch the next one.
+6. **Every bucket needs a reconciler**, because bugs ship: teammates
+   re-clamp from presence, your own player re-reports then rolls back
+   (`moveRejected`, self-drift check), and the 5s state hash pulls a full
+   snapshot on any mismatch. Enemies reconcile in two layers, and a
+   snapshot that fixes only the reducer fixes nothing a player can see:
+   - **Who** (`planEnemyRosterRepair`, `enemy-roster.ts`). On a non-host,
+     on every adopted snapshot (`onEnemiesAdopted`) and on the reconcile
+     tick, the scene spawns an enemy the shared roster names and it lacks,
+     re-species one whose species or shininess disagrees, and removes a
+     living one the roster lacks. Defeated ids, including our own kills
+     that the host has not ordered yet, belong to the defeat path.
+   - **Where.** Enemies snap to the reducer's tile and facing after two
+     consecutive 100ms strikes. A copied body that cannot take the host's
+     tile, because a real body holds it, stands on the nearest free one
+     (`TurnEngine.addReplicatedEnemy`) and is walked onto the host's tile
+     once it frees.
 7. **A bucket-3 mechanic rides the sequenced intent channel and inherits
    its retry — it does NOT hand-roll a resend timer.** Doc 39 exists
    because three of them did (`claimItem`, `defeatEnemy`, `faint`, each

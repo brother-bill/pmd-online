@@ -138,6 +138,13 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 {{ t('story.party.your-clock', { seconds: clock.seconds }) }}
             </div>
             }
+            @if (floorSync.hostId() === session.selfId) {
+            <!-- The rail lists teammates only, so when WE referee the floor
+                 this is the one place it can say so -->
+            <div class="host-self">
+                <span aria-hidden="true">👑</span> {{ t('story.party.you-host') }}
+            </div>
+            }
             <!-- Readouts first, then the rail's buttons -->
             <ng-container [ngTemplateOutlet]="statusEntry" />
             <!-- Everyone's HP, conditions and measured ping in one place.
@@ -162,6 +169,17 @@ import { locationKeyFor } from '../../../config/scene-registry';
                     }
                     <app-rank-badge [rank]="rankBadge(peer)" />
                     {{ peer.name }}
+                    @if (peer.peerId === floorSync.hostId()) {
+                    <!-- The floor host (doc 51 §5): a crown for the eye, the
+                         word for a screen reader. Never in town — hostId is
+                         null off a floor, and the town has no host. -->
+                    <span
+                        class="host-chip"
+                        role="img"
+                        [attr.aria-label]="t('story.party.floor-host-label')"
+                        >👑</span
+                    >
+                    }
                     @if (teamMarkFor(peer.peerId); as mark) {
                     <span class="team-text" aria-hidden="true">{{ mark.label }}</span>
                     }
@@ -384,6 +402,28 @@ import { locationKeyFor } from '../../../config/scene-registry';
                 margin-left: 4px;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 opacity: 0.85;
+            }
+
+            /* The chip already says "poor"; the warn colour only repeats it */
+            .ping-chip[data-state='poor'] {
+                color: var(--pmd-warn);
+                opacity: 1;
+            }
+
+            .host-chip {
+                margin-left: 3px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .host-self {
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                padding: 3px 8px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                color: var(--pmd-gold-bright);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                text-align: center;
             }
 
             .hp-bar {

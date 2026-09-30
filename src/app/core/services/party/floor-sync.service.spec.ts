@@ -1289,7 +1289,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
 
     /** Put an enemy on the floor so the danger-scoped lockstep is live. */
     function seedCombat(): void {
-        sync.seedFloorEnemies([{ enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'down' }]);
+        sync.seedFloorEnemies([{ enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
     }
 
     function presenceHp(peerId: string, hp: number): void {
@@ -1538,6 +1538,37 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(byTile.get('3,3')?.by).toBe(PEER);
         expect(byTile.get('8,2')?.by).toBeUndefined();
         expect(byTile.get('8,2')?.itemKey).toBe('apple_red');
+    });
+
+    /**
+     * Doc 51 §3: the snapshot used to heal the reducer's roster and nothing
+     * else, so the next hash agreed while this client's screen still held
+     * its own Pokémon. The enemy half now reaches the scene like the item
+     * and trap halves do.
+     */
+    it('a snapshot that heals a desync hands the scene the host\'s enemy roster', () => {
+        followFloor('aaa-host');
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'down', species: 'Zubat', level: 5, shiny: false },
+            { enemyId: 'enemy-3', pos: { x: 9, y: 6 }, dir: 'down', species: 'Oddish', level: 5, shiny: false },
+        ]);
+        const adopted: Parameters<NonNullable<typeof sync.onEnemiesAdopted>>[0][] = [];
+        sync.onEnemiesAdopted = roster => void adopted.push(roster);
+
+        const hostRoster = {
+            'enemy-1': { pos: { x: 7, y: 6 }, dir: 'down', hp: -1, species: 'Pidgey', level: 5, shiny: false },
+        };
+        session.onSnapshot!(
+            { ...initialFloorState(1, 'aaa-host'), seq: 0, defeatedEnemies: ['enemy-0'], enemies: hostRoster },
+            'aaa-host',
+        );
+        vi.advanceTimersByTime(0);
+
+        expect(adopted).toEqual([{ hosting: false, enemies: hostRoster, defeated: ['enemy-0'] }]);
+        expect(sync.sharedEnemyRoster()).toEqual(adopted[0]);
+        // No floor, no roster — which must never read as "no enemies".
+        sync.stopFloor();
+        expect(sync.sharedEnemyRoster()).toBeNull();
     });
 
     it('carries a pending quest-item transfer across a floor transition', () => {
@@ -1869,7 +1900,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         hostFloor();
         // Only VICTIM is within five tiles; SELF and PEER are free-roaming.
         sync.seedFloorEnemies([
-            { enemyId: 'enemy-far', pos: { x: 12, y: 5 }, dir: 'left' },
+            { enemyId: 'enemy-far', pos: { x: 12, y: 5 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
         ]);
         expect(sync.roundPeers().filter(peer => peer.engaged).map(peer => peer.peerId))
             .toEqual([VICTIM]);
@@ -1977,8 +2008,8 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         { peerId: LAUNCHER, pos: { x: 6, y: 5 }, roomIndex: 0 },
     ];
     const ROSTER = [
-        { enemyId: 'enemy-0', pos: { x: 20, y: 20 }, dir: 'down' },
-        { enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down' },
+        { enemyId: 'enemy-0', pos: { x: 20, y: 20 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+        { enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
     ];
     /** Connected, but in town — reading the Follow / Stay prompt. */
     const inTown = (peerId: string): FakePresence => ({ ...dungeonPresence(peerId, 0), location: 'hub' });
@@ -2028,6 +2059,8 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         const launcher = launcherHostsAlone(net);
         const adopted = vi.fn();
         launcher.sync.onFloorAdopted = adopted;
+        const enemiesAdopted = vi.fn();
+        launcher.sync.onEnemiesAdopted = enemiesAdopted;
         // Alone on the floor, the launcher runs enemy AI and emits N events.
         for (let step = 0; step < 5; step++) {
             launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21 + step, y: 20 });
@@ -2053,6 +2086,14 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         net.flush();
         expect(adopted).toHaveBeenCalledOnce();
         expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ seq: lowEvents }), 'handover');
+        // The bodies follow the adopted roster too, and before the scene's
+        // cold-join settling reads them (doc 51 §3).
+        expect(enemiesAdopted).toHaveBeenCalledOnce();
+        expect(enemiesAdopted).toHaveBeenCalledWith(
+            expect.objectContaining({ hosting: false, enemies: low.sync.enemyStates() }),
+        );
+        expect(enemiesAdopted.mock.invocationCallOrder[0])
+            .toBeLessThan(adopted.mock.invocationCallOrder[0]);
         expect(launcher.sync.appliedSeq()).toBe(lowEvents);
         expect(launcher.sync.myTurn()).toBe(true);
 

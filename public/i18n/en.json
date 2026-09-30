@@ -3556,6 +3556,8 @@
             "your-clock": "⏳ Your move · {{seconds}}s left",
             "enemy-near": "⚔ enemy near",
             "enemy-near-label": "Enemy in combat range",
+            "floor-host-label": "Floor host",
+            "you-host": "You host this floor",
             "mute": "Mute {{name}} in chat",
             "hp": "{{hp}} of {{max}} HP",
             "location": {
@@ -3643,12 +3645,14 @@
                 "count": "Players connected: {{count}}",
                 "list": "Party members",
                 "you": "(you)",
+                "host": "Host",
                 "level": "Lv {{level}}",
                 "hp-stale": "{{hp}} of {{max}} HP (last known)",
                 "hp-unknown": "HP not shared",
                 "conditions": "Conditions: {{list}}",
                 "conditions-none": "No status conditions",
                 "note": "Ping is the round trip this device measures to each teammate, re-checked every few seconds.",
+                "host-note": "👑 The host is the teammate whose game referees this floor. There is no host in town.",
                 "report": {
                     "copy": "Copy connection report",
                     "preparing": "Preparing report…",
@@ -3722,6 +3726,7 @@
                 "conn": {
                     "self": "This device",
                     "connected": "Connected · ping {{ms}} ms round trip",
+                    "poor": "Poor connection · ping {{ms}} ms round trip",
                     "measuring": "Connected · measuring ping…",
                     "unavailable": "Ping unavailable",
                     "stale": "No recent reply · last ping {{ms}} ms",
@@ -3729,6 +3734,7 @@
                 },
                 "chip": {
                     "connected": "{{ms}}ms",
+                    "poor": "poor {{ms}}ms",
                     "measuring": "ping…",
                     "unavailable": "no ping",
                     "stale": "{{ms}}ms?",
