@@ -268,6 +268,23 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.pill()).not.toBeNull();
     });
 
+    it('is there for anyone in a party, whatever their Charter row', async () => {
+        // Owner report 2026-09-29: "The chat when pressing T doesn't open up
+        // for the non host player." Play Together is ungated, so a friend on
+        // a newer save joins the party with the row still forgotten (doc 51 §4).
+        const ui = await setup(Scenes.HubWorld, { chatRemembered: false });
+        expect(ui.pill()).toBeNull();
+
+        ui.session.join('QK7PW3');
+        ui.detect();
+        expect(ui.pill()).not.toBeNull();
+
+        ui.press('t');
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()).not.toBeNull();
+        expect(ui.input()).not.toBeNull();
+    });
+
     it('stays out of the pre-game scenes', async () => {
         const ui = await setup(Scenes.MainMenu);
         expect(ui.pill()).toBeNull();
