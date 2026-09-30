@@ -198,7 +198,7 @@ import { PartySessionService } from '../../services/party/party-session.service'
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import { SharedCutsceneService } from '../../services/party/shared-cutscene.service';
 import type { SharedCutsceneRun } from '../../services/party/shared-cutscene.service';
-import type { ReplicatedTrap } from '../../services/party/floor-sync.service';
+import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID, pickRaidRecruit } from '../../../shared/config/raid-config';
@@ -2032,7 +2032,7 @@ export class DungeonScene extends BaseScene {
         this.floorSync.onMatchRestarted = () => this.restartSparGame();
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
-        this.floorSync.onFloorAdopted = state => this.adoptSharedFloor(state);
+        this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
         for (const missionId of this.pendingEscortCompletions.splice(0)) {
             this.floorSync.reportMissionCompleted(missionId);
         }
@@ -6386,6 +6386,12 @@ export class DungeonScene extends BaseScene {
      *   our peer id changed when the page reloaded,
      * - and we tell the host where we are, since it has never heard from us.
      *
+     * A HANDOVER (doc 51 §3 B) lands here too: we hosted, or followed, a
+     * stream the rightful host never saw, and took its floor instead. The
+     * same settling applies, except the remembered spot — that belongs to a
+     * reload, and a player who never left the floor is standing where they
+     * mean to be.
+     *
      * Enemy POSITIONS and HP are deliberately not touched here: every one of
      * them is already in the adopted state, and `reconcileReplicatedEnemies`
      * is the one place that snaps a local copy to it. Neither are ITEMS:
@@ -6393,7 +6399,7 @@ export class DungeonScene extends BaseScene {
      * ledger to `reconcileFloorItems` first, which is the one path that
      * settles both halves of it — what the party took, and what it dropped.
      */
-    private adoptSharedFloor(state: FloorSimState): void {
+    private adoptSharedFloor(state: FloorSimState, reason: FloorAdoption): void {
         if (state.shopHostile) void this.turnShopHostile();
         for (const missionId of state.completedMissions ?? []) {
             this.settleMissionCompletion(missionId);
@@ -6423,7 +6429,7 @@ export class DungeonScene extends BaseScene {
             });
         }
         void this.reconcileReplicatedEscorts(state.escorts ?? {});
-        this.takeRememberedSpot(state);
+        if (reason === 'cold-join') this.takeRememberedSpot(state);
         this.stepOffOccupiedSpawn(state);
         const pos = this.playerAdapter?.position;
         if (pos) this.floorSync.reportMove({ x: pos.x, y: pos.y }, this.roomIndexAt(pos));
