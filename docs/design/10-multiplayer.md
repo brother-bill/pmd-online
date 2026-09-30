@@ -85,7 +85,7 @@ reveals) traces back to state that silently sat in the wrong bucket.
 
 | Bucket | Who writes | How it syncs | Examples |
 |---|---|---|---|
-| **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, initial enemy roster, trap identities (hash of floor salt + tile) |
+| **1. Deterministic by construction** | nobody at runtime | derived from the run/floor seed; identical everywhere by math | dungeon layout, item spawns, trap identities (hash of floor salt + tile), the initial enemy roster *by intent* (see below) |
 | **2. Owner-authoritative** | exactly one client | presence broadcast (100ms in dungeon); everyone else renders it | your own position/HP/belly/inventory/statuses/stat stages (`st`/`stg` presence fields) |
 | **3. Contested / shared** | two or more parties | intent → floor-host validation → ordered seq events → pure reducer | enemy AI + combat outcomes (`enemyActed.hits`), enemy HP/effects, round & action spends, item claims, kills, revives, **trap reveals/springs/smashes** (`traps` + `trapReports`, 2026-09-22 — the "mismatched trap reveals" above was exactly this state sitting in no bucket at all), **intent delivery watermarks** (`intentSeen`) |
 
@@ -126,11 +126,33 @@ Decision rules (apply in order):
    self-balances).
 5. **Bucket-1 state still needs to be REGISTERED in shared state** (e.g.
    seeded enemies in `state.enemies`) so hash checks and snapshot resync
-   can repair a client that diverged anyway.
-6. **Every bucket needs a reconciler**, because bugs ship: enemies snap to
-   reducer state (200ms strikes), teammates re-clamp from presence, your
-   own player re-reports then rolls back (`moveRejected`, self-drift
-   check), and the 5s state hash pulls a full snapshot on any mismatch.
+   can repair a client that diverged anyway. Register WHAT it is, not only
+   where: an enemy entry carries `species`, `level` (at spawn) and `shiny`
+   next to its tile, and the hash mixes all three. Until 2026-09-30 it
+   carried only the tile, so two clients with a different Pokémon under
+   the same `enemy-7` hashed as one (doc 51 §3).
+
+   The initial enemy roster is bucket 1 by intent and was not in practice.
+   Each client spawns it from the seed, but a spawn that skips an occupied
+   tile, a failed sprite load or a late floor host can split it (doc 51 §3
+   A, B, D). Doc 51's tickets 3 and 4 remove the known causes. Rule 5 and
+   the repair in rule 6 are what catch the next one.
+6. **Every bucket needs a reconciler**, because bugs ship: teammates
+   re-clamp from presence, your own player re-reports then rolls back
+   (`moveRejected`, self-drift check), and the 5s state hash pulls a full
+   snapshot on any mismatch. Enemies reconcile in two layers, and a
+   snapshot that fixes only the reducer fixes nothing a player can see:
+   - **Who** (`planEnemyRosterRepair`, `enemy-roster.ts`). On a non-host,
+     on every adopted snapshot (`onEnemiesAdopted`) and on the reconcile
+     tick, the scene spawns an enemy the shared roster names and it lacks,
+     re-species one whose species or shininess disagrees, and removes a
+     living one the roster lacks. Defeated ids, including our own kills
+     that the host has not ordered yet, belong to the defeat path.
+   - **Where.** Enemies snap to the reducer's tile and facing after two
+     consecutive 100ms strikes. A copied body that cannot take the host's
+     tile, because a real body holds it, stands on the nearest free one
+     (`TurnEngine.addReplicatedEnemy`) and is walked onto the host's tile
+     once it frees.
 7. **A bucket-3 mechanic rides the sequenced intent channel and inherits
    its retry — it does NOT hand-roll a resend timer.** Doc 39 exists
    because three of them did (`claimItem`, `defeatEnemy`, `faint`, each
@@ -265,17 +287,27 @@ This ticket provisions neither.
 >
 > 1. **No lock is announced.** Every client derives combat mode from shared
 >    state each frame, which is what makes it end everywhere at once.
-> 2. **The turn timer is a round timer, and it is 60s, not 15s:**
->    `ROUND_TIMER_MS = 60_000` (`protocol.ts`). Expiry **auto-waits** the
->    laggards (`FloorHost.timeoutRound`) and never drops them — an earlier
->    timeout-drop kicked cinematic watchers and slow loaders, which let one
->    player free-run rounds solo. Peers reporting `inCutscene` are exempt.
->    (Item 2 below also promises a ~2s resend of a lost action intent. That
->    is **doc 39 design, not shipped** — today a lost action intent waits out
->    this 60s backstop unless it is one of the five kinds with a hand-rolled
->    re-assert. §4's "Lost intent" bullet has the detail.)
+> 2. **The turn timer is per player, and it is 15s** (since 2026-09-30,
+>    owner report; it was a 60s round timer, `ROUND_TIMER_MS`, until then):
+>    `BALANCE.coopTurnTimeoutMs`. Each player the round waits on has their
+>    own clock (`FloorSyncService.turnClocks`), started when the round
+>    started waiting on THEM (a new round, their previous action of a
+>    two-action turn, or the step that brought them into range), never at an
+>    earlier round boundary. On expiry the host waits out their remaining
+>    allowance (`FloorHost.timeoutRound`, `peerWaited` with `timedOut`) and
+>    never drops them — an earlier timeout-drop kicked cinematic watchers and
+>    slow loaders, which let one player free-run rounds solo. Peers reporting
+>    `inCutscene` are exempt. **No clock with fewer than two players standing
+>    on the floor** (`turnClockPeers`): solo, or a partner down, on the
+>    stairs, or seeded into the roster but not here yet (presence decides;
+>    the sweep, not the clock, removes a seat that never arrives). Every client builds the same clocks from the same ordered
+>    events, so the countdown over the waited-on sprite (after a 5s grace,
+>    `BALANCE.coopTurnClockGraceMs`; `turn-clock.ts`) and the sidebar's
+>    "Waiting for <name> · Ns" agree on every screen; only the host's clock
+>    orders the skip, and the log says so (`dungeon.log.party.turn-timed-out`).
 > 3. Combat "ends" by derivation the instant the last in-range enemy dies.
-> 4. **Stairs vote is real and is 30s** (`BALANCE.stairsVoteMs`), all-ready
+> 4. **Stairs vote is real and is 10s** (`BALANCE.stairsVoteMs`; 30s until
+>    2026-09-30), all-ready
 >    short-circuits, and a waiting player
 >    drops off the combat grid (`atStairs: 1` in presence) so enemies cannot
 >    target them. Round participation is the host-ordered `peerAtStairs`

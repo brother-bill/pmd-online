@@ -120,12 +120,45 @@ export interface FloorTrapState {
     gone?: boolean;
 }
 
-/** Live host-authoritative enemy state (position/facing/hp), by enemy id. */
+/**
+ * Live host-authoritative enemy state, by enemy id: WHO it is as well as
+ * where it stands (doc 51 §3).
+ *
+ * The identity half is what lets a split roster be seen at all. Without it
+ * two clients holding a different Pokémon under the same `enemy-7` hashed
+ * identically, and a snapshot had nothing to hand the scene but a tile.
+ */
 export interface EnemyLiveState {
     pos: GridPos;
     dir: string;
     /** -1 until the host has broadcast an authoritative HP for this enemy. */
     hp: number;
+    /**
+     * The species it spawned as. '' while unknown, which only an entry an
+     * `enemyActed`/`enemyHpSet` event minted for an id this client never
+     * seeded can be — the same sentinel role `hp: -1` plays. The hash tells
+     * that entry from the host's, and the snapshot that follows fills it.
+     */
+    species: string;
+    /**
+     * The level it SPAWNED at (0 while unknown). Deliberately not live: a
+     * Joy Seed thrown at it changes the body's level on the thrower's screen
+     * without any event, so the spawn level is the part every client agrees on.
+     */
+    level: number;
+    shiny: boolean;
+}
+
+/** Who an enemy is, before anything has told us (see `EnemyLiveState`). */
+const UNKNOWN_ENEMY = { species: '', level: 0, shiny: false } as const;
+
+/** The identity half of an entry, carried over as an event rewrites the rest. */
+function enemyIdentity(
+    prev: EnemyLiveState | undefined,
+): Pick<EnemyLiveState, 'species' | 'level' | 'shiny'> {
+    return prev
+        ? { species: prev.species, level: prev.level, shiny: prev.shiny }
+        : { ...UNKNOWN_ENEMY };
 }
 
 /** Shared identity and live vitals for one mission escort. */
@@ -469,23 +502,45 @@ export function upsertPeer(
  * that have never moved (the "Bounsweet on two different tiles" bug came
  * from exactly that gap: an enemy with no move events had no shared pos,
  * so a join-race divergence could never be repaired).
+ *
+ * Each client seeds its OWN roster, species included, so a client whose
+ * spawn drew differently hashes differently from the host and is handed the
+ * host's roster by the snapshot that follows (doc 51 §3) — which the scene
+ * then applies to its bodies through `planEnemyRosterRepair`.
  */
 export function seedEnemies(
     state: FloorSimState,
-    entries: { enemyId: string; pos: GridPos; dir: string }[],
+    entries: SeededEnemy[],
 ): FloorSimState {
     const enemies = { ...(state.enemies ?? {}) };
     for (const entry of entries) {
         if (state.defeatedEnemies.includes(entry.enemyId)) continue;
         const prev = enemies[entry.enemyId];
+        // An already-replicated identity (snapshot) wins the seed too: a
+        // re-seed after the host's roster was adopted must not write this
+        // client's own draw back over it.
+        const known = prev !== undefined && prev.species !== '';
         enemies[entry.enemyId] = {
             // An already-replicated position (snapshot/event) wins the seed
             pos: prev && prev.pos.x >= 0 ? prev.pos : { ...entry.pos },
             dir: prev?.dir ?? entry.dir,
             hp: prev?.hp ?? -1,
+            species: known ? prev.species : entry.species,
+            level: known ? prev.level : entry.level,
+            shiny: known ? prev.shiny : entry.shiny,
         };
     }
     return { ...state, enemies };
+}
+
+/** One opening-roster enemy as the scene seeds it (`seedEnemies`). */
+export interface SeededEnemy {
+    enemyId: string;
+    pos: GridPos;
+    dir: string;
+    species: string;
+    level: number;
+    shiny: boolean;
 }
 
 /**
@@ -758,6 +813,25 @@ export function roundShouldAdvance(before: FloorSimState, after: FloorSimState):
     const obligationRosterEmptied =
         engagedPeers(before).size > 0 && engagedPeers(after).size === 0;
     return dangerEnded || obligationRosterEmptied;
+}
+
+/**
+ * Who the co-op turn timeout runs for: the active players (not down, not on
+ * the stairs) who are actually HERE — `present` is the local client's
+ * presence view of this floor, self included. Empty unless at least two
+ * are (owner, 2026-09-30: "when playing alone, we don't need this timer").
+ *
+ * Alone includes a party whose every other member is down, on the stairs,
+ * or not on this floor yet: a teammate still reading the Follow prompt is
+ * seeded into the roster (`seedExpectedPeers`) but is not standing here, and
+ * a clock would only ever skip the one player who is. A roster seat that
+ * never arrives is the presence sweep's to remove, not the clock's.
+ */
+export function turnClockPeers(state: FloorSimState, present: ReadonlySet<string>): string[] {
+    const here = activePeers(state)
+        .map(p => p.peerId)
+        .filter(peerId => present.has(peerId));
+    return here.length >= 2 ? here : [];
 }
 
 /** Peer ids the round is actually waiting on (round HUD + timeouts). */
@@ -1270,6 +1344,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                             pos,
                             dir: body.direction,
                             hp: prev?.hp ?? -1,
+                            ...enemyIdentity(prev),
                         },
                     },
                 },
@@ -1287,6 +1362,7 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         pos: prev?.pos ?? { x: -1, y: -1 },
                         dir: prev?.dir ?? 'down',
                         hp: body.hp,
+                        ...enemyIdentity(prev),
                     },
                 },
             };
@@ -1372,6 +1448,9 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
                         pos: { ...body.at },
                         dir: 'down',
                         hp: -1,
+                        species: body.species,
+                        level: body.level,
+                        shiny: body.shiny === true,
                     },
                 },
             }, { enemyId: body.enemyId });
@@ -1651,6 +1730,11 @@ export function floorStateHash(state: FloorSimState): number {
         mix(enemy.pos.y);
         mix(enemy.hp);
         for (let i = 0; i < enemy.dir.length; i++) mix(enemy.dir.charCodeAt(i));
+        // WHO it is (doc 51 §3): two rosters that differ only in species
+        // are two different floors, and used to hash as one.
+        mixText(enemy.species);
+        mix(enemy.level);
+        mix(enemy.shiny ? 1 : 0);
     }
     for (const id of Object.keys(state.escorts ?? {}).sort()) {
         const escort = state.escorts![id];

@@ -9,6 +9,7 @@ import {
     type PeerPresence,
 } from '../../../../core/services/party/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { FloorSyncService } from '../../../../core/services/party/floor-sync.service';
 import { IssueReportDialogComponent } from '../issue-report-dialog/issue-report-dialog.component';
 import type { PartyConnectionDiagnostics } from '../../../lib/multiplayer/connection-diagnostics';
 import type { DepartedPeer, PeerConnectionView } from '../../../lib/multiplayer/party-status';
@@ -89,6 +90,11 @@ class FakeSession {
     }
 }
 
+/** Only the floor host signal: null off a floor, as in town. */
+class FakeFloorSync {
+    readonly hostId = signal<string | null>(null);
+}
+
 function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -105,11 +111,12 @@ async function flushCopyTasks(): Promise<void> {
     await Promise.resolve();
 }
 
-function render(session: FakeSession) {
+function render(session: FakeSession, floorSync = new FakeFloorSync()) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             { provide: PartySessionService, useValue: session },
+            { provide: FloorSyncService, useValue: floorSync },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
         ],
@@ -178,6 +185,54 @@ describe('party status dialog', () => {
         expect(card('Cy')!.textContent).not.toMatch(/\d+ ms/);
         expect(card('Dot')!.textContent).toContain('No recent reply · last ping 120 ms');
         expect(card('Cy')!.textContent).toContain('No status conditions');
+    });
+
+    it('says "poor" in words, not just colour, from the warn-state link line', () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Slow')]);
+        session.links.set('Slow', { state: 'poor', rttMs: 420 });
+        const { card } = render(session);
+        const link = card('Slow')!.querySelector<HTMLElement>('.link')!;
+        expect(link.dataset['state']).toBe('poor');
+        expect(link.textContent).toContain('Poor connection · ping 420 ms round trip');
+    });
+
+    it('crowns the floor host alone, with the word "Host", and explains what a host is', () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Ash'), peer('Bea')]);
+        session.links.set('Ash', { state: 'connected', rttMs: 40 });
+        session.links.set('Bea', { state: 'connected', rttMs: 50 });
+        const floorSync = new FakeFloorSync();
+        floorSync.hostId.set('Bea');
+        const { fixture, root, card } = render(session, floorSync);
+
+        const crowned = () =>
+            [...root.querySelectorAll('.member')]
+                .filter(li => li.querySelector('.host'))
+                .map(li => li.querySelector('.name')?.textContent);
+        expect(crowned()).toEqual(['Bea']);
+        const host = card('Bea')!.querySelector('.host')!;
+        expect(host.textContent).toContain('Host');
+        expect(host.querySelector('.crown')?.getAttribute('aria-hidden')).toBe('true');
+        // The label rides the member's heading, so it is spoken with the name.
+        expect(card('Bea')!.querySelector('h3 .host')).not.toBeNull();
+        expect(root.querySelector('.host-note')?.textContent).toContain(
+            'the teammate whose game referees this floor',
+        );
+
+        floorSync.hostId.set('me');
+        fixture.detectChanges();
+        expect(crowned()).toEqual(['Team Me']);
+    });
+
+    it('crowns nobody in town, where there is no floor host', () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Ash', { location: 'hub' })]);
+        session.links.set('Ash', { state: 'connected', rttMs: 40 });
+        const { root } = render(session);
+        expect(root.querySelector('.host')).toBeNull();
+        expect(root.querySelector('.host-note')).toBeNull();
+        expect(root.textContent).not.toContain('👑');
     });
 
     it('labels a departed member as disconnected with last-known HP, on a dashed card', () => {

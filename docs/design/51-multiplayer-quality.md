@@ -284,6 +284,75 @@ and 5 make them true.
   the bytes on every co-op floor. A party on two builds will pull a snapshot
   every 5 s until both reload. That is harmless, and it is how the hash has
   always behaved across a protocol change.
+  *Landed (2026-09-30):* `EnemyLiveState` carries `species`, `level` (the
+  spawn level) and `shiny`, and `parse.ts` requires all three ('' and 0 are
+  the "not known yet" pair an event can mint for an id this client never
+  seeded). `planEnemyRosterRepair` (`enemy-roster.ts`) is the pure plan. The
+  scene applies it on every adopted snapshot (`onEnemiesAdopted`, both
+  adoption paths) and on the reconcile tick. It spawns first and removes
+  last, so a boss floor is never empty between the two, and it waits for a
+  boss intro to finish. Level is not compared, because a Joy Seed moves one
+  screen's copy without an event. Our own kills count as defeated until the
+  host orders them. `TurnEngine.addReplicatedEnemy` puts a copy on the
+  nearest free tile when its own tile is held, and `replaceEnemy`
+  re-species a body without running the annihilation check. A failed
+  sprite load is retried after `BALANCE.enemyBodyRetryMs`.
+
+### §3.1 "It said they were waiting on me, but my buttons did nothing"
+
+Owner report, 2026-09-30, live co-op: the leader engaged an enemy the friend
+could not see; the friend walked past and engaged; the friend's screen said
+the round was waiting on the leader, and the leader's input did nothing.
+The enemy nobody else could see is cause A or B above. The softlock is what
+cause B does to the leader's TURN, and it is reproduced two-client in
+`floor-sync.service.spec.ts` ("the player whose turn it is can act after
+adopting a floor").
+
+"Host" in the report is the leader, who launched the run; the friend had
+the lower id and was the rightful floor host (§10). The leader hosted
+alone while the friend read the Follow prompt, and fought: the rounds
+advanced on the leader's stream. The friend then built the floor on its
+own stream from round 0 and played on it. On presence the leader handed
+over and adopted the friend's floor at the friend's round.
+
+- **Before #539 (the build the owner played).** The leader's intents kept
+  the numbers of the stream it had been hosting. The friend buffered them
+  "ahead" forever and never acknowledged them (`intent-seen.ts`), so the
+  leader's `pendingSpends` never cleared. The turn gate
+  (`me.spent + this.pendingSpends.length < me.allowance`,
+  `floor-sync.service.ts:2924`) stayed shut: the buttons did nothing. The
+  friend never applied the leader's action and kept showing "waiting on"
+  the leader. #539 renumbers the outbox on the handover.
+- **On HEAD after #539: the same handover still killed the turn, one layer
+  down.** Nothing re-anchored the leader's turn engine. `lastProcessedRound`
+  (`turn-engine.ts:366`) is written only where a world tick finishes
+  (`:1374`), so it still held the leader's own round count. When the
+  friend's round had passed it, the friend's next `roundAdvanced` failed
+  the gap check (`:414`). `halt()` then locked the input for the rest of the
+  floor (`:1531`), and the scene's rethrow desynced floor-sync. A cold join
+  onto a floor past round 0 hit the same gap on the host's first round. A
+  handover to a host BEHIND us instead resolved its next rounds as already
+  done and silently skipped their world ticks.
+
+**Fix (landed 2026-09-30).** Every whole-floor adoption reports its round
+(`FloorSyncService.onRoundRebased`, `floor-sync.service.ts:506`). The scene
+re-anchors the engine (`TurnEngine.rebaseExternalRound`,
+`dungeon.scene.ts:3510`), once more when it wires the hooks, from wherever
+the floor already is. With the rebase removed, both repro specs fail with
+"World round gap".
+
+**Safety net.** No player's turn can now hold a co-op round past 15s. Each
+waited-on player has a clock (`BALANCE.coopTurnTimeoutMs`), and at expiry
+the host waits out the rest of their allowance as ordered
+`peerWaited { timedOut }` events. A clock shows over the sprite after 5s,
+and the sidebar gives the seconds left. Solo, and any floor with one player
+standing, runs no clock (doc 10 §3 item 2).
+
+One limit remains. The host acts on a clock only between its own replay
+effects (`isCatchingUp`). A host whose own scene effect never settles
+therefore times nobody out, and the clock checks again every second. A guest
+whose effect hangs is covered, because the host skips that guest's turn and
+the party goes on.
 
 ## §4 Chat "T" does nothing for the non-host
 
@@ -405,6 +474,23 @@ left open:
   (300) reads as poor. `deriveConnection` (`party-status.ts:52-70`) gains the
   state and the chip gets `--pmd-warn`. It is a word, not a colour alone (WCAG
   1.4.1).
+
+*Landed (2026-09-30):* `PartyStatusRow.isHost` (`buildPartyStatusRows`'s
+`floorHostId`), `poor` in `deriveConnection`, and the crown in both places.
+Choices the plan left open:
+- `poor` needs a FRESH answer. An old slow answer reads as `stale` first,
+  because "no recent reply" is the worse news, and a closed link is
+  `disconnected` however slow it was.
+- A departed row is never crowned, even while `hostId` still names it for
+  the moment before migration: a peer that has gone cannot referee.
+- The rail lists teammates only, so when WE host it shows one extra line,
+  "👑 You host this floor". Without it a host player would see no crown at
+  all and could read that as "there is no host".
+- In the rail the crown is a `role="img"` with the "Floor host" label, like
+  the danger chip. In Party Status it is the visible word "Host" inside the
+  member's heading, so it is spoken with the name.
+- The host note is its own line under the ping note, shown only on a floor.
+  In town there is no host to explain.
 
 ## §6 In-game issue report
 

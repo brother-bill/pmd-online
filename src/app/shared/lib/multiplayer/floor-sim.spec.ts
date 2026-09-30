@@ -19,11 +19,15 @@ import {
     stairsTransitionWatermark,
     teamOf,
     trapReportWatermark,
+    turnClockPeers,
     upsertPeer,
     CO_OP_TEAM,
 } from './floor-state';
-import type { FloorSimState } from './floor-state';
+import type { FloorSimState, SeededEnemy } from './floor-state';
 import type { FloorEvent } from './protocol';
+import { planEnemyRosterRepair } from './enemy-roster';
+import type { LocalEnemy } from './enemy-roster';
+import { parseFloorSnapshot } from './parse';
 import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../config/balance.config';
@@ -41,7 +45,9 @@ function seedState(): FloorSimState {
 
 /** An enemy in combat range of both peers → danger-scoped lockstep is ON. */
 function seedCombat(state: FloorSimState): FloorSimState {
-    return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 7, y: 6 }, dir: 'down' }]);
+    return seedEnemies(state, [
+        { enemyId: 'enemy-9', pos: { x: 7, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+    ]);
 }
 
 /** Replay a log through an independent reducer — the doc 11 sim test core. */
@@ -198,7 +204,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             for (const event of host.validate(state, HOST, { kind: 'wait' })) {
                 state = applyEvent(state, event);
             }
-            for (const event of host.timeoutRound(state)) {
+            for (const event of host.timeoutRound(state, [PEER])) {
                 state = applyEvent(state, event);
             }
         };
@@ -220,7 +226,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of host.validate(state, HOST, { kind: 'wait' })) {
             state = applyEvent(state, event);
         }
-        const events = host.timeoutRound(state, new Set([PEER]));
+        const events = host.timeoutRound(state, [PEER], new Set([PEER]));
         expect(events).toEqual([]); // nobody auto-waited, round stays open
         expect(roundComplete(state)).toBe(false);
 
@@ -228,6 +234,39 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of host.validate(state, PEER, { kind: 'wait' })) {
             state = applyEvent(state, event);
         }
+        expect(state.round).toBe(1);
+    });
+
+    it('turn timeout: only the players whose clock ran out are skipped (owner, 2026-09-30)', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        // Nobody has acted: both are laggards, but only PEER's clock expired
+        const events = host.timeoutRound(state, [PEER]);
+        expect(events.map(e => e.body)).toEqual([
+            { kind: 'peerWaited', peerId: PEER, timedOut: true },
+        ]);
+        state = replay(events, state);
+        expect(state.peers[PEER].spent).toBe(1);
+        expect(state.peers[HOST].spent).toBe(0);
+        expect(roundLaggards(state)).toEqual([HOST]);
+        // A clock for somebody who already acted is a no-op, not a second skip
+        expect(host.timeoutRound(state, [PEER])).toEqual([]);
+    });
+
+    it('turn timeout: a two-action turn is waited out whole, so the round can close', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        state = replay(host.validate(state, HOST, { kind: 'wait' }), state);
+        // PEER is fast (allowance 2) and has spent one of its two actions
+        state = replay(
+            host.validate(state, PEER, { kind: 'attack', direction: 'up', moveName: 'Tackle', spd: 2 }),
+            state,
+        );
+        expect(state.peers[PEER]).toMatchObject({ spent: 1, allowance: 2 });
+        const events = host.timeoutRound(state, [PEER]);
+        expect(events.map(e => e.body.kind)).toEqual(['peerWaited', 'roundAdvanced']);
+        expect(events[0].body).toMatchObject({ peerId: PEER, timedOut: true });
+        state = replay(events, state);
         expect(state.round).toBe(1);
     });
 
@@ -293,7 +332,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         const host = new FloorHost(2);
         // Enemy at (11,5): 5 tiles from PEER (6,5) — in range; 6 from HOST — out
         let state = seedEnemies(seedState(), [
-            { enemyId: 'enemy-9', pos: { x: 11, y: 5 }, dir: 'down' },
+            { enemyId: 'enemy-9', pos: { x: 11, y: 5 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
         ]);
 
         // PEER (in danger) steps — spends and the round waits on nobody else
@@ -557,14 +596,16 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
 
     it('seeded enemy spawns give every enemy an authoritative position', () => {
         const seeded = seedEnemies(seedState(), [
-            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' },
-            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down' },
+            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up', species: 'Rattata', level: 5, shiny: false },
+            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
         ]);
-        expect(seeded.enemies!['enemy-0']).toEqual({ pos: { x: 21, y: 7 }, dir: 'up', hp: -1 });
+        expect(seeded.enemies!['enemy-0']).toEqual({
+            pos: { x: 21, y: 7 }, dir: 'up', hp: -1, species: 'Rattata', level: 5, shiny: false,
+        });
         // Two clients seeding the same deterministic spawn agree byte-for-byte
         const again = seedEnemies(seedState(), [
-            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' },
-            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down' },
+            { enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up', species: 'Rattata', level: 5, shiny: false },
+            { enemyId: 'enemy-1', pos: { x: 9, y: 3 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
         ]);
         expect(floorStateHash(seeded)).toBe(floorStateHash(again));
         // A replicated position always beats a (re-)seed
@@ -573,7 +614,7 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
             seeded,
             host.enemyActed('enemy-0', 'move', 'left', { x: 20, y: 7 }),
         );
-        const reseeded = seedEnemies(moved, [{ enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up' }]);
+        const reseeded = seedEnemies(moved, [{ enemyId: 'enemy-0', pos: { x: 21, y: 7 }, dir: 'up', species: 'Rattata', level: 5, shiny: false }]);
         expect(reseeded.enemies!['enemy-0'].pos).toEqual({ x: 20, y: 7 });
     });
 
@@ -598,14 +639,19 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
 
     it('peersInDanger flags players within combat range from shared state only', () => {
         let state = seedState(); // HOST at (5,5), PEER at (6,5)
-        state = seedEnemies(state, [{ enemyId: 'enemy-0', pos: { x: 9, y: 5 }, dir: 'left' }]);
+        state = seedEnemies(state, [{ enemyId: 'enemy-0', pos: { x: 9, y: 5 }, dir: 'left', species: 'Rattata', level: 5, shiny: false }]);
         // Enemy at distance 3 from PEER (in range), 4 from HOST (in range: ≤5)
         expect(peersInDanger(state)).toEqual(new Set([HOST, PEER]));
         // Far-away enemy endangers nobody
-        let far = seedEnemies(seedState(), [{ enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down' }]);
+        let far = seedEnemies(seedState(), [{ enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
         expect(peersInDanger(far)).toEqual(new Set());
         // Unknown positions (never seeded/moved) don't count
-        far = { ...far, enemies: { 'enemy-2': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1 } } };
+        far = {
+            ...far,
+            enemies: {
+                'enemy-2': { pos: { x: -1, y: -1 }, dir: 'down', hp: -1, species: '', level: 0, shiny: false },
+            },
+        };
         expect(peersInDanger(far)).toEqual(new Set());
     });
 
@@ -649,6 +695,104 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         for (const event of events) state = applyEvent(state, event);
         expect(state.peers[PEER].spent).toBe(1);
         expect(host.validate(state, PEER, { kind: 'wait' })).toEqual([]);
+    });
+});
+
+/** One opening-roster enemy, as the scene seeds it. */
+function seeded(enemyId: string, species: string, x: number, over: Partial<SeededEnemy> = {}): SeededEnemy {
+    return { enemyId, pos: { x, y: 3 }, dir: 'down', species, level: 5, shiny: false, ...over };
+}
+
+/**
+ * The scene's half of a repair, as plain data: what the bodies on screen
+ * would be once `DungeonScene.repairEnemyRoster` has applied a plan.
+ */
+function applyRepair(local: LocalEnemy[], shared: FloorSimState): LocalEnemy[] {
+    const plan = planEnemyRosterRepair(local, {
+        hosting: false,
+        enemies: shared.enemies ?? {},
+        defeated: shared.defeatedEnemies,
+    });
+    const byId = new Map(local.map(enemy => [enemy.id, enemy]));
+    for (const id of plan.remove) byId.delete(id);
+    for (const live of [...plan.spawn, ...plan.respecies]) {
+        byId.set(live.enemyId, { id: live.enemyId, species: live.species, shiny: live.shiny });
+    }
+    return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+describe('enemy identity in shared state (doc 51 §3)', () => {
+    it('two rosters that differ only in species hash differently', () => {
+        const host = seedEnemies(seedState(), [seeded('enemy-0', 'Rattata', 9), seeded('enemy-1', 'Pidgey', 12)]);
+        const guest = seedEnemies(seedState(), [seeded('enemy-0', 'Rattata', 9), seeded('enemy-1', 'Zubat', 12)]);
+        expect(floorStateHash(guest)).not.toBe(floorStateHash(host));
+        // …and in level or shininess alone, the other two draws a split shifts.
+        const levelled = seedEnemies(seedState(), [
+            seeded('enemy-0', 'Rattata', 9), seeded('enemy-1', 'Pidgey', 12, { level: 6 }),
+        ]);
+        const shiny = seedEnemies(seedState(), [
+            seeded('enemy-0', 'Rattata', 9), seeded('enemy-1', 'Pidgey', 12, { shiny: true }),
+        ]);
+        expect(floorStateHash(levelled)).not.toBe(floorStateHash(host));
+        expect(floorStateHash(shiny)).not.toBe(floorStateHash(host));
+        // The same roster still agrees byte for byte.
+        const again = seedEnemies(seedState(), [seeded('enemy-0', 'Rattata', 9), seeded('enemy-1', 'Pidgey', 12)]);
+        expect(floorStateHash(again)).toBe(floorStateHash(host));
+    });
+
+    it('events keep who an enemy is; a reinforcement arrives with it', () => {
+        const floorHost = new FloorHost(2);
+        let state = seedEnemies(seedState(), [seeded('enemy-0', 'Rattata', 9, { shiny: true })]);
+        state = applyEvent(state, floorHost.enemyActed('enemy-0', 'move', 'left', { x: 8, y: 3 }));
+        state = applyEvent(state, floorHost.setEnemyHp('enemy-0', 4));
+        expect(state.enemies!['enemy-0']).toEqual({
+            pos: { x: 8, y: 3 }, dir: 'left', hp: 4, species: 'Rattata', level: 5, shiny: true,
+        });
+        state = applyEvent(state, floorHost.reinforceEnemy('enemy-r1', 'Zubat', 7, { x: 4, y: 8 }, true));
+        expect(state.enemies!['enemy-r1']).toMatchObject({ species: 'Zubat', level: 7, shiny: true });
+        // An event for an id nobody seeded here names nobody yet.
+        state = applyEvent(state, floorHost.setEnemyHp('enemy-5', 9));
+        expect(state.enemies!['enemy-5']).toMatchObject({ species: '', level: 0, shiny: false });
+    });
+
+    it('a re-seed never writes this client\'s own draw over an adopted identity', () => {
+        const adopted = seedEnemies(seedState(), [seeded('enemy-1', 'Pidgey', 12)]);
+        const reseeded = seedEnemies(adopted, [seeded('enemy-1', 'Zubat', 12, { level: 9, shiny: true })]);
+        expect(reseeded.enemies!['enemy-1']).toMatchObject({ species: 'Pidgey', level: 5, shiny: false });
+    });
+
+    it('after adopting the host\'s snapshot, the planned repair makes the scene roster the shared one', () => {
+        // The host drew enemy-1 as Pidgey and enemy-2 as a shiny Caterpie; the
+        // guest's split stream drew a Zubat, a plain Caterpie and an enemy-3
+        // the host never had — and never saw the host's reinforcement.
+        const floorHost = new FloorHost(2);
+        let host = seedEnemies(seedState(), [
+            seeded('enemy-0', 'Rattata', 9),
+            seeded('enemy-1', 'Pidgey', 12),
+            seeded('enemy-2', 'Caterpie', 15, { shiny: true }),
+        ]);
+        host = applyEvent(host, floorHost.reinforceEnemy('enemy-r1', 'Geodude', 6, { x: 20, y: 3 }));
+        const guestRoster = [
+            seeded('enemy-0', 'Rattata', 9),
+            seeded('enemy-1', 'Zubat', 12),
+            seeded('enemy-2', 'Caterpie', 15),
+            seeded('enemy-3', 'Oddish', 18),
+        ];
+        const guest = { ...seedEnemies(seedState(), guestRoster), seq: host.seq };
+        const scene: LocalEnemy[] = guestRoster.map(e => ({ id: e.enemyId, species: e.species, shiny: e.shiny }));
+        // The hash sees the split…
+        expect(floorStateHash(guest)).not.toBe(floorStateHash(host));
+        // …the guest adopts the snapshot, through the wire's own gate…
+        const adopted = parseFloorSnapshot(JSON.parse(JSON.stringify(host)))!;
+        expect(floorStateHash(adopted)).toBe(floorStateHash(host));
+        // …and the repair carries it to the bodies.
+        const repaired = applyRepair(scene, adopted);
+        const shared = Object.entries(adopted.enemies!)
+            .map(([id, e]) => ({ id, species: e.species, shiny: e.shiny }))
+            .sort((a, b) => (a.id < b.id ? -1 : 1));
+        expect(repaired).toEqual(shared);
+        // A second pass has nothing left to do.
+        expect(applyRepair(repaired, adopted)).toEqual(repaired);
     });
 });
 
@@ -1021,14 +1165,14 @@ describe('a defeated player leaves the board and leaves the round', () => {
  *
  * Same defect as the fallen body above, reached by the other door: stepping
  * ONTO the stairs spends an action, so `spent > 0` kept the waiter in
- * `engagedPeers` — and the vote window they are standing in is 30s long, so
+ * `engagedPeers` — and the vote window they are standing in was 30s long (10s since 2026-09-30), so
  * the teammate mid-fight got one turn per 60s AFK backstop for the whole of
  * it. The waiter cannot act: `enterStairsWait` has already taken their body
  * off the combat grid.
  */
 describe('a player waiting on the stairs leaves the round', () => {
-    it('uses the canonical 30-second party wait', () => {
-        expect(BALANCE.stairsVoteMs).toBe(30_000);
+    it('uses the canonical 10-second party wait (owner, 2026-09-30)', () => {
+        expect(BALANCE.stairsVoteMs).toBe(10_000);
     });
 
     /** PEER steps onto the stairs at (7,5) and parks there. */
@@ -2178,5 +2322,35 @@ describe('a trap resolves once and reveals everywhere (doc 30 §1.2)', () => {
             trapType: 'Slow',
             outcome: 'sprung',
         }).map(e => e.body.kind)).toEqual(['trapResolved']);
+    });
+});
+
+/**
+ * The co-op turn timeout runs only with somebody else to wait on (owner,
+ * 2026-09-30: "when playing alone, we don't need this timer").
+ */
+describe('turnClockPeers', () => {
+    const everyone = new Set([HOST, PEER]);
+
+    it('is both players when both stand on the floor', () => {
+        expect(turnClockPeers(seedCombat(seedState()), everyone)).toEqual([HOST, PEER]);
+    });
+
+    it('is nobody alone: a one-player floor, or a partner down, on the stairs, or not here yet', () => {
+        let alone = initialFloorState(2, HOST);
+        alone = upsertPeer(alone, HOST, { x: 5, y: 5 }, 0);
+        expect(turnClockPeers(alone, everyone)).toEqual([]);
+
+        // Seeded into the roster, but still reading the Follow prompt in town
+        expect(turnClockPeers(seedCombat(seedState()), new Set([HOST]))).toEqual([]);
+
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        state = replay(host.validate(state, PEER, { kind: 'stairsWait', waiting: true }), state);
+        expect(state.atStairs).toEqual([PEER]);
+        expect(turnClockPeers(state, everyone)).toEqual([]);
+
+        state = { ...seedCombat(seedState()), downed: [PEER] };
+        expect(turnClockPeers(state, everyone)).toEqual([]);
     });
 });
