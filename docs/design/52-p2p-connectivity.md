@@ -434,6 +434,19 @@ guarantee the remaining attempts miss too.
      same `setResume` `launchFrozenRun` uses) at the PARTY's floor, as a
      cold join, with no dialog and nothing banked. A different seed keeps
      today's dialog.
+   - **Landed (ticket 7).** `PartyRejoinService.followPending` /
+     `whenFollowSettled()` say whether a follow answer is still owed.
+     `resolveFrozenRun` awaits it, and then the follow it started, so both
+     the entry flow and the bulletin board's Expeditions tab hold the board
+     until then. `hub-world/rejoin-follow.ts` classifies the parked run
+     (`none` / `other` / `own`). An own run comes back at the party's floor
+     with `setResume` + `setJoiningInProgress`: bag, belly, team vitals,
+     turn count, run money, theft so far and the pit's copies. `DungeonScene`
+     takes both together: the resume is local state and the floor number,
+     and the cold join adopts the host's snapshot afterwards. Looted tiles,
+     the floor clock and shop hostility come back only if the party is still
+     on the saved floor. A live `runStart` (not a rejoin) with the same seed
+     still shows the dialog, which is the open question below.
 2. **A single `whereReq`, never repeated** (`party-rejoin.service.ts:215`).
    It is sent the instant the first link opens. If it, or the targeted
    `whereAt` answer, is lost or lands before the other end has activated the
