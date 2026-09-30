@@ -158,6 +158,16 @@ const STATUS_SKIP_DELAY_MS = 350;
  */
 const ANIMATION_BOUND_MS = 2000;
 
+/** One of the local player's strikes at its hit frame (`onPlayerStrikeHit`). */
+export interface PlayerStrike {
+    /** The turn's action for the first strike; that strike's own after it. */
+    action: EntityAction;
+    /** The geometry this strike just resolved, for the observers' particles. */
+    vfx: MoveVfxHit[];
+    /** A later strike of a turn the first one already spent. */
+    followUp: boolean;
+}
+
 /** Which await hit the bound — the labels `getPacingReport()` reports. */
 export type AnimationAwaitLabel =
     | 'player-action'
@@ -249,8 +259,34 @@ export class TurnEngine implements TurnEngineContext {
      * room). Single-player leaves this unset.
      */
     externalTurnGate?: () => boolean;
-    /** Fires after the player's action resolves — MP mirrors it as an intent. */
+    /**
+     * Resolves when `externalTurnGate` next opens (doc 51 §1). A closed gate
+     * sleeps on this, so the host's reply wakes the loop the moment it lands
+     * rather than on the next quarter-second poll. Unset = the loop only
+     * re-checks after `BALANCE.turnGateWakeBoundMs`.
+     */
+    externalTurnGateOpened?: () => Promise<void>;
+    /**
+     * Fires after the player's action resolves — MP mirrors it as an intent.
+     * NOT for an attack whose strike already went out through
+     * `onPlayerStrikeHit`: that one is on the wire from its hit frame.
+     */
     onPlayerActionCommitted?: (action: EntityAction) => void;
+    /**
+     * MP (doc 51 §1): one of the local player's strikes is about to resolve
+     * at its hit frame. Everything the resolution reports (damage, statuses,
+     * KOs, friendly fire) belongs AFTER that strike on the wire, and
+     * `onPlayerStrikeHit` follows synchronously, so the pair brackets it.
+     */
+    onPlayerStrikeResolving?: () => void;
+    /**
+     * MP (doc 51 §1): one of the local player's strikes just resolved — send
+     * it now, not after the swing, so the round trip runs under the rest of
+     * the animation. The first strike of the turn carries the turn's action
+     * and spends it; every later one (a multi-hit's next hit, a linked
+     * chain's next move, an Extra Striker swing) is a `followUp`.
+     */
+    onPlayerStrikeHit?: (strike: PlayerStrike) => void;
     /** In-battle mega evolution (2026-07-16): the scene runs the transform. */
     onMegaEvolve?: () => Promise<void> | void;
     /**
@@ -375,6 +411,17 @@ export class TurnEngine implements TurnEngineContext {
     private pendingSpeedAction: EntityAction | null = null;
 
     /**
+     * The attack turn in progress, while the player branch runs it: the
+     * action its first resolved strike carries onto the wire, and whether
+     * one has (`resolveMirrored`). Null outside an attack turn, so no other
+     * strike of the player's is ever mirrored as one.
+     */
+    private attackMirror: { action: EntityAction; sent: boolean } | null = null;
+
+    /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
+    private wakeTurnGate: (() => void) | null = null;
+
+    /**
      * MP round lockstep (doc 10 §3): true while a party session is active —
      * player actions commit WITHOUT running enemy/world phases; the world
      * ticks exactly once per completed round via requestExternalTick.
@@ -423,6 +470,7 @@ export class TurnEngine implements TurnEngineContext {
         this.pendingExternalTicks.push({ round, scope: engaged ? 'all' : 'shared', resolve, reject, done });
         // Before run() (floor reveal / cinematic), retain the round too.
         if (this.running) this.playerAdapter.tickIdleWait();
+        this.wakeTurnGate?.();
         return done;
     }
     /**
@@ -901,8 +949,9 @@ export class TurnEngine implements TurnEngineContext {
                 idlingOutOfPlay = true;
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (this.externalTurnGate && !this.externalTurnGate()) {
-                // MP round lockstep: allowance spent — wait for roundAdvanced
-                await this.delayMs(250);
+                // MP round lockstep: allowance spent, or a replay holds input
+                // — sleep until the gate opens or a world round arrives
+                await this.waitForTurnGate();
                 continue;
             } else if (
                 !this.statusEngine.canAct(this.playerAdapter, (key, params) =>
@@ -1101,6 +1150,7 @@ export class TurnEngine implements TurnEngineContext {
                 // Encore rewrites the swing before it is spent — the leader
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
+                this.attackMirror = { action: playerAction, sent: false };
                 await this.executeLinkedChain(playerAction);
 
                 // Extra/Quick Striker IQ: a bonus regular attack this turn. The
@@ -1136,7 +1186,12 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.store.syncEntities(this.snapshotEntities());
-            if (!playerAction.synthetic) this.onPlayerActionCommitted?.(playerAction);
+            // An attack whose strike resolved is already on the wire (sent at
+            // its hit frame); one refused before it could (a seal, no PP)
+            // still spends the turn, so it mirrors here like any action.
+            const mirroredAtHit = this.attackMirror?.sent === true;
+            this.attackMirror = null;
+            if (!playerAction.synthetic && !mirroredAtHit) this.onPlayerActionCommitted?.(playerAction);
 
             if (!this.running) break;
 
@@ -1529,6 +1584,7 @@ export class TurnEngine implements TurnEngineContext {
         for (const tick of this.pendingExternalTicks.splice(0)) tick.reject(error);
         this.playerAdapter.tickIdleWait?.();
         this.playerAdapter.lockInput();
+        this.wakeTurnGate?.();
     }
 
     /** End the run for real (escape, defeat, victory): halt + close the store. */
@@ -2308,7 +2364,9 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.struggle', {
                     name: this.playerAdapter.speciesName,
                 });
-                this.applyStruggleDamage(this.playerAdapter, playerAction);
+                this.resolveMirrored(this.playerAdapter, playerAction, () =>
+                    this.applyStruggleDamage(this.playerAdapter, playerAction),
+                );
             } else if (
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
@@ -2566,8 +2624,6 @@ export class TurnEngine implements TurnEngineContext {
         onResolved?: (results: CombatResult[]) => void,
     ): Promise<void> {
         let first = true;
-        const replay: MoveVfxHit[] = [];
-        const started = performance.now();
         for (const resolve of CombatResolver.strikes(attacker, action, this)) {
             let animation = firstAnimation;
             if (!first) {
@@ -2575,17 +2631,15 @@ export class TurnEngine implements TurnEngineContext {
                 const hitDelay = attacker.getAttackHitDelayMs?.() ?? 0;
                 if (hitDelay > 0) await this.delayMs(hitDelay);
             }
-            const results = resolve();
-            onResolved?.(results);
-            const replayDelayMs = first ? 0 : Math.min(
-                BALANCE.maxCombatReplayDelayMs, Math.round(performance.now() - started),
-            );
-            replay.push(...vfxHitsFromResults(results).map(hit => ({ ...hit, replayDelayMs })));
+            const results = this.resolveMirrored(attacker, action, () => {
+                const resolved = resolve();
+                onResolved?.(resolved);
+                return resolved;
+            });
             this.emitParticleForCombat(
                 results,
                 action.moveName ?? REGULAR_ATTACK_MOVE,
                 action.direction ?? attacker.direction,
-                attacker,
             );
             await this.playDamageFlashes(results);
             // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
@@ -2597,9 +2651,39 @@ export class TurnEngine implements TurnEngineContext {
             );
             first = false;
         }
-        // Peer intents are published once per turn. Preserve every strike's
-        // geometry and cosmetic timing, never just the last one's particles.
-        if (attacker.isPlayer) this.lastPlayerAttackVfx = replay.length > 0 ? replay : null;
+    }
+
+    /**
+     * Resolve one strike at its hit frame and, when it is the local player's
+     * in a mirrored attack turn, put it on the wire right behind itself
+     * (doc 51 §1). The bracket is synchronous — `resolve` never awaits — so
+     * nothing but this strike's own reports can land inside it, and those
+     * leave after the strike they belong to.
+     *
+     * Only WHEN a message is sent changes here. `resolve` runs exactly where
+     * it always did, and nothing in the bracket draws from `gameplayRng`.
+     */
+    private resolveMirrored(
+        attacker: DungeonEntity,
+        action: EntityAction,
+        resolve: () => CombatResult[],
+    ): CombatResult[] {
+        const mirror = attacker === this.playerAdapter ? this.attackMirror : null;
+        if (!mirror || !this.onPlayerStrikeHit) return resolve();
+        this.onPlayerStrikeResolving?.();
+        let results: CombatResult[] = [];
+        try {
+            results = resolve();
+            return results;
+        } finally {
+            const followUp = mirror.sent;
+            mirror.sent = true;
+            this.onPlayerStrikeHit({
+                action: followUp ? action : mirror.action,
+                vfx: vfxHitsFromResults(results),
+                followUp,
+            });
+        }
     }
 
     private async processEntity(
@@ -2744,6 +2828,28 @@ export class TurnEngine implements TurnEngineContext {
 
     private delayMs(ms: number): Promise<void> {
         return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Park on the closed co-op turn gate until something the loop acts on
+     * changes (doc 51 §1): the gate opens (`externalTurnGateOpened` — the
+     * host's reply, or the replay that closed input finishing), a world round
+     * is queued (`requestExternalTick`), or the engine halts. The bound only
+     * backs up a wake that never came; the loop re-reads every branch on
+     * return, so waking early is always safe.
+     */
+    private async waitForTurnGate(): Promise<void> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const woken = new Promise<void>(resolve => {
+            this.wakeTurnGate = resolve;
+            timer = setTimeout(resolve, BALANCE.turnGateWakeBoundMs);
+        });
+        try {
+            await Promise.race([woken, this.externalTurnGateOpened?.() ?? woken]);
+        } finally {
+            clearTimeout(timer);
+            this.wakeTurnGate = null;
+        }
     }
 
     /**
@@ -5249,30 +5355,14 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    /** The local player's last resolved attack VFX (consumed per intent). */
-    private lastPlayerAttackVfx: MoveVfxHit[] | null = null;
-
-    /** MP: geometry for the attack intent — consumed once per action. */
-    consumeLastAttackVfx(): MoveVfxHit[] | null {
-        const vfx = this.lastPlayerAttackVfx;
-        this.lastPlayerAttackVfx = null;
-        return vfx;
-    }
-
     private emitParticleForCombat(
         results: CombatResult[],
         moveName?: string,
         attackerDir?: Direction8,
-        attacker?: DungeonEntity,
     ): void {
         this.emitBattleSfx(results, moveName);
         this.emitCriticalSfx(results);
-        const hits = vfxHitsFromResults(results);
-        // The local PLAYER's resolved geometry is captured for MP: the
-        // attack intent carries it, so every other client replays the
-        // same particles with real coordinates (no ghost dependency)
-        if (attacker?.isPlayer) this.lastPlayerAttackVfx = hits.length > 0 ? hits : null;
-        emitMoveVfx(hits, attackerDir);
+        emitMoveVfx(vfxHitsFromResults(results), attackerDir);
     }
 
     /** Critical-hit accent, once per action and timed to its impact. */

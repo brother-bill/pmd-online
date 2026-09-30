@@ -69,6 +69,7 @@ export type {
     DownedTeammate,
 } from './dungeon-turn.store';
 export { TurnEngine } from './turn-engine';
+export type { PlayerStrike } from './turn-engine';
 export { CombatResolver } from './combat-resolver';
 export type { CombatResult } from './combat-resolver';
 export { DungeonPathfinder } from './dungeon-pathfinder';

@@ -169,6 +169,25 @@ describe('floor-host arbitration (doc 10 §2/§3, round lockstep)', () => {
         ).toBeGreaterThan(0);
     });
 
+    it('fans out a follow-up strike without charging it (doc 51 §1)', () => {
+        const host = new FloorHost(2);
+        let state = seedCombat(seedState());
+        const attack = { kind: 'attack', direction: 'up', moveName: 'Double Kick' } as const;
+        for (const event of host.validate(state, PEER, attack)) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(1);
+
+        // The same turn's second hit, from a peer whose allowance it spent.
+        const second = host.validate(state, PEER, { ...attack, followUp: true });
+        expect(second.map(event => event.body)).toEqual([
+            { kind: 'peerActed', peerId: PEER, direction: 'up', moveName: 'Double Kick', followUp: true },
+        ]);
+        for (const event of second) state = applyEvent(state, event);
+        expect(state.peers[PEER].spent).toBe(1);
+        expect(state.round).toBe(0);
+        // A first strike is still a turn, and this peer has none left.
+        expect(host.validate(state, PEER, attack)).toEqual([]);
+    });
+
     it('doubled travel speed grants two actions per round', () => {
         const host = new FloorHost(2);
         let state = seedCombat(seedState());

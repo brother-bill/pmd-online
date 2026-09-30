@@ -278,17 +278,20 @@ export class FloorHost {
             }
 
             case 'attack': {
+                const acted = (followUp = false) => this.emit({
+                    kind: 'peerActed',
+                    peerId: from,
+                    direction: intent.direction,
+                    moveName: intent.moveName,
+                    spd: intent.spd,
+                    vfx: intent.vfx,
+                    ...(followUp ? { followUp } : {}),
+                });
+                // A later strike of a turn its first strike already spent:
+                // particles for the room, no charge, no round to advance.
+                if (intent.followUp) return [acted(true)];
                 if (this.allowanceSpent(state, from, intent.spd)) return [];
-                return this.spendAndMaybeAdvance(state, [
-                    this.emit({
-                        kind: 'peerActed',
-                        peerId: from,
-                        direction: intent.direction,
-                        moveName: intent.moveName,
-                        spd: intent.spd,
-                        vfx: intent.vfx,
-                    }),
-                ]);
+                return this.spendAndMaybeAdvance(state, [acted()]);
             }
 
             case 'wait': {

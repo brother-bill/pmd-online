@@ -295,9 +295,6 @@ const MAX_LEVEL = 200;
 function vfx(value: unknown): PeerVfxHit[] | null {
     return list(value, MAX_VFX, entry => {
         if (!isRecord(entry)) return null;
-        const replayDelayMs = optional(entry['replayDelayMs'], v =>
-            int(v, 0, BALANCE.maxCombatReplayDelayMs),
-        );
         const particleKey = optional(entry['particleKey'], v => id(v));
         const fallbackKey = optional(entry['fallbackKey'], v => id(v));
         const animationType = optional(entry['animationType'], v => id(v));
@@ -306,10 +303,9 @@ function vfx(value: unknown): PeerVfxHit[] | null {
         const beamShape = optional(entry['beamShape'], v => oneOf(v, ['line', 'column'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
-        if (bad(replayDelayMs) || bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
         if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape)) return null;
         return {
-            replayDelayMs: replayDelayMs ?? undefined,
             particleKey: particleKey ?? undefined,
             fallbackKey: fallbackKey ?? undefined,
             animationType: animationType ?? undefined,
@@ -356,13 +352,15 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const moveName = id(raw['moveName']);
             const spd = optional(raw['spd'], num);
             const hitVfx = optional(raw['vfx'], vfx);
-            if (!direction || !moveName || bad(spd) || bad(hitVfx)) return null;
+            const followUp = optional(raw['followUp'], flag);
+            if (!direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp)) return null;
             return {
                 kind: 'attack',
                 direction,
                 moveName,
                 spd: spd ?? undefined,
                 vfx: hitVfx ?? undefined,
+                followUp: followUp ?? undefined,
             };
         }
         case 'claimItem': {
@@ -637,7 +635,8 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const moveName = id(raw['moveName']);
             const spd = optional(raw['spd'], num);
             const hitVfx = optional(raw['vfx'], vfx);
-            if (!peerId || !direction || !moveName || bad(spd) || bad(hitVfx)) return null;
+            const followUp = optional(raw['followUp'], flag);
+            if (!peerId || !direction || !moveName || bad(spd) || bad(hitVfx) || bad(followUp)) return null;
             return {
                 kind: 'peerActed',
                 peerId,
@@ -645,6 +644,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 moveName,
                 spd: spd ?? undefined,
                 vfx: hitVfx ?? undefined,
+                followUp: followUp ?? undefined,
             };
         }
         case 'peerWaited': {

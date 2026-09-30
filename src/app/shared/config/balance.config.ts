@@ -294,6 +294,14 @@ export const BALANCE = {
      */
     floorHashIntervalMs: 5_000,
     /**
+     * The longest a closed co-op turn gate sleeps before the turn loop looks
+     * again on its own (doc 51 §1). The gate WAKES the loop the moment it
+     * opens (`FloorSyncService.whenMyTurn`), so this is a safety net for a
+     * wake nobody sent, never the cadence: it used to be a 250ms poll, which
+     * rounded every non-host's post-move wait up to the next quarter second.
+     */
+    turnGateWakeBoundMs: 1_000,
+    /**
      * A non-host that could not build an enemy body the shared roster names
      * (a sprite load failed) asks again after this long, rather than on the
      * next 100ms reconcile tick (doc 51 §3 D).
@@ -836,8 +844,6 @@ export const BALANCE = {
         { hits: 4, cumulativeChance: 0.85 },
         { hits: 5, cumulativeChance: 1 },
     ],
-    /** Bound cosmetic peer replay timers, including the longest multi-hit casts. */
-    maxCombatReplayDelayMs: 30000,
     /** px/sec — MUST match particle-loader playTo speed so feedback lands on impact. */
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */

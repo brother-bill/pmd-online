@@ -30,8 +30,6 @@ function alongFrom(
  * Positions are grid tiles (compact on the wire); rendering converts.
  */
 export interface MoveVfxHit {
-    /** Cosmetic offset from the first strike; never consumed by combat RNG. */
-    replayDelayMs?: number;
     particleKey?: string;
     /** The move's TYPE burst, played if `particleKey` has no sheet
      *  (doc 30 §1.7). On the wire for the same reason the key is: a peer
