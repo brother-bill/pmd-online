@@ -69,6 +69,24 @@ describe('deriveConnection', () => {
         });
     });
 
+    it('reads as poor from exactly partyPingPoorMs, and only while the answer is fresh', () => {
+        const at = (rttMs: number) => deriveConnection(open({ measuredAt: T0, rttMs }), T0);
+        expect(at(BALANCE.partyPingPoorMs - 1)).toEqual({
+            state: 'connected',
+            rttMs: BALANCE.partyPingPoorMs - 1,
+        });
+        expect(at(BALANCE.partyPingPoorMs)).toEqual({ state: 'poor', rttMs: BALANCE.partyPingPoorMs });
+        expect(at(BALANCE.partyPingPoorMs * 4).state).toBe('poor');
+
+        // An old slow answer is stale first: "no recent reply" is the worse news.
+        const slow = open({ measuredAt: T0, rttMs: BALANCE.partyPingPoorMs + 50 });
+        expect(deriveConnection(slow, T0 + BALANCE.partyPingStaleMs - 1).state).toBe('poor');
+        expect(deriveConnection(slow, T0 + BALANCE.partyPingStaleMs).state).toBe('stale');
+        // …and a closed link is disconnected, however slow it was.
+        expect(deriveConnection({ ...slow, connected: false }, T0).state).toBe('disconnected');
+        expect(deriveConnection(slow, T0, true).state).toBe('unavailable');
+    });
+
     it('reports disconnected for a closed link or no record at all', () => {
         expect(deriveConnection(undefined, T0).state).toBe('disconnected');
         expect(deriveConnection(open({ connected: false, measuredAt: T0, rttMs: 30 }), T0)).toEqual({
@@ -173,6 +191,32 @@ describe('buildPartyStatusRows', () => {
         expect(row.connection?.state).toBe('disconnected');
         expect(at(T0 + BALANCE.partyDepartedVisibleMs - 1)).toHaveLength(2);
         expect(at(T0 + BALANCE.partyDepartedVisibleMs)).toHaveLength(1);
+    });
+
+    it('flags the floor host only, on whichever row it is, and nobody off a floor', () => {
+        links.set('a', { state: 'connected', rttMs: 20 });
+        links.set('b', { state: 'poor', rttMs: 400 });
+        const at = (floorHostId: string | null | undefined) =>
+            buildPartyStatusRows({
+                self: presence('me'),
+                peers: [presence('a'), presence('b')],
+                departed: [{ presence: presence('gone'), leftAt: T0 - 10 }],
+                connectionFor,
+                now: T0,
+                floorHostId,
+            });
+        const hosts = (floorHostId: string | null | undefined) =>
+            at(floorHostId)
+                .filter(row => row.isHost)
+                .map(row => row.peerId);
+        expect(hosts('b')).toEqual(['b']);
+        expect(hosts('me')).toEqual(['me']);
+        // Town: no floor, no host — the party's creator is not crowned.
+        expect(hosts(null)).toEqual([]);
+        expect(hosts(undefined)).toEqual([]);
+        // A departed row cannot referee; the floor re-elects without it.
+        expect(hosts('gone')).toEqual([]);
+        expect(at('b').find(row => row.peerId === 'b')?.connection).toEqual({ state: 'poor', rttMs: 400 });
     });
 
     it('shows a peer that came back once, as present', () => {

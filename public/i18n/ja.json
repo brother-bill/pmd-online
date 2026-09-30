@@ -2670,6 +2670,8 @@
             "waiting-on": "⏳ {{names}}を まっています · のこり{{seconds}}びょう",
             "enemy-near": "⚔ てきが ちかい",
             "enemy-near-label": "てきが せんとうはんいに います",
+            "floor-host-label": "この かいの ホスト",
+            "you-host": "あなたが この かいの ホストです",
             "mute": "{{name}}のチャットを ミュート",
             "hp": "HP {{hp}}／{{max}}",
             "location": {
@@ -2757,12 +2759,14 @@
                 "count": "せつぞくちゅう：{{count}}にん",
                 "list": "パーティメンバー",
                 "you": "（あなた）",
+                "host": "ホスト",
                 "level": "Lv.{{level}}",
                 "hp-stale": "HP {{hp}}／{{max}}（さいごの じょうほう）",
                 "hp-unknown": "HPは きょうゆうされていません",
                 "conditions": "じょうたい：{{list}}",
                 "conditions-none": "じょうたいいじょう なし",
                 "note": "Pingは この たんまつが なかまとの おうふくを はかった じかんです。すうびょうごとに はかりなおします。",
+                "host-note": "👑 ホストは この かいの しんぱんを している なかまです。まちに ホストは いません。",
                 "report": {
                     "copy": "せつぞくレポートをコピー",
                     "preparing": "レポートを じゅんびちゅう…",
@@ -2836,6 +2840,7 @@
                 "conn": {
                     "self": "この たんまつ",
                     "connected": "せつぞくちゅう・Ping {{ms}}ms（おうふく）",
+                    "poor": "つうしんが おそい・Ping {{ms}}ms（おうふく）",
                     "measuring": "せつぞくちゅう・Pingを そくていちゅう…",
                     "unavailable": "Pingを はかれません",
                     "stale": "さいきん おうとうなし・さいごの Ping {{ms}}ms",
@@ -2843,6 +2848,7 @@
                 },
                 "chip": {
                     "connected": "{{ms}} ms",
+                    "poor": "おそい {{ms}} ms",
                     "measuring": "そくてい…",
                     "unavailable": "Pingなし",
                     "stale": "{{ms}} ms?",

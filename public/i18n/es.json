@@ -2670,6 +2670,8 @@
             "waiting-on": "⏳ Esperando a {{names}} · {{seconds}} s",
             "enemy-near": "⚔ enemigo cerca",
             "enemy-near-label": "Enemigo al alcance de combate",
+            "floor-host-label": "Anfitrión del piso",
+            "you-host": "Eres el anfitrión de este piso",
             "mute": "Silenciar a {{name}} en el chat",
             "hp": "{{hp}} de {{max}} PS",
             "location": {
@@ -2757,12 +2759,14 @@
                 "count": "Jugadores conectados: {{count}}",
                 "list": "Miembros del equipo",
                 "you": "(tú)",
+                "host": "Anfitrión",
                 "level": "Nv. {{level}}",
                 "hp-stale": "{{hp}} de {{max}} PS (último dato)",
                 "hp-unknown": "PS no compartidos",
                 "conditions": "Estados: {{list}}",
                 "conditions-none": "Sin problemas de estado",
                 "note": "El ping es el viaje de ida y vuelta que este dispositivo mide hasta cada compañero; se vuelve a medir cada pocos segundos.",
+                "host-note": "👑 El anfitrión es el compañero cuyo juego arbitra este piso. En el pueblo no hay anfitrión.",
                 "report": {
                     "copy": "Copiar informe de conexión",
                     "preparing": "Preparando informe…",
@@ -2836,6 +2840,7 @@
                 "conn": {
                     "self": "Este dispositivo",
                     "connected": "Conectado · ping de {{ms}} ms (ida y vuelta)",
+                    "poor": "Conexión lenta · ping de {{ms}} ms (ida y vuelta)",
                     "measuring": "Conectado · midiendo el ping…",
                     "unavailable": "Ping no disponible",
                     "stale": "Sin respuesta reciente · último ping {{ms}} ms",
@@ -2843,6 +2848,7 @@
                 },
                 "chip": {
                     "connected": "{{ms}} ms",
+                    "poor": "lenta {{ms}} ms",
                     "measuring": "midiendo…",
                     "unavailable": "sin ping",
                     "stale": "{{ms}} ms?",
