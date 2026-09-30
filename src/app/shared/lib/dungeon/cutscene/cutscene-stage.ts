@@ -3,6 +3,8 @@ import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonSpriteManager } from '../dungeon-player/pokemon-sprite-manager';
+import { spriteVariantKey } from '../dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../dungeon-player/sprite-variant';
 import { getPMDSpriteInfo } from '../../pokemon-data';
 
 /**
@@ -136,7 +138,10 @@ export class CutsceneStage {
     private readonly actors = new Set<StageActor>();
     /** Declared animation sets by species (see `ensureLoaded`). */
     private readonly declared = new Map<string, readonly string[]>();
-    /** One manager per species for the life of the scene (see `loadManager`). */
+    /**
+     * One manager per species AND coat for the life of the scene (see
+     * `loadManager`), keyed `<species><spriteVariantKey>`.
+     */
     private readonly managers = new Map<string, PokemonSpriteManager>();
 
     constructor(
@@ -172,7 +177,12 @@ export class CutsceneStage {
         await Promise.all(
             [...new Set(decl.map(need => need.species))].map(async species => {
                 const manager = await this.loadManager(species);
-                await manager?.loadAnimations(this.declared.get(species) ?? []);
+                const names = this.declared.get(species) ?? [];
+                await manager?.loadAnimations(names);
+                // A coat already on stage (a shiny hero) shares the declaration.
+                await Promise.all(
+                    this.coatsOf(species).map(coat => coat.loadAnimations(names)),
+                );
             }),
         );
     }
@@ -186,12 +196,22 @@ export class CutsceneStage {
         return script();
     }
 
+    /**
+     * `opts.variant` is the actor's coat: `spriteVariantFor(castMember)` for
+     * the player's own (a shiny hero is shiny in their story too), a peer's
+     * `peerSpriteVariant` for a stand-in, absent for an NPC.
+     */
     async spawn(
         species: string,
         at: StagePoint,
-        opts: { facing?: Direction8; depth?: number; walkSpeed?: number } = {},
+        opts: {
+            facing?: Direction8;
+            depth?: number;
+            walkSpeed?: number;
+            variant?: SpriteVariant;
+        } = {},
     ): Promise<StageActor | null> {
-        const manager = await this.loadManager(species);
+        const manager = await this.loadManager(species, opts.variant);
         if (!manager) return null;
 
         const driver = new PMDAnimationDriver(this.scene, manager);
@@ -230,19 +250,31 @@ export class CutsceneStage {
      * already-spawned actors keep the first — hence the per-scene cache
      * here, with `loadAnimations()` widening the one manager in place.
      */
-    private async loadManager(species: string): Promise<PokemonSpriteManager | undefined> {
-        const cached = this.managers.get(species);
+    private async loadManager(
+        species: string,
+        variant?: SpriteVariant,
+    ): Promise<PokemonSpriteManager | undefined> {
+        const key = `${species}${spriteVariantKey(variant)}`;
+        const cached = this.managers.get(key);
         if (cached) return cached;
 
         const info = getPMDSpriteInfo(species);
         const animations = this.declared.get(species);
+        const opts = { ...variant, ...(animations ? { animations } : {}) };
         const manager = await this.loader.loadPokemon(
             this.scene,
             info.spriteId,
             species,
-            animations ? { animations } : undefined,
+            Object.keys(opts).length > 0 ? opts : undefined,
         );
-        if (manager) this.managers.set(species, manager);
+        if (manager) this.managers.set(key, manager);
         return manager;
+    }
+
+    /** The non-base-coat managers this stage holds for a species. */
+    private coatsOf(species: string): PokemonSpriteManager[] {
+        return [...this.managers.entries()]
+            .filter(([key]) => key !== species && key.startsWith(`${species}:`))
+            .map(([, manager]) => manager);
     }
 }

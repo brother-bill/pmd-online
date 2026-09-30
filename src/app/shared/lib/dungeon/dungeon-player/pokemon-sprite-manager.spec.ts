@@ -38,11 +38,11 @@ function makeManifest(names: readonly string[] = ANIM_NAMES): PokemonManifest {
         metadata: {
             id,
             name: id === '0000' ? 'Normal' : 'Purple',
-            isShiny: false,
-            isFemale: false,
-            isMega: false,
-            isGigantamax: false,
-            isAltcolor: id !== '0000',
+            is_shiny: false,
+            is_female: false,
+            is_mega: false,
+            is_gigantamax: false,
+            is_altcolor: id !== '0000',
             path: id,
         },
     });

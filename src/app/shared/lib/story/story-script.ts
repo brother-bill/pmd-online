@@ -11,6 +11,8 @@ export interface StorySpeakerInfo {
     name: string;
     /** Roster anchor — set for cast members (doc 13 §13), absent for NPCs. */
     rosterId?: string;
+    /** A cast member's coat — staged through `spriteVariantFor`. */
+    shiny?: boolean;
 }
 
 /** The resolved story cast (structural twin of StoryStateService's cast). */

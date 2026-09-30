@@ -3,11 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { BehaviorSubject } from 'rxjs';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { spriteVariantKey } from './sprite-variant';
+import type { SpriteVariant } from './sprite-variant';
 import { AssetService } from '../../../../core/services/asset.service';
 
 /**
  * The padded dex id a cache key belongs to. Keys are
- * `<id>[:shiny|:mega:<forme>][:anims:<names>]`, so the species is always
+ * `<id>[:shiny][:mega:<forme>][:anims:<names>]`, so the species is always
  * the part before the first colon.
  */
 function baseSpeciesOf(cacheKey: string): string {
@@ -57,11 +59,14 @@ export class PokemonLoaderService {
     /**
      * Load Pokemon on demand.
      *
-     * `opts.shiny` returns a SEPARATE manager instance switched to the shiny
-     * variant (cache key `<id>:shiny`). Managers carry a mutable
+     * `opts.shiny` / `opts.mega` (a `SpriteVariant` — for anything the
+     * player owns, `spriteVariantFor(entry)`, never an ad-hoc flag) return a
+     * SEPARATE manager instance on that coat (cache key
+     * `<id>[:shiny][:mega:<forme>]`). Managers carry a mutable
      * currentVariant that every sprite of that species resolves animations
      * through, so a shiny and a normal of the same species must never share
-     * one — switching the shared instance repaints them all.
+     * one — switching the shared instance repaints them all. A coat the CDN
+     * lacks loads the base one (`pickSpriteVariant`).
      *
      * `opts.animations` (see shared/config/sprite-animation-sets.ts) narrows
      * the load to that set and is part of the cache key: a manager that
@@ -78,14 +83,11 @@ export class PokemonLoaderService {
         scene: Phaser.Scene,
         pokemonId: string,
         pokemonName: string,
-        opts?: { shiny?: boolean; mega?: string; animations?: readonly string[] },
+        opts?: SpriteVariant & { animations?: readonly string[] },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
-        const variantKey = opts?.mega
-            ? `${paddedId}:mega:${opts.mega}`
-            : opts?.shiny
-              ? `${paddedId}:shiny`
-              : paddedId;
+        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega };
+        const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`
             : variantKey;
@@ -116,26 +118,8 @@ export class PokemonLoaderService {
                 scene.load.start();
             });
 
-            // Initialize manager
-            await manager.initialize();
-
-            if (opts?.mega) {
-                // Prefer the variant whose forme matches (X/Y); else any mega
-                // variant; else the base coat still fights (no mega art yet).
-                const megaVariants = manager.getAvailableVariants().filter(v => v.isMega);
-                const suffix = opts.mega.slice('Mega'.length).replace('-', '').toLowerCase(); // '', 'x', 'y'
-                const match =
-                    (suffix &&
-                        megaVariants.find(v =>
-                            v.name.toLowerCase().replace(/[^a-z]/g, '').endsWith(suffix),
-                        )) ||
-                    megaVariants[0];
-                if (match) await manager.switchVariant(match.id);
-            } else if (opts?.shiny) {
-                // No shiny pack → the normal coat still fights (pit rule)
-                const shiny = manager.getAvailableVariants().find(v => v.isShiny);
-                if (shiny) await manager.switchVariant(shiny.id);
-            }
+            // Initialize manager straight onto the wanted coat
+            await manager.initialize(variant);
 
             // Mark as loaded
             this.updateLoadState(cacheKey, pokemonName, 'loaded', manager);

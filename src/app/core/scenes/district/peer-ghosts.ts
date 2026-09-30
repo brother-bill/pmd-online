@@ -2,6 +2,10 @@ import type Phaser from 'phaser';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import {
+    peerSpriteIdentity,
+    peerSpriteVariant,
+} from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -70,6 +74,8 @@ export interface GhostLabel {
 
 interface PeerGhost {
     species: string;
+    /** Species + coat the body was built in (`peerSpriteIdentity`). */
+    identity: string;
     sprite: GhostSprite;
     shadow: GhostShadow;
     label: GhostLabel;
@@ -151,7 +157,7 @@ const GHOST_LERP = 0.25;
 
 export class PeerGhostLayer {
     private readonly ghosts = new Map<string, PeerGhost>();
-    /** Species currently loading per peer; a changed identity may supersede it. */
+    /** Identity (species + coat) loading per peer; a changed one may supersede it. */
     private readonly loading = new Map<string, string>();
     /** Newest presence row per peer, used to reject a late old-species atlas. */
     private readonly wanted = new Map<string, PeerPresence>();
@@ -229,8 +235,11 @@ export class PeerGhostLayer {
 
         for (const peer of peers) {
             let ghost = this.ghosts.get(peer.peerId);
-            if (ghost && ghost.species !== peer.species) {
-                // A leader change needs a new body, not just a position update.
+            const identity = peerSpriteIdentity(peer, 'town');
+            if (ghost && ghost.identity !== identity) {
+                // A leader change needs a new body, not just a position update
+                // — and so does a new coat on the same species (a shiny
+                // made leader over a normal one).
                 this.destroyGhost(peer.peerId, ghost);
                 this.ghosts.delete(peer.peerId);
                 ghost = undefined;
@@ -239,8 +248,8 @@ export class PeerGhostLayer {
                 // A Wartortle request must not wait behind (or be vetoed by)
                 // the Squirtle request it superseded. Both CDN loads may
                 // finish, but only the identity still wanted may mount.
-                if (this.loading.get(peer.peerId) === peer.species) continue;
-                this.loading.set(peer.peerId, peer.species);
+                if (this.loading.get(peer.peerId) === identity) continue;
+                this.loading.set(peer.peerId, identity);
                 void this.spawn(peer);
                 continue;
             }
@@ -301,11 +310,14 @@ export class PeerGhostLayer {
      */
     private async spawn(peer: PeerPresence): Promise<void> {
         const { peerId, species } = peer;
+        const identity = peerSpriteIdentity(peer, 'town');
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
-            // keepers it pays for the Walk atlas on purpose.
+            // keepers it pays for the Walk atlas on purpose. Town coat: the
+            // peer's shiny, never a mega (`peerSpriteVariant`).
             const manager = await this.loader.loadPokemon(this.scene, spriteInfo.spriteId, species, {
+                ...peerSpriteVariant(peer, 'town'),
                 animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,
             });
             // The player may have walked out or evolved while the sprite
@@ -315,7 +327,7 @@ export class PeerGhostLayer {
             if (!manager) return;
             if (
                 !latest ||
-                latest.species !== species ||
+                peerSpriteIdentity(latest, 'town') !== identity ||
                 this.ghosts.has(peerId) ||
                 !this.opts.isActive()
             ) {
@@ -347,6 +359,7 @@ export class PeerGhostLayer {
             this.opts.onSpawn?.(peerId, sprites.sprite, driver);
             this.ghosts.set(peerId, {
                 species,
+                identity,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
@@ -359,7 +372,7 @@ export class PeerGhostLayer {
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
         } finally {
-            if (this.loading.get(peerId) === species) this.loading.delete(peerId);
+            if (this.loading.get(peerId) === identity) this.loading.delete(peerId);
         }
     }
 

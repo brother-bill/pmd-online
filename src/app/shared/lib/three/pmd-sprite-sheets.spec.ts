@@ -34,13 +34,13 @@ const manifest = {
     default_variant: '0000',
     variants: {
         '0000': {
-            metadata: { id: '0000', path: 'normal', isShiny: false },
+            metadata: { id: '0000', name: '0000', path: 'normal', is_shiny: false },
             animations: Object.fromEntries(
                 ['Idle', 'Walk', 'Attack', 'Hurt', 'Hover', 'Sleep', 'Swing', 'Double'].map(n => [n, anim(n)]),
             ),
         },
         '0001': {
-            metadata: { id: '0001', path: 'shiny', isShiny: true },
+            metadata: { id: '0001', name: 'Shiny', path: 'shiny', is_shiny: true },
             animations: { Idle: anim('Idle') },
         },
     },

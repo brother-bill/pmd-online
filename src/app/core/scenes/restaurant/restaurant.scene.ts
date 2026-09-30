@@ -104,6 +104,11 @@ import { framesFlow } from '../../services/restaurant/restaurant-session';
 import { RestaurantLobbyService } from '../../services/restaurant/restaurant-lobby.service';
 import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
+import {
+    peerSpriteVariant,
+    spriteVariantFor,
+} from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import type { KitchenGrid } from '../../../shared/lib/kitchen/kitchen-grid';
 import { drawStationArt } from './stations/station-art';
@@ -341,6 +346,8 @@ export class RestaurantScene extends DistrictScene {
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
     private layout: RestaurantLayout = restaurantLayout(DEFAULT_BLUEPRINT);
     private leaderDexId = '0001';
+    /** The leader's coat, for our own chef (`chefVariant`). */
+    private leaderVariant: SpriteVariant = {};
     /** A service to start as soon as the rebuilt room is ready (`RestaurantSceneData.pendingStart`). */
     private pendingStart?: KitchenSetup;
     /** A running service to spectate once the rebuilt room is ready (`RestaurantSceneData.pendingWatch`). */
@@ -500,8 +507,19 @@ export class RestaurantScene extends DistrictScene {
         return descriptor;
     }
 
-    protected override onLeaderResolved(leaderDexId: string, _leader?: PmdRosterEntry): void {
+    protected override onLeaderResolved(leaderDexId: string, leader?: PmdRosterEntry): void {
         this.leaderDexId = leaderDexId;
+        this.leaderVariant = spriteVariantFor(leader);
+    }
+
+    /**
+     * A chef's coat: ours off the roster, a teammate's off their presence —
+     * town rules both ways, so shiny and never mega (`MegaRule`).
+     */
+    private chefVariant(peer: string): SpriteVariant {
+        if (peer === this.session.selfId) return this.leaderVariant;
+        const presence = this.session.peers().find(p => p.peerId === peer);
+        return presence ? peerSpriteVariant(presence, 'town') : {};
     }
 
     protected override districtStations(): readonly DistrictStationDef[] {
@@ -1199,7 +1217,7 @@ export class RestaurantScene extends DistrictScene {
     /** A body per chef on the roster — again whenever a day's roster differs (§13.3). */
     private async mountChefs(state: KitchenState): Promise<void> {
         this.view?.destroy();
-        const view = new KitchenView(this, this.pokemonLoader);
+        const view = new KitchenView(this, this.pokemonLoader, peer => this.chefVariant(peer));
         this.view = view;
         this.viewRoster = rosterKey(state);
         await view.mount(state);

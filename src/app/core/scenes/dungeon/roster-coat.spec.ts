@@ -1,0 +1,158 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { DungeonScene } from './dungeon.scene';
+import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
+import type { PmdRosterEntry } from '../../services/database/database.service';
+
+/**
+ * The player's own Pokémon render in their own coat (owner report
+ * 2026-09-30: a shiny Brobot transfer, made leader, fought normal — with the
+ * ✨ beside it in the guild list). Every roster-owned body in a dungeon asks
+ * the loader for `spriteVariantFor(entry)`: the leader, a party ally and a
+ * teammate's ghost.
+ *
+ * Private methods are driven through `DungeonScene.prototype[...].call` over
+ * a hand-built stand-in, as `teammate-swap.spec.ts` does. The loader resolves
+ * nothing, so each path stops right after it asked — what is under test is
+ * the coat it asked FOR.
+ */
+type Call = (...args: unknown[]) => unknown;
+const method = (name: string): Call =>
+    (DungeonScene.prototype as unknown as Record<string, Call>)[name];
+
+function entry(overrides: Partial<PmdRosterEntry>): PmdRosterEntry {
+    return {
+        id: 'r1',
+        species: 'Pikachu',
+        dexNo: 25,
+        level: 20,
+        xp: 0,
+        moves: ['Thunder Shock'],
+        heldItem: null,
+        partySlot: 0,
+        ...overrides,
+    } as PmdRosterEntry;
+}
+
+function makeScene(state: Record<string, unknown> = {}) {
+    const loadPokemon = vi.fn(async () => undefined);
+    const getLoadedPokemon = vi.fn(() => undefined);
+    const scene = Object.assign(Object.create(DungeonScene.prototype), {
+        pokemonLoader: { loadPokemon, getLoadedPokemon },
+        pokemonManagers: new Map(),
+        leaderMegaActive: false,
+        currentPokemonId: '0025',
+        ...state,
+    }) as DungeonScene;
+    return { scene, loadPokemon, getLoadedPokemon };
+}
+
+describe('the leader wears its roster coat', () => {
+    it('a shiny leader skips the pre-built base-coat managers and loads shiny', async () => {
+        const baseCoat = { name: 'base-coat manager' };
+        const { scene, loadPokemon, getLoadedPokemon } = makeScene({
+            leaderEntry: entry({ shiny: true }),
+            pokemonManagers: new Map([['0025', baseCoat]]),
+            dungeonTurnStore: { dungeonActive: () => false },
+            session: { isActive: () => false },
+            cleanupTurnSystem: vi.fn(),
+        });
+
+        await method('rebuildLeaderSprite').call(scene, '0025');
+
+        expect(getLoadedPokemon).not.toHaveBeenCalled();
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene,
+            '0025',
+            'Pikachu',
+            expect.objectContaining({ shiny: true }),
+        );
+    });
+
+    it('mega-evolved this run: shiny AND the mega forme, the one resolveLeaderMega builds', () => {
+        const charizard = entry({
+            species: 'Charizard',
+            dexNo: 6,
+            shiny: true,
+            heldItem: 'charizardite_x',
+        });
+        const { scene } = makeScene({ leaderEntry: charizard, currentPokemonId: '0006' });
+        expect(method('leaderSpriteVariant').call(scene)).toEqual({ shiny: true });
+
+        Object.assign(scene, { leaderMegaActive: true });
+        expect(method('leaderSpriteVariant').call(scene)).toEqual({ shiny: true, mega: 'Mega-X' });
+        expect((method('resolveLeaderMega').call(scene) as { forme: string }).forme).toBe('Mega-X');
+    });
+
+    it('a debug species swap is not the roster leader, so it wears the base coat', () => {
+        const { scene } = makeScene({ leaderEntry: entry({ shiny: true }) });
+        expect(method('leaderSpriteVariant').call(scene, '0001')).toEqual({});
+    });
+});
+
+describe('a party ally wears its roster coat', () => {
+    it('shiny, and mega while holding its own stone', async () => {
+        const { scene, loadPokemon } = makeScene({
+            entityGrid: new EntityGrid(),
+            allyCarry: new Map(),
+        });
+        const ally = entry({
+            id: 'ally-1',
+            species: 'Charizard',
+            dexNo: 6,
+            shiny: true,
+            heldItem: 'charizardite_x',
+            moves: ['Ember'],
+            partySlot: 1,
+        });
+
+        await method('spawnAllyEntity').call(scene, ally, { x: 1, y: 1 });
+
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene,
+            '0006',
+            'Charizard',
+            expect.objectContaining({ shiny: true, mega: 'Mega-X' }),
+        );
+    });
+});
+
+describe("a teammate's ghost wears their coat", () => {
+    it('loads shiny off presence', async () => {
+        const { scene, loadPokemon } = makeScene({
+            ghostWanted: new Map(),
+            ghostSprites: new Map(),
+            ghostsLoading: new Map(),
+        });
+
+        await method('spawnGhost').call(scene, 'peer-a', { species: 'Eevee', shiny: 1, mega: '' });
+
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene,
+            expect.any(String),
+            'Eevee',
+            expect.objectContaining({ shiny: true }),
+        );
+    });
+
+    it('rebuilds a standing ghost whose coat arrived after its species', () => {
+        const destroy = vi.fn();
+        const spawnGhost = vi.fn(async () => undefined);
+        const peer = { peerId: 'peer-a', species: 'Eevee', shiny: 1, x: 2, y: 2, hp: 10, maxHp: 10 };
+        const { scene } = makeScene({
+            dungeonTurnStore: { floorNumber: () => 3 },
+            session: { peersOnFloor: () => [peer] },
+            ghostWanted: new Map(),
+            ghostsLoading: new Map(),
+            ghostSprites: new Map([
+                ['peer-a', { species: 'Eevee', identity: 'Eevee', sprite: { destroy }, shadow: { destroy } }],
+            ]),
+            spawnGhost,
+        });
+
+        method('reconcileGhosts').call(scene);
+
+        expect(destroy).toHaveBeenCalledTimes(2);
+        expect(spawnGhost).toHaveBeenCalledWith('peer-a', peer);
+    });
+});

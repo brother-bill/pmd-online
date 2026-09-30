@@ -296,9 +296,15 @@ import {
     iqGroupFor,
     clampIq,
     DEFAULT_PMD_STAT_STAGES,
-    resolveMega,
-    megaEligibility,
 } from '../../../shared/lib/pokemon-data';
+import {
+    megaFormeFor,
+    peerSpriteIdentity,
+    peerSpriteVariant,
+    spriteVariantFor,
+    spriteVariantKey,
+} from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
@@ -534,8 +540,8 @@ export class DungeonScene extends BaseScene {
             sprite: Phaser.GameObjects.Sprite;
             shadow: Phaser.GameObjects.Sprite;
             species: string;
-            /** Mega forme suffix the SPRITE was built with ('' = base). */
-            mega: string;
+            /** Species + coat the SPRITE was built in (`peerSpriteIdentity`). */
+            identity: string;
             driver: PMDAnimationDriver;
             direction: Direction8;
             walking: boolean;
@@ -551,7 +557,7 @@ export class DungeonScene extends BaseScene {
     /** Latest render identity, so a late old-species/forme load is discarded. */
     private ghostWanted = new Map<
         string,
-        { species: string; x: number; y: number; mega: string }
+        { species: string; x: number; y: number; mega: string; shiny: number }
     >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
@@ -930,10 +936,11 @@ export class DungeonScene extends BaseScene {
         // resume seeds the saved floor's layout instead of floor 1)
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
 
-        // Mega evolution (2026-07-16): a leader holding its stone enters in
-        // mega form — the sprite loads the mega variant (own cache key), so
-        // it bypasses the base-species manager cache.
-        const leaderMega = this.resolveLeaderMega();
+        // The leader's coat (shiny, and mega once evolved this run) has its
+        // own loader cache key, so a leader in anything but the base coat
+        // bypasses the pre-built base-species managers below.
+        const leaderVariant = this.leaderSpriteVariant();
+        const baseCoat = spriteVariantKey(leaderVariant) === '';
 
         // Sprite eviction at the hub↔dungeon boundary. It runs on ENTRY,
         // not on the way out: a Phaser transition starts the incoming scene
@@ -946,7 +953,7 @@ export class DungeonScene extends BaseScene {
         this.pokemonLoader.unloadAllExcept([this.currentPokemonId]);
 
         // Create (or lazy-load) the initial Pokémon (unchanged from your flow)
-        let activeManager = leaderMega ? undefined : this.pokemonManagers.get(this.currentPokemonId);
+        let activeManager = baseCoat ? this.pokemonManagers.get(this.currentPokemonId) : undefined;
         if (!activeManager) {
             const leaderName =
                 this.leaderEntry?.species ??
@@ -956,13 +963,10 @@ export class DungeonScene extends BaseScene {
                 this,
                 this.currentPokemonId,
                 leaderName,
-                {
-                    ...(leaderMega ? { mega: leaderMega.forme } : {}),
-                    animations: this.leaderAnimations(),
-                },
+                { ...leaderVariant, animations: this.leaderAnimations() },
             );
             if (!activeManager) return;
-            if (!leaderMega) this.pokemonManagers.set(this.currentPokemonId, activeManager);
+            if (baseCoat) this.pokemonManagers.set(this.currentPokemonId, activeManager);
         } else {
             await activeManager.initialize();
             // The preloaded manager carries the generic combatant scope, not
@@ -1911,6 +1915,7 @@ export class DungeonScene extends BaseScene {
                 x: peer.x,
                 y: peer.y,
                 mega: peer.mega ?? '',
+                shiny: peer.shiny ?? 0,
             });
             this.preloadPeerMoves(peer.peerId, peer.mvs);
         }
@@ -1929,16 +1934,16 @@ export class DungeonScene extends BaseScene {
 
         for (const peer of onFloor) {
             const existing = this.ghostSprites.get(peer.peerId);
-            const peerMega = peer.mega ?? '';
+            const identity = peerSpriteIdentity(peer, 'dungeon');
             if (
                 existing &&
                 this.knownSpecies(peer.species) &&
-                (existing.species !== peer.species || existing.mega !== peerMega)
+                existing.identity !== identity
             ) {
                 // Presence caught up with the peer's real species (a ghost
                 // spawned off an early 'Unknown' payload renders as the
-                // 0000/Substitute fallback forever), or they mega-evolved —
-                // rebuild the ghost so the party sees the real body
+                // 0000/Substitute fallback forever), they mega-evolved, or
+                // their coat arrived — rebuild so the party sees the real body
                 existing.sprite.destroy();
                 existing.shadow.destroy();
                 this.ghostSprites.delete(peer.peerId);
@@ -1958,10 +1963,9 @@ export class DungeonScene extends BaseScene {
             // Never spawn off a placeholder identity — wait for the peer's
             // presence to carry their real species instead of substituting
             if (!this.knownSpecies(peer.species)) continue;
-            const signature = `${peer.species}:${peerMega}`;
-            if (this.ghostsLoading.get(peer.peerId) === signature) continue;
-            this.ghostsLoading.set(peer.peerId, signature);
-            void this.spawnGhost(peer.peerId, peer.species, peerMega);
+            if (this.ghostsLoading.get(peer.peerId) === identity) continue;
+            this.ghostsLoading.set(peer.peerId, identity);
+            void this.spawnGhost(peer.peerId, peer);
         }
 
         this.reconcilePeerMirrors(onFloor, present);
@@ -2375,14 +2379,15 @@ export class DungeonScene extends BaseScene {
 
     private async spawnGhost(
         peerId: string,
-        species: string,
-        mega = '',
+        peer: { species: string; mega?: string; shiny?: number },
     ): Promise<void> {
-        const signature = `${species}:${mega}`;
+        const { species } = peer;
+        const identity = peerSpriteIdentity(peer, 'dungeon');
         try {
             const spriteInfo = getPMDSpriteInfo(species);
-            // A mega-evolved teammate renders in their mega art; the loader
-            // falls back to base art when the CDN lacks the variant.
+            // A teammate renders in their own coat — shiny, and their mega
+            // art once evolved; the loader falls back to base art when the
+            // CDN lacks the variant.
             // A ghost mirrors a peer, whose moveset we do not have, so it
             // takes the WIDE combatant set rather than a guessed narrow one
             // — anything else their emote names is repaired on demand.
@@ -2390,13 +2395,13 @@ export class DungeonScene extends BaseScene {
                 this,
                 spriteInfo.spriteId,
                 species,
-                { ...(mega ? { mega } : {}), animations: DUNGEON_ACTOR_ANIMATIONS },
+                { ...peerSpriteVariant(peer, 'dungeon'), animations: DUNGEON_ACTOR_ANIMATIONS },
             );
             const latest = this.ghostWanted.get(peerId);
             if (!manager) return;
             if (
                 !latest ||
-                `${latest.species}:${latest.mega}` !== signature ||
+                peerSpriteIdentity(latest, 'dungeon') !== identity ||
                 this.ghostSprites.has(peerId)
             ) {
                 manager.destroy();
@@ -2413,13 +2418,13 @@ export class DungeonScene extends BaseScene {
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 species,
-                mega,
+                identity,
                 driver,
                 direction: 'down',
                 walking: false,
             });
         } finally {
-            if (this.ghostsLoading.get(peerId) === signature) {
+            if (this.ghostsLoading.get(peerId) === identity) {
                 this.ghostsLoading.delete(peerId);
             }
         }
@@ -5110,11 +5115,16 @@ export class DungeonScene extends BaseScene {
         const startX = opts.at?.x ?? this.player?.currentGridPosition.x ?? 0;
         const startY = opts.at?.y ?? this.player?.currentGridPosition.y ?? 0;
 
+        // The promoted leader's own coat. The two caches below hold base
+        // coats only, so anything else goes straight to the loader.
+        const variant = this.leaderSpriteVariant(pokemonId);
+        const baseCoat = spriteVariantKey(variant) === '';
+
         // 1) try scene cache
-        let newManager = this.pokemonManagers.get(pokemonId);
+        let newManager = baseCoat ? this.pokemonManagers.get(pokemonId) : undefined;
 
         // 2) try loader cache (lazy-loaded by dialog)
-        if (!newManager) {
+        if (!newManager && baseCoat) {
             const loaded = this.pokemonLoader.getLoadedPokemon(pokemonId);
             if (loaded?.manager) {
                 newManager = loaded.manager;
@@ -5130,10 +5140,11 @@ export class DungeonScene extends BaseScene {
             if (!cfg) return;
 
             newManager = await this.pokemonLoader.loadPokemon(this, cfg.id, cfg.name, {
+                ...variant,
                 animations: this.leaderAnimations(),
             });
             if (!newManager) return;
-            this.pokemonManagers.set(pokemonId, newManager);
+            if (baseCoat) this.pokemonManagers.set(pokemonId, newManager);
         }
 
         if (!newManager.getCurrentVariant()) {
@@ -6196,7 +6207,7 @@ export class DungeonScene extends BaseScene {
         if (!this.entityGrid) return false;
         const spriteId = String(entry.dexNo).padStart(4, '0');
         // Mega (2026-07-16): an ally holding its stone enters in mega form
-        const mega = resolveMega(entry.species, entry.heldItem);
+        const mega = megaFormeFor(entry, 'held-stone');
         const carry = this.allyCarry.get(entry.id);
         // An ally's own moves decide its animation set the same way an
         // enemy's do, so they are resolved BEFORE the sprite: the carried
@@ -6208,8 +6219,7 @@ export class DungeonScene extends BaseScene {
               ? [...entry.moves]
               : await getDefaultMoveset(entry.species, entry.level);
         const manager = await this.pokemonLoader.loadPokemon(this, spriteId, entry.species, {
-            shiny: entry.shiny === true,
-            mega: mega?.forme,
+            ...spriteVariantFor(entry, 'held-stone'),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
@@ -7668,17 +7678,24 @@ export class DungeonScene extends BaseScene {
      * `leaderMegaActive` keeps it applied across floor rebuilds.
      */
     private leaderMegaEligibility(): MegaForme | undefined {
-        if (!this.leaderEntry) return undefined;
-        return megaEligibility(
-            this.leaderEntry.species,
-            this.leaderEntry.heldItem,
-            this.leaderEntry.moves,
-        );
+        return megaFormeFor(this.leaderEntry, 'evolved');
     }
 
     /** The forme to BUILD the leader with — only when mega is active this run. */
     private resolveLeaderMega(): MegaForme | undefined {
-        return this.leaderMegaActive ? this.leaderMegaEligibility() : undefined;
+        return megaFormeFor(this.leaderEntry, this.leaderMegaActive ? 'evolved' : 'never');
+    }
+
+    /**
+     * The coat the leader's sprite is built in: the roster entry's shiny,
+     * plus its mega forme while mega is active this run — the same forme
+     * `resolveLeaderMega` builds its stats from. A debug species swap
+     * (`pokemonId` no longer the roster leader's) wears the base coat.
+     */
+    private leaderSpriteVariant(pokemonId = this.currentPokemonId): SpriteVariant {
+        const entry = this.leaderEntry;
+        if (!entry || String(entry.dexNo).padStart(4, '0') !== pokemonId) return {};
+        return spriteVariantFor(entry, this.leaderMegaActive ? 'evolved' : 'never');
     }
 
     /**
@@ -7724,7 +7741,7 @@ export class DungeonScene extends BaseScene {
                 this,
                 this.currentPokemonId,
                 adapter.speciesName,
-                { mega: forme.forme, animations: this.leaderAnimations() },
+                { ...this.leaderSpriteVariant(), animations: this.leaderAnimations() },
             );
             if (manager) this.player.swapVisual(new PMDAnimationDriver(this, manager));
         } catch {
@@ -9444,7 +9461,11 @@ export class DungeonScene extends BaseScene {
             const slot = formation.get(peer.peerId) ?? flanks[allies.length + index];
             const from = arrivals.get(peer.peerId) ?? entrance;
             if (!slot || !from) return;
-            const actor = await this.spawnCutsceneActor(peer.species, from);
+            const actor = await this.spawnCutsceneActor(
+                peer.species,
+                from,
+                peerSpriteVariant(peer, 'dungeon'),
+            );
             if (!actor) return;
             this.bossStandIns.push(actor);
             const targetX = tileToWorld(slot.x);
@@ -9857,15 +9878,17 @@ export class DungeonScene extends BaseScene {
     private async spawnCutsceneActor(
         species: string,
         pos: GridPosition,
+        variant?: SpriteVariant,
     ): Promise<CutsceneActor | null> {
         this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
         await this.cutsceneStage.ensureLoaded([
             { species, animations: CUTSCENE_WALK_ANIMATIONS },
         ]);
-        return this.cutsceneStage.spawn(species, {
-            x: tileToWorld(pos.x),
-            y: tileToWorld(pos.y),
-        });
+        return this.cutsceneStage.spawn(
+            species,
+            { x: tileToWorld(pos.x), y: tileToWorld(pos.y) },
+            { variant },
+        );
     }
 
     /** The golden treasure chest prop (texture lives on the CDN item set). */

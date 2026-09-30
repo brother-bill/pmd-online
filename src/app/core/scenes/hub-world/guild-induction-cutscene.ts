@@ -10,6 +10,7 @@ import type {
     StoryTextResult,
 } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 
 /** Everything the guild induction needs from the hub scene. */
 export interface GuildInductionContext {
@@ -97,12 +98,12 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     await stage.spawn(
         script.cast.hero.species,
         { x: center.x - 8, y: center.y + 28 },
-        { facing: 'up', depth: INTERIOR_DEPTH + 10 },
+        { facing: 'up', depth: INTERIOR_DEPTH + 10, variant: spriteVariantFor(script.cast.hero) },
     );
     await stage.spawn(
         script.cast.partner.species,
         { x: center.x + 18, y: center.y + 28 },
-        { facing: 'up', depth: INTERIOR_DEPTH + 10 },
+        { facing: 'up', depth: INTERIOR_DEPTH + 10, variant: spriteVariantFor(script.cast.partner) },
     );
     scene.cameras.main.fadeIn(400, 0, 0, 0);
     await director.wait(500);

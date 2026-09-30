@@ -6,13 +6,16 @@ import type { Mock } from 'vitest';
 import { AssetService } from '../../core/services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import type { SpriteVariant } from '../lib/dungeon/dungeon-player/sprite-variant';
 import { HubWorldPlayer } from './HubWorldPlayer';
 
-function mount(deferManifest = false) {
+function mount(deferManifest = false, variant?: SpriteVariant) {
     TestBed.configureTestingModule({ providers: [
         { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
     ] });
-    const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk', 'Attack']));
+    const fake = fakePhaserScene(
+        makeSpriteManifest(['Idle', 'Walk', 'Attack'], { variants: ['0000', '0000/0001'] }),
+    );
     const events = new EventEmitter();
     const key = Object.assign(new EventEmitter(), { isDown: false });
     const addSprite = fake.scene.add.sprite;
@@ -41,7 +44,7 @@ function mount(deferManifest = false) {
     });
     fake.deferLoads(deferManifest);
     const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
-    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack']));
+    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant));
     return { fake, events, key, player, init };
 }
 
@@ -185,5 +188,51 @@ describe('HubWorldPlayer teardown', () => {
         expect(f.fake.liveTextureKeys().every(key => key.includes('0009'))).toBe(true);
         expect(f.fake.liveAnimKeys().length).toBeGreaterThan(0);
         expect(f.fake.liveAnimKeys().every(key => key.startsWith('0009_'))).toBe(true);
+    });
+});
+
+/**
+ * The walker wears the leader's coat (owner report 2026-09-30: a shiny made
+ * leader walked the town normal). It builds its own manager, so it is the
+ * one render path that picks a coat outside the loader.
+ */
+describe('HubWorldPlayer coat', () => {
+    /** Variant folders every atlas since `from` came out of. */
+    const folders = (f: ReturnType<typeof mount>, from = 0) =>
+        new Set(
+            f.fake.loads
+                .slice(from)
+                .filter(load => load.kind === 'atlas')
+                .map(load => load.urls[0].replace(/^sprites\/\d+\/(.+)\/[^/]+$/, '$1')),
+        );
+
+    it('walks a shiny leader in the shiny coat, and never loads the normal one', async () => {
+        const f = mount(false, { shiny: true });
+        await initialized(f);
+        expect(folders(f)).toEqual(new Set(['0000/0001']));
+        expect(f.player.currentCoat).toBe(':shiny');
+    });
+
+    it('walks a normal leader in the base coat', async () => {
+        const f = mount();
+        await initialized(f);
+        expect(folders(f)).toEqual(new Set(['0000']));
+        expect(f.player.currentCoat).toBe('');
+    });
+
+    it('a swap re-states the coat: normal to shiny, shiny back to normal', async () => {
+        const f = mount();
+        await initialized(f);
+        let from = f.fake.loads.length;
+        await f.player.switchPokemon('0025', undefined, { shiny: true });
+        expect(folders(f, from)).toEqual(new Set(['0000/0001']));
+        expect(f.player.currentCoat).toBe(':shiny');
+
+        from = f.fake.loads.length;
+        await f.player.switchPokemon('0025');
+        expect(f.player.currentCoat).toBe('');
+        // The base atlases are already in Phaser's cache from the first
+        // body, so nothing is queued from the shiny folder.
+        expect(folders(f, from).has('0000/0001')).toBe(false);
     });
 });

@@ -3,6 +3,8 @@ import type { Scene } from 'phaser';
 import { inject } from '@angular/core';
 import { AssetService } from '../../core/services/asset.service';
 import { PokemonSpriteManager } from '../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { spriteVariantKey } from '../lib/dungeon/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../lib/dungeon/dungeon-player/sprite-variant';
 import type { Direction8 } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { angleToDir8 } from '../lib/dungeon/grid-util';
@@ -52,16 +54,27 @@ export class HubWorldPlayer {
      */
     private animations?: readonly string[];
 
+    /**
+     * The leader's coat — `spriteVariantFor(leader)`, so shiny only: mega is
+     * a battle state and town never shows it (`MegaRule`). The walker builds
+     * its own manager rather than borrowing the loader's cached one (it
+     * destroys what it holds on a swap), so it hands the coat to
+     * `initialize` itself.
+     */
+    private variant?: SpriteVariant;
+
     constructor(
         private scene: Scene,
         startX: number,
         startY: number,
         private pokemonId = '0001',
         animations?: readonly string[],
+        variant?: SpriteVariant,
     ) {
         this.lifetime = new PlayerLifetime(this.scene.events, () => this.releaseResources());
         this.pokemonId = pokemonId.padStart(4, '0');
         this.animations = animations;
+        this.variant = variant;
         // Start async initialization
         this.initialize(startX, startY).catch(err => {
             console.error('Failed to initialize HubWorldPlayer:', err);
@@ -86,7 +99,7 @@ export class HubWorldPlayer {
 
         if (!this.lifetime.active) return;
         const manager = this.pokemonManager;
-        await manager.initialize();
+        await manager.initialize(this.variant);
         if (!this.lifetime.active) {
             // A completion callback may have acquired keys after shutdown.
             manager.destroy();
@@ -338,12 +351,23 @@ export class HubWorldPlayer {
         return this.pokemonId;
     }
 
+    /** The walking coat as `spriteVariantKey` spells it ('' = the base coat). */
+    public get currentCoat(): string {
+        return spriteVariantKey(this.variant);
+    }
+
     /**
-     * Swap the walking sprite to another species. `animations` is the new
-     * leader's set — a swap changes whose moves are in the pool, so the set
-     * is re-stated rather than carried over from the previous walker.
+     * Swap the walking sprite to another species — or the same species in
+     * another coat (a shiny made leader over a normal one). `animations` is
+     * the new leader's set — a swap changes whose moves are in the pool, so
+     * the set is re-stated rather than carried over from the previous
+     * walker; so is `variant`, since it describes the new leader too.
      */
-    public async switchPokemon(pokemonId: string, animations = this.animations) {
+    public async switchPokemon(
+        pokemonId: string,
+        animations = this.animations,
+        variant?: SpriteVariant,
+    ) {
         if (!this.isInitialized || !this.lifetime.active) return;
         const version = ++this.replacementVersion;
         const nextId = pokemonId.padStart(4, '0');
@@ -367,7 +391,7 @@ export class HubWorldPlayer {
                 nextManager.destroy();
                 return;
             }
-            await nextManager.initialize();
+            await nextManager.initialize(variant);
             if (!this.lifetime.active || version !== this.replacementVersion) {
                 // The superseded manager may have acquired its atlases after
                 // the newer request began. It owns no sprite, so release now.
@@ -393,6 +417,7 @@ export class HubWorldPlayer {
 
         this.pokemonId = nextId;
         this.animations = animations;
+        this.variant = variant;
         this.pokemonManager = nextManager;
         this.animationDriver = new PMDAnimationDriver(this.scene, nextManager);
 

@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BehaviorSubject, Subject } from 'rxjs';
 import type { PokemonVariant } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
+import { variantTraits } from '../../../lib/dungeon/dungeon-player/sprite-variant';
 import { AppEvents, EventBus } from '../../../events';
 import type { PokemonLoaderService } from '../../../lib/dungeon/dungeon-player/pokemon-loader.service';
 import { DungeonLoaderService } from '../../../lib/dungeon/dungeon-renderer/dungeon-loader.service';
@@ -1275,15 +1276,14 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
         // No longer needed as we're using the actual player
     }
 
+    /** Read off the variant's name, as every coat decision is (`variantTraits`). */
     getVariantLabel(variant: PokemonVariant): string {
-        const labels: string[] = [];
-        if (variant.id === '0000') labels.push('Base');
-        if (variant.isShiny) labels.push('✨ Shiny');
-        if (variant.isFemale) labels.push('♀');
-        if (variant.isMega) labels.push('Mega');
-        if (variant.isGigantamax) labels.push('Gmax');
-        if (variant.isAltcolor) labels.push('Alt');
-        return labels.join(' ') || variant.name || variant.id;
+        const traits = variantTraits(variant);
+        if (!traits.shiny && !traits.mega && !traits.female && !traits.otherForm) return 'Base';
+        return (variant.name || variant.id)
+            .replace(/_/g, ' ')
+            .replace(/\bShiny\b/i, '✨ Shiny')
+            .replace(/\bFemale\b/i, '♀');
     }
 
     applySelection() {

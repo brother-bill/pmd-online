@@ -3,6 +3,7 @@ import { HUB_PLAYER_ANIMATIONS } from '../../../shared/config/sprite-animation-s
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { ChefState, KitchenState } from '../../../shared/lib/kitchen/kitchen-machine';
 import type { MapPoint } from '../district/district-map';
 import { sortMonByFeet } from '../district/district-plumbing';
@@ -47,6 +48,8 @@ export class KitchenView {
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly loader: PokemonLoaderService,
+        /** A chef's coat by peer id — the scene's `chefVariant`; base by default. */
+        private readonly coatFor: (peer: string) => SpriteVariant = () => ({}),
     ) {}
 
     /**
@@ -59,6 +62,7 @@ export class KitchenView {
             state.chefs.map(async (chef, index) => {
                 const manager = await this.loader
                     .loadPokemon(this.scene, chef.species, chef.species, {
+                        ...this.coatFor(chef.peer),
                         animations: HUB_PLAYER_ANIMATIONS,
                     })
                     .catch(() => undefined);

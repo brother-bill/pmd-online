@@ -64,7 +64,15 @@ describe('StoryStateService.cast()', () => {
             species: 'Charmander',
             dexNo: 4,
             name: 'i18n:charmander',
+            shiny: false,
         });
+    });
+
+    it("carries a cast member's coat, so a shiny hero is shiny in their cutscenes", async () => {
+        const { story } = setup([{ ...STARTER, shiny: true }, PICK], ANCHORS);
+        const cast = (await story.cast())!;
+        expect(cast.current.hero.shiny).toBe(true);
+        expect(cast.current.partner.shiny).toBe(false);
     });
 
     it('after a leader + partner swap, current is the party and original the record', async () => {
