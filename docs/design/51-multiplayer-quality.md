@@ -284,6 +284,19 @@ and 5 make them true.
   the bytes on every co-op floor. A party on two builds will pull a snapshot
   every 5 s until both reload. That is harmless, and it is how the hash has
   always behaved across a protocol change.
+  *Landed (2026-09-30):* `EnemyLiveState` carries `species`, `level` (the
+  spawn level) and `shiny`, and `parse.ts` requires all three ('' and 0 are
+  the "not known yet" pair an event can mint for an id this client never
+  seeded). `planEnemyRosterRepair` (`enemy-roster.ts`) is the pure plan. The
+  scene applies it on every adopted snapshot (`onEnemiesAdopted`, both
+  adoption paths) and on the reconcile tick. It spawns first and removes
+  last, so a boss floor is never empty between the two, and it waits for a
+  boss intro to finish. Level is not compared, because a Joy Seed moves one
+  screen's copy without an event. Our own kills count as defeated until the
+  host orders them. `TurnEngine.addReplicatedEnemy` puts a copy on the
+  nearest free tile when its own tile is held, and `replaceEnemy`
+  re-species a body without running the annihilation check. A failed
+  sprite load is retried after `BALANCE.enemyBodyRetryMs`.
 
 ## §4 Chat "T" does nothing for the non-host
 

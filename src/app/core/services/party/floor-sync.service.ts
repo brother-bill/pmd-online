@@ -37,6 +37,7 @@ import {
     CO_OP_TEAM,
 } from '../../../shared/lib/multiplayer/floor-state';
 import type {
+    EnemyLiveState,
     FloorItemInstance,
     EscortLiveState,
     MissionItemClaim,
@@ -44,7 +45,9 @@ import type {
     FloorSimState,
     ShopDebtEntry,
     FloorTrapState,
+    SeededEnemy,
 } from '../../../shared/lib/multiplayer/floor-state';
+import type { SharedEnemyRoster } from '../../../shared/lib/multiplayer/enemy-roster';
 import type { PeerVitals } from '../../../shared/lib/multiplayer/floor-host';
 import type { DojoMatchResult, DojoMatchState } from '../../../shared/lib/multiplayer/dojo-match';
 import { seriesComplete, seriesWinner } from '../../../shared/lib/multiplayer/dojo-match';
@@ -510,6 +513,9 @@ export class FloorSyncService {
         // reason: a cold joiner generated this floor's traps from the run
         // seed, so what it needs is what the party has walked onto since.
         this.syncFloorTraps();
+        // …and the enemy half, BEFORE `onFloorAdopted`: the scene's
+        // cold-join settling reads the bodies this makes agree.
+        this.syncFloorEnemies();
         this.onFloorAdopted?.(snapshot, reason);
         this.refreshRoundSignals();
         if (reason === 'handover') this.sweepIntentOutbox();
@@ -702,6 +708,15 @@ export class FloorSyncService {
      */
     onFloorTrapsSynced?: (ledger: { at: GridPos; trap: FloorTrapState }[]) => void;
     /**
+     * The shared ENEMY roster changed wholesale — a snapshot adopted on a
+     * cold join, a handover or a desync heal (doc 51 §3). The third twin of
+     * `onFloorItemsSynced`, and the one that was missing: without it the
+     * reducer took the host's roster and the scene kept its own, so the next
+     * hash agreed while the screens still differed. The scene makes its
+     * bodies match (`planEnemyRosterRepair`).
+     */
+    onEnemiesAdopted?: (roster: SharedEnemyRoster) => void;
+    /**
      * Somebody (maybe us) robbed this floor's Kecleon shop (doc 30 §1.3) —
      * every client turns its shopkeeper hostile off this ordered event, and
      * the host is the one that pours the wave in.
@@ -884,8 +899,22 @@ export class FloorSyncService {
     }
 
     /** Reducer view of live enemy state — the puppet drift back-stop reads it. */
-    enemyStates(): Record<string, { pos: GridPos; dir: string; hp: number }> {
+    enemyStates(): Record<string, EnemyLiveState> {
         return this.state?.enemies ?? {};
+    }
+
+    /**
+     * The shared roster the scene's repair plans against, or null with no
+     * floor running — "no floor" must never read as "no enemies", which
+     * would plan every local body away.
+     */
+    sharedEnemyRoster(): SharedEnemyRoster | null {
+        if (!this.state) return null;
+        return {
+            hosting: this.host !== null,
+            enemies: this.state.enemies ?? {},
+            defeated: this.state.defeatedEnemies,
+        };
     }
 
     /** Reducer view of current escort identity, position and HP. */
@@ -1093,6 +1122,10 @@ export class FloorSyncService {
                 // the one divergence the event stream itself cannot repair.
                 this.syncFloorItems();
                 this.syncFloorTraps();
+                // The desync heal proper (doc 51 §3): a hash that disagreed
+                // over the roster is fixed in the SCENE here, or the next
+                // hash agrees and the screens still differ.
+                this.syncFloorEnemies();
                 this.refreshRoundSignals();
             });
         };
@@ -1151,7 +1184,7 @@ export class FloorSyncService {
      * gives snapshots and drift reconciliation an authoritative position
      * for enemies that have never moved (doc 10 §2).
      */
-    seedFloorEnemies(entries: { enemyId: string; pos: GridPos; dir: string }[]): void {
+    seedFloorEnemies(entries: SeededEnemy[]): void {
         if (!this.state) return;
         this.state = seedEnemies(this.state, entries);
         this.refreshRoundSignals();
@@ -1222,6 +1255,7 @@ export class FloorSyncService {
         this.trapReportSeq = 0;
         this.onTrapResolved = undefined;
         this.onFloorTrapsSynced = undefined;
+        this.onEnemiesAdopted = undefined;
         this.onShopTurnedHostile = undefined;
         this.onShopDebtSettled = undefined;
         this.stairsTransitionSeq = 0;
@@ -1594,6 +1628,12 @@ export class FloorSyncService {
             if (reportId <= watermark) this.pendingTrapReports.delete(reportId);
         }
         this.onFloorTrapsSynced?.(floorTrapLedger(this.state));
+    }
+
+    /** Hand the adopted enemy roster to the scene (see `onEnemiesAdopted`). */
+    private syncFloorEnemies(): void {
+        const roster = this.sharedEnemyRoster();
+        if (roster) this.onEnemiesAdopted?.(roster);
     }
 
     /**

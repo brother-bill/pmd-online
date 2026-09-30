@@ -262,6 +262,12 @@ export const BALANCE = {
      * pulls a snapshot.
      */
     floorHashIntervalMs: 5_000,
+    /**
+     * A non-host that could not build an enemy body the shared roster names
+     * (a sprite load failed) asks again after this long, rather than on the
+     * next 100ms reconcile tick (doc 51 §3 D).
+     */
+    enemyBodyRetryMs: 2_000,
 
     /**
      * How a defeat's EXP is shared across the humans who fought it (owner
