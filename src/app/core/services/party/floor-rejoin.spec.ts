@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { electHost } from '../../../shared/lib/multiplayer/host-election';
@@ -8,6 +9,7 @@ import type {
     FloorEvent,
     FloorHistoryPage,
     FloorHistoryRequest,
+    IntentEnvelope,
 } from '../../../shared/lib/multiplayer/protocol';
 import { FloorSyncService } from './floor-sync.service';
 import { PartySessionService } from './party-session.service';
@@ -420,5 +422,305 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
             await vi.advanceTimersByTimeAsync(BALANCE.floorEventReplayTimeoutMs * 2);
             expect(sync.desync()).toBeNull();
         });
+    });
+});
+
+/**
+ * A party on one fake wire: every payload is delivered on `flush()`, in the
+ * order it was sent, to every client but the sender (or only to its target),
+ * and the SENDER id comes from the wire — as `FakeSession` above.
+ */
+class FakeWire {
+    private readonly sessions = new Map<string, WiredSession>();
+    private queue: (() => void)[] = [];
+
+    client(selfId: string): { session: WiredSession; sync: FloorSyncService } {
+        const session = new WiredSession(selfId, this);
+        this.sessions.set(selfId, session);
+        const injector = Injector.create({
+            providers: [FloorSyncService, { provide: PartySessionService, useValue: session }],
+        });
+        return { session, sync: injector.get(FloorSyncService) };
+    }
+
+    post(to: string | null, from: string, deliver: (session: WiredSession) => void): void {
+        for (const [peerId, session] of this.sessions) {
+            if (peerId === from || (to !== null && peerId !== to)) continue;
+            this.queue.push(() => deliver(session));
+        }
+    }
+
+    flush(): void {
+        for (let delivered = 0; this.queue.length > 0; delivered++) {
+            if (delivered > 10_000) throw new Error('FakeWire: delivery never settles');
+            this.queue.shift()!();
+        }
+    }
+}
+
+class WiredSession {
+    presence: FakePresence[] = [];
+    sent: FloorEvent[] = [];
+    snapshotRequests = 0;
+
+    constructor(readonly selfId: string, private readonly wire: FakeWire) {}
+
+    peers = () => this.presence;
+    peersOnFloor = (floor: number) =>
+        this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
+    broadcastFloorEvents = (events: FloorEvent[]): void => {
+        this.sent.push(...events);
+        for (const event of events) {
+            this.wire.post(null, this.selfId, peer => peer.onFloorEvent?.(structuredClone(event), this.selfId));
+        }
+    };
+    sendFloorIntent = (envelope: IntentEnvelope): boolean => {
+        this.wire.post(null, this.selfId, peer => peer.onFloorIntent?.(structuredClone(envelope), this.selfId));
+        return true;
+    };
+    requestSnapshot = (): void => {
+        this.snapshotRequests += 1;
+        this.wire.post(null, this.selfId, peer => peer.onSnapshotRequest?.(this.selfId));
+    };
+    sendSnapshot = (state: FloorSimState, to: string): void =>
+        this.wire.post(to, this.selfId, peer => peer.onSnapshot?.(structuredClone(state), this.selfId));
+    requestFloorHistory = (request: FloorHistoryRequest, to: string): void =>
+        this.wire.post(to, this.selfId, peer => peer.onFloorHistoryRequest?.(structuredClone(request), this.selfId));
+    sendFloorHistoryPage = (page: FloorHistoryPage, to: string): void =>
+        this.wire.post(to, this.selfId, peer => peer.onFloorHistoryPage?.(structuredClone(page), this.selfId));
+
+    onFloorIntent?: (envelope: IntentEnvelope, from: string) => void;
+    onFloorEvent?: (event: FloorEvent, from: string) => void;
+    onFloorHistoryRequest?: (request: FloorHistoryRequest, from: string) => void;
+    onFloorHistoryPage?: (page: FloorHistoryPage, from: string) => void;
+    onSnapshot?: (state: FloorSimState, from: string) => void;
+    onSnapshotRequest?: (from: string) => void;
+    onSparArenaState = vi.fn();
+}
+
+/**
+ * Doc 52 §3.3 cause 3: the joiner's fresh id sorts LOWEST. Every case above
+ * uses a host below the joiner, which is the half of the coin flip that
+ * always worked. On the other half the joiner used to win the election
+ * before it had asked for anything, host the floor the seed built, and the
+ * teammate holding the live floor handed over TO it — the party moved to a
+ * fresh copy: enemies back, items back.
+ */
+describe('FloorSyncService — a cold joiner whose id sorts lowest (doc 52 §3.3)', () => {
+    /** Reloaded, so a fresh random id — and this one sorts first. */
+    const JOINER = 'aaa-joiner';
+    /** Has been playing the floor for a while. */
+    const INCUMBENT = 'mmm-incumbent';
+    const SPAWNS = [
+        { peerId: JOINER, pos: { x: 5, y: 5 }, roomIndex: 0 },
+        { peerId: INCUMBENT, pos: { x: 6, y: 5 }, roomIndex: 0 },
+    ];
+    /** Both clients build the same opening roster from the run seed. */
+    const ROSTER = [
+        { enemyId: 'enemy-0', pos: { x: 20, y: 20 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+        { enemyId: 'enemy-1', pos: { x: 30, y: 20 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+    ];
+
+    let clients: FloorSyncService[] = [];
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        clients = [];
+    });
+
+    afterEach(() => {
+        for (const sync of clients) sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    function join(wire: FakeWire, id: string) {
+        const client = wire.client(id);
+        clients.push(client.sync);
+        return client;
+    }
+
+    /** The incumbent has had the floor to itself, and the world has moved. */
+    function incumbentPlaysAlone(wire: FakeWire) {
+        const incumbent = join(wire, INCUMBENT);
+        incumbent.sync.startFloor(1);
+        incumbent.sync.seedExpectedPeers(SPAWNS.filter(spawn => spawn.peerId === INCUMBENT));
+        incumbent.sync.seedFloorEnemies(ROSTER);
+        expect(incumbent.sync.isHosting()).toBe(true);
+        incumbent.sync.reportMove({ x: 7, y: 5 }, 0);
+        for (let step = 0; step < 4; step++) {
+            incumbent.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21 + step, y: 20 });
+        }
+        incumbent.sync.hostSetEnemyHp('enemy-1', 3);
+        wire.flush();
+        return incumbent;
+    }
+
+    /** The joiner builds floor 1 from the seed, having followed the party down. */
+    function joinerArrives(wire: FakeWire) {
+        const joiner = join(wire, JOINER);
+        joiner.session.presence = [dungeonPresence(INCUMBENT, 1)];
+        joiner.sync.startFloor(1, undefined, { joiningInProgress: true });
+        joiner.sync.seedExpectedPeers(SPAWNS);
+        joiner.sync.seedFloorEnemies(ROSTER);
+        return joiner;
+    }
+
+    it('takes the incumbent’s floor, and the incumbent keeps hosting it', () => {
+        const wire = new FakeWire();
+        const incumbent = incumbentPlaysAlone(wire);
+        const played = incumbent.sync.appliedSeq();
+        const world = incumbent.sync.enemyStates();
+        const incumbentAdopted = vi.fn();
+        incumbent.sync.onFloorAdopted = incumbentAdopted;
+
+        const joiner = joinerArrives(wire);
+        const adopted = vi.fn();
+        joiner.sync.onFloorAdopted = adopted;
+        // The lowest id on the floor, and still not its host: it holds only
+        // the seed's floor, so it asks for the party's and waits for it.
+        expect(joiner.sync.isHosting()).toBe(false);
+        expect(joiner.sync.hostId()).toBe(INCUMBENT);
+        expect(joiner.session.snapshotRequests).toBe(1);
+        expect(joiner.sync.myTurn()).toBe(false);
+
+        incumbent.session.presence = [dungeonPresence(JOINER, 1)];
+        wire.flush();
+        for (const client of [incumbent, joiner]) client.sync.reevaluateHost();
+        wire.flush();
+
+        expect(adopted).toHaveBeenCalledOnce();
+        expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ seq: played }), 'cold-join');
+        expect(joiner.sync.appliedSeq()).toBe(played);
+        expect(joiner.sync.enemyStates()).toEqual(world);
+        expect(joiner.sync.myTurn()).toBe(true);
+        // The incumbent never stood aside, never asked for anybody's floor
+        // and never replaced its own.
+        expect(incumbent.sync.isHosting()).toBe(true);
+        expect(incumbent.sync.hostId()).toBe(INCUMBENT);
+        expect(joiner.sync.hostId()).toBe(INCUMBENT);
+        expect(incumbent.session.snapshotRequests).toBe(0);
+        expect(incumbentAdopted).not.toHaveBeenCalled();
+        expect(incumbent.sync.enemyStates()).toEqual(world);
+        expect(incumbent.sync.desync()).toBeNull();
+        expect(joiner.sync.desync()).toBeNull();
+    });
+
+    it('keeps the floor with the incumbent when the joiner’s presence beats its request', () => {
+        const wire = new FakeWire();
+        const incumbent = incumbentPlaysAlone(wire);
+        const world = incumbent.sync.enemyStates();
+        const incumbentAdopted = vi.fn();
+        incumbent.sync.onFloorAdopted = incumbentAdopted;
+
+        // The joiner's scene publishes where it is while it is still loading
+        // enemies, seconds before it builds floor sync and asks: the
+        // incumbent has only presence to go on, and stands aside.
+        const joinerLink = join(wire, JOINER);
+        incumbent.session.presence = [dungeonPresence(JOINER, 1)];
+        incumbent.sync.reevaluateHost();
+        expect(incumbent.sync.hostId()).toBe(JOINER);
+
+        joinerLink.session.presence = [dungeonPresence(INCUMBENT, 1)];
+        joinerLink.sync.startFloor(1, undefined, { joiningInProgress: true });
+        joinerLink.sync.seedExpectedPeers(SPAWNS);
+        joinerLink.sync.seedFloorEnemies(ROSTER);
+        wire.flush();
+
+        // The request is what says the joiner has no floor to give: the
+        // incumbent takes its own back instead of waiting out a handover.
+        expect(incumbent.sync.isHosting()).toBe(true);
+        expect(incumbent.sync.hostId()).toBe(INCUMBENT);
+        expect(incumbentAdopted).not.toHaveBeenCalled();
+        expect(incumbent.sync.enemyStates()).toEqual(world);
+        expect(joinerLink.sync.isHosting()).toBe(false);
+        expect(joinerLink.sync.hostId()).toBe(INCUMBENT);
+        expect(joinerLink.sync.appliedSeq()).toBe(incumbent.sync.appliedSeq());
+        expect(joinerLink.sync.enemyStates()).toEqual(world);
+
+        vi.advanceTimersByTime(BALANCE.floorHostHandoverTimeoutMs);
+        wire.flush();
+        expect(incumbent.sync.desync()).toBeNull();
+        expect(joinerLink.sync.desync()).toBeNull();
+    });
+
+    it('claims the floor from the adopted seq when the incumbent leaves', () => {
+        const wire = new FakeWire();
+        const incumbent = incumbentPlaysAlone(wire);
+        const joiner = joinerArrives(wire);
+        joiner.sync.onFloorAdopted = vi.fn();
+        incumbent.session.presence = [dungeonPresence(JOINER, 1)];
+        wire.flush();
+        const adoptedSeq = joiner.sync.appliedSeq();
+        expect(adoptedSeq).toBeGreaterThan(0);
+
+        // The incumbent's client is gone before the joiner has done a thing.
+        joiner.session.presence = [];
+        joiner.sync.reevaluateHost();
+        expect(joiner.sync.isHosting()).toBe(true);
+        // Numbered on from the party's stream, not restarted from the seed's
+        // floor — and the floor it hosts is the party's.
+        expect(joiner.session.sent).toEqual([
+            { seq: adoptedSeq + 1, floor: 1, body: { kind: 'hostChanged', hostId: JOINER } },
+        ]);
+        expect(joiner.sync.enemyStates()).toEqual(incumbent.sync.enemyStates());
+    });
+
+    it('rejoins the election once the host has ordered its first intent, and the floor goes with it', () => {
+        const wire = new FakeWire();
+        const incumbent = incumbentPlaysAlone(wire);
+        const world = incumbent.sync.enemyStates();
+        const joiner = joinerArrives(wire);
+        joiner.sync.onFloorAdopted = vi.fn();
+        incumbent.session.presence = [dungeonPresence(JOINER, 1)];
+        wire.flush();
+
+        // The re-announce the scene sends on adopting is the joiner's first
+        // intent. Until the host orders it, the joiner stays benched…
+        joiner.sync.reportMove({ x: 5, y: 5 }, 0);
+        joiner.sync.reevaluateHost();
+        expect(joiner.sync.isHosting()).toBe(false);
+        wire.flush();
+        const synced = incumbent.sync.appliedSeq();
+        expect(joiner.sync.appliedSeq()).toBe(synced);
+
+        // …and after it, the election is the ordinary one again. The lowest
+        // id takes the floor at the seq the party reached, so the hand-off
+        // carries the party's world rather than a fresh one.
+        joiner.sync.reevaluateHost();
+        incumbent.sync.reevaluateHost();
+        wire.flush();
+        expect(joiner.sync.isHosting()).toBe(true);
+        expect(incumbent.sync.isHosting()).toBe(false);
+        expect(incumbent.sync.hostId()).toBe(JOINER);
+        expect(joiner.session.sent[0]).toEqual(
+            { seq: synced + 1, floor: 1, body: { kind: 'hostChanged', hostId: JOINER } },
+        );
+        expect(incumbent.sync.appliedSeq()).toBe(joiner.sync.appliedSeq());
+        expect(incumbent.sync.enemyStates()).toEqual(world);
+        expect(joiner.sync.enemyStates()).toEqual(world);
+        expect(incumbent.sync.desync()).toBeNull();
+        expect(joiner.sync.desync()).toBeNull();
+    });
+
+    it('hosts the floor it built when nobody else is on it', () => {
+        const wire = new FakeWire();
+        const joiner = join(wire, JOINER);
+        joiner.sync.startFloor(1, undefined, { joiningInProgress: true });
+        expect(joiner.sync.isHosting()).toBe(true);
+        expect(joiner.session.snapshotRequests).toBe(0);
+    });
+
+    it('claims the floor it built if the party leaves it while it waits', () => {
+        const wire = new FakeWire();
+        const joiner = join(wire, JOINER);
+        joiner.session.presence = [dungeonPresence(INCUMBENT, 1)];
+        joiner.sync.startFloor(1, undefined, { joiningInProgress: true });
+        expect(joiner.sync.isHosting()).toBe(false);
+        // Nobody answers, and the incumbent leaves. The scene stops calling
+        // `reevaluateHost` while input is closed, so the sweep is what sees it.
+        joiner.session.presence = [];
+        vi.advanceTimersByTime(BALANCE.floorSnapshotRequestHoldMs);
+        expect(joiner.sync.isHosting()).toBe(true);
+        expect(joiner.sync.myTurn()).toBe(true);
     });
 });
