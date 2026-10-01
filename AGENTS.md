@@ -970,6 +970,13 @@ Rules:
   let the user run it.
 - If `ssh tahatime-prod` fails, tell the user — do not try alternative hosts,
   IPs, or credentials.
+- **When the API itself is down**, the board and `deploy.api-time` are down
+  with it. The owner's runbook is
+  [API is down: deploy or roll back without the board](../../guidelines/fleet/README.md#api-is-down-deploy-or-roll-back-without-the-board):
+  `deploy-api-time.sh --break-glass <tag>`, `--rollback`, and `stamp` for a
+  build the fleet was not told about, all over `ssh tahatime-prod`, plus the
+  k3s equivalent. Those commands mutate production: point the user at them,
+  never run them.
 
 ## Prod Error Monitoring (Sentry, read-only)
 
