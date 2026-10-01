@@ -282,6 +282,26 @@ export class CrashReportService {
         this.captureDeduplicated(error, 'unhandled');
     }
 
+    /**
+     * Something failed and the game coped — a sprite drawn as its fallback,
+     * say — worth knowing about but not an error. Sent at `warning` level
+     * under the same dedupe and per-session bound as `captureUnhandled`:
+     * `message` is the identity, so the same degradation is one report.
+     */
+    captureDegradation(where: string, message: string, tags: Record<string, string> = {}): void {
+        const key = `${where}|${message}`;
+        if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {
+            console.warn('[crash-report] (not re-sent)', { where }, message);
+            return;
+        }
+        this.sent.add(key);
+        this.captureMessage(message, {
+            tags: { ...tags, where },
+            fingerprint: [where, message],
+            level: 'warning',
+        });
+    }
+
     private captureDeduplicated(error: unknown, where: string, fingerprint?: string[]): void {
         const key = `${where}|${describeError(error)}`;
         if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {

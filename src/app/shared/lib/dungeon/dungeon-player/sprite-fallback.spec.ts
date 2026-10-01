@@ -1,0 +1,264 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { PMDAnimationDriver } from './pmd-animation-driver';
+import {
+    SPRITE_PLACEHOLDER_TEXTURE,
+    SUBSTITUTE_SPRITE_ID,
+    provideSpriteFallback,
+} from './sprite-fallback';
+import type { SpriteFault } from './sprite-fallback';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import type { FakePhaserScene, FakeSprite } from '../../../../../testing/phaser-scene.fake';
+
+/**
+ * Never softlock on a sprite (owner requirement, 2026-09-30).
+ *
+ * `PMDAnimationDriver` is the one seam every Pokémon body in a dungeon is
+ * drawn through — the leader, an ally, an enemy, a teammate's ghost — so the
+ * guard lives there, once: a missing manager, an evicted one, a variant the
+ * manifest lacks, or atlases that never arrived all fall back — base coat of
+ * the same species, then the Substitute doll, then an in-memory
+ * placeholder — with one breadcrumb, and never a throw.
+ * `leader-sprite-floor.spec.ts` drives the same chain under a real walker.
+ */
+
+const ANIMS = ['Idle', 'Walk', 'Attack', 'Sleep'];
+const SHINY = '0000/0001';
+
+interface Scene {
+    fake: FakePhaserScene;
+    faults: SpriteFault[];
+}
+
+/**
+ * The fake scene with a game (so the reporter can be provided the way
+ * phaser-game.component provides it) and a Graphics that can mint the
+ * placeholder into the fake's own texture registry.
+ */
+function sceneWith(opts: { variants?: string[] } = {}): Scene {
+    const fake = fakePhaserScene(
+        makeSpriteManifest(ANIMS, { id: '0025', variants: opts.variants ?? ['0000', SHINY] }),
+    );
+    fake.seedJson(
+        `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
+        makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }),
+    );
+    const scene = fake.scene as unknown as Record<string, unknown> & {
+        add: Record<string, unknown>;
+        textures: Record<string, unknown>;
+    };
+    const minted = new Set<string>();
+    const exists = scene.textures['exists'] as (key: string) => boolean;
+    scene.textures['exists'] = (key: string) => minted.has(key) || exists(key);
+    scene.add['graphics'] = () => {
+        const g: Record<string, unknown> = {};
+        for (const name of ['setVisible', 'fillStyle', 'fillEllipse', 'destroy']) g[name] = () => g;
+        g['generateTexture'] = (key: string) => (minted.add(key), g);
+        return g;
+    };
+    const faults: SpriteFault[] = [];
+    const game = {};
+    scene['game'] = game;
+    provideSpriteFallback(game, { resolveUrl: rel => rel, report: fault => void faults.push(fault) });
+    return { fake, faults };
+}
+
+async function loaded(fake: FakePhaserScene, id = '0025', variant?: { shiny?: boolean }) {
+    const manager = new PokemonSpriteManager(fake.scene, id, { animations: ANIMS });
+    await manager.loadStandalone(variant);
+    return manager;
+}
+
+function drive(fake: FakePhaserScene, manager: PokemonSpriteManager | undefined, id?: string) {
+    const driver = new PMDAnimationDriver(fake.scene, manager, id);
+    const { sprite, shadow } = driver.initSprites(0, 0);
+    return {
+        driver,
+        body: sprite as unknown as FakeSprite,
+        shadow: shadow as unknown as FakeSprite,
+    };
+}
+
+/** Let every fallback load in the chain land. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the guard: nothing reads through a manager that cannot draw', () => {
+    it('with no manager at all, every call is safe and returns its empty answer', () => {
+        const { fake } = sceneWith();
+        const { driver } = drive(fake, undefined, '0025');
+
+        expect(() => {
+            driver.setIdle('down');
+            driver.playWalk('left', true);
+            driver.playAttack('down');
+            driver.playNamed('Sleep', 'down');
+            driver.setDirection('up');
+            driver.updateAttackTint(fake.sprites[1] as never, 0);
+        }).not.toThrow();
+        expect(driver.hasAnimation('Idle', 'down')).toBe(false);
+        expect(driver.hasAnimationInManifest('Idle')).toBe(false);
+        expect(driver.resolveAttackAnim('special', 'Ember', 'down')).toBe('Attack');
+        expect(driver.getAvailableDirections('Idle')).toEqual([]);
+        expect(driver.getWalkFrameCount()).toBe(1);
+        expect(driver.getAttackHitDelayMs()).toBe(0);
+        expect(driver.getAnimDurationMs('Attack')).toBe(0);
+        expect(driver.getOffsets('Idle')).toBeUndefined();
+        expect(driver.spriteId).toBe('0025');
+    });
+
+    it('a manager still loading is waited for, not treated as a failure', () => {
+        const { fake, faults } = sceneWith();
+        const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: ANIMS });
+        const { driver, body } = drive(fake, manager);
+
+        driver.setIdle('down');
+
+        expect(faults).toEqual([]);
+        expect(body.texture).toBe('');
+    });
+});
+
+describe('the fallback chain', () => {
+    it('no manager: the placeholder at once, then the Substitute doll — one breadcrumb', async () => {
+        const { fake, faults } = sceneWith();
+        // The species' own manifest is gone too, so the base-coat step misses.
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        const { driver, body, shadow } = drive(fake, undefined, '25');
+
+        // Never Phaser's green-edged missing-texture box: the placeholder
+        // is up before the first frame, and the shadow waits for real art.
+        expect(body.texture).toBe(SPRITE_PLACEHOLDER_TEXTURE);
+        expect(shadow.visible).toBe(false);
+        driver.setIdle('down');
+        driver.setIdle('down');
+
+        await settle();
+        expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`);
+        expect(shadow.visible).toBe(true);
+        expect(faults).toEqual([{ species: '0025', variant: 'none', reason: 'no-manager' }]);
+    });
+
+    it("a shiny variant whose atlases never arrived: the species' base coat, in place", async () => {
+        const { fake, faults } = sceneWith();
+        for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_${SHINY}`);
+        const manager = await loaded(fake, '0025', { shiny: true });
+        expect(manager.getCurrentVariantId()).toBe(SHINY);
+        const { driver, body } = drive(fake, manager);
+
+        driver.setIdle('down');
+        await settle();
+
+        expect(manager.getCurrentVariantId()).toBe('0000');
+        expect(body.played).toContain('0025_0000_Idle_down');
+        expect(faults).toEqual([
+            { species: '0025', variant: 'Shiny', reason: 'no-playable-animation' },
+        ]);
+    });
+
+    it('a base coat whose atlases never arrived goes straight to the Substitute', async () => {
+        const { fake, faults } = sceneWith({ variants: ['0000'] });
+        for (const anim of ANIMS) fake.failLoads(`${anim}_Anim_0025_0000`);
+        const manager = await loaded(fake);
+        const { driver, body } = drive(fake, manager);
+
+        driver.setIdle('down');
+        await settle();
+
+        expect(body.played).toEqual([`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`]);
+        expect(faults.map(fault => fault.reason)).toEqual(['no-playable-animation']);
+    });
+
+    it('everything failing leaves the placeholder, and stops trying', async () => {
+        const { fake, faults } = sceneWith();
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`, undefined);
+        const { driver, body } = drive(fake, undefined, '0025');
+        await settle();
+        const starts = fake.startCount();
+
+        driver.setIdle('down');
+        driver.playWalk('down');
+        await settle();
+
+        expect(body.texture).toBe(SPRITE_PLACEHOLDER_TEXTURE);
+        expect(body.played).toEqual([]);
+        expect(fake.startCount()).toBe(starts);
+        expect(faults).toHaveLength(1);
+    });
+
+    it('a whole floor of one broken species is one breadcrumb, not one per sprite', () => {
+        const { fake, faults } = sceneWith();
+        for (let i = 0; i < 5; i++) drive(fake, undefined, '0025').driver.setIdle('down');
+        expect(faults).toHaveLength(1);
+    });
+
+    it('a sprite already torn down is not reported — its scene is gone', async () => {
+        const { fake, faults } = sceneWith();
+        const manager = await loaded(fake);
+        const { driver, body } = drive(fake, manager);
+        body.destroy();
+        manager.destroy();
+
+        // A read that is not a play (those bail on a dead sprite first).
+        expect(driver.hasAnimation('Idle', 'down')).toBe(false);
+
+        expect(faults).toEqual([]);
+    });
+
+    it('the managers a fallback built are freed with the sprite', async () => {
+        const { fake } = sceneWith();
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        const { body } = drive(fake, undefined, '0025');
+        await settle();
+        expect(fake.liveTextureKeys().some(key => key.includes(`_${SUBSTITUTE_SPRITE_ID}_`))).toBe(
+            true,
+        );
+
+        body.emit('destroy');
+
+        expect(fake.liveTextureKeys().some(key => key.includes(`_${SUBSTITUTE_SPRITE_ID}_`))).toBe(
+            false,
+        );
+    });
+});
+
+describe('a one-shot always ends (whoever waits on it must not wait forever)', () => {
+    it('a looping stand-in for a one-shot plays once', async () => {
+        const { fake } = sceneWith({ variants: ['0000'] });
+        const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: ['Idle'] });
+        await manager.loadStandalone();
+        const { driver, body } = drive(fake, manager);
+        fake.deferLoads(true); // Attack stays in flight: Idle stands in
+
+        driver.playAttack('down');
+
+        expect(body.playConfig).toEqual({ key: '0025_0000_Idle_down', repeat: 0 });
+    });
+
+    it('a looping request keeps looping on its stand-in', async () => {
+        const { fake } = sceneWith({ variants: ['0000'] });
+        const manager = new PokemonSpriteManager(fake.scene, '0025', { animations: ['Walk'] });
+        await manager.loadStandalone();
+        const { driver, body } = drive(fake, manager);
+        fake.deferLoads(true);
+
+        driver.playNamed('Sleep', 'down');
+
+        expect(body.playConfig).toEqual({ key: '0025_0000_Walk_down', repeat: -1 });
+    });
+
+    it('a one-shot with nothing to play still completes', () => {
+        const { fake } = sceneWith();
+        const { driver, body } = drive(fake, undefined, '0025');
+        const complete = vi.fn();
+        body.on('animationcomplete', complete);
+
+        driver.playAttack('down');
+        driver.playNamed('Hurt', 'down');
+        driver.playNamed('Sleep', 'down'); // loops: nobody waits for its end
+
+        expect(complete).toHaveBeenCalledTimes(2);
+    });
+});
