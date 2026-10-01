@@ -134,8 +134,8 @@ Opening TURN is a firewall change, and so the owner's to apply.
 | 3478 | UDP | TURN over UDP: the main path | A |
 | 3478 | TCP | TURN over TCP, for networks that block UDP but allow outbound TCP | A |
 | 49152-59151 | UDP | Relay ports (`min-port`/`max-port`), one per allocation. 10 000 ports, sized in §2.3 from the measured 40 allocations per client (60 once phase B adds a third URL), so the rule is opened once for both phases | A |
-| 5349 | TCP | TURNS (TLS) | B |
-| 443 | TCP | TURNS on 443, for firewalls that allow only 443. **Only if nothing on the host already holds 443**: k3s' bundled ServiceLB binds Traefik's 80/443 as host ports even though the firewall hides them. Phase B checks and chooses: turn ServiceLB off for Traefik (it is reached through the tunnel only), or skip 443 | B |
+| 5349 | TCP | TURNS (TLS) on every address, including IPv6 | B |
+| 443 | TCP | TURNS on 443 via `aux-server=2.28.131.7:443`, for firewalls that allow only 443. The aux listener is IPv4-only. **Only if nothing on the host already holds 443**: k3s' bundled ServiceLB binds Traefik's 80/443 as host ports even though the firewall hides them | B |
 
 - No TCP relay range is opened: `no-tcp-relay`. Data channels relay over UDP
   allocations whatever the client→server leg is.
@@ -146,14 +146,13 @@ Opening TURN is a firewall change, and so the owner's to apply.
   Terraform, never the dashboard", `deploy/pages/README.md:23`). It is not a
   `deploy/registry.yaml` API, because the registry derives tunnel hostnames
   and this host is deliberately not tunnelled.
-- **TLS (phase B only):** the cluster has no certificate machinery ("no
-  public 80/443, no Let's Encrypt/certbot/DNS-01 timers",
-  `orchestration-plan-2026-09.md:434`). TURNS needs a publicly trusted
-  certificate for `turn.pmd-online.com`. The phase B ticket adds cert-manager
-  with a Cloudflare DNS-01 issuer, which needs a new Cloudflare API token
-  scoped to DNS edit on `pmd-online.com`. That token is the owner's to
-  create. This is why TLS is its own phase: UDP/TCP 3478 fixes the iPhone
-  case without it.
+- **TLS (phase B):** TURNS needs a publicly trusted certificate for
+  `turn.pmd-online.com`. The pmd-turn chart mounts the cert-manager Secret
+  `turn-pmd-online-com-tls`, with `tls-listening-port=5349` on every address
+  and an IPv4-only `aux-server=2.28.131.7:443`. The certificate uses the
+  Cloudflare DNS-01 issuer and its DNS-edit token is the owner's to create.
+  UDP/TCP 3478 fixes the iPhone case without TLS, which is why the two phases
+  remain independently deployable.
 
 ### §2.3 coturn configuration (decided)
 
@@ -162,34 +161,64 @@ realm=turn.pmd-online.com
 use-auth-secret
 static-auth-secret=<from the k8s Secret, never in the chart>
 listening-port=3478
-# phase B: tls-listening-port=5349 (+ alt 443), cert/pkey from the cert-manager Secret
+# TURNS, phase B: TLS on every address, including IPv6.
+tls-listening-port=5349
+# cert and pkey are mounted from Secret turn-pmd-online-com-tls.
+cert=/etc/pmd-turn/tls/tls.crt
+pkey=/etc/pmd-turn/tls/tls.key
+# 443 is a full TURN listener, not an RFC 5780 alternate TLS port. It binds
+# only the public IPv4; 5349 serves both IPv4 and IPv6.
+aux-server=2.28.131.7:443
 external-ip=2.28.131.7
+# Pin relay sockets to the public IPv4; external-ip alone can select cni0 on
+# a hostNetwork k3s node.
+relay-ip=2.28.131.7
 min-port=49152
 max-port=59151
 fingerprint
 no-tcp-relay
 no-multicast-peers
-no-loopback-peers
+# coturn 4.18 denies loopback peers by default; no-loopback-peers is no longer
+# a valid option.
 no-cli
 denied-peer-ip=0.0.0.0-0.255.255.255
-denied-peer-ip=10.0.0.0-10.255.255.255          # RFC 1918, incl. k3s pods 10.42/16 and services 10.43/16
-denied-peer-ip=100.64.0.0-100.127.255.255       # CGNAT
+# RFC 1918, incl. k3s pods 10.42/16 and services 10.43/16.
+denied-peer-ip=10.0.0.0-10.255.255.255
+# CGNAT.
+denied-peer-ip=100.64.0.0-100.127.255.255
 denied-peer-ip=127.0.0.0-127.255.255.255
-denied-peer-ip=169.254.0.0-169.254.255.255      # link-local, incl. the Hetzner metadata service
+# Link-local, incl. the Hetzner metadata service.
+denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
-# plus the node's own private network (the WireGuard/Hetzner private range) — the chart takes it as a value
-user-quota=80                # allocations per username: 2x the measured 40 (below). Phase B: 120
-total-quota=6000             # 150 clients x 40. Phase B: 9000 (150 x 60), still under the 10 000 ports
-max-bps=262144               # 256 kbit/s per allocation; a party's data channel is KB/s (doc 49 §5 C)
-bps-capacity=50000000        # 50 Mbit/s for the whole server: hub-eu-1 hosts other things
+# IPv4-mapped IPv6, the other spelling of the IPv4 ranges above.
+denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
+# Plus the node's own private network (the WireGuard/Hetzner private range) —
+# the chart takes it as a value.
+# Allocations per username: 2x the measured 40 (below). Phase B: 120.
+user-quota=80
+# 150 clients x 40. Phase B: 9000 (150 x 60), still under the 10 000 ports.
+total-quota=6000
+# BYTES/s: 2 Mbit/s per allocation; headroom for a burst (a floor snapshot on
+# join) over a KB/s data channel (doc 49 §5 C).
+max-bps=262144
+# BYTES/s: 50 Mbit/s for the whole server; hub-eu-1 hosts other things.
+bps-capacity=6250000
 stale-nonce=600
 log-file=stdout
 simple-log
-prometheus                   # :9641, scraped only once the cluster has a scraper; see §2.5
+# :9641, scraped only once the cluster has a scraper; see §2.5.
+prometheus
+prometheus-port=9641
 ```
+
+The phase B pod runs coturn as uid 65534 with all capabilities dropped except
+`NET_BIND_SERVICE`. coturn 4.18's image gives `turnserver` that forced file
+capability; removing it from the container's bounding set makes the binary
+fail at exec, and the capability is also what lets the non-root process bind
+443. `allowPrivilegeEscalation` remains false.
 
 **Allocations per client are not one per teammate (measured 2026-09-30,
 ticket 5).** Trystero 0.25.2 pairs by pre-generating a pool of offers, and each
@@ -321,8 +350,10 @@ throttle. That is a route change later, and it is listed in §6, not built.
   and no Prometheus (`guidelines/fleet/README.md:1739-1751`). Phase A ships:
   - coturn's `--prometheus` endpoint (for when a scraper exists);
   - a liveness probe on the TCP listener;
-  - a runbook check: `turnutils_uclient -T -u <user> -w <cred>
-    turn.pmd-online.com`, and the allocation count in the logs.
+  - a runbook check: `turnutils_uclient -t -u <user> -w <cred>
+    turn.pmd-online.com`, and the allocation count in the logs. `-t` tests
+    TCP to the TURN server; `-T` asks for a TCP relay, which `no-tcp-relay`
+    deliberately forbids.
   - **The game-side signal is ticket 9:** the relayed-route share and
     `turn-credentials` failures in the event log and the issue report.
     Nothing new is built on the cluster for it.
