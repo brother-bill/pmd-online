@@ -6,6 +6,17 @@ import type { OffsetData } from './accessory-pose';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
 import { pickSpriteVariant } from './sprite-variant';
 import type { SpriteVariant } from './sprite-variant';
+import type { SpriteFaultReason } from './sprite-fallback';
+
+/**
+ * Does this animation loop on its own? The one rule, shared by the atlas
+ * registration below and by a driver that substitutes one animation for
+ * another (a looping Idle standing in for a one-shot Attack must still END,
+ * or whatever waits on it waits forever).
+ */
+export function isLoopingAnimation(animName: string): boolean {
+    return animName === '' || /idle|sleep|breathe/i.test(animName);
+}
 
 /**
  * A manifest variant's metadata, as the CDN writes it.
@@ -123,6 +134,8 @@ export class PokemonSpriteManager {
      * with no `destroy()` left to ever call again, pinning them forever.
      */
     private destroyed = false;
+    /** Set when `initialize()` found no manifest — a 404, not "not yet". */
+    private manifestMissing = false;
 
     constructor(
         scene: Scene,
@@ -142,6 +155,61 @@ export class PokemonSpriteManager {
     /** The padded 4-digit sprite id this manager loads (`sprites/<id>/`). */
     getPokemonId(): string {
         return this.pokemonId;
+    }
+
+    /**
+     * Why this manager cannot draw, or undefined when it can — or simply has
+     * not finished loading yet, which is not a fault. `PMDAnimationDriver`
+     * reads this once per play and falls back (sprite-fallback.ts) instead
+     * of reading through a manager that will never hold its art.
+     */
+    fault(): SpriteFaultReason | undefined {
+        if (this.destroyed) return 'destroyed-manager';
+        if (this.manifestMissing) return 'manifest-missing';
+        if (this.manifest && !this.manifest.variants[this.currentVariant]) return 'missing-variant';
+        return undefined;
+    }
+
+    /** Initialised: the current variant's load has completed. */
+    isReady(): boolean {
+        return !this.destroyed && !!this.manifest && this.loadedVariants.has(this.currentVariant);
+    }
+
+    /** The manifest KEY of the variant being drawn ('0000', '0000/0001'…). */
+    getCurrentVariantId(): string {
+        return this.currentVariant;
+    }
+
+    /** The manifest's default (base) variant, once the manifest is known. */
+    getDefaultVariantId(): string | undefined {
+        return this.manifest?.default_variant;
+    }
+
+    /**
+     * A new, unloaded manager on the same scene and URL joiner — for a
+     * fallback that must not reuse this one (it was destroyed, or it is a
+     * different species). `animations` defaults to this manager's scope.
+     */
+    sibling(pokemonId: string, animations?: readonly string[]): PokemonSpriteManager {
+        return new PokemonSpriteManager(this.scene, pokemonId, {
+            resolveUrl: this.resolveUrl,
+            animations:
+                animations ?? (this.scopedAnimations ? [...this.scopedAnimations] : undefined),
+        });
+    }
+
+    /**
+     * The whole standalone load — manifest, loader pass, first variant — for
+     * a manager no loader service set up. Rejects when the manifest does not
+     * arrive, like `initialize()`.
+     */
+    async loadStandalone(variant?: SpriteVariant): Promise<void> {
+        this.preloadManifest();
+        await new Promise<void>(resolve => {
+            this.scene.load.once('complete', () => resolve());
+            this.scene.load.start();
+        });
+        await this.initialize(variant);
     }
 
     /** Manifest species name — for dev diagnostics, not for display. */
@@ -261,6 +329,7 @@ export class PokemonSpriteManager {
         this.manifest = this.scene.cache.json.get(manifestKey);
 
         if (!this.manifest) {
+            this.manifestMissing = true;
             throw new Error(`Manifest not found for Pokemon ${this.pokemonId}`);
         }
 
@@ -552,7 +621,7 @@ export class PokemonSpriteManager {
             if (data.copyOf) return;
             if (only && !only.includes(animName)) return;
 
-            const shouldLoop = animName === '' || /idle|sleep|breathe/i.test(animName);
+            const shouldLoop = isLoopingAnimation(animName);
 
             // Use available_directions from manifest if present
             const availableDirections =

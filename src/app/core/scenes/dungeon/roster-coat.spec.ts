@@ -56,6 +56,11 @@ describe('the leader wears its roster coat', () => {
             dungeonTurnStore: { dungeonActive: () => false },
             session: { isActive: () => false },
             cleanupTurnSystem: vi.fn(),
+            // A load that comes back empty still rebuilds the leader (on
+            // the fallback sprite) — the rebuild itself is not under test.
+            spawnLeader: vi.fn(),
+            followLeader: vi.fn(),
+            initTurnSystem: vi.fn(async () => undefined),
         });
 
         await method('rebuildLeaderSprite').call(scene, '0025');

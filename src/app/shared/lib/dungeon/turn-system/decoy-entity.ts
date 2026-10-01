@@ -1,4 +1,5 @@
 import type { Direction8, IDungeonAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import { SUBSTITUTE_SPRITE_ID } from '../dungeon-player/sprite-fallback';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { BALANCE } from '../../../config/balance.config';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
@@ -33,9 +34,10 @@ export class DecoyEntity implements DungeonEntity {
     /**
      * Substitute's own sprite id — the `0000` the game already falls back to
      * for a species it has no art for (`pmd-species-adapter`), which happens
-     * to BE the Substitute doll. Nothing else needed a decoy sprite.
+     * to BE the Substitute doll — and the doll a sprite whose own art fails
+     * falls back to (sprite-fallback.ts).
      */
-    static readonly SPRITE_ID = '0000';
+    static readonly SPRITE_ID = SUBSTITUTE_SPRITE_ID;
     static readonly SPECIES = 'Substitute';
 
     readonly speciesName = DecoyEntity.SPECIES;
