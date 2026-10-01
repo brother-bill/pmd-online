@@ -1381,6 +1381,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   never to the process: the same keys name different registries in a second
   game or another spec's fake scene, and a process-wide count let a foreign
   live manager veto eviction here and pin the atlas forever.
+  A sprite's COAT (shiny, mega) is `shared/lib/dungeon/dungeon-player/
+  sprite-variant.ts`: `spriteVariantFor(entry, rule)` for anything the
+  player owns, `peerSpriteVariant(peer, 'dungeon' | 'town')` for a peer,
+  spread into `loadPokemon`'s opts (or `HubWorldPlayer`'s / a cutscene
+  `spawn`'s `variant`). Mega shows only in a dungeon (`MegaRule`). A
+  manifest variant is read by NAME (`variantTraits`) — the CDN's flags are
+  snake_case and wrong (a plain Mega flagged `is_shiny`), which is why no
+  coat ever switched before 2026-09-30.
   Re-measure with `pnpm run measure:sprite-load` (offline, live CDN) or
   `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
