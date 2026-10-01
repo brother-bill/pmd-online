@@ -708,7 +708,7 @@ matters:
 | Submodule | How the deploy resolves it | Does an unbumped pointer matter? |
 |---|---|---|
 | `apps/api-time` | `git submodule update --init` in `deploy-backend.yml` and `deploy-frontends.yml` — **the recorded SHA** | **Yes.** The deploy ships what singularity records, not what is on the submodule's `main`. |
-| `apps/pmd-online` | `git submodule update --init` in `deploy-frontends.yml` — **the recorded SHA** | **Yes**, same. |
+| `apps/pmd-online` | `git submodule update --init` in `deploy-sites.yml` (Cloudflare Pages; not `deploy-frontends.yml`) — **the recorded SHA** | **Yes**, same. |
 | `apps/apexbio-api` | pulls `main` HEAD at deploy time, ignoring the pointer | No. |
 
 So for the **tahatime lane, singularity's history IS the deployment manifest.**
