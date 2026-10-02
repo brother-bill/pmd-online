@@ -8,14 +8,13 @@ vi.mock('phaser', async () =>
 import { AssetService } from '../../../../core/services/asset.service';
 import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
 import {
-    fakePhaserScene,
-    makeSpriteManifest,
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
 import { STATUS_META } from '../turn-system/status-engine';
 import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
+import { fakeBadgeScene } from './badge-scene.fake';
 import { reconcilePeerStatusRigs, type GhostAnchor } from './peer-status-rigs';
 
 /**
@@ -45,7 +44,7 @@ function setup(): { fake: FakePhaserScene; loader: SheetLoaderService } {
             },
         ],
     });
-    const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const fake = fakeBadgeScene();
     const loader = TestBed.inject(SheetLoaderService);
     fake.seedJson('sheet_icon_manifest', MANIFEST);
     loader.initFromCache(fake.scene, ['icon']);
