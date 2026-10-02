@@ -2414,6 +2414,9 @@ export const BALANCE = {
      * nearly touch the head.
      */
     chatBubbleHeadGapPx: 2,
+    /** Visible overhead items only; gaps close over this settling interval. */
+    overheadStackGapPx: 2,
+    overheadStackSettleMs: 160,
     /**
      * How long the CLOSED corner log stays up after the newest line before
      * it fades out of the way (owner, 2026-09-20: "the chat when closed is

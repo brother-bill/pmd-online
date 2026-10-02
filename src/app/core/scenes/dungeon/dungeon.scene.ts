@@ -1,3 +1,4 @@
+import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
@@ -1109,12 +1110,16 @@ export class DungeonScene extends BaseScene {
                     ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
                     : {}),
             }),
+            key => {
+                const sprite = key === 'self' ? this.player?.sprite : this.ghostSprites.get(key)?.sprite;
+                return sprite?.visible ? overheadStackFor(sprite) : null;
+            },
         );
         // Just over the speaker's own drawn head (bubble-anchor.ts), which
         // also keeps it still when Idle's taller frame swaps in for Walk's.
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
             const sprite = key === 'self' ? this.player?.sprite : this.ghostSprites.get(key)?.sprite;
-            return sprite ? chatBubbleAnchor(sprite) : null;
+            return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
         // Emotes (doc 23 §11.3) ride the same speakers and the same bubbles.
         this.emoteStage = createSceneEmoteStage({

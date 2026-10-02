@@ -50,7 +50,7 @@ describe('the square hangs a solo line over your own Pokemon, crisply', () => {
         // The shared anchor (bubble-anchor.spec.ts owns the geometry), not a
         // fixed pixel: a fixed 26 buried a tall species' head.
         expect(body).toMatch(/key === 'self' \? this\.player\?\.sprite\b/);
-        expect(body).toMatch(/return sprite \? chatBubbleAnchor\(sprite\) : null;/);
+        expect(body).toMatch(/return sprite\?\.visible \? chatBubbleAnchor\(sprite\) : null;/);
         expect(body).not.toMatch(/y: \w+(\.sprite)?\.y - \d+/);
     });
 

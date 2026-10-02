@@ -1,3 +1,5 @@
+import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
+import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -213,6 +215,7 @@ export abstract class DistrictScene extends BaseScene {
      * glued to the player, which is the thing they are about.
      */
     protected promptAnchor: MapPoint | null = null;
+    private promptStack?: OverheadStack;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
     protected dialogBusy = false;
@@ -500,6 +503,8 @@ export abstract class DistrictScene extends BaseScene {
             follow: () => this.followPrompt(),
             release: () => {
                 if (this.interactPrompt !== prompt) return;
+                this.promptStack?.remove(prompt);
+                this.promptStack = undefined;
                 this.interactPrompt = undefined;
                 this.nearestTarget = null;
             },
@@ -1162,8 +1167,11 @@ export abstract class DistrictScene extends BaseScene {
             speakerAt: castId => {
                 const npc = this.stationNpcs.get(castId);
                 if (!npc || !npc.sprite.visible) return null;
-                // Keep ambient speech above the keeper and the walk-up prompt.
-                return { x: npc.sprite.x, y: npc.sprite.y - 46 };
+                return chatBubbleAnchor(npc.sprite);
+            },
+            stackFor: castId => {
+                const npc = this.stationNpcs.get(castId);
+                return npc?.sprite.visible ? overheadStackFor(npc.sprite) : null;
             },
             castInEarshot: () => castWithinEarshot(this.player?.sprite, this.castSprites()),
             busy: () =>
@@ -1228,14 +1236,25 @@ export abstract class DistrictScene extends BaseScene {
         } else {
             this.interactPrompt.setVisible(false);
         }
+        this.followPrompt();
     }
 
     private followPrompt(): void {
-        const sprite = this.player?.sprite;
-        if (!sprite || !this.interactPrompt?.visible) return;
-        const at = promptPosition(this.promptAnchor, sprite);
-        this.interactPrompt.setPosition(at.x, at.y);
-        this.keepOnMap(this.interactPrompt);
+        const prompt = this.interactPrompt;
+        const player = this.player?.sprite;
+        const npc = this.promptAnchor && this.nearestTarget
+            ? this.stationNpcs.get(this.nearestTarget)?.sprite
+            : undefined;
+        const entity = this.promptAnchor ? npc : player;
+        if (entity && !entity.visible) prompt?.setVisible(false);
+        const stack = prompt?.visible && entity?.visible ? overheadStackFor(entity) : undefined;
+        if (this.promptStack !== stack && prompt) this.promptStack?.remove(prompt);
+        this.promptStack = stack;
+        if (!player || !prompt?.visible) return;
+        stack?.show(prompt, prompt.displayHeight);
+        const at = stack?.position(prompt) ?? promptPosition(this.promptAnchor, player);
+        prompt.setPosition(at.x, at.y);
+        this.keepOnMap(prompt);
     }
 
     /** Nudge a world label inside the map, on maps that ask for it. */
