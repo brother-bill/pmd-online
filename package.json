@@ -83,6 +83,7 @@
         "trystero": "^0.25.2"
     },
     "devDependencies": {
+        "@singularity/pmd-capture": "workspace:*",
         "@types/three": "0.185.4"
     }
 }
