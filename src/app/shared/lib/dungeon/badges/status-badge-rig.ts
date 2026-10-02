@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
+import { overheadStackFor } from '../../chat/overhead-stack';
 import { prefersReducedMotion } from '../../motion/reduced-motion';
 import { stillFrameName } from '../sheets/animated-prop';
 import type { SheetLoaderService } from '../sheets/sheet-loader.service';
@@ -22,8 +23,8 @@ import {
  * Replaces the two identical blocks that drew `STATUS_META.glyph` as a
  * Phaser `Text` — one in `player-entity-adapter.ts`, one in
  * `enemy-entity.ts`, both with their own copy of the 18px offset and their
- * own `update` listener. They are gone; this is the only thing that draws
- * above a sprite now, and it draws the real `icon/` art:
+ * own `update` listener. The row shares the overhead stack with dungeon
+ * speech bubbles, and draws the real `icon/` art:
  *
  *  - a **row of status badges**, animated, ordered, centred on the head and
  *    glued to it every `postupdate` so they ride the movement tweens;
@@ -82,7 +83,8 @@ const ANIMATION_COMPLETE = 'animationcomplete';
 /** The slice of a Phaser sprite a rig needs from whatever it is glued to. */
 export type BadgeAnchor = Pick<
     Phaser.GameObjects.Sprite,
-    'x' | 'y' | 'alpha' | 'depth' | 'scene'
+    'x' | 'y' | 'alpha' | 'depth' | 'scene' | 'visible' |
+    'height' | 'displayOriginY' | 'scaleY' | 'texture'
 >;
 
 export interface StatusBadgeRigOptions {
@@ -90,7 +92,7 @@ export interface StatusBadgeRigOptions {
     sheets?: SheetLoaderService | null;
     /** Defaults to the app's reduced-motion opt-out. */
     reducedMotion?: boolean;
-    /** Height above the sprite centre; defaults to the BALANCE knob. */
+    /** One-shot height above the sprite centre; rows use the overhead stack. */
     offsetY?: number;
     /**
      * The entity's live `stats`, sampled every `postupdate` to keep the
@@ -201,10 +203,8 @@ export class StatusBadgeRig {
     /**
      * Hide or show the whole row without tearing it down.
      *
-     * `layout()` already mirrors the anchor's ALPHA, which is enough for
-     * everything the rig was built for: a leader and an enemy are either on
-     * the display list or destroyed. A party ghost is the case that is
-     * neither — it is `setVisible(false)`'d while a boss intro stages a
+     * The row mirrors the anchor's alpha and visibility. A party ghost is
+     * also hidden explicitly while a boss intro stages a
      * stand-in for the same teammate, and a row still floating over the spot
      * they are standing in would be the one thing on screen insisting they
      * are there. Statuses are kept (they are still true), so coming back is
@@ -284,6 +284,7 @@ export class StatusBadgeRig {
 
     destroy(): void {
         this.destroyed = true;
+        overheadStackFor(this.anchor).remove(this);
         this.scene.events.off(POST_UPDATE, this.onPostUpdate);
         for (const badge of this.badges.splice(0)) this.dispose(badge.sprite);
         for (const sprite of [...this.glued, ...this.loose]) this.dispose(sprite);
@@ -453,11 +454,17 @@ export class StatusBadgeRig {
         if (this.destroyed) return;
         const head = this.head();
         const count = this.badges.length;
+        const visible = this.visible && this.anchor.visible;
+        const rowVisible = visible && this.anchor.alpha > 0 && count > 0;
+        const stack = overheadStackFor(this.anchor);
+        const height = Math.max(0, ...this.badges.map(badge => badge.sprite.displayHeight));
+        stack.show(this, height, rowVisible);
+        const row = rowVisible ? stack.position(this) : head;
         this.badges.forEach((badge, index) => {
-            const x = badge.flashing ? head.x : head.x + this.slotOffset(index, count);
-            badge.sprite.setPosition(x, head.y);
+            const x = badge.flashing ? row.x : row.x + this.slotOffset(index, count);
+            badge.sprite.setPosition(Math.round(x), Math.round(row.y));
             badge.sprite.setAlpha(this.anchor.alpha);
-            badge.sprite.setVisible(this.visible);
+            badge.sprite.setVisible(visible);
         });
         for (const sprite of this.glued) {
             sprite.setPosition(head.x, head.y);

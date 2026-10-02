@@ -6,9 +6,8 @@ vi.mock('phaser', async () =>
 );
 import { AssetService } from '../../../../core/services/asset.service';
 import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
+import { fakeBadgeScene } from './badge-scene.fake';
 import {
-    fakePhaserScene,
-    makeSpriteManifest,
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
@@ -142,7 +141,7 @@ function enemyWithRig(): { fake: FakePhaserScene; enemy: EnemyEntity } {
             },
         ],
     });
-    const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const fake = fakeBadgeScene();
     const loader = TestBed.inject(SheetLoaderService);
     fake.seedJson('sheet_icon_manifest', MANIFEST);
     loader.initFromCache(fake.scene, ['icon']);

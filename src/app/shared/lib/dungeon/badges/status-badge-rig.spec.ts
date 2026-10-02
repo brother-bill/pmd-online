@@ -1,4 +1,4 @@
-import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { describe, beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`), and the
 // rig reaches for `Phaser.Scenes.Events` / `Phaser.Animations.Events`.
@@ -8,17 +8,19 @@ vi.mock('phaser', async () =>
 import { AssetService } from '../../../../core/services/asset.service';
 import MANIFEST from '../../../../../testing/fixtures/icon-manifest.json';
 import {
-    fakePhaserScene,
-    makeSpriteManifest,
     type FakePhaserScene,
     type FakeSprite,
 } from '../../../../../testing/phaser-scene.fake';
 import { BALANCE } from '../../../config/balance.config';
+import { chatBubbleAnchor } from '../../chat/bubble-anchor';
+import { ChatBubbleManager } from '../../chat/chat-bubbles';
+import { overheadStackFor } from '../../chat/overhead-stack';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { STATUS_META } from '../turn-system/status-engine';
 import type { EntityStatus, StatusType } from '../turn-system/entity-types';
 import { SheetLoaderService } from '../sheets/sheet-loader.service';
 import { StatusBadgeRig, type BadgeAnchor } from './status-badge-rig';
+import { fakeBadgeScene } from './badge-scene.fake';
 
 /**
  * The badge rig (design doc 30 §3.1, ticket A2).
@@ -51,7 +53,7 @@ function setup(): { fake: FakePhaserScene; loader: SheetLoaderService; anchor: B
             },
         ],
     });
-    const fake = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const fake = fakeBadgeScene();
     const loader = TestBed.inject(SheetLoaderService);
     fake.seedJson('sheet_icon_manifest', MANIFEST);
     loader.initFromCache(fake.scene, ['icon']);
@@ -59,6 +61,11 @@ function setup(): { fake: FakePhaserScene; loader: SheetLoaderService; anchor: B
         x: HEAD_X,
         y: HEAD_Y,
         alpha: 1,
+        visible: true,
+        height: 32,
+        displayOriginY: 16,
+        scaleY: 1,
+        texture: { key: '__DEFAULT', frames: {}, getSourceImage: () => null },
         depth: 10,
         scene: fake.scene,
     } as unknown as BadgeAnchor;
@@ -188,7 +195,7 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
         // Full size = the sheet's own 32², not the 16 the row draws at.
         expect(badge.scaleX).toBe(1);
         expect(badge.x).toBe(HEAD_X);
-        expect(badge.y).toBe(HEAD_Y - BALANCE.statusBadgeOffsetY);
+        expect(badge.y).toBe(HEAD_Y - 16 - BALANCE.chatBubbleHeadGapPx);
         expect(badge.depth).toBe(anchor.depth + 1);
 
         badge.emit('animationcomplete');
@@ -237,7 +244,7 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
         fake.fireSceneEvent('postupdate');
 
         expect(badge.x).toBe(148);
-        expect(badge.y).toBe(96 - BALANCE.statusBadgeOffsetY);
+        expect(badge.y).toBe(96 - 16 - BALANCE.chatBubbleHeadGapPx);
         expect(badge.alpha).toBe(0.5);
     });
 
@@ -494,7 +501,7 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
             fake.fireSceneEvent('postupdate');
 
             expect(badge.x).toBe(148);
-            expect(badge.y).toBe(96 - BALANCE.statusBadgeOffsetY);
+            expect(badge.y).toBe(96 - 16 - BALANCE.chatBubbleHeadGapPx);
         });
 
         it('keeps the arrow and drops the animation under reduced motion', async () => {
@@ -635,5 +642,127 @@ describe('status badge rig (doc 30 §3.1, A2)', () => {
 
         expect(fake.sprites).toEqual([]);
         expect(bare.row).toEqual([]);
+    });
+
+    describe('shared dungeon overhead stack', () => {
+        let now: number;
+        let restoreClock: () => void;
+        let bubbles: ChatBubbleManager;
+        let position = vi.fn<(x: number, y: number) => void>();
+        const bubbleHeight = 32;
+
+        beforeEach(() => {
+            now = 0;
+            const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+            restoreClock = () => clock.mockRestore();
+            position = vi.fn();
+            bubbles = new ChatBubbleManager(
+                { time: { delayedCall: () => undefined } },
+                () => ({
+                    setPosition: position,
+                    destroy: () => undefined,
+                    extent: () => ({ width: 80, height: bubbleHeight }),
+                }),
+                () => overheadStackFor(anchor),
+            );
+            // A tall Pokémon proves the row uses the measured head, not the
+            // old fixed offset. Both renderers receive this SAME sprite.
+            anchor.height = 80;
+            anchor.displayOriginY = 40;
+        });
+
+        afterEach(() => {
+            rig.destroy();
+            bubbles.destroyAll();
+            restoreClock();
+        });
+
+        function update(): void {
+            fake.fireSceneEvent('postupdate');
+            bubbles.updatePositions(() => chatBubbleAnchor(anchor));
+        }
+
+        it.each(['badges first', 'speech first'])('stacks real badge renders in arrival order: %s', async order => {
+            if (order === 'speech first') bubbles.show('self', 'Hello');
+            rig.setStatuses(statuses('sleep', 'confusion'));
+            await settle();
+            if (order === 'badges first') bubbles.show('self', 'Hello');
+            update();
+
+            const badges = live(fake);
+            const head = chatBubbleAnchor(anchor);
+            const height = Math.max(...badges.map(badge => badge.displayHeight));
+            const rowY = order === 'badges first'
+                ? head.y
+                : head.y - bubbleHeight - BALANCE.overheadStackGapPx;
+            expect(badges.map(badge => badge.y)).toEqual([rowY, rowY]);
+            expect(position).toHaveBeenLastCalledWith(head.x, order === 'badges first'
+                ? head.y - height - BALANCE.overheadStackGapPx
+                : head.y);
+
+            for (const badge of badges) badge.emit('animationcomplete');
+            now += BALANCE.overheadStackSettleMs;
+            update();
+            expect(badges.map(badge => badge.y)).toEqual([rowY, rowY]);
+            expect(position).toHaveBeenLastCalledWith(head.x, order === 'badges first'
+                ? head.y - BALANCE.statusBadgePx - BALANCE.overheadStackGapPx
+                : head.y);
+
+            anchor.x += 24;
+            anchor.y += 24;
+            update();
+            expect(badges.map(badge => badge.y)).toEqual([rowY + 24, rowY + 24]);
+
+            bubbles.destroyAll();
+            now += BALANCE.overheadStackSettleMs;
+            update();
+            expect(badges.map(badge => badge.y)).toEqual([head.y + 24, head.y + 24]);
+        });
+
+        it.each(['rig hidden', 'sprite hidden', 'transparent', 'empty', 'destroyed'])(
+            'releases a row that becomes %s', async reason => {
+                rig.setStatuses(statuses('sleep'));
+                await settle();
+                bubbles.show('self', 'Hello');
+                update();
+                const head = chatBubbleAnchor(anchor);
+                expect(position.mock.lastCall?.[1]).toBeLessThan(head.y);
+
+                if (reason === 'rig hidden') rig.setVisible(false);
+                if (reason === 'sprite hidden') anchor.visible = false;
+                if (reason === 'transparent') anchor.alpha = 0;
+                if (reason === 'empty') rig.setStatuses([]);
+                if (reason === 'destroyed') rig.destroy();
+                update();
+                now += BALANCE.overheadStackSettleMs;
+                update();
+                expect(position).toHaveBeenLastCalledWith(head.x, head.y);
+
+                if (reason === 'destroyed') return;
+                anchor.visible = true;
+                anchor.alpha = 1;
+                rig.setVisible(true);
+                rig.setStatuses(statuses('sleep'));
+                await settle();
+                update();
+                expect(position).toHaveBeenLastCalledWith(head.x, head.y);
+                expect(live(fake)[0].y).toBe(head.y - bubbleHeight - BALANCE.overheadStackGapPx);
+            },
+        );
+
+        it('reserves no row while its atlas is loading, or when it fails', async () => {
+            fake.deferLoads(true);
+            fake.failLoads(`sheet:icon:${SLEEP}`);
+            rig.setStatuses(statuses('sleep'));
+            bubbles.show('self', 'Hello');
+            update();
+            const head = chatBubbleAnchor(anchor);
+            expect(position).toHaveBeenLastCalledWith(head.x, head.y);
+            fake.flush();
+            await settle();
+            update();
+            expect(position).toHaveBeenLastCalledWith(head.x, head.y);
+            expect(live(fake)).toEqual([]);
+        });
     });
 });
