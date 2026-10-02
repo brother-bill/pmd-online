@@ -303,7 +303,7 @@ describe('NPC chatter overhead layout', () => {
             },
             () => ({ setPosition, destroy: () => void 0, extent: () => ({ width: 40, height: 24 }) }),
         );
-        layer.play({ lines: [{ speaker: 'kecleon', text: 'Hello' }] } as ChatterPlay);
+        layer.play({ id: 'greeting', lines: [{ speaker: 'shop', text: 'Hello' }] });
         layer.follow();
         expect(setPosition).toHaveBeenLastCalledWith(40, near ? 68 : 80);
         layer.destroy();
