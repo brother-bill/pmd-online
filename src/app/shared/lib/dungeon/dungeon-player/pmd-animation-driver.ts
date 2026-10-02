@@ -115,7 +115,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly fallbacksTried = new Set<'base-coat' | 'substitute'>();
     /** Managers the fallback chain built — this driver's to destroy. */
     private readonly ownedManagers: PokemonSpriteManager[] = [];
-    /** The shadow was visible when the placeholder hid it. */
+    /** Hidden by the driver until a live shadow frame can be drawn. */
     private shadowHidden = false;
 
     /**
@@ -154,7 +154,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     initSprites(x: number, y: number) {
         this.accessoryRig?.destroy();
+        // Never render Phaser's missing texture while the atlas is loading.
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
+        this.shadow.visible = false;
+        this.shadowHidden = true;
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         // Fallback managers live exactly as long as the sprite they draw.
         this.sprite.once?.('destroy', () => this.releaseOwnedManagers());
@@ -244,12 +247,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             }
             this.sprite.anims.timeScale = timeScale;
         }
-        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
+        this.playShadow(sk, () => {
             if (this.shadow.anims.currentAnim?.key !== sk || !this.shadow.anims.isPlaying) {
                 this.shadow.play({ key: sk, repeat: -1 }, true);
             }
             this.shadow.anims.timeScale = timeScale;
-        }
+        });
     }
 
     setIdle(direction: Direction8): void {
@@ -284,7 +287,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             }
         }
 
-        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
+        this.playShadow(sk, () => {
             const currentShadow = this.shadow.anims.currentAnim;
             const alreadyPlaying = currentShadow?.key === sk && this.shadow.anims.isPlaying;
             if (!alreadyPlaying) {
@@ -297,7 +300,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                     this.shadow.anims.timeScale = 0.65;
                 }
             }
-        }
+        });
     }
 
     hasAnimation(animName: string, direction: Direction8): boolean {
@@ -417,11 +420,35 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             played = true;
         }
 
-        if (hasLiveAnimationFrames(this.scene.anims.get(sk))) {
+        this.playShadow(sk, () => {
             this.shadow.anims.timeScale = 1;
             this.shadow.play(play(sk));
-        }
+        });
         if (!played && oneShot) this.completeUnplayed();
+    }
+
+    /** Reveal only after play assigns an atlas frame and its native bounds. */
+    private playShadow(key: string, play: () => void): void {
+        if (!hasLiveAnimationFrames(this.scene.anims.get(key))) {
+            this.hideShadow();
+            return;
+        }
+        play();
+        // Shadow atlases contain RGB masks, not coloured artwork. Black
+        // multiply tint keeps their alpha/geometry without tinting the body.
+        this.shadow.setTint(0x000000);
+        if (this.shadowHidden) {
+            this.shadowHidden = false;
+            this.shadow.setVisible(true);
+        }
+    }
+
+    private hideShadow(): void {
+        this.shadow.anims.stop();
+        if (this.shadow.visible) {
+            this.shadow.setVisible(false);
+            this.shadowHidden = true;
+        }
     }
 
     /** End a one-shot that had nothing to play (see `playOnce`). */
@@ -640,10 +667,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             this.releaseOwnedManagers();
             return;
         }
-        if (this.shadowHidden) {
-            this.shadowHidden = false;
-            this.shadow.setVisible(true);
-        }
         this.setIdle(this.currentDirection);
     }
 
@@ -657,11 +680,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const key = ensurePlaceholderTexture(this.scene);
         this.sprite.anims.stop();
         if (key) this.sprite.setTexture(key);
-        this.shadow.anims.stop();
-        if (this.shadow.visible) {
-            this.shadow.setVisible(false);
-            this.shadowHidden = true;
-        }
+        this.hideShadow();
     }
 
     private releaseOwnedManagers(): void {
