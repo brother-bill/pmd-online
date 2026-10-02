@@ -197,3 +197,148 @@ describe('BeamRenderer.play', () => {
         await expect(beam.whenComplete).resolves.toBeUndefined();
     });
 });
+
+describe('BeamRenderer.arrivalEffectsIdle', () => {
+    it('tracks a column synchronously through loading and animation removal', async () => {
+        const { fake, renderer } = setup();
+        fake.deferLoads(true);
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        const loader = TestBed.inject(SheetLoaderService);
+        const ensureLoaded = loader.ensureLoaded.bind(loader);
+        vi.spyOn(loader, 'ensureLoaded').mockImplementation((...args) => {
+            expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+            return ensureLoaded(...args);
+        });
+
+        const pending = renderer.play(fake.scene, from, to, 'Column_Blue');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+        expect(fake.sprites).toHaveLength(0);
+
+        fake.flush();
+        const beam = await pending;
+        expect(beam.sprites.length).toBeGreaterThan(0);
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+        beam.sprites[0].emit(Phaser.Animations.Events.ANIMATION_COMPLETE);
+        await beam.whenComplete;
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+    });
+
+    it('keeps overlapping columns busy until every one is removed', async () => {
+        const { fake, renderer } = setup();
+        const first = await renderer.play(fake.scene, from, to, 'Column_Blue');
+        const second = await renderer.play(fake.scene, from, to, 'Column_Blue');
+
+        first.stop();
+        first.stop(); // Idempotent: cannot release the other request.
+        await first.whenComplete;
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+        second.stop();
+        await second.whenComplete;
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        expect(fake.sprites.every(sprite => sprite.destroyed)).toBe(true);
+    });
+
+    it('includes a reduced-motion flash until its hold timer removes it', async () => {
+        const { fake, renderer } = setup();
+        const beam = await renderer.play(fake.scene, from, to, 'Column_Blue', {
+            flashFrame: 6,
+            holdMs: 180,
+        });
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+        fake.fireTimers();
+        await beam.whenComplete;
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+    });
+
+    it('ignores non-column beams and scopes columns to their scene', async () => {
+        const { fake, renderer } = setup();
+        const other = fakePhaserScene(makeSpriteManifest(['Idle']));
+        const beam = await renderer.play(fake.scene, from, to, 'Beam');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        const column = await renderer.play(other.scene, from, to, 'Column_Blue');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        expect(renderer.arrivalEffectsIdle(other.scene)).toBe(false);
+        fake.fireSceneEvent(Phaser.Scenes.Events.SHUTDOWN);
+        await beam.whenComplete;
+        expect(renderer.arrivalEffectsIdle(other.scene)).toBe(false);
+        column.stop();
+    });
+
+    it('releases unknown columns, failed loads and unavailable animations', async () => {
+        const { fake, renderer } = setup();
+        await renderer.play(fake.scene, from, to, 'Column_Missing');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+
+        const loader = TestBed.inject(SheetLoaderService);
+        const load = vi.spyOn(loader, 'ensureLoaded').mockResolvedValue(false);
+        await renderer.play(fake.scene, from, to, 'Column_Blue');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+
+        load.mockRejectedValue(new Error('load failed'));
+        await renderer.play(fake.scene, from, to, 'Column_Blue');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+
+        load.mockRestore();
+        vi.spyOn(loader, 'resolveAnim').mockReturnValue(null);
+        await renderer.play(fake.scene, from, to, 'Column_Blue');
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        expect(fake.sprites).toHaveLength(0);
+    });
+
+    it.each([Phaser.Scenes.Events.SHUTDOWN, Phaser.Scenes.Events.DESTROY])(
+        'cancels pending creation on %s, even if loading never completes',
+        async event => {
+            const { fake, renderer } = setup();
+            fake.deferLoads(true);
+            const pending = renderer.play(fake.scene, from, to, 'Column_Blue');
+            fake.fireSceneEvent(event);
+            expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+            const cancelled = await pending;
+            expect(cancelled.sprites).toHaveLength(0);
+            await cancelled.whenComplete;
+
+            // Reusing the scene must not let the old request release the new
+            // one, or paint a late column into the restarted scene.
+            const restarted = renderer.play(fake.scene, from, to, 'Column_Blue');
+            expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+            fake.flush();
+            const live = await restarted;
+            expect(fake.sprites).toHaveLength(live.sprites.length);
+            expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(false);
+            live.stop();
+            expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        },
+    );
+
+    it('tears down active columns, timers and scene listeners on shutdown', async () => {
+        const { fake, renderer } = setup();
+        const off = vi.spyOn(fake.scene.events, 'off');
+        const animated = await renderer.play(fake.scene, from, to, 'Column_Blue');
+        const flash = await renderer.play(fake.scene, from, to, 'Column_Blue', {
+            flashFrame: 6,
+            holdMs: 180,
+        });
+        fake.fireSceneEvent(Phaser.Scenes.Events.SHUTDOWN);
+        await Promise.all([animated.whenComplete, flash.whenComplete]);
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+        expect(fake.sprites.every(sprite => sprite.destroyed)).toBe(true);
+        expect(fake.timers).toHaveLength(0);
+        for (const beam of [animated, flash]) {
+            expect(off).toHaveBeenCalledWith(Phaser.Scenes.Events.SHUTDOWN, beam.stop);
+            expect(off).toHaveBeenCalledWith(Phaser.Scenes.Events.DESTROY, beam.stop);
+            beam.stop();
+        }
+    });
+
+    it('finishes when Phaser already destroyed the sprites during shutdown', async () => {
+        const { fake, renderer } = setup();
+        const beam = await renderer.play(fake.scene, from, to, 'Column_Blue');
+        for (const sprite of beam.sprites) {
+            sprite.destroy();
+            Object.assign(sprite, { scene: undefined, anims: undefined });
+        }
+        fake.fireSceneEvent(Phaser.Scenes.Events.SHUTDOWN);
+        await beam.whenComplete;
+        expect(renderer.arrivalEffectsIdle(fake.scene)).toBe(true);
+    });
+});
