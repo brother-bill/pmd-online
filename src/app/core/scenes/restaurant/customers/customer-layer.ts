@@ -5,6 +5,8 @@ import { dishIcon, getDish } from '../../../../shared/config/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
+import { chatBubbleAnchor } from '../../../../shared/lib/chat/bubble-anchor';
+import { overheadStackFor, type OverheadStack } from '../../../../shared/lib/chat/overhead-stack';
 import { CutsceneStage, stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -32,8 +34,6 @@ interface SceneServices {
     assetService?: AssetService;
 }
 
-/** World px from a sprite's position to the tail of a bubble over its head (the hub's 26, on 16 px cells). */
-const HEAD_DY = 22;
 /**
  * Bubble text, world px — snapped by `worldTextRaster`; ×4 on a desktop room.
  * The café's floor (`kitchen-text.ts`): the 6 this was rastered to 8 at zoom
@@ -71,6 +71,7 @@ interface CustomerBody {
 interface BubbleView {
     signature: string;
     bubble: SpeechBubble;
+    stack: OverheadStack;
     /** Order bubbles: the dish's item texture, once it is in the scene. */
     iconKey?: string;
     icon?: Phaser.GameObjects.Image;
@@ -311,11 +312,11 @@ export class CustomerLayer implements KitchenLayer {
             view = undefined;
         }
         if (!view) {
-            view = this.createBubble(signature, cue);
+            view = this.createBubble(signature, cue, body);
             this.bubbles.set(key, view);
         }
-        const x = body.actor.sprite.x;
-        const y = body.actor.sprite.y - HEAD_DY;
+        view.stack.show(view.bubble, view.bubble.extent().height);
+        const { x, y } = view.stack.position(view.bubble);
         view.bubble.setPosition(x, y);
         if (view.iconKey && !view.icon && this.scene.textures.exists(view.iconKey)) {
             view.icon = this.scene.add
@@ -330,7 +331,7 @@ export class CustomerLayer implements KitchenLayer {
         }
     }
 
-    private createBubble(signature: string, cue: BubbleCue): BubbleView {
+    private createBubble(signature: string, cue: BubbleCue, body: CustomerBody): BubbleView {
         const text = this.bubbleText(cue);
         const bubble = createSpeechBubble(this.scene, text, {
             zoom: this.scene.cameras.main?.zoom ?? this.context.layout.zoom,
@@ -339,7 +340,7 @@ export class CustomerLayer implements KitchenLayer {
             depth: BUBBLE_DEPTH,
             reducedMotion: this.context.reducedMotion,
         });
-        return { signature, bubble, iconKey: cue.kind === 'order' ? iconTextureOf(cue.dish) : undefined };
+        return { signature, bubble, stack: overheadStackFor(body.actor.sprite), iconKey: cue.kind === 'order' ? iconTextureOf(cue.dish) : undefined };
     }
 
     /**
@@ -365,6 +366,7 @@ export class CustomerLayer implements KitchenLayer {
         const view = this.bubbles.get(key);
         if (!view) return;
         this.bubbles.delete(key);
+        view.stack.remove(view.bubble);
         view.bubble.destroy();
         view.icon?.destroy();
     }
@@ -390,7 +392,9 @@ export class CustomerLayer implements KitchenLayer {
             return { x: at.x, y: at.y - 5 };
         }
         const lead = this.bodies.get(memberKey(group.id, 0));
-        return lead ? { x: lead.actor.sprite.x, y: lead.actor.sprite.y - HEAD_DY + 4 } : null;
+        if (!lead) return null;
+        const at = chatBubbleAnchor(lead.actor.sprite);
+        return { x: at.x, y: at.y + 4 };
     }
 
     /** Dirty plates on every table (the machine's `count`), and the tab while a group eats. */
