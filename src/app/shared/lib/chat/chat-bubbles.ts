@@ -1,3 +1,4 @@
+import type { OverheadStack } from './overhead-stack';
 import { BALANCE } from '../../config/balance.config';
 
 /**
@@ -24,12 +25,13 @@ export interface BubbleTimerScene {
 }
 
 export class ChatBubbleManager {
-    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object }>();
+    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack }>();
 
     constructor(
         private readonly scene: BubbleTimerScene,
         /** `iconKey` draws a loaded texture instead of the text (doc 23 §11). */
         private readonly createBubble: (text: string, iconKey?: string) => BubbleLike,
+        private readonly stackFor?: (key: string) => OverheadStack | null,
     ) {}
 
     /**
@@ -48,7 +50,9 @@ export class ChatBubbleManager {
         this.destroyOne(key);
         const bubble = this.createBubble(text, options?.iconKey);
         const token = {};
-        this.bubbles.set(key, { bubble, text, token });
+        const stack = this.stackFor?.(key) ?? undefined;
+        stack?.show(token, bubble.extent?.().height ?? 0);
+        this.bubbles.set(key, { bubble, text, token, stack });
         const lifetime =
             options?.lifetimeMs ??
             BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs;
@@ -65,9 +69,17 @@ export class ChatBubbleManager {
      * the bubble is dropped rather than left floating at a stale spot.
      */
     updatePositions(getAnchor: (key: string) => { x: number; y: number } | null): void {
-        for (const [key, { bubble }] of this.bubbles) {
+        for (const [key, entry] of this.bubbles) {
+            const { bubble, token } = entry;
             const anchor = getAnchor(key);
-            if (anchor) bubble.setPosition(anchor.x, anchor.y);
+            if (anchor) {
+                const stack = this.stackFor?.(key) ?? undefined;
+                if (entry.stack !== stack) entry.stack?.remove(token);
+                entry.stack = stack;
+                stack?.show(token, bubble.extent?.().height ?? 0);
+                const at = stack?.position(token) ?? anchor;
+                bubble.setPosition(at.x, at.y);
+            }
             else this.destroyOne(key);
         }
     }
@@ -102,12 +114,12 @@ export class ChatBubbleManager {
         const existing = this.bubbles.get(key);
         if (!existing) return;
         this.bubbles.delete(key);
+        existing.stack?.remove(existing.token);
         existing.bubble.destroy();
     }
 
     /** Scene shutdown / floor teardown — nothing may survive this. */
     destroyAll(): void {
-        for (const { bubble } of this.bubbles.values()) bubble.destroy();
-        this.bubbles.clear();
+        for (const key of this.bubbles.keys()) this.destroyOne(key);
     }
 }

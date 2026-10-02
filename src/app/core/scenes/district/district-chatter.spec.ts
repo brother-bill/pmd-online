@@ -1,3 +1,5 @@
+import type Phaser from 'phaser';
+import { OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import { describe, expect, it, vi } from 'vitest';
 import {
     CHATTER_CAST_IDS,
@@ -278,5 +280,33 @@ describe('the ambient-chatter layer (doc 20 §5)', () => {
         layer.update();
         layer.destroy();
         expect(bubbles.made.every(bubble => bubble.destroyed)).toBe(true);
+    });
+});
+
+describe('NPC chatter overhead layout', () => {
+    it.each([false, true])('reserves prompt space only when near: %s', near => {
+        const scene = fakeScene();
+        const chatter = fakeChatter(null);
+        const stack = new OverheadStack(() => ({ x: 40, y: 80 }), true);
+        const prompt = {};
+        stack.show(prompt, 10, near);
+        const setPosition = vi.fn();
+        const layer = new DistrictChatter(
+            scene as unknown as Phaser.Scene,
+            chatter,
+            {
+                speakerAt: () => ({ x: 40, y: 80 }),
+                stackFor: () => stack,
+                castInEarshot: () => new Set(),
+                busy: () => false,
+                alive: () => true,
+            },
+            () => ({ setPosition, destroy: () => void 0, extent: () => ({ width: 40, height: 24 }) }),
+        );
+        layer.play({ lines: [{ speaker: 'kecleon', text: 'Hello' }] } as ChatterPlay);
+        layer.follow();
+        expect(setPosition).toHaveBeenLastCalledWith(40, near ? 68 : 80);
+        layer.destroy();
+        expect(stack.position(prompt).y).toBe(80);
     });
 });

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
@@ -35,6 +36,7 @@ export interface ChatterHost {
     speakerAt(castId: string): { x: number; y: number } | null;
     /** Cast standing within earshot of the player right now. */
     castInEarshot(): Set<HubCastId>;
+    stackFor?(castId: string): OverheadStack | null;
     /** True while a dialog / cutscene / menu owns the map. */
     busy(): boolean;
     /** False once the scene has been shut down. */
@@ -99,7 +101,7 @@ export class DistrictChatter {
          */
         private readonly clock: () => number = () => Date.now(),
     ) {
-        this.bubbles = new ChatBubbleManager(scene, createBubble);
+        this.bubbles = new ChatBubbleManager(scene, createBubble, key => host.stackFor?.(key) ?? null);
     }
 
     /** Hold the map quiet for one cooldown — what arriving on it costs. */

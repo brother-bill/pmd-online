@@ -1,3 +1,4 @@
+import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
@@ -1217,12 +1218,16 @@ export class HubWorldScene extends DistrictScene {
                     ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
                     : {}),
             }),
+            key => {
+                const sprite = key === 'self' ? this.player?.sprite : this.hubGhosts.get(key)?.sprite;
+                return sprite?.visible ? overheadStackFor(sprite) : null;
+            },
         );
         // Just over the speaker's own drawn head, whatever its species —
         // see bubble-anchor.ts for why not a fixed offset.
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
             const sprite = key === 'self' ? this.player?.sprite : this.hubGhosts.get(key)?.sprite;
-            return sprite ? chatBubbleAnchor(sprite) : null;
+            return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
         this.emoteStage = this.buildEmoteStage(bubbleAnchor, reducedMotion);
         this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
