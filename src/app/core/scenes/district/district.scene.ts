@@ -1246,6 +1246,7 @@ export abstract class DistrictScene extends BaseScene {
             ? this.stationNpcs.get(this.nearestTarget)?.sprite
             : undefined;
         const entity = this.promptAnchor ? npc : player;
+        if (entity && !entity.visible) prompt?.setVisible(false);
         const stack = prompt?.visible && entity?.visible ? overheadStackFor(entity) : undefined;
         if (this.promptStack !== stack && prompt) this.promptStack?.remove(prompt);
         this.promptStack = stack;
