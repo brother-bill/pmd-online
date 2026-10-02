@@ -2,6 +2,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
@@ -2420,6 +2421,18 @@ export class TestApiService {
              * True before any scene exists: no loader, nothing in flight.
              */
             loadersIdle: () => this.loadersBusy().length === 0,
+            /**
+             * The current scene's Column_* requests, from loading through
+             * removal (including reduced-motion flashes). Captures step past
+             * these arrival effects before counting their opening frames.
+             * Scenes without a beam renderer have no arrival columns.
+             */
+            arrivalEffectsIdle: (): boolean => {
+                const scene = this.scenes.getCurrentScene() as
+                    | (Scene & { beamRenderer?: BeamRenderer })
+                    | undefined;
+                return scene?.beamRenderer?.arrivalEffectsIdle(scene) ?? true;
+            },
             /**
              * What `loadersIdle` is waiting on: per busy scene, the file keys
              * queued, in flight, and how many are being processed. QUEUED
