@@ -7,8 +7,8 @@ import { LightingSpriteFixture, canvasFixture, sceneFixture } from '../../../sha
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
-import { SOUTH_DESCRIPTOR, SOUTH_SEA_PROPS } from './landing-stations';
-import { LANDING_LIGHTING, LANDING_OPENINGS, PIER_DECK, createLandingPierDeck, mountLandingSea, pierPlankFrame, prepareLandingPier } from './landing-lighting';
+import { SOUTH_DESCRIPTOR, SOUTH_SEA_PROPS, LANDING_LIGHTING, LANDING_OPENINGS, PIER_DECK, pierPlankFrame } from './landing-stations';
+import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
 import { DistrictLighting } from './district-lighting';
 import { animLayerTextureKey } from './district-anim-layer';
 import { belowTextureKey } from './district-descriptor';
@@ -83,7 +83,7 @@ function setup(reducedMotion = false, warmSea = true) {
 
 function pair(draws: LightingSpriteFixture[], sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image) {
     return draws.find(draw => draw.depth === sprite.depth && draw.x === sprite.x && draw.y === sprite.y
-        && draw.frame.name === String(sprite.frame.name))!;
+        && String(draw.frame.name) === String(sprite.frame.name))!;
 }
 
 describe('Landing lighting', () => {
