@@ -166,7 +166,7 @@ function facadeFixture(painted: boolean) {
             setVisible: vi.fn((v: boolean) => { obj.visible = v; return obj; }),
             setText: vi.fn((v: string) => { obj.text = v; return obj; }),
             setColor: vi.fn((v: string) => { obj.colour = v; return obj; }),
-            setScale: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(),
+            setScale: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(), setCrop: vi.fn().mockReturnThis(),
             fillStyle: vi.fn().mockReturnThis(), fillRect: vi.fn().mockReturnThis(),
             fillEllipse: vi.fn().mockReturnThis(), fillCircle: vi.fn().mockReturnThis(),
             fillPoints: vi.fn().mockReturnThis(), lineStyle: vi.fn().mockReturnThis(),
@@ -191,13 +191,13 @@ function facadeFixture(painted: boolean) {
 describe('café business lighting', () => {
     it.each([true, false])('keeps forgotten/open/busy states authoritative by day and night (painting=%s)', painted => {
         const f = facadeFixture(painted);
-        let open = false, inside = 2, minute = 720;
+        let open = false, inside = 2, minute = 720, modulation = 1;
         const opening = { update: vi.fn(), destroy: vi.fn() };
         const register = vi.fn(() => ({ setBaseTint: vi.fn(), destroy: vi.fn() }));
         const facade = new RestaurantFacade(f.host, ANCHOR, {
             open, isOpen: () => open, inside: () => inside, reducedMotion: true,
             name: 'Café', special: 'Soup', addText: f.addText,
-            lighting: () => lightingAtMinute(minute), registerArt: register, lightOpenings: () => opening,
+            lighting: () => ({ ...lightingAtMinute(minute), lightModulation: modulation }), registerArt: register, lightOpenings: () => opening,
         });
         const spill = f.graphics[0], smoke = f.graphics.at(-1)!;
         for (minute of [720, 1260]) {
@@ -219,7 +219,9 @@ describe('café business lighting', () => {
                 RESTAURANT_FACADE.poolAlpha + (1 - RESTAURANT_FACADE.poolAlpha) * lightingAtMinute(minute).emissiveStrength);
         }
         const smokeDraws = smoke.fillCircle.mock.calls.length;
-        facade.update(10000); facade.update(20000);
+        modulation = 0.5; facade.update(10000);
+        modulation = 1.5; facade.update(20000);
+        if (painted) expect(opening.update).toHaveBeenLastCalledWith(1);
         expect(smoke.fillCircle).toHaveBeenCalledTimes(smokeDraws);
         expect(smokeDraws).toBe(stillWisp(LAYOUT.flue).length);
         expect(f.texts.map(t => t.colour)).toEqual([
@@ -227,6 +229,12 @@ describe('café business lighting', () => {
             RESTAURANT_FACADE.boardTextColour, RESTAURANT_FACADE.busyTextColour,
         ]);
         expect(register).toHaveBeenCalledTimes(painted ? 1 : 0);
+        if (painted) {
+            expect(f.images).toHaveLength(3);
+            expect(register).toHaveBeenCalledWith(f.images[0]);
+            expect(f.images[1].setCrop).toHaveBeenCalledWith(30, 25, 60, 10);
+            expect(f.images[2].setCrop).toHaveBeenCalledWith(30, 57, 20, 6);
+        }
         inside = 0; facade.update(21000); expect(f.texts[2].visible).toBe(false);
         open = false; facade.update(22000);
         expect(f.texts[1].visible).toBe(false);

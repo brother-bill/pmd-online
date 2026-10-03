@@ -452,6 +452,8 @@ export class RestaurantFacade {
     private readonly front: Phaser.GameObjects.Graphics;
     /** The painting, when its texture landed; absent = the shapes are the building. */
     private readonly painting?: Phaser.GameObjects.Image;
+    /** Keep the cream name-board behind its dark lettering readable at night. */
+    private readonly readableArt: Phaser.GameObjects.Image[] = [];
     /** Over the painting: the spiral, and the doorways while shut. */
     private readonly marks?: Phaser.GameObjects.Graphics;
     private readonly smoke: Phaser.GameObjects.Graphics;
@@ -486,6 +488,20 @@ export class RestaurantFacade {
                 .setOrigin(0.5, 1)
                 .setDepth(depth + 0.0001);
             this.marks = scene.add.graphics().setDepth(depth + 0.00015);
+            // Only the building joins the grade. Crops preserve the original
+            // backing colours behind the name and chalk text, with no new texture.
+            const left = anchor.x - RESTAURANT_FACADE_TEXTURE.width / 2;
+            const top = this.layout.baseY - RESTAURANT_FACADE_TEXTURE.height;
+            const sign = this.layout.sign;
+            for (const rect of [sign, {
+                x: this.layout.chalkText.x - def.chalkTextMaxWidth / 2,
+                y: this.layout.chalkText.y - def.boardSizeWorldPx / 2,
+                w: def.chalkTextMaxWidth, h: def.boardSizeWorldPx,
+            }]) {
+                this.readableArt.push(scene.add.image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
+                    .setOrigin(0.5, 1).setCrop(rect.x - left, rect.y - top, rect.w, rect.h)
+                    .setDepth(depth + 0.00012));
+            }
             this.artRegistration = opts.registerArt?.(this.painting);
             this.openingLight = opts.lightOpenings?.(this.painting, this.lightingProfile.windows);
             this.drawMarks();
@@ -617,6 +633,7 @@ export class RestaurantFacade {
         this.spill.destroy();
         this.front.destroy();
         this.painting?.destroy();
+        for (const art of this.readableArt) art.destroy();
         this.marks?.destroy();
         this.smoke.destroy();
         for (const text of this.texts) text.destroy();
@@ -650,6 +667,7 @@ export class RestaurantFacade {
         this.spill.setAlpha(this.frontAlpha);
         this.front.setAlpha(this.frontAlpha);
         this.painting?.setAlpha(this.frontAlpha);
+        for (const art of this.readableArt) art.setAlpha(this.frontAlpha);
         this.marks?.setAlpha(this.frontAlpha);
         this.smoke.setAlpha(this.frontAlpha);
         for (const text of this.texts) text.setAlpha(this.frontAlpha);
