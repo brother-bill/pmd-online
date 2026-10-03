@@ -133,6 +133,13 @@ export const DISTRICT_DEPTHS = {
     ghostLabel: 60,
 } as const;
 
+/** World-only lighting bands; paired day/dusk art keeps its owner's depth. */
+export const DISTRICT_LIGHTING_DEPTHS = {
+    groundShadow: DISTRICT_DEPTHS.patch + 1,
+    groundLight: DISTRICT_DEPTHS.patch + 2,
+    windows: DISTRICT_DEPTHS.prop + 1,
+} as const;
+
 /**
  * The y-sort (doc 31 §2.3, W1, W8) — one rule, in world pixels.
  *

@@ -1,3 +1,7 @@
+import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
+import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import type { LightingTarget, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import { setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
@@ -396,154 +400,192 @@ export abstract class DistrictScene extends BaseScene {
 
     // ─── create ───
 
-    override async onCreate(data?: object): Promise<void> {
-        // Scene instances are reused across transitions (remove: false) —
-        // reset per-visit state or a second visit arrives pre-departed.
-        this.departing = false;
-        this.dialogBusy = false;
-        this.cutsceneActive = false;
-        this.nearestTarget = null;
-        this.playerCollider = undefined;
-        this.exitZones = [];
-        this.exitOverlaps = [];
-        this.chatterLayer = undefined;
-        this.stationPoints.clear();
-        this.stationNpcs.clear();
-        this.stationSitters.clear();
-        this.swappableKeepers.clear();
-        this.keeperSwapping = false;
-        this.resetVisitState();
+    private readonly lightingClock = inject(TownLightingService);
+    private readonly lightingVisit = new DistrictLightingVisit();
+    private districtLighting?: DistrictLighting;
 
-        // The Tab / START menu (doc 08) opens on every town map, not just the
-        // square — this is the map's own veto over it, and it is registered
-        // FIRST because a cutscene can start before the walker exists.
-        this.releaseHubMenuGate = this.hubMenu.setSceneGate(() => this.hubMenuAllowed());
-
-        // Hold the scene invisible until staged (the hub's anti-pop-in).
-        this.cameras.main.setAlpha(0);
-
-        // Which map this is, and its assets, BEFORE the zoom, the music or
-        // the first `add.image`: on the plot all three are the terrain's.
-        if (this.resolvesDescriptorLate) {
-            this.descriptor = await this.resolveDescriptor();
-            if (!this.scene.isActive()) return;
-            await this.ensureDistrictAssets(this.descriptor);
-            if (!this.scene.isActive()) return;
-        }
-
-        this.cameras.main.setZoom(this.descriptor.zoom);
-        this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
-
-        const json = this.mapJson();
-        if (!json) {
-            console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
-            return;
-        }
-        const from = (data as { from?: string } | undefined)?.from;
-        this.arrivedFrom = from;
-        const mounted = mountDistrictMap(this, this.descriptor, json, {
-            from,
-            debug: isDevMode(),
-        });
-        this.adoptMap(mounted);
-        installDistrictPhysics(this);
-
-        const leader = await this.save.getLeader();
-        if (!this.scene.isActive()) return;
-        const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
-        this.onLeaderResolved(leaderDexId, leader);
-        this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
-            this,
-            this.spawnPoint.x,
-            this.spawnPoint.y,
-            leaderDexId,
-            this.playerAnimations(leader),
-            spriteVariantFor(leader),
-        ]);
-        await this.waitForPlayerInitialization();
-        if (!this.scene.isActive()) return;
-
-        // Resolve the arrival before building the walker: sprite, shadow and
-        // Arcade body start together, then the camera follows that position.
-        // Outdoor walkers have no dungeon grid to warp after construction.
-        await this.applyLeaderAppearance(leader);
-        if (!this.scene.isActive()) return;
-        this.rosterIdentitySubscription?.unsubscribe();
-        this.rosterIdentitySubscription = this.rosterIdentity.changes.subscribe(({ after }) => {
-            if (after.partySlot === 0) void this.refreshLeaderSprite();
-        });
-        this.player.face(mounted.facing);
-        this.attachPlayerCollider();
-        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
-            width: this.map.widthPx,
-            height: this.map.heightPx,
-        });
-
-        // Any open dialog / the Tab menu owns input: the walker stops (Phaser
-        // reads key STATE, so only a shared gate can stop it).
-        this.player.isUiCaptured = () => this.isUiCaptured();
-
-        if (isDevMode()) this.setupClickLogger();
-
-        await this.onDistrictCreate();
-        if (!this.scene.isActive()) return;
-
-        this.interactPrompt = this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' })
-            .setOrigin(0.5, 1)
-            .setDepth(this.promptDepth)
-            .setVisible(false);
-        this.attachExitOverlaps();
-
-        // The prompt GLUES to the sprite on postupdate — after physics has
-        // moved it this frame. Setting it in update() lags one step behind and
-        // the label visibly shakes against the smooth sprite.
-        const prompt = this.interactPrompt;
-        bindPromptUpdates(this.events, prompt, {
-            update: () => this.updatePrompt(),
-            follow: () => this.followPrompt(),
-            release: () => {
-                if (this.interactPrompt !== prompt) return;
-                this.promptStack?.remove(prompt);
-                this.promptStack = undefined;
-                this.interactPrompt = undefined;
-                this.nearestTarget = null;
-            },
-        });
-        // Presence: peers see us HERE, never as a ghost on another map.
-        const syncPresence = () => this.syncPresence();
-        this.events.on('update', syncPresence);
-        // …and the leader's own row, every frame: the one thing on the map
-        // that moves under its own power (W8). A ghost is re-sorted where it
-        // is re-positioned, and a keeper stands still except for the ~180ms
-        // of a place-swap, which re-sorts it from its own tween — so this
-        // handler is the whole of the continuously-moving half.
-        const sortWalker = () => this.updateWalkerDepth();
-        this.events.on('update', sortWalker);
-        // …and whether this frame's walk is a walk INTO somebody (owner
-        // 2026-09-20). Same cadence, same reason: it is a question about the
-        // walker, and only the walker moves under its own power.
-        const swapKeeper = () => this.updateKeeperSwap();
-        this.events.on('update', swapKeeper);
-        this.events.once('shutdown', () => {
-            this.events.off('update', syncPresence);
-            this.events.off('update', sortWalker);
-            this.events.off('update', swapKeeper);
-        });
-
-        // A party run start is honoured on every town map (doc 50 §7a.5).
-        // Taken before the subclass's ready hook, so it holds the slot by
-        // the time anything on this map can be interacted with.
-        this.releaseRunStart?.();
-        this.releaseRunStart = claimRunStartSlot(this.session, payload =>
-            this.onPartyRunStart(payload),
-        );
-
-        await this.onDistrictReady();
-        if (!this.scene.isActive()) return;
-
-        this.cameras.main.setAlpha(1);
-        this.cameras.main.fadeIn(400, 0, 0, 0);
+    /** World art only: text, readable signs and overhead UI are deliberately excluded. */
+    protected registerLightingArt(target: LightingTarget): LightingRegistration | undefined {
+        return this.districtLighting?.register(target);
     }
+    protected registerLightAnchor(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): LightingRegistration | undefined {
+        return this.districtLighting?.lightAnchor(sprite);
+    }
+    protected registerTileWindows(layers: readonly Phaser.Tilemaps.TilemapLayer[], seeds: readonly WindowSeed[], depth?: number): void {
+        this.districtLighting?.tileWindows(layers, seeds, depth);
+    }
+    protected suspendOutdoorLighting(): void { this.districtLighting?.suspend(); }
+    protected resumeOutdoorLighting(): void { this.districtLighting?.resume(); }
+
+    override async onCreate(data?: object): Promise<void> {
+        const currentVisit = this.lightingVisit.begin();
+        const alive = () => currentVisit() && this.scene.isActive();
+        this.districtLighting?.destroy();
+        this.districtLighting = undefined;
+        let lighting: DistrictLighting | undefined;
+        let revealed = false;
+        try {
+            // Scene instances are reused across transitions (remove: false) —
+            // reset per-visit state or a second visit arrives pre-departed.
+            this.departing = false;
+            this.dialogBusy = false;
+            this.cutsceneActive = false;
+            this.nearestTarget = null;
+            this.playerCollider = undefined;
+            this.exitZones = [];
+            this.exitOverlaps = [];
+            this.chatterLayer = undefined;
+            this.stationPoints.clear();
+            this.stationNpcs.clear();
+            this.stationSitters.clear();
+            this.swappableKeepers.clear();
+            this.keeperSwapping = false;
+            this.resetVisitState();
+
+            // The Tab / START menu (doc 08) opens on every town map, not just the
+            // square — this is the map's own veto over it, and it is registered
+            // FIRST because a cutscene can start before the walker exists.
+            this.releaseHubMenuGate = this.hubMenu.setSceneGate(() => this.hubMenuAllowed());
+
+            // Hold the scene invisible until staged (the hub's anti-pop-in).
+            this.cameras.main.setAlpha(0);
+
+            // Which map this is, and its assets, BEFORE the zoom, the music or
+            // the first `add.image`: on the plot all three are the terrain's.
+            if (this.resolvesDescriptorLate) {
+                const descriptor = await this.resolveDescriptor();
+                if (!alive()) return;
+                this.descriptor = descriptor;
+                await this.ensureDistrictAssets(this.descriptor);
+                if (!alive()) return;
+            }
+
+            this.cameras.main.setZoom(this.descriptor.zoom);
+            this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+
+            const json = this.mapJson();
+            if (!json) {
+                console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
+                return;
+            }
+            lighting = DistrictLighting.create(this, this.descriptor, this.lightingClock);
+            this.districtLighting = lighting;
+            const from = (data as { from?: string } | undefined)?.from;
+            this.arrivedFrom = from;
+            const mounted = mountDistrictMap(this, this.descriptor, json, {
+                from,
+                debug: isDevMode(),
+            });
+            this.adoptMap(mounted);
+            lighting?.mount(mounted.art);
+            installDistrictPhysics(this);
+
+            const leader = await this.save.getLeader();
+            if (!alive()) return;
+            const leaderDexId = String(leader?.dexNo ?? 0).padStart(4, '0');
+            this.onLeaderResolved(leaderDexId, leader);
+            this.player = this.injectableService.createInjectableClass(HubWorldPlayer, [
+                this,
+                this.spawnPoint.x,
+                this.spawnPoint.y,
+                leaderDexId,
+                this.playerAnimations(leader),
+                spriteVariantFor(leader),
+            ]);
+            await this.waitForPlayerInitialization();
+            if (!alive()) return;
+
+            // Resolve the arrival before building the walker: sprite, shadow and
+            // Arcade body start together, then the camera follows that position.
+            // Outdoor walkers have no dungeon grid to warp after construction.
+            await this.applyLeaderAppearance(leader);
+            if (!alive()) return;
+            this.rosterIdentitySubscription?.unsubscribe();
+            this.rosterIdentitySubscription = this.rosterIdentity.changes.subscribe(({ after }) => {
+                if (after.partySlot === 0) void this.refreshLeaderSprite();
+            });
+            this.player.face(mounted.facing);
+            this.attachPlayerCollider();
+            followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
+                width: this.map.widthPx,
+                height: this.map.heightPx,
+            });
+
+            // Any open dialog / the Tab menu owns input: the walker stops (Phaser
+            // reads key STATE, so only a shared gate can stop it).
+            this.player.isUiCaptured = () => this.isUiCaptured();
+
+            if (isDevMode()) this.setupClickLogger();
+
+            await this.onDistrictCreate();
+            if (!alive()) return;
+
+            this.interactPrompt = this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' })
+                .setOrigin(0.5, 1)
+                .setDepth(this.promptDepth)
+                .setVisible(false);
+            this.attachExitOverlaps();
+
+            // The prompt GLUES to the sprite on postupdate — after physics has
+            // moved it this frame. Setting it in update() lags one step behind and
+            // the label visibly shakes against the smooth sprite.
+            const prompt = this.interactPrompt;
+            bindPromptUpdates(this.events, prompt, {
+                update: () => this.updatePrompt(),
+                follow: () => this.followPrompt(),
+                release: () => {
+                    if (this.interactPrompt !== prompt) return;
+                    this.promptStack?.remove(prompt);
+                    this.promptStack = undefined;
+                    this.interactPrompt = undefined;
+                    this.nearestTarget = null;
+                },
+            });
+            // Presence: peers see us HERE, never as a ghost on another map.
+            const syncPresence = () => this.syncPresence();
+            this.events.on('update', syncPresence);
+            // …and the leader's own row, every frame: the one thing on the map
+            // that moves under its own power (W8). A ghost is re-sorted where it
+            // is re-positioned, and a keeper stands still except for the ~180ms
+            // of a place-swap, which re-sorts it from its own tween — so this
+            // handler is the whole of the continuously-moving half.
+            const sortWalker = () => this.updateWalkerDepth();
+            this.events.on('update', sortWalker);
+            // …and whether this frame's walk is a walk INTO somebody (owner
+            // 2026-09-20). Same cadence, same reason: it is a question about the
+            // walker, and only the walker moves under its own power.
+            const swapKeeper = () => this.updateKeeperSwap();
+            this.events.on('update', swapKeeper);
+            this.events.once('shutdown', () => {
+                this.events.off('update', syncPresence);
+                this.events.off('update', sortWalker);
+                this.events.off('update', swapKeeper);
+            });
+
+            // A party run start is honoured on every town map (doc 50 §7a.5).
+            // Taken before the subclass's ready hook, so it holds the slot by
+            // the time anything on this map can be interacted with.
+            this.releaseRunStart?.();
+            this.releaseRunStart = claimRunStartSlot(this.session, payload =>
+                this.onPartyRunStart(payload),
+            );
+
+            await this.onDistrictReady();
+            if (!alive()) return;
+
+            await lighting?.ready();
+            if (!alive()) return;
+            this.cameras.main.setAlpha(1);
+            this.cameras.main.fadeIn(400, 0, 0, 0);
+            revealed = true;
+        } finally {
+            if (!revealed) {
+                lighting?.destroy();
+                if (this.districtLighting === lighting) this.districtLighting = undefined;
+            }
+        }
+    }
+
 
     /** Per-visit state a subclass must clear before anything is staged. */
     protected resetVisitState(): void {}
@@ -943,7 +985,10 @@ export abstract class DistrictScene extends BaseScene {
             // Pinned flat at 40 it was "behind" from every side, including
             // from the square of grass the walk-up prompt asks you to stand on.
             sortMonByFeet(sprites.sprite, sprites.shadow);
-            if (forgotten) sprites.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
+            if (forgotten) {
+                setPokemonBaseTint(sprites.sprite, FORGOTTEN_TINT);
+                sprites.sprite.setAlpha(0.85);
+            }
             this.stationNpcs.set(station.key, { ...sprites, driver });
             // A keeper standing on ground the player walks over trades places
             // with them rather than being walked through (`keeper-swap.ts`).
@@ -1041,8 +1086,8 @@ export abstract class DistrictScene extends BaseScene {
             const forgotten = this.stationForgotten(station);
             const npc = this.stationNpcs.get(station.key);
             if (!npc) continue;
-            if (forgotten) npc.sprite.setTint(FORGOTTEN_TINT).setAlpha(0.85);
-            else npc.sprite.clearTint().setAlpha(1);
+            setPokemonBaseTint(npc.sprite, forgotten ? FORGOTTEN_TINT : 0xffffff);
+            npc.sprite.setAlpha(forgotten ? 0.85 : 1);
         }
     }
 
@@ -1711,6 +1756,9 @@ export abstract class DistrictScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.lightingVisit.cancel();
+        this.districtLighting?.destroy();
+        this.districtLighting = undefined;
         this.releaseRunStart?.();
         this.releaseRunStart = undefined;
         this.rosterIdentitySubscription?.unsubscribe();

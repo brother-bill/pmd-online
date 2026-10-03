@@ -1,3 +1,5 @@
+import { registerOutdoorPokemon } from '../../lighting/town-lighting';
+import type { LightingRegistration } from '../../lighting/lighting.types';
 import { isDevMode } from '@angular/core';
 import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
@@ -15,6 +17,16 @@ import {
     spriteFallbackUrl,
 } from './sprite-fallback';
 import type { SpriteFaultReason } from './sprite-fallback';
+
+const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
+
+/** Semantic tint changes compose with the outdoor grade; unregistered scenes stay inert. */
+export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number): void {
+    // The inert bridge deliberately does not mutate sprites. Apply the semantic
+    // tint first so dungeon callers retain their ordinary setTint behaviour.
+    sprite.setTint(tint);
+    outdoorTints.get(sprite)?.setBaseTint(tint);
+}
 
 export interface IDungeonAnimationDriver {
     /** Local visual preview only; returns the supported ids equipped in distinct slots. */
@@ -117,6 +129,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly ownedManagers: PokemonSpriteManager[] = [];
     /** Hidden by the driver until a live shadow frame can be drawn. */
     private shadowHidden = false;
+    private releaseLighting?: () => void;
 
     /**
      * `manager` may be undefined — a load that came back empty — and
@@ -154,6 +167,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     initSprites(x: number, y: number) {
         this.accessoryRig?.destroy();
+        this.releaseLighting?.();
         // Never render Phaser's missing texture while the atlas is loading.
         this.shadow = this.scene.add.sprite(x, y, '').setDepth(9);
         this.shadow.visible = false;
@@ -161,6 +175,23 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         // Fallback managers live exactly as long as the sprite they draw.
         this.sprite.once?.('destroy', () => this.releaseOwnedManagers());
+        // Registration only: existing shadow masks, visibility and animation
+        // remain the driver's. Dungeon scenes have no outdoor controller.
+        const body = this.sprite;
+        const bodyLighting = registerOutdoorPokemon(this.scene, body);
+        const shadowLighting = registerOutdoorPokemon(this.scene, this.shadow);
+        shadowLighting.setBaseTint(0x000000);
+        outdoorTints.set(body, bodyLighting);
+        let released = false;
+        const release = () => {
+            if (released) return;
+            released = true;
+            bodyLighting.destroy(); shadowLighting.destroy();
+            outdoorTints.delete(body);
+            body.off?.('destroy', release);
+        };
+        this.releaseLighting = release;
+        body.once?.('destroy', release);
         this.mountAccessories();
         // A sprite with no manager at all shows the placeholder from its
         // first frame, not Phaser's missing-texture box. (A broken one is
