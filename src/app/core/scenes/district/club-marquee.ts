@@ -1,3 +1,6 @@
+import type { LightingFrame } from '../../../shared/lib/lighting/lighting.types';
+import { composeLightingTint } from '../../../shared/lib/lighting/town-lighting';
+import { guildFacadeTint } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
 import type { MapPoint } from './district-map';
 import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
@@ -403,6 +406,10 @@ export function standsBehindMarquee(
     );
 }
 
+/** Local to the facade ground-line origin. These lamps and pools belong to
+ * the rig, never to the north painting's static profile. */
+export const CLUB_MARQUEE_LIGHTING = marqueeLayout({ x: 0, y: -CLUB_MARQUEE.baseDy });
+
 /** What `ClubMarquee` needs of a scene, and nothing more. */
 export interface MarqueeHost {
     add: Pick<Phaser.GameObjects.GameObjectFactory, 'graphics'>;
@@ -418,6 +425,10 @@ export interface MarqueeHost {
  * object, or nothing at all when the sign cannot be drawn.
  */
 export class ClubMarquee {
+    readonly lightingProfile = CLUB_MARQUEE_LIGHTING;
+    private readonly lighting?: () => LightingFrame;
+    private grade = 0xffffff;
+    private dead = false;
     private readonly layout: MarqueeLayout;
     private readonly ring: number[];
     private readonly facade: Phaser.GameObjects.Graphics;
@@ -436,6 +447,7 @@ export class ClubMarquee {
         anchor: MapPoint,
         opts: {
             reducedMotion: boolean;
+            lighting?: () => LightingFrame;
             /** Draws the club's name on the board; may decline. */
             addSign?: (at: MapPoint, sizeWorldPx: number) => Phaser.GameObjects.Text | undefined;
             /** The local walker, for the walk-behind fade. */
@@ -444,6 +456,8 @@ export class ClubMarquee {
         private readonly def = CLUB_MARQUEE,
     ) {
         this.layout = marqueeLayout(anchor, def);
+        this.lighting = opts.lighting;
+        this.grade = guildFacadeTint(opts.lighting?.());
         this.reducedMotion = opts.reducedMotion;
         this.walkerAt = opts.walkerAt;
         this.ring = hueRing(def.ringSize, def.ringSaturation, def.ringValue);
@@ -460,6 +474,7 @@ export class ClubMarquee {
             .setDepth(depth + LIGHT_DEPTH_LIFT)
             .setBlendMode(BLEND_ADD);
         this.drawLights(0);
+        this.updateLighting();
     }
 
     /**
@@ -467,7 +482,9 @@ export class ClubMarquee {
      * off-camera rigs do the walk-behind comparison and nothing else.
      */
     update(timeMs: number): void {
+        if (this.dead) return;
         this.updateOcclusion();
+        this.updateLighting();
         if (this.parked || !this.onCamera()) return;
         this.drawLights(timeMs);
     }
@@ -499,7 +516,23 @@ export class ClubMarquee {
         this.sign?.setAlpha(this.facadeAlpha);
     }
 
+    private updateLighting(): void {
+        const frame = this.lighting?.();
+        const grade = guildFacadeTint(frame);
+        if (grade !== this.grade) {
+            this.grade = grade;
+            this.facade.clear();
+            this.drawFacade();
+        }
+        // Preserve the warm static bulbs and business sign by day. Dusk scales
+        // the existing rig, including its pools, without adding a second wash
+        // or multiplying by the outdoor controller's decorative modulation.
+        this.lights.setAlpha(this.facadeAlpha * (frame?.emissiveStrength ?? 1));
+    }
+
     destroy(): void {
+        if (this.dead) return;
+        this.dead = true;
         this.facade.destroy();
         this.lights.destroy();
         this.sign?.destroy();
@@ -516,25 +549,26 @@ export class ClubMarquee {
         const { leftPost, rightPost, board, doorway, housings, heads } = this.layout;
         const def = this.def;
         const g = this.facade;
+        const colour = (value: number) => composeLightingTint(value, this.grade);
 
         // The way in first, so the posts and the board frame it.
-        g.fillStyle(def.doorwayColour, 1).fillRect(doorway.x, doorway.y, doorway.w, doorway.h);
+        g.fillStyle(colour(def.doorwayColour), 1).fillRect(doorway.x, doorway.y, doorway.w, doorway.h);
         for (const post of [leftPost, rightPost]) {
-            g.fillStyle(def.postColour, 1).fillRect(post.x, post.y, post.w, post.h);
+            g.fillStyle(colour(def.postColour), 1).fillRect(post.x, post.y, post.w, post.h);
             // One shaded edge each, both facing the doorway: two flat bars
             // read as bars, two with an inner edge read as a frame.
             const shadeX = post === leftPost ? post.x + post.w - 3 : post.x;
-            g.fillStyle(def.postShadeColour, 1).fillRect(shadeX, post.y, 3, post.h);
+            g.fillStyle(colour(def.postShadeColour), 1).fillRect(shadeX, post.y, 3, post.h);
         }
-        g.fillStyle(def.boardColour, 1).fillRect(board.x, board.y, board.w, board.h);
+        g.fillStyle(colour(def.boardColour), 1).fillRect(board.x, board.y, board.w, board.h);
         // A lit top edge, so the board reads as a sign rather than a beam.
-        g.fillStyle(def.boardTopColour, 1).fillRect(board.x, board.y, board.w, 2);
+        g.fillStyle(colour(def.boardTopColour), 1).fillRect(board.x, board.y, board.w, 2);
 
         // The lamps. The BULB is static art rather than part of the light
         // layer: a rig that cycles its own lamp housings has nothing steady
         // in it, and a bulb that stays warm is what says "a light is on".
         for (const [index, housing] of housings.entries()) {
-            g.fillStyle(def.housingColour, 1).fillRect(housing.x, housing.y, housing.w, housing.h);
+            g.fillStyle(colour(def.housingColour), 1).fillRect(housing.x, housing.y, housing.w, housing.h);
             g.fillStyle(def.bulbColour, 1).fillCircle(
                 heads[index]!.x,
                 heads[index]!.y,
