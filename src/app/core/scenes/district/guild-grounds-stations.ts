@@ -1,3 +1,4 @@
+import { GUILD_GROUNDS_LIGHTING } from './guild-grounds-lighting';
 import type { DistrictDescriptor } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -396,6 +397,7 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
  */
 export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     key: Scenes.DistrictNorth,
+    lighting: GUILD_GROUNDS_LIGHTING,
     // In-repo like the plot's: agents cannot upload to the CDN's
     // hand-managed `feature/` prefix, and the converter wrote it here.
     mapJson: 'maps/north.json',

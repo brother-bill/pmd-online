@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
+import { lightingAtMinute } from '../../../shared/lib/lighting/lighting-clock';
+import type { FacadeHost } from './restaurant-facade';
 import NORTH_OBSTACLES from '../../../../testing/fixtures/north-obstacles.json';
 import MAP from '../../../../../public/maps/north.json';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { WALKER_FEET_DY } from './district-plumbing';
 import {
+    RestaurantFacade,
     RESTAURANT_FACADE,
     RESTAURANT_FACADE_TEXTURE,
     facadeLayout,
@@ -144,5 +148,115 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         baskets.forEach((basket, i) => {
             expect(Math.hypot(basket.x - tables[i].x, basket.y - tables[i].y)).toBeLessThan(12);
         });
+    });
+});
+
+
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+
+function facadeFixture(painted: boolean) {
+    const graphics: ReturnType<typeof drawObject>[] = [];
+    const images: ReturnType<typeof drawObject>[] = [];
+    const texts: ReturnType<typeof drawObject>[] = [];
+    function drawObject() {
+        const obj = {
+            alpha: 1, depth: 0, visible: true, scaleX: 1, displayWidth: 10, text: '', colour: '',
+            setAlpha: vi.fn((a: number) => { obj.alpha = a; return obj; }),
+            setDepth: vi.fn((d: number) => { obj.depth = d; return obj; }),
+            setVisible: vi.fn((v: boolean) => { obj.visible = v; return obj; }),
+            setText: vi.fn((v: string) => { obj.text = v; return obj; }),
+            setColor: vi.fn((v: string) => { obj.colour = v; return obj; }),
+            setScale: vi.fn().mockReturnThis(), setOrigin: vi.fn().mockReturnThis(), setCrop: vi.fn().mockReturnThis(),
+            fillStyle: vi.fn().mockReturnThis(), fillRect: vi.fn().mockReturnThis(),
+            fillEllipse: vi.fn().mockReturnThis(), fillCircle: vi.fn().mockReturnThis(),
+            fillPoints: vi.fn().mockReturnThis(), lineStyle: vi.fn().mockReturnThis(),
+            lineBetween: vi.fn().mockReturnThis(), strokeCircle: vi.fn().mockReturnThis(),
+            fillRoundedRect: vi.fn().mockReturnThis(), strokeRoundedRect: vi.fn().mockReturnThis(),
+            strokeRect: vi.fn().mockReturnThis(), clear: vi.fn().mockReturnThis(), destroy: vi.fn(),
+        };
+        return obj;
+    }
+    const host = {
+        add: { graphics: () => { const g = drawObject(); graphics.push(g); return g; },
+            image: () => { const g = drawObject(); images.push(g); return g; } },
+        textures: { exists: () => painted }, cameras: {},
+    } as unknown as FacadeHost;
+    const addText = (_at: unknown, value: string, _size: number, colour: string) => {
+        const t = drawObject(); t.text = value; t.colour = colour; texts.push(t);
+        return t as unknown as Phaser.GameObjects.Text;
+    };
+    return { host, addText, graphics, images, texts };
+}
+
+describe('café business lighting', () => {
+    it.each([true, false])('keeps forgotten/open/busy states authoritative by day and night (painting=%s)', painted => {
+        const f = facadeFixture(painted);
+        let open = false, inside = 2, minute = 720, modulation = 1;
+        const opening = { update: vi.fn(), destroy: vi.fn() };
+        const register = vi.fn(() => ({ setBaseTint: vi.fn(), destroy: vi.fn() }));
+        const facade = new RestaurantFacade(f.host, ANCHOR, {
+            open, isOpen: () => open, inside: () => inside, reducedMotion: true,
+            name: 'Café', special: 'Soup', addText: f.addText,
+            lighting: () => ({ ...lightingAtMinute(minute), lightModulation: modulation }), registerArt: register, lightOpenings: () => opening,
+        });
+        const spill = f.graphics[0], smoke = f.graphics.at(-1)!;
+        for (minute of [720, 1260]) {
+            facade.update(0);
+            expect(spill.fillEllipse).not.toHaveBeenCalled();
+            expect(f.texts[1].visible).toBe(false);
+            expect(f.texts[2].visible).toBe(false);
+            expect(smoke.fillCircle).not.toHaveBeenCalled();
+            if (painted) expect(opening.update).toHaveBeenLastCalledWith(0);
+        }
+        open = true;
+        for (minute of [720, 1260]) {
+            facade.update(100);
+            expect(f.texts[1].visible).toBe(true);
+            expect(f.texts[2].visible).toBe(true);
+            expect(spill.fillStyle).toHaveBeenLastCalledWith(RESTAURANT_FACADE.doorwayLitColour,
+                RESTAURANT_FACADE.poolAlpha * lightingAtMinute(minute).emissiveStrength);
+            if (painted) expect(opening.update).toHaveBeenLastCalledWith(
+                RESTAURANT_FACADE.poolAlpha + (1 - RESTAURANT_FACADE.poolAlpha) * lightingAtMinute(minute).emissiveStrength);
+        }
+        const smokeDraws = smoke.fillCircle.mock.calls.length;
+        modulation = 0.5; facade.update(10000);
+        modulation = 1.5; facade.update(20000);
+        if (painted) expect(opening.update).toHaveBeenLastCalledWith(1);
+        expect(smoke.fillCircle).toHaveBeenCalledTimes(smokeDraws);
+        expect(smokeDraws).toBe(stillWisp(LAYOUT.flue).length);
+        expect(f.texts.map(t => t.colour)).toEqual([
+            painted ? RESTAURANT_FACADE.paintedSignTextColour : RESTAURANT_FACADE.signTextColour,
+            RESTAURANT_FACADE.boardTextColour, RESTAURANT_FACADE.busyTextColour,
+        ]);
+        expect(register).toHaveBeenCalledTimes(painted ? 1 : 0);
+        if (painted) {
+            expect(f.images).toHaveLength(3);
+            expect(register).toHaveBeenCalledWith(f.images[0]);
+            expect(f.images[1].setCrop).toHaveBeenCalledWith(30, 25, 60, 10);
+            expect(f.images[2].setCrop).toHaveBeenCalledWith(30, 57, 20, 6);
+        }
+        inside = 0; facade.update(21000); expect(f.texts[2].visible).toBe(false);
+        open = false; facade.update(22000);
+        expect(f.texts[1].visible).toBe(false);
+        if (painted) expect(opening.update).toHaveBeenLastCalledWith(0);
+        facade.destroy(); facade.destroy();
+        for (const obj of [...f.graphics, ...f.images, ...f.texts]) expect(obj.destroy).toHaveBeenCalledOnce();
+        if (painted) expect(opening.destroy).toHaveBeenCalledOnce();
+    });
+
+    it('fades the artwork and existing spill behind the facade without grading its text', () => {
+        const f = facadeFixture(true);
+        let walker = { x: ANCHOR.x, y: LAYOUT.baseY - 40 };
+        const facade = new RestaurantFacade(f.host, ANCHOR, { open: true, reducedMotion: true,
+            name: 'Café', special: 'Soup', addText: f.addText, walkerAt: () => walker,
+            lighting: () => lightingAtMinute(1260) });
+        facade.update(0);
+        expect(f.images[0].alpha).toBe(RESTAURANT_FACADE.occludedAlpha);
+        expect(f.graphics[0].alpha).toBe(RESTAURANT_FACADE.occludedAlpha);
+        expect(f.texts[0].colour).toBe(RESTAURANT_FACADE.paintedSignTextColour);
+        walker = { x: ANCHOR.x, y: LAYOUT.baseY + 10 }; facade.update(1);
+        expect(f.images[0].alpha).toBe(1);
+        expect(f.images[0].depth).toBeLessThan(f.texts[0].depth);
+        facade.destroy();
     });
 });
