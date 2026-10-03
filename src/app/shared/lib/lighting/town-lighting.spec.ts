@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { canvasFixture, LightingSpriteFixture, sceneFixture } from './lighting-test-fixtures';
+import { lightingAtMinute } from './lighting-clock';
+import { composeLightingTint, registerOutdoorPokemon, TownLighting } from './town-lighting';
+import { lightingCache } from './lighting-textures';
+
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
+    Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
+    Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
+    GameObjects: { Events: { DESTROY: 'destroy' } },
+    BlendModes: { ADD: 1 },
+}));
+afterEach(() => vi.restoreAllMocks());
+async function settled(): Promise<void> { for (let i = 0; i < 8; i++) await Promise.resolve(); }
+function fakeCanvas(): ReturnType<typeof canvasFixture> {
+    const canvas = canvasFixture();
+    const original = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) => tag === 'canvas'
+        ? canvas.make(8, 8) : original(tag, options));
+    return canvas;
+}
+describe('scene-owned outdoor lighting', () => {
+    it('composes semantic corner tints without compounding, preserves alpha/variant and restores on teardown', () => {
+        const { scene } = sceneFixture(), sprite = new LightingSpriteFixture();
+        sprite.setTint(0x999999, 0xabcdef, 0x123456, 0xffccaa).setTintMode(1).setAlpha(0.85);
+        const texture = sprite.texture;
+        const controller = new TownLighting(scene);
+        const registration = registerOutdoorPokemon(scene, sprite.asSprite());
+        controller.update(lightingAtMinute(1260));
+        const first = sprite.tintTopLeft;
+        for (let i = 0; i < 50; i++) controller.update(lightingAtMinute(1260));
+        expect(sprite.tintTopLeft).toBe(first); expect(first).not.toBe(0x999999);
+        expect(sprite.alpha).toBe(0.85); expect(sprite.texture).toBe(texture); expect(sprite.parentContainer).toBeNull();
+        registration.setBaseTint(0x88bbcc);
+        controller.update(lightingAtMinute(600)); expect(sprite.tintTopLeft).toBe(0x88bbcc);
+        controller.update(lightingAtMinute(1260));
+        controller.destroy(); controller.destroy(); registration.destroy();
+        expect(sprite.tintTopLeft).toBe(0x88bbcc); expect(sprite.tintMode).toBe(1); expect(sprite.alpha).toBe(0.85);
+        expect(sprite.destroy).not.toHaveBeenCalled();
+        expect(composeLightingTint(0x123456, 0xffffff)).toBe(0x123456);
+    });
+    it('is inert in indoor scenes, after teardown and for repeated registration teardown', () => {
+        const { scene } = sceneFixture(), sprite = new LightingSpriteFixture();
+        registerOutdoorPokemon(scene, sprite.asSprite()).setBaseTint(0x000000);
+        expect(sprite.tintTopLeft).toBe(0xffffff);
+        const controller = new TownLighting(scene);
+        const registration = controller.register({ kind: 'actor', sprite: sprite.asSprite() });
+        registration.destroy(); registration.destroy(); controller.destroy();
+        registerOutdoorPokemon(scene, sprite.asSprite()).destroy();
+        expect(sprite.destroy).not.toHaveBeenCalled();
+    });
+    it('synchronises animation, transform, alpha and y-sort without readback during frame updates', async () => {
+        const canvas = fakeCanvas(), { scene, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
+        sprite.texture.add('wave', 0, 0, 0, 4, 4);
+        const controller = new TownLighting(scene);
+        controller.register({ kind: 'surface', sprite: sprite.asSprite() });
+        await settled(); expect(draws).toHaveLength(1); expect(canvas.read).toHaveBeenCalledTimes(1);
+        sprite.setFrame('wave').setPosition(44, 55).setScale(2, 3).setOrigin(0.2, 0.8).setFlip(true, false).setRotation(0.5).setDepth(90);
+        controller.update(lightingAtMinute(1260));
+        expect(draws[0]).toMatchObject({ frame: { name: 'wave' }, x: 44, y: 55, scaleX: 2, scaleY: 3,
+            originX: 0.2, originY: 0.8, rotation: 0.5, flipX: true, depth: 90, alpha: 1 });
+        for (let i = 0; i < 100; i++) controller.update(lightingAtMinute(1000 + i));
+        expect(canvas.read).toHaveBeenCalledTimes(1); expect(scene.textures.create).toHaveBeenCalledTimes(1);
+        expect(sprite.parentContainer).toBeNull(); controller.destroy(); expect(sprite.alpha).toBe(1);
+        expect(draws[0].destroy).toHaveBeenCalledTimes(1); lightingCache(scene.textures).destroy();
+    });
+    it('resamples injected time after sleep/focus and handles clock jumps, with daytime override', () => {
+        const { scene, events, gameEvents } = sceneFixture(), sprite = new LightingSpriteFixture();
+        let date = new Date(2026, 1, 1, 21);
+        const controller = new TownLighting(scene, {}, () => date);
+        controller.register({ kind: 'actor', sprite: sprite.asSprite() });
+        expect(sprite.tintTopLeft).not.toBe(0xffffff);
+        events.emit('sleep'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        date = new Date(2026, 1, 2, 10); events.emit('wake'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        date = new Date(2026, 1, 2, 21); gameEvents.emit('focus'); expect(sprite.tintTopLeft).not.toBe(0xffffff);
+        date = new Date(2026, 1, 2, 10); events.emit('postupdate'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        events.emit('shutdown'); gameEvents.emit('focus'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        const day = new TownLighting(scene, { alwaysDaytime: true });
+        day.register({ kind: 'actor', sprite: sprite.asSprite() }); day.update(lightingAtMinute(1260));
+        expect(sprite.tintTopLeft).toBe(0xffffff); day.destroy(); controller.destroy();
+    });
+    it('uses the same emission threshold for windows and Ampharos and keeps authored depth bands', async () => {
+        fakeCanvas();
+        const { scene, draws } = sceneFixture(), surface = new LightingSpriteFixture(), ampharos = new LightingSpriteFixture();
+        const controller = new TownLighting(scene, { reducedMotion: true, pools: [{ x: 4, y: 5, depth: 2 }] });
+        controller.register({ kind: 'surface', sprite: surface.asSprite(), emissionDepth: 6,
+            windows: [{ x: 2, y: 2, opening: { x: 1, y: 1, width: 3, height: 3 } }] });
+        registerOutdoorPokemon(scene, ampharos.asSprite(), { emissive: true, lightDepth: 5 });
+        await settled();
+        controller.update({ ...lightingAtMinute(600), duskMix: 0.35 });
+        for (const draw of draws.filter(draw => draw.depth !== surface.depth)) expect(draw.alpha).toBe(0);
+        controller.update({ ...lightingAtMinute(1260), lightModulation: 0.5 });
+        expect(draws.find(draw => draw.depth === 2)?.alpha).toBe(1);
+        expect(draws.find(draw => draw.depth === 5)?.alpha).toBe(1);
+        expect(draws.find(draw => draw.depth === 6)?.alpha).toBe(1);
+        controller.destroy(); lightingCache(scene.textures).destroy();
+    });
+    it('projects only authored building footprints and actor shadows, leaving existing shadows alone', () => {
+        const { scene, polygons } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const controller = new TownLighting(scene, { buildingShadows: [{ depth: 3, height: 1,
+            points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }] }, () => new Date(2026, 1, 1, 10));
+        controller.register({ kind: 'actor', sprite: sprite.asSprite(), projectedShadow: true });
+        expect(polygons).not.toHaveBeenCalled();
+        controller.update(lightingAtMinute(960));
+        expect(polygons).toHaveBeenCalledWith([{ x: 32, y: 12 }, { x: 42, y: 12 }, { x: 42, y: 22 }], true);
+        expect(scene.children.moveBelow).toHaveBeenCalled(); expect(sprite.destroy).not.toHaveBeenCalled(); controller.destroy();
+    });
+    it('never resurrects a departed scene; cancels bakes and survives repeated teardown', async () => {
+        const canvas = fakeCanvas(), { scene, draws } = sceneFixture();
+        const controller = new TownLighting(scene, { pools: [{ x: 0, y: 0, depth: 2 }] });
+        controller.register({ kind: 'surface', sprite: new LightingSpriteFixture().asSprite() });
+        controller.destroy(); controller.destroy(); await settled();
+        expect(draws).toHaveLength(0); expect(canvas.read).not.toHaveBeenCalled(); expect(lightingCache(scene.textures).bytes).toBe(0);
+    });
+    it('retains tint-only lighting when canvas access fails', async () => {
+        vi.spyOn(document, 'createElement').mockImplementation(() => { throw new Error('allocation'); });
+        const { scene, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const controller = new TownLighting(scene); controller.register({ kind: 'surface', sprite: sprite.asSprite() });
+        await settled(); controller.update(lightingAtMinute(1260));
+        expect(draws).toHaveLength(0); expect(sprite.tintTopLeft).not.toBe(0xffffff); expect(sprite.alpha).toBe(1);
+        controller.destroy(); expect(sprite.tintTopLeft).toBe(0xffffff);
+    });
+});
