@@ -1,3 +1,7 @@
+import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
+import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
+import { districtArtVisit } from './district-lighting';
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
@@ -90,6 +94,8 @@ import {
  * 48 flower beds, and the way home.
  */
 export class GuildGroundsScene extends DistrictScene {
+    private readonly groundsClock = inject(TownLightingService);
+    private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), GUILD_GROUNDS_LIGHTING);
     private readonly chat = inject(ChatService);
     private readonly db = inject(DatabaseService);
     private readonly townRecords = inject(TownRecordsService);
@@ -193,6 +199,7 @@ export class GuildGroundsScene extends DistrictScene {
     }
 
     protected override async onDistrictReady(): Promise<void> {
+        const visit = districtArtVisit(this);
         // The column of light the south road out plays (doc 30 §3.3, A5).
         this.installColumnChannel();
         this.mountChatter(this.stationChatterHost(), text =>
@@ -206,6 +213,14 @@ export class GuildGroundsScene extends DistrictScene {
         );
 
         this.installStationInput();
+        if (this.worldArt.below) {
+            const openings = new GuildOpeningLight(this, this.worldArt.below, GUILD_GROUNDS_OPENINGS, DISTRICT_DEPTHS.prop + 1);
+            const tick = (): void => openings.update(this.facadeFrame().emissiveStrength);
+            this.events.on('postupdate', tick);
+            this.events.once('shutdown', () => { this.events.off('postupdate', tick); openings.destroy(); });
+            await openings.ready;
+            if (!visit() || !this.scene.isActive()) return;
+        }
         this.createClubMarquee();
         this.createCafeFacade();
 
@@ -287,6 +302,10 @@ export class GuildGroundsScene extends DistrictScene {
         const special = dailySpecial(utcDayKey(new Date()));
         this.cafe = new RestaurantFacade(this, anchor, {
             open: this.cafeOpen,
+            isOpen: () => this.featureGates.remembered().restaurant,
+            lighting: this.facadeFrame,
+            registerArt: sprite => this.registerLightingArt({ sprite, kind: 'surface' }),
+            lightOpenings: (sprite, seeds) => new GuildOpeningLight(this, sprite, seeds, sprite.depth + 0.00001),
             reducedMotion: prefersReducedMotion(),
             name: this.storyText('story.square.restaurant.name'),
             special: this.storyText('story.square.restaurant.special', {
@@ -387,6 +406,7 @@ export class GuildGroundsScene extends DistrictScene {
         const anchor = this.stationAt('stadium');
         if (!anchor) return;
         this.marquee = new ClubMarquee(this, anchor, {
+            lighting: this.facadeFrame,
             reducedMotion: prefersReducedMotion(),
             addSign: (at, size) =>
                 this.addDistrictText(
@@ -420,30 +440,33 @@ export class GuildGroundsScene extends DistrictScene {
      */
     private async createSetDressing(): Promise<void> {
         const reducedMotion = prefersReducedMotion();
-        const alive = () => this.scene.isActive();
+        const visit = districtArtVisit(this);
+        const alive = () => visit() && this.scene.isActive();
 
         // The two stump tables PMDO placed in the picnic ground north-east
         // of the guild, plus the flower beds and stump chairs.
         const stumpTables = this.map.stations
             .filter(station => station.name === 'stump_table')
             .map(station => ({ ...station, name: 'Stump_Table' }));
-        this.decorations = await mountMapDecorations(
+        const decorations = await mountMapDecorations(
             this,
             this.sheetLoader,
             [...this.map.decorations, ...stumpTables],
             { reducedMotion, stillAlive: alive },
         );
-        if (!alive()) return;
+        if (!alive()) { decorations.destroy(); return; }
+        this.decorations = decorations;
 
         // …which are also Spinda's Café's lawn tables (doc 45 §5.2): a berry
         // basket on each, just over the stump they stand on.
-        this.cafeBaskets = await mountMapDecorations(
+        const cafeBaskets = await mountMapDecorations(
             this,
             this.sheetLoader,
             picnicBaskets(stumpTables),
             { reducedMotion, stillAlive: alive, depth: DISTRICT_DEPTHS.prop + 0.01 },
         );
-        if (!alive()) return;
+        if (!alive()) { cafeBaskets.destroy(); return; }
+        this.cafeBaskets = cafeBaskets;
 
         // The Play Yard's three games get the same stump table the picnic
         // ground has — real art beats the square's placeholder primitive.
@@ -451,16 +474,16 @@ export class GuildGroundsScene extends DistrictScene {
         if (tableSheet && this.sheetLoader.isLoaded('objects', tableSheet)) {
             for (const station of NORTH_STATIONS.filter(row => row.table)) {
                 const point = this.stationPoint(station);
-                this.stationProps.push(
-                    this.add
-                        .sprite(
-                            point.x,
-                            point.y,
-                            this.sheetLoader.textureKey('objects', tableSheet),
-                            stillFrameName(tableSheet),
-                        )
-                        .setDepth(DISTRICT_DEPTHS.prop),
-                );
+                const table = this.add
+                    .sprite(
+                        point.x,
+                        point.y,
+                        this.sheetLoader.textureKey('objects', tableSheet),
+                        stillFrameName(tableSheet),
+                    )
+                    .setDepth(DISTRICT_DEPTHS.prop);
+                this.registerLightingArt({ sprite: table, kind: 'actor' });
+                this.stationProps.push(table);
                 // The real table is standing there now — the primitive would
                 // otherwise sit inside it.
                 this.tableStandIns.get(station.key)?.destroy();

@@ -1,3 +1,6 @@
+import type { LightingFrame, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import { composeLightingTint } from '../../../shared/lib/lighting/town-lighting';
+import { guildFacadeTint, type OpeningLight } from './guild-grounds-lighting';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
 import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
@@ -164,6 +167,26 @@ export const RESTAURANT_FACADE_TEXTURE = {
     path: 'feature/district/restaurant-facade.png',
     width: 120,
     height: 80,
+} as const;
+
+/** Native 120×80 image coordinates, inspected on restaurant-facade.png.
+ * Bound panes/doorways individually so plaster, sign and chalkboard never emit. */
+export const RESTAURANT_FACADE_LIGHTING = {
+    windows: [
+        // Four panes per arch. The dark edge seeds include the blue glass via
+        // the bounded rim, without flooding the wooden crossbars between panes.
+        { x: 16, y: 59, opening: { x: 14, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 18, y: 61, opening: { x: 18, y: 59, width: 4, height: 5 }, maxPixels: 20 },
+        { x: 14, y: 70, opening: { x: 14, y: 66, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 18, y: 68, opening: { x: 18, y: 66, width: 4, height: 5 }, maxPixels: 20 },
+        { x: 100, y: 61, opening: { x: 100, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 106, y: 61, opening: { x: 104, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 102, y: 69, opening: { x: 100, y: 66, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 104, y: 70, opening: { x: 104, y: 66, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 60, y: 64, opening: { x: 53, y: 57, width: 14, height: 17 }, maxPixels: 238 },
+        { x: 82, y: 64, opening: { x: 76, y: 57, width: 14, height: 17 }, maxPixels: 238 },
+    ] satisfies readonly WindowSeed[],
+    pool: { x: 0, y: RESTAURANT_FACADE.poolDy, width: RESTAURANT_FACADE.poolWidth, height: RESTAURANT_FACADE.poolHeight },
 } as const;
 
 interface Rect {
@@ -390,6 +413,11 @@ export interface FacadeStyle {
 export interface FacadeOptions {
     /** The town has remembered the café (doc 19): lit, open, a special on the board. */
     open: boolean;
+    /** Live business read; the night clock never opens a forgotten café. */
+    isOpen?: () => boolean;
+    lighting?: () => LightingFrame;
+    registerArt?: (sprite: Phaser.GameObjects.Image) => LightingRegistration | undefined;
+    lightOpenings?: (sprite: Phaser.GameObjects.Image, seeds: readonly WindowSeed[]) => OpeningLight;
     reducedMotion: boolean;
     /** Crisp world text at the scene's zoom; may decline. */
     addText?: (
@@ -411,10 +439,21 @@ export interface FacadeOptions {
 
 export class RestaurantFacade {
     readonly layout: FacadeLayout;
+    readonly lightingProfile = RESTAURANT_FACADE_LIGHTING;
+    private readonly spill: Phaser.GameObjects.Graphics;
+    private readonly artRegistration?: LightingRegistration;
+    private readonly openingLight?: OpeningLight;
+    private boardText?: Phaser.GameObjects.Text;
+    private open: boolean;
+    private grade = 0xffffff;
+    private emission = 1;
+    private dead = false;
     /** The pool on the lawn over the painting, or the whole stand-in front without it. */
     private readonly front: Phaser.GameObjects.Graphics;
     /** The painting, when its texture landed; absent = the shapes are the building. */
     private readonly painting?: Phaser.GameObjects.Image;
+    /** Keep the cream name-board behind its dark lettering readable at night. */
+    private readonly readableArt: Phaser.GameObjects.Image[] = [];
     /** Over the painting: the spiral, and the doorways while shut. */
     private readonly marks?: Phaser.GameObjects.Graphics;
     private readonly smoke: Phaser.GameObjects.Graphics;
@@ -435,16 +474,36 @@ export class RestaurantFacade {
         private readonly opts: FacadeOptions,
         private readonly def = RESTAURANT_FACADE,
     ) {
+        this.open = opts.isOpen?.() ?? opts.open;
+        this.grade = guildFacadeTint(opts.lighting?.());
+        this.emission = opts.lighting?.().emissiveStrength ?? 1;
         this.layout = facadeLayout(anchor, def);
         const depth = districtPropDepth(this.layout.baseY);
+        this.spill = scene.add.graphics().setDepth(depth);
         this.front = scene.add.graphics().setDepth(depth);
+        this.drawPool();
         if (scene.textures.exists(RESTAURANT_FACADE_TEXTURE.key)) {
             this.painting = scene.add
                 .image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
                 .setOrigin(0.5, 1)
                 .setDepth(depth + 0.0001);
             this.marks = scene.add.graphics().setDepth(depth + 0.00015);
-            this.drawPool();
+            // Only the building joins the grade. Crops preserve the original
+            // backing colours behind the name and chalk text, with no new texture.
+            const left = anchor.x - RESTAURANT_FACADE_TEXTURE.width / 2;
+            const top = this.layout.baseY - RESTAURANT_FACADE_TEXTURE.height;
+            const sign = this.layout.sign;
+            for (const rect of [sign, {
+                x: this.layout.chalkText.x - def.chalkTextMaxWidth / 2,
+                y: this.layout.chalkText.y - def.boardSizeWorldPx / 2,
+                w: def.chalkTextMaxWidth, h: def.boardSizeWorldPx,
+            }]) {
+                this.readableArt.push(scene.add.image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
+                    .setOrigin(0.5, 1).setCrop(rect.x - left, rect.y - top, rect.w, rect.h)
+                    .setDepth(depth + 0.00012));
+            }
+            this.artRegistration = opts.registerArt?.(this.painting);
+            this.openingLight = opts.lightOpenings?.(this.painting, this.lightingProfile.windows);
             this.drawMarks();
         } else {
             this.drawFront();
@@ -468,13 +527,15 @@ export class RestaurantFacade {
             this.signScale = this.signText.scaleX;
             this.fitSign();
         }
-        if (opts.open) {
+        {
             const board = text(
                 this.painting ? this.layout.chalkText : this.layout.boardText,
                 opts.special,
                 def.boardSizeWorldPx,
                 def.boardTextColour,
             );
+            this.boardText = board;
+            board?.setVisible(this.open);
             // The painted chalkboard is ~20 px across: the special is squeezed onto it.
             if (board && this.painting) fitWidth(board, board.scaleX, def.chalkTextMaxWidth);
         }
@@ -482,12 +543,15 @@ export class RestaurantFacade {
         this.busyText?.setVisible(false);
 
         this.smoke = scene.add.graphics().setDepth(depth + 0.0002);
+        this.updateLighting();
     }
 
     /** Once a frame: the walk-behind fade, and the chimney while anyone is inside. */
     update(timeMs: number): void {
+        if (this.dead) return;
         this.updateOcclusion();
-        const inside = this.opts.inside?.() ?? 0;
+        this.updateLighting();
+        const inside = this.open ? this.opts.inside?.() ?? 0 : 0;
         if (inside !== this.lastInside) {
             this.lastInside = inside;
             this.smokeParked = false;
@@ -509,6 +573,30 @@ export class RestaurantFacade {
             this.smoke.fillStyle(this.def.smokeColour, puff.alpha).fillCircle(puff.x, puff.y, puff.r);
         }
         if (this.opts.reducedMotion) this.smokeParked = true;
+    }
+
+    private updateLighting(): void {
+        const frame = this.opts.lighting?.();
+        const grade = guildFacadeTint(frame);
+        const emission = frame?.emissiveStrength ?? 1;
+        const open = this.opts.isOpen?.() ?? this.opts.open;
+        const changed = open !== this.open;
+        if (changed || grade !== this.grade) {
+            this.open = open;
+            this.grade = grade;
+            this.front.clear();
+            if (!this.painting) this.drawFront();
+            this.marks?.clear();
+            this.drawMarks();
+            this.boardText?.setVisible(open);
+        }
+        if (changed || emission !== this.emission) {
+            this.emission = emission;
+            this.drawPool();
+        }
+        // Mild daytime warmth preserves the open business cue. Only the strong
+        // window light and existing lawn spill follow dusk; no pulse/flicker.
+        this.openingLight?.update(open ? this.def.poolAlpha + (1 - this.def.poolAlpha) * emission : 0);
     }
 
     /**
@@ -538,8 +626,14 @@ export class RestaurantFacade {
     }
 
     destroy(): void {
+        if (this.dead) return;
+        this.dead = true;
+        this.openingLight?.destroy();
+        this.artRegistration?.destroy();
+        this.spill.destroy();
         this.front.destroy();
         this.painting?.destroy();
+        for (const art of this.readableArt) art.destroy();
         this.marks?.destroy();
         this.smoke.destroy();
         for (const text of this.texts) text.destroy();
@@ -570,8 +664,10 @@ export class RestaurantFacade {
             this.opts.reducedMotion || Math.abs(gap) <= this.def.occludeStep
                 ? target
                 : this.frontAlpha + Math.sign(gap) * this.def.occludeStep;
+        this.spill.setAlpha(this.frontAlpha);
         this.front.setAlpha(this.frontAlpha);
         this.painting?.setAlpha(this.frontAlpha);
+        for (const art of this.readableArt) art.setAlpha(this.frontAlpha);
         this.marks?.setAlpha(this.frontAlpha);
         this.smoke.setAlpha(this.frontAlpha);
         for (const text of this.texts) text.setAlpha(this.frontAlpha);
@@ -579,10 +675,11 @@ export class RestaurantFacade {
 
     /** Light on the grass in front of the open door, drawn under the building. */
     private drawPool(): void {
-        if (!this.opts.open) return;
+        this.spill.clear();
+        if (!this.open) return;
         const pool = this.layout.pool;
-        this.front
-            .fillStyle(this.def.doorwayLitColour, this.def.poolAlpha)
+        this.spill
+            .fillStyle(this.def.doorwayLitColour, this.def.poolAlpha * this.emission)
             .fillEllipse(pool.x + pool.w / 2, pool.y + pool.h / 2, pool.w, pool.h);
     }
 
@@ -601,7 +698,7 @@ export class RestaurantFacade {
         const g = this.marks;
         if (!g) return;
         this.drawSpiral(g);
-        if (this.opts.open) return;
+        if (this.open) return;
         for (const doorway of this.layout.doorways) {
             g.fillStyle(this.def.doorColour, 1).fillRect(doorway.x, doorway.y, doorway.w, doorway.h);
         }
@@ -612,18 +709,16 @@ export class RestaurantFacade {
         const { wall, roof, chimney, awning, door, cafe3dDoor, windows, sign, board } = this.layout;
         const def = this.def;
         const g = this.front;
-        const open = this.opts.open;
-
-        // Light on the grass first, so the building stands in it.
-        this.drawPool();
+        const open = this.open;
+        const colour = (value: number) => composeLightingTint(value, this.grade);
 
         // Chimney behind the roof, the roof over the wall's top.
-        g.fillStyle(def.chimneyColour, 1).fillRect(chimney.x, chimney.y, chimney.w, chimney.h);
-        g.fillStyle(def.roofEdgeColour, 1).fillRect(chimney.x - 1, chimney.y - 2, chimney.w + 2, 3);
-        g.fillStyle(def.wallColour, 1).fillRect(wall.x, wall.y, wall.w, wall.h);
-        g.fillStyle(def.wallShadeColour, 1).fillRect(wall.x, wall.y + wall.h - 3, wall.w, 3);
+        g.fillStyle(colour(def.chimneyColour), 1).fillRect(chimney.x, chimney.y, chimney.w, chimney.h);
+        g.fillStyle(colour(def.roofEdgeColour), 1).fillRect(chimney.x - 1, chimney.y - 2, chimney.w + 2, 3);
+        g.fillStyle(colour(def.wallColour), 1).fillRect(wall.x, wall.y, wall.w, wall.h);
+        g.fillStyle(colour(def.wallShadeColour), 1).fillRect(wall.x, wall.y + wall.h - 3, wall.w, 3);
         // Phaser 4 types `fillPoints` as `Vector2[]`; it reads only x/y.
-        g.fillStyle(def.roofColour, 1).fillPoints(
+        g.fillStyle(colour(def.roofColour), 1).fillPoints(
             [
                 { x: roof.eavesLeft, y: roof.eavesY },
                 { x: roof.ridgeLeft, y: roof.ridgeY },
@@ -632,7 +727,7 @@ export class RestaurantFacade {
             ] as Phaser.Math.Vector2[],
             true,
         );
-        g.lineStyle(1, def.roofEdgeColour, 1).lineBetween(
+        g.lineStyle(1, colour(def.roofEdgeColour), 1).lineBetween(
             roof.eavesLeft,
             roof.eavesY,
             roof.eavesRight,
@@ -643,25 +738,25 @@ export class RestaurantFacade {
         const [stripeA, stripeB] = this.style?.awning ?? [def.redColour, def.creamColour];
         const stripe = awning.w / def.awningStripes;
         for (let i = 0; i < def.awningStripes; i++) {
-            g.fillStyle(i % 2 === 0 ? stripeA : stripeB, 1);
+            g.fillStyle(colour(i % 2 === 0 ? stripeA : stripeB), 1);
             g.fillRect(awning.x + i * stripe, awning.y, stripe, awning.h);
             g.fillCircle(awning.x + i * stripe + stripe / 2, awning.y + awning.h, stripe / 2);
         }
 
         // Windows and the door, framed.
         for (const pane of windows) {
-            g.fillStyle(def.frameColour, 1).fillRect(pane.x - 1, pane.y - 1, pane.w + 2, pane.h + 2);
-            g.fillStyle(open ? def.windowLitColour : def.windowDarkColour, 1).fillRect(
+            g.fillStyle(colour(def.frameColour), 1).fillRect(pane.x - 1, pane.y - 1, pane.w + 2, pane.h + 2);
+            g.fillStyle(open ? def.windowLitColour : colour(def.windowDarkColour), 1).fillRect(
                 pane.x,
                 pane.y,
                 pane.w,
                 pane.h,
             );
-            g.fillStyle(def.frameColour, 1).fillRect(pane.x + pane.w / 2 - 0.5, pane.y, 1, pane.h);
+            g.fillStyle(colour(def.frameColour), 1).fillRect(pane.x + pane.w / 2 - 0.5, pane.y, 1, pane.h);
         }
         for (const entry of [door, cafe3dDoor]) {
-            g.fillStyle(def.frameColour, 1).fillRect(entry.x - 2, entry.y - 2, entry.w + 4, entry.h + 2);
-            g.fillStyle(open ? def.doorwayLitColour : def.doorColour, 1).fillRect(entry.x, entry.y, entry.w, entry.h);
+            g.fillStyle(colour(def.frameColour), 1).fillRect(entry.x - 2, entry.y - 2, entry.w + 4, entry.h + 2);
+            g.fillStyle(open ? def.doorwayLitColour : colour(def.doorColour), 1).fillRect(entry.x, entry.y, entry.w, entry.h);
         }
 
         // The sign, hung on the roof's face, with the spiral at its end.
@@ -672,7 +767,7 @@ export class RestaurantFacade {
         // The menu board, only when there is a special to chalk on it.
         if (open && this.opts.special) {
             g.fillStyle(def.boardColour, 1).fillRect(board.x, board.y, board.w, board.h);
-            g.lineStyle(1, def.frameColour, 1).strokeRect(board.x, board.y, board.w, board.h);
+            g.lineStyle(1, colour(def.frameColour), 1).strokeRect(board.x, board.y, board.w, board.h);
         }
     }
 }
