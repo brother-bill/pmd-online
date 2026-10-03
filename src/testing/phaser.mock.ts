@@ -107,7 +107,20 @@ export class TestScene {
  * quietly asserting the wrong name.
  */
 export const PHASER_EVENTS = {
-    Scenes: { Events: { CREATE: 'create', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
+    Scenes: {
+        Events: {
+            CREATE: 'create',
+            POST_UPDATE: 'postupdate',
+            SLEEP: 'sleep',
+            PAUSE: 'pause',
+            WAKE: 'wake',
+            RESUME: 'resume',
+            SHUTDOWN: 'shutdown',
+            DESTROY: 'destroy',
+        },
+    },
+    Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
+    GameObjects: { Events: { DESTROY: 'destroy' } },
     Loader: { Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' } },
     Animations: {
         Events: {
@@ -161,6 +174,13 @@ export const PHASER_TINT_MODES = {
     MULTIPLY_TWO: 7,
 } as const;
 
+/** Phaser's renderer blend constants (`src/renderer/BlendModes.js`), verbatim.
+ * Lighting can load through a shared Pokémon-driver chunk before its own spec;
+ * these and its lifecycle events must exist in the startup mock, not just in
+ * a later spec's local extension.
+ */
+export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1 } as const;
+
 /**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
@@ -175,6 +195,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
         Events: { EventEmitter: TestEventEmitter },
         Input: PHASER_INPUT,
         TintModes: PHASER_TINT_MODES,
+        BlendModes: PHASER_BLEND_MODES,
         ...PHASER_EVENTS,
         ...extra,
     };

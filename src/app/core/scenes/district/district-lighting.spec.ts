@@ -10,11 +10,10 @@ import type { TownLightingService } from '../../services/town-lighting/town-ligh
 import { PMDAnimationDriver, setPokemonBaseTint } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 
-vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
-    Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
-    Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
-    GameObjects: { Events: { DESTROY: 'destroy' } }, BlendModes: { NORMAL: 0, ADD: 1 },
-}));
+// Use the startup mock unchanged: the renderer may be imported by the shared
+// Pokémon driver before this spec loads. A local extension hid missing defaults
+// and made these assertions depend on which spec loaded the shared chunk first.
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 function clock() {
     let date = new Date(2026, 9, 3, 21);
