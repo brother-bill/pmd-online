@@ -1,0 +1,328 @@
+import Phaser from 'phaser';
+import { BALANCE } from '../../config/balance.config';
+import { lightingAtTime, mixTint } from './lighting-clock';
+import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache } from './lighting-textures';
+import type { BakedTexture } from './lighting-textures';
+import type {
+    CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
+    LightingSprite, LightingTarget, Point, TextureLease,
+} from './lighting.types';
+
+const controllers = new WeakMap<object, TownLighting>();
+const managerHooks = new WeakSet<object>();
+const crossfadeModes = new WeakMap<object, number>();
+const config = BALANCE.lighting;
+
+/** Add the dusk RGB contribution without changing the alpha established by the day draw.
+ * Phaser 4.2's addBlendMode discards separate alpha factors, so append the documented
+ * blend-parameter shape directly. One mode per renderer, not one per sprite/scene.
+ */
+export function lightingCrossfadeMode(scene: Phaser.Scene): number | null {
+    const renderer = scene.game.renderer;
+    if (!renderer || !('gl' in renderer)) return null;
+    const cached = crossfadeModes.get(renderer);
+    if (cached !== undefined) return cached;
+    try {
+        const gl = renderer.gl;
+        const mode = renderer.blendModes.push({
+            ...renderer.blendModes[Phaser.BlendModes.NORMAL],
+            func: [gl.ONE, gl.ONE, gl.ZERO, gl.ONE],
+        }) - 1;
+        crossfadeModes.set(renderer, mode);
+        return mode;
+    } catch { return null; }
+}
+
+export function composeLightingTint(base: number, lighting: number): number {
+    let result = 0;
+    for (const shift of [16, 8, 0]) {
+        result |= Math.round(((base >> shift) & 255) * ((lighting >> shift) & 255) / 255) << shift;
+    }
+    return result;
+}
+function fillPolygon(graphics: Phaser.GameObjects.Graphics, points: readonly Point[]): void {
+    if (points.length < 3) return;
+    graphics.beginPath().moveTo(points[0].x, points[0].y);
+    for (const point of points.slice(1)) graphics.lineTo(point.x, point.y);
+    graphics.closePath().fillPath();
+}
+function tints(sprite: LightingSprite): CornerTints {
+    return [sprite.tintTopLeft, sprite.tintTopRight, sprite.tintBottomLeft, sprite.tintBottomRight];
+}
+function applyTint(sprite: LightingSprite, base: CornerTints, tint: number, mode: number): void {
+    const colours = base.map(colour => composeLightingTint(colour, tint)) as unknown as CornerTints;
+    sprite.setTint(...colours).setTintMode(mode);
+}
+/** Same animation frame and transforms; the source remains in its original display list. */
+export function syncLightingDraw(source: LightingSprite, draw: Phaser.GameObjects.Image): void {
+    draw.setFrame(source.frame.name);
+    draw.setPosition(source.x, source.y).setOrigin(source.originX, source.originY)
+        .setScale(source.scaleX, source.scaleY).setRotation(source.rotation)
+        .setFlip(source.flipX, source.flipY).setScrollFactor(source.scrollFactorX, source.scrollFactorY)
+        .setDepth(source.depth).setVisible(source.visible);
+}
+interface TargetState {
+    target: LightingTarget;
+    base: CornerTints;
+    mode: number;
+    texture: Phaser.Textures.Texture;
+    release: (() => void)[];
+    dusk?: Phaser.GameObjects.Image;
+    window?: Phaser.GameObjects.Image;
+    windowResource?: BakedTexture;
+    bloom?: Phaser.GameObjects.Image;
+    shadow?: Phaser.GameObjects.Graphics;
+    dead: boolean;
+}
+/**
+ * Scene-owned, service-free renderer. Register only unparented world art; camera/UI never enter it.
+ * Scene postupdate runs after animation/y-sort, and samples civil time afresh, never accumulating dt.
+ * Call setBaseTint whenever gameplay changes a semantic tint. Alpha changes are observed each update.
+ */
+export class TownLighting implements LightingRenderer {
+    private readonly targets = new Set<TargetState>();
+    private readonly leases: TextureLease<BakedTexture>[] = [];
+    private readonly pools: { sprite: Phaser.GameObjects.Image; strength: number }[] = [];
+    private readonly staticShadows: Phaser.GameObjects.Graphics[] = [];
+    private dead = false;
+    private sleeping = false;
+    private frame: LightingFrame;
+    private readonly crossfadeMode: number | null;
+    private readonly tick = (): void => this.update(lightingAtTime(this.now(), this.profile));
+    private readonly sleep = (): void => this.suspend();
+    private readonly wake = (): void => this.resume();
+    private readonly shutdown = (): void => this.destroy();
+
+    constructor(
+        private readonly scene: Phaser.Scene,
+        private readonly profile: LightingProfile = {},
+        private readonly now: () => Date = () => new Date(),
+    ) {
+        if (controllers.has(scene)) throw new Error('An outdoor lighting controller already owns this scene');
+        controllers.set(scene, this);
+        this.frame = lightingAtTime(now(), profile);
+        this.crossfadeMode = lightingCrossfadeMode(scene);
+        if (!managerHooks.has(scene.textures)) {
+            managerHooks.add(scene.textures);
+            const textures = scene.textures;
+            scene.game.events.once(Phaser.Core.Events.DESTROY, () => lightingCache(textures).destroy());
+        }
+        scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.tick);
+        scene.events.on(Phaser.Scenes.Events.SLEEP, this.sleep);
+        scene.events.on(Phaser.Scenes.Events.PAUSE, this.sleep);
+        scene.events.on(Phaser.Scenes.Events.WAKE, this.wake);
+        scene.events.on(Phaser.Scenes.Events.RESUME, this.wake);
+        scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
+        scene.events.once(Phaser.Scenes.Events.DESTROY, this.shutdown);
+        scene.game.events.on(Phaser.Core.Events.FOCUS, this.tick);
+        scene.game.events.on(Phaser.Core.Events.VISIBLE, this.tick);
+        for (const shadow of profile.buildingShadows ?? []) {
+            this.staticShadows.push(scene.add.graphics().setDepth(shadow.depth));
+        }
+        if (profile.pools?.length) {
+            const lease = acquireGlowTexture(scene.textures);
+            this.leases.push(lease);
+            void lease.ready.then(resource => {
+                if (!resource || this.dead) return;
+                try {
+                    for (const pool of profile.pools ?? []) {
+                        const sprite = scene.add.image(pool.x, pool.y, resource.texture.key, '__BASE')
+                            .setDisplaySize(pool.width ?? config.glow.poolWidth, pool.height ?? config.glow.poolHeight)
+                            .setDepth(pool.depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+                        this.pools.push({ sprite, strength: pool.strength ?? 1 });
+                    }
+                    this.update(this.frame);
+                } catch {
+                    for (const pool of this.pools) pool.sprite.destroy();
+                    this.pools.length = 0;
+                    lease.release();
+                }
+            });
+        }
+        this.update(this.frame);
+    }
+
+    register(target: LightingTarget): LightingRegistration {
+        if (this.dead) return inertRegistration();
+        if (target.sprite.parentContainer) throw new Error('Lighting targets must remain in the world display list');
+        if ([...this.targets].some(state => state.target.sprite === target.sprite)) throw new Error('Lighting target already registered');
+        const sprite = target.sprite;
+        const state: TargetState = { target, base: tints(sprite), mode: sprite.tintMode,
+            texture: sprite.texture, release: [], dead: false };
+        this.targets.add(state);
+        const destroy = (): void => this.remove(state);
+        sprite.once(Phaser.GameObjects.Events.DESTROY, destroy);
+        state.release.push(() => sprite.off(Phaser.GameObjects.Events.DESTROY, destroy));
+        if (target.projectedShadow) state.shadow = this.scene.add.graphics();
+        if (target.kind === 'surface' && !this.profile.alwaysDaytime) this.prepareSurface(state);
+        if (target.emissive && target.lightDepth !== undefined) {
+            this.use(state, acquireGlowTexture(this.scene.textures), resource => {
+                state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
+                    .setDisplaySize(config.glow.bloomWidth, config.glow.bloomHeight)
+                    .setDepth(target.lightDepth ?? sprite.depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+            });
+        }
+        this.renderTarget(state);
+        return {
+            setBaseTint: (tint, mode = state.mode) => {
+                if (state.dead) return;
+                state.base = typeof tint === 'number' ? [tint, tint, tint, tint] : tint;
+                state.mode = mode;
+                if (this.sleeping) applyTint(sprite, state.base, 0xffffff, mode);
+                else this.renderTarget(state);
+            },
+            destroy,
+        };
+    }
+    private use(state: TargetState, lease: TextureLease<BakedTexture>, accept: (resource: BakedTexture) => void): void {
+        state.release.push(() => lease.release());
+        void lease.ready.then(resource => {
+            if (!resource || state.dead || this.dead || state.target.sprite.texture !== state.texture) {
+                lease.release();
+                return;
+            }
+            try { accept(resource); }
+            catch {
+                state.dusk?.destroy(); state.dusk = undefined;
+                state.window?.destroy(); state.window = undefined;
+                state.bloom?.destroy(); state.bloom = undefined;
+                lease.release(); // Allocation failure leaves the original art usable with composed tint.
+            }
+            if (!this.sleeping) this.renderTarget(state);
+        });
+    }
+    private prepareSurface(state: TargetState): void {
+        if (this.crossfadeMode !== null) this.use(state, acquireDuskTexture(this.scene.textures, state.texture), resource => {
+            state.dusk = this.scene.add.image(0, 0, resource.texture.key, '__BASE').setAlpha(0)
+                .setBlendMode(this.crossfadeMode ?? Phaser.BlendModes.NORMAL);
+            // Equal depth preserves the source's y-band. Put the paired draw immediately above its owner.
+            this.scene.children.moveAbove(state.dusk, state.target.sprite);
+        });
+        const target = state.target;
+        if (target.windows?.length && target.emissionDepth !== undefined) {
+            this.use(state, acquireWindowTexture(this.scene.textures, state.texture, target.windows), resource => {
+                state.windowResource = resource;
+                state.window = this.scene.add.image(0, 0, resource.texture.key, '__BASE')
+                    .setOrigin(0).setDepth(target.emissionDepth ?? target.sprite.depth).setAlpha(0);
+            });
+        }
+    }
+    update(frame: LightingFrame): void {
+        if (this.dead) return;
+        // A caller may supply frames directly; profile overrides still apply to that path.
+        this.frame = this.profile.alwaysDaytime ? lightingAtTime(this.now(), this.profile)
+            : this.profile.reducedMotion ? { ...frame, lightModulation: 1 } : frame;
+        if (this.sleeping) return;
+        for (const state of this.targets) this.renderTarget(state);
+        const emission = this.frame.emissiveStrength * this.frame.lightModulation;
+        for (const pool of this.pools) pool.sprite.setAlpha(emission * pool.strength);
+        (this.profile.buildingShadows ?? []).forEach((shadow, index) => {
+            const graphics = this.staticShadows[index];
+            graphics.clear();
+            if (shadow.points.length < 3 || (!this.frame.shadow.x && !this.frame.shadow.y)) return;
+            const dx = this.frame.shadow.x * shadow.height, dy = this.frame.shadow.y * shadow.height;
+            graphics.fillStyle(config.shadows.colour, config.shadows.opacity);
+            fillPolygon(graphics, shadow.points.map(point => ({ x: point.x + dx, y: point.y + dy })));
+            for (let i = 0; i < shadow.points.length; i++) {
+                const a = shadow.points[i], b = shadow.points[(i + 1) % shadow.points.length];
+                fillPolygon(graphics, [a, b, { x: b.x + dx, y: b.y + dy }, { x: a.x + dx, y: a.y + dy }]);
+            }
+        });
+    }
+    private renderTarget(state: TargetState): void {
+        const { sprite } = state.target;
+        if (state.dead || this.sleeping) return;
+        const frame = this.frame;
+        const grade = mixTint(0xffffff, config.grade.actorTint, frame.duskMix);
+        const tint = composeLightingTint(frame.tint, grade);
+        const paired = state.dusk && sprite.texture === state.texture && state.dusk.texture.has(sprite.frame.name)
+            && sprite.blendMode === Phaser.BlendModes.NORMAL
+            && (state.mode === Phaser.TintModes.MULTIPLY || state.mode === Phaser.TintModes.FILL);
+        if (paired && state.dusk) {
+            syncLightingDraw(sprite, state.dusk);
+            // Keep source alpha exactly intact; only its RGB contribution fades.
+            applyTint(sprite, state.base, mixTint(0x000000, frame.tint, 1 - frame.duskMix), state.mode);
+            applyTint(state.dusk, state.base, frame.tint, state.mode);
+            state.dusk.setAlpha(sprite.alpha * frame.duskMix);
+            this.scene.children.moveAbove(state.dusk, sprite);
+        } else {
+            state.dusk?.setVisible(false);
+            applyTint(sprite, state.base, tint, state.mode);
+        }
+        const emission = frame.emissiveStrength * frame.lightModulation * sprite.alpha;
+        if (state.window && state.windowResource) {
+            // Authored openings address the base painting, not arbitrary animation/atlas slices.
+            const visible = sprite.visible && sprite.texture === state.texture && sprite.frame.name === '__BASE';
+            const resource = state.windowResource;
+            const sx = sprite.scaleX * (sprite.flipX ? -1 : 1), sy = sprite.scaleY * (sprite.flipY ? -1 : 1);
+            const x = (resource.x - sprite.width * (sprite.flipX ? 1 - sprite.originX : sprite.originX)) * sx;
+            const y = (resource.y - sprite.height * (sprite.flipY ? 1 - sprite.originY : sprite.originY)) * sy;
+            const cos = Math.cos(sprite.rotation), sin = Math.sin(sprite.rotation);
+            state.window.setPosition(sprite.x + x * cos - y * sin, sprite.y + x * sin + y * cos)
+                .setScale(sx, sy).setRotation(sprite.rotation).setVisible(visible).setAlpha(emission)
+                .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
+        }
+        state.bloom?.setPosition(sprite.x, sprite.y).setVisible(sprite.visible).setAlpha(emission)
+            .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
+        if (state.shadow) {
+            state.shadow.clear().setDepth(sprite.depth).setVisible(sprite.visible)
+                .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
+            // Authored footprint projected along the clock vector; existing shadows are untouched.
+            if (frame.shadow.x || frame.shadow.y) {
+                const w = config.shadows.actorWidth * Math.abs(sprite.scaleX);
+                const h = config.shadows.actorHeight * Math.abs(sprite.scaleY);
+                state.shadow.fillStyle(config.shadows.colour, config.shadows.opacity * sprite.alpha);
+                fillPolygon(state.shadow, [
+                    { x: sprite.x - w / 2, y: sprite.y }, { x: sprite.x + w / 2, y: sprite.y },
+                    { x: sprite.x + frame.shadow.x + w / 2, y: sprite.y + frame.shadow.y + h },
+                    { x: sprite.x + frame.shadow.x - w / 2, y: sprite.y + frame.shadow.y + h },
+                ]);
+                this.scene.children.moveBelow(state.shadow, sprite);
+            }
+        }
+    }
+    private restore(state: TargetState): void {
+        const sprite = state.target.sprite;
+        applyTint(sprite, state.base, 0xffffff, state.mode);
+    }
+    suspend(): void {
+        if (this.dead || this.sleeping) return;
+        this.sleeping = true;
+        for (const state of this.targets) {
+            this.restore(state);
+            state.dusk?.setVisible(false); state.window?.setVisible(false); state.bloom?.setVisible(false); state.shadow?.clear();
+        }
+        for (const pool of this.pools) pool.sprite.setAlpha(0);
+        for (const shadow of this.staticShadows) shadow.clear();
+    }
+    resume(): void { if (!this.dead) { this.sleeping = false; this.tick(); } }
+    private remove(state: TargetState): void {
+        if (state.dead) return;
+        state.dead = true;
+        this.restore(state);
+        state.dusk?.destroy(); state.window?.destroy(); state.bloom?.destroy(); state.shadow?.destroy();
+        for (const release of state.release) release();
+        this.targets.delete(state);
+    }
+    destroy(): void {
+        if (this.dead) return;
+        this.dead = true;
+        for (const state of this.targets) this.remove(state);
+        for (const pool of this.pools) pool.sprite.destroy();
+        for (const shadow of this.staticShadows) shadow.destroy();
+        for (const lease of this.leases) lease.release();
+        const events = this.scene.events;
+        events.off(Phaser.Scenes.Events.POST_UPDATE, this.tick);
+        events.off(Phaser.Scenes.Events.SLEEP, this.sleep); events.off(Phaser.Scenes.Events.PAUSE, this.sleep);
+        events.off(Phaser.Scenes.Events.WAKE, this.wake); events.off(Phaser.Scenes.Events.RESUME, this.wake);
+        events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdown); events.off(Phaser.Scenes.Events.DESTROY, this.shutdown);
+        this.scene.game.events.off(Phaser.Core.Events.FOCUS, this.tick);
+        this.scene.game.events.off(Phaser.Core.Events.VISIBLE, this.tick);
+        if (controllers.get(this.scene) === this) controllers.delete(this.scene);
+    }
+}
+function inertRegistration(): LightingRegistration { return { setBaseTint: () => {}, destroy: () => {} }; }
+/** Shared Pokémon helpers call this without importing any outdoor/core scene or Angular service. */
+export function registerOutdoorPokemon(scene: object, sprite: LightingSprite, options: Omit<LightingTarget, 'sprite' | 'kind'> = {}): LightingRegistration {
+    return controllers.get(scene)?.register({ ...options, sprite, kind: 'actor' }) ?? inertRegistration();
+}
