@@ -13,7 +13,7 @@ import { DistrictLighting } from './district-lighting';
 import { animLayerTextureKey } from './district-anim-layer';
 import { belowTextureKey } from './district-descriptor';
 import { readDistrictMap, type TiledMapJson } from './district-map';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -143,7 +143,7 @@ describe('Landing lighting', () => {
         await lighting.ready();
         h.tick(21);
         const dusk = pair(h.draws, sea.sprite as Phaser.GameObjects.Sprite);
-        const pools = h.draws.filter(draw => draw.blendMode === 1);
+        const pools = h.draws.filter(draw => draw.depth === DISTRICT_LIGHTING_DEPTHS.groundLight);
         expect(pools).toHaveLength(2);
         const alphas = pools.map(pool => pool.alpha);
         h.tick(21, 0, 1);
