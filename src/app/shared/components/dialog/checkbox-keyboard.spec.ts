@@ -171,20 +171,24 @@ describe('checkbox keyboard operability', () => {
         TestBed.resetTestingModule();
     });
 
-    describe('Settings — Team Talk opt-in and Reduce motion', () => {
+    describe('Settings — Team Talk opt-in, Reduce motion and Always daytime', () => {
         const optIn = signal(false);
         const reduceMotion = signal(false);
+        const alwaysDaytime = signal(false);
         let setOptIn: ReturnType<typeof vi.fn>;
         let setReduceMotion: ReturnType<typeof vi.fn<(on: boolean) => void>>;
+        let setAlwaysDaytime: ReturnType<typeof vi.fn<(on: boolean) => void>>;
 
         beforeEach(() => {
             optIn.set(false);
             reduceMotion.set(false);
+            alwaysDaytime.set(false);
             setOptIn = vi.fn((on: boolean) => {
                 optIn.set(on);
                 return Promise.resolve();
             });
             setReduceMotion = vi.fn((on: boolean) => reduceMotion.set(on));
+            setAlwaysDaytime = vi.fn((on: boolean) => alwaysDaytime.set(on));
             const volume = signal(0.5);
             TestBed.configureTestingModule({
                 providers: [
@@ -209,6 +213,8 @@ describe('checkbox keyboard operability', () => {
                             setScale: () => undefined,
                             reduceMotion: reduceMotion.asReadonly(),
                             setReduceMotion: (on: boolean) => setReduceMotion(on),
+                            alwaysDaytime: alwaysDaytime.asReadonly(),
+                            setAlwaysDaytime: (on: boolean) => setAlwaysDaytime(on),
                         },
                     },
                     {
@@ -241,14 +247,25 @@ describe('checkbox keyboard operability', () => {
             expect(reduceMotion()).toBe(true);
         });
 
+        it('toggles Always daytime on SPACE through Phaser capture', async () => {
+            openIn(AudioSettingsDialogComponent);
+            await settle();
+            const [box] = boxes('#always-daytime-toggle');
+            expect(pressSpace(box)).toBe(true);
+            expect(setAlwaysDaytime).toHaveBeenCalledExactlyOnceWith(true);
+            expect(alwaysDaytime()).toBe(true);
+        });
+
         it('exposes checkbox role, checked state and a name', async () => {
             openIn(AudioSettingsDialogComponent);
             await settle();
             const found = boxes();
-            expect(found.length).toBe(2);
+            expect(found.map(box => box.id)).toEqual(['reduce-motion-toggle', 'always-daytime-toggle', 'team-talk-toggle']);
+            expect(found.every(box => !box.checked)).toBe(true);
             for (const box of found) expectCheckboxSemantics(box);
             optIn.set(true);
             reduceMotion.set(true);
+            alwaysDaytime.set(true);
             tick();
             expect(found.every(box => box.checked)).toBe(true);
         });
