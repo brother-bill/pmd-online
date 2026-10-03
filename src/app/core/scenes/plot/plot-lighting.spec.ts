@@ -10,6 +10,7 @@ import { HOUSES, houseForTier } from '../../../shared/config/house-registry';
 import { TERRAINS, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
+import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { DistrictLighting, registerDistrictArt } from '../district/district-lighting';
@@ -224,7 +225,7 @@ describe('plot lighting lifecycle', () => {
         expect(subject.player.inputLocked).toBe(false);
         expect(subject.departing).toBe(false); expect(subject.restaging).toBe(false);
         // Noon is sampled on recovery, rather than restoring the stale night frame.
-        expect(sprite.tintTopLeft).toBe(0xffffff);
+        expect(sprite.tintTopLeft).toBe(lightingAtTime(new Date(2026, 9, 3, 12), PLOT_LIGHTING.forest).tint);
         lighting.destroy(); lightingCache(scene.textures).destroy();
     });
 
