@@ -3,17 +3,16 @@ import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { DistrictPropSet } from './district-props';
 import { ambientNpcPlacements, facingFor, mountMapDecorations } from './district-props';
-import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from './district-plumbing';
+import { sortMonByFeet } from './district-plumbing';
 import type { MountedAnimLayer } from './district-anim-layer';
-import { mountAnimLayer } from './district-anim-layer';
+import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
+import { districtArtVisit } from './district-lighting';
 import type { DistrictStationDef } from './district-stations';
 import type { SouthStationKey } from './landing-stations';
 import {
-    PIER_DECK,
     SOUTH_DESCRIPTOR,
     SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
-    pierPlankFrame,
 } from './landing-stations';
 import { belowTextureKey } from './district-descriptor';
 import { ChatService } from '../../services/chat/chat.service';
@@ -26,7 +25,6 @@ import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/p
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
@@ -86,6 +84,7 @@ export class LandingScene extends DistrictScene {
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
+        prepareLandingPier(this, belowTextureKey(this.descriptor));
         this.decorations = undefined;
         this.ambientNpcs = [];
         this.sea = undefined;
@@ -178,20 +177,13 @@ export class LandingScene extends DistrictScene {
      * CDN look identical, and neither leaves a hole.
      */
     private async createSea(): Promise<void> {
+        const currentVisit = districtArtVisit(this);
         for (const layer of this.map.animLayers) {
-            const mounted = await mountAnimLayer(
-                this,
-                this.assetService,
-                this.descriptor.key,
-                layer,
-                {
-                    fps: BALANCE.districtAnimLayerFps,
-                    reducedMotion: prefersReducedMotion(),
-                    depth: DISTRICT_DEPTHS.animLayer,
-                },
+            const mounted = await mountLandingSea(
+                this, this.assetService, this.descriptor.key, layer, prefersReducedMotion(),
             );
             if (!mounted) continue;
-            if (!this.scene.isActive()) {
+            if (!currentVisit() || !this.scene.isActive()) {
                 mounted.destroy();
                 return;
             }
@@ -213,23 +205,7 @@ export class LandingScene extends DistrictScene {
      * it is cut from. Four images at 1:1 have no such opinion.
      */
     private createPierDeck(): void {
-        const key = belowTextureKey(this.descriptor);
-        const texture = this.textures.get(key);
-        // The painting is the whole repair: without it there is nothing to
-        // cut a plank from, and the hole is the map's, not ours to invent.
-        if (!texture || texture.key === '__MISSING') return;
-        // Through `addPaintingFrame`, never `texture.add` — the painting is
-        // drawn whole as well, and a raw cut redefines which frame "whole"
-        // means from the next visit onward (the 2026-09-21 black Landing).
-        const frame = pierPlankFrame(key);
-        addPaintingFrame(texture, frame, PIER_DECK.slice);
-        const { deck, slice } = PIER_DECK;
-        for (let y = deck.y; y < deck.y + deck.h; y += slice.h) {
-            this.add
-                .image(deck.x, y, key, frame)
-                .setOrigin(0, 0)
-                .setDepth(DISTRICT_DEPTHS.patch);
-        }
+        createLandingPierDeck(this, belowTextureKey(this.descriptor));
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -467,20 +443,24 @@ export class LandingScene extends DistrictScene {
      */
     private async createSetDressing(): Promise<void> {
         const reducedMotion = prefersReducedMotion();
-        const alive = () => this.scene.isActive();
+        const currentVisit = districtArtVisit(this);
+        const alive = () => currentVisit() && this.scene.isActive();
 
         const seaProps = SOUTH_SEA_PROPS.map(prop => ({ ...prop, props: {} }));
-        this.decorations = await mountMapDecorations(
+        const decorations = await mountMapDecorations(
             this,
             this.sheetLoader,
             [...this.map.decorations, ...seaProps],
             { reducedMotion, stillAlive: alive },
         );
-        if (!alive()) return;
+        if (!alive()) { decorations.destroy(); return; }
+        this.decorations = decorations;
         await this.createAmbientNpcs();
     }
 
     private async createAmbientNpcs(): Promise<void> {
+        const currentVisit = districtArtVisit(this);
+        const alive = () => currentVisit() && this.scene.isActive();
         const stations = SOUTH_STATIONS.map(station => this.stationPoint(station));
         const placements = ambientNpcPlacements(this.map.npcs, stations, {
             hasSprite: species => getPMDSpriteInfo(species).hasSprite,
@@ -489,7 +469,7 @@ export class LandingScene extends DistrictScene {
             minStationDistance: 24,
         });
         for (const npc of placements) {
-            if (!this.scene.isActive()) return;
+            if (!alive()) return;
             const species = String(npc.props['species']);
             try {
                 const info = getPMDSpriteInfo(species);
@@ -498,7 +478,7 @@ export class LandingScene extends DistrictScene {
                 const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, info.name, {
                     animations: HUB_STATION_ANIMATIONS,
                 });
-                if (!manager || !this.scene.isActive()) continue;
+                if (!manager || !alive()) continue;
                 const driver = new PMDAnimationDriver(this, manager);
                 const sprites = driver.initSprites(npc.x, npc.y);
                 driver.ensureAnimations();
