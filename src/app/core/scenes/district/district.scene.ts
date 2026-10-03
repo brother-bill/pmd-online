@@ -1,3 +1,4 @@
+import type { DistrictWorldArt } from './district-descriptor';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import type { LightingTarget, LightingRegistration, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
@@ -195,6 +196,7 @@ export abstract class DistrictScene extends BaseScene {
     player!: HubWorldPlayer;
 
     protected map!: DistrictMapData;
+    protected worldArt!: DistrictWorldArt;
     protected obstacles?: Phaser.Physics.Arcade.StaticGroup;
     protected playerCollider?: Phaser.Physics.Arcade.Collider;
     protected spawnPoint: MapPoint = { x: 0, y: 0 };
@@ -640,6 +642,7 @@ export abstract class DistrictScene extends BaseScene {
     /** Take the mounted map's numbers, then let the subclass read its own. */
     private adoptMap(mounted: MountedDistrictMap): void {
         this.map = mounted.data;
+        this.worldArt = mounted.art;
         this.obstacles = mounted.obstacles;
         this.exitRects = mounted.exits;
         this.spawnPoint = mounted.spawn;
@@ -929,9 +932,10 @@ export abstract class DistrictScene extends BaseScene {
      * out, the sleeping pond), declared per row rather than branched on here.
      */
     protected async createStations(): Promise<void> {
+        const currentVisit = this.lightingVisit.current();
         for (const station of this.districtStations()) {
             await this.createStation(station);
-            if (!this.scene.isActive()) return;
+            if (!currentVisit() || !this.scene.isActive()) return;
         }
     }
 
@@ -942,6 +946,7 @@ export abstract class DistrictScene extends BaseScene {
      * has to be staged exactly the way every other station was.
      */
     protected async createStation(station: DistrictStationDef): Promise<void> {
+        const currentVisit = this.lightingVisit.current();
         const point = this.stationPoint(station);
         // Runtime-added stations (the visitor) were never anchored, so record
         // the point here — `__pmdTestApi.districtStations()` reads this map,
@@ -956,7 +961,7 @@ export abstract class DistrictScene extends BaseScene {
         const castHidden = forgotten && (station.forgottenAs ?? 'hidden') === 'hidden';
         if (!castHidden) {
             await this.createStationSitter(station, point);
-            if (!this.scene.isActive()) return;
+            if (!currentVisit() || !this.scene.isActive()) return;
         }
 
         if (!station.npcId || castHidden) return;
@@ -971,11 +976,12 @@ export abstract class DistrictScene extends BaseScene {
                 station.npcName ?? station.key,
                 { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny },
             );
-            if (!manager || !this.scene.isActive()) return;
+            if (!manager || !currentVisit() || !this.scene.isActive()) return;
             // The manager is cached per SPECIES, so a variant switch is
             // global — but an already-playing idle keeps its own animation
             // key. Switch, start the idle, switch back.
             if (station.npcVariant) await manager.switchVariant(station.npcVariant);
+            if (!currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(point.x, point.y);
             driver.ensureAnimations();
@@ -1026,6 +1032,7 @@ export abstract class DistrictScene extends BaseScene {
      * three are the thing the player came to the yard to see.
      */
     private async createStationSitter(station: DistrictStationDef, point: MapPoint): Promise<void> {
+        const currentVisit = this.lightingVisit.current();
         const sitter = station.sitter;
         const seat = stationSitterPoint(station, point);
         if (!sitter || !seat) return;
@@ -1036,7 +1043,7 @@ export abstract class DistrictScene extends BaseScene {
                 sitter.npcName,
                 { animations: HUB_STATION_ANIMATIONS },
             );
-            if (!manager || !this.scene.isActive()) return;
+            if (!manager || !currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(seat.x, seat.y);
             driver.ensureAnimations();

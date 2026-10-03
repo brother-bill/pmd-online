@@ -1,4 +1,4 @@
-import { registerDistrictArt } from './district-lighting';
+import { districtArtVisit, registerDistrictArt } from './district-lighting';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
@@ -79,7 +79,8 @@ export async function mountMapDecorations(
 ): Promise<DistrictPropSet> {
     const sprites: Phaser.GameObjects.Sprite[] = [];
     const lighting: LightingRegistration[] = [];
-    const alive = opts.stillAlive ?? (() => true);
+    const visit = districtArtVisit(scene);
+    const alive = () => visit() && (opts.stillAlive?.() ?? true);
     const depth = opts.depth ?? DISTRICT_DEPTHS.prop;
     // One pass per SHEET, not per point: the Guild Grounds places 40 flowers
     // from two strips, and loading per point would be 40 waits on 2 fetches.

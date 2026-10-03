@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { lightingAtTime, mixTint } from '../../../shared/lib/lighting/lighting-clock';
 import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache, lightingCanvas } from '../../../shared/lib/lighting/lighting-textures';
@@ -17,11 +17,21 @@ export function registerDistrictArt(scene: object, target: LightingTarget): Ligh
     return active.get(scene)?.register(target);
 }
 
+/** Capture before an asset await, so old props cannot join a restarted scene. */
+export function districtArtVisit(scene: object): () => boolean {
+    const controller = active.get(scene);
+    return () => active.get(scene) === controller;
+}
+
 /** A fresh visit invalidates even continuations which resume after the scene restarts. */
 export class DistrictLightingVisit {
     private generation = 0;
     begin(): () => boolean {
-        const generation = ++this.generation;
+        this.generation++;
+        return this.current();
+    }
+    current(): () => boolean {
+        const generation = this.generation;
         return () => generation === this.generation;
     }
     cancel(): void { this.generation++; }
@@ -72,7 +82,7 @@ export function rasterTileWindows(
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Lighting canvas unavailable');
     ctx.imageSmoothingEnabled = false;
-    for (const layer of layers) {
+    for (const layer of [...layers].sort((a, b) => a.depth - b.depth)) {
         if (!layer.visible) continue;
         const matrix = layer.getWorldTransformMatrix();
         for (const row of layer.layer.data) for (const tile of row) {
@@ -206,7 +216,7 @@ export class DistrictLighting {
             opening: { ...seed.opening, x: seed.opening.x - left, y: seed.opening.y - top } }));
         const mask = await this.track(acquireWindowTexture(this.scene.textures, raster.texture, local));
         if (!mask || this.dead) return;
-        const image = this.scene.add.image(left + mask.x, top + mask.y, mask.texture.key, '__BASE').setOrigin(0).setDepth(depth);
+        const image = this.scene.add.image(left + mask.x, top + mask.y, mask.texture.key, '__BASE').setOrigin(0).setDepth(depth).setAlpha(0);
         this.emissions.push(image);
         this.tick();
     }

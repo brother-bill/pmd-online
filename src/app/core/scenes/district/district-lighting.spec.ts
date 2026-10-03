@@ -1,3 +1,5 @@
+import { mountMapDecorations } from './district-props';
+import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DistrictLighting, DistrictLightingVisit, cloneLightingTileLayer, rasterTileWindows, registerDistrictArt } from './district-lighting';
@@ -131,6 +133,35 @@ describe('district lighting integration', () => {
         expect(a.tile.tint).toBe(base.tint);
         expect(dayDusk.destroy).toHaveBeenCalledOnce();
         lightingCache(scene.textures).destroy();
+    });
+
+    it('registers decorative art but excludes readable signs, and cancels props pending across scene reuse', async () => {
+        const { scene } = sceneFixture(), time = clock();
+        const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        const sprites: LightingSpriteFixture[] = [];
+        Object.assign(scene.add, { sprite: () => {
+            const sprite = new LightingSpriteFixture(); sprites.push(sprite); return sprite;
+        } });
+        vi.spyOn(scene.textures, 'exists').mockReturnValue(true);
+        const loader = { exists: () => true, ensureLoaded: () => Promise.resolve(true), textureKey: () => 'prop' };
+        const props = await mountMapDecorations(scene, loader as unknown as SheetLoaderService, [
+            { name: 'Stump_Chair', x: 0, y: 0, props: {} },
+            { name: 'Sign', x: 8, y: 0, props: { readableText: true } },
+        ]);
+        expect(sprites[0].tintTopLeft).not.toBe(0xffffff);
+        expect(sprites[1].tintTopLeft).toBe(0xffffff);
+        props.destroy(); props.destroy();
+        expect(sprites[0].tintTopLeft).toBe(0xffffff);
+        expect(sprites[0].destroy).toHaveBeenCalledOnce();
+        let loaded!: (value: boolean) => void;
+        loader.ensureLoaded = () => new Promise(resolve => { loaded = resolve; });
+        const pending = mountMapDecorations(scene, loader as unknown as SheetLoaderService,
+            [{ name: 'Stump_Chair', x: 0, y: 0, props: {} }]);
+        lighting.destroy();
+        const next = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        loaded(true);
+        expect((await pending).count()).toBe(0);
+        next.destroy();
     });
 
     it('rasterizes owning tiles in world space, including placement, flips and rotation', () => {
