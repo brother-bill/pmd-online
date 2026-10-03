@@ -448,23 +448,25 @@ export class GuildGroundsScene extends DistrictScene {
         const stumpTables = this.map.stations
             .filter(station => station.name === 'stump_table')
             .map(station => ({ ...station, name: 'Stump_Table' }));
-        this.decorations = await mountMapDecorations(
+        const decorations = await mountMapDecorations(
             this,
             this.sheetLoader,
             [...this.map.decorations, ...stumpTables],
             { reducedMotion, stillAlive: alive },
         );
-        if (!alive()) return;
+        if (!alive()) { decorations.destroy(); return; }
+        this.decorations = decorations;
 
         // …which are also Spinda's Café's lawn tables (doc 45 §5.2): a berry
         // basket on each, just over the stump they stand on.
-        this.cafeBaskets = await mountMapDecorations(
+        const cafeBaskets = await mountMapDecorations(
             this,
             this.sheetLoader,
             picnicBaskets(stumpTables),
             { reducedMotion, stillAlive: alive, depth: DISTRICT_DEPTHS.prop + 0.01 },
         );
-        if (!alive()) return;
+        if (!alive()) { cafeBaskets.destroy(); return; }
+        this.cafeBaskets = cafeBaskets;
 
         // The Play Yard's three games get the same stump table the picnic
         // ground has — real art beats the square's placeholder primitive.
@@ -473,13 +475,13 @@ export class GuildGroundsScene extends DistrictScene {
             for (const station of NORTH_STATIONS.filter(row => row.table)) {
                 const point = this.stationPoint(station);
                 const table = this.add
-                        .sprite(
-                            point.x,
-                            point.y,
-                            this.sheetLoader.textureKey('objects', tableSheet),
-                            stillFrameName(tableSheet),
-                        )
-                        .setDepth(DISTRICT_DEPTHS.prop);
+                    .sprite(
+                        point.x,
+                        point.y,
+                        this.sheetLoader.textureKey('objects', tableSheet),
+                        stillFrameName(tableSheet),
+                    )
+                    .setDepth(DISTRICT_DEPTHS.prop);
                 this.registerLightingArt({ sprite: table, kind: 'actor' });
                 this.stationProps.push(table);
                 // The real table is standing there now — the primitive would
