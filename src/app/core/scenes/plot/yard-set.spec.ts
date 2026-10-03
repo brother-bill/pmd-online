@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
@@ -6,6 +6,13 @@ import { EXTERIOR_ID, exteriorSize } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import { AMBIENT_DEPTH } from '../hub-world/hub-ambient-props';
 import { buildYardSet, yardPropDepth, yardWalkerDepth } from './yard-set';
+import type { YardSetOptions } from './yard-set';
+import { flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
+import { LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
+import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { DistrictLighting } from '../district/district-lighting';
+
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
 /**
  * The yard, drawn on the outdoor map (design doc 31 §2.3, ticket D2).
@@ -17,9 +24,8 @@ import { buildYardSet, yardPropDepth, yardWalkerDepth } from './yard-set';
  * visitors, and the picture was simply missing.
  *
  * So this drives the real builder against a FAKE scene: what it asks Phaser
- * to add, where, at what size and at what depth. No Phaser at all is loaded
- * (nothing in this path imports it as a value), which is what keeps a render
- * spec a unit spec.
+ * to add, where, at what size and at what depth. Phaser uses the shared mock,
+ * while the lighting lifecycle runs against the real controller below.
  */
 
 // ─── the fake scene ───
@@ -248,6 +254,138 @@ describe('the yard draws its placed pieces on the outdoor map (doc 31 §2.3)', (
         // Flowers are `floor` layer: walkable decoration, and nothing casts a
         // shadow onto the ground it IS.
         expect(added.some(a => a.kind === 'ellipse')).toBe(false);
+    });
+});
+
+/** Real lighting lifecycle, with only Phaser's display objects replaced. */
+function lightingYard() {
+    const { scene, events, gameEvents } = sceneFixture();
+    const added: { kind: Added['kind']; art: LightingSpriteFixture }[] = [];
+    const make = (kind: Added['kind'], x: number, y: number, key: string = kind, frame = '__BASE') => {
+        const art = Object.assign(new LightingSpriteFixture(textureFixture(key)), {
+            setStrokeStyle() { return this; },
+            setName() { return this; },
+            setFlipX(this: LightingSpriteFixture, value: boolean) { this.flipX = value; return this; },
+            play() { return this; },
+        }).setPosition(x, y).setFrame(frame);
+        added.push({ kind, art });
+        return art;
+    };
+    Object.assign(scene.add, {
+        image: (x: number, y: number, key: string, frame?: string) => make('image', x, y, key, frame),
+        sprite: (x: number, y: number, key: string, frame?: string) => make('sprite', x, y, key, frame),
+        rectangle: (x: number, y: number) => make('rectangle', x, y),
+        ellipse: (x: number, y: number) => make('ellipse', x, y),
+    });
+    scene.textures.exists = () => true;
+    const clock = {
+        now: () => new Date(2026, 9, 3, 21),
+        profile: (profile: object) => profile,
+        subscribe: () => () => {},
+    } as unknown as TownLightingService;
+    const visit = () => DistrictLighting.create(scene, { lighting: {} }, clock)!;
+    onTestFinished(() => { events.emit('shutdown'); gameEvents.emit('destroy'); });
+    const draw = (room: RoomLayout, options: Partial<YardSetOptions> = {}) => buildYardSet({
+        scene, room, originX: ORIGIN.x, originY: ORIGIN.y,
+        debug: true, nameOf: def => def.label, propKey,
+        text: (x, y) => make('text', x, y) as unknown as Phaser.GameObjects.Text,
+        ...options,
+    });
+    return { added, events, visit, draw };
+}
+
+describe('placed yard artwork participates in outdoor lighting', () => {
+    it.each([false, true])('lights still art while excluding labels, placeholders and shadows (blob: %s)', blob => {
+        const { added, visit, draw, events } = lightingYard();
+        const lighting = visit();
+        const set = draw(yard([at('statue_guild', 0, 0), at('well', 2, 2)]), {
+            shadow: blob ? { texture: 'shadow-blob', frame: '__BASE' } : null,
+        });
+        events.emit('postupdate');
+        const sprite = added.find(({ art }) => art.texture.key === 'furniture-statue_guild')!.art;
+        expect(sprite.tintTopLeft).not.toBe(0xffffff);
+        const excluded = added.filter(({ art }) => art !== sprite);
+        expect(excluded.some(({ kind }) => kind === 'text')).toBe(true);
+        expect(excluded.some(({ art, kind }) => blob ? art.texture.key === 'shadow-blob' : kind === 'ellipse')).toBe(true);
+        for (const { art } of excluded) {
+            expect(art.tintTopLeft).toBe(0xffffff);
+            expect(art.listenerCount('destroy')).toBe(0);
+        }
+        lighting.suspend();
+        expect(sprite.tintTopLeft).toBe(0xffffff);
+        lighting.resume();
+        expect(sprite.tintTopLeft).not.toBe(0xffffff);
+        set.destroy();
+    });
+
+    it.each([false, true])('preserves flower tint and alpha, excluding the watering cue (glint: %s)', glint => {
+        const { added, visit, draw, events } = lightingYard();
+        const lighting = visit();
+        const day = '2026-10-03';
+        const flower = plantedFlower(at('flowers_town_1', 1, 1), day);
+        const look = flowerLook(flower, day)!;
+        const set = draw(yard([flower]), {
+            gardenDay: () => day,
+            glintArt: () => glint ? { texture: 'water-glint', frame: '__BASE' } : null,
+            animatedProp: () => ({ texture: 'flowers', stillFrame: '__BASE', anim: null,
+                frames: 2, spec: { fps: 6, loop: true } }),
+        });
+        const sprite = added.find(({ kind }) => kind === 'sprite')!.art;
+        const cue = added.find(({ art }) => art !== sprite)!.art;
+        const litTint = sprite.tintTopLeft;
+        expect(litTint).not.toBe(look.tint);
+        expect(sprite.alpha).toBe(look.alpha);
+        sprite.setFrame('next');
+        events.emit('postupdate');
+        expect(sprite.frame.name).toBe('next');
+        expect(sprite.tintTopLeft).toBe(litTint);
+        expect(cue.tintTopLeft).toBe(0xffffff);
+        expect(cue.listenerCount('destroy')).toBe(0);
+        lighting.suspend();
+        expect(sprite.tintTopLeft).toBe(look.tint);
+        lighting.resume();
+        expect(sprite.tintTopLeft).toBe(litTint);
+        set.destroy();
+    });
+
+    it('releases replaced furniture and repeated visits without updating destroyed sprites', () => {
+        const { added, visit, draw, events } = lightingYard();
+        for (let i = 0; i < 3; i++) {
+            const lighting = visit();
+            const set = draw(yard([at('statue_guild', 0, 0)]));
+            const first = added.at(-1)!.art;
+            expect(first.tintTopLeft).not.toBe(0xffffff);
+            expect(first.listenerCount('destroy')).toBe(1);
+            set.refresh(yard([at('statue_guild', 3, 2)]));
+            const replacement = added.at(-1)!.art;
+            expect(first.destroy).toHaveBeenCalledOnce();
+            expect(first.listenerCount('destroy')).toBe(0);
+            expect(replacement.tintTopLeft).not.toBe(0xffffff);
+            events.emit('postupdate');
+            expect(first.tintTopLeft).toBe(0xffffff);
+            set.refresh(yard([]));
+            expect(replacement.destroy).toHaveBeenCalledOnce();
+            expect(replacement.listenerCount('destroy')).toBe(0);
+            set.refresh(yard([at('statue_guild', 1, 1)]));
+            const last = added.at(-1)!.art;
+            events.emit('shutdown');
+            lighting.destroy();
+            expect(last.tintTopLeft).toBe(0xffffff);
+            expect(last.listenerCount('destroy')).toBe(0);
+            expect(events.listenerCount('postupdate')).toBe(0);
+            set.destroy();
+        }
+        expect(added.every(({ art }) => art.destroy.mock.calls.length === 1)).toBe(true);
+    });
+
+    it('leaves artwork unchanged without an outdoor controller', () => {
+        const { added, draw } = lightingYard();
+        const set = draw(yard([at('statue_guild', 0, 0)]));
+        for (const { art } of added) {
+            expect(art.tintTopLeft).toBe(0xffffff);
+            expect(art.listenerCount('destroy')).toBe(0);
+        }
+        set.destroy();
     });
 });
 
