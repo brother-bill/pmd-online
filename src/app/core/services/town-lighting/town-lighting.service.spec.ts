@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { installLightingDebug, TownLightingService, type TownLightingDebug } from './town-lighting.service';
 
@@ -67,5 +68,67 @@ describe('town lighting client clock', () => {
         expect(service.now().getHours()).toBe(new Date().getHours());
         oldHook.clear();
         expect(update).not.toHaveBeenCalled();
+    });
+});
+
+describe('Always daytime lighting preference', () => {
+    it('refreshes all live subscribers with neutral daylight, then the current clock frame', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        const service = TestBed.inject(TownLightingService);
+        const settings = TestBed.inject(UiSettingsService);
+        const profile = service.profile({});
+        const readFrame = () => lightingAtTime(service.now(), profile);
+        const first = vi.fn(readFrame), second = vi.fn(readFrame);
+        service.subscribe(first);
+        service.subscribe(second);
+        TestBed.tick();
+        expect(first.mock.results.at(-1)?.value.duskMix).toBe(1);
+        first.mockClear(); second.mockClear();
+        settings.setAlwaysDaytime(true);
+        TestBed.tick();
+        const neutral = lightingAtTime(new Date(), { alwaysDaytime: true });
+        expect(first).toHaveReturnedWith(neutral);
+        expect(second).toHaveReturnedWith(neutral);
+        expect(first).toHaveBeenCalledOnce();
+        // Time passes while daylight is held; disabling must not restore a stale frame.
+        vi.setSystemTime(new Date(2026, 9, 4, 6, 30));
+        settings.setAlwaysDaytime(false);
+        TestBed.tick();
+        expect(first.mock.results.at(-1)?.value).toEqual(lightingAtTime(new Date(), {}));
+        expect(second.mock.results.at(-1)?.value).toEqual(lightingAtTime(new Date(), {}));
+    });
+
+    it('takes precedence over the debug clock without clearing it and keeps motion independent', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        const service = TestBed.inject(TownLightingService);
+        const settings = TestBed.inject(UiSettingsService);
+        const profile = service.profile({});
+        settings.setReduceMotion(true);
+        host.__pmdLighting!.setHour(21);
+        settings.setAlwaysDaytime(true);
+        expect(lightingAtTime(service.now(), profile)).toEqual(lightingAtTime(new Date(), { alwaysDaytime: true }));
+        host.__pmdLighting!.setHour(22);
+        settings.setReduceMotion(false);
+        expect(profile.reducedMotion).toBe(false);
+        expect(lightingAtTime(service.now(), profile).lightModulation).toBe(1);
+        settings.setAlwaysDaytime(false);
+        expect(service.now().getHours()).toBe(22);
+        expect(lightingAtTime(service.now(), profile).duskMix).toBe(1);
+        settings.setReduceMotion(true);
+        expect(lightingAtTime(service.now(), profile).lightModulation).toBe(1);
+        host.__pmdLighting!.clear();
+        expect(lightingAtTime(service.now(), profile)).toEqual(lightingAtTime(new Date(), { reducedMotion: true }));
+    });
+
+    it('retains authored daytime and reduced-motion restrictions', () => {
+        const service = TestBed.inject(TownLightingService);
+        const settings = TestBed.inject(UiSettingsService);
+        settings.setAlwaysDaytime(false);
+        settings.setReduceMotion(false);
+        const profile = service.profile({ alwaysDaytime: true, reducedMotion: true });
+        expect(profile.alwaysDaytime).toBe(true);
+        expect(profile.reducedMotion).toBe(true);
     });
 });
