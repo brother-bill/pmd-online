@@ -29,6 +29,7 @@ const methods = PlotScene.prototype as unknown as {
     viewTerrain(): ReturnType<typeof terrainFor>;
     viewStructure(): ReturnType<typeof houseForTier>;
     createStructure(): Promise<void>;
+    watchYard(): void;
     mountRoom(): Promise<void>;
     handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
     stageRoom(room: object): void;
@@ -124,6 +125,66 @@ describe('plot lighting profiles', () => {
 });
 
 describe('plot lighting lifecycle', () => {
+    it('replaces the actual house sprite and discards a superseded house load', async () => {
+        let selected = houseForTier('house', 1);
+        const sprites: LightingSpriteFixture[] = [];
+        const registrations = vi.fn();
+        let finishFirst!: (loaded: boolean) => void;
+        const subject = {
+            structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
+            anchors: { door: { x: 200, y: 300 } }, viewStructure: () => selected,
+            scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }),
+            sheetLoader: {
+                exists: () => true, textureKey: (_category: string, sheet: string) => sheet,
+                ensureLoaded: vi.fn().mockImplementationOnce(() => new Promise<boolean>(resolve => { finishFirst = resolve; }))
+                    .mockResolvedValue(true),
+            },
+            textures: { exists: () => true },
+            add: { sprite: (x: number, y: number, key: string) => {
+                const profile = HOUSE_LIGHTING[selected.id];
+                const sprite = new LightingSpriteFixture(textureFixture(key, profile.width, profile.height)).setPosition(x, y);
+                sprites.push(sprite); return sprite;
+            } },
+            registerLightingArt: registrations,
+        };
+        const stale = methods.createStructure.call(subject);
+        selected = houseForTier('house', 0);
+        await methods.createStructure.call(subject);
+        finishFirst(true); await stale;
+        expect(sprites).toHaveLength(1);
+        expect(registrations.mock.calls[0][0]).toMatchObject({ windows: [], emissive: false });
+        selected = houseForTier('house', 1);
+        await methods.createStructure.call(subject);
+        expect(sprites[0].destroy).toHaveBeenCalledOnce();
+        expect(sprites[1].frame.name).toBe('__BASE');
+        expect(registrations.mock.calls[1][0]).toMatchObject({
+            sprite: sprites[1], windows: HOUSE_LIGHTING.house.openings, emissive: true,
+        });
+    });
+
+    it('watches host layout/house changes and redraws the yard in its new geometry', () => {
+        let refresh!: () => void;
+        const destroy = vi.fn(), redraw = vi.fn().mockResolvedValue(undefined);
+        const subject = {
+            visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
+            terrains: { house: vi.fn(), def: vi.fn() },
+            sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
+            restageForTerrain: () => false,
+            structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),
+            yardOrigin: { x: 0, y: 0 }, yardSet: { destroy },
+            refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
+            createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
+            yardSize: () => ({ w: 8, h: 4 }),
+            plotCrashReports: { reportRejection: () => vi.fn() },
+        };
+        methods.watchYard.call(subject); refresh();
+        expect(destroy).toHaveBeenCalledOnce();
+        expect(subject.createStructure).toHaveBeenCalledOnce(); expect(redraw).toHaveBeenCalledOnce();
+        refresh();
+        expect(subject.createStructure).toHaveBeenCalledOnce(); expect(redraw).toHaveBeenCalledTimes(2);
+        expect(subject.visits.snapshot).toHaveBeenCalledTimes(2);
+    });
+
     it('grades both snow layers and animated frame changes without touching labels or room effects', async () => {
         const { scene, lighting, events } = setup();
         const below = new LightingSpriteFixture(), above = new LightingSpriteFixture();

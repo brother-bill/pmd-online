@@ -118,6 +118,7 @@ import type { TableDialogData } from '../../../shared/components/dialog/table-di
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { districtArtVisit } from '../district/district-lighting';
 import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
+import { CrashReportService } from '../../services/crash-report/crash-report.service';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -247,6 +248,7 @@ export class PlotScene extends DistrictScene {
     private readonly records = inject(TownRecordsService);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
+    private readonly plotCrashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
 
     /** The plot's ground is a save read, so `preload` cannot know it. */
@@ -705,7 +707,7 @@ export class PlotScene extends DistrictScene {
             // already has frame 0 of both composited (the Landing's rule, H3), so
             // holding the fade-in on two CDN fetches trades a visible delay for a
             // ripple and a flower.
-        void this.createCampScenery();
+            void this.createCampScenery().catch(this.plotCrashReports.reportRejection('PlotScene.createCampScenery'));
             // A camp we arrived on by restarting the scene (a visit begun, or a
             // visit ended) owes the player the line that says where they are.
             void this.saySettledLine();
@@ -1287,9 +1289,9 @@ export class PlotScene extends DistrictScene {
                     this.yardSet?.destroy();
                     this.yardSet = undefined;
                 }
-                if (changed) void this.createStructure();
+                if (changed) void this.createStructure().catch(this.plotCrashReports.reportRejection('PlotScene.createStructure'));
                 else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
-                void this.refreshYard();
+                void this.refreshYard().catch(this.plotCrashReports.reportRejection('PlotScene.refreshYard'));
             });
         });
     }
