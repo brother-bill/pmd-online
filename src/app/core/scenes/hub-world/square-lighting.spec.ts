@@ -13,7 +13,6 @@ import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../
 import { SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
 import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
 import { HubWorldScene } from './hub-world.scene';
-import * as paintedWater from '../district/district-painted-water';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -168,29 +167,46 @@ describe('square local-day integration', () => {
 
     it('registers the mounted river and named bridge art, excludes overheads, and rejects an old visit', async () => {
         const h = harness(1050);
-        const river = Object.assign(new LightingSpriteFixture(), { play: vi.fn() });
-        const bridge = new LightingSpriteFixture();
+        const painting = textureFixture('tiles', 944, 704);
+        const water = textureFixture(`district:${HUB_DESCRIPTOR.key}:water-shimmer`, 32, 8);
+        water.customData = { waterBounds: { x: 128, y: 208, w: 8, h: 8 } };
+        water.add('0', 0, 0, 0, 8, 8);
         const overhead = new LightingSpriteFixture();
-        const mounted = { sprite: river.asSprite(), destroy: vi.fn() };
-        const mount = vi.spyOn(paintedWater, 'mountPaintedWater').mockResolvedValue(mounted);
-        const getByName = vi.fn((name: string) => name === `${HUB_DESCRIPTOR.key}:water-above-0` ? bridge : overhead);
+        const names = new Map<string, LightingSpriteFixture>();
+        const originals: LightingSpriteFixture[] = [];
+        const make = (texture: Phaser.Textures.Texture, frame: string) => {
+            const sprite = Object.assign(new LightingSpriteFixture(texture).setFrame(frame), {
+                play: vi.fn(),
+                setName: (name: string) => { names.set(name, sprite); return sprite; },
+            });
+            originals.push(sprite);
+            return sprite;
+        };
+        const getByName = vi.fn((name: string) => names.get(name) ?? overhead);
+        // Real mountPaintedWater, with a warm cached atlas: no CDN or module spy.
         const scene = {
             hubVisitId: 1, descriptor: HUB_DESCRIPTOR, assetService: {},
             scene: { isActive: () => true }, children: { getByName },
+            textures: { exists: () => true, get: (key: string) => key === 'tiles' ? painting : water },
+            anims: { exists: () => true },
+            add: {
+                sprite: () => make(water, '0'),
+                image: (_x: number, _y: number, _key: string, frame: string) => make(painting, frame),
+            },
             registerLightingArt: h.lighting.register.bind(h.lighting),
         };
         await call(scene, 'createRiver');
         await h.lighting.ready();
-        expect(river.tintTopLeft).not.toBe(0xffffff);
-        expect(bridge.tintTopLeft).not.toBe(0xffffff);
+        expect(originals[0].tintTopLeft).not.toBe(0xffffff);
+        expect(originals[1].tintTopLeft).not.toBe(0xffffff);
         expect(overhead.tintTopLeft).toBe(0xffffff);
+        expect(painting.firstFrame).toBe('__BASE');
         expect(getByName).toHaveBeenCalledExactlyOnceWith(`${HUB_DESCRIPTOR.key}:water-above-0`);
-        let resolve!: (value: typeof mounted) => void;
-        mount.mockImplementation(() => new Promise(done => { resolve = done; }));
         const pending = call(scene, 'createRiver');
         scene.hubVisitId++;
-        resolve(mounted); await pending;
-        expect(mounted.destroy).toHaveBeenCalledOnce();
+        await pending;
+        expect(originals[2].destroy).toHaveBeenCalledOnce();
+        expect(originals[3].destroy).toHaveBeenCalledOnce();
         expect(getByName).toHaveBeenCalledTimes(1);
         h.close();
     });
