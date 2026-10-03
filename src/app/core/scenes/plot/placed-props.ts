@@ -16,6 +16,7 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../../../shared/lib/home/garden';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
+import { registerDistrictArt } from '../district/district-lighting';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).
@@ -164,6 +165,9 @@ export function drawPlacedItem(
             phase: cellPhase(item.x, item.y),
             reducedMotion: options.reducedMotion || look?.still,
         });
+        // Capture the flower's semantic tint before outdoor lighting composes
+        // it. Sprite destruction releases the registration on every redraw.
+        registerDistrictArt(scene, { sprite, kind: 'actor' });
         out.push(sprite);
         if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
         return out;
@@ -179,6 +183,9 @@ export function drawPlacedItem(
         // 2- and 4-rotation props reuse the same art mirrored; a real
         // directional sheet replaces this when the art lands.
         if (box.flipX) sprite.setFlipX(true);
+        // Only the artwork participates: existing shadows and readable
+        // placeholder labels stay outside the district lighting pass.
+        registerDistrictArt(scene, { sprite, kind: 'actor' });
         out.push(sprite);
         return out;
     }
