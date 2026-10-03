@@ -10,7 +10,28 @@ import type {
 
 const controllers = new WeakMap<object, TownLighting>();
 const managerHooks = new WeakSet<object>();
+const crossfadeModes = new WeakMap<object, number>();
 const config = BALANCE.lighting;
+
+/** Add the dusk RGB contribution without changing the alpha established by the day draw.
+ * Phaser 4.2's addBlendMode discards separate alpha factors, so append the documented
+ * blend-parameter shape directly. One mode per renderer, not one per sprite/scene.
+ */
+export function lightingCrossfadeMode(scene: Phaser.Scene): number | null {
+    const renderer = scene.game.renderer;
+    if (!renderer || !('gl' in renderer)) return null;
+    const cached = crossfadeModes.get(renderer);
+    if (cached !== undefined) return cached;
+    try {
+        const gl = renderer.gl;
+        const mode = renderer.blendModes.push({
+            ...renderer.blendModes[Phaser.BlendModes.NORMAL],
+            func: [gl.ONE, gl.ONE, gl.ZERO, gl.ONE],
+        }) - 1;
+        crossfadeModes.set(renderer, mode);
+        return mode;
+    } catch { return null; }
+}
 
 export function composeLightingTint(base: number, lighting: number): number {
     let result = 0;
@@ -44,8 +65,6 @@ interface TargetState {
     target: LightingTarget;
     base: CornerTints;
     mode: number;
-    alpha: number;
-    lastAlpha: number;
     texture: Phaser.Textures.Texture;
     release: (() => void)[];
     dusk?: Phaser.GameObjects.Image;
@@ -68,6 +87,7 @@ export class TownLighting implements LightingRenderer {
     private dead = false;
     private sleeping = false;
     private frame: LightingFrame;
+    private readonly crossfadeMode: number | null;
     private readonly tick = (): void => this.update(lightingAtTime(this.now(), this.profile));
     private readonly sleep = (): void => this.suspend();
     private readonly wake = (): void => this.resume();
@@ -81,6 +101,7 @@ export class TownLighting implements LightingRenderer {
         if (controllers.has(scene)) throw new Error('An outdoor lighting controller already owns this scene');
         controllers.set(scene, this);
         this.frame = lightingAtTime(now(), profile);
+        this.crossfadeMode = lightingCrossfadeMode(scene);
         if (!managerHooks.has(scene.textures)) {
             managerHooks.add(scene.textures);
             const textures = scene.textures;
@@ -103,13 +124,19 @@ export class TownLighting implements LightingRenderer {
             this.leases.push(lease);
             void lease.ready.then(resource => {
                 if (!resource || this.dead) return;
-                for (const pool of profile.pools ?? []) {
-                    const sprite = scene.add.image(pool.x, pool.y, resource.texture.key, '__BASE')
-                        .setDisplaySize(pool.width ?? config.glow.poolWidth, pool.height ?? config.glow.poolHeight)
-                        .setDepth(pool.depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-                    this.pools.push({ sprite, strength: pool.strength ?? 1 });
+                try {
+                    for (const pool of profile.pools ?? []) {
+                        const sprite = scene.add.image(pool.x, pool.y, resource.texture.key, '__BASE')
+                            .setDisplaySize(pool.width ?? config.glow.poolWidth, pool.height ?? config.glow.poolHeight)
+                            .setDepth(pool.depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+                        this.pools.push({ sprite, strength: pool.strength ?? 1 });
+                    }
+                    this.update(this.frame);
+                } catch {
+                    for (const pool of this.pools) pool.sprite.destroy();
+                    this.pools.length = 0;
+                    lease.release();
                 }
-                this.update(this.frame);
             });
         }
         this.update(this.frame);
@@ -121,13 +148,13 @@ export class TownLighting implements LightingRenderer {
         if ([...this.targets].some(state => state.target.sprite === target.sprite)) throw new Error('Lighting target already registered');
         const sprite = target.sprite;
         const state: TargetState = { target, base: tints(sprite), mode: sprite.tintMode,
-            alpha: sprite.alpha, lastAlpha: sprite.alpha, texture: sprite.texture, release: [], dead: false };
+            texture: sprite.texture, release: [], dead: false };
         this.targets.add(state);
         const destroy = (): void => this.remove(state);
         sprite.once(Phaser.GameObjects.Events.DESTROY, destroy);
         state.release.push(() => sprite.off(Phaser.GameObjects.Events.DESTROY, destroy));
         if (target.projectedShadow) state.shadow = this.scene.add.graphics();
-        if (target.kind === 'surface') this.prepareSurface(state);
+        if (target.kind === 'surface' && !this.profile.alwaysDaytime) this.prepareSurface(state);
         if (target.emissive && target.lightDepth !== undefined) {
             this.use(state, acquireGlowTexture(this.scene.textures), resource => {
                 state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
@@ -150,15 +177,24 @@ export class TownLighting implements LightingRenderer {
     private use(state: TargetState, lease: TextureLease<BakedTexture>, accept: (resource: BakedTexture) => void): void {
         state.release.push(() => lease.release());
         void lease.ready.then(resource => {
-            if (!resource || state.dead || this.dead || state.target.sprite.texture !== state.texture) return;
+            if (!resource || state.dead || this.dead || state.target.sprite.texture !== state.texture) {
+                lease.release();
+                return;
+            }
             try { accept(resource); }
-            catch { lease.release(); } // Allocation failure leaves the original art usable.
+            catch {
+                state.dusk?.destroy(); state.dusk = undefined;
+                state.window?.destroy(); state.window = undefined;
+                state.bloom?.destroy(); state.bloom = undefined;
+                lease.release(); // Allocation failure leaves the original art usable with composed tint.
+            }
             if (!this.sleeping) this.renderTarget(state);
         });
     }
     private prepareSurface(state: TargetState): void {
-        this.use(state, acquireDuskTexture(this.scene.textures, state.texture), resource => {
-            state.dusk = this.scene.add.image(0, 0, resource.texture.key, '__BASE').setAlpha(0);
+        if (this.crossfadeMode !== null) this.use(state, acquireDuskTexture(this.scene.textures, state.texture), resource => {
+            state.dusk = this.scene.add.image(0, 0, resource.texture.key, '__BASE').setAlpha(0)
+                .setBlendMode(this.crossfadeMode ?? Phaser.BlendModes.NORMAL);
             // Equal depth preserves the source's y-band. Put the paired draw immediately above its owner.
             this.scene.children.moveAbove(state.dusk, state.target.sprite);
         });
@@ -196,24 +232,24 @@ export class TownLighting implements LightingRenderer {
     private renderTarget(state: TargetState): void {
         const { sprite } = state.target;
         if (state.dead || this.sleeping) return;
-        if (sprite.alpha !== state.lastAlpha) state.alpha = sprite.alpha;
         const frame = this.frame;
         const grade = mixTint(0xffffff, config.grade.actorTint, frame.duskMix);
         const tint = composeLightingTint(frame.tint, grade);
-        const paired = state.dusk && sprite.texture === state.texture && state.dusk.texture.has(sprite.frame.name);
+        const paired = state.dusk && sprite.texture === state.texture && state.dusk.texture.has(sprite.frame.name)
+            && sprite.blendMode === Phaser.BlendModes.NORMAL
+            && (state.mode === Phaser.TintModes.MULTIPLY || state.mode === Phaser.TintModes.FILL);
         if (paired && state.dusk) {
             syncLightingDraw(sprite, state.dusk);
-            applyTint(sprite, state.base, frame.tint, state.mode);
+            // Keep source alpha exactly intact; only its RGB contribution fades.
+            applyTint(sprite, state.base, mixTint(0x000000, frame.tint, 1 - frame.duskMix), state.mode);
             applyTint(state.dusk, state.base, frame.tint, state.mode);
-            sprite.setAlpha(state.alpha * (1 - frame.duskMix));
-            state.dusk.setAlpha(state.alpha * frame.duskMix);
+            state.dusk.setAlpha(sprite.alpha * frame.duskMix);
+            this.scene.children.moveAbove(state.dusk, sprite);
         } else {
             state.dusk?.setVisible(false);
-            sprite.setAlpha(state.alpha);
             applyTint(sprite, state.base, tint, state.mode);
         }
-        state.lastAlpha = sprite.alpha;
-        const emission = frame.emissiveStrength * frame.lightModulation * state.alpha;
+        const emission = frame.emissiveStrength * frame.lightModulation * sprite.alpha;
         if (state.window && state.windowResource) {
             // Authored openings address the base painting, not arbitrary animation/atlas slices.
             const visible = sprite.visible && sprite.texture === state.texture && sprite.frame.name === '__BASE';
@@ -231,11 +267,11 @@ export class TownLighting implements LightingRenderer {
         if (state.shadow) {
             state.shadow.clear().setDepth(sprite.depth).setVisible(sprite.visible)
                 .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY);
-            // Authored ellipse footprint projected along the clock vector; existing shadows are untouched.
+            // Authored footprint projected along the clock vector; existing shadows are untouched.
             if (frame.shadow.x || frame.shadow.y) {
                 const w = config.shadows.actorWidth * Math.abs(sprite.scaleX);
                 const h = config.shadows.actorHeight * Math.abs(sprite.scaleY);
-                state.shadow.fillStyle(config.shadows.colour, config.shadows.opacity * state.alpha);
+                state.shadow.fillStyle(config.shadows.colour, config.shadows.opacity * sprite.alpha);
                 fillPolygon(state.shadow, [
                     { x: sprite.x - w / 2, y: sprite.y }, { x: sprite.x + w / 2, y: sprite.y },
                     { x: sprite.x + frame.shadow.x + w / 2, y: sprite.y + frame.shadow.y + h },
@@ -247,9 +283,6 @@ export class TownLighting implements LightingRenderer {
     }
     private restore(state: TargetState): void {
         const sprite = state.target.sprite;
-        if (sprite.alpha !== state.lastAlpha) state.alpha = sprite.alpha;
-        sprite.setAlpha(state.alpha);
-        state.lastAlpha = state.alpha;
         applyTint(sprite, state.base, 0xffffff, state.mode);
     }
     suspend(): void {

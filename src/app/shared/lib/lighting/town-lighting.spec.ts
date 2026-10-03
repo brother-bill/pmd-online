@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canvasFixture, LightingSpriteFixture, sceneFixture } from './lighting-test-fixtures';
 import { lightingAtMinute } from './lighting-clock';
-import { composeLightingTint, registerOutdoorPokemon, TownLighting } from './town-lighting';
+import { composeLightingTint, lightingCrossfadeMode, registerOutdoorPokemon, TownLighting } from './town-lighting';
 import { lightingCache } from './lighting-textures';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
     Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
     GameObjects: { Events: { DESTROY: 'destroy' } },
-    BlendModes: { ADD: 1 },
+    BlendModes: { NORMAL: 0, ADD: 1 },
 }));
 afterEach(() => vi.restoreAllMocks());
 async function settled(): Promise<void> { for (let i = 0; i < 8; i++) await Promise.resolve(); }
@@ -20,6 +20,22 @@ function fakeCanvas(): ReturnType<typeof canvasFixture> {
     return canvas;
 }
 describe('scene-owned outdoor lighting', () => {
+    it('crossfades RGB while preserving source and destination alpha, including translucent art', () => {
+        const { scene } = sceneFixture();
+        const mode = lightingCrossfadeMode(scene);
+        expect(lightingCrossfadeMode(scene)).toBe(mode);
+        const factors = scene.game.renderer.blendModes[mode!].func as number[];
+        expect(factors).toEqual([1, 1, 0, 1]);
+        for (const alpha of [0, 0.4, 1]) for (const mix of [0, 0.5, 1]) {
+            const day = 0.8, dusk = 0.3, background = 0.2, backgroundAlpha = 0.5;
+            const dayRgb = day * (1 - mix) * alpha + background * (1 - alpha);
+            const duskRgb = dusk * mix * alpha;
+            expect(duskRgb * factors[0] + dayRgb * factors[1])
+                .toBeCloseTo((day * (1 - mix) + dusk * mix) * alpha + background * (1 - alpha));
+            const dayAlpha = alpha + backgroundAlpha * (1 - alpha);
+            expect(alpha * mix * factors[2] + dayAlpha * factors[3]).toBe(dayAlpha);
+        }
+    });
     it('composes semantic corner tints without compounding, preserves alpha/variant and restores on teardown', () => {
         const { scene } = sceneFixture(), sprite = new LightingSpriteFixture();
         sprite.setTint(0x999999, 0xabcdef, 0x123456, 0xffccaa).setTintMode(1).setAlpha(0.85);
@@ -61,7 +77,11 @@ describe('scene-owned outdoor lighting', () => {
             originX: 0.2, originY: 0.8, rotation: 0.5, flipX: true, depth: 90, alpha: 1 });
         for (let i = 0; i < 100; i++) controller.update(lightingAtMinute(1000 + i));
         expect(canvas.read).toHaveBeenCalledTimes(1); expect(scene.textures.create).toHaveBeenCalledTimes(1);
-        expect(sprite.parentContainer).toBeNull(); controller.destroy(); expect(sprite.alpha).toBe(1);
+        expect(sprite.parentContainer).toBeNull(); expect(sprite.alpha).toBe(1);
+        sprite.setAlpha(0.4);
+        controller.update({ ...lightingAtMinute(600), duskMix: 0.5 });
+        expect(sprite.alpha).toBe(0.4); expect(draws[0].alpha).toBe(0.2);
+        controller.destroy(); expect(sprite.alpha).toBe(0.4);
         expect(draws[0].destroy).toHaveBeenCalledTimes(1); lightingCache(scene.textures).destroy();
     });
     it('resamples injected time after sleep/focus and handles clock jumps, with daytime override', () => {
@@ -75,6 +95,7 @@ describe('scene-owned outdoor lighting', () => {
         date = new Date(2026, 1, 2, 21); gameEvents.emit('focus'); expect(sprite.tintTopLeft).not.toBe(0xffffff);
         date = new Date(2026, 1, 2, 10); events.emit('postupdate'); expect(sprite.tintTopLeft).toBe(0xffffff);
         events.emit('shutdown'); gameEvents.emit('focus'); expect(sprite.tintTopLeft).toBe(0xffffff);
+        expect(events.eventNames()).toEqual([]); expect(gameEvents.listenerCount('focus')).toBe(0);
         const day = new TownLighting(scene, { alwaysDaytime: true });
         day.register({ kind: 'actor', sprite: sprite.asSprite() }); day.update(lightingAtMinute(1260));
         expect(sprite.tintTopLeft).toBe(0xffffff); day.destroy(); controller.destroy();
@@ -112,7 +133,19 @@ describe('scene-owned outdoor lighting', () => {
         controller.destroy(); controller.destroy(); await settled();
         expect(draws).toHaveLength(0); expect(canvas.read).not.toHaveBeenCalled(); expect(lightingCache(scene.textures).bytes).toBe(0);
     });
-    it('retains tint-only lighting when canvas access fails', async () => {
+    it('does not allocate a dusk copy for a renderer without separate blending or always-daytime mode', async () => {
+        const canvas = fakeCanvas(), { scene } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const day = new TownLighting(scene, { alwaysDaytime: true });
+        day.register({ kind: 'surface', sprite: sprite.asSprite() }); await settled();
+        expect(canvas.read).not.toHaveBeenCalled(); day.destroy();
+        Object.assign(scene.game, { renderer: {} });
+        const fallback = new TownLighting(scene);
+        fallback.register({ kind: 'surface', sprite: sprite.asSprite() }); await settled();
+        fallback.update(lightingAtMinute(1260));
+        expect(canvas.read).not.toHaveBeenCalled(); expect(sprite.alpha).toBe(1);
+        expect(sprite.tintTopLeft).not.toBe(0xffffff); fallback.destroy();
+    });
+    it('retains tint-only lighting when canvas access fails' , async () => {
         vi.spyOn(document, 'createElement').mockImplementation(() => { throw new Error('allocation'); });
         const { scene, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
         const controller = new TownLighting(scene); controller.register({ kind: 'surface', sprite: sprite.asSprite() });

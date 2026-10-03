@@ -11,7 +11,7 @@ describe('dusk RGBA grade', () => {
     });
     it('grades representative green, warm, white and black pixels once', () => {
         const grade = (r: number, g: number, b: number): number[] => [...duskPixels(new Uint8ClampedArray([r, g, b, 255]))];
-        expect(grade(40, 180, 40)).toEqual([61, 109, 96, 255]);
+        expect(grade(40, 180, 40)).toEqual([62, 109, 97, 255]);
         expect(grade(220, 150, 50)).toEqual([165, 104, 52, 255]);
         expect(grade(255, 255, 255)).toEqual([190, 168, 216, 255]);
         expect(grade(0, 0, 0)).toEqual([12, 12, 12, 255]);

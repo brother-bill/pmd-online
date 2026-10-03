@@ -13,7 +13,14 @@ export function canvasFixture(): { make: CanvasFactory; read: ReturnType<typeof 
         const ctx = {
             imageSmoothingEnabled: true,
             drawImage: vi.fn(),
-            getImageData: () => { read(); return { data }; },
+            getImageData: () => {
+                read();
+                if (data.length !== canvas.width * canvas.height * 4) {
+                    data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+                    for (let i = 0; i < data.length; i += 4) data.set([30, 50, 30, 255], i);
+                }
+                return { data };
+            },
             createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
             putImageData: (image: { data: Uint8ClampedArray }) => { data = image.data; },
         };
@@ -64,7 +71,7 @@ export class LightingSpriteFixture extends TestEventEmitter {
     originX = 0.5; originY = 0.5; rotation = 0; depth = 7; alpha = 1; visible = true;
     flipX = false; flipY = false; scrollFactorX = 1; scrollFactorY = 1;
     tintTopLeft = 0xffffff; tintTopRight = 0xffffff; tintBottomLeft = 0xffffff; tintBottomRight = 0xffffff;
-    tintMode = 0; parentContainer = null;
+    blendMode = 0; tintMode = 0; parentContainer = null;
     frame = { name: '__BASE' };
     readonly destroy = vi.fn(() => { this.emit('destroy'); });
     constructor(public texture = textureFixture()) { super(); }
@@ -79,7 +86,7 @@ export class LightingSpriteFixture extends TestEventEmitter {
     setDepth(value: number): this { this.depth = value; return this; }
     setAlpha(value: number): this { this.alpha = value; return this; }
     setVisible(value: boolean): this { this.visible = value; return this; }
-    setBlendMode(_value: number): this { return this; }
+    setBlendMode(value: number): this { this.blendMode = value; return this; }
     setTint(a: number, b = a, c = a, d = a): this {
         this.tintTopLeft = a; this.tintTopRight = b; this.tintBottomLeft = c; this.tintBottomRight = d; return this;
     }
@@ -92,7 +99,9 @@ export function sceneFixture(): { scene: Phaser.Scene; draws: LightingSpriteFixt
     const draws: LightingSpriteFixture[] = [];
     const polygons = vi.fn();
     const scene = {
-        textures, events, game: { events: gameEvents },
+        textures, events, game: { events: gameEvents, renderer: {
+            gl: { ONE: 1, ZERO: 0 }, blendModes: [{ enabled: true, equation: [32774, 32774], func: [1, 771, 1, 771] }],
+        } },
         children: { moveAbove: vi.fn(), moveBelow: vi.fn() },
         add: {
             image: (_x: number, _y: number, key: string) => {
