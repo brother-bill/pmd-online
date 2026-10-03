@@ -14,6 +14,7 @@ import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { DistrictLighting, registerDistrictArt } from '../district/district-lighting';
+import { DistrictScene } from '../district/district.scene';
 import { readDistrictMap } from '../district/district-map';
 import { districtCacheKey } from '../district/district-descriptor';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -34,6 +35,7 @@ const methods = PlotScene.prototype as unknown as {
     mountRoom(): Promise<void>;
     handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
     stageRoom(room: object): void;
+    onShutdown(): void;
 };
 
 function setup() {
@@ -48,7 +50,7 @@ function setup() {
     vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
         tag === 'canvas' ? canvas.make(8, 8) : create(tag, options));
     const lighting = DistrictLighting.create(fixture.scene, litPlotDescriptor(terrainFor('forest')), clock)!;
-    return { ...fixture, lighting, setHour: (next: number) => { hour = next; } };
+    return { ...fixture, lighting, clock, setHour: (next: number) => { hour = next; } };
 }
 
 describe('plot lighting profiles', () => {
@@ -264,16 +266,31 @@ describe('plot lighting lifecycle', () => {
         expect(order).toEqual(['suspend', 'effects']);
     });
 
-    it('releases replaced structures and repeated visit draws while reusing bounded derived textures', async () => {
-        const { scene, lighting, draws, events } = setup();
+    it('runs the base lighting cleanup even when room teardown throws', () => {
+        const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown').mockImplementation(() => {});
+        const suspend = vi.fn();
+        const subject = {
+            suspendOutdoorLighting: suspend, structureLoad: 0, restaging: true,
+            editor: { setInsideHouse: vi.fn() },
+            teardownInterior: () => { throw new Error('destroyed room'); },
+        };
+        expect(() => methods.onShutdown.call(subject)).toThrow('destroyed room');
+        expect(suspend).toHaveBeenCalledOnce(); expect(base).toHaveBeenCalledOnce();
+        expect(subject.structureLoad).toBe(1);
+    });
+
+    it('releases replaced structures and repeated visits while reusing bounded derived textures', async () => {
+        const { scene, lighting, clock, draws, events } = setup();
         const texture = textureFixture('house', 112, 112);
         let retained = 0;
         for (let i = 0; i < 6; i++) {
+            const visit = i === 0 ? lighting : DistrictLighting.create(scene, litPlotDescriptor(terrainFor('forest')), clock)!;
             const sprite = new LightingSpriteFixture(texture);
             registerDistrictArt(scene, plotStructureTarget(houseForTier('house', 1), sprite.asSprite()));
-            await lighting.ready();
-            lighting.suspend(); lighting.resume();
+            await visit.ready();
+            visit.suspend(); visit.resume();
             sprite.destroy();
+            events.emit('shutdown'); visit.destroy();
             expect(draws.every(draw => draw.destroy.mock.calls.length > 0)).toBe(true);
             if (i === 0) retained = lightingCache(scene.textures).bytes;
             else expect(lightingCache(scene.textures).bytes).toBe(retained);
