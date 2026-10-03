@@ -321,6 +321,8 @@ describe('a district scene reads its map (doc 32 §2)', () => {
             0, 0, 0, 0,
         ]);
         expect(images[0].depth).toBe(DISTRICT_DEPTHS.below);
+        expect(mounted.art.below).toBe(images[0]);
+        expect(mounted.art.tileLayers).toEqual([]);
 
         // 114×87 cells at the 8px authoring grid — read in WORLD px, never
         // multiplied by a tile size (doc 32 §2).
@@ -496,6 +498,10 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         );
 
         expect(scene.tileLayers).toEqual(['Below Player', 'World (Collide)', 'Above Player']);
+        expect(mounted.art.tileLayers).toHaveLength(3);
+        expect(new Set(mounted.art.tileLayers).size).toBe(3);
+        expect(mounted.art.below).toBeUndefined();
+        expect(mounted.art.above).toBeUndefined();
         expect(scene.shapes.filter(shape => shape.kind === 'image')).toHaveLength(0);
         expect([mounted.data.widthPx, mounted.data.heightPx]).toEqual([944, 704]);
         expect(mounted.spawn).toEqual(HUB_DESCRIPTOR.spawnDefault);

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
 import type { Scenes } from '../../../shared/enums/scenes';
 import type { ColumnEvent } from '../../../shared/config/column-vfx.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
@@ -39,6 +40,8 @@ export interface DistrictExit {
 }
 
 export interface DistrictDescriptor {
+    /** Explicit opt-in. Omitted for interiors: no outdoor controller or cycle. */
+    lighting?: LightingProfile;
     /** Scene key. Also the tilemap/texture cache prefix, unless `cacheKey` is set. */
     key: string;
     /**
@@ -136,7 +139,15 @@ export function aboveTextureKey(descriptor: DistrictDescriptor): string {
     return `${districtCacheKey(descriptor)}-above`;
 }
 
+export interface DistrictWorldArt {
+    /** Keep tile layers separate, in their original draw order. */
+    tileLayers: Phaser.Tilemaps.TilemapLayer[];
+    below?: Phaser.GameObjects.Image;
+    above?: Phaser.GameObjects.Image;
+}
+
 export interface MountedDistrictMap {
+    art: DistrictWorldArt;
     data: DistrictMapData;
     obstacles: Phaser.Physics.Arcade.StaticGroup;
     /** Exit rects: the map's own where it has one, the descriptor's otherwise. */
@@ -165,6 +176,7 @@ export function mountDistrictMap(
     opts: { from?: string; debug?: boolean } = {},
 ): MountedDistrictMap {
     const data = readDistrictMap(json);
+    const art: DistrictWorldArt = { tileLayers: [] };
 
     if (descriptor.tileset) {
         // The plot shape: tile layers through an image-as-tileset.
@@ -174,7 +186,10 @@ export function mountDistrictMap(
             descriptor.tileset.textureKey,
         );
         if (tileset) {
-            for (const layer of data.tileLayers) map.createLayer(layer, tileset, 0, 0);
+            for (const name of data.tileLayers) {
+                const layer = map.createLayer(name, tileset, 0, 0, false) as Phaser.Tilemaps.TilemapLayer;
+                if (layer) art.tileLayers.push(layer);
+            }
         } else {
             console.error(`[District] tileset '${descriptor.tileset.name}' not found`);
         }
@@ -188,13 +203,13 @@ export function mountDistrictMap(
         // visit. `addPaintingFrame` pins it back; this says which frame the
         // map is regardless.
         if (descriptor.image) {
-            scene.add
+            art.below = scene.add
                 .image(0, 0, belowTextureKey(descriptor), BASE_FRAME)
                 .setOrigin(0, 0)
                 .setDepth(DISTRICT_DEPTHS.below);
         }
         if (descriptor.imageAbove) {
-            scene.add
+            art.above = scene.add
                 .image(0, 0, aboveTextureKey(descriptor), BASE_FRAME)
                 .setOrigin(0, 0)
                 .setDepth(DISTRICT_DEPTHS.above);
@@ -221,7 +236,7 @@ export function mountDistrictMap(
         else console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
     }
 
-    return { data, obstacles, exits, spawn, facing };
+    return { art, data, obstacles, exits, spawn, facing };
 }
 
 /**

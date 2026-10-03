@@ -4,7 +4,7 @@ import type { Animations, GameObjects, Textures, Types } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
-import { PMDAnimationDriver } from './pmd-animation-driver';
+import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
 
 // Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
 // and manifest.json on 2026-10-02. Idle is a 240×448 sheet, NOT a sprite that
@@ -120,6 +120,20 @@ async function setup(initial = ['Idle', 'Walk', 'Attack']) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('PMDAnimationDriver shadow masks', () => {
+    it('keeps outdoor registration inert in dungeon scenes, including replacement and semantic tints', async () => {
+        const { driver, sprite, shadow, tints } = await setup();
+        expect(tints[0]).not.toHaveBeenCalled();
+        expect(tints[1]).not.toHaveBeenCalled();
+        setPokemonBaseTint(sprite, 0x8899aa);
+        expect(tints[1]).toHaveBeenLastCalledWith(0x8899aa);
+        driver.setIdle('down');
+        const replacement = driver.initSprites(50, 60);
+        sprite.destroy(); shadow.destroy();
+        driver.setIdle('down');
+        expect(replacement.shadow.visible).toBe(true);
+        expect(replacement.sprite.frame.name).toBe('Idle-Anim_000_000.png');
+    });
+
     it('neutralizes only the shadow RGB and renders no missing texture before first play', async () => {
         const { driver, sprite, shadow, tints } = await setup();
         expect(shadow.visible).toBe(false);
