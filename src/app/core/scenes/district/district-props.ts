@@ -1,3 +1,5 @@
+import { districtArtVisit, registerDistrictArt } from './district-lighting';
+import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
 import { DISTRICT_DEPTHS } from './district-plumbing';
@@ -76,7 +78,9 @@ export async function mountMapDecorations(
     opts: { reducedMotion?: boolean; depth?: number; stillAlive?: () => boolean } = {},
 ): Promise<DistrictPropSet> {
     const sprites: Phaser.GameObjects.Sprite[] = [];
-    const alive = opts.stillAlive ?? (() => true);
+    const lighting: LightingRegistration[] = [];
+    const visit = districtArtVisit(scene);
+    const alive = () => visit() && (opts.stillAlive?.() ?? true);
     const depth = opts.depth ?? DISTRICT_DEPTHS.prop;
     // One pass per SHEET, not per point: the Guild Grounds places 40 flowers
     // from two strips, and loading per point would be 40 waits on 2 fetches.
@@ -110,6 +114,11 @@ export async function mountMapDecorations(
                     reducedMotion: opts.reducedMotion,
                 });
             }
+            // Readable sign artwork must be excluded by the authored placement.
+            if (point.props['readableText'] !== true) {
+                const registration = registerDistrictArt(scene, { sprite, kind: 'actor' });
+                if (registration) lighting.push(registration);
+            }
             sprites.push(sprite);
         }
     }
@@ -117,6 +126,7 @@ export async function mountMapDecorations(
     return {
         count: () => sprites.length,
         destroy: () => {
+            for (const registration of lighting.splice(0)) registration.destroy();
             for (const sprite of sprites) sprite.destroy();
             sprites.length = 0;
         },
