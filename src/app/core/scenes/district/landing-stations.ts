@@ -1,6 +1,6 @@
 import type { DistrictDescriptor } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
-import type { MapRect } from './district-map';
+import { LANDING_LIGHTING } from './landing-lighting';
 import { Scenes } from '../../../shared/enums/scenes';
 import { SOUTH_BGM } from '../../../shared/config/music-registry';
 
@@ -79,35 +79,8 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
     },
 ];
 
-/**
- * The pier deck, which the painting does not have.
- *
- * PMDO draws `base_camp`'s dock deck as its own entity, and the converter
- * carried the pier's posts and legs but not the boards between them — so
- * both `south.png` AND every frame of `beach-waves.png` have an opaque black
- * rectangle at x 224–280, y 440–472, which is precisely the walkable end of
- * the pier the fishing station stands on (measured off the shipped art,
- * 2026-09-15). The CDN's `feature/` prefix is hand-managed and cannot be
- * re-cut from here, so the scene lays the boards itself: `slice` is a strip
- * of the painting's OWN plank pixels — the posts at the shore end — tiled
- * down the hole. Same palette, same grain, no new asset.
- */
-export const PIER_DECK: { slice: MapRect; deck: MapRect } = {
-    slice: { x: 224, y: 432, w: 56, h: 8 },
-    deck: { x: 224, y: 440, w: 56, h: 32 },
-};
-
-/**
- * The frame name the plank slice is cut under, on the map's own texture.
- *
- * Named here rather than inline in the scene so `district.scene.spec.ts` can
- * re-enter the Landing over a warm texture and assert what the painting draws
- * the second time — the cut and the map draw are one round trip, and the bug
- * they had only exists across two visits.
- */
-export function pierPlankFrame(belowTextureKey: string): string {
-    return `${belowTextureKey}-pier-plank`;
-}
+// Kept here for consumers of the Landing's map geometry.
+export { PIER_DECK, pierPlankFrame } from './landing-lighting';
 
 /**
  * What floats on the sea (doc 30 §3.2, A6 — moved here by doc 32 §6 H3).
@@ -143,6 +116,7 @@ export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
     mapJson: 'maps/south.json',
     image: 'feature/district/south.png',
     zoom: 3,
+    lighting: LANDING_LIGHTING,
     bgm: SOUTH_BGM,
     presence: 'south',
     spawnDefault: { x: 252, y: 258 },
