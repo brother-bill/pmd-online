@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
+import { LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
+import { DistrictLighting } from '../../scenes/district/district-lighting';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { installLightingDebug, TownLightingService, type TownLightingDebug } from './town-lighting.service';
 
@@ -72,6 +74,32 @@ describe('town lighting client clock', () => {
 });
 
 describe('Always daytime lighting preference', () => {
+    it('repaints active outdoor controllers without a scene frame or reload', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 3, 21));
+        const service = TestBed.inject(TownLightingService);
+        const settings = TestBed.inject(UiSettingsService);
+        const visits = [sceneFixture(), sceneFixture()].map(({ scene }) => {
+            const controller = DistrictLighting.create(scene, { lighting: {} }, service)!;
+            const actor = new LightingSpriteFixture();
+            controller.register({ kind: 'actor', sprite: actor.asSprite() });
+            return { controller, actor };
+        });
+        try {
+            TestBed.tick();
+            const night = visits.map(({ actor }) => actor.tintTopLeft);
+            expect(night.every(tint => tint !== 0xffffff)).toBe(true);
+            settings.setAlwaysDaytime(true);
+            TestBed.tick();
+            expect(visits.map(({ actor }) => actor.tintTopLeft)).toEqual([0xffffff, 0xffffff]);
+            settings.setAlwaysDaytime(false);
+            TestBed.tick();
+            expect(visits.map(({ actor }) => actor.tintTopLeft)).toEqual(night);
+        } finally {
+            for (const { controller } of visits) controller.destroy();
+        }
+    });
+
     it('refreshes all live subscribers with neutral daylight, then the current clock frame', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 9, 3, 21));
