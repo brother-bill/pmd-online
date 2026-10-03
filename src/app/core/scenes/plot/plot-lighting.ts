@@ -1,0 +1,78 @@
+import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
+import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
+import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import type { DistrictDescriptor } from '../district/district-descriptor';
+import { DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
+
+interface TerrainLighting extends LightingProfile {
+    readonly width: number;
+    readonly height: number;
+    readonly openings: readonly WindowSeed[];
+    readonly aboveOpenings?: readonly WindowSeed[];
+}
+
+/** Inspected against the CDN paintings, 2026-10-03. These are landscapes,
+ * not the separately drawn house. Even the cave mouth is not a lit doorway.
+ * All seven use the shared local-clock cycle, including cavestop.
+ */
+export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
+    forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
+    cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
+    cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.
+    snow: { width: 600, height: 648, openings: [], aboveOpenings: [], pools: [], buildingShadows: [] }, // Upper ice pillars too.
+    canyon: { width: 1152, height: 624, openings: [], pools: [], buildingShadows: [] }, // River, bridge, cliffs.
+    spring: { width: 600, height: 600, openings: [], pools: [], buildingShadows: [] }, // Authored luminous spring is scenery.
+    garden: { width: 408, height: 672, openings: [], pools: [], buildingShadows: [] }, // Flowers, stump and light shaft.
+};
+
+/** Preserve the terrain's loader identity: the scene key is shared by seven maps. */
+export function litPlotDescriptor(terrain: TerrainDef): DistrictDescriptor {
+    return { ...terrain.descriptor, lighting: PLOT_LIGHTING[terrain.id] };
+}
+
+interface StructureLighting {
+    readonly width: number;
+    readonly height: number;
+    /** Native sheet pixels, never map coordinates or scaled display pixels. */
+    readonly openings: readonly WindowSeed[];
+    /** The shared emitter follows the structure's bottom-centre door anchor. */
+    readonly doorPool: boolean;
+}
+
+export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
+    // The tent's bright fabric is not a dark window/door. No invented emission.
+    tent: { width: 80, height: 80, openings: [], doorPool: false },
+    house: {
+        width: 112, height: 112,
+        openings: [
+            { x: 26, y: 81, opening: { x: 22, y: 75, width: 12, height: 14 } },
+            { x: 85, y: 81, opening: { x: 78, y: 74, width: 13, height: 15 } },
+            { x: 55, y: 94, opening: { x: 42, y: 86, width: 27, height: 21 } },
+        ],
+        doorPool: true,
+    },
+    // Awaiting-art registry rows are not selectable. Until their crops ship,
+    // opt out of openings rather than guess coordinates on unseen artwork.
+    dome: { width: 112, height: 112, openings: [], doorPool: false },
+    hut: { width: 128, height: 144, openings: [], doorPool: false },
+};
+
+/** The caller passes the actual houseForTier selection and the actual sprite.
+ * Current selectable sheets are single-frame paintings. Use their base frame
+ * only when it really is the complete painting: window masks address source
+ * pixels, and the shared renderer deliberately rejects atlas-frame emission.
+ */
+export function plotStructureTarget(house: HouseDef, sprite: LightingSprite): LightingTarget {
+    const profile = HOUSE_LIGHTING[house.id];
+    const source = sprite.texture.source[0];
+    const wholePainting = source?.width === profile.width && source.height === profile.height;
+    if (wholePainting) sprite.setFrame('__BASE');
+    return {
+        sprite, kind: 'surface',
+        windows: wholePainting ? profile.openings : [],
+        emissionDepth: sprite.depth,
+        emissive: wholePainting && profile.doorPool,
+        lightDepth: DISTRICT_LIGHTING_DEPTHS.groundLight,
+        projectedShadow: true,
+    };
+}

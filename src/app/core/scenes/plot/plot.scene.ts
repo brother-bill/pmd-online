@@ -116,6 +116,8 @@ import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-l
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import type { TableDialogData } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { districtArtVisit } from '../district/district-lighting';
+import { litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -265,6 +267,7 @@ export class PlotScene extends DistrictScene {
     /** The structure on the plot this visit (tier 0 is always a tent). */
     private structure?: HouseDef;
     private structureSprite?: Phaser.GameObjects.Sprite;
+    private structureLoad = 0;
     /** The camp's own scenery — PMDO's `Decorations`, minus what the yard took. */
     private campProps?: DistrictPropSet;
     /** The camp's animated layer, where it has one (the spring's pool). */
@@ -411,7 +414,7 @@ export class PlotScene extends DistrictScene {
             // An unreadable save is a forest, not a black screen.
         }
         this.terrain = this.viewTerrain();
-        return this.terrain.descriptor;
+        return litPlotDescriptor(this.terrain);
     }
 
     /**
@@ -588,6 +591,8 @@ export class PlotScene extends DistrictScene {
             await this.mountRoom();
             return;
         }
+        // A return is a fresh outdoor visit; sample the local clock now.
+        this.resumeOutdoorLighting();
         // The house's saved layout, loaded whether or not anyone decorates:
         // one loader for the picture and the editor (doc 22 §5.4). FIRST
         // now, because the tier it reads decides how big the yard is and
@@ -700,7 +705,7 @@ export class PlotScene extends DistrictScene {
             // already has frame 0 of both composited (the Landing's rule, H3), so
             // holding the fade-in on two CDN fetches trades a visible delay for a
             // ripple and a flower.
-            void this.createCampScenery();
+        void this.createCampScenery();
             // A camp we arrived on by restarting the scene (a visit begun, or a
             // visit ended) owes the player the line that says where they are.
             void this.saySettledLine();
@@ -842,6 +847,10 @@ export class PlotScene extends DistrictScene {
      * and the door still opens.
      */
     private async createStructure(): Promise<void> {
+        const visit = districtArtVisit(this);
+        const load = ++this.structureLoad;
+        this.structureSprite?.destroy();
+        this.structureSprite = undefined;
         const at = this.anchors.door;
         if (!at) return;
         const house = this.viewStructure();
@@ -860,7 +869,7 @@ export class PlotScene extends DistrictScene {
         }
         // One frame, held: a house does not animate.
         if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
         if (!this.textures.exists(texture)) return;
         this.structureSprite = this.add
@@ -869,6 +878,7 @@ export class PlotScene extends DistrictScene {
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
             .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+        this.registerLightingArt(plotStructureTarget(house, this.structureSprite));
     }
 
     /**
@@ -886,18 +896,20 @@ export class PlotScene extends DistrictScene {
      */
     private async createCampScenery(): Promise<void> {
         const reducedMotion = prefersReducedMotion();
-        const alive = () => this.scene.isActive();
+        const visit = districtArtVisit(this);
+        const alive = () => visit() && this.scene.isActive();
         const size = this.yardSize();
         const decorations = this.map.decorations.filter(decoration => {
             const cx = Math.floor((decoration.x - this.yardOrigin.x) / CELL_PX);
             const cy = Math.floor((decoration.y - this.yardOrigin.y) / CELL_PX);
             return cx < 0 || cy < 0 || cx >= size.w || cy >= size.h;
         });
-        this.campProps = await mountMapDecorations(this, this.sheetLoader, decorations, {
+        const props = await mountMapDecorations(this, this.sheetLoader, decorations, {
             reducedMotion,
             stillAlive: alive,
         });
-        if (!alive()) return;
+        if (!alive()) { props.destroy(); return; }
+        this.campProps = props;
         for (const layer of this.map.animLayers) {
             const mounted = await mountAnimLayer(
                 this,
@@ -916,6 +928,8 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             this.campWater = mounted;
+            // Animated strips carry the same grade as their underlying painting.
+            this.registerLightingArt({ sprite: mounted.sprite as Phaser.GameObjects.Sprite, kind: 'surface' });
         }
     }
 
@@ -1208,6 +1222,7 @@ export class PlotScene extends DistrictScene {
 
     /** (Re)draw the yard. Cheap: the yard is 8×4 and slot-capped by tier. */
     private async refreshYard(): Promise<void> {
+        const visit = districtArtVisit(this);
         if (!this.scene.isActive()) return;
         const pending = this.yardRoom();
         if (!pending || pending.placed.length === 0) {
@@ -1219,7 +1234,7 @@ export class PlotScene extends DistrictScene {
         // synchronously, so a flower whose sheet has not landed would be a
         // labelled box until something else happened to redraw the yard.
         await this.loadAnimatedProps(pending);
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || !visit()) return;
         // Re-read AFTER the await: two commits in quick succession put two
         // calls in flight, and whichever resumes last must not paint the
         // older of the two yards.
@@ -1260,7 +1275,22 @@ export class PlotScene extends DistrictScene {
             // Read both sources so the effect re-runs for either.
             this.visits.snapshot();
             this.editor.rooms();
-            untracked(() => void this.refreshYard());
+            this.editor.tier();
+            this.terrains.house();
+            this.terrains.def();
+            untracked(() => {
+                if (this.restageForTerrain()) return;
+                const changed = this.structure?.id !== this.viewStructure().id;
+                const origin = this.yardOrigin;
+                this.refreshYardGeometry();
+                if (origin.x !== this.yardOrigin.x || origin.y !== this.yardOrigin.y) {
+                    this.yardSet?.destroy();
+                    this.yardSet = undefined;
+                }
+                if (changed) void this.createStructure();
+                else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+                void this.refreshYard();
+            });
         });
     }
 
@@ -2266,7 +2296,7 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
-        await handoffRoom(
+        await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
             async () => {
@@ -2277,19 +2307,47 @@ export class PlotScene extends DistrictScene {
     }
 
     private async mountRoom(): Promise<void> {
+        this.suspendOutdoorLighting();
         this.player.inputLocked = true;
-        const saved = this.viewRoom();
-        const room = saved ?? tentRoom();
-        await this.loadShadowArt();
-        await this.loadAnimatedProps(room);
-        if (!this.scene.isActive()) return;
-        this.interiorOpen = true;
-        this.interiorEnteredAt = Date.now();
-        this.buildHouse(room);
-        this.applyRoomEffects();
-        this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
-        await this.spawnResidents(room);
-        this.player.inputLocked = false;
+        try {
+            const saved = this.viewRoom();
+            const room = saved ?? tentRoom();
+            await this.loadShadowArt();
+            await this.loadAnimatedProps(room);
+            if (!this.scene.isActive()) return;
+            this.interiorOpen = true;
+            this.interiorEnteredAt = Date.now();
+            this.buildHouse(room);
+            this.applyRoomEffects();
+            this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
+            await this.spawnResidents(room);
+        } catch (error) {
+            this.teardownInterior();
+            this.interiorOpen = false;
+            throw error;
+        } finally {
+            if (this.scene.isActive()) this.player.inputLocked = false;
+        }
+    }
+
+    /** A failed fade/import/transition must not strand a graded, locked walker.
+     * The room scene has no outdoor profile; only the surviving plot resumes.
+     */
+    private async handoffInterior(...args: Parameters<typeof handoffRoom>): Promise<void> {
+        this.suspendOutdoorLighting();
+        try {
+            await handoffRoom(...args);
+        } catch (error) {
+            if (this.scene.isActive()) {
+                this.departing = false;
+                this.restaging = false;
+                this.player.inputLocked = false;
+                if (!this.roomScene) this.resumeOutdoorLighting();
+                else this.editor.setInsideHouse(this.houseOpen && !this.visits.readOnly());
+                this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
+            }
+            throw error;
+        }
     }
 
     private interiorRooms(): RoomLayout[] {
@@ -2326,7 +2384,7 @@ export class PlotScene extends DistrictScene {
         this.departing = true;
         this.player.inputLocked = true;
         this.editor.setInsideHouse(false);
-        await handoffRoom(
+        await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
             () => this.transitionTo(Scenes.Plot, PlotScene, { from: 'room' }),
@@ -2504,6 +2562,7 @@ export class PlotScene extends DistrictScene {
      * watcher that would then be watching itself.
      */
     private stageRoom(room: RoomLayout): void {
+        this.suspendOutdoorLighting();
         // Light and ambience geometry must grow even when their swatches
         // stay the same across an expansion or a room switch.
         this.clearRoomEffects();
@@ -3212,34 +3271,41 @@ export class PlotScene extends DistrictScene {
     // ─── helpers ───
 
     protected override onShutdown(): void {
-        // Both watchers before anything else, for `teardownInterior`'s reason:
-        // a throw anywhere below must not be able to leave an Angular effect
-        // pointed at a scene Phaser has already shut down.
-        this.yardWatcher?.destroy();
-        this.yardWatcher = undefined;
-        this.roomWatcher?.destroy();
-        this.roomWatcher = undefined;
-        this.editor.setInsideHouse(false);
-        // The room's editor can still decorate this yard. Retain its terrain
-        // mask across a room handoff; clear it when leaving the base entirely.
-        if (!this.restaging) this.editor.setBlockedGround(new Set());
-        this.campProps?.destroy();
-        this.campProps = undefined;
-        this.campWater?.destroy();
-        this.campWater = undefined;
-        this.structureSprite = undefined;
-        this.teardownInterior();
-        this.sitting = undefined;
-        this.yardInteraction = undefined;
-        this.yardSet?.destroy();
-        this.yardSet = undefined;
-        // Leaving the plot ends any visit: presence must stop claiming a
-        // plot we are not standing on, or a teammate's ghost pass keeps us.
-        // …unless this shutdown is the scene restarting itself onto the camp
-        // the visit is TO, which is half of one move rather than a departure.
-        if (!this.restaging) this.visits.leftPlot();
-        this.interiorOpen = false;
-        // The ghosts, the walker and the colliders are the base class's.
-        super.onShutdown();
+        this.suspendOutdoorLighting();
+        this.structureLoad++;
+        try {
+            // Both watchers before anything else, for `teardownInterior`'s reason:
+            // a throw anywhere below must not be able to leave an Angular effect
+            // pointed at a scene Phaser has already shut down.
+            this.yardWatcher?.destroy();
+            this.yardWatcher = undefined;
+            this.roomWatcher?.destroy();
+            this.roomWatcher = undefined;
+            this.editor.setInsideHouse(false);
+            // The room's editor can still decorate this yard. Retain its terrain
+            // mask across a room handoff; clear it when leaving the base entirely.
+            if (!this.restaging) this.editor.setBlockedGround(new Set());
+            this.campProps?.destroy();
+            this.campProps = undefined;
+            this.campWater?.destroy();
+            this.campWater = undefined;
+            this.structureSprite = undefined;
+            this.teardownInterior();
+            this.sitting = undefined;
+            this.yardInteraction = undefined;
+            this.yardSet?.destroy();
+            this.yardSet = undefined;
+            // Leaving the plot ends any visit: presence must stop claiming a
+            // plot we are not standing on, or a teammate's ghost pass keeps us.
+            // …unless this shutdown is the scene restarting itself onto the camp
+            // the visit is TO, which is half of one move rather than a departure.
+            if (!this.restaging) this.visits.leftPlot();
+            this.interiorOpen = false;
+            // The ghosts, the walker and the colliders are the base class's.
+        } finally {
+            // Release the lighting owner even when an interior object throws
+            // during teardown. A scene restart must not retain its actor grade.
+            super.onShutdown();
+        }
     }
 }
