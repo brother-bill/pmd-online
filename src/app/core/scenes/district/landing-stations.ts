@@ -1,6 +1,8 @@
 import type { DistrictDescriptor } from './district-descriptor';
 import type { DistrictStationDef } from './district-stations';
 import type { MapRect } from './district-map';
+import type { LightingProfile, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import { DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
 import { Scenes } from '../../../shared/enums/scenes';
 import { SOUTH_BGM } from '../../../shared/config/music-registry';
 
@@ -79,6 +81,26 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
     },
 ];
 
+/** Inspected south.png (504×576) and all ten beach-waves.png frames.
+ * This is an open palm grove: no painted windows, doors or lamps. The black
+ * rectangle at the pier is missing decking, NEVER a luminous opening. */
+export const LANDING_OPENINGS: readonly WindowSeed[] = [];
+
+/** Sea_Cradle rings supply the two water pools; the four palm trunks supply
+ * authored footprints. No flood-fill of foliage, shoreline or the pier gap. */
+export const LANDING_LIGHTING: LightingProfile = {
+    pools: [
+        { x: 176, y: 500, width: 48, height: 20, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
+        { x: 344, y: 520, width: 48, height: 20, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
+    ],
+    buildingShadows: [
+        { points: [{ x: 125, y: 191 }, { x: 141, y: 191 }, { x: 141, y: 198 }, { x: 125, y: 198 }], height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+        { points: [{ x: 361, y: 191 }, { x: 377, y: 191 }, { x: 377, y: 198 }, { x: 361, y: 198 }], height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+        { points: [{ x: 22, y: 381 }, { x: 38, y: 381 }, { x: 38, y: 388 }, { x: 22, y: 388 }], height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+        { points: [{ x: 467, y: 381 }, { x: 483, y: 381 }, { x: 483, y: 388 }, { x: 467, y: 388 }], height: 0.5, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
+    ],
+};
+
 /**
  * The pier deck, which the painting does not have.
  *
@@ -143,6 +165,7 @@ export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
     mapJson: 'maps/south.json',
     image: 'feature/district/south.png',
     zoom: 3,
+    lighting: LANDING_LIGHTING,
     bgm: SOUTH_BGM,
     presence: 'south',
     spawnDefault: { x: 252, y: 258 },
