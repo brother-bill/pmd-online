@@ -8,6 +8,17 @@ import {
 import { HOME_TIER_COUNT } from './home.config';
 
 describe('balance.config', () => {
+    it('bounds outdoor derived resources and keeps the civil keyframes ordered', () => {
+        const lighting = BALANCE.lighting;
+        expect(lighting.derivedBudgetBytes).toBe(32 * 1024 * 1024);
+        expect(lighting.retainedBytesPerPixel).toBe(8);
+        expect(lighting.keyframes.map(frame => frame.minute)).toEqual([300, 420, 600, 960, 1140, 1260]);
+        expect(lighting.emissionThreshold).toBe(0.35);
+        expect(lighting.windows.maxFillPixels).toBeLessThanOrEqual(lighting.windows.maxRegionPixels);
+        expect(lighting.windows.rimPixels).toBeGreaterThanOrEqual(1);
+        expect(lighting.windows.rimPixels).toBeLessThanOrEqual(2);
+    });
+
     it('sizes every home *ByTier table to the tiers HOME_TIERS defines', () => {
         const byTier = Object.keys(BALANCE).filter(key => key.endsWith('ByTier'));
         // A new *ByTier table is a home-tier table until someone says

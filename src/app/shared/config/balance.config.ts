@@ -111,6 +111,56 @@ const PARTY_MAX_PLAYERS = 8;
  * changing a value must never require another code edit.
  */
 export const BALANCE = {
+    /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
+    lighting: {
+        derivedBudgetBytes: 32 * 1024 * 1024,
+        // A retained canvas and its RGBA GPU copy. Temporary readbacks are released after baking.
+        retainedBytesPerPixel: 8,
+        easePower: 2,
+        emissionThreshold: 0.35,
+        keyframes: [
+            { minute: 300, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0 },
+            { minute: 420, tint: 0xd4e8ff, dusk: 0, night: 0, shadowX: 0, shadowY: 0 },
+            { minute: 600, tint: 0xffffff, dusk: 0, night: 0, shadowX: 0, shadowY: 0 },
+            { minute: 960, tint: 0xffdbab, dusk: 0, night: 0, shadowX: 32, shadowY: 12 },
+            { minute: 1140, tint: 0xc7a7d9, dusk: 1, night: 0, shadowX: 8, shadowY: 3 },
+            { minute: 1260, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0 },
+        ],
+        grade: {
+            luma: [0.2126, 0.7152, 0.0722],
+            greenDominance: 1.08,
+            greenDesaturation: 0.55,
+            teal: [0.75, 1, 1.12],
+            violetMultiply: [0.82, 0.72, 0.94],
+            highlightCompression: 0.85,
+            shadowLift: 12,
+            actorTint: 0xb0bec9,
+        },
+        windows: {
+            darkThreshold: 85,
+            minAlpha: 16,
+            maxRegionPixels: 4096,
+            maxFillPixels: 2048,
+            rimPixels: 2,
+            rimAlpha: 0.22,
+            topColour: 0xffbc55,
+            bottomColour: 0xffe3a0,
+        },
+        glow: {
+            size: 64,
+            colour: 0xffcc77,
+            falloffPower: 2,
+            poolWidth: 48,
+            poolHeight: 20,
+            bloomWidth: 24,
+            bloomHeight: 24,
+            pulseAmount: 0.035,
+            pulsePeriodMs: 3200,
+            flickerAmount: 0.015,
+            flickerPeriodMs: 170,
+        },
+        shadows: { colour: 0x343044, opacity: 0.28, actorWidth: 12, actorHeight: 5 },
+    },
     /** Defeat review: bounded history, small pages for keyboard/gamepad reading. */
     defeatLogLines: 30,
     defeatLogPageSize: 5,
