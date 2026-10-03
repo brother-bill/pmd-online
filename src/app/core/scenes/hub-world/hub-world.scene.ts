@@ -431,16 +431,17 @@ export class HubWorldScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
+        const visitId = this.hubVisitId;
         // Town-feature states, evaluated once per hub entry (doc 19). A
         // feature remembered mid-visit re-renders on the next entry.
         this.remembered = await this.featureGates.refresh();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
 
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
 
         await this.createStations();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
         this.guildLight = new SquareGuildLight(this, () => this.stationNpcs.get('guild')?.sprite,
             sprite => this.registerLightAnchor(sprite));
 

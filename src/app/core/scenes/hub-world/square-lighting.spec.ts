@@ -262,6 +262,23 @@ describe('square local-day integration', () => {
         expect(h.events.listenerCount('postupdate')).toBe(0);
     });
 
+    it('does not install a second guild light when station loading resumes in a later visit', async () => {
+        let finishStations!: () => void;
+        const registerLightAnchor = vi.fn();
+        const scene = {
+            hubVisitId: 1, featureGates: { refresh: () => Promise.resolve({}) },
+            scene: { isActive: () => true },
+            particleLoader: { initFromCache: vi.fn() }, sheetLoader: { initFromCache: vi.fn() },
+            createStations: () => new Promise<void>(resolve => { finishStations = resolve; }),
+            registerLightAnchor,
+        };
+        const pending = call(scene, 'onDistrictCreate');
+        await Promise.resolve();
+        scene.hubVisitId++;
+        finishStations(); await pending;
+        expect(registerLightAnchor).not.toHaveBeenCalled();
+    });
+
     it('discards late staged actors and re-enters with a fresh light and current clock', async () => {
         const h = harness();
         const keeper = new LightingSpriteFixture();
