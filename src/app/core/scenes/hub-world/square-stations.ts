@@ -1,3 +1,4 @@
+import { SQUARE_LIGHTING } from './square-lighting';
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
 import type { DistrictStationDef } from '../district/district-stations';
 import type { MapPoint, MapRect } from '../district/district-map';
@@ -490,6 +491,7 @@ export const SQUARE_RIVER: PaintedWaterSpec = {
  */
 export const HUB_DESCRIPTOR: DistrictDescriptor = {
     key: Scenes.HubWorld,
+    lighting: SQUARE_LIGHTING,
     mapJson: 'maps/square.json',
     tileset: {
         name: 'pokemon-square-base',

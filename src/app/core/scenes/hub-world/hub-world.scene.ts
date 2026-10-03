@@ -1,3 +1,5 @@
+import { SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
+import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
@@ -7,7 +9,7 @@ import type { DistrictStationNpc } from '../district/district.scene';
 import type { DistrictExit } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import {
@@ -226,6 +228,7 @@ export class HubWorldScene extends DistrictScene {
     private remembered: Partial<Record<TownFeatureId, boolean>> = {};
     /** Rotates Ampharos's standing/ambient lines between visits (doc 23 §7). */
     private guildLineCursor = 0;
+    private guildLight?: SquareGuildLight;
     /**
      * Bumped on every hub entry. The scene INSTANCE is reused across
      * transitions (remove: false), so a visit's async tail can still be
@@ -342,6 +345,8 @@ export class HubWorldScene extends DistrictScene {
     }
 
     protected override resetVisitState(): void {
+        this.guildLight?.destroy();
+        this.guildLight = undefined;
         this.hubVisitId++;
         this.river = undefined;
         this.roads.clear();
@@ -361,6 +366,15 @@ export class HubWorldScene extends DistrictScene {
 
     /** The square's own extra anchor: A1-6's evening rise. */
     protected override onMapRead(map: DistrictMapData): void {
+        // Cut bridge frames before the tileset's shared dusk atlas is baked.
+        // mountPaintedWater reuses these cuts; the source keeps its base frame.
+        if (this.textures.exists(SQUARE_RIVER.textureKey)) {
+            const painting = this.textures.get(SQUARE_RIVER.textureKey);
+            for (const [index, rect] of SQUARE_RIVER.above.entries()) {
+                addPaintingFrame(painting, `district:${this.descriptor.key}:water-shimmer-above-${index}`, rect);
+            }
+        }
+        this.registerTileWindows(squareLightingLayers(this.worldArt.tileLayers), SQUARE_WINDOW_SEEDS);
         const hill = map.anchors.get('hill');
         if (hill) this.hillPoint = hill;
     }
@@ -417,16 +431,19 @@ export class HubWorldScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
+        const visitId = this.hubVisitId;
         // Town-feature states, evaluated once per hub entry (doc 19). A
         // feature remembered mid-visit re-renders on the next entry.
         this.remembered = await this.featureGates.refresh();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
 
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
 
         await this.createStations();
-        if (!this.scene.isActive()) return;
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        this.guildLight = new SquareGuildLight(this, () => this.stationNpcs.get('guild')?.sprite,
+            sprite => this.registerLightAnchor(sprite));
 
         // The daily cycle (doc 20 §8 / doc 21 §4). Deliberately NOT awaited:
         // the visitor is one server round-trip behind the rest of the square
@@ -553,6 +570,7 @@ export class HubWorldScene extends DistrictScene {
             .image(point.x, point.y, 'Sign.None')
             .setAlpha(this.stationForgotten(station) ? 0.55 : 1);
         sign.setDepth(ambientPropDepth(sign.y + sign.displayHeight / 2));
+        this.registerLightingArt({ sprite: sign, kind: 'actor' });
     }
 
     /**
@@ -582,11 +600,12 @@ export class HubWorldScene extends DistrictScene {
      */
     private createMissionBoard(point: MapPoint): void {
         if (!this.textures.exists(MISSION_BOARD_KEY)) return;
-        this.add
+        const board = this.add
             .image(point.x, point.y, MISSION_BOARD_KEY)
             .setOrigin(0.5, MISSION_BOARD_FEET)
             .setDisplaySize(MISSION_BOARD_PX, MISSION_BOARD_PX)
             .setDepth(ambientPropDepth(point.y));
+        this.registerLightingArt({ sprite: board, kind: 'actor' });
     }
 
     // ─── what walking up and pressing E does ───
@@ -728,6 +747,17 @@ export class HubWorldScene extends DistrictScene {
         if (!(await this.storyState.hasBeat('act1.guild-induction'))) return null;
         if (await this.storyState.hasBeat('square.chat-intro')) return null;
         return 'square.chat-intro';
+    }
+
+    protected override async runStoryScene<T>(
+        script: StoryScript, portraitDexNos: number[], scene: () => Promise<T>,
+        animations?: CutsceneAnimationDecl,
+    ): Promise<T | undefined> {
+        return super.runStoryScene(script, portraitDexNos, async () => {
+            const release = this.sceneStage && this.guildLight?.followStage(this.sceneStage);
+            try { return await scene(); }
+            finally { release?.(); }
+        }, animations);
     }
 
     /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
@@ -896,6 +926,7 @@ export class HubWorldScene extends DistrictScene {
             // a 32px bed's art ends half its height below the table's `y`.
             sprite.setDepth(prop.depth ?? ambientPropDepth(sprite.y + sprite.displayHeight / 2));
             playAnimatedProp(sprite, handle, { phase: index, reducedMotion });
+            this.registerLightingArt({ sprite, kind: 'surface' });
         }
     }
 
@@ -939,6 +970,12 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         this.river = mounted;
+        if ('play' in mounted.sprite) this.registerLightingArt({ sprite: mounted.sprite, kind: 'surface' });
+        // Explicit bridge art only; never include sign text or overhead UI.
+        for (const [index] of SQUARE_RIVER.above.entries()) {
+            const bridge = this.children.getByName(`${this.descriptor.key}:water-above-${index}`) as Phaser.GameObjects.Image | null;
+            if (bridge) this.registerLightingArt({ sprite: bridge, kind: 'surface' });
+        }
     }
 
     // ─── the roads out (doc 22 §2 T2a, doc 32 §4) ───
@@ -984,6 +1021,7 @@ export class HubWorldScene extends DistrictScene {
                     .setDisplaySize(16, 16)
                     .setTint(0x8a8a8a)
                     .setDepth(DISTRICT_DEPTHS.prop);
+                this.registerLightingArt({ sprite: state.sign, kind: 'actor' });
             }
             if (state.road.signpost) this.createRoadSignpost(state.road.signpost);
         }
@@ -2657,6 +2695,8 @@ export class HubWorldScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.guildLight?.destroy();
+        this.guildLight = undefined;
         // Bubbles must never leak across scene visits (doc 23 §2)
         this.chatBubbles?.destroyAll();
         this.chatBubbles = undefined;
