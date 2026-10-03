@@ -969,7 +969,7 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         this.river = mounted;
-        this.registerLightingArt({ sprite: mounted.sprite, kind: 'surface' });
+        if ('play' in mounted.sprite) this.registerLightingArt({ sprite: mounted.sprite, kind: 'surface' });
         // Explicit bridge art only; never include sign text or overhead UI.
         for (const [index] of SQUARE_RIVER.above.entries()) {
             const bridge = this.children.getByName(`${this.descriptor.key}:water-above-${index}`) as Phaser.GameObjects.Image | null;

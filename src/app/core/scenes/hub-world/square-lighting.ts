@@ -93,14 +93,16 @@ export class SquareGuildLight {
     }
 
     /** Observe this visit's explicit story stage, never scan the display list
-     * (which also contains party members, labels and speech bubbles). */
+     * (which also contains party members, labels and speech bubbles). Owned
+     * story stand-ins pass a variant, including the plain coat; they are not
+     * the guildmaster even when the player leads as Ampharos. */
     followStage(stage: CutsceneStage): () => void {
         const spawn = stage.spawn;
         const actors = new Set<LightingSprite>();
         let current = true;
         stage.spawn = async (...args) => {
             const actor = await spawn.apply(stage, args);
-            if (current && !this.dead && args[0] === 'Ampharos' && actor) {
+            if (current && !this.dead && args[0] === 'Ampharos' && args[2]?.variant === undefined && actor) {
                 actors.add(actor.sprite);
                 this.staged.add(actor.sprite);
                 this.watch(actor.sprite);

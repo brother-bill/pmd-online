@@ -13,6 +13,7 @@ import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../
 import { SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight, squareLightingLayers } from './square-lighting';
 import { HUB_DESCRIPTOR, SQUARE_RIVER } from './square-stations';
 import { HubWorldScene } from './hub-world.scene';
+import * as paintedWater from '../district/district-painted-water';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -47,7 +48,7 @@ function harness(minute = 1260) {
     };
     const lighting = DistrictLighting.create(fixture.scene, HUB_DESCRIPTOR, time as unknown as TownLightingService)!;
     return {
-        ...fixture, lighting, listeners,
+        ...fixture, lighting, listeners, time,
         at: (next: number) => { minute = next; fixture.events.emit('postupdate'); },
         close: () => { fixture.events.emit('shutdown'); lightingCache(fixture.scene.textures).destroy(); },
     };
@@ -165,6 +166,35 @@ describe('square local-day integration', () => {
         expect(h.listeners.size).toBe(0);
     });
 
+    it('registers the mounted river and named bridge art, excludes overheads, and rejects an old visit', async () => {
+        const h = harness(1050);
+        const river = Object.assign(new LightingSpriteFixture(), { play: vi.fn() });
+        const bridge = new LightingSpriteFixture();
+        const overhead = new LightingSpriteFixture();
+        const mounted = { sprite: river.asSprite(), destroy: vi.fn() };
+        const mount = vi.spyOn(paintedWater, 'mountPaintedWater').mockResolvedValue(mounted);
+        const getByName = vi.fn((name: string) => name === `${HUB_DESCRIPTOR.key}:water-above-0` ? bridge : overhead);
+        const scene = {
+            hubVisitId: 1, descriptor: HUB_DESCRIPTOR, assetService: {},
+            scene: { isActive: () => true }, children: { getByName },
+            registerLightingArt: h.lighting.register.bind(h.lighting),
+        };
+        await call(scene, 'createRiver');
+        await h.lighting.ready();
+        expect(river.tintTopLeft).not.toBe(0xffffff);
+        expect(bridge.tintTopLeft).not.toBe(0xffffff);
+        expect(overhead.tintTopLeft).toBe(0xffffff);
+        expect(getByName).toHaveBeenCalledExactlyOnceWith(`${HUB_DESCRIPTOR.key}:water-above-0`);
+        let resolve!: (value: typeof mounted) => void;
+        mount.mockImplementation(() => new Promise(done => { resolve = done; }));
+        const pending = call(scene, 'createRiver');
+        scene.hubVisitId++;
+        resolve(mounted); await pending;
+        expect(mounted.destroy).toHaveBeenCalledOnce();
+        expect(getByName).toHaveBeenCalledTimes(1);
+        h.close();
+    });
+
     it('pairs river animation frames, bridge crops and transforms without changing the source texture selection', async () => {
         const h = harness(1050);
         const texture = textureFixture('river', 32, 8);
@@ -213,6 +243,8 @@ describe('square local-day integration', () => {
         const stage = { spawn: vi.fn().mockResolvedValue({ sprite: replacement.asSprite() }) } as unknown as CutsceneStage;
         const original = stage.spawn;
         const release = light.followStage(stage);
+        await stage.spawn('Ampharos', { x: 340, y: 360 }, { variant: {} });
+        expect([bloom.x, bloom.y]).toEqual([322, 356]);
         await stage.spawn('Ampharos', { x: 340, y: 360 });
         expect([bloom.x, bloom.y, bloom.alpha]).toEqual([340, 360, 1]);
         expect(h.draws).toHaveLength(poolCount);
@@ -238,12 +270,13 @@ describe('square local-day integration', () => {
         const stage = { spawn: () => new Promise(done => { resolve = done; }) } as unknown as CutsceneStage;
         const release = first.followStage(stage);
         const pending = stage.spawn('Ampharos', { x: 0, y: 0 });
-        release(); first.destroy();
+        release(); h.events.emit('shutdown'); first.destroy();
         resolve({ sprite: new LightingSpriteFixture().setPosition(999, 999).asSprite() });
         await pending;
         h.at(600);
-        const second = new SquareGuildLight(h.scene, () => keeper.asSprite(), sprite => h.lighting.lightAnchor(sprite));
-        await h.lighting.ready();
+        const next = DistrictLighting.create(h.scene, HUB_DESCRIPTOR, h.time as unknown as TownLightingService)!;
+        const second = new SquareGuildLight(h.scene, () => keeper.asSprite(), sprite => next.lightAnchor(sprite));
+        await next.ready();
         const bloom = h.draws.at(-1)!;
         expect(bloom.alpha).toBe(0);
         h.at(1260); expect([bloom.x, bloom.y]).toEqual([keeper.x, keeper.y]);
