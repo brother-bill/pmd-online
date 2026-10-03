@@ -173,8 +173,16 @@ export const RESTAURANT_FACADE_TEXTURE = {
  * Bound panes/doorways individually so plaster, sign and chalkboard never emit. */
 export const RESTAURANT_FACADE_LIGHTING = {
     windows: [
-        { x: 20, y: 61, opening: { x: 16, y: 56, width: 12, height: 13 }, maxPixels: 156 },
-        { x: 105, y: 61, opening: { x: 100, y: 56, width: 12, height: 13 }, maxPixels: 156 },
+        // Four panes per arch. The dark edge seeds include the blue glass via
+        // the bounded rim, without flooding the wooden crossbars between panes.
+        { x: 16, y: 59, opening: { x: 14, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 18, y: 61, opening: { x: 18, y: 59, width: 4, height: 5 }, maxPixels: 20 },
+        { x: 14, y: 70, opening: { x: 14, y: 66, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 18, y: 68, opening: { x: 18, y: 66, width: 4, height: 5 }, maxPixels: 20 },
+        { x: 100, y: 61, opening: { x: 100, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 106, y: 61, opening: { x: 104, y: 59, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 102, y: 69, opening: { x: 100, y: 66, width: 3, height: 5 }, maxPixels: 15 },
+        { x: 104, y: 70, opening: { x: 104, y: 66, width: 3, height: 5 }, maxPixels: 15 },
         { x: 60, y: 64, opening: { x: 53, y: 57, width: 14, height: 17 }, maxPixels: 238 },
         { x: 82, y: 64, opening: { x: 76, y: 57, width: 14, height: 17 }, maxPixels: 238 },
     ] satisfies readonly WindowSeed[],
