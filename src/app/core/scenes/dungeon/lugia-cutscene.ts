@@ -30,8 +30,10 @@ export async function playLugiaIntro(ctx: LugiaCutsceneContext): Promise<void> {
     void music.stop(400);
     ctx.setGraypatch(true);
 
-    void ctx.walkAlliesTo(ctx.walkInTarget);
-    await player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72);
+    await Promise.all([
+        ctx.walkAlliesTo(ctx.walkInTarget),
+        player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
+    ]);
     await director.wait(600);
 
     // Pan across the empty water — no boss visible yet

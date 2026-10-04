@@ -131,7 +131,6 @@ import {
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
-    selectedStoryMissionId,
 } from '../../../shared/lib/missions/run-missions';
 import type { RunMission } from '../../../shared/lib/missions/run-missions';
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
@@ -210,8 +209,6 @@ import { ItemGrantService } from '../../services/grant/item-grant.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
-import { SharedCutsceneService } from '../../services/party/shared-cutscene.service';
-import type { SharedCutsceneRun } from '../../services/party/shared-cutscene.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
@@ -440,7 +437,6 @@ export class DungeonScene extends BaseScene {
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
     private readonly floorSync = inject(FloorSyncService);
-    private readonly sharedCutscenes = inject(SharedCutsceneService);
     private readonly db = inject(DatabaseService);
     private readonly crashReports = inject(CrashReportService);
     private readonly auth = inject(PmdAuthService);
@@ -601,44 +597,13 @@ export class DungeonScene extends BaseScene {
      * forgot the mirror would read as "chat sat over the boss intro again".
      */
     private _cutsceneActive = false;
-    /** Turn lock displaced by a host announcement before our script starts. */
-    private remoteCutscenePreviousTurnLock: boolean | null = null;
-
     private get cutsceneActive(): boolean {
-        return this._cutsceneActive || this.sharedCutscenes.blocking();
+        return this._cutsceneActive;
     }
 
     private set cutsceneActive(active: boolean) {
         this._cutsceneActive = active;
-        if (active) {
-            // The local script now owns the lock. Do not restore the value a
-            // remote pre-lock displaced underneath it.
-            this.remoteCutscenePreviousTurnLock = null;
-        }
-        this.dungeonTurnStore.setCutsceneActive(active || this.sharedCutscenes.blocking());
-    }
-
-    /**
-     * A host announcement can beat our local annihilation/entry callback.
-     * Lock immediately on that network fact, then hand ownership to the local
-     * script when it starts or restore the exact prior value on cancellation.
-     */
-    private syncSharedCutsceneControlLock(): void {
-        const remote = this.sharedCutscenes.blocking();
-        const player = this.player;
-        if (remote && !this._cutsceneActive && player && this.remoteCutscenePreviousTurnLock === null) {
-            this.remoteCutscenePreviousTurnLock = player.turnLocked;
-            player.turnLocked = true;
-            this.refreshLeaderSwitchLock();
-        } else if (
-            !remote && !this._cutsceneActive && player &&
-            this.remoteCutscenePreviousTurnLock !== null
-        ) {
-            player.turnLocked = this.remoteCutscenePreviousTurnLock;
-            this.remoteCutscenePreviousTurnLock = null;
-            this.refreshLeaderSwitchLock();
-        }
-        this.dungeonTurnStore.setCutsceneActive(this._cutsceneActive || remote);
+        this.dungeonTurnStore.setCutsceneActive(active);
     }
 
     /** The saved roster leader driving species/level/xp/moves this run. */
@@ -1173,7 +1138,6 @@ export class DungeonScene extends BaseScene {
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.events.on('update', () => {
-            this.syncSharedCutsceneControlLock();
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
@@ -1338,6 +1302,7 @@ export class DungeonScene extends BaseScene {
      * pattern; mutating the position alone silently desyncs the sprite).
      */
     private rollbackPlayerTo(at: GridPosition, message?: LogLine): boolean {
+        if (this.cutsceneActive) return false;
         if (!this.playerAdapter || !this.entityGrid) return false;
         const from = { ...this.playerAdapter.position };
         if (from.x === at.x && from.y === at.y) return true;
@@ -1388,6 +1353,7 @@ export class DungeonScene extends BaseScene {
      * flight, too far to cover in one step) the old warp path runs.
      */
     private displacePlayerTo(at: GridPosition, message?: LogLine): void {
+        if (this.cutsceneActive) return;
         if (!this.playerAdapter || !this.entityGrid) return;
         const from = { ...this.playerAdapter.position };
         if (from.x === at.x && from.y === at.y) return;
@@ -1428,6 +1394,10 @@ export class DungeonScene extends BaseScene {
      * snap to it.
      */
     private reconcileSelfPosition(): void {
+        if (this.cutsceneActive) {
+            this.selfDriftStrikes = 0;
+            return;
+        }
         if (!this.floorSync.isSyncing() || !this.playerAdapter) return;
         // Off the grid while waiting on the stairs — nothing to reconcile,
         // and a warp/moveEntity would fight the intentional removal
@@ -1685,6 +1655,9 @@ export class DungeonScene extends BaseScene {
 
     /** Position/room reporting, once per presence tick. */
     private syncFloorProtocol(pos: GridPosition): void {
+        // Scripted walks are presentation, never movement intents or automatic
+        // combat passes. A reader must not advance the host's enemy round.
+        if (this.cutsceneActive || (this.bossArena && !this.bossIntroDone)) return;
         // Heal the two-hosts join race before anything relies on isHosting()
         this.floorSync.reevaluateHost();
         const roomIndex = this.roomIndexAt(pos);
@@ -2123,7 +2096,6 @@ export class DungeonScene extends BaseScene {
 
     /** Start arbitration only once arena tiles, spawns and local vitals exist. */
     private startMultiplayerFloor(): void {
-        this.sharedCutscenes.prepareFloor(`${this.run.runSeed()}:${this.dungeonTurnStore.floorNumber()}:`);
         // One-shot, consumed on the FIRST floor this run builds: it describes
         // the arrival (we followed a party that was already underground), not
         // the run. Every floor after this one is entered with the party.
@@ -4070,7 +4042,6 @@ export class DungeonScene extends BaseScene {
     }
 
     private cleanupTurnSystem(preserveMissionItemClaims = false): void {
-        this.sharedCutscenes?.reset();
         this.closeSparResult();
         this.clearStairsVote();
         this.floorSync.stopFloor(preserveMissionItemClaims);
@@ -9090,12 +9061,9 @@ export class DungeonScene extends BaseScene {
             onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
         });
         const bossTile = { x: arena.playerSpawn.x, y: arena.bossSpawns[0].y };
-        // Our OWN slot in the formation, not the bare center: every client
-        // walks its local player in during this cutscene, so a shared target
-        // would end the scene with the whole party stacked on one tile.
-        // Solo (and rank 0) is the center, exactly as before.
-        const walkInTarget =
-            this.bossFormation().get(this.session.selfId) ?? this.bossCutsceneCenter(arena);
+        // Presentation is local: frame the guardian above our hero. The
+        // distinct combat slots are applied only under the final whiteout.
+        const walkInTarget = this.bossCutsceneCenter(arena);
         return {
             director,
             music: this.musicService,
@@ -9122,46 +9090,6 @@ export class DungeonScene extends BaseScene {
             walkAlliesTo: center => this.walkAlliesToFlank(center),
             walkInTarget,
             bossTile,
-        };
-    }
-
-    /**
-     * Bind this local story/cast to the party's authoritative dismissal order.
-     *
-     * The mission id is identity, not ownership: the starter already selected
-     * the one physical story objective in `missionPlan`; each client's text,
-     * choice results and story writes still come from its own save.
-     */
-    private beginSharedBossCutscene(
-        ctx: BossCutsceneContext,
-        phase: 'intro' | 'outro',
-    ): { ctx: BossCutsceneContext; run: SharedCutsceneRun } {
-        const floor = this.dungeonTurnStore.floorNumber();
-        const storyMission = selectedStoryMissionId(this.run.missionPlan()) ?? 'main-story';
-        const scriptId = `boss:${phase}:${ctx.dungeonId}:${storyMission}`;
-        const instanceId = `${this.run.runSeed()}:${floor}:${scriptId}`;
-        const participants = new Set([
-            this.session.selfId,
-            ...this.session.peers()
-                .filter(peer => (peer.location ?? 'dungeon') === 'dungeon')
-                .map(peer => peer.peerId),
-        ]);
-        const hostId = this.floorSync.currentHostId() ?? this.session.selfId;
-        participants.add(hostId);
-        const run = this.sharedCutscenes.begin({
-            instanceId,
-            scriptId,
-            floor,
-            hostId,
-            participants: [...participants],
-        });
-        const localSay = ctx.say;
-        return {
-            run,
-            ctx: {
-                ...ctx,
-                say: lines => run.dialog(() => localSay(lines)),
-            },
         };
     }
 
@@ -9537,69 +9465,78 @@ export class DungeonScene extends BaseScene {
             return;
         }
 
-        // Warm both speakers' portraits (all emotions) so dialogue portrait
-        // swaps never flash while an image loads/decodes mid-cutscene
-        await this.preloadCutscenePortraits([
-            ctx.playerDexNo,
-            ctx.boss.dexNo,
-            ctx.script.cast.partner.dexNo,
-        ]);
-
-        const shared = this.beginSharedBossCutscene(ctx, 'intro');
-        const syncedCtx = shared.ctx;
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
         this.bossIntroActive = true;
+        ctx.player.turnLocked = true;
         this.refreshLeaderSwitchLock();
         try {
-            // Story bosses REPLACE the shared template (never splice into
-            // it): A1-9 Surrounded Sea = grieving Lugia finale, A1-7
-            // Western Cave = Testing-mood Mewtwo. Everyone else runs the
-            // guardian comedy skeleton.
-            if (syncedCtx.dungeonId === 'surrounded-sea') {
-                await playLugiaIntro(this.lugiaCtx(syncedCtx));
-            } else if (syncedCtx.dungeonId === 'western-cave') {
-                await playMewtwoIntro(syncedCtx);
-            } else {
-                await playBossIntro(syncedCtx);
+            await this.preloadCutscenePortraits([
+                ctx.playerDexNo,
+                ctx.boss.dexNo,
+                ctx.script.cast.partner.dexNo,
+            ]);
+            try {
+                if (ctx.dungeonId === 'surrounded-sea') {
+                    await playLugiaIntro(this.lugiaCtx(ctx));
+                } else if (ctx.dungeonId === 'western-cave') {
+                    await playMewtwoIntro(ctx);
+                } else {
+                    await playBossIntro(ctx);
+                }
+            } finally {
+                // Own the whole presentation cast, including a stand-in whose
+                // asset load finished late and an actor left by a failed beat.
+                this.cutsceneStage?.destroyAll();
+                this.bossStandIns = [];
+                this.resyncPlayerGrid(gridFrom);
+                this.settleBossFormation();
             }
-            await shared.run.complete();
-        } catch (error) {
-            // A host script failure is authoritative cancellation; a guest
-            // failure withdraws only that guest so everyone else can recover.
-            shared.run.cancel(this.floorSync.isHosting());
-            throw error;
+
+            // Screen is white: only the registry's combatants survive.
+            this.enemies = await this.spawnBosses();
+            this.turnEngine.setEnemies(this.enemies);
+            this.seedFloorSyncEnemies();
+            this.armBossScript(enemyPool, spawnOptions);
+            await ctx.director.fadeFromWhite(700);
+            this.session.updateLocalStatus({ inCutscene: 0 });
+            await this.waitForBossReaders();
         } finally {
-            shared.run.cancel();
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.bossIntroActive = false;
             this.refreshLeaderSwitchLock();
-            for (const standIn of this.bossStandIns) standIn.destroy();
-            this.bossStandIns = [];
-            this.resyncPlayerGrid(gridFrom);
-            // The stand-ins are gone and the live bodies take over — every
-            // client on its own slot, every mirror on the slot its owner is
-            // about to report. Under the white screen, so nothing is seen to
-            // move; a cutscene that was cut short settles here too.
-            this.settleBossFormation();
         }
+    }
 
-        // Screen is white here: swap the lone guardian for the real swarm
-        this.enemies = await this.spawnBosses();
-        this.turnEngine.setEnemies(this.enemies);
-        this.seedFloorSyncEnemies();
-        this.armBossScript(enemyPool, spawnOptions);
-        await ctx.director.fadeFromWhite(700);
+    /**
+     * Dialogue has no network checkpoints. Early finishers hold their engine
+     * before run(): no input, automatic pass or enemy phase until the readers
+     * on this floor finish. Disconnects disappear from presence naturally.
+     */
+    private waitForBossReaders(): Promise<void> {
+        return new Promise(resolve => {
+            const finish = () => {
+                this.events.off('update', check);
+                this.events.off(Phaser.Scenes.Events.SHUTDOWN, finish);
+                resolve();
+            };
+            const check = () => {
+                if (!this.session.isActive() || !this.session
+                    .peersOnFloor(this.dungeonTurnStore.floorNumber())
+                    .some(peer => peer.inCutscene === 1)) finish();
+            };
+            this.events.on('update', check);
+            this.events.once(Phaser.Scenes.Events.SHUTDOWN, finish);
+            check();
+        });
     }
 
     /** Post-victory cutscene, run inside the engine's annihilation hook. */
     private async runBossOutroCinematic(): Promise<void> {
         const ctx = await this.buildBossCutsceneCtx();
         if (!ctx) return;
-        const shared = this.beginSharedBossCutscene(ctx, 'outro');
-        const syncedCtx = shared.ctx;
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.session.updateLocalStatus({ inCutscene: 1 });
         this.cutsceneActive = true;
@@ -9615,25 +9552,23 @@ export class DungeonScene extends BaseScene {
             // they skip the story beats: the scripted scene is about meeting
             // that legendary for the first time in the story, which a weekly
             // raid is not. They get the generic victory beat instead.
-            const dungeonId = this.run.isRaid() ? '' : syncedCtx.dungeonId;
+            const dungeonId = this.run.isRaid() ? '' : ctx.dungeonId;
             if (dungeonId === 'surrounded-sea') {
-                await playLugiaOutro(this.lugiaCtx(syncedCtx));
+                await playLugiaOutro(this.lugiaCtx(ctx));
             } else if (dungeonId === 'western-cave') {
-                await playMewtwoOutro(syncedCtx);
+                await playMewtwoOutro(ctx);
             } else {
-                const picks = await playBossOutro(syncedCtx);
+                const picks = await playBossOutro(ctx);
                 const savings = picks[BIDOOF_SAVINGS_CHOICE_ID];
                 if (savings) {
                     await this.storyState.setChoice(BIDOOF_SAVINGS_CHOICE_ID, savings);
                 }
             }
             await this.recordBossStoryBeat();
-            await shared.run.complete();
         } catch (error) {
-            shared.run.cancel(this.floorSync.isHosting());
             this.logger.error('Boss outro cutscene failed', error);
         } finally {
-            shared.run.cancel();
+            this.cutsceneStage?.destroyAll();
             this.session.updateLocalStatus({ inCutscene: 0 });
             this.cutsceneActive = false;
             this.refreshLeaderSwitchLock();
@@ -9826,17 +9761,9 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /**
-     * Put the whole party on its boss-arena slots (doc 03 §1, doc 10 §2).
-     *
-     * The intro cutscene walks the LOCAL player up to the boss on every
-     * client at once, so without this the fight opened with everybody
-     * claiming one tile: the grid refused the stack and started displacing
-     * players across the room ("A teammate got there first!"). Each client
-     * derives the same formation from the arena and the party order, then
-     * places only its own player — the rest are mirrors, warped here so the
-     * fade-in already shows them where their next presence tick will say
-     * they are.
+    /** Place only this client's hero in its combat slot under the whiteout.
+     * Peers remain where their own presence says they are; a local cinematic
+     * must never reposition somebody who is still reading on another screen.
      */
     private settleBossFormation(): void {
         const formation = this.bossFormation();
@@ -9852,37 +9779,6 @@ export class DungeonScene extends BaseScene {
                 this.entityGrid.claimStep(this.playerAdapter, from, { ...mine });
                 this.lastReportedPos = { ...mine };
             }
-        }
-        if (!this.session.isActive()) return;
-        for (const [peerId, slot] of formation) {
-            if (peerId === this.session.selfId) continue;
-            this.warpPeerTo(peerId, slot);
-        }
-    }
-
-    /** Snap a teammate's ghost AND grid mirror onto a tile, no glide. */
-    private warpPeerTo(peerId: string, at: GridPosition): void {
-        const ghost = this.ghostSprites.get(peerId);
-        if (ghost) {
-            this.tweens.killTweensOf(ghost.sprite);
-            this.tweens.killTweensOf(ghost.shadow);
-            const worldX = tileToWorld(at.x);
-            const worldY = tileToWorld(at.y);
-            ghost.sprite.setPosition(worldX, worldY);
-            ghost.shadow.setPosition(worldX, worldY);
-            ghost.walking = false;
-            // Facing the boss, like the stand-in that just left the tile
-            ghost.direction = 'up';
-            ghost.driver.setIdle('up');
-        }
-        const mirror = this.peerMirrors.get(peerId);
-        if (!mirror || !this.entityGrid) return;
-        if (mirror.position.x === at.x && mirror.position.y === at.y) return;
-        // Never displace a real body — the presence tick re-derives the
-        // mirror from the owner's own report a moment later anyway.
-        const occupant = this.entityGrid.getAt(at);
-        if (!occupant || occupant === mirror) {
-            this.entityGrid.moveEntity(mirror, { ...mirror.position }, { ...at });
         }
     }
 

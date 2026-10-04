@@ -186,11 +186,6 @@ import type {
     SharedCutsceneSignal,
     SharedCutsceneState,
 } from '../../../shared/lib/multiplayer/cutscene-barrier';
-import {
-    parseSharedCutsceneRequest,
-    parseSharedCutsceneSignal,
-    parseSharedCutsceneState,
-} from '../../../shared/lib/multiplayer/cutscene-barrier';
 
 
 /**
@@ -1155,33 +1150,11 @@ export class PartySessionService {
             if (event) this.onFloorEvent?.(event, context.peerId);
         };
 
-        // Blocking cutscenes use their own tiny state channel rather than
-        // floor events: dialogue dismissal is presentation ordering, not a
-        // combat mutation. State is replayable and signals are targeted to
-        // the current authority; all payloads are parsed at this boundary.
-        const cutsceneStates = makeAction('cutState');
-        const cutsceneRequests = makeAction('cutReq');
-        const cutsceneSignals = makeAction('cutSignal');
-        this.sendCutsceneStateAction = (payload, to) =>
-            void cutsceneStates.send(payload as never, to ? { target: to } as never : undefined);
-        this.sendCutsceneRequestAction = payload => void cutsceneRequests.send(payload as never);
-        this.sendCutsceneSignalAction = (payload, to) =>
-            void cutsceneSignals.send(payload as never, { target: to } as never);
-        cutsceneStates.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
-            const state = parseSharedCutsceneState(payload);
-            if (state) this.onCutsceneState?.(state, context.peerId);
-        };
-        cutsceneRequests.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
-            const request = parseSharedCutsceneRequest(payload);
-            if (request) this.onCutsceneRequest?.(request, context.peerId);
-        };
-        cutsceneSignals.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
-            const signal = parseSharedCutsceneSignal(payload);
-            if (signal) this.onCutsceneSignal?.(signal, context.peerId);
-        };
+        // Older builds may still publish the retired presentation channels.
+        // Discard them without applying state; combat protocol stays unchanged.
+        for (const channel of ['cutState', 'cutReq', 'cutSignal']) {
+            makeAction(channel).onMessage = () => undefined;
+        }
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
         const stairsVote = makeAction<StairsVotePayload>('stairsVote');
