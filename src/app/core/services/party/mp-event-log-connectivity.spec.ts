@@ -1,3 +1,5 @@
+import { BALANCE } from '../../../shared/config/balance.config';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +61,8 @@ class FakePeerConnection extends EventTarget {
     connectionState: RTCPeerConnectionState = 'new';
     iceGatheringState: RTCIceGatheringState = 'new';
     stats = new Map<string, unknown>();
+    signalingState: RTCSignalingState = 'stable';
+    setRemoteDescription(): Promise<void> { return Promise.resolve(); }
 
     constructor(readonly configuration?: RTCConfiguration) {
         super();
@@ -141,6 +145,115 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
     afterEach(() => {
         vi.useRealTimers();
         TestBed.resetTestingModule();
+    });
+
+    it('retains a failed pairing without a peer join, separately from pooled offers, with safe exports', async () => {
+        const failure = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        log.beginAttempt('join');
+        for (let i = 0; i < 20; i++) build().gather(['host']);
+        const pc = build();
+        pc.stats = statsReport(['relay'], { local: 'relay', remote: 'relay', relayProtocol: 'tls' });
+        pc.ice('checking');
+        pc.ice('failed');
+        await flush();
+        const attempt = log.attemptSnapshots()[0];
+        expect(attempt.connectedPeers).toBe(0);
+        expect(attempt.connections.filter(c => c.pairing)).toHaveLength(1);
+        expect(attempt.connections.at(-1)).toMatchObject({ stats: 'available', remote: { relay: 1 }, link: { route: 'relayed' } });
+        expect(failure).toHaveBeenCalledTimes(1);
+        for (const value of SENTINELS) expect(JSON.stringify([attempt, failure.mock.calls])).not.toContain(value);
+        log.endAttempt();
+        expect(log.attemptSnapshots()[0].endedAt).not.toBeNull();
+        log.beginAttempt('create');
+        expect(log.attemptSnapshots()).toHaveLength(2);
+        expect(failure).toHaveBeenCalledTimes(1);
+    });
+
+    it('binds aliases, records signalling, and bounds connection and transition retention', () => {
+        log.beginAttempt('join');
+        const pc = build();
+        pc.ice('checking');
+        log.bindPeerConnection('private-peer-identifier', pc);
+        for (let i = 0; i < BALANCE.mpDiagnosticTransitionCap + 10; i++) {
+            pc.signalingState = i % 2 ? 'stable' : 'have-local-offer';
+            pc.dispatchEvent(new Event('signalingstatechange'));
+        }
+        const record = log.attemptSnapshots()[0].connections[0];
+        expect(record.peer).toBe('P1');
+        expect(record.transitions).toHaveLength(BALANCE.mpDiagnosticTransitionCap);
+        expect(JSON.stringify(record)).not.toContain('private-peer-identifier');
+        for (let i = 0; i < BALANCE.mpDiagnosticConnectionCap + 10; i++) build();
+        expect(log.attemptSnapshots()[0].connections).toHaveLength(BALANCE.mpDiagnosticConnectionCap);
+        expect(log.attemptSnapshots()[0].connections[0].peer).toBe('P1');
+    });
+
+    it('ignores late stats and old callbacks after replacement, and adopts an unused pooled offer', async () => {
+        log.beginAttempt('join');
+        const pooled = build();
+        const old = build();
+        let resolve!: (stats: Map<string, unknown>) => void;
+        vi.spyOn(old, 'getStats').mockImplementation(() => new Promise(done => { resolve = done; }));
+        old.ice('connected');
+        log.beginAttempt('join');
+        const ended = log.attemptSnapshots()[0];
+        resolve(statsReport(['relay'], null));
+        old.ice('failed');
+        await flush();
+        expect(log.attemptSnapshots()[0]).toEqual(ended);
+        expect(log.attemptSnapshots()[1].connections).toEqual([]);
+        await pooled.setRemoteDescription();
+        pooled.ice('checking');
+        expect(log.attemptSnapshots()[1].connections).toHaveLength(1);
+        expect(log.attemptSnapshots()[1].connections[0].pairing).toBe(true);
+        log.endAttempt();
+        log.beginAttempt('create');
+        expect(log.attemptSnapshots().map(a => a.ordinal)).toEqual([2, 3]);
+    });
+
+    it('watches a pooled offer again when retention evicted it before checkout', async () => {
+        log.beginAttempt('join');
+        const pooled = build();
+        for (let i = 0; i < BALANCE.mpDiagnosticConnectionCap; i++) build();
+        await pooled.setRemoteDescription();
+        pooled.ice('checking');
+        expect(log.attemptSnapshots()[0].connections.filter(c => c.pairing)).toHaveLength(1);
+        expect(log.attemptSnapshots()[0].connections).toHaveLength(BALANCE.mpDiagnosticConnectionCap);
+    });
+
+    it('marks rejected, absent and timed-out browser statistics unavailable', async () => {
+        vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        log.beginAttempt('join');
+        const rejected = build();
+        vi.spyOn(rejected, 'getStats').mockRejectedValue(new Error('private error'));
+        rejected.ice('failed');
+        const absent = build();
+        Object.defineProperty(absent, 'getStats', { value: undefined });
+        absent.ice('failed');
+        const delayed = build();
+        vi.spyOn(delayed, 'getStats').mockImplementation(() => new Promise(() => undefined));
+        delayed.ice('connected');
+        await vi.advanceTimersByTimeAsync(BALANCE.mpDiagnosticStatsTimeoutMs);
+        expect(log.attemptSnapshots()[0].connections.map(c => c.stats)).toEqual(['unavailable', 'unavailable', 'unavailable']);
+    });
+
+    it('observes relay events and replacement maps without retaining URLs or listeners after leave', () => {
+        log.beginAttempt('join');
+        const socket = Object.assign(new EventTarget(), { readyState: 0 });
+        const remove = vi.spyOn(socket, 'removeEventListener');
+        log.watchRelaySockets(() => ({ 'wss://private-relay.example': socket }));
+        expect(log.attemptSnapshots()[0].sockets).toEqual(['connecting']);
+        socket.readyState = 1;
+        socket.dispatchEvent(new Event('open'));
+        expect(log.attemptSnapshots()[0].sockets).toEqual(['open']);
+        socket.readyState = 2;
+        vi.advanceTimersByTime(BALANCE.mpDiagnosticSocketPollMs);
+        expect(log.attemptSnapshots()[0].sockets).toEqual(['closing']);
+        log.endAttempt();
+        expect(remove).toHaveBeenCalledTimes(3);
+        socket.readyState = 3;
+        socket.dispatchEvent(new Event('close'));
+        expect(log.attemptSnapshots()[0].sockets).toEqual(['closing']);
+        expect(JSON.stringify(log.attemptSnapshots())).not.toContain('private-relay');
     });
 
     it('builds the real class underneath, with the configuration it was given, once per base class', () => {
