@@ -210,6 +210,16 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
         expect(log.attemptSnapshots().map(a => a.ordinal)).toEqual([2, 3]);
     });
 
+    it('watches a pooled offer again when retention evicted it before checkout', async () => {
+        log.beginAttempt('join');
+        const pooled = build();
+        for (let i = 0; i < BALANCE.mpDiagnosticConnectionCap; i++) build();
+        await pooled.setRemoteDescription();
+        pooled.ice('checking');
+        expect(log.attemptSnapshots()[0].connections.filter(c => c.pairing)).toHaveLength(1);
+        expect(log.attemptSnapshots()[0].connections).toHaveLength(BALANCE.mpDiagnosticConnectionCap);
+    });
+
     it('marks rejected, absent and timed-out browser statistics unavailable', async () => {
         vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
         log.beginAttempt('join');

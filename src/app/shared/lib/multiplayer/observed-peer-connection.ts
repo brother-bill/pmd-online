@@ -64,6 +64,7 @@ export interface PeerConnectionReport {
 
 export interface PeerConnectionSink {
     scope?(): object | null;
+    observing?(pc: RTCPeerConnection): boolean;
     watch?(pc: RTCPeerConnection, snapshot: ObservedConnectionDiagnostics, detach: () => void): void;
     changed?(pc: RTCPeerConnection, snapshot: ObservedConnectionDiagnostics): void;
     /** Every connection's local candidates once gathering completes, paired or pooled. */
@@ -128,7 +129,9 @@ export function observePeerConnections(
         // A pooled offer can be checked out by a later room. Adopt it only
         // when Trystero applies that room's remote description, not on close.
         override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
-            if (!this.remoteApplied && this.observedScope !== sink.scope?.()) this.attachObserver();
+            if (!this.remoteApplied && (this.observedScope !== sink.scope?.() || sink.observing?.(this) === false)) {
+                this.attachObserver();
+            }
             this.remoteApplied = true;
             return super.setRemoteDescription(description);
         }

@@ -86,7 +86,8 @@ describe('party session — signaling relays and connection diagnostics', () => 
     const sessions: PartySessionService[] = [];
 
     beforeEach(() => {
-        vi.useFakeTimers({ now: 5_000_000 });
+        // Keep the clock distinct from the port sentinels below.
+        vi.useFakeTimers({ now: 1_000_000 });
         TestBed.configureTestingModule({
             providers: [
                 {

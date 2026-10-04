@@ -313,7 +313,7 @@ describe('CrashReportService', () => {
                 'Breadcrumbs',
                 'Dedupe',
             ].map(name => ({ name }));
-            expect(SENTRY_DROPPED_INTEGRATIONS).toEqual(['GlobalHandlers', 'BrowserApiErrors']);
+            expect(SENTRY_DROPPED_INTEGRATIONS).toEqual(['GlobalHandlers', 'BrowserApiErrors', 'Breadcrumbs']);
             expect(
                 sentryInitOptions('dev')
                     .integrations(defaults)

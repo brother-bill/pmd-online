@@ -228,6 +228,7 @@ export class MpEventLogService {
     private turnPresent: boolean | null = null;
     private lastRejoin: string | null = null;
     private readonly pcSink: PeerConnectionSink = {
+        observing: pc => this.watched.has(pc),
         scope: () => this.currentAttempt ?? (this.attemptOrdinal === 0 ? this : null),
         watch: (pc, snapshot, detach) => {
             if (!this.currentAttempt) { return; }
