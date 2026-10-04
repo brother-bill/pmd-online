@@ -2,26 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
     coinPrizeForDayKey,
+    gameDayKey,
     hubVisitorForDayKey,
-    utcDayKey,
 } from '@singularity/pmd-contracts';
 import { DailyCycleService } from './daily-cycle.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { ServerClock } from '../clock/server-clock.service';
 
 /**
- * The daily cycle client (doc 20 §8 / doc 21 §4). Two properties, and the
- * offline one is not a nice-to-have — doc 21 §6 makes it a hard requirement:
+ * The daily cycle client (doc 20 §8 / doc 21 §4), on the game day (#1453).
+ * Three properties, and the offline one is not a nice-to-have — doc 21 §6
+ * makes it a hard requirement:
  *
- * 1. **Server-preferred.** api-time's clock decides which UTC day it is, so
- *    two players either side of 00:00 UTC (or one device that is a day fast)
- *    still see the same visitor and the same pot.
- * 2. **Local fallback, and the SAME content.** Every failure — offline, a
- *    non-2xx, a timeout, a body that doesn't match the contract — falls back
- *    to the identical pure function on the device clock and reports
- *    `source: 'local'`. Nothing throws into the hub, and nothing is a
- *    spinner that never resolves.
+ * 1. **The server's clock.** `ServerClock` decides which game day it is
+ *    (02:00 America/New_York), so two players either side of the boundary
+ *    (or one device that is a day fast) still see the same visitor and pot.
+ * 2. **The server's dayKey is advisory.** Its body is used when it names
+ *    that game day; an api-time still keying the UTC day cannot split it.
+ * 3. **Local fallback, and the SAME content.** Every failure — offline, a
+ *    non-2xx, a timeout, a body that doesn't match the contract — leaves the
+ *    clock untrusted, runs the identical pure function on the device clock
+ *    and reports `source: 'local'`. Nothing throws into the hub, and nothing
+ *    is a spinner that never resolves.
  *
- * There used to be a third and a fourth, about the coin flip's claim: its
+ * There used to be a fourth and a fifth, about the coin flip's claim: its
  * outcome was the server's, so the client refused offline rather than
  * rolling, and a replay re-read the stored roll rather than re-rolling. The
  * daily is now the Daily Dig, a skill round no server can score, so
@@ -40,16 +44,21 @@ function jsonResponse(body: unknown, ok = true): Response {
     } as unknown as Response;
 }
 
-function serverDay(dayKey = DAY) {
+/** A game-day server's answer for `dayKey`, stamped at noon UTC (08:00 New York). */
+function serverDay(dayKey = DAY, serverTime = `${dayKey}T12:00:00.000Z`) {
     return {
         dayKey,
-        serverTime: `${dayKey}T12:00:00.000Z`,
+        serverTime,
         visitor: hubVisitorForDayKey(dayKey),
         coinPrize: coinPrizeForDayKey(dayKey),
+        dayRule: 1,
     };
 }
 
-describe('DailyCycleService (doc 21 §4)', () => {
+/** Today's game day on this device's clock. */
+const today = () => gameDayKey(new Date());
+
+describe('DailyCycleService (doc 21 §4, game day #1453)', () => {
     let daily: DailyCycleService;
     let token: string | null;
     let fetchMock: ReturnType<typeof vi.fn>;
@@ -76,31 +85,55 @@ describe('DailyCycleService (doc 21 §4)', () => {
     });
 
     afterEach(() => {
+        TestBed.resetTestingModule();
         vi.unstubAllGlobals();
+        vi.useRealTimers();
     });
 
     describe('resolving the day', () => {
-        it("prefers the server's day over this device's clock", async () => {
-            // A server a day ahead of us: its answer is the one that ships.
+        it("takes the day from the server's clock over this device's", async () => {
+            // A server a day ahead of us: its clock is the one that ships.
             fetchMock.mockResolvedValue(jsonResponse(serverDay('2099-01-02')));
             const resolved = await daily.resolve();
             expect(resolved.source).toBe('server');
             expect(resolved.dayKey).toBe('2099-01-02');
-            expect(resolved.serverTime).toBe('2099-01-02T12:00:00.000Z');
+            expect(resolved.serverTime.slice(0, 10)).toBe('2099-01-02');
             expect(resolved.visitor).toEqual(hubVisitorForDayKey('2099-01-02'));
             expect(resolved.prize).toEqual(coinPrizeForDayKey('2099-01-02'));
+        });
+
+        it("uses the server body's content when it names the game day", async () => {
+            // A visitor the generator would not pick for DAY proves the body
+            // was read rather than recomputed.
+            const body = { ...serverDay(DAY), visitor: hubVisitorForDayKey('2000-01-01') };
+            fetchMock.mockResolvedValue(jsonResponse(body));
+            const resolved = await daily.resolve();
+            expect(resolved.dayKey).toBe(DAY);
+            expect(resolved.visitor).toEqual(hubVisitorForDayKey('2000-01-01'));
+        });
+
+        it("treats an old UTC api-time's dayKey as advisory", async () => {
+            // 03:00Z on the 5th is 23:00 EDT on the 4th: the UTC server says
+            // the 5th, the game day is still the 4th.
+            const utcServer = serverDay('2026-10-05', '2026-10-05T03:00:00.000Z') as Record<string, unknown>;
+            delete utcServer['dayRule'];
+            fetchMock.mockResolvedValue(jsonResponse(utcServer));
+            const resolved = await daily.resolve();
+            expect(resolved.dayKey).toBe('2026-10-04');
+            expect(resolved.visitor).toEqual(hubVisitorForDayKey('2026-10-04'));
+            expect(resolved.prize).toEqual(coinPrizeForDayKey('2026-10-04'));
+            expect(resolved.source).toBe('server');
         });
 
         it('falls back to the local clock when the request fails', async () => {
             fetchMock.mockRejectedValue(new Error('offline'));
             const resolved = await daily.resolve();
             expect(resolved.source).toBe('local');
-            expect(resolved.dayKey).toBe(utcDayKey(new Date()));
+            expect(resolved.dayKey).toBe(today());
         });
 
         it('falls back on a non-2xx rather than throwing', async () => {
-            // The live shape of "signed out": the PMD controller 401s.
-            fetchMock.mockResolvedValue(jsonResponse({ message: 'Unauthorized' }, false));
+            fetchMock.mockResolvedValue(jsonResponse({ message: 'Bad Gateway' }, false));
             const resolved = await daily.resolve();
             expect(resolved.source).toBe('local');
         });
@@ -114,7 +147,7 @@ describe('DailyCycleService (doc 21 §4)', () => {
         it('gives the offline player the SAME content the server would have', async () => {
             // The whole promise of the feature: identical pure functions on
             // both sides, so airplane mode changes who you meet not at all.
-            fetchMock.mockResolvedValue(jsonResponse(serverDay(utcDayKey(new Date()))));
+            fetchMock.mockResolvedValue(jsonResponse(serverDay(today(), new Date().toISOString())));
             const online = await daily.resolve();
 
             configure();
@@ -127,22 +160,39 @@ describe('DailyCycleService (doc 21 §4)', () => {
             expect(offline.source).not.toBe(online.source);
         });
 
-        it('caches a server answer for the lifetime of its day key', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverDay(utcDayKey(new Date()))));
+        it('caches a server answer for the lifetime of its game day', async () => {
+            fetchMock.mockResolvedValue(jsonResponse(serverDay(today(), new Date().toISOString())));
             await daily.resolve();
             await daily.resolve();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('rolls at 02:00 New York with no new request', async () => {
+            vi.useFakeTimers({
+                toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
+                now: new Date('2026-10-04T05:58:00.000Z'),
+            });
+            configure();
+            fetchMock.mockResolvedValue(jsonResponse(serverDay('2026-10-03', '2026-10-04T05:58:00.000Z')));
+            expect((await daily.resolve()).dayKey).toBe('2026-10-03');
+
+            vi.advanceTimersByTime(2 * 60_000);
+            const next = await daily.resolve();
+            expect(next.dayKey).toBe('2026-10-04');
+            expect(next.visitor).toEqual(hubVisitorForDayKey('2026-10-04'));
+            expect(next.source).toBe('server');
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
         it('re-asks after a local fallback — being offline once is not forever', async () => {
             fetchMock.mockRejectedValueOnce(new Error('offline'));
             expect((await daily.resolve()).source).toBe('local');
-            fetchMock.mockResolvedValue(jsonResponse(serverDay(utcDayKey(new Date()))));
+            fetchMock.mockResolvedValue(jsonResponse(serverDay(today(), new Date().toISOString())));
             expect((await daily.resolve()).source).toBe('server');
         });
 
         it('coalesces concurrent resolutions into one request', async () => {
-            fetchMock.mockResolvedValue(jsonResponse(serverDay(utcDayKey(new Date()))));
+            fetchMock.mockResolvedValue(jsonResponse(serverDay(today(), new Date().toISOString())));
             await Promise.all([daily.resolve(), daily.resolve(), daily.resolve()]);
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
@@ -156,13 +206,20 @@ describe('DailyCycleService (doc 21 §4)', () => {
             );
         });
 
-        it('is well-formed for any day the local clock can name', () => {
-            const local = daily.localDay(new Date('2031-02-28T23:59:59.000Z'));
+        it("follows the clock's trust, pinned or synced", async () => {
+            TestBed.inject(ServerClock).pin({ trusted: true });
+            const resolved = await daily.resolve();
+            expect(resolved.source).toBe('server');
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('is well-formed for any game day the local clock can name', () => {
+            // 03:00Z on 1 March is 22:00 EST on 28 February.
+            const local = daily.localDay(new Date('2031-03-01T03:00:00.000Z'));
             expect(local.dayKey).toBe('2031-02-28');
-            expect(local.serverTime).toBe('2031-02-28T23:59:59.000Z');
+            expect(local.serverTime).toBe('2031-03-01T03:00:00.000Z');
             expect(local.visitor.dexNo).toBeGreaterThan(0);
             expect(local.prize.money).toBeGreaterThanOrEqual(0);
         });
     });
-
 });
