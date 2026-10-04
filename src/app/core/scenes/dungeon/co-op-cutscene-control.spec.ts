@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { BossCutsceneContext } from './boss-cutscene';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -14,6 +15,7 @@ function deferred() {
 }
 
 function harness(dungeonId = 'tiny-woods') {
+    const definition = getDungeonById(dungeonId)!;
     const listeners = new Map<string, Set<() => void>>();
     const events = {
         on: (event: string, fn: () => void) => {
@@ -45,7 +47,7 @@ function harness(dungeonId = 'tiny-woods') {
         sfx: { play: vi.fn() },
         player,
         playerDexNo: 1,
-        boss: { species: 'Bidoof', dexNo: 399 },
+        boss: definition.boss,
         dungeonId,
         script: new StoryScript({ instant: (key: string) => key }, { hero: speaker, partner: speaker }),
         say: vi.fn(async () => ({})),
@@ -58,7 +60,7 @@ function harness(dungeonId = 'tiny-woods') {
         bossTile: { x: 9, y: 4 },
         walkInTarget: { x: 9, y: 8 },
     } as unknown as BossCutsceneContext;
-    const bosses = [{ id: 'boss-0' }, { id: 'boss-1' }];
+    const bosses = Array.from({ length: definition.boss.count ?? 1 }, (_, i) => ({ id: `boss-${i}` }));
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         _cutsceneActive: false,
         bossIntroDone: false,
@@ -97,8 +99,8 @@ describe('local boss cutscenes', () => {
         await invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
         expect(h.liveActors.size).toBe(0);
         expect(h.scene.turnEngine.setEnemies).toHaveBeenCalledWith(h.bosses);
-        expect(h.scene.enemies).toHaveLength(2);
-        expect(h.scene.enemies.length + h.liveActors.size).toBe(2);
+        expect(h.scene.enemies).toHaveLength(h.bosses.length);
+        expect(h.scene.enemies.length + h.liveActors.size).toBe(h.bosses.length);
         expect(h.player.cinematicWalkTo).toHaveBeenCalledWith(9, 8, 72);
     });
 
@@ -126,7 +128,25 @@ describe('local boss cutscenes', () => {
         await earlier;
         expect(enteredFight).toBe(true);
         expect(late.player.currentGridPosition).toEqual({ x: 9, y: 8 });
-        for (const h of [early, late]) expect(h.scene.enemies.length + h.liveActors.size).toBe(2);
+        for (const h of [early, late]) expect(h.scene.enemies.length + h.liveActors.size).toBe(h.bosses.length);
+    });
+
+    it('awaits a slow stand-in load before the script can finish and cleans it with the boss', async () => {
+        const h = harness();
+        const loading = deferred();
+        const started = deferred();
+        vi.mocked(h.ctx.walkAlliesTo).mockImplementationOnce(async () => {
+            started.resolve();
+            await loading.promise;
+            h.liveActors.add({});
+        });
+        const run = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await started.promise;
+        expect(h.ctx.say).not.toHaveBeenCalled();
+        loading.resolve();
+        await run;
+        expect(h.liveActors.size).toBe(0);
+        expect(h.scene.enemies).toHaveLength(h.bosses.length);
     });
 
     it('cleans actors and presence when a dialogue fails', async () => {
