@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { IssueReportInputService } from '../../../../core/services/input/issue-report-input.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     setVirtualButton as setPadButton,
@@ -60,6 +61,14 @@ import {
             >
                 START
             </button>
+            <button
+                type="button"
+                class="pill report"
+                [attr.aria-label]="reportLabel()"
+                [title]="reportLabel()"
+                (touchstart)="$event.stopPropagation()"
+                (click)="reports.open()"
+            ><span aria-hidden="true">!</span></button>
             <button
                 type="button"
                 class="pill shoulder-r"
@@ -154,6 +163,9 @@ import {
                 letter-spacing: 0.08em;
             }
 
+            .report { min-width: 44px; }
+            .report:focus-visible { outline: 3px solid var(--pmd-gold); outline-offset: 2px; }
+
             .face {
                 border-radius: 50%;
                 width: var(--face-size, 60px);
@@ -228,7 +240,7 @@ import {
                     min-height: var(--pmd-touch-shoulder-h, 62px);
                 }
 
-                .start { min-width: 96px; }
+                .start { min-width: 72px; }
 
                 /* Clusters anchor to the bottom of the deck, where thumbs rest */
                 .main-row {
@@ -307,6 +319,13 @@ import {
                     bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
                 }
 
+                .report {
+                    position: fixed;
+                    left: calc(50% + 50px);
+                    bottom: calc(8px + env(safe-area-inset-bottom));
+                    opacity: 1;
+                }
+
                 .start {
                     position: fixed;
                     left: 50%;
@@ -321,11 +340,13 @@ import {
     ],
 })
 export class TouchControlsComponent {
+    protected readonly reports = inject(IssueReportInputService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly BTN = LibGamepadButton;
+    protected reportLabel(): string { return this.trans.instant('story.issueReport.open'); }
 
     protected readonly aria = {
         move: this.trans.instant('touch_controls.move'),
