@@ -1,13 +1,33 @@
 # 52 — P2P connectivity: iPhones that cannot pair, a TURN server on hub-eu-1, and a reload that loses the party
 
 _Provenance: written 2026-09-30 by the planning run of ticket #1230, from the
-owner's report of the same day. **Plan only. No code has changed.** Every
+owner's report of the same day, as a plan, before any code had changed. Every
 cause below was read in the code at `0338252b`. Line numbers drift, so a
 child re-reads its lines before building on them. The api-time source and
 singularity-infra could not be read from the planning worktree (the submodule
 is empty here, and the infra repo is outside it). What this doc says about
 them comes from `guidelines/`, `deploy/registry.yaml` and docs 49/50, and the
 children that touch them re-read the real files first._
+
+_**Status, 2026-10-04: no longer plan only.** Tickets 1 and 5–10 have
+landed (their "As built" and "Landed" notes are below). Ticket 2's route
+answers in production: 401 without a bearer (`docs/audit/1406-ios-party.md`
+§5). coturn runs on hub-eu-1. At singularity-infra `main` `ec669c4`, the
+`pmd-turn` HelmRelease spec has no `suspend`
+(`k8s/platform/apps/pmd-turn/release.yaml:6-40`), and the runbook records
+the pod Running on 2026-09-30 (`runbooks/pmd-turn.md:628`). Three things
+fall short of what §2 planned:_
+
+- _Checks A–D have empty result rows (`runbooks/pmd-turn.md:629-634`)._
+- _TURNS (ticket 4) is merged but staged off
+  (`k8s/platform/apps/pmd-turn/release.yaml:20-25`)._
+- _The live relay range is 49152-50151, which caps the relay at about 25
+  signed-in party clients
+  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`)._
+
+_§2.2, §2.3 and §2.6 give the details, and each one cites the infra file and
+line it was checked against. The evidence is `docs/audit/1406-ios-party.md`
+§5–§6._
 
 > **Owner report (2026-09-30):** "on two iphones on safari, I wasn't able to
 > connect to each other in a party for some reason. Also the reconnect logic
@@ -125,17 +145,43 @@ client ──GET /api/pmd/turn-credentials (bearer)──▶ api-time  (HMAC min
 
 ### §2.2 Ports, firewall and DNS
 
-The Hetzner cloud firewall today allows SSH only
-(`orchestration-plan-2026-09.md:415`, "SSH-from-you + nothing public").
-Opening TURN is a firewall change, and so the owner's to apply.
+When this was planned, the Hetzner cloud firewall allowed SSH only
+(`orchestration-plan-2026-09.md:415`, "SSH-from-you + nothing public"). That
+is no longer true. At singularity-infra `ec669c4`,
+`terraform/envs/prod/pmd-turn.tf:29-67` defines five TURN rules: UDP 3478,
+TCP 3478, UDP 49152-59151 and TCP 5349, each from `0.0.0.0/0` and `::/0`,
+plus TCP 443 from `0.0.0.0/0` only. `terraform/envs/prod/main.tf:89-91` adds
+them to hub-eu-1's firewall. They sit beside that firewall's operator-only
+SSH rule and its node-to-node k3s rules
+(`terraform/modules/hcloud-machine/main.tf:30-59`). Opening TURN is a
+firewall change, so applying it is the owner's job.
+
+**What is live is narrower than what is defined:**
+
+- **The live relay rule is 49152-50151, which is 1,000 ports.** The
+  HelmRelease holds coturn to that range with `relayPorts.max: 50151`,
+  "until the Terraform apply opens 49152-59151 on hub-eu-1"
+  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`). The runbook's resize
+  plan expects this rule to be the only difference between Terraform and the
+  live firewall (`runbooks/pmd-turn.md:357-365`, `:382-387`). The wider
+  49152-59151 rule (`terraform/envs/prod/pmd-turn.tf:42-48`) has **not yet
+  been applied**.
+- **That caps the relay at about 25 signed-in clients in party rooms at
+  once.** Each client holds 40 allocations (§2.3), and each allocation takes
+  a relay port: 1,000 / 40 = 25. Until the apply, the range is the limit, not
+  `total-quota=9000`.
+- **TURNS is staged off.** `tls.enabled: false`
+  (`k8s/platform/apps/pmd-turn/release.yaml:20-25`) runs coturn with
+  `no-tls`, so it listens on neither 5349 nor 443, whatever the firewall
+  allows (`runbooks/pmd-turn.md:196-200`).
 
 | Port | Proto | Purpose | Phase |
 |---|---|---|---|
 | 3478 | UDP | TURN over UDP: the main path | A |
 | 3478 | TCP | TURN over TCP, for networks that block UDP but allow outbound TCP | A |
-| 49152-59151 | UDP | Relay ports (`min-port`/`max-port`), one per allocation. 10 000 ports, sized in §2.3 from the measured 40 allocations per client (60 once phase B adds a third URL), so the rule is opened once for both phases | A |
+| 49152-59151 | UDP | Relay ports (`min-port`/`max-port`), one per allocation. 10 000 ports, sized in §2.3 from the measured 40 allocations per client (60 once phase B adds a third URL), so the rule is opened once for both phases. Defined in Terraform (`terraform/envs/prod/pmd-turn.tf:42-48`); **only 49152-50151 is live** until the apply (above) | A |
 | 5349 | TCP | TURNS (TLS) on every address, including IPv6 | B |
-| 443 | TCP | TURNS on 443 via `aux-server=2.28.131.7:443`, for firewalls that allow only 443. The aux listener is IPv4-only. **Only if nothing on the host already holds 443**: k3s' bundled ServiceLB binds Traefik's 80/443 as host ports even though the firewall hides them | B |
+| 443 | TCP | TURNS on 443 via `aux-server=2.28.131.7:443`, for firewalls that allow only 443. The aux listener is IPv4-only. **Only if nothing on the host already holds 443.** The infra repo says nothing does: k3s runs with ServiceLB disabled, and Traefik's Service is ClusterIP (`terraform/envs/prod/pmd-turn.tf:57-61`). Phase B's pre-check confirms this on the live box (`runbooks/pmd-turn.md:273-292`) | B |
 
 - No TCP relay range is opened: `no-tcp-relay`. Data channels relay over UDP
   allocations whatever the client→server leg is.
@@ -153,6 +199,12 @@ Opening TURN is a firewall change, and so the owner's to apply.
   Cloudflare DNS-01 issuer and its DNS-edit token is the owner's to create.
   UDP/TCP 3478 fixes the iPhone case without TLS, which is why the two phases
   remain independently deployable.
+  **Staged off at singularity-infra `ec669c4`.** The chart's default is
+  `tls.enabled: true` (`k8s/charts/pmd-turn/values.yaml:47-54`), but the
+  HelmRelease overrides it with `enabled: false` until the certificate is
+  Ready (`k8s/platform/apps/pmd-turn/release.yaml:20-25`). Check D has no
+  result yet (`runbooks/pmd-turn.md:633-634`). Until TURNS is on, a network
+  that blocks UDP and TCP 3478 gets no relay.
 
 ### §2.3 coturn configuration (decided)
 
@@ -161,7 +213,8 @@ realm=turn.pmd-online.com
 use-auth-secret
 static-auth-secret=<from the k8s Secret, never in the chart>
 listening-port=3478
-# TURNS, phase B: TLS on every address, including IPv6.
+# TURNS, phase B: TLS on every address, including IPv6. Staged off live:
+# coturn runs no-tls (pmd-turn/release.yaml:24-25 at infra ec669c4; §2.2).
 tls-listening-port=5349
 # cert and pkey are mounted from Secret turn-pmd-online-com-tls.
 cert=/etc/pmd-turn/tls/tls.crt
@@ -174,6 +227,8 @@ external-ip=2.28.131.7
 # a hostNetwork k3s node.
 relay-ip=2.28.131.7
 min-port=49152
+# Live: 50151, held to the open firewall rule until the apply
+# (pmd-turn/release.yaml:30-31 at infra ec669c4; §2.2).
 max-port=59151
 fingerprint
 no-tcp-relay
@@ -197,10 +252,13 @@ denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
 # Plus the node's own private network (the WireGuard/Hetzner private range) —
 # the chart takes it as a value.
-# Allocations per username: 2x the measured 40 (below). Phase B: 120.
-user-quota=80
-# 150 clients x 40. Phase B: 9000 (150 x 60), still under the 10 000 ports.
-total-quota=6000
+# Allocations per username: 2x a client. Phase A alone would be 80 (2x the
+# measured 40, below); the chart already ships phase B's 120
+# (charts/pmd-turn/values.yaml:87-89 at infra ec669c4).
+user-quota=120
+# 150 clients x 60 (phase B), still under the 10 000 ports. Phase A alone
+# would be 6000 (150 x 40).
+total-quota=9000
 # BYTES/s: 2 Mbit/s per allocation; headroom for a burst (a floor snapshot on
 # join) over a KB/s data channel (doc 49 §5 C).
 max-bps=262144
@@ -252,13 +310,22 @@ re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
   coturn refuses allocations past the quota, so a client would get relay
   candidates on 12 of its 20 offers, and a pair meeting on one of the
   other 8 would have no relay, which is the case TURN exists for.
-- **Sizing.** `user-quota` is 2× the 4-player figure: 80 (one player in
-  two tabs shares one bucketed username, §2.4), 120 in phase B.
-  `total-quota` is sized for **150 signed-in players in party rooms at
-  once**: 6000 in phase A, 9000 in phase B. The relay range is 10 000 ports
-  from phase A, so phase B changes coturn's config and not the firewall.
-  Past 150, raise `total-quota` and the range together, at 40 (or 60) ports
-  a client.
+- **Sizing.** `user-quota` is 2× the 4-player figure, because one player
+  in two tabs shares one bucketed username (§2.4). That is 80 with phase A's
+  two URLs and 120 with phase B's three. `total-quota` is sized for **150
+  signed-in players in party rooms at once**: 6000 in phase A, 9000 in
+  phase B.
+- **The chart already ships phase B's numbers, 120 and 9000**
+  (`k8s/charts/pmd-turn/values.yaml:80-89` at singularity-infra `ec669c4`),
+  because the `turns:` URL comes next. With phase A's two URLs, 120 covers
+  one player in up to three tabs.
+- **The relay range.** Terraform and the chart both set 10 000 ports
+  (`terraform/envs/prod/pmd-turn.tf:42-48`,
+  `k8s/charts/pmd-turn/values.yaml:56-62`), so phase B changes coturn's
+  config and not the firewall. **Only 49152-50151 is live, though**
+  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`). Until the apply, that
+  caps the relay at about 25 such clients, not 150 (§2.2). Past 150, raise
+  `total-quota` and the range together, at 40 (or 60) ports a client.
 - Fewer allocations would need Trystero to pool fewer offers, and 0.25.2
   exposes no option for that. Handing out UDP only would halve it and
   strand players on networks that block UDP. Neither is worth it at this
@@ -379,6 +446,30 @@ In order. Each is owner-only: firewall, DNS, credentials, or a live apply.
 6. Phase B, later: create the Cloudflare DNS-01 token, apply cert-manager
    and the 5349 (and possibly 443) firewall rules, and add
    `turns:turn.pmd-online.com:5349?transport=tcp` to `PMD_TURN_URLS`.
+
+**Where these steps stand at singularity-infra `ec669c4`.** The runbook
+replaced this list with its own; its numbering follows this one
+(`runbooks/pmd-turn.md:51-182`).
+
+- **1 and 4: done.** Flux runs the release, and the runbook records the pod
+  Running on hub-eu-1 on 2026-09-30 (`runbooks/pmd-turn.md:628`). The
+  `turnutils_uclient` check (check A) has no result row yet
+  (`runbooks/pmd-turn.md:629-630`).
+- **2: done for the cluster, unknown for api-time.** The pmd-turn half went
+  into 1Password and a bootstrap Secret, not the config store
+  (`runbooks/pmd-turn.md:31-40`, `:628`). api-time's `PMD_TURN_SECRET` and
+  `PMD_TURN_URLS` are set by hand in Configure → Environment
+  (`runbooks/pmd-turn.md:29`), so the repo cannot show whether production
+  has them.
+- **3: applied with a 1,000-port relay rule, 49152-50151.** The widening to
+  49152-59151 is the pending apply (`runbooks/pmd-turn.md:375-387`), and
+  until it lands the HelmRelease holds coturn to the narrower range
+  (`k8s/platform/apps/pmd-turn/release.yaml:26-31`). See §2.2.
+- **5: the route is deployed.** Production answers 401 without a bearer
+  (`docs/audit/1406-ios-party.md` §5). Whether it mints credentials or
+  answers `503 turn_unconfigured` depends on step 2's api-time half.
+- **6: merged and staged off**
+  (`k8s/platform/apps/pmd-turn/release.yaml:20-25`).
 
 ## §3 Reload: finding the room, and getting back to the floor
 
@@ -699,6 +790,10 @@ endpoint answers.
   separate peer connections, and each takes a relay allocation per TURN URL:
   measured at a flat 40 per client (ticket 5), which is why the quotas and
   the relay range in §2.3 are an order of magnitude above the first guess.
+  The first guess was 24 and 500 on 49152-50151
+  (`runbooks/pmd-turn.md:359-361` at singularity-infra `ec669c4`). The
+  quotas have moved, but the live relay range is still that first guess's
+  1,000 ports (§2.2).
 - **The legacy relay bridge can go.** `signaling.config.ts` keeps
   `nostr.data.haus` and a spec pins the overlap with pre-2026-09-25 builds.
   The owner has waived older-client support, so ticket 10 drops that rule
@@ -706,4 +801,7 @@ endpoint answers.
 - **The api-time source and singularity-infra were not readable here.**
   Tickets 2, 3 and 4 name paths from `guidelines/`, `deploy/registry.yaml`
   and doc 50's precedent. Their agents re-read the real layout first and
-  keep to the narrowest equivalent.
+  keep to the narrowest equivalent. On 2026-10-04, singularity-infra `main`
+  at `ec669c4` was read for the status, firewall, quota, relay-range and TLS
+  statements in the header, §2.2, §2.3 and §2.6. Each of those cites its
+  file and line.
