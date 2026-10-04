@@ -121,10 +121,13 @@ export class MpEventLogService {
     private socketTimer?: ReturnType<typeof setInterval>;
     private readonly socketListeners = new Map<EventTarget, () => void>();
     private lastTurn: JoinAttemptDiagnostics['turn'] = null;
+    /** Local candidate types gathered since the current attempt began, pooled offers included. */
+    private readonly attemptLocalTypes = new Set<CandidateType>();
 
     beginAttempt(intent: 'create' | 'join'): void {
         this.endAttempt();
         this._attemptsRecorded.set(this.attemptOrdinal + 1);
+        this.attemptLocalTypes.clear();
         this.currentAttempt = { ordinal: ++this.attemptOrdinal, intent, startedAt: Date.now(), endedAt: null,
             measuredAt: Date.now(), sockets: null, turn: this.lastTurn, connectedPeers: 0,
             failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };
@@ -167,7 +170,28 @@ export class MpEventLogService {
         if (!attempt || attempt.failure === category || !['password', 'pairing', 'join-error', 'unavailable'].includes(category)) return;
         attempt.failure = category;
         this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
-        this.crashReports.captureDegradation('party/connectivity', `Party connection failed: ${category}`);
+        this.crashReports.captureDegradation('party/connectivity', `Party connection failed: ${category}`,
+            this.failureTags(attempt));
+    }
+
+    /**
+     * What a failure's Sentry warning is searchable by: enums only, so "no
+     * TURN" and "TURN gathered but failed" are two different queries. Never a
+     * URL, an address, a peer id or a share code.
+     */
+    private failureTags(attempt: JoinAttemptDiagnostics): Record<string, string> {
+        const gathered = new Set(this.attemptLocalTypes);
+        for (const { snapshot } of this.watched.values()) {
+            for (const type of CANDIDATE_TYPES) if (snapshot.local[type] > 0) gathered.add(type);
+        }
+        const localTypes = [...gathered].sort();
+        return {
+            turn: attempt.turn ?? 'none',
+            intent: attempt.intent,
+            relay_gathered: gathered.has('relay') ? 'yes' : 'no',
+            local_types: localTypes.length > 0 ? localTypes.join(',') : 'none',
+            sockets_open: attempt.sockets?.some(state => state === 'open') ? '1+' : '0',
+        };
     }
 
     watchRelaySockets(read: () => Record<string, { readyState: number }> | null): void {
@@ -248,7 +272,11 @@ export class MpEventLogService {
             if (snapshot.pairing && (snapshot.ice === 'failed' || snapshot.connection === 'failed')) this.pairingFailure('pairing');
         },
         gathered: counts => {
-            for (const type of CANDIDATE_TYPES) if (counts[type] > 0) this.localTypes.add(type);
+            for (const type of CANDIDATE_TYPES) {
+                if (counts[type] === 0) continue;
+                this.localTypes.add(type);
+                if (this.currentAttempt) this.attemptLocalTypes.add(type);
+            }
         },
         report: (pc, report) => this.notePeerConnection(pc, report),
     };
