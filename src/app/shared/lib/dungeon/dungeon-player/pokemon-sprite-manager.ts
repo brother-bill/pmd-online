@@ -415,7 +415,11 @@ export class PokemonSpriteManager {
                 continue;
             }
             if (this.hasAnimationLoaded(animName, variantId)) {
-                this.createAnimations(variantId, [animName]);
+                // Repair after the current play call returns, like a real
+                // loader completion, rather than changing frames mid-play.
+                waits.push(Promise.resolve().then(() => {
+                    if (!this.destroyed) this.createAnimations(variantId, [animName]);
+                }));
                 continue;
             }
             missing.push(animName);
