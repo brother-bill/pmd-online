@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
+import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
+import { getItemDef } from '../../config/item-registry';
+import { SWATCH_LIST } from '../../config/swatch-registry';
+import { hasItemIcon, itemIconChain } from './item-icon';
+
+/**
+ * The item-icon chain (owner request 2026-10-04): a furniture piece's bag
+ * icon is its own `objects/` art, and the generic `item/` sprite it used to
+ * share with thirty other pieces is only the fallback behind it.
+ */
+describe('itemIconChain', () => {
+    const FURNITURE = Object.values(FURNITURE_REGISTRY);
+    const SHEETS = new Map(MANIFEST.sheets.map(s => [s.key, s]));
+
+    it('draws a still prop from its own object frame, then its item sprite', () => {
+        // Bookshelf and Lantern shared a dungeon-item stick before this.
+        const bookshelf = getItemDef('bookshelf')!;
+        expect(itemIconChain('bookshelf')).toEqual([
+            { path: 'objects/Bookshelf_Small.None.png', strip: false },
+            { path: `item/${bookshelf.texture}.png`, strip: false },
+        ]);
+        expect(itemIconChain('lantern_paper')[0]).toEqual({
+            path: 'objects/Lantern_Paper.None.png',
+            strip: false,
+        });
+    });
+
+    it('marks an animated prop as a strip, so only frame 0 shows', () => {
+        const [own, fallback] = itemIconChain('flowers_town_1');
+        expect(own).toEqual({ path: 'objects/Flowers_Town_1.Flip.png', strip: true });
+        expect(fallback).toEqual({ path: `item/${getItemDef('flowers_town_1')!.texture}.png`, strip: false });
+    });
+
+    it('gives a placeholder row its item sprite and nothing else', () => {
+        const placeholder = FURNITURE.find(f => f.placeholder);
+        expect(placeholder, 'the catalogue still has a placeholder row to test').toBeDefined();
+        expect(itemIconChain(placeholder!.id)).toEqual([
+            { path: `item/${placeholder!.itemTexture}.png`, strip: false },
+        ]);
+    });
+
+    it('leaves a dungeon item exactly as it was', () => {
+        expect(itemIconChain('oran_berry')).toEqual([
+            { path: `item/${getItemDef('oran_berry')!.texture}.png`, strip: false },
+        ]);
+    });
+
+    it('has nothing for an id the registry does not know', () => {
+        expect(itemIconChain('no_such_item')).toEqual([]);
+        expect(hasItemIcon('no_such_item')).toBe(false);
+        expect(hasItemIcon('oran_berry')).toBe(true);
+    });
+
+    it('draws a sheet swatch from its strip and leaves an atlas swatch on its section icon', () => {
+        const sheet = SWATCH_LIST.find(s => s.id === 'swatch_floor_tidepool')!;
+        expect(itemIconChain(sheet.id)[0]).toEqual({ path: 'objects/Sea_Cradle.None.png', strip: true });
+        const atlas = SWATCH_LIST.find(s => s.art.kind === 'atlas')!;
+        expect(itemIconChain(atlas.id)).toEqual([
+            { path: `item/${getItemDef(atlas.id)!.texture}.png`, strip: false },
+        ]);
+    });
+
+    it('gives every furniture row with art an object link, and keeps its item sprite behind it', () => {
+        for (const def of FURNITURE) {
+            const chain = itemIconChain(def.id);
+            expect(chain.at(-1), def.id).toEqual({ path: `item/${def.itemTexture}.png`, strip: false });
+            expect(chain.length, def.id).toBe(def.placeholder ? 1 : 2);
+        }
+    });
+
+    /*
+     * The crop is "a square as tall as the strip", which is frame 0 only
+     * when the strip is ONE row of SQUARE frames — and a still must be one
+     * frame, or contain-fitting it would draw the whole sheet. Held against
+     * the committed manifest fixture, for every link that is on the CDN.
+     */
+    it('only ever crops a one-row strip of square frames, and never crops a still', () => {
+        const ids = [...FURNITURE.map(f => f.id), ...SWATCH_LIST.map(s => s.id)];
+        let checked = 0;
+        for (const id of ids) {
+            const own = itemIconChain(id)[0];
+            if (!own?.path.startsWith('objects/')) continue;
+            const key = own.path.slice('objects/'.length, -'.png'.length);
+            const sheet = SHEETS.get(key);
+            // Five sheet swatches name D5 exports the CDN does not carry yet;
+            // they 404 and fall back, which the component handles.
+            if (!sheet) continue;
+            checked++;
+            if (own.strip) {
+                expect(sheet.rows, id).toBe(1);
+                expect(sheet.frame_width, id).toBe(sheet.frame_height);
+                expect(sheet.frames_per_row, id).toBeGreaterThan(1);
+            } else {
+                expect(sheet.rows * sheet.frames_per_row, id).toBe(1);
+            }
+        }
+        expect(checked).toBeGreaterThan(50);
+    });
+});

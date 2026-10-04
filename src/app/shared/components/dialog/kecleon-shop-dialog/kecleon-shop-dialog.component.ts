@@ -13,7 +13,6 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
-import { AssetService } from '../../../../core/services/asset.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -49,6 +48,8 @@ import type { ShopKind, ShopStockEntry, WaresCategory } from '../../../config/sh
 import { isPlaceholderFurniture } from '../../../config/furniture-registry';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
+import { hasItemIcon } from '../../../lib/items/item-icon';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import {
     ITEM_REGISTRY,
     WATERING_CAN_ID,
@@ -226,6 +227,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdIconGridDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
+        ItemIconComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -292,11 +294,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(item, slot.index)">
                                 @if (hasIcon(item.key)) {
-                                <img
+                                <app-item-icon
                                     class="art"
-                                    [src]="iconUrl(item.key)"
-                                    alt=""
-                                    (error)="iconFailed(item.key)" />
+                                    [itemId]="item.key"
+                                    (failed)="iconFailed(item.key)" />
                                 } @else {
                                 <span class="art glyph" aria-hidden="true">{{
                                     glyphFor(item.key)
@@ -349,11 +350,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     <div class="panel-head">
                         <span class="thumb large" aria-hidden="true">
                             @if (hasIcon(row.key)) {
-                            <img
+                            <app-item-icon
                                 class="art"
-                                [src]="iconUrl(row.key)"
-                                alt=""
-                                (error)="iconFailed(row.key)" />
+                                [itemId]="row.key"
+                                (failed)="iconFailed(row.key)" />
                             } @else {
                             {{ glyphFor(row.key) }}
                             }
@@ -803,7 +803,6 @@ export class KecleonShopDialogComponent {
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslateService);
-    private readonly assets = inject(AssetService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly shopRefresh = inject(ShopRefreshService);
@@ -1092,7 +1091,7 @@ export class KecleonShopDialogComponent {
             title: row.name,
             subtitle: this.cellDetail(row),
             body: this.describe(row.key),
-            iconUrl: this.hasIcon(row.key) ? this.iconUrl(row.key) : undefined,
+            iconItemId: this.hasIcon(row.key) ? row.key : undefined,
             actions: [action],
         };
     });
@@ -1154,24 +1153,18 @@ export class KecleonShopDialogComponent {
      * Item ids with no art, so the cell draws a glyph instead of the
      * browser's broken-image mark. Two ways in, because there are two ways to
      * have no art: an id the item registry does not know (an emote, the
-     * Ground row) has no texture to ask for at all, and a texture the CDN
-     * 404s fails later, in the `<img>`. A grid is where this shows: a row
+     * Ground row) has no icon to ask for at all, and an icon whose every
+     * link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this shows: a row
      * said the NAME and an icon says nothing.
      */
     private readonly brokenIcons = signal(new Set<string>());
 
     protected hasIcon(key: string): boolean {
-        return !!ITEM_CONFIGS[key]?.texture && !this.brokenIcons().has(key);
+        return hasItemIcon(key) && !this.brokenIcons().has(key);
     }
 
     protected iconFailed(key: string): void {
         this.brokenIcons.update(ids => new Set(ids).add(key));
-    }
-
-    /** `item/<texture>.png` on the CDN — the path the board and floor use. */
-    protected iconUrl(key: string): string {
-        const texture = ITEM_CONFIGS[key]?.texture ?? '';
-        return this.assets.getAssetUrl(`item/${texture}.png`);
     }
 
     /**
