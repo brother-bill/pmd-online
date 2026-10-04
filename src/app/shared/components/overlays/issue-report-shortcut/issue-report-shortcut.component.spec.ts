@@ -19,9 +19,14 @@ describe('issue report inputs', () => {
     let pad: LibGamepadService;
     let current: Gamepad;
     let origin: HTMLButtonElement;
+    let restoreGeometry: () => void;
     const original = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
 
     beforeEach(() => {
+        // jsdom has no layout: CDK otherwise considers every control hidden
+        // and focuses the container instead of testing the initial target.
+        const geometry = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1);
+        restoreGeometry = () => geometry.mockRestore();
         current = fakeGamepad();
         Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [current] });
         TestBed.configureTestingModule({
@@ -47,6 +52,7 @@ describe('issue report inputs', () => {
         dialogs.closeAll();
         TestBed.resetTestingModule();
         origin.remove();
+        restoreGeometry();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         if (original) Object.defineProperty(navigator, 'getGamepads', original);
         else Reflect.deleteProperty(navigator, 'getGamepads');
