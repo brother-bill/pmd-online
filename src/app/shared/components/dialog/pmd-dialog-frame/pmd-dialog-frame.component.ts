@@ -258,6 +258,12 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 border-image: var(--pmd-menu-border);
                 border-radius: 8px;
                 padding: 14px 18px;
+                /* The horizontal half of that padding, restated for the body's
+                   scroll shell, which takes the inline-end side of it and puts
+                   it between the content and the bar so the bar can sit
+                   against the border. A consumer that restyles the frame's
+                   padding restates this with it (story-text-dialog). */
+                --pmd-dialog-pad-x: 18px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
@@ -283,6 +289,32 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
                 height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
                 padding: 6px 8px;
+                --pmd-dialog-pad-x: 8px;
+            }
+
+            /* The scrollbar sits at the frame's edge, not inside its padding
+               (owner, 2026-10-04). The body's shell takes the inline-end
+               padding (--pmd-scroll-shell-bleed, see PmdScrollShellComponent)
+               and gives it back as the gap between the content and the bar.
+
+               scroll="body": the shell reserves the bar's column and bleeds.
+               scroll="child": the frame body is no scroll region, so its
+               shell reserves nothing; instead the shell reaches the border
+               and the body keeps the padding on the inside, which is the
+               room the consumer's own shell, a child of the body, inherits
+               the bleed for. Everything else in the body stays exactly
+               where the frame's padding put it.
+               scroll="none": no region, so no shell reserves or bleeds. */
+            app-pmd-scroll-shell {
+                --pmd-scroll-shell-bleed: var(--pmd-dialog-pad-x);
+            }
+
+            :host(.scroll-child) app-pmd-scroll-shell {
+                margin-inline-end: calc(-1 * var(--pmd-dialog-pad-x));
+            }
+
+            :host(.scroll-child) .frame-body {
+                padding-inline-end: var(--pmd-dialog-pad-x);
             }
 
             /* The chrome regions. Both size to their CONTENT (flex-basis
@@ -370,6 +402,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 flex-direction: column;
                 grid-column: 1;
                 grid-row: 1;
+                /* border-box: scroll="child" pads the inline end (above). */
+                box-sizing: border-box;
                 width: 100%;
                 height: 100%;
             }

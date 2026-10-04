@@ -241,6 +241,9 @@ app-pmd-scroll-shell > [data-pmd-scroll-region] {
     min-width: 0;
     min-height: 0;
     scrollbar-width: none;
+    // The frame's bleed (pmd-scroll-shell.component.ts) is for the shell at
+    // its edge; nothing nested inside a scroll region is at that edge.
+    --pmd-scroll-shell-bleed: 0px;
 }
 
 app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
