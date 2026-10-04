@@ -67,7 +67,7 @@ export interface BubbleAnchorSprite {
     height: number;
     displayOriginY: number;
     scaleY: number;
-    texture: MeasurableTexture;
+    texture?: MeasurableTexture | null;
 }
 
 /** RGBA pixels of one whole source image, row 0 at the top. */
@@ -108,11 +108,20 @@ export function chatBubbleAnchor(
  * it holds; null when that cannot be known. Cached per texture object.
  */
 export function drawnTopAboveCentre(
-    texture: MeasurableTexture,
+    texture: MeasurableTexture | null | undefined,
     readAlpha: ReadAlpha = readCanvasAlpha,
 ): number | null {
+    // Loading and teardown can leave a sprite without a texture. Such a
+    // value is not a WeakMap key; use the same fallback as an unreadable atlas.
+    if (!texture || typeof texture !== 'object') return null;
     if (drawnTops.has(texture)) return drawnTops.get(texture)!;
-    const measured = measure(texture, readAlpha);
+    let measured: number | null;
+    try {
+        measured = measure(texture, readAlpha);
+    } catch {
+        // An evicted texture may still be referenced after its source is gone.
+        measured = null;
+    }
     drawnTops.set(texture, measured);
     return measured;
 }

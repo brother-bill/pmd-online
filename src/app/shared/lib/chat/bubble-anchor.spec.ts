@@ -40,7 +40,7 @@ function atlas(key: string, w: number, h: number, tops: readonly (number | null)
 
 /** A sprite showing `texture` at (x, y), origin (0.5, 0.5) unless told. */
 function sprite(
-    texture: MeasurableTexture,
+    texture: MeasurableTexture | null | undefined,
     frameH: number,
     at: { x: number; y: number },
     originY = 0.5,
@@ -125,6 +125,36 @@ describe('chatBubbleAnchor — the tail just over the drawn head', () => {
         const { texture } = atlas('Idle_Anim_0025_0000', 40, 56, [8]);
         const tail = chatBubbleAnchor(sprite(texture, 56, { x: 0, y: 100 }), () => null);
         expect(tail.y).toBe(100 - 28 - BALANCE.chatBubbleHeadGapPx);
+    });
+
+    it.each([undefined, null])('uses the frame top for a missing texture (%s)', texture => {
+        const body = sprite(texture, 56, { x: 12, y: 100 });
+        for (let frame = 0; frame < 3; frame++) {
+            expect(chatBubbleAnchor(body)).toEqual({ x: 12, y: 100 - 28 - BALANCE.chatBubbleHeadGapPx });
+        }
+    });
+
+    it('measures the current texture after loading, eviction and replacement on the same sprite', () => {
+        const first = atlas('idle', 40, 56, [8]);
+        const replacement = atlas('idle', 40, 56, [4]);
+        const body = sprite(undefined, 56, { x: 0, y: 100 });
+        expect(chatBubbleAnchor(body).y).toBe(100 - 28 - BALANCE.chatBubbleHeadGapPx);
+        body.texture = first.texture;
+        expect(chatBubbleAnchor(body, first.readAlpha).y).toBe(100 - 20 - BALANCE.chatBubbleHeadGapPx);
+        body.texture = undefined;
+        expect(chatBubbleAnchor(body).y).toBe(100 - 28 - BALANCE.chatBubbleHeadGapPx);
+        body.texture = replacement.texture;
+        expect(chatBubbleAnchor(body, replacement.readAlpha).y).toBe(100 - 24 - BALANCE.chatBubbleHeadGapPx);
+        chatBubbleAnchor(body, replacement.readAlpha);
+        expect(first.readAlpha).toHaveBeenCalledTimes(1);
+        expect(replacement.readAlpha).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the frame top when an evicted texture source throws', () => {
+        const { texture } = atlas('idle', 40, 56, [8]);
+        texture.getSourceImage = () => { throw new TypeError('source destroyed'); };
+        expect(chatBubbleAnchor(sprite(texture, 56, { x: 0, y: 100 })).y)
+            .toBe(100 - 28 - BALANCE.chatBubbleHeadGapPx);
     });
 
     it("never measures Phaser's own placeholder texture", () => {
