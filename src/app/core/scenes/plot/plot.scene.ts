@@ -22,6 +22,7 @@ import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountAnimLayer } from '../district/district-anim-layer';
+import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../../services/home/home-terrain.service';
 import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
@@ -901,7 +902,8 @@ export class PlotScene extends DistrictScene {
         const visit = districtArtVisit(this);
         const alive = () => visit() && this.scene.isActive();
         const size = this.yardSize();
-        const decorations = this.map.decorations.filter(decoration => {
+        const scenery = campScenery(this.terrain.id, this.map);
+        const decorations = scenery.decorations.filter(decoration => {
             const cx = Math.floor((decoration.x - this.yardOrigin.x) / CELL_PX);
             const cy = Math.floor((decoration.y - this.yardOrigin.y) / CELL_PX);
             return cx < 0 || cy < 0 || cx >= size.w || cy >= size.h;
@@ -912,7 +914,7 @@ export class PlotScene extends DistrictScene {
         });
         if (!alive()) { props.destroy(); return; }
         this.campProps = props;
-        for (const layer of this.map.animLayers) {
+        for (const layer of scenery.animLayers) {
             const mounted = await mountAnimLayer(
                 this,
                 this.assetService,

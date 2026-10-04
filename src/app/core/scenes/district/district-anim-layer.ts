@@ -68,8 +68,17 @@ export async function mountAnimLayer(
     opts: { fps: number; reducedMotion?: boolean; depth?: number },
 ): Promise<MountedAnimLayer | null> {
     const placement = animLayerPlacement(layer);
-    for (const warning of placement.warnings) {
-        console.warn(`[District] ${mapKey}: animLayer '${layer.name}' ${warning}`);
+    const { frameWidth, frameHeight, frames } = placement;
+    const [sheetWidth, sheetHeight] = layer.sheetSize ?? [0, 0];
+    // Reject before Phaser slices the sheet: even frame 0 may not exist.
+    // One diagnostic per rejected mount, including all placement problems.
+    const fits = [frameWidth, frameHeight, frames, sheetWidth, sheetHeight]
+        .every(value => Number.isSafeInteger(value) && value > 0)
+        && sheetWidth === frameWidth && sheetHeight >= frameHeight * frames;
+    if (!fits || placement.warnings.length) {
+        console.warn(`[District] ${mapKey}: animLayer '${layer.name}' skipped: ` +
+            (!fits ? 'frames do not fit the sheet. ' : '') + placement.warnings.join('; '));
+        return null;
     }
 
     const texture = animLayerTextureKey(mapKey, layer);
@@ -91,6 +100,14 @@ export async function mountAnimLayer(
             if (!loaded) console.debug(`[District] ${mapKey}: no art for '${layer.name}'`);
             return null;
         }
+    }
+
+    // A stale CDN/cache entry can disagree with the declared dimensions.
+    // Never ask Phaser to generate or play an animation with missing frames.
+    const sheet = scene.textures.get(texture);
+    if (!Array.from({ length: frames }, (_, frame) => frame).every(frame => sheet.has(frame))) {
+        console.warn(`[District] ${mapKey}: animLayer '${layer.name}' skipped: missing sheet frames`);
+        return null;
     }
 
     const sprite = scene.add
