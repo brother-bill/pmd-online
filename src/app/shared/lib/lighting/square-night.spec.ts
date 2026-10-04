@@ -33,8 +33,8 @@ describe('square night regressions', () => {
             expect(mask, fixture.building).not.toBeNull();
             const alphas = mask!.pixels.filter((_, i) => i % 4 === 3);
             expect(alphas.filter(a => a === 255), `${fixture.building} ${fixture.x},${fixture.y}`).toHaveLength(fixture.fill);
-            expect(alphas).toContain(Math.round(255 * 0.78));
-            expect(alphas).toContain(Math.round(255 * 0.4));
+            expect(alphas.filter(a => a === Math.round(255 * 0.78))).toHaveLength(fixture.rings[0]);
+            expect(alphas.filter(a => a === Math.round(255 * 0.4))).toHaveLength(fixture.rings[1]);
             for (let y = 0; y < mask!.height; y++) for (let x = 0; x < mask!.width; x++) {
                 if (mask!.pixels[(y * mask!.width + x) * 4 + 3]) {
                     expect(fixture.rows[y + mask!.y][x + mask!.x]).not.toBe('3');
