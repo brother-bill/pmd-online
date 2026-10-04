@@ -291,5 +291,8 @@ export function openIssueReport(
     if (panels) {
         return panels.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent);
     }
-    return dialogService.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent);
+    return dialogService.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent, {
+        autoFocus: '#issue-report-message',
+        restoreFocus: true,
+    });
 }
