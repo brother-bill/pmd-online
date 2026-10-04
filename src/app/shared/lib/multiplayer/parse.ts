@@ -1,3 +1,5 @@
+import { RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protocol';
+import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
 import { MissionSchema, WORLD_PARTY_TAG_RE, WorldPeerIdSchema } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import type {
@@ -1933,4 +1935,98 @@ export function parsePresence(raw: unknown): PresenceBody | null {
         if (value !== undefined) (out as Record<string, unknown>)[key] = value;
     }
     return out;
+}
+
+// ─── Stadium (client-only party channel) ───
+
+function rhythmNumber(value: unknown, min: number, max: number): number | null {
+    const n = num(value);
+    return n !== null && n >= min && n <= max ? n : null;
+}
+
+function rhythmRun(raw: unknown): RhythmRunIdentity | null {
+    if (!isRecord(raw)) return null;
+    const runId = id(raw['runId'], RHYTHM_LIMITS.idChars);
+    const chartId = id(raw['chartId'], RHYTHM_LIMITS.idChars);
+    const gameplayFingerprint = id(raw['gameplayFingerprint'], RHYTHM_LIMITS.idChars);
+    const rulesVersion = int(raw['rulesVersion'], 1, RHYTHM_LIMITS.rulesVersion);
+    const durationMs = rhythmNumber(raw['durationMs'], 1, RHYTHM_LIMITS.durationMs);
+    if (runId === null || chartId === null || gameplayFingerprint === null ||
+        rulesVersion === null || durationMs === null) return null;
+    return { runId, chartId, gameplayFingerprint, rulesVersion, durationMs };
+}
+
+function rhythmAuthority(raw: unknown): RhythmAuthority | null {
+    if (!isRecord(raw)) return null;
+    const coordinatorId = id(raw['coordinatorId'], RHYTHM_LIMITS.idChars);
+    const generation = int(raw['generation'], 0, RHYTHM_LIMITS.sequence);
+    const stateSeq = int(raw['stateSeq'], 0, RHYTHM_LIMITS.sequence);
+    return coordinatorId === null || generation === null || stateSeq === null
+        ? null : { coordinatorId, generation, stateSeq };
+}
+
+/** Total wire gate. Ordering, compatibility and sender authority belong to the consumer. */
+export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
+    if (!isRecord(raw) || raw['version'] !== RHYTHM_VERSION) return null;
+    const version = RHYTHM_VERSION;
+    const kind = raw['kind'];
+    if (kind === 'hello') {
+        if (!('runId' in raw)) return { version, kind };
+        const runId = id(raw['runId'], RHYTHM_LIMITS.idChars);
+        return runId === null ? null : { version, kind, runId };
+    }
+    if (kind === 'proposal' || kind === 'state') {
+        const run = rhythmRun(raw['run']);
+        if (!run) return null;
+        if (kind === 'proposal') return { version, kind, run };
+        const authority = rhythmAuthority(raw['authority']);
+        const phase = oneOf(raw['phase'], ['count-in', 'playing'] as const);
+        const coordinatorTimeMs = rhythmNumber(raw['coordinatorTimeMs'], 0, RHYTHM_LIMITS.timestampMs);
+        const songPositionMs = rhythmNumber(raw['songPositionMs'], -RHYTHM_LIMITS.countInMs, run.durationMs);
+        if (!authority || !phase || coordinatorTimeMs === null || songPositionMs === null ||
+            (phase === 'count-in' ? songPositionMs >= 0 : songPositionMs < 0)) return null;
+        return { version, kind, run, authority, phase, coordinatorTimeMs, songPositionMs };
+    }
+    const runId = id(raw['runId'], RHYTHM_LIMITS.idChars);
+    if (runId === null) return null;
+    switch (kind) {
+        case 'reject': {
+            const reason = oneOf(raw['reason'], ['chart', 'fingerprint', 'rules', 'duration'] as const);
+            return reason ? { version, kind, runId, reason } : null;
+        }
+        case 'clock-request':
+        case 'clock-reply': {
+            const requestId = id(raw['requestId'], RHYTHM_LIMITS.idChars);
+            if (requestId === null) return null;
+            if (kind === 'clock-request') return { version, kind, runId, requestId };
+            const coordinatorReceiveMs = rhythmNumber(raw['coordinatorReceiveMs'], 0, RHYTHM_LIMITS.timestampMs);
+            const coordinatorSendMs = rhythmNumber(raw['coordinatorSendMs'], 0, RHYTHM_LIMITS.timestampMs);
+            if (coordinatorReceiveMs === null || coordinatorSendMs === null ||
+                coordinatorSendMs < coordinatorReceiveMs) return null;
+            return { version, kind, runId, requestId, coordinatorReceiveMs, coordinatorSendMs };
+        }
+        case 'participant':
+        case 'leave': {
+            const seq = int(raw['seq'], 0, RHYTHM_LIMITS.sequence);
+            if (seq === null) return null;
+            if (kind === 'leave') return { version, kind, runId, seq };
+            const joinPositionMs = rhythmNumber(raw['joinPositionMs'], -RHYTHM_LIMITS.countInMs, RHYTHM_LIMITS.durationMs);
+            const status = oneOf(raw['status'], ['ready', 'playing', 'finished', 'failed'] as const);
+            const score = int(raw['score'], 0, RHYTHM_LIMITS.score);
+            const combo = int(raw['combo'], 0, RHYTHM_LIMITS.count);
+            const maxCombo = int(raw['maxCombo'], 0, RHYTHM_LIMITS.count);
+            const judged = int(raw['judged'], 0, RHYTHM_LIMITS.count);
+            const accountable = int(raw['accountable'], 0, RHYTHM_LIMITS.count);
+            if (joinPositionMs === null || !status || score === null || combo === null ||
+                maxCombo === null || judged === null || accountable === null ||
+                combo > maxCombo || maxCombo > judged || judged > accountable) return null;
+            return { version, kind, runId, seq, joinPositionMs, status, score, combo, maxCombo, judged, accountable };
+        }
+        case 'end': {
+            const authority = rhythmAuthority(raw['authority']);
+            const reason = oneOf(raw['reason'], ['completed', 'cancelled', 'coordinator-left'] as const);
+            return authority && reason ? { version, kind, runId, authority, reason } : null;
+        }
+        default: return null;
+    }
 }

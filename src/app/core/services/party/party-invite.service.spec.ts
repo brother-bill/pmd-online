@@ -157,7 +157,7 @@ function harness() {
             },
             { provide: ChatService, useValue: { isMuted: (name: string) => muted.has(name) } },
             { provide: DialogService, useValue: dialogs },
-            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, connectivityBreadcrumb: () => undefined } },
             {
                 provide: TranslationService,
                 useValue: {

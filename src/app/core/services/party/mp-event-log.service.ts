@@ -3,6 +3,10 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import {
     CANDIDATE_TYPES,
     relaySocketCounts,
+    relaySocketState,
+    type JoinAttemptDiagnostics,
+    type JoinFailureCategory,
+    type ObservedConnectionDiagnostics,
     type CandidateType,
     type IceRoute,
 } from '../../../shared/lib/multiplayer/connection-diagnostics';
@@ -23,6 +27,7 @@ import {
     type PeerConnectionReport,
     type PeerConnectionSink,
 } from '../../../shared/lib/multiplayer/observed-peer-connection';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { FloorSyncService } from './floor-sync.service';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
@@ -105,6 +110,100 @@ export interface MpLogSummary {
 @Injectable({ providedIn: 'root' })
 export class MpEventLogService {
     private readonly injector = inject(Injector);
+    private readonly crashReports = inject(CrashReportService);
+    private attemptOrdinal = 0;
+    private readonly _attemptsRecorded = signal(0);
+    /** Join attempts begun this session, so a screen can offer their diagnostics. */
+    readonly attemptsRecorded = this._attemptsRecorded.asReadonly();
+    private currentAttempt: JoinAttemptDiagnostics | null = null;
+    private endedAttempt: JoinAttemptDiagnostics | null = null;
+    private readonly watched = new Map<object, { snapshot: ObservedConnectionDiagnostics; detach: () => void }>();
+    private socketTimer?: ReturnType<typeof setInterval>;
+    private readonly socketListeners = new Map<EventTarget, () => void>();
+    private lastTurn: JoinAttemptDiagnostics['turn'] = null;
+
+    beginAttempt(intent: 'create' | 'join'): void {
+        this.endAttempt();
+        this._attemptsRecorded.set(this.attemptOrdinal + 1);
+        this.currentAttempt = { ordinal: ++this.attemptOrdinal, intent, startedAt: Date.now(), endedAt: null,
+            measuredAt: Date.now(), sockets: null, turn: this.lastTurn, connectedPeers: 0,
+            failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };
+        this.crashReports.connectivityBreadcrumb({ event: 'attempt-start', attempt: this.attemptOrdinal });
+    }
+
+    endAttempt(): void {
+        clearInterval(this.socketTimer);
+        this.socketTimer = undefined;
+        for (const remove of this.socketListeners.values()) remove();
+        this.socketListeners.clear();
+        if (this.currentAttempt) {
+            this.currentAttempt.endedAt = Date.now();
+            for (const { snapshot } of this.watched.values()) {
+                if (snapshot.stats === 'pending') snapshot.stats = 'unavailable';
+            }
+            this.endedAttempt = this.attemptSnapshots().find(a => a.ordinal === this.currentAttempt?.ordinal) ?? null;
+            this.crashReports.connectivityBreadcrumb({ event: 'attempt-end', attempt: this.currentAttempt.ordinal });
+        }
+        this.currentAttempt = null;
+        for (const entry of this.watched.values()) entry.detach();
+        this.watched.clear();
+    }
+
+    noteConnectedPeerCount(count: number): void {
+        if (this.currentAttempt) this.currentAttempt.connectedPeers = count;
+    }
+
+    /** No identifiers or URLs: suitable for an exported report. */
+    attemptSnapshots(): JoinAttemptDiagnostics[] {
+        if (this.currentAttempt) {
+            this.currentAttempt.measuredAt = Date.now();
+            this.currentAttempt.connections = [...this.watched.values()].map(entry => entry.snapshot);
+        }
+        return structuredClone([this.endedAttempt, this.currentAttempt].filter((a): a is JoinAttemptDiagnostics => a !== null));
+    }
+
+    pairingFailure(category: JoinFailureCategory): void {
+        const attempt = this.currentAttempt;
+        if (!attempt || attempt.failure === category || !['password', 'pairing', 'join-error', 'unavailable'].includes(category)) return;
+        attempt.failure = category;
+        this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
+        this.crashReports.captureDegradation('party/connectivity', `Party connection failed: ${category}`);
+    }
+
+    watchRelaySockets(read: () => Record<string, { readyState: number }> | null): void {
+        clearInterval(this.socketTimer);
+        for (const remove of this.socketListeners.values()) remove();
+        this.socketListeners.clear();
+        const attempt = this.currentAttempt;
+        const sample = (): void => {
+            if (!attempt || this.currentAttempt !== attempt) return;
+            let states: JoinAttemptDiagnostics['sockets'] = null;
+            try {
+                const sockets = read();
+                const values = Object.values(sockets ?? {}).slice(0, BALANCE.mpDiagnosticConnectionCap);
+                states = sockets === null ? null : values.map(s => relaySocketState(s.readyState));
+                for (const [target, remove] of this.socketListeners) {
+                    if (!values.includes(target as EventTarget & { readyState: number })) {
+                        remove(); this.socketListeners.delete(target);
+                    }
+                }
+                for (const socket of values) {
+                    if (!(socket instanceof EventTarget) || this.socketListeners.has(socket)) continue;
+                    for (const event of ['open', 'close', 'error']) socket.addEventListener(event, sample);
+                    this.socketListeners.set(socket, () => {
+                        for (const event of ['open', 'close', 'error']) socket.removeEventListener(event, sample);
+                    });
+                }
+            }
+            catch { /* An unavailable map is explicit, not an empty map. */ }
+            if (JSON.stringify(states) === JSON.stringify(attempt.sockets)) return;
+            attempt.sockets = states;
+            this.crashReports.connectivityBreadcrumb({ event: 'socket-change', attempt: attempt.ordinal });
+        };
+        sample();
+        this.socketTimer = setInterval(sample, BALANCE.mpDiagnosticSocketPollMs);
+    }
+
     private readonly origin = Date.now();
     private readonly log = new MpEventLog(BALANCE.mpEventLogCap);
     private readonly aliases = new PeerAliases();
@@ -133,6 +232,21 @@ export class MpEventLogService {
     private turnPresent: boolean | null = null;
     private lastRejoin: string | null = null;
     private readonly pcSink: PeerConnectionSink = {
+        observing: pc => this.watched.has(pc),
+        scope: () => this.currentAttempt ?? (this.attemptOrdinal === 0 ? this : null),
+        watch: (pc, snapshot, detach) => {
+            if (!this.currentAttempt) { return; }
+            snapshot.pc = `pc${++this.pcCount}`;
+            this.pcLabels.set(pc, snapshot.pc);
+            if (this.watched.size >= BALANCE.mpDiagnosticConnectionCap) {
+                const oldest = [...this.watched].find(([, entry]) => !entry.snapshot.pairing) ?? this.watched.entries().next().value;
+                if (oldest) { oldest[1].detach(); this.watched.delete(oldest[0]); }
+            }
+            this.watched.set(pc, { snapshot, detach });
+        },
+        changed: (_pc, snapshot) => {
+            if (snapshot.pairing && (snapshot.ice === 'failed' || snapshot.connection === 'failed')) this.pairingFailure('pairing');
+        },
         gathered: counts => {
             for (const type of CANDIDATE_TYPES) if (counts[type] > 0) this.localTypes.add(type);
         },
@@ -150,7 +264,7 @@ export class MpEventLogService {
             line: (tag, args) => this.system('party', tag, { detail: mplogDetail(args, this.aliases) }),
             peer: id => void this.aliases.alias(id),
         });
-        inject(DestroyRef).onDestroy(detach);
+        inject(DestroyRef).onDestroy(() => { detach(); this.endAttempt(); });
         // Resolved lazily: floor sync injects the party session, which
         // injects this log — the same cycle PartySessionService breaks for
         // DungeonRunService.
@@ -276,6 +390,11 @@ export class MpEventLogService {
      * (`pc3`); they, and its route, move to the peer's alias now.
      */
     bindPeerConnection(peerId: string, connection: object): void {
+        const observed = this.watched.get(connection);
+        if (observed) observed.snapshot.peer = this.aliases.alias(peerId);
+        if (this.currentAttempt) {
+            this.crashReports.connectivityBreadcrumb({ event: 'peer-connected', attempt: this.currentAttempt.ordinal });
+        }
         if (this.pcPeers.has(connection)) return;
         this.pcPeers.set(connection, peerId);
         const label = this.pcLabels.get(connection);
@@ -292,6 +411,9 @@ export class MpEventLogService {
 
     /** One TURN credential fetch ended (`TurnCredentialsService`). */
     turnCredentials(outcome: MpTurnFetchOutcome): void {
+        this.lastTurn = /^ok ttl=\d+$/.test(outcome) ? 'ok'
+            : outcome === 'unconfigured' || outcome === 'signed-out' || outcome === 'timeout' || outcome === 'error' ? outcome : null;
+        if (this.currentAttempt) this.currentAttempt.turn = this.lastTurn;
         this.push({ room: 'party', dir: 'sys', kind: 'turn-creds', detail: outcome });
     }
 

@@ -226,7 +226,7 @@ describe('the run can be left without a keyboard (2.1.1 / 2.5.8)', () => {
     it('keeps it out of the lanes it must not be tapped instead of', () => {
         // In the TOPBAR, above the highway — not in `.controls` next to the
         // receptors, where a thumb aiming at the right-hand arrow would find
-        // it at 1.6 notes a second.
+        // it at ~2.2 notes a second.
         expect(source).toMatch(/class="topbar-end"[\s\S]{0,900}class="pmd-button action leave"/);
     });
 

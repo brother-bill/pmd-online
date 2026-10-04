@@ -1,5 +1,8 @@
+import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import { joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
@@ -162,6 +165,7 @@ import {
     parsePartyInviteReply,
     parsePresence,
     parseRunStart,
+    parseRhythmMessage,
     parseStairsVote,
     parseTableBye,
     parseTableEvent,
@@ -584,6 +588,7 @@ export class PartySessionService {
     private readonly save = inject(SaveService);
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
+    private diagnosticRoomId: string | null = null;
     private readonly joinRoom = inject(JOIN_ROOM);
     private readonly relaySockets = inject(RELAY_SOCKETS);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
@@ -652,6 +657,10 @@ export class PartySessionService {
     };
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => {
+            this.roomEpoch += 1;
+            this.eventLog.endAttempt();
+        });
         // Evolution mutates the leader in place, so no party-slot change can
         // otherwise tell presence that its identity is stale. Read the save
         // again after the committed row and push immediately. A nonleader's
@@ -717,6 +726,11 @@ export class PartySessionService {
     });
     /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
     readonly unavailable = this._unavailable.asReadonly();
+    /**
+     * Join attempts begun this session (`MpEventLogService`), kept after the
+     * party ends, so Play Together can offer the diagnostics of one that failed.
+     */
+    readonly connectionAttemptsRecorded = computed(() => this.eventLog.attemptsRecorded());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>
@@ -899,6 +913,13 @@ export class PartySessionService {
      *  so it can refuse one that did not come from the host (F3). */
     onTableSnapshot?: (snapshot: TableSnapshot, fromPeerId: string) => void;
 
+    /** Stadium messages carry the transport sender, never a payload player id. */
+    onRhythmMessage?: (message: RhythmMessage, fromPeerId: string) => void;
+    onRhythmPeerJoin?: (peerId: string) => void;
+    onRhythmPeerLeave?: (peerId: string) => void;
+    onRhythmSessionLeave?: () => void;
+    private sendRhythmAction?: (message: RhythmMessage, target?: string) => void;
+
     // ─── the café (doc 45 §3.3) ───
     /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
     onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
@@ -960,12 +981,15 @@ export class PartySessionService {
         // Asked for first, so the request overlaps the goodbye below. It
         // answers within `turnCredentialsTimeoutMs` and never rejects: no
         // credentials is a STUN-only room, exactly as before TURN existed.
-        const credentials = this.turnCredentials.current();
+        // Fetch after the diagnostic attempt starts below.
         // Trystero retains a room in its namespace cache until `leave()` has
         // finished (currently at least 99 ms). Rejoining the same code before
         // that resolves returns the room that is already shutting down.
         const leaving = this.leaveParty();
         const joiningEpoch = this.roomEpoch;
+        this.eventLog.beginAttempt(joinedBy);
+        this.diagnosticRoomId = `party-${code}`;
+        const credentials = this.turnCredentials.current();
         const [turn] = await Promise.all([credentials, leaving]);
         // Another join/leave won while the asynchronous Trystero goodbye (or
         // the credential request) was pending. It owns the next room; this
@@ -988,8 +1012,15 @@ export class PartySessionService {
         };
         let room: Room;
         try {
-            room = this.joinRoom(config, `party-${code}`);
+            room = this.joinRoom(config, `party-${code}`, {
+                onJoinError: details => {
+                    if (this.roomEpoch !== joiningEpoch) return;
+                    this.eventLog.pairingFailure(joinFailureCategory(details.error));
+                },
+            });
         } catch {
+            this.eventLog.pairingFailure('unavailable');
+            this.eventLog.endAttempt();
             this._unavailable.set(true);
             return false;
         }
@@ -1005,6 +1036,7 @@ export class PartySessionService {
         this.eventLog.system('party', 'join', { detail: joinedBy });
         this.eventLog.noteTurn(turn !== null);
         this.eventLog.relaySockets(this.relaySockets);
+        this.eventLog.watchRelaySockets(this.relaySockets);
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
@@ -1297,6 +1329,17 @@ export class PartySessionService {
             };
         }
         this.sendKitchenAction = (message, to) => kitchenSenders.get(message.a)?.(message.p, to);
+        const rhythm = makeAction(RHYTHM_ACTIONS.message);
+        this.sendRhythmAction = (message, target) => {
+            if (!isCurrentRoom()) return;
+            if (target === undefined) void rhythm.send(message as never);
+            else void rhythm.send(message as never, { target } as never);
+        };
+        rhythm.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseRhythmMessage(payload);
+            if (message) this.onRhythmMessage?.(message, context.peerId);
+        };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -1378,6 +1421,7 @@ export class PartySessionService {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
+            this.onRhythmPeerJoin?.(peerId);
             this.onSparLobbyPeer?.(peerId, true);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
@@ -1388,6 +1432,7 @@ export class PartySessionService {
 
         room.onPeerLeave = peerId => {
             if (!isCurrentRoom()) return;
+            this.eventLog.noteConnectedPeerCount(Object.keys(room.getPeers()).filter(id => id !== peerId).length);
             // A refused peer was never admitted, so there is nothing to undo.
             if (this.refusedPeers.delete(peerId)) return;
             this.eventLog.system('party', 'peerLeave', { peer: peerId });
@@ -1395,6 +1440,7 @@ export class PartySessionService {
             this.onSparDisconnect?.(peerId);
             this.onSparLobbyPeer?.(peerId, false);
             this.onKitchenPeerLeave?.(peerId);
+            this.onRhythmPeerLeave?.(peerId);
             this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
             const departed = next.get(peerId);
@@ -1458,6 +1504,7 @@ export class PartySessionService {
      * it first and then re-remembers, so a join never loses its own code.
      */
     async leaveParty(): Promise<void> {
+        this.eventLog.endAttempt();
         forgetParty();
         const room = this.room;
         this.room = null;
@@ -1503,6 +1550,8 @@ export class PartySessionService {
         this.sendTableSnapReqAction = undefined;
         this.sendTableSnapAction = undefined;
         this.sendKitchenAction = undefined;
+        this.sendRhythmAction = undefined;
+        if (room) this.onRhythmSessionLeave?.();
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
@@ -2244,6 +2293,11 @@ export class PartySessionService {
         this.sendTableSnapAction?.(snapshot, toPeerId);
     }
 
+    /** Stadium broadcast, or a targeted discovery/clock reply. */
+    sendRhythm(message: RhythmMessage, target?: string): void {
+        this.sendRhythmAction?.(message, target);
+    }
+
     /** One `ck*` message (doc 45 §3.3): broadcast, or targeted when `toPeerId` is given. */
     sendKitchen(message: KitchenMessage, toPeerId?: string): void {
         this.sendKitchenAction?.(message, toPeerId);
@@ -2456,17 +2510,26 @@ export class PartySessionService {
             return;
         }
         if (connection) this.eventLog.bindPeerConnection(peerId, connection);
+        this.eventLog.noteConnectedPeerCount(Object.keys(this.room?.getPeers() ?? {}).length);
     }
 
     async connectionDiagnostics(): Promise<PartyConnectionDiagnostics> {
         const room = this.room;
         const joinedAt = this.joinedAt;
+        const epoch = this.roomEpoch;
         const connections = this._peerConnections();
         const peers: PeerDiagnostics[] = [];
         for (const [peerId, connection] of Object.entries(room?.getPeers() ?? {})) {
             let link = UNKNOWN_LINK;
             try {
-                link = summarizeLinkStats(await connection.getStats());
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                try {
+                    const stats = await Promise.race([
+                        connection.getStats(),
+                        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BALANCE.mpDiagnosticStatsTimeoutMs); }),
+                    ]);
+                    if (stats) link = summarizeLinkStats(stats);
+                } finally { clearTimeout(timer); }
             } catch {
                 // Kept as unknown (see above).
             }
@@ -2482,6 +2545,8 @@ export class PartySessionService {
                         : null,
             });
         }
+        if (epoch !== this.roomEpoch) return this.connectionDiagnostics();
+        this.eventLog.noteConnectedPeerCount(Object.keys(room?.getPeers() ?? {}).length);
         const connectedAfterJoin = peers
             .map(peer => peer.connectedAfterJoinMs)
             .filter((ms): ms is number => ms !== null);
@@ -2492,6 +2557,8 @@ export class PartySessionService {
             // Diagnostics must not throw because a relay map could not be read.
         }
         return {
+            roomId: this.diagnosticRoomId,
+            attempts: this.eventLog.attemptSnapshots(),
             measuredAt: new Date().toISOString(),
             joinedBy: this.joinedBy,
             firstPeerAfterJoinMs: connectedAfterJoin.length ? Math.min(...connectedAfterJoin) : null,
