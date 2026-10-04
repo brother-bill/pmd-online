@@ -27,8 +27,10 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
 
     // The team walks in — same approach staging as every guardian, so the
     // break from formula lands when the formula is expected
-    void ctx.walkAlliesTo(ctx.walkInTarget);
-    await player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72);
+    await Promise.all([
+        ctx.walkAlliesTo(ctx.walkInTarget),
+        player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
+    ]);
     await director.wait(250);
 
     // No flash, no exclaim: the music simply dies, and it is already there.

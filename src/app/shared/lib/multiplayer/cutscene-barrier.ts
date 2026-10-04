@@ -140,6 +140,33 @@ export function parseSharedCutsceneSignal(value: unknown): SharedCutsceneSignal 
     };
 }
 
+/**
+ * Compatibility only: give an older guest its own presentation authority.
+ * Its existing barrier then plays every line with a one-player roster. New
+ * clients never open a barrier or consume the resulting state themselves.
+ */
+export function localCutsceneForLegacyPeer(value: unknown, peerId: string): SharedCutsceneState | null {
+    const request = parseSharedCutsceneRequest(value);
+    return request ? {
+        ...request, hostId: peerId, participants: [peerId], ready: [], step: 0, phase: 'active',
+    } : null;
+}
+
+/** An older host must not wait for this build to dismiss any of its lines. */
+export function leaveLegacyCutscene(
+    value: unknown,
+    fromPeerId: string,
+    selfId: string,
+): SharedCutsceneSignal | null {
+    const state = parseSharedCutsceneState(value);
+    if (!state || state.hostId !== fromPeerId || !state.participants.includes(selfId) ||
+        (state.phase !== 'active' && state.phase !== 'finishing')) return null;
+    return {
+        instanceId: state.instanceId, scriptId: state.scriptId, floor: state.floor,
+        step: state.step, leave: true,
+    };
+}
+
 function sortedUnique(values: readonly string[]): string[] {
     return [...new Set(values)].sort();
 }
