@@ -11,7 +11,6 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -43,6 +42,9 @@ import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
 
+import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
+import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
+
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
     id: number;
@@ -51,19 +53,6 @@ interface JudgementFlash {
     judgement: string;
     /** `early` / `late` key, or '' when the hit was dead on (or a miss). */
     timing: string;
-}
-
-/** One dance-party row, ready to draw: every string already translated. */
-interface PartyRowView {
-    peerId: string;
-    self: boolean;
-    status: RhythmRowStatus;
-    name: string;
-    statusText: string;
-    /** The compact second line: score, combo, and where they came in. */
-    stats: string;
-    /** The whole row as one sentence, for a screen reader. */
-    summary: string;
 }
 
 /** `story.rhythm.party.status.<status>`, spelled out so each key is a literal. */
@@ -358,7 +347,7 @@ function rowGone(status: RhythmRowStatus): boolean {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AutoScrollOverflowDirective, NgTemplateOutlet],
+    imports: [AutoScrollOverflowDirective, RhythmPartyPanelComponent, RhythmResultTallyComponent],
     template: `
         @if (rhythm.active()) {
             <div
@@ -369,44 +358,6 @@ function rowGone(status: RhythmRowStatus): boolean {
             >
                 <!-- Announced: phase changes and the result. Never per-note. -->
                 <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
-
-                <!-- The dance party (see "Dancing with the party" in the class
-                     doc). One template, stamped in one of two places — under
-                     the loading panel, or in the stage — and never both,
-                     because the two phases that host it never overlap. NOT a
-                     live region: the scores in it change every few frames. -->
-                <ng-template #partyBoard>
-                    <section class="party" aria-labelledby="rh-party-title">
-                        <h2 class="party-title" id="rh-party-title">
-                            {{ t('story.rhythm.party.title') }}
-                        </h2>
-                        @if (partyNote(); as note) {
-                            <p class="party-note">{{ t(note) }}</p>
-                        }
-                        @if (partyRows().length > 0) {
-                            <ol class="party-list">
-                                @for (row of partyRows(); track row.peerId) {
-                                    <li
-                                        class="party-row"
-                                        [class.self]="row.self"
-                                        [attr.data-status]="row.status"
-                                    >
-                                        <!-- One sentence for a screen reader;
-                                             the compact two lines are for eyes. -->
-                                        <span class="sr-only">{{ row.summary }}</span>
-                                        <span class="party-line" aria-hidden="true">
-                                            <span class="party-name">{{ row.name }}</span>
-                                            <span class="party-state">{{ row.statusText }}</span>
-                                        </span>
-                                        <span class="party-stats" aria-hidden="true">{{
-                                            row.stats
-                                        }}</span>
-                                    </li>
-                                }
-                            </ol>
-                        }
-                    </section>
-                </ng-template>
 
                 @if (rhythm.phase() === 'loading') {
                     @if (rhythm.syncStatus().kind === 'off') {
@@ -442,8 +393,15 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 </button>
                             </div>
                         </div>
+                        <!-- The dance party (see "Dancing with the party"
+                             in the class doc), here or in the stage and
+                             never both: the two phases never overlap. -->
                         @if (partyRows().length > 0) {
-                            <ng-container *ngTemplateOutlet="partyBoard" />
+                            <app-rhythm-party-panel
+                                placement="joining"
+                                [rows]="partyRows()"
+                                [note]="partyNote()"
+                            />
                         }
                     }
                 }
@@ -501,7 +459,11 @@ function rowGone(status: RhythmRowStatus): boolean {
 
                     <div class="stage">
                         @if (showPartyInRun()) {
-                            <ng-container *ngTemplateOutlet="partyBoard" />
+                            <app-rhythm-party-panel
+                                placement="stage"
+                                [rows]="partyRows()"
+                                [note]="partyNote()"
+                            />
                         }
                         <div class="stage-row">
                             <aside
@@ -687,17 +649,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                             </div>
                         </div>
 
-                        <dl class="tally">
-                            @for (row of tallyRows(run.tally); track row.key) {
-                                <div [attr.data-row]="row.key">
-                                    <dt>
-                                        <span class="pip" aria-hidden="true">{{ row.pip }}</span>
-                                        {{ t(row.label) }}
-                                    </dt>
-                                    <dd>{{ row.value }}</dd>
-                                </div>
-                            }
-                        </dl>
+                        <app-rhythm-result-tally [run]="run" />
 
                         @if (run.fullCombo) {
                             <p class="full-combo">{{ t('story.rhythm.ui.fullCombo') }}</p>
@@ -1309,148 +1261,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 touch-action: manipulation;
             }
 
-            /* ------------------------------------------- the dance party */
-            /* Narrow by default: a strip across the top of the stage, as
-               wide as the towers + highway under it (width 0 + min-width
-               100% keeps a long row of names from widening the stage), with
-               the dancers side by side. The wide layout is the container
-               query below. Every colour here is trim: a row's status is a
-               WORD, and the player's own row says "You". */
-            .party {
-                box-sizing: border-box;
-                flex: 0 1 auto;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
-                width: 0;
-                min-width: 100%;
-                /* The highway keeps the larger share, whatever the party
-                   size: past this the list scrolls instead. */
-                max-height: 42%;
-                min-height: 0;
-                padding: 5px 10px;
-                background: var(--rh-panel-bg);
-                border: var(--rh-panel-border);
-                border-radius: var(--rh-radius);
-                text-align: left;
-                pointer-events: auto;
-            }
-            .party-title {
-                margin: 0;
-                color: var(--rh-ink-dim);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                font-weight: normal;
-                line-height: 1;
-                letter-spacing: 0.04em;
-            }
-            .party-note {
-                margin: 0;
-                color: var(--pmd-warn);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-            .party-list {
-                display: flex;
-                gap: 6px;
-                min-height: 0;
-                margin: 0;
-                padding: 0;
-                list-style: none;
-                overflow: auto;
-                overscroll-behavior: contain;
-            }
-            .party-row {
-                flex: 0 0 auto;
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
-                min-width: 0;
-                max-width: 100%;
-                padding: 3px 8px;
-                border-left: 3px solid transparent;
-                border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
-            }
-            .party-row.self {
-                border-left-color: var(--pmd-gold, #ffd76a);
-                background: rgba(255, 215, 106, 0.1);
-            }
-            .party-line {
-                display: flex;
-                align-items: baseline;
-                justify-content: space-between;
-                gap: 10px;
-                min-width: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-                white-space: nowrap;
-            }
-            .party-name {
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .party-row.self .party-name {
-                color: var(--pmd-gold, #ffd76a);
-            }
-            .party-state {
-                flex: 0 0 auto;
-                color: var(--pmd-info);
-                font-size: calc(10px * var(--ui-font-scale, 1));
-            }
-            .party-row[data-status='playing'] .party-state,
-            .party-row[data-status='finished'] .party-state {
-                color: var(--pmd-ok);
-            }
-            .party-row[data-status='left'] .party-state,
-            .party-row[data-status='failed'] .party-state {
-                color: var(--pmd-warn);
-            }
-            /* A row that left keeps its place and its last score (so nobody
-               else's row jumps), and loses only its emphasis. */
-            .party-row[data-status='left'],
-            .party-row[data-status='failed'] {
-                background: none;
-                border-left-style: dashed;
-            }
-            .party-stats {
-                color: var(--rh-ink-dim);
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-                white-space: nowrap;
-                font-variant-numeric: tabular-nums;
-            }
-            /* Under the joining panel there is no stage to fit: the panel's
-               width, and the dancers wrap instead of scrolling. */
-            .rhythm > .party {
-                flex: 0 0 auto;
-                width: min(660px, calc(var(--rh-bw) * 0.92));
-                min-width: 0;
-                max-height: none;
-            }
-            .rhythm > .party .party-list {
-                flex-wrap: wrap;
-            }
-
-            /* Wide boxes: a column in the stage's left gutter, beside the
-               combo tower and clear of it, the highway untouched. 1560 is
-               the box content width (the box less 32px of padding) where
-               that gutter first holds a 2-line row at body size: (box -
-               stage) / 2 - 18px, ~300 design px. The width formula is that
-               gutter — 100% here is the stage, its containing block. */
-            @container rh-box (min-width: 1560px) {
-                .stage > .party {
-                    position: absolute;
-                    top: 0;
-                    right: calc(100% + 18px);
-                    width: min(440px, calc((100cqi - 100%) / 2 - 18px));
-                    min-width: 0;
-                    max-height: 100%;
-                }
-                .stage > .party .party-list {
-                    flex-direction: column;
-                }
-            }
+            /* The dance party's styles are RhythmPartyPanelComponent's. */
 
             /* ------------------------------------------------ the panels */
             /* PmdDialogFrame's chrome, value for value — see the class doc
@@ -1560,45 +1371,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
-            .tally {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 4px 18px;
-                margin: 4px 0 10px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                text-align: left;
-            }
-            .tally div {
-                display: flex;
-                justify-content: space-between;
-                gap: 14px;
-                padding: 3px 8px;
-                border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
-            }
-            .tally dt,
-            .tally dd {
-                margin: 0;
-            }
-            .tally dd {
-                font-variant-numeric: tabular-nums;
-            }
-            .pip {
-                margin-right: 7px;
-            }
-            .tally div[data-row='perfect'] .pip {
-                color: #ffe9a8;
-            }
-            .tally div[data-row='great'] .pip {
-                color: #9dffb0;
-            }
-            .tally div[data-row='good'] .pip {
-                color: #7fe0ff;
-            }
-            .tally div[data-row='miss'] .pip {
-                color: #ff8f8f;
-            }
+            /* The tally's styles are RhythmResultTallyComponent's. */
             .full-combo {
                 margin: 0 0 10px;
                 padding: 5px 0;
@@ -1677,7 +1450,8 @@ function rowGone(status: RhythmRowStatus): boolean {
 
                 /* …and the results panel has to fit the same strip. Every
                    line here removes HEIGHT: a 6-row tally becomes two rows
-                   of three, the ring loses 20px, and "Notes hit 0/98" goes
+                   of three (RhythmResultTallyComponent's half of this
+                   query), the ring loses 20px, and "Notes hit 0/98" goes
                    because the tally under it says the same thing row by
                    row. Nothing is cut: probed on a 390x844 phone, the
                    panel's content and its box both measure 375 design px
@@ -1692,19 +1466,6 @@ function rowGone(status: RhythmRowStatus): boolean {
                 .verdict {
                     gap: 12px;
                     margin-bottom: 8px;
-                }
-                .tally {
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 3px 8px;
-                    margin: 0 0 6px;
-                    /* Small enough that "Best combo" stays on ONE line: a
-                       wrapped row costs another ~43px, which is what put the
-                       Again/Leave buttons under the fold when this was 12px. */
-                    font-size: calc(10px * var(--ui-font-scale, 1));
-                }
-                .tally div {
-                    padding: 2px 6px;
-                    gap: 8px;
                 }
                 .payout {
                     padding: 4px 8px;
@@ -2221,33 +1982,6 @@ export class RhythmOverlayComponent {
     /** Seconds left in the count-in, as a whole number the player can read. */
     protected countdown(): number {
         return Math.max(0, Math.ceil(-this.rhythm.songMs() / 1000));
-    }
-
-    /** The results tally, as rows — label, glyph and value in one place. */
-    protected tallyRows(tally: {
-        perfect: number;
-        great: number;
-        good: number;
-        miss: number;
-    }): { key: string; label: string; pip: string; value: number }[] {
-        return [
-            { key: 'perfect', label: 'story.rhythm.ui.judge.perfect', pip: '★', value: tally.perfect },
-            { key: 'great', label: 'story.rhythm.ui.judge.great', pip: '◆', value: tally.great },
-            { key: 'good', label: 'story.rhythm.ui.judge.good', pip: '●', value: tally.good },
-            { key: 'miss', label: 'story.rhythm.ui.judge.miss', pip: '✕', value: tally.miss },
-            {
-                key: 'maxCombo',
-                label: 'story.rhythm.ui.maxCombo',
-                pip: '⧉',
-                value: this.result()?.maxCombo ?? 0,
-            },
-            {
-                key: 'score',
-                label: 'story.rhythm.ui.finalScore',
-                pip: '⌁',
-                value: this.result()?.score ?? 0,
-            },
-        ];
     }
 
     protected async again(): Promise<void> {
