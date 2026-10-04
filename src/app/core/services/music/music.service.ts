@@ -27,6 +27,14 @@ import { isAutoplayBlocked } from '../../boot/boot-sequence';
  * that happens the requested track is parked and retried on the next
  * pointer/keydown, so "start BGM on scene create" is always safe to call.
  */
+/**
+ * Every BGM's level before the player's master × music gain. Exported because
+ * the intro film's sound must sit at exactly this level too (`filmGain`):
+ * both are mastered to the same loudness, so the same factor makes the film
+ * and the title theme after it equally loud at every slider.
+ */
+export const MUSIC_BASE_VOLUME = 0.35;
+
 @Injectable({ providedIn: 'root' })
 export class MusicService {
     private readonly assets = inject(AssetService);
@@ -42,7 +50,7 @@ export class MusicService {
     private gestureHooked = false;
 
     /** Baseline BGM level before the user's master/music gains apply. */
-    private static readonly BASE_VOLUME = 0.35;
+    private static readonly BASE_VOLUME = MUSIC_BASE_VOLUME;
 
     constructor() {
         // Live-apply volume changes from the Audio settings sliders

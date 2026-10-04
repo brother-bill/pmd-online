@@ -1,0 +1,303 @@
+/**
+ * The title screen's crowd: the Square at night, busy (owner reviews
+ * 2026-10-02). The cast lives in crowd-data.js, held to the square's
+ * colliders by check-crowd.mjs; this file draws it.
+ *
+ * The title is a seamless loop of exactly PERIOD seconds (the title song's
+ * own length, which the game loops it at), so everything here is a pure
+ * function of loop time that returns to its first frame at PERIOD:
+ * walkers and fliers wrap off screen, every animation goes through
+ * Actor.draw's loop remap, and every bubble, emote and apparition starts and
+ * ends inside the loop.
+ */
+
+import { DIR, clamp, ease, el, rng, walkTime } from '../../engine.js';
+import { W, H } from '../../kit.js';
+import { APPARITIONS, EMOTES, FLYERS, KEEPERS_EXTRA, LINES, PERIOD, STANDING, WALKERS } from './crowd-data.js';
+
+export { PERIOD };
+const K = 3;
+const INK = '#2A1A33';
+const CREAM = '#FFF4DC';
+const SPINDA_NOTES = 8;
+/** The settled wordmark's screen box (x0, y0, x1, y1), which no bubble may cover. */
+const MARK_BOX = [770, 80, 1150, 380];
+
+const names = [...new Set([...STANDING.map(s => s[0]), ...WALKERS.map(w => w.name), ...FLYERS.map(f => f.name), ...APPARITIONS.map(a => a.name), ...KEEPERS_EXTRA.map(k => k[0])])];
+
+export const CROWD = {
+    period: PERIOD,
+    names,
+    preload(M) {
+        const out = [];
+        for (const n of names) for (const k of ['Idle', 'Walk']) if (M.sprites[n]?.anims?.[k]) out.push(M.sprites[n].anims[k].url);
+        return out;
+    },
+    async build(town, root) {
+        return new Crowd(town, root);
+    },
+};
+
+const pathLen = path => path.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
+function along(path, d) {
+    let rest = d;
+    for (let i = 0; i < path.length - 1; i++) {
+        const [ax, ay] = path[i];
+        const [bx, by] = path[i + 1];
+        const len = Math.hypot(bx - ax, by - ay);
+        if (rest <= len || i === path.length - 2) {
+            const f = clamp(rest / len);
+            return { x: ax + (bx - ax) * f, y: ay + (by - ay) * f, dx: bx - ax, dy: by - ay };
+        }
+        rest -= len;
+    }
+    const [x, y] = path[path.length - 1];
+    return { x, y, dx: 0, dy: 0 };
+}
+/** Eight-way facing from a heading (screen y down). */
+function dir8(dx, dy) {
+    const a = Math.atan2(dy, dx); // 0 = E, clockwise
+    const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+    return [DIR.E, DIR.SE, DIR.S, DIR.SW, DIR.W, DIR.NW, DIR.N, DIR.NE][i];
+}
+/** Distance along a pass at loop time t, or null while it is off its path. */
+function passDist(w, t, len) {
+    const tau = ((((t / w.period + w.phase) % 1) + 1) % 1) * w.period;
+    const d = tau * w.speed - (w.behind ?? 0);
+    return d >= 0 && d <= len ? d : null;
+}
+
+class Crowd {
+    constructor(town, root) {
+        this.town = town;
+        this.layer = el('div', 'abs', town.sprites, { width: '0', height: '0', zIndex: '100000' });
+        // particles (mist, sparkles, trails): one screen canvas over the sprites
+        this.fx = document.createElement('canvas');
+        this.fx.width = W;
+        this.fx.height = H;
+        Object.assign(this.fx.style, { position: 'absolute', left: '0', top: '0' });
+        root.insertBefore(this.fx, town.rim);
+        this.fctx = this.fx.getContext('2d');
+        this.bubbles = LINES.map(([who, at, dur, text]) => ({ who, at, dur, box: this.bubble(text) }));
+        this.emotes = EMOTES.map(([who, at, dur, sym]) => ({ who, at, dur, box: this.emote(sym) }));
+        for (let i = 0; i < SPINDA_NOTES; i++) this.emotes.push({ who: 'Spinda', at: (i + 0.3) * (PERIOD / SPINDA_NOTES), dur: 1.3, box: this.emote('♪') });
+        this.chase = { shinx: this.emote('!'), skitty: this.emote('♥'), phanpy: this.emote('♪') };
+        this.pos = {};
+        const r = rng(1729);
+        this.seeds = Array.from({ length: 28 }, () => ({ a: r() * Math.PI * 2, r: 6 + r() * 16, s: 0.6 + r() * 0.8, ph: r() }));
+    }
+
+    bubble(text) {
+        const box = el('div', 'abs', this.layer, { opacity: '0' });
+        const body = el('div', 'pixel', box, {
+            position: 'relative', background: CREAM, color: INK, border: `3px solid ${INK}`, borderRadius: '12px',
+            padding: '8px 16px 9px', fontSize: '32px', lineHeight: '32px', whiteSpace: 'nowrap', boxShadow: '0 4px 0 rgba(42,26,51,0.55)',
+        });
+        body.textContent = text;
+        box.tails = [
+            el('div', 'abs', box, { top: 'auto', left: '50%', bottom: '-14px', marginLeft: '-11px', width: '0', height: '0', borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: `15px solid ${INK}` }),
+            el('div', 'abs', box, { top: 'auto', left: '50%', bottom: '-9px', marginLeft: '-7px', width: '0', height: '0', borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `10px solid ${CREAM}` }),
+        ];
+        return box;
+    }
+
+    emote(sym) {
+        const box = el('div', 'abs', this.layer, {
+            width: '44px', height: '44px', borderRadius: '50%', background: CREAM, border: `3px solid ${INK}`, boxShadow: '0 3px 0 rgba(42,26,51,0.55)',
+            color: sym === '♥' ? '#D9405A' : INK, fontFamily: 'Display', fontWeight: '800', fontSize: '30px', lineHeight: '44px', textAlign: 'center', opacity: '0',
+        });
+        box.textContent = sym;
+        return box;
+    }
+
+    head(name, x, y, lift = 0) {
+        const a = this.town.actors[name]?.sprite.anim('Idle');
+        const h = a ? a.fh * 0.5 : 20;
+        return [x * K, (y - lift - h - 2) * K];
+    }
+
+    shadow(name, x, y, op = 1, sc = 1) {
+        const s = this.town.shadows[name];
+        if (!s) return;
+        const w = parseFloat(s.style.width);
+        const h = parseFloat(s.style.height);
+        s.style.transform = `translate(${Math.round(x * K - w / 2)}px, ${Math.round(y * K - h / 2)}px) scale(${sc.toFixed(3)})`;
+        s.style.opacity = String(op);
+    }
+
+    hide(name) {
+        const a = this.town.actors[name];
+        if (a) a.sprite.box.style.opacity = '0';
+        this.shadow(name, 0, 0, 0);
+        delete this.pos[name];
+    }
+
+    /** Map point → screen, at the resting camera. */
+    scr(x, y) {
+        const c = this.town.restCam;
+        return [x * K + c.tx, y * K + c.ty];
+    }
+
+    update(lt) {
+        const A = this.town.actors;
+        const t = ((lt % PERIOD) + PERIOD) % PERIOD;
+        const fx = this.fctx;
+        fx.setTransform(1, 0, 0, 1, 0, 0);
+        fx.clearRect(0, 0, W, H);
+
+        for (const [name, x, y] of KEEPERS_EXTRA) {
+            A[name].draw('Idle', DIR.S, 16.5 + t + 0.9, x, y);
+            this.shadow(name, x, y);
+        }
+        for (const [name, x, y, dir] of STANDING) {
+            const ph = (name.length * 0.37) % 1.7;
+            A[name].draw('Idle', dir, 16.5 + t + ph, x, y);
+            this.pos[name] = [x, y, 0];
+            this.shadow(name, x, y);
+        }
+
+        const where = {};
+        for (const w of WALKERS) {
+            const len = pathLen(w.path);
+            const d = passDist(w, t, len);
+            if (d == null) {
+                this.hide(w.name);
+                continue;
+            }
+            const p = along(w.path, d);
+            const wt = walkTime(A[w.name].sprite.anim('Walk'), d, 1, w.run ? 40 : 24);
+            A[w.name].draw('Walk', dir8(p.dx, p.dy), wt, p.x, p.y, { snap: false, free: true });
+            this.shadow(w.name, p.x, p.y);
+            this.pos[w.name] = [p.x, p.y, 0];
+            where[w.name] = [d, len];
+        }
+
+        // fliers: high over the town, a bob, a soft ground shadow, a trail
+        for (const f of FLYERS) {
+            const len = pathLen(f.path);
+            const d = passDist(f, t, len);
+            if (d == null) {
+                this.hide(f.name);
+                continue;
+            }
+            const p = along(f.path, d);
+            const bp = PERIOD / Math.max(1, Math.round(PERIOD / f.wave[1]));
+            const lift = f.lift + Math.sin((t / bp) * Math.PI * 2) * f.wave[0];
+            A[f.name].draw('Walk', dir8(p.dx, p.dy), 16.5 + t, p.x, p.y, { lift, snap: false });
+            A[f.name].sprite.box.style.zIndex = '90000'; // in the air: over every roof and hedge
+            this.shadow(f.name, p.x, p.y, clamp(0.55 - lift / 220), clamp(1.1 - lift / 200, 0.45, 1));
+            this.pos[f.name] = [p.x, p.y, lift];
+            if (f.trail) {
+                for (let k = 1; k <= 14; k++) {
+                    const dd = d - k * f.speed * 0.035;
+                    if (dd < 0) break;
+                    const q = along(f.path, dd);
+                    const [sx, sy] = this.scr(q.x, q.y - lift - 10);
+                    fx.globalAlpha = 0.55 * (1 - k / 15);
+                    fx.fillStyle = f.trail;
+                    const sz = Math.max(3, 9 - k * 0.45);
+                    fx.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), Math.round(sz), Math.round(sz));
+                }
+                fx.globalAlpha = 1;
+            }
+        }
+
+        // apparitions: Darkrai out of a mist and back into it; Mew in sparkles
+        for (const ap of APPARITIONS) {
+            const u = t - ap.at;
+            const a = u < 0 || u > ap.dur ? 0 : ease.inOutSine(clamp(u / 0.6)) * (1 - ease.inOutSine(clamp((u - ap.dur + 0.6) / 0.6)));
+            let x = ap.x;
+            let y = ap.y;
+            let dir = ap.dir;
+            const lift = ap.lift ?? 0;
+            if (ap.path) {
+                const p = along(ap.path, clamp(u / ap.dur) * pathLen(ap.path));
+                x = p.x;
+                y = p.y;
+                dir = dir8(p.dx, p.dy);
+            }
+            if (a <= 0.001) this.hide(ap.name);
+            else {
+                A[ap.name].draw('Idle', dir, 16.5 + t, x, y, { lift: lift + (ap.path ? Math.sin(u * 3) * 3 : 0), snap: !ap.path, opacity: a });
+                this.shadow(ap.name, x, y, a * (lift ? 0.4 : 0.8), lift ? 0.7 : 1);
+                this.pos[ap.name] = [x, y, lift];
+            }
+            const burst = (k0, strength) => {
+                for (const s of this.seeds) {
+                    const k = clamp(k0 + s.ph * 0.25);
+                    if (k <= 0 || k >= 1) continue;
+                    const rr = (s.r + 26 * k) * s.s;
+                    const [sx, sy] = this.scr(x + Math.cos(s.a) * rr, y - 14 - lift + Math.sin(s.a) * rr * 0.6 - k * 10);
+                    const alpha = strength * Math.sin(k * Math.PI);
+                    if (ap.kind === 'mist') {
+                        const g = fx.createRadialGradient(sx, sy, 0, sx, sy, 22 * s.s * (1 + k));
+                        g.addColorStop(0, `rgba(36,20,58,${(0.75 * alpha).toFixed(3)})`);
+                        g.addColorStop(1, 'rgba(36,20,58,0)');
+                        fx.fillStyle = g;
+                        fx.fillRect(sx - 60, sy - 60, 120, 120);
+                    } else {
+                        fx.globalAlpha = alpha;
+                        fx.fillStyle = '#FFC3E6';
+                        const z = Math.round(6 * s.s);
+                        fx.fillRect(Math.round(sx - z / 2), Math.round(sy - 1), z, 3);
+                        fx.fillRect(Math.round(sx - 1), Math.round(sy - z / 2), 3, z);
+                        fx.globalAlpha = 1;
+                    }
+                }
+            };
+            burst(u / 0.9, 1);
+            burst((u - ap.dur + 0.9) / 0.9, 1);
+            if (ap.kind === 'sparkle' && u > 0 && u < ap.dur) burst((u * 0.8) % 1, 0.5);
+        }
+
+        // bubbles: pop in, hold, fade
+        for (const b of this.bubbles) {
+            const u = t - b.at;
+            const p = this.pos[b.who];
+            if (!(u >= 0 && u < b.dur) || !p) {
+                b.box.style.opacity = '0';
+                continue;
+            }
+            const inP = ease.outBack(clamp(u / 0.2), 1.6);
+            const outP = 1 - ease.inOutSine(clamp((u - b.dur + 0.25) / 0.25));
+            const [hx, hy] = this.head(b.who, p[0], p[1], p[2]);
+            const w = b.box.offsetWidth || 300;
+            const h = b.box.offsetHeight || 50;
+            const cam = this.town.restCam;
+            let left = clamp(hx - w / 2, -cam.tx + 16, -cam.tx + W - w - 16);
+            // never over the wordmark: step sideways out of its box, away
+            // from the middle, and let the tail reach back to the speaker
+            const top = hy - h - 18;
+            const [lx0, ly0, lx1, ly1] = MARK_BOX.map((v, i) => v - (i % 2 ? cam.ty : cam.tx));
+            if (left < lx1 && left + w > lx0 && top < ly1 && top + h > ly0) left = hx + cam.tx > W / 2 ? lx1 + 10 : lx0 - w - 10;
+            const tail = clamp(hx - left, 18, w - 18);
+            for (const tl of b.box.tails) tl.style.left = `${tail.toFixed(0)}px`;
+            b.box.style.transformOrigin = `${tail}px ${h + 14}px`;
+            b.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(hy - h - 18)}px) scale(${(0.6 + 0.4 * inP).toFixed(3)})`;
+            b.box.style.opacity = String(clamp(inP) * outP);
+        }
+
+        const showEmote = (box, who, u, dur) => {
+            const p = this.pos[who];
+            if (!(u >= 0 && u < dur) || !p) {
+                box.style.opacity = '0';
+                return;
+            }
+            const [hx, hy] = this.head(who, p[0], p[1], p[2]);
+            const pop = ease.outBack(clamp(u / 0.18), 2);
+            const out = 1 - clamp((u - dur + 0.2) / 0.2);
+            const bob = Math.sin(u * Math.PI * 2 * 1.2) * 3;
+            box.style.transform = `translate(${Math.round(hx - 22)}px, ${Math.round(hy - 58 + bob)}px) scale(${(0.5 + 0.5 * pop).toFixed(3)})`;
+            box.style.opacity = String(clamp(pop) * out);
+        };
+        for (const e of this.emotes) showEmote(e.box, e.who, t - e.at, e.dur);
+        const pass = (name, box) => {
+            const w = where[name];
+            if (!w) return showEmote(box, name, -1, 1);
+            showEmote(box, name, (w[0] / w[1] - 0.3) * 6, 2.4);
+        };
+        pass('Shinx', this.chase.shinx);
+        pass('Skitty', this.chase.skitty);
+        pass('Phanpy', this.chase.phanpy);
+    }
+}

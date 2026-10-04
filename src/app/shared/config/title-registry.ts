@@ -1,6 +1,6 @@
 /**
- * The front door's assets (doc 40): the intro video and the painting both
- * the title screen and the main menu stand on.
+ * The front door's assets (doc 40): the intro video, the title screen's
+ * looping video and its poster, and the painting the main menu stands on.
  *
  * Sits beside `music-registry.ts` for the same reason that file exists — a
  * CDN path spelled twice is a path that will eventually be spelled two
@@ -30,15 +30,20 @@ export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
  * The film's length and its song — a contract, not a tuning knob, which is
  * why they sit beside the video path and not in `balance.config.ts`.
  *
- * The film is cut from `scripts/title-capture/edit.json`, which is outside
- * the app and used to be free to disagree with it: on 2026-09-23 the edit
- * list swapped the song for another track and stretched the film to 44.5 s
- * while this file still said 19 s and `INTRO_BGM` still named the Blue
- * Rescue Team intro, and nothing went red. `title-intro-edit.spec.ts` now
- * reads that file and fails when its `duration` or `song.url` drifts from
- * these, so changing either is a deliberate edit in BOTH places.
+ * The film is rendered by `scripts/title-film` (cut `TITLE_FILM_CUT` in its
+ * `film.json`), which is outside the app and used to be free to disagree
+ * with it: on 2026-09-23 the edit list swapped the song for another track
+ * and stretched the film to 44.5 s while this file still said 19 s and
+ * `INTRO_BGM` still named the Blue Rescue Team intro, and nothing went red.
+ * `title-intro-edit.spec.ts` reads that cut and fails when its `duration`
+ * or `song.url` drifts from these, so changing either is a deliberate edit
+ * in BOTH places.
  */
 export const TITLE_INTRO_SECONDS = 19;
+
+/** The `film.json` cuts that ARE the shipped intro and title loop (2026-10-03 finals). */
+export const TITLE_FILM_CUT = 'v-town-final';
+export const TITLE_SCREEN_FILM_CUT = 'v-town-final-title';
 
 /** The intro song's path under the CDN root — `INTRO_BGM`, resolved the way MusicService resolves it. */
 export function titleIntroSongPath(): string {
@@ -57,11 +62,63 @@ export function titleIntroSongPath(): string {
  * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
  * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-09-23.2';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-10-03.1';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {
     return `${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`;
+}
+
+/**
+ * The title screen's picture (doc 40 §4, 2026-10-03): the Square at night,
+ * the wordmark over it, a crowd going about its evening — a SEAMLESS LOOP of
+ * exactly 1859 frames at 60 fps (30.983 s, the title song's own length),
+ * H.264 with NO audio track: the song is `TITLE_BGM`, played and looped by
+ * MusicService the way it always was, so the screen keeps the game's own
+ * music level and loop point.
+ *
+ * Nothing waits on it. The poster (its first frame, a ~250 KB JPEG) is what
+ * the preloader loads and what the screen shows at once; the video streams
+ * in behind and fades over the poster when it is actually playing. A slow
+ * connection, a refused codec or reduced motion leaves the poster up — the
+ * same picture, still.
+ *
+ * Text the player reads is NOT in the picture: the prompt depends on the
+ * player's input device, and the byline and footer are drawn in code too.
+ * Same cache-busting rule as the intro: bump the version with every upload.
+ */
+export const TITLE_SCREEN_VIDEO = 'video/title-screen.mp4';
+export const TITLE_SCREEN_POSTER = 'video/title-screen.jpg';
+export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-03.1';
+export const TITLE_SCREEN_POSTER_KEY = 'titleScreenPoster';
+
+export function titleScreenVideoPath(): string {
+    return `${TITLE_SCREEN_VIDEO}?v=${TITLE_SCREEN_VIDEO_VERSION}`;
+}
+
+export function titleScreenPosterPath(): string {
+    return `${TITLE_SCREEN_POSTER}?v=${TITLE_SCREEN_VIDEO_VERSION}`;
+}
+
+/** The subset of the Network Information API this reads (Chromium only; absent elsewhere). */
+interface NetworkHints {
+    saveData?: boolean;
+    effectiveType?: string;
+}
+
+/**
+ * Whether to skip the intro film outright: the player asked the browser to
+ * save data, or the browser measures a 2G-class link — where a 4.7 MB film
+ * would hold the loading screen for its whole cap and then not play anyway.
+ * Browsers without the API (Safari, Firefox) report nothing and keep the
+ * film; the loading screen's cap still bounds them.
+ */
+export function shouldSkipIntroForNetwork(
+    connection: NetworkHints | undefined = (globalThis.navigator as Navigator & { connection?: NetworkHints } | undefined)?.connection,
+): boolean {
+    if (!connection) return false;
+    if (connection.saveData) return true;
+    return connection.effectiveType === 'slow-2g' || connection.effectiveType === '2g';
 }
 
 /**

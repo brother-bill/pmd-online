@@ -6,7 +6,12 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { MusicService } from '../../services/music/music.service';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { TITLE_BGM } from '../../../shared/config/music-registry';
-import { MENU_BACKGROUND_KEY, TITLE_BACKGROUND_KEY } from '../../../shared/config/title-registry';
+import {
+    MENU_BACKGROUND_KEY,
+    TITLE_SCREEN_POSTER_KEY,
+    titleScreenVideoPath,
+} from '../../../shared/config/title-registry';
+import { AssetService } from '../../services/asset.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { OneShot } from '../../boot/boot-sequence';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
@@ -14,20 +19,15 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 
-/** Design-space layout (the game renders 1920×1080 and FITs it). */
-const TITLE_Y = 380;
-const BYLINE_Y = 500;
-const PROMPT_Y = 740;
+/**
+ * Design-space layout (the game renders 1920×1080 and FITs it). The film's
+ * wordmark sits at the top centre of the picture (its "Online" baseline at
+ * y 356, scripts/title-film town-r3/core.js `WM`), so the byline goes just
+ * under it and the prompt low, between the Job Board and the footer.
+ */
+const BYLINE_Y = 398;
+const PROMPT_Y = 760;
 const FOOTER_Y = 1020;
-
-/** The logo's type: the face, and how far it is extruded behind itself. */
-const LOGO_SIZE = 150;
-const LOGO_DEPTH_LAYERS = 7;
-const LOGO_DEPTH_STEP = 2;
-/** The face's gradient, top to bottom: warm white into gold into amber. */
-const LOGO_GRADIENT = ['#fff8dc', '#ffe38a', '#f5b33a', '#d9822b'] as const;
-const LOGO_EXTRUDE_COLOR = '#6d3f10';
-const LOGO_STROKE = '#2a1808';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -38,16 +38,22 @@ interface TitleData {
  * "Press START" (doc 40 §4) — the screen between the intro and the menu, on
  * every page load.
  *
- * Its own painting (never the one the menu will show next), drifting very
- * slowly; the game's name as a piece of title art rather than a line of
- * text — a gradient face on an extruded body, a shine that crosses it every
- * few seconds, a gentle bob — and the maker's name under it. One blinking
- * prompt, one small legal line.
+ * The picture is the title film's loop (2026-10-03): Pokémon Square at
+ * night, the wordmark over it, the town going about its evening. It is a
+ * VIDEO only once it can play — the poster (its first frame) is drawn at
+ * once from the preloader's cache, the video streams in on top and fades
+ * over it when it is actually playing, so nothing on this screen ever waits
+ * on the network. A refused codec, a stalled stream or reduced motion
+ * leaves the poster: the same picture, still. The video carries no sound;
+ * `TITLE_BGM` is played and looped by MusicService, so the screen keeps the
+ * game's music level and the song's own loop point.
  *
- * The prompt's WORDING is not a placeholder. It reads "Press START" on a
- * gamepad, "Press Enter" on a keyboard and "Tap to start" on a phone, off
- * `InputDeviceService`, which watches raw hardware — a screen that tells a
- * phone player to press Enter is a screen that looks broken.
+ * Everything the player READS is drawn here, not baked into the picture:
+ * the maker's line, the prompt and the legal line. The prompt's wording is
+ * not a placeholder — "Press START" on a gamepad, "Press Enter" on a
+ * keyboard, "Tap to start" on a phone, off `InputDeviceService`, which
+ * watches raw hardware: a screen that tells a phone player to press Enter
+ * is a screen that looks broken.
  *
  * It opens from WHITE after the film (the film ends in white — see
  * `TitleVideoService.fadeOut`) and from black after the loading screen when
@@ -55,17 +61,13 @@ interface TitleData {
  *
  * This is also where audio is known to be unlocked: the preloader's gate
  * (doc 40 §2) has already got a sound out of the browser by the time this
- * scene starts, so `TITLE_BGM` plays rather than parking silently the way
- * the menu theme used to.
- *
- * Everything that moves is alpha, scale or position on a tween, and under
- * `prefers-reduced-motion` none of it moves: the painting holds, the logo
- * holds, the shine never crosses, the prompt stays at full alpha.
+ * scene starts, so `TITLE_BGM` plays rather than parking silently.
  */
 export class TitleScene extends BaseScene {
     private readonly trans = inject(TranslationService);
     private readonly music = inject(MusicService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly assets = inject(AssetService);
 
     private confirm = new OneShot<void>(() => {});
     private padWasDown = false;
@@ -91,8 +93,15 @@ export class TitleScene extends BaseScene {
         this.confirm = new OneShot<void>(() => this.leave());
         this.padWasDown = false;
 
-        this.drawPainting(camera, still);
-        this.drawLogo(camera, still);
+        this.drawPicture(camera, still);
+
+        // The maker's line, under the film's wordmark, in the same cream.
+        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(this.trans.instant('title.by')), 30, {
+            color: '#fff4dc',
+            align: 'center',
+            stroke: '#2a1a33',
+            strokeThickness: 6,
+        }).setOrigin(0.5);
 
         // White on a heavy dark outline, not white on the painting: the
         // stroke is what carries the contrast wherever the scrim above is
@@ -151,167 +160,40 @@ export class TitleScene extends BaseScene {
     }
 
     /**
-     * The painting, cover-scaled with a little to spare and drifting across
-     * that spare over `backgroundDriftMs` — a still image that is not quite
-     * still. The preloader warmed both keys; a load that somehow missed the
-     * title's falls back to the menu's, and one that missed both gets the
-     * plain backdrop rather than a crash.
+     * The poster at once, the loop over it once it plays. The poster is the
+     * loop's first frame, so the crossfade is invisible wherever it lands;
+     * a load that missed the poster falls back to the menu's painting under
+     * a scrim, and one that missed both gets the plain backdrop.
      */
-    private drawPainting(camera: Phaser.Cameras.Scene2D.Camera, still: boolean): void {
-        const key = this.textures.exists(TITLE_BACKGROUND_KEY)
-            ? TITLE_BACKGROUND_KEY
-            : this.textures.exists(MENU_BACKGROUND_KEY)
-              ? MENU_BACKGROUND_KEY
-              : null;
-        if (!key) return;
-        const bg = this.add.image(camera.centerX, camera.centerY, key);
-        const cover = Math.max(camera.width / bg.width, camera.height / bg.height);
-        const drift = 1.06;
-        bg.setScale(cover * (still ? 1.03 : 1));
-        if (!still) {
-            this.tweens.add({
-                targets: bg,
-                scale: cover * drift,
-                x: camera.centerX - camera.width * 0.015,
-                y: camera.centerY - camera.height * 0.01,
-                duration: BALANCE.titleSequence.backgroundDriftMs,
-                ease: 'Sine.easeInOut',
-                yoyo: true,
-                repeat: -1,
-            });
+    private drawPicture(camera: Phaser.Cameras.Scene2D.Camera, still: boolean): void {
+        if (this.textures.exists(TITLE_SCREEN_POSTER_KEY)) {
+            this.add.image(camera.centerX, camera.centerY, TITLE_SCREEN_POSTER_KEY).setDisplaySize(camera.width, camera.height);
+        } else if (this.textures.exists(MENU_BACKGROUND_KEY)) {
+            const bg = this.add.image(camera.centerX, camera.centerY, MENU_BACKGROUND_KEY);
+            bg.setScale(Math.max(camera.width / bg.width, camera.height / bg.height));
+            this.add.rectangle(camera.centerX, camera.centerY, camera.width, camera.height, 0x000000).setAlpha(0.5);
+            return;
         }
-        // Darkened so the text clears 4.5:1 over any of the six paintings
-        // rather than over whichever one we happened to test. The paintings
-        // are pale watercolours and two of them are almost white at the
-        // horizon, which is exactly where the prompt sits.
-        this.add
-            .rectangle(camera.centerX, camera.centerY, camera.width, camera.height, 0x000000)
-            .setAlpha(0.5);
-    }
-
-    /**
-     * The title art: `LOGO_DEPTH_LAYERS` copies of the name stepped down and
-     * right in a dark amber (the body the face stands on), the face itself
-     * with a vertical gradient and a dark stroke, a shine that sweeps across
-     * the face on a timer (masked BY the face, so it lights the letters and
-     * nothing else), and the maker's line beneath. All of it in one
-     * container so the bob moves it as a piece.
-     */
-    private drawLogo(camera: Phaser.Cameras.Scene2D.Camera, still: boolean): void {
-        const name = String(this.trans.instant('title.game'));
-        const logo = this.add.container(camera.centerX, TITLE_Y);
-
-        // A soft drop shadow first, well behind the body.
-        logo.add(
-            addWorldText(this, 1, 10, 16, name, LOGO_SIZE, {
-                color: '#000000',
-                align: 'center',
-                stroke: '#000000',
-                strokeThickness: 8,
-            })
-                .setOrigin(0.5)
-                .setAlpha(0.35),
-        );
-        // The body: from the deepest layer up, so each covers the one below.
-        for (let i = LOGO_DEPTH_LAYERS; i >= 1; i -= 1) {
-            logo.add(
-                addWorldText(this, 1, i * LOGO_DEPTH_STEP, i * LOGO_DEPTH_STEP, name, LOGO_SIZE, {
-                    color: LOGO_EXTRUDE_COLOR,
-                    align: 'center',
-                    stroke: LOGO_STROKE,
-                    strokeThickness: 6,
-                }).setOrigin(0.5),
-            );
-        }
-        const face = addWorldText(this, 1, 0, 0, name, LOGO_SIZE, {
-            color: LOGO_GRADIENT[1],
-            align: 'center',
-            stroke: LOGO_STROKE,
-            strokeThickness: 6,
-        }).setOrigin(0.5);
-        this.paintGradient(face);
-        logo.add(face);
-
-        // The shine: a slanted white bar, visible only through the face.
-        if (!still) {
-            const w = face.displayWidth;
-            const h = face.displayHeight;
-            const shine = this.add
-                .rectangle(-w * 0.7, 0, h * 0.35, h * 1.6, 0xffffff)
-                .setAlpha(0.55)
-                .setAngle(18)
-                .setBlendMode(Phaser.BlendModes.ADD);
-            // The mask is the face's own pixels (Phaser 4's Mask filter —
-            // BitmapMask is gone): the container's transform is applied to
-            // the mask source as well ('world' view transform), so the two
-            // stay aligned through the bob. EXTERNAL, not internal: the face
-            // is captured through the scene camera, i.e. in the camera's
-            // space, and only an external filter samples it there — an
-            // internal one samples the shine's own local framebuffer.
-            shine.enableFilters();
-            // The filter camera must use the shine's object bounds so its
-            // source coordinates include the device-scaled scene transform.
-            // Context focus keeps the source in game coordinates while the
-            // external mask is captured in device pixels, hiding the shine
-            // at common render scales.
-            shine.filtersFocusContext = false;
-            const mask = shine.filters?.external.addMask(face);
-            if (mask) {
-                // Phaser sizes this dynamic texture to the filter target's
-                // backing pixels; multiplying by renderScale would double it.
-                mask.scaleFactor = 1;
-            }
-            logo.add(shine);
-            this.tweens.add({
-                targets: shine,
-                x: w * 0.7,
-                duration: 750,
-                ease: 'Sine.easeInOut',
-                delay: 900,
-                repeat: -1,
-                repeatDelay: BALANCE.titleSequence.logoShineEveryMs,
-            });
-        }
-
-        logo.add(
-            addWorldText(this, 1, 0, BYLINE_Y - TITLE_Y, String(this.trans.instant('title.by')), 30, {
-                color: '#efe6cf',
-                align: 'center',
-                stroke: '#2a1808',
-                strokeThickness: 4,
-            }).setOrigin(0.5),
-        );
-
+        // Reduced motion: the poster IS the screen.
         if (still) return;
-        // Entrance, then the bob: the name settles into place as the white
-        // clears, and from then on rides a slow sine.
-        logo.setScale(0.94).setAlpha(0);
-        this.tweens.add({
-            targets: logo,
-            scale: 1,
-            alpha: 1,
-            duration: 700,
-            ease: 'Back.easeOut',
-            onComplete: () => {
-                this.tweens.add({
-                    targets: logo,
-                    y: TITLE_Y - 7,
-                    duration: BALANCE.titleSequence.logoBobMs / 2,
-                    ease: 'Sine.easeInOut',
-                    yoyo: true,
-                    repeat: -1,
-                });
-            },
-        });
-    }
 
-    /** A vertical gradient across the glyphs, in the text's own canvas space. */
-    private paintGradient(face: Phaser.GameObjects.Text): void {
-        const ctx = face.context;
-        if (!ctx?.createLinearGradient) return;
-        const gradient = ctx.createLinearGradient(0, 0, 0, face.canvas.height);
-        LOGO_GRADIENT.forEach((color, i) => gradient.addColorStop(i / (LOGO_GRADIENT.length - 1), color));
-        face.setFill(gradient);
+        const video = this.add.video(camera.centerX, camera.centerY);
+        video.setAlpha(0);
+        // No audio track, so it may autoplay muted; CORS so WebGL may sample it.
+        video.loadURL(this.assets.getAssetUrl(titleScreenVideoPath()), true, 'anonymous');
+        video.setMute(true);
+        // VIDEO_PLAY, not VIDEO_PLAYING: Phaser emits PLAY when the first
+        // decoded frame is in the texture (the moment there is something to
+        // fade in), while its PLAYING handler is wired late enough to miss
+        // the element's own `playing` event — the loop then played at alpha 0.
+        video.once(Phaser.GameObjects.Events.VIDEO_PLAY, () => {
+            video.setDisplaySize(camera.width, camera.height);
+            this.tweens.add({ targets: video, alpha: 1, duration: BALANCE.titleSequence.fadeMs, ease: 'Sine.easeOut' });
+        });
+        // Any failure keeps the poster; the screen works without the loop.
+        video.once(Phaser.GameObjects.Events.VIDEO_ERROR, () => video.destroy());
+        video.once(Phaser.GameObjects.Events.VIDEO_UNSUPPORTED, () => video.destroy());
+        video.play(true);
     }
 
     private promptText(): string {

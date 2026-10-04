@@ -8,6 +8,10 @@ import {
     pickMenuBackground,
     pickTitleBackground,
     titleIntroVideoPath,
+    TITLE_SCREEN_VIDEO_VERSION,
+    shouldSkipIntroForNetwork,
+    titleScreenPosterPath,
+    titleScreenVideoPath,
 } from './title-registry';
 
 /**
@@ -81,5 +85,25 @@ describe('titleIntroVideoPath', () => {
     it('carries the version as a query so a replaced film is a new cache key', () => {
         expect(titleIntroVideoPath()).toBe(`${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`);
         expect(titleIntroVideoPath()).toMatch(/^video\/title-intro\.mp4\?v=\d{4}-\d{2}-\d{2}(\.\d+)?$/);
+    });
+});
+
+describe('the title screen loop and the slow-network rule', () => {
+    it('versions the loop and its poster together', () => {
+        expect(titleScreenVideoPath()).toBe(`video/title-screen.mp4?v=${TITLE_SCREEN_VIDEO_VERSION}`);
+        expect(titleScreenPosterPath()).toBe(`video/title-screen.jpg?v=${TITLE_SCREEN_VIDEO_VERSION}`);
+    });
+
+    it('skips the film for data saver and 2G-class links only', () => {
+        expect(shouldSkipIntroForNetwork({ saveData: true, effectiveType: '4g' })).toBe(true);
+        expect(shouldSkipIntroForNetwork({ effectiveType: '2g' })).toBe(true);
+        expect(shouldSkipIntroForNetwork({ effectiveType: 'slow-2g' })).toBe(true);
+        expect(shouldSkipIntroForNetwork({ effectiveType: '3g' })).toBe(false);
+        expect(shouldSkipIntroForNetwork({ effectiveType: '4g' })).toBe(false);
+    });
+
+    it('keeps the film where the browser reports nothing (Safari, Firefox)', () => {
+        expect(shouldSkipIntroForNetwork(undefined)).toBe(false);
+        expect(shouldSkipIntroForNetwork({})).toBe(false);
     });
 });

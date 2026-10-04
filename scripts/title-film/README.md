@@ -1,0 +1,290 @@
+# Title film
+
+The title intro (`video/title-intro.mp4` on the CDN, played on every load —
+doc 40 §3), the long trailer, and the wordmark the title screen draws. They
+come from **one motion-graphics composition**, rendered frame by frame:
+
+| file | job |
+|---|---|
+| `film.json` | the cuts: length, song (file, splice segments, loudness), ending, encode caps. **`cuts.intro` is the app's contract** — see below |
+| `assets.mjs` | fetches everything the film draws into `local-assets/film-cache/` and writes its `manifest.json` |
+| `page/` | the composition: a plain page the renderer drives (`engine.js` runtime, `kit.js` building blocks, `scenes.js` + `scenes2.js` shots, `art.js` drawn card art, `cuts.js` the two timelines) |
+| `render.mjs` | page → frames → one encode: parallel workers, the song, mp4 + webm + poster; also stills, contact sheets and the logo |
+| `audio.mjs` | the cut's song: spliced, one flat gain to the loudness target |
+
+Nothing it produces is committed. Caches and outputs live in
+`apps/pmd-online/local-assets/` of the owner's checkout (or
+`$PMD_LOCAL_ASSETS`), which is also where the soundtrack mirror and
+title-capture's gameplay clips already are.
+
+## End to end
+
+From `apps/pmd-online/`:
+
+```bash
+# 0. once: the gameplay clips the film shows in its panels and cards
+#    (scripts/title-capture — see its README; ~30 min, sequential)
+node scripts/title-capture/capture.mjs numbers hub dungeons stadium bosses multiplayer \
+    fishing home casino dojo post
+
+# 1. sprites, portraits, paintings, tilesets, particles, fonts, clip frames (~1 min, cached)
+node scripts/title-film/assets.mjs
+
+# 2. the films (~5 min for the intro, ~15 for the trailer, on this box)
+node scripts/title-film/render.mjs intro
+node scripts/title-film/render.mjs trailer
+
+# 3. the wordmark (2× PNG, transparent)
+node scripts/title-film/render.mjs --logo
+```
+
+Outputs, in `local-assets/video/film/`: `title-intro.{mp4,webm,jpg}`,
+`trailer.{mp4,webm,jpg}`, `logo.png`.
+
+While working on a shot:
+
+```bash
+node scripts/title-film/render.mjs intro --stills 3.7,8.5,16.2   # PNGs of single frames
+node scripts/title-film/render.mjs trailer --sheet --step 1      # contact sheet, a frame a second
+node scripts/title-film/render.mjs trailer --from 44 --to 52 --preview   # half-res, 30 fps, quick
+```
+
+## Why it is built like this
+
+**Every frame is a pure function of its time.** The page has no CSS
+transitions or animations and no animation loop: `film.seek(t)` sets every
+style the frame needs from `t` alone, waits for that frame's images to
+decode, and resolves; the renderer screenshots it. So the film can be split
+across several browsers (`--workers`) and still be one film, and any single
+frame can be rendered for review without playing up to it. A "random"
+scatter uses the seeded `rng()`, never `Math.random`.
+
+**The game's own art, composed.** Sprites and portraits are the CDN's
+PMDCollab atlases; the 104 dungeon floors are generated rooms painted in
+each dungeon's real tileset with the game's own 47-rule autotile table
+(`kit.js`, ported from `dungeon-tile-selector.ts`); the Square's callouts
+pin the real station coordinates (`square-stations.ts`); the counts on
+screen (dungeons, moves, items, IQ skills) come from the registries
+through title-capture's `numbers.json`, never typed. Gameplay is shown as
+footage inside frames and cards — the captures title-capture already
+films — so nothing is staged that the game does not do.
+
+**Two cuts, one design.** `cuts.js` places the same shot factories on two
+songs' beat grids:
+
+- **intro** — Blue Rescue Team `1-1-intro`, 19.0 s, ~123 bpm: beats every
+  0.488 s to 7.82, one silence at 7.9–8.0, the downbeat at 8.11 (the roar
+  lands on it), final chord 15.84 (the logo lands on it), let go at 17.25
+  (the wash to white starts). The owner's 2026-09-23 pacing rule holds: no
+  shot under two seconds except a boss roar — the beat moves things INSIDE
+  shots (callouts, counters, cards) instead of cutting.
+- **trailer** — Explorers of Sky `1-1-pokemon-exploration-team-theme`,
+  130 bpm exactly (beat 0.4615 s, bar 1.846 s, downbeats at 0.015 + 1.846n),
+  spliced to 65.2 s by dropping one 8-bar repeat (47.55 → 62.32, both
+  downbeats; the two sides were matched by self-similarity of chroma and
+  band energy, score 0.95). Its big hit lands at 48.94 ("MULTIPLAYER").
+
+**The intro's contract** (`title-intro-edit.spec.ts` holds it):
+`cuts.intro.duration` = `TITLE_INTRO_SECONDS`, `cuts.intro.song.url` =
+`INTRO_BGM`'s track, and it ends in white. Changing the length or the song
+is a deliberate edit in both places.
+
+**The film hands over to the title screen.** The intro's last shot is the
+title screen: the same night sky and ray strength, the same three hills
+(`TITLE_GROUND` here = `TITLE_SKY.hills` in `title-sky.ts`; `title-sky.spec.ts`
+compares them), the rescue team on the ridge, and the wordmark at
+`TITLE_LOGO_POSITION`. The title screen draws `logo.png` — which this
+pipeline renders from the same DOM as the film's logo — so the white wash
+between them hides the cut.
+
+## Rendering, memory, speed
+
+This box renders in software. A 1080p frame costs ~0.5–1 s per worker; the
+default is `cpus / 3` workers (8 here). Each worker streams PNGs into its
+own near-lossless x264 segment, and the segments are joined and encoded
+once. Gameplay frames are decoded uncached (a 1080p frame is ~8 MB; caching
+them grew a worker by gigabytes over the trailer and timed a screenshot
+out). A frame over 4 s is logged as slow; a failed frame is retried twice.
+
+Encodes: mp4 is H.264 High, yuv420p, faststart, CRF and `maxrate` per cut
+(`film.json`); webm is VP9 with a 3 Mbit/s target; the poster is the frame
+at `poster`.
+
+## Uploading (the owner's step)
+
+The app asks for `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>` and
+`feature/title/logo.png?v=<TITLE_LOGO_VERSION>` (`title-registry.ts`). The
+query is part of Cloudflare's and the browser's cache key, so **bump the
+version string with every new upload** — upload, bump, ship; never purge.
+Bucket, profile and endpoint are as in `scripts/title-capture/README.md`
+("Uploading"). From `apps/pmd-online/local-assets/video/film/`:
+
+```bash
+CC="public, max-age=31536000, immutable"
+aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm --cache-control "$CC"
+aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
+aws s3 cp logo.png         s3://pmd-online-images/feature/title/logo.png --profile r2-prod --content-type image/png  --cache-control "$CC"
+```
+
+Order does not break anything. Uploaded before the app change deploys, the
+old build keeps asking for its old `?v=` (served from the edge while it is
+cached, the new file once it is not — either film ends in white, which the
+old title screen fades in from). Deployed before the upload, the new title
+screen draws its text logo and plays no film until the files land.
+
+The trailer (`trailer.mp4`) is not played by the app and is not uploaded
+with these.
+
+## Round 3 (2026-10-02): `v-town-r3*`
+
+The owner picked round 2's **town-diorama** and asked for fixes and
+additions. Round 3 lives in `page/variants/town-r3/` and leaves
+`town-diorama.js` untouched for comparison:
+
+| file | job |
+|---|---|
+| `town-r3/core.js` | the diorama, fixed: `DEFAULT_PLAN` (the town's own clock), `makeIntro(M, { plan, inserts })`, `makeTitle(M, { plan, crowd })` |
+| `town-r3/cards.js` | the Job Board insert: the board grows out of the town's Job Board prop and eight notices (gameplay captures) pin onto it, one per beat |
+| `town-r3/magma.js` | the Magma Cavern insert: the dungeon's real animated lava (DTEF frames from the atlas, at 60 / ticks fps), Groudon's roar on 8.11 |
+| `town-r3/crowd.js` | the title screen's crowd: walkers, a chase, standing groups, chat bubbles and emotes, all loop-safe |
+| `variants/town-r3.js`, `-cards.js`, `-descent.js`, `-full.js` | the four cuts: what interrupts the day, and when |
+
+```bash
+node scripts/title-film/render.mjs v-town-r3          # fixes only
+node scripts/title-film/render.mjs v-town-r3-cards    # + Job Board notices 9.08–12.49
+node scripts/title-film/render.mjs v-town-r3-descent  # + Magma Cavern 7.88–11.6
+node scripts/title-film/render.mjs v-town-r3-full     # notices 3.90–7.31, then Magma Cavern
+node scripts/title-film/render.mjs v-town-r3-title    # the looping title screen
+```
+
+What changed, and why:
+
+- **Dusk falls earlier, and Ampharos waits for it.** Round 2 lit his lamp at
+  12.46 with the dusk grade at 6 %, so he glowed in daylight. Each cut's
+  `PLAN` sets `dusk` [from, to], `amph`, and one `build` time per building.
+- **Windows without black rims.** `windowBlobs` fills pixels under 0.2
+  luminance (was 0.16) and collects two rim rings of dark frame pixels next
+  to each opening, which `litCanvas` paints a darker amber; the soft glow
+  per opening is wider (7–16 map px). The black ring round every lit window
+  at dusk is gone.
+- **Inserts cover the town; they do not stop it.** The town scene runs the
+  whole 19 s underneath, so the afternoon passes behind the notices and the
+  cut back lands later in the day.
+- **The title loops.** `v-town-r3-title` is exactly 1859 frames (30.983 s)
+  of the 30.99 s title song with no fade. Every periodic motion is snapped to
+  a whole number of cycles per loop (`Town.update`'s `q`), every sprite
+  animation is time-scaled to fit whole cycles (`Actor.draw`'s loop remap),
+  walkers wrap off screen, and no bubble straddles the seam. Play it with
+  `loop` and the last frame runs into the first.
+- **One loudness.** The intro and the title are both mastered to −16 LUFS,
+  the title song's own level (the game plays that file unaltered). Round 2's
+  titles were −18, so its intros sounded 2 dB louder.
+
+**Porting note (the app, not the film):** in the game the intro is still
+much louder than the title music at the same sliders. `filmGain()`
+(title-video.service.ts) caps the film at 0.3 × the player's music gain over
+0.21, while `MusicService` plays the title song at 0.35 × music gain. At the
+default sliders that is 0.3 against 0.0735, about 12 dB. When the chosen
+intro ships, make `filmGain` follow the music service's own level
+(0.35 × musicGain) so the two match by construction.
+
+## Final (2026-10-03): `v-town-final`, `v-town-final-title`
+
+The owner's last pass on round 3. Outputs `title-intro-final.*` and
+`title-screen-final.*` in `local-assets/video/film/`.
+
+```bash
+node scripts/title-film/page/variants/town-r3/check-crowd.mjs   # the crowd vs the square's colliders
+node scripts/title-film/render.mjs v-town-final
+node scripts/title-film/render.mjs v-town-final-title
+```
+
+The intro (`variants/town-final.js` has the timeline): the Square in the
+morning → **100+ DUNGEONS** (numerals filled with dungeon rooms; "100+" so it
+stays true as dungeons are added; the 1 opens into Tiny Woods) → **Bidoof**
+in that room, "You have come here to destroy me!" → a whip up to **Rayquaza**
+over Sky Tower (strike on 7.32) → **Groudon** in Magma Cavern (roar on 8.11)
+→ seven features on a sliding carousel (Party Up and Spar are drawn; Fish is
+the new 3D lake and Build a re-filmed garden room — see below) whose last
+slot is a window onto the town → evening → dusk → **night** (`PLAN.night`,
+a cool multiply after the dusk grade) → Ampharos at 15.6, once it is dark →
+the lamp-dot on the chord → the windows.
+
+Both films now animate the Square the way the game does: the river's
+shimmer (district-water-mask/-shimmer ported) and the flower beds and
+signpost of HUB_AMBIENT_PROPS. The Xatu-side dome's top-left window lights.
+Neither film carries "Press Enter", the footer or "by brotherbill": the
+title screen draws those in code, for the player's input device.
+
+The title's crowd lives in `town-r3/crowd-data.js`: standing groups,
+walkers, fliers (Dragonite, Chatot, the Lati twins, the three birds),
+apparitions (Darkrai in a mist, Mew in sparkles) and the purple Kecleon at
+the TM counter (`Kecleon@0001`, fetched by `assets.mjs`'s VARIANT_SPRITES).
+`check-crowd.mjs` fails on any spot or path that touches a collider or the
+canopy in `public/maps/square.json` (copied to `square-collide.js`).
+
+Re-filmed in title-capture (2026-10-03): `fishing` (the 3D lake no longer
+casts on open; the beat casts) and `home` (a garden room: Tiny Woods walls,
+Tiny Meadow floor, flower beds, a tea table). Captures land in the
+TOP checkout's `local-assets/video/capture/`; copy them to the film's
+`$PMD_LOCAL_ASSETS/video/capture/` and re-run `assets.mjs`.
+
+### Final, second pass (2026-10-03)
+
+- **Bidoof is the game's own scene.** title-capture `bosses` now films
+  `boss-tiny-woods` (BOSSES_ONLY=tiny-woods; `skip: 3` clicks past the
+  guardian's three "……" so filming starts on "NO! I don't believe you! You
+  have come here to destroy me!"). The 1 of 100+ is filled with that clip's
+  first frame, screen-fixed, so the 1 opens straight into the real arena.
+- **The board is back, not the carousel.** Eight notices (Party Up, Fish,
+  Dance, Build, Cook, Spar, Trade, Raid) drop onto their pins one per
+  half-beat from 9.57, all up by 11.28 so they can be read together; on the
+  12.01 beat the board shrinks back into the town's own Job Board
+  (`makeCards({ settle: true })`).
+- **Sunset before dusk** (`PLAN.sunset`): the town is orange when the board
+  hands back to it, then dusk cools it violet, then night.
+- The purple Kecleon is a keeper in core.js, so the intro has him too; no
+  "MAGMA CAVERN" caption.
+- Title: fliers are species whose Walk is a flight cycle (Butterfree,
+  Wingull, Swablu, Togekiss — fetched by assets.mjs); the Lati twins pass at
+  3 s, the birds at 17 s, Darkrai at 9 s, Mew at 12.6 s off the middle lane;
+  Riolu, Torchic and Fennekin cross top ↔ bottom on the lanes the colliders
+  leave open (the plaza's middle north of the road; x 390–410 and 574–578
+  south of it).
+
+### Encoding the finals (2026-10-03)
+
+The first final renders were 8.7 MB (intro) and 11.3 MB (title loop) at
+CRF 20. Re-encoded from the near-lossless segments at x264 `veryslow`,
+CRF 29, AAC 96k they are **4.7 MB and 4.6 MB** (SSIM 0.946 / 0.968 against
+the masters; no visible difference at 1:1 on the town, the lava, the board
+or the bubble text). `film.json` carries that (`preset`, `crf`,
+`audioBitrate`, and `webmBitrate: '0'` + `webmCrf: 47` for VP9 constant
+quality, 4.6 / 4.0 MB), so a re-render produces them directly. The app
+loads only the mp4. 30 fps was tried and rejected: the camera's whole-pixel
+pans judder at half the rate.
+
+## Shipped (2026-10-03)
+
+Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,
+`TITLE_INTRO_VIDEO_VERSION` / `TITLE_SCREEN_VIDEO_VERSION` = `2026-10-03.1`):
+
+| CDN file | from | notes |
+|---|---|---|
+| `title-intro.mp4` | `title-intro-final.mp4` | 4.7 MB, audio muxed in |
+| `title-intro.jpg` | `title-intro-final.jpg` | poster |
+| `title-screen.mp4` | `title-screen-final.mp4`, `-map 0:v -c:v copy -an` | 4.2 MB, NO audio: the game plays `TITLE_BGM` itself |
+| `title-screen.jpg` | frame 0 of `title-screen.mp4` (`-q:v 2`) | the poster `TitleScene` shows first; frame 0 so the fade-in is invisible |
+
+```bash
+cd local-assets/video/film/upload   # the four files above
+CC="public, max-age=31536000, immutable"
+aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
+aws s3 cp title-screen.mp4 s3://pmd-online-images/video/title-screen.mp4 --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-screen.jpg s3://pmd-online-images/video/title-screen.jpg --profile r2-prod --content-type image/jpeg --cache-control "$CC"
+```
+
+A new upload bumps both versions; never purge. The logo PNG is no longer
+used — the wordmark is in the picture.

@@ -1,8 +1,16 @@
 # Title intro capture
 
-The 19-second film the title screen plays (`video/title-intro.mp4` on the
-CDN), cut to the Blue Rescue Team intro song and built from the real game by
-a reproducible pipeline:
+> **Since 2026-10-01 the title film is rendered by `../title-film/`** — a
+> motion-graphics composition that shows this pipeline's captures inside
+> frames and cards, and reads its counts from `capture/numbers.json`. This
+> folder is now the FOOTAGE source: `capture.mjs` films the gameplay clips
+> that film uses. `edit.json` / `stitch.sh` still cut the previous,
+> capture-only film (the third cut) and are kept for reference; the app's
+> contract for the film is checked against `../title-film/film.json` now.
+
+The 19-second film the title screen played until 2026-10-01
+(`video/title-intro.mp4` on the CDN), cut to the Blue Rescue Team intro song
+and built from the real game by a reproducible pipeline:
 
 | file | job |
 |---|---|
@@ -12,13 +20,11 @@ a reproducible pipeline:
 | `edit.json` | **the edit list — the one place timings live**: timeline (clip, in/out, transition, zoom), the one word the film says, the song, the ending, per-shot capture parameters |
 | `stitch-plan.mjs` + `stitch.sh` | edit list → ffmpeg: trims, crops, push-ins, crossfades and dips, the title, the song at one loudness, the fade to white, encodes |
 
-The film's song and length are the app's contract, not the edit list's:
-`duration` must equal `TITLE_INTRO_SECONDS`
-(`src/app/shared/config/title-registry.ts`) and `song.url` must be
-`INTRO_BGM`'s track (`music-registry.ts`), and
-`src/app/shared/config/title-intro-edit.spec.ts` fails when `edit.json` drifts
-from either — so changing the song or the length is a deliberate two-file
-change.
+The film's song and length are the app's contract: `duration` must equal
+`TITLE_INTRO_SECONDS` (`src/app/shared/config/title-registry.ts`) and the
+song must be `INTRO_BGM`'s track (`music-registry.ts`).
+`src/app/shared/config/title-intro-edit.spec.ts` holds
+`../title-film/film.json` to that now, not `edit.json`.
 
 Nothing it produces is committed. Everything lands in
 `apps/pmd-online/local-assets/video/` of the **top-level checkout** (gitignored)
