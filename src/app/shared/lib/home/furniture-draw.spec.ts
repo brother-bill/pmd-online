@@ -34,14 +34,14 @@ function at(furnitureId: string, x: number, y: number, rot: 0 | 1 | 2 | 3 = 0): 
 
 describe('artSize (doc 31 §2.3)', () => {
     it('defaults to the footprint, so every pre-D2 row draws exactly as it did', () => {
-        const bed = getFurnitureDef('bed')!; // 2×3, no art declared
-        expect(bed.art).toBeUndefined();
-        expect(artSize(bed, 0)).toEqual({ w: 2 * CELL_PX, h: 3 * CELL_PX });
+        const rug = getFurnitureDef('rug_long')!; // 3×1, no art declared
+        expect(rug.art).toBeUndefined();
+        expect(artSize(rug, 0)).toEqual({ w: 3 * CELL_PX, h: 1 * CELL_PX });
     });
 
     it('follows the ROTATED footprint when it is defaulting', () => {
-        const bed = getFurnitureDef('bed')!;
-        expect(artSize(bed, 1)).toEqual({ w: 3 * CELL_PX, h: 2 * CELL_PX });
+        const rug = getFurnitureDef('rug_long')!;
+        expect(artSize(rug, 1)).toEqual({ w: 1 * CELL_PX, h: 3 * CELL_PX });
     });
 
     it('uses a declared art size as is — the statues are 32² on one cell', () => {
@@ -147,8 +147,11 @@ describe('the ground shadow (doc 31 §1)', () => {
     });
 
     it('never shadows a labelled placeholder — a diagram casts nothing', () => {
-        const placeholder = getFurnitureDef('bookshelf')!;
-        expect(placeholder.placeholder).toBe(true);
+        // A STANDING placeholder: an object-layer row that would cast one if
+        // it had art (bookshelf did, as a placeholder, until 2026-10-04).
+        const standing = getFurnitureDef('bookshelf')!;
+        expect(castsShadow(standing)).toBe(true);
+        const placeholder = { ...standing, baseTexture: '', placeholder: true };
         expect(castsShadow(placeholder)).toBe(false);
     });
 

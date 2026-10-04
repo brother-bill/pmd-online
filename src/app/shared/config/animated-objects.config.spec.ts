@@ -159,7 +159,17 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
 
     // Doc 42 authors new pieces on a 24px grid and draws them at 2/3 scale.
     // Their gameplay footprints predate the artwork and must not grow.
-    const AUTHORED_24 = new Set(['table', 'chair_wood', 'teaset', 'crate', 'barrel', 'bench', 'bell']);
+    // The thirty PixelLab pieces of 2026-10-04 are authored the same way (on
+    // the 24px grid, height padded to a multiple of 3) for rows whose
+    // footprints were set while they were placeholders.
+    const AUTHORED_24 = new Set([
+        'table', 'chair_wood', 'teaset', 'crate', 'barrel', 'bench', 'bell',
+        'aquarium', 'banner', 'bed', 'bidoof_plaque', 'bookshelf', 'candle', 'chair_soft', 'clock',
+        'cushion', 'fish_mount', 'flowerbed', 'lamp', 'lantern_paper', 'lantern_stone', 'mailbox',
+        'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'punching_bag', 'rug_round',
+        'trophy_shelf', 'card_table', 'chess_table', 'driftwood_table', 'gummi_table', 'vase', 'weeds',
+        'well', 'window',
+    ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
     const MAX_W = 4;

@@ -1235,12 +1235,13 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
 
 describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026-09-15)', () => {
     it('badges the row in words instead of stamping ART on the swatch', async () => {
-        // `chair_soft` is the owner's "Soft Chair": a doc 22 §8 placeholder
-        // row, which is a first-class state and not a rendering fault.
-        const ui = await setupWithEnglish([{ itemId: 'chair_soft', qty: 1 }]);
+        // `rug_long` is a doc 22 §8 placeholder row (it was the owner's
+        // "Soft Chair" until that got art), which is a first-class state and
+        // not a rendering fault.
+        const ui = await setupWithEnglish([{ itemId: 'rug_long', qty: 1 }]);
         const row = ui.root.querySelector('.row-button')!;
 
-        expect(row.textContent).toContain(lookupEn('story.home.furniture.chair_soft'));
+        expect(row.textContent).toContain(lookupEn('story.home.furniture.rug_long'));
         expect(row.querySelector('.row-pending')?.textContent?.trim()).toBe(
             lookupEn('story.home.editor.art-pending'),
         );
@@ -1253,7 +1254,7 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
     });
 
     it('puts the same state in the accessible name, which REPLACES the row text', async () => {
-        const ui = await setupWithEnglish([{ itemId: 'chair_soft', qty: 1 }]);
+        const ui = await setupWithEnglish([{ itemId: 'rug_long', qty: 1 }]);
         expect(ui.root.querySelector('.row-button')!.getAttribute('aria-label')).toContain(
             lookupEn('story.home.editor.art-pending'),
         );
