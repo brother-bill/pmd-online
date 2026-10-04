@@ -1,0 +1,514 @@
+{
+  "files": [
+    {
+      "file": "feature/world-map/backdrop.png",
+      "size": "640x360",
+      "colours": 58,
+      "clearPx": 0,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 0
+    },
+    {
+      "file": "feature/world-map/node-frame.png",
+      "size": "240x40",
+      "colours": 14,
+      "clearPx": 3410,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-hometown-wilds.png",
+      "size": "32x32",
+      "colours": 9,
+      "clearPx": 633,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-sealed-coast.png",
+      "size": "32x32",
+      "colours": 9,
+      "clearPx": 630,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-spine-of-the-sky.png",
+      "size": "32x32",
+      "colours": 8,
+      "clearPx": 581,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-riven-hours.png",
+      "size": "32x32",
+      "colours": 6,
+      "clearPx": 523,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-northern-reach.png",
+      "size": "32x32",
+      "colours": 8,
+      "clearPx": 677,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-lantern-marches.png",
+      "size": "32x32",
+      "colours": 10,
+      "clearPx": 647,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-riftfall-isles.png",
+      "size": "32x32",
+      "colours": 14,
+      "clearPx": 669,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-sunless-span.png",
+      "size": "32x32",
+      "colours": 8,
+      "clearPx": 535,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-hollow-crown.png",
+      "size": "32x32",
+      "colours": 7,
+      "clearPx": 617,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/the-worlds-edge.png",
+      "size": "32x32",
+      "colours": 7,
+      "clearPx": 427,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/pit.png",
+      "size": "32x32",
+      "colours": 6,
+      "clearPx": 580,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    },
+    {
+      "file": "feature/world-map/emblem/raid.png",
+      "size": "32x32",
+      "colours": 7,
+      "clearPx": 858,
+      "partialAlphaPx": 0,
+      "clearWithRgbPx": 0,
+      "offObjectPalettePx": 0,
+      "edgeOutlineShare": 1
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "what": "backdrop.png: 640x360"
+    },
+    {
+      "ok": true,
+      "what": "backdrop.png: <= 64 colours (58)"
+    },
+    {
+      "ok": true,
+      "what": "backdrop.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "backdrop.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "backdrop.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "backdrop.png: fully opaque"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: 240x40"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: <= 32 colours (14)"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "node-frame.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: <= 32 colours (9)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hometown-wilds.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: <= 32 colours (9)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sealed-coast.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: <= 32 colours (8)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-spine-of-the-sky.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: <= 32 colours (6)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riven-hours.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: <= 32 colours (8)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-northern-reach.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: <= 32 colours (10)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-lantern-marches.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: <= 32 colours (14)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-riftfall-isles.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: <= 32 colours (8)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-sunless-span.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: <= 32 colours (7)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-hollow-crown.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: <= 32 colours (7)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/the-worlds-edge.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: <= 32 colours (6)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/pit.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: 32x32"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: <= 32 colours (7)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: binary alpha"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: clear pixels carry no RGB (no matte)"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: every colour is an Object-palette colour"
+    },
+    {
+      "ok": true,
+      "what": "emblem/raid.png: silhouette edge is the #635A63 outline (100.0%)"
+    },
+    {
+      "ok": true,
+      "what": "emblem stems == WORLD_MAP_EMBLEM_KEYS"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: locked-a and locked-b share one silhouette"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: open-a and open-b share one silhouette"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: cleared-a and cleared-b share one silhouette"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: locked / open / cleared silhouettes all differ"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: locked frames are not empty"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: open frames are not empty"
+    },
+    {
+      "ok": true,
+      "what": "node-frame: cleared frames are not empty"
+    }
+  ]
+}
