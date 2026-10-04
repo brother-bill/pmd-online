@@ -3314,8 +3314,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onSwapped = at => {
                 this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
             };
-            this.turnEngine.externalTurnGate = () => this.floorSync.myTurn();
-            this.turnEngine.externalTurnGateOpened = () => this.floorSync.whenMyTurn();
+            this.turnEngine.externalTurnGate = () =>
+                this.floorSync.myTurn() && !this.bossReadersActive();
+            this.turnEngine.externalTurnGateOpened = async () => {
+                await this.floorSync.whenMyTurn();
+                await this.waitForBossReaders();
+            };
             this.turnEngine.onPlayerActionCommitted = action =>
                 this.mirrorActionToParty(action);
             this.turnEngine.onPlayerStrikeResolving = () => this.floorSync.holdStrikeReports();
@@ -9510,6 +9514,12 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    private bossReadersActive(): boolean {
+        return !!this.bossArena && this.session.isActive() && this.session
+            .peersOnFloor(this.dungeonTurnStore.floorNumber())
+            .some(peer => peer.inCutscene === 1);
+    }
+
     /**
      * Dialogue has no network checkpoints. Early finishers hold their engine
      * before run(): no input, automatic pass or enemy phase until the readers
@@ -9523,9 +9533,7 @@ export class DungeonScene extends BaseScene {
                 resolve();
             };
             const check = () => {
-                if (!this.session.isActive() || !this.session
-                    .peersOnFloor(this.dungeonTurnStore.floorNumber())
-                    .some(peer => peer.inCutscene === 1)) finish();
+                if (!this.bossReadersActive()) finish();
             };
             this.events.on('update', check);
             this.events.once(Phaser.Scenes.Events.SHUTDOWN, finish);
