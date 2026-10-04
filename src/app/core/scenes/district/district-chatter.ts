@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { OverheadStack } from '../../../shared/lib/chat/overhead-stack';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
+import { ChatBubbleManager, resolveBubbleAnchor } from '../../../shared/lib/chat/chat-bubbles';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
 import { HUB_CAST } from '../../../shared/config/hub-chatter';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
@@ -115,7 +115,7 @@ export class DistrictChatter {
      * and the text visibly shakes against the smooth sprite.
      */
     follow(): void {
-        this.bubbles.updatePositions(key => this.host.speakerAt(key));
+        this.bubbles.updatePositions(key => this.host.alive() ? this.host.speakerAt(key) : null);
     }
 
     /**
@@ -160,7 +160,7 @@ export class DistrictChatter {
                 this.speaking = false;
                 return;
             }
-            if (!this.host.speakerAt(line.speaker)) {
+            if (!resolveBubbleAnchor(() => this.host.speakerAt(line.speaker))) {
                 this.speaking = false;
                 return;
             }
