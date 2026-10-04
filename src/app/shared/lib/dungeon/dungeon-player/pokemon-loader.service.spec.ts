@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
+import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import type { PokemonManifest } from './pokemon-sprite-manager';
 import {
     HUB_NPC_ANIMATIONS,
@@ -46,22 +48,21 @@ function makeManifest(animNames: string[]): PokemonManifest {
 
 function makeFakeScene(manifest: PokemonManifest) {
     const atlas = vi.fn();
-    let completeCb: (() => void) | undefined;
+    const loaderEvents = new EventEmitter();
+    const events = new EventEmitter();
     return {
         atlas,
+        loaderEvents,
+        events,
         scene: {
+            events,
             load: {
                 atlas,
+                off: loaderEvents.off.bind(loaderEvents),
                 json: vi.fn(),
                 xml: vi.fn(),
-                once: (event: string, cb: () => void) => {
-                    if (event === 'complete') completeCb = cb;
-                },
-                start: () => {
-                    const cb = completeCb;
-                    completeCb = undefined;
-                    cb?.();
-                },
+                once: loaderEvents.once.bind(loaderEvents),
+                start: () => { loaderEvents.emit('complete'); },
             },
             cache: {
                 json: {
@@ -303,5 +304,119 @@ describe('PokemonLoaderService coats', () => {
         const manager = await service.loadPokemon(scene, '0352', 'Kecleon', { shiny: true });
         expect(manager).toBeDefined();
         expect(manager?.getCurrentVariant()?.id).toBe('0000');
+    });
+});
+
+
+describe('PokemonLoaderService request lifecycle', () => {
+    let service: PokemonLoaderService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(PokemonLoaderService);
+    });
+
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('deduplicates concurrent requests, including reordered animation sets', async () => {
+        const { scene, loaderEvents } = makeFakeScene(makeManifest(['Idle', 'Walk']));
+        vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+        const first = service.loadPokemon(scene, '352', 'Kecleon', { animations: ['Walk', 'Idle'] });
+        const second = service.loadPokemon(scene, '0352', 'Kecleon', { animations: ['Idle', 'Walk'] });
+        expect(second).toBe(first);
+        expect(scene.load.start).toHaveBeenCalledTimes(1);
+        vi.mocked(scene.load.start).mockRestore();
+        loaderEvents.emit('complete');
+        expect(await first).toBeDefined();
+        expect(await second).toBe(await first);
+        expect(loaderEvents.listenerCount('loaderror')).toBe(0);
+    });
+
+    it.each(['species', 'sweep', 'shutdown', 'destroy'])(
+        'cancels a manifest load on %s without waiting for the loader', async reason => {
+            const { scene, loaderEvents, events } = makeFakeScene(makeManifest(['Idle']));
+            vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+            const initialize = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
+            const destroy = vi.spyOn(PokemonSpriteManager.prototype, 'destroy');
+            const pending = service.loadPokemon(scene, '352', 'Kecleon');
+            expect(service.getLoadedPokemon('352')?.manager).toBeDefined();
+            if (reason === 'species') service.unloadPokemon('352');
+            else if (reason === 'sweep') service.unloadAllExcept([]);
+            else events.emit(reason);
+            expect(await pending).toBeUndefined();
+            loaderEvents.emit('complete');
+            expect(initialize).not.toHaveBeenCalled();
+            expect(destroy).toHaveBeenCalledTimes(1);
+            expect(service.getLoadedPokemon('352')).toBeUndefined();
+            expect(loaderEvents.listenerCount('complete')).toBe(0);
+            expect(loaderEvents.listenerCount('loaderror')).toBe(0);
+            expect(events.listenerCount('shutdown')).toBe(0);
+            expect(events.listenerCount('destroy')).toBe(0);
+        },
+    );
+
+    it.each([false, true])('ignores late initialization (reject=%s) after replacement', async rejects => {
+        const { scene } = makeFakeScene(makeManifest(['Idle']));
+        let finish!: () => void;
+        let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        vi.spyOn(PokemonSpriteManager.prototype, 'initialize').mockImplementationOnce(() => {
+            entered();
+            return new Promise<void>((resolve, reject) => {
+                finish = () => { if (rejects) reject(new Error('late failure')); else resolve(); };
+            });
+        });
+        const stale = service.loadPokemon(scene, '352', 'Kecleon');
+        await started;
+        const oldManager = service.getLoadedPokemon('352')?.manager;
+        service.unloadPokemon('352');
+        expect(await stale).toBeUndefined();
+        expect(oldManager?.fault()).toBe('destroyed-manager');
+        const replacement = await service.loadPokemon(scene, '352', 'Kecleon');
+        finish();
+        await Promise.resolve();
+        expect(service.getLoadedPokemon('352')?.manager).toBe(replacement);
+        expect(service.getLoadedPokemon('352')?.loadState).toBe('loaded');
+    });
+
+    it('recreates a cached manager for a different scene and detaches the old scene', async () => {
+        const old = makeFakeScene(makeManifest(['Idle']));
+        const next = makeFakeScene(makeManifest(['Idle']));
+        const first = await service.loadPokemon(old.scene, '352', 'Kecleon');
+        service.unloadAllExcept(['352']);
+        const second = await service.loadPokemon(next.scene, '352', 'Kecleon');
+        expect(second).toBeDefined();
+        expect(second).not.toBe(first);
+        expect(first?.fault()).toBe('destroyed-manager');
+        expect(next.atlas).toHaveBeenCalled();
+        old.events.emit('shutdown');
+        expect(await service.loadPokemon(next.scene, '352', 'Kecleon')).toBe(second);
+    });
+
+    it('cancels an old scene request when a new scene requests the same key', async () => {
+        const old = makeFakeScene(makeManifest(['Idle']));
+        const next = makeFakeScene(makeManifest(['Idle']));
+        vi.spyOn(old.scene.load, 'start').mockImplementation(() => old.scene.load);
+        const first = service.loadPokemon(old.scene, '352', 'Kecleon');
+        const second = await service.loadPokemon(next.scene, '352', 'Kecleon');
+        expect(await first).toBeUndefined();
+        old.loaderEvents.emit('complete');
+        expect(service.getLoadedPokemon('352')?.manager).toBe(second);
+    });
+
+    it('releases a failed manager and permits a retry', async () => {
+        const { scene, loaderEvents, events } = makeFakeScene(makeManifest(['Idle']));
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const start = vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+        const pending = service.loadPokemon(scene, '352', 'Kecleon');
+        const manager = service.getLoadedPokemon('352')?.manager;
+        loaderEvents.emit('loaderror', new Error('manifest failed'));
+        expect(await pending).toBeUndefined();
+        expect(manager?.fault()).toBe('destroyed-manager');
+        expect(service.getLoadedPokemon('352')?.loadState).toBe('error');
+        expect(loaderEvents.listenerCount('complete')).toBe(0);
+        expect(events.listenerCount('shutdown')).toBe(0);
+        start.mockRestore();
+        expect(await service.loadPokemon(scene, '352', 'Kecleon')).toBeDefined();
     });
 });
