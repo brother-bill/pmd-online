@@ -150,7 +150,7 @@ describe('dialog scrollbar — at the frame edge, gutter held', () => {
             ]);
         }
 
-        const restyled: Array<{ file: string; selector: string; body: string }> = [];
+        const restyled: { file: string; selector: string; body: string }[] = [];
         for (const file of sources(join(APP_ROOT, 'src/app'))) {
             const source = readFileSync(file, 'utf8');
             const classes = frameClasses(source);
