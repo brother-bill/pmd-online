@@ -64,6 +64,12 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
  * the word "Host" (doc 51 §5), read from `FloorSyncService.hostId`. In town
  * nobody does: the town is a full mesh, and crowning whoever created the
  * party would teach a host that does not exist there.
+ * Behind the members list sits the connection diagnostics view
+ * (`PartyDiagnosticsPanelComponent`), reachable from the footer in or out of
+ * a party, because a join that failed or ended is when it is wanted. The
+ * Copy connection report beside it is the teammate-facing one and names the
+ * team; the diagnostics copy and Send a report carry neither names nor the
+ * room identifier.
  * The frame supplies the dialog role, focus trap and scroll owner;
  * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
  * the footer controls.

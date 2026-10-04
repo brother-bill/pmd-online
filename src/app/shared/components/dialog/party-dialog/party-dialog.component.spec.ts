@@ -10,6 +10,7 @@ import { DojoSessionService } from '../../../../core/services/party/dojo-session
 import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PartyDialogComponent } from './party-dialog.component';
+import { PartyStatusDialogComponent } from '../party-status-dialog/party-status-dialog.component';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -34,6 +35,14 @@ class FakeSession {
     readonly worldState = signal({ state: 'off' as const });
     readonly worldId = signal<string | null>(null);
     readonly worldRoster = signal<unknown[]>([]);
+    readonly connectionAttemptsRecorded = signal(0);
+    /** A teammate's link is live — the transport fact, not presence. */
+    readonly live = signal(false);
+    joinResult = true;
+
+    hasLivePeers(): boolean {
+        return this.live();
+    }
 
     async createParty(): Promise<string> {
         this.shareCode.set('QK7PW3');
@@ -41,7 +50,12 @@ class FakeSession {
         return 'QK7PW3';
     }
 
-    async joinParty(): Promise<boolean> {
+    async joinParty(code: string): Promise<boolean> {
+        this.connectionAttemptsRecorded.update(n => n + 1);
+        if (!this.joinResult) return false;
+        // The room opened: that is all `true` means. Nobody need be in it.
+        this.shareCode.set(code);
+        this.isActive.set(true);
         return true;
     }
 
@@ -70,7 +84,7 @@ async function setup() {
                         params ? `${key} ${JSON.stringify(params)}` : key,
                 },
             },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => false, open: vi.fn() } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             {
                 provide: LibGamepadService,
@@ -127,10 +141,12 @@ describe('PartyDialogComponent — a full party', () => {
         ui.button('Join')!.click();
         await ui.fixture.whenStable();
         ui.fixture.detectChanges();
-        expect(ui.root.querySelector('.notice')?.textContent).toContain('Joined party QK7PW3');
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('story.party.join.waiting {"code":"QK7PW3"}');
 
         // The refusal lands after `joinParty` resolved; the session has left.
         ui.session.refusedFull.set('QK7PW3');
+        ui.session.shareCode.set(null);
+        ui.session.isActive.set(false);
         ui.fixture.detectChanges();
 
         const notices = ui.root.querySelectorAll('.notice');
@@ -138,6 +154,71 @@ describe('PartyDialogComponent — a full party', () => {
         expect(notices[0].getAttribute('role')).toBe('alert');
         expect(notices[0].textContent).toContain('story.party.full {"code":"QK7PW3","max":8}');
         expect(ui.button('Join')).toBeDefined();
+    });
+});
+
+/**
+ * `joinParty` resolving true means the room OPENED — a Trystero room nobody
+ * else is in opens just the same — so the acknowledgement waits on the
+ * session's live-link state before it says anybody connected.
+ */
+describe('PartyDialogComponent — joining', () => {
+    async function joined() {
+        const ui = await setup();
+        ui.fixture.componentInstance['joinCode'].set('qk7pw3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        return ui;
+    }
+
+    it('says the room is open and waiting, not that anyone joined', async () => {
+        const ui = await joined();
+        const notice = ui.root.querySelector('.join-notice')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent).toContain('story.party.join.waiting {"code":"QK7PW3"}');
+        expect(ui.root.textContent).not.toContain('story.party.join.connected');
+    });
+
+    it('turns to connected once a teammate\'s link is live, in the same status line', async () => {
+        const ui = await joined();
+        const notice = ui.root.querySelector('.join-notice')!;
+        ui.session.live.set(true);
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBe(notice);
+        expect(notice.textContent).toContain('story.party.join.connected {"code":"QK7PW3"}');
+
+        // The link drops: back to waiting, never a stale "connected".
+        ui.session.live.set(false);
+        ui.fixture.detectChanges();
+        expect(notice.textContent).toContain('story.party.join.waiting');
+    });
+
+    it('drops the acknowledgement once the party is left', async () => {
+        const ui = await joined();
+        ui.button('Leave party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Left the party.');
+    });
+
+    it('after a failed join, offers the diagnostics of that attempt', async () => {
+        const ui = await setup();
+        expect(ui.root.querySelector('.diagnostics')).toBeNull();
+        ui.session.joinResult = false;
+        ui.fixture.componentInstance['joinCode'].set('QK7PW3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+
+        expect(ui.root.querySelector('.join-notice')).toBeNull();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Could not reach the signaling network.');
+        const diagnostics = ui.root.querySelector<HTMLButtonElement>('button.diagnostics')!;
+        expect(diagnostics.textContent).toContain('story.party.status.diag.open');
+        diagnostics.click();
+        const open = (TestBed.inject(DialogService) as unknown as { open: ReturnType<typeof vi.fn> }).open;
+        expect(open).toHaveBeenCalledWith(PartyStatusDialogComponent, { data: { view: 'diagnostics' } });
     });
 });
 
