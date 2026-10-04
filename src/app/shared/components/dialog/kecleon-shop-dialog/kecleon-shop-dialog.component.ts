@@ -305,9 +305,12 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                     [itemId]="item.key"
                                     (failed)="iconFailed(item.key)" />
                                 } @else if (previewFor(item.key); as preview) {
-                                <!-- A Wardrobe piece is its own pixel rows, not a bag icon. -->
+                                <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
+                                     the viewBox's 2px margin keeps an 11px hat off
+                                     the cell's border. -->
                                 <svg class="art accessory" aria-hidden="true" focusable="false"
-                                    [attr.viewBox]="'0 0 ' + preview.w + ' ' + preview.h">
+                                    shape-rendering="crispEdges"
+                                    [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
                                     @for (run of preview.runs; track $index) {
                                     <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
                                         [attr.fill]="run.fill" />
@@ -595,14 +598,6 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 width: 100%;
                 height: 100%;
                 object-fit: contain;
-            }
-
-            /* A Wardrobe piece, drawn from its pixel rows: inset so an
-               11px hat does not touch the cell's border at 4x. */
-            .art.accessory {
-                box-sizing: border-box;
-                padding: 4px;
-                shape-rendering: crispEdges;
             }
 
             /* The stand-in for a ware with no sprite: an emote's own glyph,
