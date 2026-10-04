@@ -1,20 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
-import {
-    DailyResponseSchema,
-    coinPrizeForDayKey,
-    hubVisitorForDayKey,
-    utcDayKey,
-} from '@singularity/pmd-contracts';
+import { coinPrizeForDayKey, gameDayKey, hubVisitorForDayKey } from '@singularity/pmd-contracts';
 import type { CoinFlipPrize, HubVisitor } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { DAILY } from '../../../shared/config/balance.config';
-import { PmdAuthService } from '../auth/pmd-auth.service';
+import { ServerClock } from '../clock/server-clock.service';
 
-/** The live UTC day's content plus where the answer came from. */
+/** The live game day's content plus where the answer came from. */
 export interface ResolvedDay {
-    /** UTC day, e.g. `2026-09-11`. */
+    /** Game day (02:00 America/New_York boundary), e.g. `2026-09-11`. */
     dayKey: string;
-    /** Current time from the same authority as the day key. */
+    /** `ServerClock.now()` when it was resolved, ISO. */
     serverTime: string;
     visitor: HubVisitor;
     /**
@@ -28,12 +22,15 @@ export interface ResolvedDay {
      * the only place the two are tied together.
      */
     prize: CoinFlipPrize;
-    /** 'server' = api-time's clock; 'local' = this device's clock (offline). */
+    /**
+     * 'server' = the day on api-time's clock (`ServerClock.trusted`);
+     * 'local' = this device's clock (offline).
+     */
     source: 'server' | 'local';
 }
 
 /**
- * The daily cycle: which UTC day it is, who is visiting the square, and what
+ * The daily cycle: which game day it is, who is visiting the square, and what
  * today's once-a-day minigame is playing for.
  *
  * Modelled on `RaidScheduleService`, for the same reason and with the same
@@ -41,14 +38,20 @@ export interface ResolvedDay {
  * day key living in `@singularity/pmd-contracts`, and api-time's
  * `GET /pmd/daily` calls the very same functions — so the server's answer and
  * this device's answer are byte-identical whenever the two agree on the day.
- * Asking the server first is what makes them agree across a skewed clock and
- * across a 00:00 UTC boundary; computing locally is what keeps the square
- * populated with the API down (doc 21 §6). `source` is carried through so a
- * caller can tell which it got.
  *
- * Cached for the lifetime of a day key, like the raid's week: the day's
- * content changes at most once a day, so re-asking on every hub entry is
- * noise.
+ * ## The day is the clock's, 2026-10-04 (#1453)
+ *
+ * Which day it is comes from `ServerClock.gameDay()`, the game day on
+ * api-time's clock, and the clock owns the one `GET /pmd/daily` request. The
+ * body that request returns is used when its `dayKey` is that game day;
+ * otherwise the same contracts functions run here. The server's `dayKey` is
+ * advisory, never the authority: an api-time still on the UTC rule keys the
+ * UTC day, and believing it would split the day between 00:00Z and the game
+ * day's 02:00 New York boundary. `source` follows `ServerClock.trusted` —
+ * the content is the same either way, what differs is whose clock chose it.
+ *
+ * Cached for the lifetime of a game day: the content changes at most once a
+ * day, so re-asking on every hub entry is noise.
  *
  * ## This service no longer claims anything, 2026-09-20
  *
@@ -73,107 +76,55 @@ export interface ResolvedDay {
  */
 @Injectable({ providedIn: 'root' })
 export class DailyCycleService {
-    private readonly auth = inject(PmdAuthService);
+    private readonly clock = inject(ServerClock);
 
     /** Last resolution, so UI can read the day without re-fetching. */
     readonly current = signal<ResolvedDay | null>(null);
 
-    private inFlight: Promise<ResolvedDay> | null = null;
-
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
-     * The local-clock answer. Always available, never authoritative — and
-     * never null: `utcDayKey` produces a well-formed key by construction, so
-     * the generators cannot refuse it.
+     * The answer for an instant on this clock, computed here. Always
+     * available and never null: `gameDayKey` produces a well-formed key by
+     * construction, so the generators cannot refuse it. `source` is what the
+     * clock's trust says, since the content is identical either way.
      */
-    localDay(now: Date = new Date()): ResolvedDay {
-        const dayKey = utcDayKey(now);
+    localDay(now: Date = this.clock.now()): ResolvedDay {
+        const dayKey = gameDayKey(now);
         return {
             dayKey,
             serverTime: now.toISOString(),
             visitor: hubVisitorForDayKey(dayKey)!,
             prize: coinPrizeForDayKey(dayKey)!,
-            source: 'local',
+            source: this.clock.trusted() ? 'server' : 'local',
         };
     }
 
     /**
-     * Resolve the live day, preferring the server. Never throws and never
-     * blocks the hub for long: any failure falls back to the local clock.
+     * Resolve the live day, preferring the server's clock. Never throws and
+     * never blocks the hub for long: an unreachable api-time leaves the
+     * clock untrusted and the day is the device's.
      */
     async resolve(opts: { timeoutMs?: number } = {}): Promise<ResolvedDay> {
         const cached = this.current();
-        if (cached && cached.source === 'server' && cached.dayKey === utcDayKey(new Date())) {
+        if (cached?.source === 'server' && this.clock.trusted() && cached.dayKey === this.clock.gameDay()) {
             return cached;
         }
-        this.inFlight ??= this.fetchDay(opts.timeoutMs ?? DAILY.dayRequestTimeoutMs).finally(() => {
-            this.inFlight = null;
-        });
-        return this.inFlight;
+        await this.clock.ensureSynced(opts.timeoutMs ?? DAILY.dayRequestTimeoutMs);
+        const resolved = this.dayNow();
+        this.current.set(resolved);
+        return resolved;
     }
 
-    private async fetchDay(timeoutMs: number): Promise<ResolvedDay> {
-        const fallback = this.localDay();
-        try {
-            // The day must never be what makes the hub feel broken: if
-            // api-time is slow, take the local answer and move on.
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
-            let res: Response;
-            try {
-                res = await fetch(this.apiUrl('/pmd/daily'), {
-                    headers: await this.authHeaders(),
-                    signal: controller.signal,
-                });
-            } finally {
-                clearTimeout(timer);
-            }
-            if (!res.ok) {
-                this.current.set(fallback);
-                return fallback;
-            }
-            // Validated with the same schema the server serialized with, so a
-            // deployment skew degrades to the local computation instead of
-            // putting a half-shaped visitor in the square.
-            const parsed = DailyResponseSchema.safeParse(await res.json());
-            if (!parsed.success) {
-                console.warn('[Daily] unexpected /pmd/daily shape — using the local clock');
-                this.current.set(fallback);
-                return fallback;
-            }
-            const resolved: ResolvedDay = {
-                dayKey: parsed.data.dayKey,
-                serverTime: parsed.data.serverTime,
-                visitor: parsed.data.visitor,
-                prize: parsed.data.coinPrize,
-                source: 'server',
-            };
-            if (resolved.dayKey !== fallback.dayKey) {
-                console.info(
-                    `[Daily] clock skew: this device says ${fallback.dayKey}, server says ${resolved.dayKey} — using the server`,
-                );
-            }
-            this.current.set(resolved);
-            return resolved;
-        } catch {
-            this.current.set(fallback);
-            return fallback;
+    /** Today on the clock, with the server's content when it is for today. */
+    private dayNow(): ResolvedDay {
+        const day = this.localDay();
+        const body = this.clock.daily();
+        if (!body) return day;
+        if (body.dayKey !== day.dayKey) {
+            // An api-time on the UTC rule (no `dayRule`), or a body from
+            // before the rollover: same functions, computed here instead.
+            console.info(`[Daily] server keyed ${body.dayKey}, game day is ${day.dayKey} — computing it here`);
+            return day;
         }
-    }
-
-    /**
-     * Bearer header when we have one. `GET /pmd/daily` is `@Public()` in
-     * api-time (doc 21 §4.2), so a guest gets the server's day too; the token
-     * only lets the route's throttle count a signed-in player by account
-     * rather than by IP. Until 2026-09-28 the route was guarded, and a read
-     * sent without a token — a guest, or a refresh that could not reach
-     * api-time — 401'd onto the local computation.
-     */
-    private async authHeaders(): Promise<Record<string, string>> {
-        const token = await this.auth.getValidAccessToken().catch(() => null);
-        return token ? { Authorization: `Bearer ${token}` } : {};
+        return { ...day, visitor: body.visitor, prize: body.coinPrize };
     }
 }

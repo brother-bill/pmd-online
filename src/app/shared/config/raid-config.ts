@@ -6,7 +6,17 @@ import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY, enemyLevelForFloor } from './dungeon-registry';
 import type { DungeonDef } from './dungeon-registry';
 
-export { RAID_FLOORS, RAID_SCHEDULE, raidForWeek, raidWeekKey } from '@singularity/pmd-contracts';
+// `raidForWeek` / `raidWeekKey` read the UTC week and are deprecated in the
+// lib; they stay re-exported because specs import them. Live code reads the
+// game week (`gameWeekKey` + `raidForWeekKey`) through RaidScheduleService.
+export {
+    RAID_FLOORS,
+    RAID_SCHEDULE,
+    gameWeekKey,
+    raidForWeek,
+    raidForWeekKey,
+    raidWeekKey,
+} from '@singularity/pmd-contracts';
 
 /**
  * Weekly shiny-legendary raids — the app-side half.
@@ -15,7 +25,8 @@ export { RAID_FLOORS, RAID_SCHEDULE, raidForWeek, raidWeekKey } from '@singulari
  * `@singularity/pmd-contracts/raid-gen`, shared verbatim with api-time, and
  * are re-exported above so app code has one import site. WHICH week is live
  * comes from `RaidScheduleService` (api-time's clock, local clock as the
- * offline fallback) — never from calling `raidForWeek(new Date())` directly
+ * offline fallback, both on the game week) — never from calling
+ * `raidForWeekKey(gameWeekKey(new Date()))` directly
  * in gameplay code, because that is precisely the client-clock trust the
  * server endpoint exists to remove.
  *

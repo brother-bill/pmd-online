@@ -3264,6 +3264,21 @@ export const DAILY = {
      * longer buys nothing but a later visitor.
      */
     dayRequestTimeoutMs: 4_000,
+    /**
+     * `ServerClock`: the least time between two re-syncs that a tab coming
+     * back (`visibilitychange` to visible, window focus) may trigger. A
+     * player alt-tabbing through a session asks once per window, not once
+     * per tab-in. api-time's `clock-read` throttle on `GET /pmd/daily` is
+     * 120 a minute per caller, so this is nowhere near it — the floor is
+     * there for the server's sake, not the throttle's.
+     */
+    clockResyncMinIntervalMs: 5 * 60_000,
+    /**
+     * `ServerClock`: the periodic re-sync of a visible tab. Bounds how far a
+     * `performance.now()` anchor can drift (or lose a device sleep it did not
+     * count) before the server corrects it.
+     */
+    clockResyncIntervalMs: 30 * 60_000,
 } as const;
 
 /**
