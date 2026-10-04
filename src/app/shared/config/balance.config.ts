@@ -2518,10 +2518,11 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
-     * How many of each slot's pieces the Wardrobe shelf rolls a day (and per
+     * How many of each slot's pieces the Wardrobe shelf shows a day (and per
      * paid refresh). Per slot, not one pool, so the 25 hats do not crowd the
-     * 10 face pieces off the shelf: at 3/2/2 every hat comes round in about
-     * nine days and every face or neck piece in five to seven.
+     * 10 face pieces off the shelf. It is also each slot's rotation length
+     * (`wardrobeShelf`): at 3/2/2 every hat is on the shelf at least once in
+     * nine days, every face piece in five and every neck piece in seven.
      */
     wardrobeShelf: { hat: 3, face: 2, neck: 2 },
     /**

@@ -384,27 +384,40 @@ export function wardrobePrice(def: AccessoryDefinition): number {
  * The Wardrobe shelf at the Wares counter (2026-10-04): a daily ROLL, unlike
  * the emote shelf, because 48 pieces at once is a catalogue nobody browses
  * and a few new ones a day is a reason to come back. `BALANCE.wardrobeShelf`
- * pieces per slot, seeded by hash(day + refresh) so every player sees the
- * same shelf and a paid refresh rolls this one too.
+ * pieces per slot, the same for every player on a day.
  *
- * The roll is over the WHOLE catalogue and owned pieces are dropped after it,
- * so what you own never changes what anyone else is offered — it only takes
- * your copy's row off. Bought pieces are not ledgered as sales: owning one is
- * what takes it off the shelf, as with an emote.
+ * A rotation rather than a dice roll per day: each slot's catalogue is
+ * shuffled once per CYCLE (seeded by the cycle, so everyone shares it) and
+ * walked a day's worth at a time, so every piece is on the shelf at least
+ * once a cycle — nine days for the 25 hats at three a day — and none can be
+ * starved for a month by an unlucky seed. A paid refresh reshuffles the
+ * cycle under its own seed, so it shows a different few.
+ *
+ * Owned pieces are dropped AFTER the roll, so what you own never changes what
+ * anyone else is offered — it only takes your copy's row off. Bought pieces
+ * are not ledgered as sales: owning one is what takes it off the shelf, as
+ * with an emote.
  */
 export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refreshCount = 0): ShopStockEntry[] {
+    const parsed = Math.floor(Date.parse(`${dateUtc}T00:00:00Z`) / 86_400_000);
+    const day = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
     const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
-    const rng = mulberry32(hashString(`${dateUtc}shop-wardrobe${seedSuffix}`));
     const catalogue = waresAccessories();
     return ACCESSORY_SLOTS.flatMap(slot => {
         const pool = catalogue.filter(def => def.slot === slot);
         const count = Math.min(BALANCE.wardrobeShelf[slot], pool.length);
-        // A partial Fisher–Yates: the first `count` of a seeded shuffle.
-        for (let i = 0; i < count; i++) {
-            const j = i + Math.floor(rng() * (pool.length - i));
+        if (!count) return [];
+        const cycleDays = Math.ceil(pool.length / count);
+        const cycle = Math.floor(day / cycleDays);
+        const rng = mulberry32(hashString(`shop-wardrobe-${slot}-${cycle}${seedSuffix}`));
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
             [pool[i], pool[j]] = [pool[j], pool[i]];
         }
-        return pool.slice(0, count);
+        // The cycle's last day wraps onto its first pieces rather than
+        // showing fewer.
+        const start = (day % cycleDays) * count;
+        return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
     })
         .filter(def => !owned.has(def.id))
         .map(def => ({

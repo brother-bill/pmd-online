@@ -15,7 +15,8 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { SWATCH_LIST } from '../../../config/swatch-registry';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
-import { dailyShopStock } from '../../../config/shop.config';
+import { dailyShopStock, wardrobeShelf, wardrobeWareAccessory } from '../../../config/shop.config';
+import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../core/services/save/save.service';
 
@@ -745,3 +746,141 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         });
     });
 });
+
+/**
+ * The Wardrobe shelf (2026-10-04): today's roll of accessories, bought with
+ * the counter's wallet and owned through the REAL `WardrobeOwnershipService`
+ * on a save whose town records persist, so "a bought piece leaves the shelf
+ * and stays bought" is asserted end to end.
+ */
+describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const DAY = '2026-10-04';
+
+    class WardrobeSave {
+        money = 5_000;
+        town = { id: 'main' } as PmdTownRecords;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => [];
+        getStorage = async () => [];
+        addToBag = vi.fn(async () => true);
+        spendMoney = async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        };
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+    let save: WardrobeSave;
+
+    beforeEach(async () => {
+        save = new WardrobeSave();
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function openWardrobe(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Wardrobe')!.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    const cells = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+    const today = wardrobeShelf(DAY, new Set());
+    const pieceOf = (index: number) => wardrobeWareAccessory(today[index].itemKey)!;
+
+    it("lists today's roll by translated name and price, each drawn from its own pixels", async () => {
+        const el = await openWardrobe();
+        const labels = cells(el).map(b => b.getAttribute('aria-label')!);
+        expect(labels).toHaveLength(today.length);
+        today.forEach((entry, i) => {
+            expect(labels[i]).toContain(`story.wardrobe.${pieceOf(i).id}, `);
+            expect(labels[i]).toContain(`"price":${entry.buyPrice}`);
+        });
+        expect(cells(el)[0].querySelector('svg.accessory rect')).not.toBeNull();
+        expect(el.querySelector('.info')?.textContent).toContain('story.shop.wardrobe.info');
+    });
+
+    it('buys a piece into the wardrobe, never the bag, and takes it off the shelf for good', async () => {
+        let el = await openWardrobe();
+        const first = pieceOf(0);
+        cells(el)[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+
+        expect(save.money).toBe(5_000 - today[0].buyPrice);
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(save.town.wardrobe).toEqual({ v: 1, owned: [first.id] });
+        expect(TestBed.inject(WardrobeOwnershipService).owned().has(first.id)).toBe(true);
+        expect(el.querySelector('.notice')!.textContent).toContain('story.shop.wardrobe.bought');
+        expect(cells(el)).toHaveLength(today.length - 1);
+
+        el = await openWardrobe();
+        expect(cells(el).map(b => b.getAttribute('aria-label')).join()).not.toContain(`story.wardrobe.${first.id},`);
+    });
+
+    it('refuses when short, and grants nothing', async () => {
+        save.money = 10;
+        const el = await openWardrobe();
+        cells(el)[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+        expect(el.querySelector('.notice')!.textContent).toContain('short on Poké');
+        expect(save.town.wardrobe).toBeUndefined();
+        expect(cells(el)).toHaveLength(today.length);
+    });
+});
+

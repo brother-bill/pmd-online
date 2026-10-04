@@ -19,6 +19,12 @@ describe('wardrobe records (doc 45 §16.7)', () => {
         expect(grantWardrobe(first, ['golden-toque'])).toBe(first);
         expect(grantWardrobe(first, ['top-hat']).owned).toEqual(['golden-toque', 'top-hat']);
     });
+
+    it('owns a piece bought at the Wares counter like any earned one, and keeps it on reload', () => {
+        const bought = grantWardrobe(emptyWardrobeRecord(), ['crown', 'feather-pin']);
+        expect(bought.owned).toEqual(['crown', 'feather-pin']);
+        expect(wardrobeRecordOf(JSON.parse(JSON.stringify(bought)))).toEqual(bought);
+    });
 });
 
 describe('WardrobeOwnershipService', () => {
