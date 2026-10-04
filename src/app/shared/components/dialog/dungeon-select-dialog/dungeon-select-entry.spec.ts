@@ -75,12 +75,15 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     let now = OPENED;
     let partyLevel = 20;
     let cleared = true;
+    /** Connected teammates; any at all makes this an online expedition. */
+    let peers: { peerId: string; species: string; level: number; name: string }[] = [];
     let acceptStory: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         now = OPENED;
         partyLevel = 20;
         cleared = true;
+        peers = [];
         acceptStory = vi.fn().mockResolvedValue('accepted');
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         const week = {
@@ -142,7 +145,10 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                     provide: RaidScheduleService,
                     useValue: { current: () => week, localWeek: () => week, resolve: async () => week },
                 },
-                { provide: PartySessionService, useValue: { isActive: () => false, peers: () => [] } },
+                {
+                    provide: PartySessionService,
+                    useValue: { isActive: () => peers.length > 0, peers: () => peers },
+                },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -327,6 +333,59 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
 
             expect(pane().querySelector('.rules')).toBeNull();
             expect(info()!.textContent).not.toContain('capped');
+        });
+
+        /**
+         * Online, the gate's viewer is the would-be host: entering from here
+         * starts the run, and a host's first clear caps every entrant (owner,
+         * 2026-10-05) — a teammate who has cleared it too.
+         */
+        describe('online, where the host decides for the party', () => {
+            const cap = Math.max(dungeonLevel(TINY_WOODS.index), BALANCE.starterLevel);
+            const VETERAN = { peerId: 'peer-vet', species: 'Lucario', level: 40, name: 'Vet' };
+            const ROOKIE = { peerId: 'peer-new', species: 'Pichu', level: 1, name: 'New' };
+            const hostNote = () => fill('dungeon_select.info.first_clear.party_host', { level: cap });
+
+            it('a first clear for you caps every entrant over it, and the note says why', async () => {
+                cleared = false;
+                peers = [VETERAN, ROOKIE];
+                await open();
+                row(/tiny woods/i).click();
+                await settle();
+
+                const [you, veteran, rookie] = partyRows();
+                expect(you).toContain('Piplup');
+                expect(you).toContain(fill('dungeon_select.info.member_level_capped', { level: 20, cap }));
+                expect(veteran).toContain('Lucario');
+                expect(veteran).toContain(fill('dungeon_select.info.member_level_capped', { level: 40, cap }));
+                // Under the cap is untouched, online as solo.
+                expect(rookie).toContain(fill('dungeon_select.info.member_level', { level: 1 }));
+                expect(rookie).not.toContain('capped');
+                expect(partyRows().some(text => text.includes(hostNote()))).toBe(true);
+                // The rules name everyone it touches, teammates included.
+                expect(rules()).toContain(
+                    fill('dungeon_select.info.first_clear.affects', {
+                        level: cap,
+                        names: [
+                            fill('dungeon_select.info.first_clear.member', { species: 'Piplup', level: 20 }),
+                            fill('dungeon_select.info.first_clear.member', { species: 'Lucario', level: 40 }),
+                        ].join(', '),
+                    }),
+                );
+            });
+
+            it('once you have cleared it, states plain levels and no host note', async () => {
+                peers = [VETERAN];
+                await open();
+                row(/tiny woods/i).click();
+                await settle();
+
+                const [you, veteran] = partyRows();
+                expect(you).toContain(fill('dungeon_select.info.member_level', { level: 20 }));
+                expect(veteran).toContain(fill('dungeon_select.info.member_level', { level: 40 }));
+                expect(info()!.textContent).not.toContain('capped');
+                expect(partyRows().some(text => text.includes(hostNote()))).toBe(false);
+            });
         });
     });
 

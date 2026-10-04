@@ -36,10 +36,19 @@ import { levelForXp, xpForLevel } from './xp-engine';
  * - Persistence writes the real level back (`bankedLevel`), never the
  *   cap, so the save's level, stats and XP only ever move by what was earned.
  *
- * The cap is decided ONCE, at entry, from this client's own clear record.
- * The clear is recorded while the run is still closing, so a later reader
- * of the record would see "cleared" for the very run that was capped — the
- * mark on the stats is what persistence reads, never the record.
+ * The cap is decided ONCE, at entry, from this client's own clear record —
+ * and, in a party, the host's (below). The clear is recorded while the run
+ * is still closing, so a later reader of the record would see "cleared" for
+ * the very run that was capped — the mark on the stats is what persistence
+ * reads, never the record.
+ *
+ * In a party (owner, 2026-10-05) the HOST — the member who started the run —
+ * decides for everyone when it is their first time: the run start carries
+ * `hostFirstClear`, and every member enters capped, a member who has cleared
+ * it included, so a veteran cannot carry a newcomer host through at full
+ * level. When the host HAS cleared it nothing changes: each member's own
+ * record still applies, so a newcomer following a veteran is capped and the
+ * veteran is not. Both are the owner's rule; there is no third.
  */
 
 /** Which kind of run is being entered — only an expedition is capped. */
@@ -48,11 +57,13 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo';
 /**
  * The first-clear cap for a run, or null for none.
  *
- * - An expedition into a dungeon this save has not cleared: the dungeon's
- *   `recommendedLevel` — the one source, the same number the gate states —
+ * - An expedition into a dungeon this save has not cleared, or one the
+ *   party's host has not (`hostFirstClear`) whatever this save says: the
+ *   dungeon's `recommendedLevel` — the one source, the same number the gate states —
  *   floored at `BALANCE.starterLevel`, so the early dungeons recommended
  *   below it (Tiny Woods, Lv 3) never pull a new save's starters down.
- * - Cleared: null. The cap never comes back.
+ * - Cleared, and the host (if any) has cleared it too: null. A solo run
+ *   never comes back under the cap; a party run only under a host's first.
  * - The pit, a raid, a dojo bout: null. Each has its own entry rule (the
  *   pit's level-5 copies, the raid's fixed endgame curve, the dojo's
  *   ruleset sync) and that rule already decides the level; a raid also
@@ -60,9 +71,16 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo';
  */
 export function firstClearLevelCap(
     def: Pick<DungeonDef, 'index'> | null | undefined,
-    opts: { kind: CapRunKind; cleared: boolean },
+    opts: {
+        kind: CapRunKind;
+        /** THIS save's clear record. */
+        cleared: boolean;
+        /** The run's host has not cleared it (`RunStartPayload.hostFirstClear`). */
+        hostFirstClear?: boolean;
+    },
 ): number | null {
-    if (!def || opts.kind !== 'expedition' || opts.cleared) return null;
+    if (!def || opts.kind !== 'expedition') return null;
+    if (opts.cleared && !opts.hostFirstClear) return null;
     return Math.max(recommendedLevel(def.index), BALANCE.starterLevel);
 }
 

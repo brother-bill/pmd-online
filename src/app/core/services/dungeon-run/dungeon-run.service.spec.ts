@@ -314,6 +314,42 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
         service.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: ['aaa'] });
         expect(service.describeForParty(1)).toBeNull();
     });
+
+    it('carries the host\'s first clear, so a rejoiner enters under the party\'s cap', () => {
+        service.startRun(getDungeonByIndex(1)!, 4242);
+        service.setHostFirstClear(true);
+        expect(service.hostFirstClear()).toBe(true);
+        expect(service.describeForParty(3)).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 4242,
+            floor: 3,
+            hostFirstClear: true,
+        });
+    });
+
+    it('a host who has cleared it says nothing, the same as an older host', () => {
+        service.startRun(getDungeonByIndex(1)!, 4242);
+        service.setHostFirstClear(false);
+        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242 });
+    });
+
+    it('describes only the run it was set for: every run start clears it', () => {
+        service.startRun(getDungeonByIndex(1)!, 1);
+        service.setHostFirstClear(true);
+        service.startRun(getDungeonByIndex(2)!, 2);
+        expect(service.hostFirstClear()).toBe(false);
+
+        service.setHostFirstClear(true);
+        service.endRun();
+        expect(service.hostFirstClear()).toBe(false);
+    });
+
+    it('never reaches the pit, whose entry rule is its own', () => {
+        service.startPitRun(11);
+        service.setHostFirstClear(true);
+        expect(service.hostFirstClear()).toBe(false);
+        expect(service.describeForParty(1)).not.toHaveProperty('hostFirstClear');
+    });
 });
 
 describe('the previous expedition\'s log (hub "Last Expedition")', () => {

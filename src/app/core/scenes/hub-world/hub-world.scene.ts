@@ -2350,6 +2350,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(def.id, this.run.runSeed(), {
                 floor: resumeFloor,
                 missionPlan,
+                ...(await this.hostFirstClearFor(def)),
             });
         }
         void this.changeScene();
@@ -2422,6 +2423,7 @@ export class HubWorldScene extends DistrictScene {
             missions?: Mission[];
             missionPlan?: DungeonMissionPlan;
             raidWeekKey?: string;
+            hostFirstClear?: true;
         },
         /**
          * The party is ALREADY down there (a whereabouts answer), as opposed
@@ -2516,6 +2518,10 @@ export class HubWorldScene extends DistrictScene {
         // field remains a mixed-build bridge for a starter predating plans.
         this.run.setMissionPlan(payload.missionPlan ?? null);
         this.run.setSharedMissions(payload.missionPlan ? null : (payload.missions ?? null));
+        // The host's first clear caps us too, whatever our own record says.
+        // No field (the host has cleared it, or predates the field) leaves
+        // our own record in charge, exactly as before.
+        this.run.setHostFirstClear(payload.hostFirstClear === true);
         if (inProgress) this.run.setJoiningInProgress();
         void this.changeScene();
         return null;
@@ -2615,9 +2621,33 @@ export class HubWorldScene extends DistrictScene {
         if (this.session.isActive()) {
             const missionPlan = await this.missionPlanForParty(def.id);
             this.run.setMissionPlan(missionPlan);
-            this.session.broadcastRunStart(def.id, this.run.runSeed(), { missionPlan });
+            this.session.broadcastRunStart(def.id, this.run.runSeed(), {
+                missionPlan,
+                ...(await this.hostFirstClearFor(def)),
+            });
         }
         void this.changeScene();
+    }
+
+    /**
+     * The starter is the party's host for this run, and its clear record
+     * decides the first-clear cap for everyone (owner, 2026-10-05): latched
+     * on our own run for a rejoiner's answer, and spread into the broadcast
+     * only when it is a first clear — "cleared" is the field's absence,
+     * which is also what an older host sends.
+     */
+    private async hostFirstClearFor(def: DungeonDef): Promise<{ hostFirstClear?: true }> {
+        try {
+            await this.progress.whenLoaded();
+        } catch {
+            // No record to read: the dungeon scene enters us uncapped over
+            // it, so the party is not capped over it either.
+            this.run.setHostFirstClear(false);
+            return {};
+        }
+        const firstClear = !this.progress.isCleared(def.id);
+        this.run.setHostFirstClear(firstClear);
+        return firstClear ? { hostFirstClear: true } : {};
     }
 
     /** My accepted missions targeting this dungeon (the shared run list). */

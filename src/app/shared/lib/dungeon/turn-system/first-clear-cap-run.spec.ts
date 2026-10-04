@@ -22,6 +22,7 @@ import { TurnEngine } from './turn-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { bankedLevel, firstClearEntrant, firstClearLevelCap } from '../progression/first-clear-cap';
 import { xpForLevel } from '../progression/xp-engine';
+import { parseRunStart } from '../../multiplayer/parse';
 
 /**
  * The first-clear cap in a live run (doc 02 §3.1): what the ENGINE does with
@@ -276,7 +277,7 @@ function combatView(stats: EntityStats) {
     return { hp, maxHp, level, atk, def, spAtk, spDef };
 }
 
-describe('a party: each client caps its own team from its own clear record', () => {
+describe('a party whose host HAS cleared it: each client caps its own team from its own record', () => {
     it('the newcomer is capped and the veteran is not, in the same dungeon', () => {
         const newcomer = bodyStats(
             firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared: false }),
@@ -288,6 +289,14 @@ describe('a party: each client caps its own team from its own clear record', () 
         expect(newcomer.level).toBe(CAP);
         expect(veteran.level).toBe(REAL_LEVEL);
         expect(veteran.levelCap).toBeUndefined();
+    });
+
+    it('is the same answer with the host\'s word spelled out as "cleared"', () => {
+        for (const cleared of [false, true]) {
+            expect(
+                firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared, hostFirstClear: false }),
+            ).toBe(firstClearLevelCap(DUNGEON_20, { kind: 'expedition', cleared }));
+        }
     });
 
     it('the host swings at the CAPPED body, even with a mirror built from the real level', () => {
@@ -312,5 +321,89 @@ describe('a party: each client caps its own team from its own clear record', () 
         applyPeerPresenceToMirror(mirror, presenceOf(veteran));
 
         expect(combatView(mirror.stats)).toEqual(combatView(veteran));
+    });
+});
+
+/**
+ * The host's first clear decides for everyone (owner, 2026-10-05): a veteran
+ * cannot carry a newcomer host through at full level. The run start carries
+ * `hostFirstClear`, and every client applies it at entry — the same rebuild
+ * and the same real-XP banking a solo first clear gets.
+ */
+describe('a party whose host has NOT cleared it: everyone enters capped', () => {
+    /** One member's body, the way its client builds it off the run start. */
+    function memberBody(raw: unknown, ownRecord: { cleared: boolean }, overrides: Partial<PmdRosterEntry> = {}) {
+        const start = parseRunStart(raw);
+        expect(start).not.toBeNull();
+        return bodyStats(
+            firstClearLevelCap(DUNGEON_20, {
+                kind: 'expedition',
+                cleared: ownRecord.cleared,
+                hostFirstClear: start!.hostFirstClear === true,
+            }),
+            overrides,
+        );
+    }
+
+    const HOST_FIRST = { dungeonId: DUNGEON_20.id, runSeed: 7, hostFirstClear: true };
+    const HOST_CLEARED = { dungeonId: DUNGEON_20.id, runSeed: 7 };
+
+    it('caps a member who HAS cleared it, at the same cap the host enters at', () => {
+        const host = memberBody(HOST_FIRST, { cleared: false });
+        const veteran = memberBody(HOST_FIRST, { cleared: true });
+
+        expect(host.level).toBe(CAP);
+        expect(veteran.level).toBe(CAP);
+        expect(veteran.levelCap).toBe(CAP);
+        // The rebuild is a native Lv 20 body's, not the real one scaled down.
+        expect(combatView(veteran)).toEqual(combatView(bodyStats(null, { level: CAP, xp: xpForLevel(CAP) })));
+    });
+
+    it('banks the veteran\'s real XP, so the save keeps the real level', async () => {
+        const veteran = memberBody(HOST_FIRST, { cleared: true });
+        expect(veteran.xp).toBeGreaterThanOrEqual(xpForLevel(REAL_LEVEL));
+        // What persistence writes back is the real level, never the cap.
+        expect(bankedLevel(veteran)).toBe(REAL_LEVEL);
+
+        const { engine } = makeEngine(veteran);
+        const before = veteran.xp ?? 0;
+        await engine.awardSharedExperience(QUARRY, 1);
+        expect(veteran.xp ?? 0).toBeGreaterThan(before);
+        expect(veteran.level).toBe(CAP);
+        expect(bankedLevel(veteran)).toBeGreaterThanOrEqual(REAL_LEVEL);
+    });
+
+    it('leaves a member already under the cap exactly as saved', () => {
+        const saved = rosterEntry({ level: 12, xp: xpForLevel(12) });
+        const cap = firstClearLevelCap(DUNGEON_20, {
+            kind: 'expedition',
+            cleared: true,
+            hostFirstClear: true,
+        });
+        expect(firstClearEntrant(saved, cap)).toBe(saved);
+        expect(memberBody(HOST_FIRST, { cleared: true }, { level: 12, xp: xpForLevel(12) }).levelCap)
+            .toBeUndefined();
+    });
+
+    it('changes nothing when the host has cleared it: the veteran is uncapped again', () => {
+        expect(memberBody(HOST_CLEARED, { cleared: true }).level).toBe(REAL_LEVEL);
+        expect(memberBody(HOST_CLEARED, { cleared: false }).level).toBe(CAP);
+    });
+
+    it('a host on an older build sends no field, which reads as each member\'s own record', () => {
+        // Byte-for-byte what a pre-field host broadcasts.
+        const older = parseRunStart(JSON.parse(JSON.stringify(HOST_CLEARED)));
+        expect(older).toEqual(HOST_CLEARED);
+        expect(older!.hostFirstClear).toBeUndefined();
+        expect(memberBody(HOST_CLEARED, { cleared: true }).levelCap).toBeUndefined();
+    });
+
+    it('the pit and a raid never take it, whatever the host says', () => {
+        for (const kind of ['pit', 'raid', 'dojo'] as const) {
+            expect(
+                firstClearLevelCap(DUNGEON_20, { kind, cleared: true, hostFirstClear: true }),
+                kind,
+            ).toBeNull();
+        }
     });
 });
