@@ -298,13 +298,16 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.panel()).not.toBeNull();
         expect(ui.buttonLabels()).toContain('story.chat.startParty');
 
+        // The widget imports the dialog lazily (it drags the spar lobby in).
+        // Load that module HERE first, so the widget's own import() resolves
+        // from the module cache in a few turns of the event loop. Polling a
+        // 2 s wall-clock budget for the first, cold load failed whenever the
+        // full suite kept the box busy (2026-10-05: 2.6 s under load).
+        await import('../../dialog/party-dialog/party-dialog.component');
         const start = ui.startParty();
         start?.click();
-        // The dialog component is imported lazily (it drags the spar lobby
-        // in), so the open lands once that chunk resolves — poll, don't
-        // guess a tick count.
-        for (let i = 0; i < 200 && ui.opened.length === 0; i++) {
-            await new Promise(resolve => setTimeout(resolve, 10));
+        for (let i = 0; i < 50 && ui.opened.length === 0; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
         }
         ui.detect();
         expect(ui.opened).toHaveLength(1);
