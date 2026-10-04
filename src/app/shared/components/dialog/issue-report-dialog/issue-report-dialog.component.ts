@@ -52,6 +52,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                 <label class="field-label" for="issue-report-message">{{ t('story.issueReport.messageLabel') }}</label>
                 <textarea
                     id="issue-report-message"
+                    cdkFocusInitial
                     class="message"
                     rows="6"
                     [attr.maxlength]="maxChars"

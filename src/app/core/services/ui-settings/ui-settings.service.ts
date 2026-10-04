@@ -14,6 +14,7 @@ interface StoredSettings {
     scale: number;
     /** Absent until the player touches the toggle — see `reduceMotion`. */
     reduceMotion?: boolean;
+    alwaysDaytime?: boolean;
 }
 
 /**
@@ -23,8 +24,8 @@ interface StoredSettings {
  * a try/catch that keeps defaults rather than a broken UI when storage is
  * corrupt or blocked.
  *
- * It owns two settings. `reduceMotion` is the plain one: a boolean the
- * dungeon reads before flashing the camera, defaulted from the OS.
+ * `alwaysDaytime` keeps outdoor maps in neutral daylight. `reduceMotion`
+ * suppresses flashes and lighting modulation, defaulted from the OS.
  *
  * The other is `scale` — the player's magnification
  * preference (WCAG 2.2 SC 1.4.4). It is NOT a second scaling model:
@@ -38,6 +39,7 @@ interface StoredSettings {
 export class UiSettingsService {
     private readonly _scale = signal(UI_SCALE_PREF_DEFAULT);
     private readonly _reduceMotion = signal(systemPrefersReducedMotion());
+    private readonly _alwaysDaytime = signal(false);
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
 
@@ -55,6 +57,9 @@ export class UiSettingsService {
      */
     readonly reduceMotion = this._reduceMotion.asReadonly();
 
+    /** Outdoor lighting only; does not change the gameplay clock. */
+    readonly alwaysDaytime = this._alwaysDaytime.asReadonly();
+
     /** The selectable values, low to high — the control renders these. */
     readonly scaleSteps = UI_SCALE_PREF_STEPS;
 
@@ -69,6 +74,9 @@ export class UiSettingsService {
                 if (typeof stored.reduceMotion === 'boolean') {
                     this._reduceMotion.set(stored.reduceMotion);
                     this.motionChosen = true;
+                }
+                if (typeof stored.alwaysDaytime === 'boolean') {
+                    this._alwaysDaytime.set(stored.alwaysDaytime);
                 }
             }
         } catch {
@@ -87,6 +95,11 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setAlwaysDaytime(value: boolean): void {
+        this._alwaysDaytime.set(value);
+        this.persist();
+    }
+
     /** Back to the marked default — the setting's escape hatch. */
     resetScale(): void {
         this.setScale(UI_SCALE_PREF_DEFAULT);
@@ -99,6 +112,7 @@ export class UiSettingsService {
                 JSON.stringify({
                     v: SETTINGS_VERSION,
                     scale: this._scale(),
+                    alwaysDaytime: this._alwaysDaytime(),
                     // Written only once chosen, so an untouched install keeps
                     // tracking the OS preference across sessions instead of
                     // freezing today's answer into storage.
