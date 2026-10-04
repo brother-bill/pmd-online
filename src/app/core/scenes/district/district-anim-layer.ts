@@ -105,7 +105,7 @@ export async function mountAnimLayer(
     // A stale CDN/cache entry can disagree with the declared dimensions.
     // Never ask Phaser to generate or play an animation with missing frames.
     const sheet = scene.textures.get(texture);
-    if (!Array.from({ length: frames }, (_, frame) => frame).every(frame => sheet.has(frame))) {
+    if (!Array.from({ length: frames }, (_, frame) => frame).every(frame => sheet.has(String(frame)))) {
         console.warn(`[District] ${mapKey}: animLayer '${layer.name}' skipped: missing sheet frames`);
         return null;
     }

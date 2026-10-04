@@ -20,7 +20,7 @@ function fixture(missingFrame = -1) {
     const load = { spritesheet: vi.fn() };
     const anims = { exists: vi.fn(() => false), create: vi.fn(), generateFrameNumbers: vi.fn(() => []) };
     const scene = {
-        textures: { exists: () => true, get: () => ({ has: (frame: number) => frame !== missingFrame }) },
+        textures: { exists: () => true, get: () => ({ has: (frame: string) => frame !== String(missingFrame) }) },
         scene: { isActive: () => true }, add, load, anims,
     } as unknown as Phaser.Scene;
     return { scene, sprite, add, load, anims };
