@@ -1469,6 +1469,9 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * named item key on the floor. The owner-aware plan path additionally seeds
  * that exact tile/objective into the floor claim ledger; the mixed-build
  * starter-list bridge retains `mayStageMissionItem`'s local-owner-only gate.
+ *
+ * `hostFirstClear` must be a real boolean when present; a payload without
+ * it (a host on an older build) parses exactly as it always did.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;
@@ -1478,14 +1481,18 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
+    const hostFirstClear = optional(raw['hostFirstClear'], flag);
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan)) return null;
+    if (bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (floor !== undefined) payload.floor = floor;
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;
+    // A `false` is the same word as no field at all, so it is not kept: the
+    // payload then reads the same whichever way the host spelled "cleared".
+    if (hostFirstClear === true) payload.hostFirstClear = true;
     return payload;
 }
 

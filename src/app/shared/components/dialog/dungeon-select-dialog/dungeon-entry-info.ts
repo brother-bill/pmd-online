@@ -66,6 +66,28 @@ export function firstClearCapPreview(
 }
 
 /**
+ * The same preview for an ONLINE party, from the gate of the member who
+ * would start the run (owner, 2026-10-05). The starter is the host, and a
+ * host who has not cleared the dungeon caps everyone who enters with them —
+ * a teammate who HAS cleared it included — so `cleared` is the viewer's own
+ * record and every entrant is measured against the one cap. A host who has
+ * cleared it leaves each teammate to their own record, which this client
+ * cannot read: null, and the pane states plain levels as it always did.
+ */
+export function partyFirstClearCapPreview(
+    def: DungeonDef,
+    cleared: boolean,
+    entrants: readonly { readonly species: string; readonly level: number }[],
+): FirstClearCapPreview | null {
+    const level = firstClearLevelCap(def, { kind: 'expedition', cleared });
+    if (level === null) return null;
+    const affected = entrants
+        .filter(entrant => entrant.level > level)
+        .map(entrant => ({ species: entrant.species, ownLevel: entrant.level }));
+    return { level, affected };
+}
+
+/**
  * The team's strongest member — what the under-level warning compares.
  * The HIGHEST level, not the average: a carried low-level ally is the whole
  * point of a mixed party, and warning a Lv 40 leader off a Lv 30 dungeon
