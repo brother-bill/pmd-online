@@ -802,12 +802,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
               : FALLBACK_ANIMS.filter(name => manager.hasAnimationInManifest(name));
         // Stop stale playback before replacing its frames. Otherwise a repaired
         // animation with the same key looks already playing and never restarts.
-        if (!playing && this.spritesAlive()) this.sprite.anims.stop();
+        if (!playing) this.showPlaceholder();
         if (request.length > 0) {
             void manager
                 .loadAnimations(request)
                 .then(() => {
-                    if (request.every(name => manager.hasAnimationLoaded(name))) {
+                    if (request.every(name => this.hasPlayableAnimation(manager, name, direction))) {
                         this.upgradesRequested.delete(animName);
                     }
                     this.showWhenBlank(direction);
@@ -848,7 +848,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim &&
             hasLiveAnimationFrames(this.scene.anims.get(this.sprite.anims.currentAnim.key))) return;
         const manager = this.live();
-        if (manager?.isReady() && manager.getAnimationNames().length === 0) {
+        if (manager?.isReady() && !manager.getAnimationNames().some(
+            name => this.hasPlayableAnimation(manager, name, direction),
+        )) {
             this.degrade('no-playable-animation');
         }
     }
