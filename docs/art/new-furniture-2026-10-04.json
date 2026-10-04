@@ -1,0 +1,1832 @@
+{
+ "_doc": "New furniture art live on the CDN 2026-10-04 (PixelLab, styled from our objects). objects/<asset>.png. art = sourcePx * 2/3, exact. rug_long REPLACES the existing placeholder row; every other row is NEW.",
+ "pieces": [
+  {
+   "asset": "Arcade_Cabinet.None",
+   "proposedId": "arcade_cabinet",
+   "set": "Large",
+   "description": "retro arcade cabinet",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Bathtub.None",
+   "proposedId": "bathtub",
+   "set": "Large",
+   "description": "white clawfoot bathtub",
+   "sourcePx": {
+    "w": 48,
+    "h": 21
+   },
+   "art": {
+    "w": 32,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Beach_Ball.None",
+   "proposedId": "beach_ball",
+   "set": "Beach",
+   "description": "striped beach ball",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Beach_Lifebuoy.None",
+   "proposedId": "beach_lifebuoy",
+   "set": "Beach",
+   "description": "red and white lifebuoy ring hanging on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Beach_Sandcastle.None",
+   "proposedId": "beach_sandcastle",
+   "set": "Beach",
+   "description": "little sand castle with a flag",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Beach_Shell_Lamp.None",
+   "proposedId": "beach_shell_lamp",
+   "set": "Beach",
+   "description": "lamp made of a big seashell",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Beach_Surfboard.None",
+   "proposedId": "beach_surfboard",
+   "set": "Beach",
+   "description": "surfboard standing upright, blue and white",
+   "sourcePx": {
+    "w": 24,
+    "h": 42
+   },
+   "art": {
+    "w": 16,
+    "h": 28
+   }
+  },
+  {
+   "asset": "Beach_Tiki_Torch.None",
+   "proposedId": "beach_tiki_torch",
+   "set": "Beach",
+   "description": "bamboo tiki torch with a flame",
+   "sourcePx": {
+    "w": 24,
+    "h": 42
+   },
+   "art": {
+    "w": 16,
+    "h": 28
+   }
+  },
+  {
+   "asset": "Bed_Double.None",
+   "proposedId": "bed_double",
+   "set": "Large",
+   "description": "double bed with a blue quilt",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Bookcase_Wide.None",
+   "proposedId": "bookcase_wide",
+   "set": "Large",
+   "description": "wide bookcase full of books",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Bunk_Bed.None",
+   "proposedId": "bunk_bed",
+   "set": "Large",
+   "description": "wooden bunk bed",
+   "sourcePx": {
+    "w": 48,
+    "h": 48
+   },
+   "art": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  {
+   "asset": "Cafe_Bread_Basket.None",
+   "proposedId": "cafe_bread_basket",
+   "set": "Cafe",
+   "description": "basket of bread loaves",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Cafe_Cake_Stand.None",
+   "proposedId": "cafe_cake_stand",
+   "set": "Cafe",
+   "description": "tiered cake stand with pastries",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Cafe_Coffee_Machine.None",
+   "proposedId": "cafe_coffee_machine",
+   "set": "Cafe",
+   "description": "small espresso coffee machine",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Cafe_Cup_Stack.None",
+   "proposedId": "cafe_cup_stack",
+   "set": "Cafe",
+   "description": "stack of cups and saucers",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Cafe_Herb_Pot.None",
+   "proposedId": "cafe_herb_pot",
+   "set": "Cafe",
+   "description": "pot of fresh green herbs",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Cafe_Menu_Board.None",
+   "proposedId": "cafe_menu_board",
+   "set": "Cafe",
+   "description": "small chalkboard menu sign on legs",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Campfire_Set.None",
+   "proposedId": "campfire_set",
+   "set": "Large",
+   "description": "campfire ringed with stones and two logs",
+   "sourcePx": {
+    "w": 48,
+    "h": 33
+   },
+   "art": {
+    "w": 32,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Cottage_Acorn_Lamp.None",
+   "proposedId": "cottage_acorn_lamp",
+   "set": "Cottage",
+   "description": "lamp shaped like an acorn",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Cottage_Birdhouse.None",
+   "proposedId": "cottage_birdhouse",
+   "set": "Cottage",
+   "description": "wooden birdhouse on a post",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Cottage_Fern.None",
+   "proposedId": "cottage_fern",
+   "set": "Cottage",
+   "description": "fern in a woven basket pot",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Cottage_Honey_Pot.None",
+   "proposedId": "cottage_honey_pot",
+   "set": "Cottage",
+   "description": "clay honey pot with dripping honey",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Cottage_Log_Stool.None",
+   "proposedId": "cottage_log_stool",
+   "set": "Cottage",
+   "description": "tree stump stool",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Cottage_Mushroom_Stool.None",
+   "proposedId": "cottage_mushroom_stool",
+   "set": "Cottage",
+   "description": "red mushroom stool with white spots",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Craft_Anvil.None",
+   "proposedId": "anvil",
+   "set": "Craft",
+   "description": "iron anvil on a stump",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id anvil) - do NOT add here"
+  },
+  {
+   "asset": "Craft_Barrel_Of_Wood.None",
+   "proposedId": "craft_barrel_of_wood",
+   "set": "Craft",
+   "description": "barrel full of wooden sticks",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Craft_Potters_Wheel.None",
+   "proposedId": "potters_wheel",
+   "set": "Craft",
+   "description": "potters wheel with a clay pot",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id potters_wheel) - do NOT add here"
+  },
+  {
+   "asset": "Craft_Sewing_Machine.None",
+   "proposedId": "sewing_machine",
+   "set": "Craft",
+   "description": "old sewing machine",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id sewing_machine) - do NOT add here"
+  },
+  {
+   "asset": "Craft_Spinning_Wheel.None",
+   "proposedId": "spinning_wheel",
+   "set": "Craft",
+   "description": "wooden spinning wheel",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id spinning_wheel) - do NOT add here"
+  },
+  {
+   "asset": "Craft_Tool_Rack.None",
+   "proposedId": "tool_rack",
+   "set": "Craft",
+   "description": "tool rack with hammer and saw hanging on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id tool_rack) - do NOT add here"
+  },
+  {
+   "asset": "Crafting_Table.None",
+   "proposedId": "crafting_table",
+   "set": "Large",
+   "description": "wooden crafting workbench with tools on top",
+   "sourcePx": {
+    "w": 48,
+    "h": 42
+   },
+   "art": {
+    "w": 32,
+    "h": 28
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id crafting_table) - do NOT add here"
+  },
+  {
+   "asset": "Crystal_Cluster.None",
+   "proposedId": "crystal_cluster",
+   "set": "Crystal",
+   "description": "cluster of pink crystals on a rock",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Crystal_Geode.None",
+   "proposedId": "crystal_geode",
+   "set": "Crystal",
+   "description": "split purple geode",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Crystal_Glow_Shroom.None",
+   "proposedId": "crystal_glow_shroom",
+   "set": "Crystal",
+   "description": "glowing cyan mushroom",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Crystal_Lamp.None",
+   "proposedId": "crystal_lamp",
+   "set": "Crystal",
+   "description": "lamp of glowing blue crystals",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Crystal_Stool.None",
+   "proposedId": "crystal_stool",
+   "set": "Crystal",
+   "description": "stool made of a big gemstone",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Crystal_Vase.None",
+   "proposedId": "crystal_vase",
+   "set": "Crystal",
+   "description": "amethyst crystal vase",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Desk_Study.None",
+   "proposedId": "desk_study",
+   "set": "Large",
+   "description": "study desk with a lamp and books",
+   "sourcePx": {
+    "w": 48,
+    "h": 36
+   },
+   "art": {
+    "w": 32,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Dining_Table.None",
+   "proposedId": "dining_table",
+   "set": "Large",
+   "description": "long wooden dining table",
+   "sourcePx": {
+    "w": 48,
+    "h": 18
+   },
+   "art": {
+    "w": 32,
+    "h": 12
+   }
+  },
+  {
+   "asset": "Dresser.None",
+   "proposedId": "dresser",
+   "set": "Large",
+   "description": "wooden dresser with drawers",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Explorer_Bag.None",
+   "proposedId": "explorer_bag",
+   "set": "Explorer",
+   "description": "explorer satchel bag on a hook",
+   "sourcePx": {
+    "w": 24,
+    "h": 39
+   },
+   "art": {
+    "w": 16,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Explorer_Compass.None",
+   "proposedId": "explorer_compass",
+   "set": "Explorer",
+   "description": "large brass compass on a small pedestal",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Explorer_Globe.None",
+   "proposedId": "explorer_globe",
+   "set": "Explorer",
+   "description": "wooden globe on a stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Explorer_Map.None",
+   "proposedId": "explorer_map",
+   "set": "Explorer",
+   "description": "framed treasure map hanging on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Explorer_Poster.None",
+   "proposedId": "explorer_poster",
+   "set": "Explorer",
+   "description": "wanted poster pinned to a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Explorer_Scrolls.None",
+   "proposedId": "explorer_scrolls",
+   "set": "Explorer",
+   "description": "stack of rolled scrolls in a basket",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Extra_Armchair_Leather.None",
+   "proposedId": "extra_armchair_leather",
+   "set": "Extra",
+   "description": "leather armchair",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Extra_Bookcase_Tall.None",
+   "proposedId": "extra_bookcase_tall",
+   "set": "Extra",
+   "description": "tall bookcase",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Extra_Crates.None",
+   "proposedId": "extra_crates",
+   "set": "Extra",
+   "description": "stacked wooden crates",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Extra_Desk_Writing.None",
+   "proposedId": "extra_desk_writing",
+   "set": "Extra",
+   "description": "writing desk with quill",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Extra_Dresser_Small.None",
+   "proposedId": "extra_dresser_small",
+   "set": "Extra",
+   "description": "small dresser",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Extra_Fireplace_Small.None",
+   "proposedId": "extra_fireplace_small",
+   "set": "Extra",
+   "description": "small stone fireplace",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Extra_Fireplace_Tools.None",
+   "proposedId": "extra_fireplace_tools",
+   "set": "Extra",
+   "description": "fireplace tool set",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Extra_Globe_Blue.None",
+   "proposedId": "extra_globe_blue",
+   "set": "Extra",
+   "description": "blue globe",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Extra_Grandfather_Clock.None",
+   "proposedId": "extra_grandfather_clock",
+   "set": "Extra",
+   "description": "grandfather clock",
+   "sourcePx": {
+    "w": 24,
+    "h": 39
+   },
+   "art": {
+    "w": 16,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Extra_Grandfather_Clock_2.None",
+   "proposedId": "extra_grandfather_clock_2",
+   "set": "Extra",
+   "description": "grandfather clock, darker",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Extra_Mirror_Gold.None",
+   "proposedId": "extra_mirror_gold",
+   "set": "Extra",
+   "description": "gold framed mirror",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Extra_Rug_Rolled.None",
+   "proposedId": "extra_rug_rolled",
+   "set": "Extra",
+   "description": "rolled-up rug",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Extra_Side_Table_Lamp.None",
+   "proposedId": "extra_side_table_lamp",
+   "set": "Extra",
+   "description": "side table with a lamp",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Extra_Succulent.None",
+   "proposedId": "extra_succulent",
+   "set": "Extra",
+   "description": "potted succulent",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Extra_Teapot.None",
+   "proposedId": "extra_teapot",
+   "set": "Extra",
+   "description": "silver teapot",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Extra_Wardrobe_Small.None",
+   "proposedId": "extra_wardrobe_small",
+   "set": "Extra",
+   "description": "small wardrobe",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Festival_Daruma.None",
+   "proposedId": "festival_daruma",
+   "set": "Festival",
+   "description": "red daruma doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Festival_Drum.None",
+   "proposedId": "festival_drum",
+   "set": "Festival",
+   "description": "small taiko drum on a stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Festival_Fan.None",
+   "proposedId": "festival_fan",
+   "set": "Festival",
+   "description": "folding paper fan hung on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 18
+   },
+   "art": {
+    "w": 16,
+    "h": 12
+   }
+  },
+  {
+   "asset": "Festival_Koi_Flag.None",
+   "proposedId": "festival_koi_flag",
+   "set": "Festival",
+   "description": "koi carp streamer on a pole",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Festival_Lantern_Stand.None",
+   "proposedId": "festival_lantern_stand",
+   "set": "Festival",
+   "description": "paper lantern on a tall stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Festival_Wind_Chime.None",
+   "proposedId": "festival_wind_chime",
+   "set": "Festival",
+   "description": "glass wind chime",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Fireplace.None",
+   "proposedId": "fireplace",
+   "set": "Large",
+   "description": "stone fireplace with a warm fire",
+   "sourcePx": {
+    "w": 48,
+    "h": 24
+   },
+   "art": {
+    "w": 32,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Fountain_Stone.None",
+   "proposedId": "fountain_stone",
+   "set": "Large",
+   "description": "small stone fountain with water",
+   "sourcePx": {
+    "w": 48,
+    "h": 36
+   },
+   "art": {
+    "w": 32,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Garden_Beehive.None",
+   "proposedId": "garden_beehive",
+   "set": "Garden",
+   "description": "wooden beehive box",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Garden_Bird_Bath.None",
+   "proposedId": "garden_bird_bath",
+   "set": "Garden",
+   "description": "stone bird bath",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Garden_Lantern_Post.None",
+   "proposedId": "garden_lantern_post",
+   "set": "Garden",
+   "description": "iron garden lamp post",
+   "sourcePx": {
+    "w": 24,
+    "h": 39
+   },
+   "art": {
+    "w": 16,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Garden_Scarecrow.None",
+   "proposedId": "garden_scarecrow",
+   "set": "Garden",
+   "description": "friendly scarecrow on a post",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Garden_Sunflower.None",
+   "proposedId": "garden_sunflower",
+   "set": "Garden",
+   "description": "tall sunflower in a pot",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Garden_Wheelbarrow.None",
+   "proposedId": "garden_wheelbarrow",
+   "set": "Garden",
+   "description": "wooden wheelbarrow",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Hammock.None",
+   "proposedId": "hammock",
+   "set": "Large",
+   "description": "hammock between two posts",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Hot_Spring.None",
+   "proposedId": "hot_spring",
+   "set": "Large",
+   "description": "small round hot spring pool with rocks and steam",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Kitchen_Counter.None",
+   "proposedId": "kitchen_counter",
+   "set": "Large",
+   "description": "kitchen counter with a sink",
+   "sourcePx": {
+    "w": 48,
+    "h": 33
+   },
+   "art": {
+    "w": 32,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Kotatsu.None",
+   "proposedId": "kotatsu",
+   "set": "Large",
+   "description": "low kotatsu table with a quilt",
+   "sourcePx": {
+    "w": 48,
+    "h": 30
+   },
+   "art": {
+    "w": 32,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Loom.None",
+   "proposedId": "loom",
+   "set": "Large",
+   "description": "wooden weaving loom with colorful thread",
+   "sourcePx": {
+    "w": 48,
+    "h": 45
+   },
+   "art": {
+    "w": 32,
+    "h": 30
+   },
+   "ownedBy": "crafting ticket #1448 (doc 53 station id loom) - do NOT add here"
+  },
+  {
+   "asset": "Market_Stall.None",
+   "proposedId": "market_stall",
+   "set": "Large",
+   "description": "market stall with a striped awning",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Music_Drum.None",
+   "proposedId": "music_drum",
+   "set": "Music",
+   "description": "small snare drum",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Music_Gramophone.None",
+   "proposedId": "music_gramophone",
+   "set": "Music",
+   "description": "brass gramophone",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Music_Guitar.None",
+   "proposedId": "music_guitar",
+   "set": "Music",
+   "description": "acoustic guitar on a stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 39
+   },
+   "art": {
+    "w": 16,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Music_Harp.None",
+   "proposedId": "music_harp",
+   "set": "Music",
+   "description": "small golden harp",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Music_Stand.None",
+   "proposedId": "music_stand",
+   "set": "Music",
+   "description": "music stand with sheet music",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Music_Violin.None",
+   "proposedId": "music_violin",
+   "set": "Music",
+   "description": "violin on a stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Piano_Upright.None",
+   "proposedId": "piano_upright",
+   "set": "Large",
+   "description": "upright wooden piano",
+   "sourcePx": {
+    "w": 48,
+    "h": 42
+   },
+   "art": {
+    "w": 32,
+    "h": 28
+   }
+  },
+  {
+   "asset": "Picnic_Blanket.None",
+   "proposedId": "picnic_blanket",
+   "set": "Large",
+   "description": "red checkered picnic blanket with a basket",
+   "sourcePx": {
+    "w": 48,
+    "h": 33
+   },
+   "art": {
+    "w": 32,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Pokeball_Bin.None",
+   "proposedId": "pokeball_bin",
+   "set": "Pokeball",
+   "description": "small trash bin with a Poke Ball design",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Pokeball_Clock.None",
+   "proposedId": "pokeball_clock",
+   "set": "Pokeball",
+   "description": "wall clock shaped like a Poke Ball, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Pokeball_Cushion.None",
+   "proposedId": "pokeball_cushion",
+   "set": "Pokeball",
+   "description": "round floor cushion with a Poke Ball pattern",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Pokeball_Lamp.None",
+   "proposedId": "pokeball_lamp",
+   "set": "Pokeball",
+   "description": "lamp shaped like a red and white Poke Ball",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Pokeball_Shelf.None",
+   "proposedId": "pokeball_shelf",
+   "set": "Pokeball",
+   "description": "small red and white shelf with Poke Balls on it",
+   "sourcePx": {
+    "w": 24,
+    "h": 15
+   },
+   "art": {
+    "w": 16,
+    "h": 10
+   }
+  },
+  {
+   "asset": "Pokeball_Stool.None",
+   "proposedId": "pokeball_stool",
+   "set": "Pokeball",
+   "description": "round stool shaped like a red and white Poke Ball",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Rug_Long_Flat.None",
+   "proposedId": "rug_long",
+   "set": "Large",
+   "description": "long rectangular rug lying FLAT on the floor seen straight from above, horizontal, blue with a cream border, no perspective",
+   "sourcePx": {
+    "w": 72,
+    "h": 21
+   },
+   "art": {
+    "w": 48,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Sofa_Cozy.None",
+   "proposedId": "sofa_cozy",
+   "set": "Large",
+   "description": "cozy two-seat red sofa",
+   "sourcePx": {
+    "w": 48,
+    "h": 36
+   },
+   "art": {
+    "w": 32,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Spooky_Candelabra.None",
+   "proposedId": "spooky_candelabra",
+   "set": "Spooky",
+   "description": "three-candle iron candelabra",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Spooky_Cauldron.None",
+   "proposedId": "spooky_cauldron",
+   "set": "Spooky",
+   "description": "black iron cauldron with green bubbling brew",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Spooky_Crystal_Ball.None",
+   "proposedId": "spooky_crystal_ball",
+   "set": "Spooky",
+   "description": "fortune teller crystal ball on a stand",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Spooky_Ghost_Lamp.None",
+   "proposedId": "spooky_ghost_lamp",
+   "set": "Spooky",
+   "description": "lamp with a purple ghost flame",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Spooky_Gravestone.None",
+   "proposedId": "spooky_gravestone",
+   "set": "Spooky",
+   "description": "small cartoon gravestone",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Spooky_Pumpkin.None",
+   "proposedId": "spooky_pumpkin",
+   "set": "Spooky",
+   "description": "carved jack-o-lantern pumpkin glowing orange",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Tech_Console.None",
+   "proposedId": "tech_console",
+   "set": "Tech",
+   "description": "retro game console with a controller",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Tech_Lava_Lamp.None",
+   "proposedId": "tech_lava_lamp",
+   "set": "Tech",
+   "description": "lava lamp with orange blobs",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Tech_PC.None",
+   "proposedId": "tech_pc",
+   "set": "Tech",
+   "description": "Pokemon center style computer desk terminal",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Tech_Radio.None",
+   "proposedId": "tech_radio",
+   "set": "Tech",
+   "description": "old wooden radio",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Tech_Speaker.None",
+   "proposedId": "tech_speaker",
+   "set": "Tech",
+   "description": "tall speaker",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Tech_TV.None",
+   "proposedId": "tech_tv",
+   "set": "Tech",
+   "description": "small retro television",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Tent.None",
+   "proposedId": "tent",
+   "set": "Large",
+   "description": "small orange camping tent",
+   "sourcePx": {
+    "w": 48,
+    "h": 39
+   },
+   "art": {
+    "w": 32,
+    "h": 26
+   }
+  },
+  {
+   "asset": "Toys_Ball_Pit.None",
+   "proposedId": "toys_ball_pit",
+   "set": "Toys",
+   "description": "tub of colorful balls",
+   "sourcePx": {
+    "w": 24,
+    "h": 18
+   },
+   "art": {
+    "w": 16,
+    "h": 12
+   }
+  },
+  {
+   "asset": "Toys_Blocks.None",
+   "proposedId": "toys_blocks",
+   "set": "Toys",
+   "description": "stack of colorful toy blocks",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Toys_Kite.None",
+   "proposedId": "toys_kite",
+   "set": "Toys",
+   "description": "diamond kite leaning on a wall",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Toys_Plush.None",
+   "proposedId": "toys_plush",
+   "set": "Toys",
+   "description": "cute yellow mouse plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Toys_Rocking_Horse.None",
+   "proposedId": "toys_rocking_horse",
+   "set": "Toys",
+   "description": "wooden rocking horse",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Toys_Train.None",
+   "proposedId": "toys_train",
+   "set": "Toys",
+   "description": "small toy train",
+   "sourcePx": {
+    "w": 24,
+    "h": 18
+   },
+   "art": {
+    "w": 16,
+    "h": 12
+   }
+  },
+  {
+   "asset": "Wall_Calendar.None",
+   "proposedId": "wall_calendar",
+   "set": "Wall",
+   "description": "paper wall calendar, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Wall_Guild_Tapestry.None",
+   "proposedId": "wall_guild_tapestry",
+   "set": "Wall",
+   "description": "tapestry with a winged guild emblem, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Wall_Mirror.None",
+   "proposedId": "wall_mirror",
+   "set": "Wall",
+   "description": "oval mirror with a wooden frame hanging on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Wall_Plant_Shelf.None",
+   "proposedId": "wall_plant_shelf",
+   "set": "Wall",
+   "description": "small wall shelf with potted plants, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 21
+   },
+   "art": {
+    "w": 16,
+    "h": 14
+   }
+  },
+  {
+   "asset": "Wall_Star_Chart.None",
+   "proposedId": "wall_star_chart",
+   "set": "Wall",
+   "description": "framed star chart, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Wall_Wreath.None",
+   "proposedId": "wall_wreath",
+   "set": "Wall",
+   "description": "green leafy wreath with a red bow, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Wardrobe_Closet.None",
+   "proposedId": "wardrobe_closet",
+   "set": "Large",
+   "description": "tall wooden wardrobe closet",
+   "sourcePx": {
+    "w": 48,
+    "h": 45
+   },
+   "art": {
+    "w": 32,
+    "h": 30
+   }
+  },
+  {
+   "asset": "Winter_Candy_Cane.None",
+   "proposedId": "winter_candy_cane",
+   "set": "Winter",
+   "description": "giant striped candy cane decoration",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Winter_Cocoa.None",
+   "proposedId": "winter_cocoa",
+   "set": "Winter",
+   "description": "mug of hot cocoa with marshmallows on a small table",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Winter_Pine.None",
+   "proposedId": "winter_pine",
+   "set": "Winter",
+   "description": "small snowy pine tree in a pot",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Winter_Present.None",
+   "proposedId": "winter_present",
+   "set": "Winter",
+   "description": "wrapped present box with a bow",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Winter_Snowman.None",
+   "proposedId": "winter_snowman",
+   "set": "Winter",
+   "description": "small snowman with a scarf",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Winter_Stocking.None",
+   "proposedId": "winter_stocking",
+   "set": "Winter",
+   "description": "red holiday stocking hanging on a wall, front view",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  }
+ ]
+}
