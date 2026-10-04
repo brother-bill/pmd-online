@@ -454,7 +454,7 @@ export class PokemonSpriteManager {
                 this.scene.load.off?.('complete', onComplete);
                 this.scene.events?.off('shutdown', onShutdown);
                 try {
-                    if (aborted) reject(new Error(`Sprite load interrupted for ${this.pokemonId}`));
+                    if (aborted && !this.destroyed) reject(new Error(`Sprite load interrupted for ${this.pokemonId}`));
                     else {
                         if (!this.destroyed) complete();
                         resolve();

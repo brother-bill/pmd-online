@@ -430,12 +430,24 @@ describe('PokemonSpriteManager room re-entry', () => {
         fake.deferLoads(true);
         const pending = manager.loadAnimations(['Walk']);
         manager.destroy();
-        const rejected = expect(pending).rejects.toThrow('Sprite load interrupted');
         fake.fireSceneEvent('shutdown');
-        await rejected;
+        await pending;
         expect(fake.liveTextureKeys()).toEqual([]);
         expect(fake.liveAnimKeys()).toEqual([]);
         expect(manager.isReady()).toBe(false);
+    });
+
+    it('rejects an interrupted live manager instead of reporting it ready', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0352' }));
+        fake.deferLoads(true);
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        const pending = manager.initialize();
+        const rejected = expect(pending).rejects.toThrow('Sprite load interrupted');
+        fake.fireSceneEvent('shutdown');
+        await rejected;
+        expect(manager.isReady()).toBe(false);
+        manager.destroy();
+        expect(fake.liveCacheKeys()).toEqual([]);
     });
 
     it('does not cache a failed atlas as loaded', async () => {
