@@ -55,7 +55,9 @@ describe('objects/ manifest fixture', () => {
 });
 
 describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
-    const animatedInManifest = MANIFEST.sheets.filter(s => s.frames_per_row > 1);
+    // A 2:1 still the pipeline slices in two is not a strip to declare a
+    // rate for (`objects-manifest-stills.ts`).
+    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1);
 
     it('names only sheets that really are multi-frame strips', () => {
         for (const key of Object.keys(ANIMATED_OBJECTS)) {
