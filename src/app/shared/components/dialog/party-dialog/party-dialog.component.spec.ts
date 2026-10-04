@@ -223,6 +223,60 @@ describe('PartyDialogComponent — joining', () => {
 });
 
 /**
+ * The field hands normalizeShareCode everything the player typed or pasted
+ * (#1406 §5): a six-character maxlength used to cut " QK7PW3 " to " QK7PW"
+ * before it could be repaired, and the player was told the code was invalid.
+ */
+describe('PartyDialogComponent — the code field', () => {
+    function type(ui: Awaited<ReturnType<typeof setup>>, value: string): void {
+        const input = ui.root.querySelector<HTMLInputElement>('input.code-input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        ui.fixture.detectChanges();
+    }
+
+    it('keeps its label and keyboard behaviour, with no length cap', async () => {
+        const ui = await setup();
+        const input = ui.root.querySelector<HTMLInputElement>('input.code-input')!;
+        expect(input.getAttribute('aria-label')).toBe('Party code');
+        expect(input.closest('label')?.querySelector('.join-label')?.textContent).toBe('Join with code');
+        expect(input.getAttribute('autocapitalize')).toBe('characters');
+        expect(input.hasAttribute('maxlength')).toBe(false);
+    });
+
+    it.each([' QK7PW3 ', 'QK7-PW3', 'ＱＫ７ＰＷ３'])('pasting %j joins QK7PW3', async pasted => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, pasted);
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+    });
+
+    it('joins on Enter in the field, as before', async () => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, ' QK7PW3 ');
+        ui.root
+            .querySelector<HTMLInputElement>('input.code-input')!
+            .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await ui.fixture.whenStable();
+        expect(joinParty).toHaveBeenCalledWith('QK7PW3');
+    });
+
+    it('still explains a code that is genuinely invalid', async () => {
+        const ui = await setup();
+        const joinParty = vi.spyOn(ui.session, 'joinParty');
+        type(ui, 'QK7PW0');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(joinParty).not.toHaveBeenCalled();
+        expect(ui.root.querySelector('.notice')?.textContent).toContain('Codes are 6 letters/numbers, e.g. QK7PW3.');
+    });
+});
+
+/**
  * The Zosma row (doc 50 §7.3) heads the Party tab and leaves the party
  * section exactly as it was: a player can be in the world, a party, or both.
  */

@@ -108,12 +108,14 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
             <div class="join-row">
                 <label>
                     <span class="join-label">Join with code</span>
+                    <!-- No maxlength: a pasted " QK7PW3 " or "QK7-PW3" is
+                         longer than six, and truncating it before
+                         normalizeShareCode repairs it rejects a good code. -->
                     <input
                         class="code-input"
                         [value]="joinCode()"
                         (input)="joinCode.set(asInput($event).value)"
                         (keydown.enter)="join()"
-                        maxlength="6"
                         autocapitalize="characters"
                         aria-label="Party code" />
                 </label>
