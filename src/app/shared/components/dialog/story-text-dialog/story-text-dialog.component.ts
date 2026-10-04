@@ -239,6 +239,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                    scene stays readable behind scripted dialogue */
                 --pmd-dialog-frame-bg: rgba(16, 24, 48, 0.95);
                 padding: 16px 20px 20px;
+                --pmd-dialog-pad-x: 20px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 cursor: pointer;
             }

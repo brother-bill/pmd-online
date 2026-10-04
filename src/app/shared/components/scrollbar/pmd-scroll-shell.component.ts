@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     booleanAttribute,
+    computed,
     contentChild,
     input,
 } from '@angular/core';
@@ -13,6 +14,32 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
  * stop on the retro scrollbar in that gutter. The content keeps its native
  * overflow, wheel, touch and momentum behaviour; only the native vertical
  * rail is hidden.
+ *
+ * ## The gutter is stable
+ *
+ * The bar's column is reserved for as long as the region CAN scroll
+ * (`appPmdDialogScroll` enabled), whether or not it overflows right now —
+ * the custom-bar equivalent of `scrollbar-gutter: stable`, and identical in
+ * every engine because it is plain grid layout. The bar itself, the focus
+ * stop, still exists only while the region overflows; when it does not the
+ * column stands empty.
+ *
+ * Owner, 2026-10-04: the column used to be `auto`, so it was 18px wide
+ * while the bar was there and 0 when it was not, and every overflow flip
+ * reflowed the content. Meowth's Casino showed it on every open: the dialog
+ * opened short and overflowing, eased taller, the overflow ended, the bar
+ * went and the text re-wrapped a second time.
+ *
+ * ## …and it sits at the container's edge
+ *
+ * `--pmd-scroll-shell-bleed` (inherited, default 0) is how much inline-end
+ * padding of the container the bar may take: a reserving shell pulls its
+ * end edge out by that much (negative margin) and hands the same amount
+ * back to the content as the column gap. So the bar lands flush against
+ * the container's border and the padding sits between the content and the
+ * bar. The dialog frame sets it to its own horizontal padding; an enabled
+ * scroll region resets it to 0 (`styles.scss`), so it only ever reaches a
+ * shell that is the frame body's own child.
  */
 @Component({
     selector: 'app-pmd-scroll-shell',
@@ -20,11 +47,12 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.pmd-scroll-shell--fill]': 'fill()',
+        '[class.pmd-scroll-shell--gutter]': 'reserved()',
     },
     template: `
         <ng-content />
         @if (region(); as scrollRegion) {
-            @if (scrollRegion.enabled() && scrollRegion.overflowing()) {
+            @if (reserved() && scrollRegion.overflowing()) {
                 <div
                     class="pmd-scrollbar"
                     data-pmd-scrollbar-control
@@ -55,10 +83,18 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
         `
             :host {
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-columns: minmax(0, 1fr);
                 grid-template-rows: minmax(0, 1fr);
                 min-width: 0;
                 min-height: 0;
+            }
+
+            /* A FIXED column, not auto: the content's width must not depend
+               on whether the bar is showing (see the class doc). */
+            :host(.pmd-scroll-shell--gutter) {
+                grid-template-columns: minmax(0, 1fr) 18px;
+                column-gap: var(--pmd-scroll-shell-bleed, 0px);
+                margin-inline-end: calc(-1 * var(--pmd-scroll-shell-bleed, 0px));
             }
 
             :host(.pmd-scroll-shell--fill) {
@@ -118,6 +154,9 @@ export class PmdScrollShellComponent {
     readonly fill = input(false, { transform: booleanAttribute });
 
     protected readonly region = contentChild(PmdDialogScrollDirective);
+
+    /** The bar's column is held whenever the region can scroll at all. */
+    protected readonly reserved = computed(() => this.region()?.enabled() ?? false);
 
     private pointer: {
         id: number;

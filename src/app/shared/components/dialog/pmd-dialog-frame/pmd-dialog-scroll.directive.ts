@@ -62,7 +62,9 @@ export class PmdDialogFrameName {
  * A scrollbar on a region that does not overflow is a stop with nothing to
  * do, and it would land in EVERY dialog's walk. The shell creates its control
  * only when this directive measures overflow (a resize OR content change can
- * start or end it).
+ * start or end it). The bar's COLUMN is another matter: the shell holds it
+ * for as long as this directive is enabled, so the content's width never
+ * changes when overflow does (`PmdScrollShellComponent`, "stable gutter").
  *
  * ## A region that already has a role keeps it
  *
