@@ -1089,10 +1089,29 @@ pointer bump, as usual.
 
 ---
 
-## §13 Questions for the owner
+## §13 Questions for the owner — ANSWERED 2026-10-04
 
-This doc answers neither question. The build keeps today's behaviour on both
-until the owner does. The generator filter (§1.4) keeps materials off the
+**Owner, 2026-10-04:** "materials should not be tradeable on the market, but
+players can trade between each other in a session. crafting should not gate."
+
+- **Q1: no market, yes player-to-player.** Materials, tools and crafted-only
+  pieces stay off the Post Vault market and Kecleon Imports: §1.4's generator
+  filter is permanent, not a v1 holding position. Players CAN hand materials
+  to each other inside a live session (party / world room). No such trade
+  exists today (the dungeon's thrown gift is the nearest relative), so it is
+  a separate feature with its own plan: a P2P offer/accept exchange with
+  validated payloads (`parse*`), exactly-once delivery and no duplication on
+  disconnect. Crafting v1 ships without it; the bag rows must not assume
+  materials are untradeable.
+- **Q2: no gating.** Everything buyable stays buyable; recipes make only the
+  crafted-only pieces (§10).
+
+The original questions are kept below for the record.
+
+### The questions as asked
+
+
+(Answered above.) The generator filter (§1.4) keeps materials off the
 market, and no Wares row changes.
 
 **Q1. Can materials be traded on the market and sold at Kecleon Imports?**
