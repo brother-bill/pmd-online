@@ -75,6 +75,16 @@ interface StatsEntry {
 
 export const CANDIDATE_TYPES: readonly CandidateType[] = ['host', 'srflx', 'prflx', 'relay'];
 
+/**
+ * A remote candidate the peer sent and we applied, by type. An mDNS host
+ * (a `.local` name in place of the address) is `mdns` and never also
+ * `host`: it is the host candidate a browser hides its address behind,
+ * and whether the other side could resolve it is the question.
+ */
+export type AppliedCandidateType = 'host' | 'mdns' | 'srflx' | 'prflx' | 'relay';
+
+export const APPLIED_CANDIDATE_TYPES: readonly AppliedCandidateType[] = ['host', 'mdns', 'srflx', 'prflx', 'relay'];
+
 export const asCandidateType = (value: unknown): CandidateType | null =>
     typeof value === 'string' && (CANDIDATE_TYPES as readonly string[]).includes(value)
         ? (value as CandidateType)
@@ -222,7 +232,14 @@ export interface ObservedConnectionDiagnostics {
     connection: RTCPeerConnectionState;
     transitions: { at: number; kind: 'signalling' | 'gathering' | 'ice' | 'connection'; state: string }[];
     local: Record<CandidateType, number>;
+    /** What the checks saw (`getStats`); only meaningful once `stats` is `available`. */
     remote: Record<CandidateType, number>;
+    /**
+     * Every remote candidate `addIceCandidate` accepted, counted as it was
+     * applied. Unlike `remote` it needs no stats read, so a peer whose
+     * candidates arrived but never paired still shows them.
+     */
+    remoteApplied: Record<AppliedCandidateType, number>;
     stats: 'not-requested' | 'pending' | 'available' | 'unavailable';
     link: PeerLinkStats;
 }

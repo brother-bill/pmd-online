@@ -1,4 +1,5 @@
 import type {
+    AppliedCandidateType,
     CandidateType,
     IceRoute,
     PartyConnectionDiagnostics,
@@ -61,8 +62,9 @@ export interface DiagnosticsView {
     exported: IssueReportAttempt[];
 }
 
-const CANDIDATE_KEY: Record<CandidateType, string> = {
+const CANDIDATE_KEY: Record<AppliedCandidateType, string> = {
     host: 'story.party.status.report.candidate.host',
+    mdns: 'story.party.status.diag.candidate-mdns',
     srflx: 'story.party.status.report.candidate.srflx',
     prflx: 'story.party.status.report.candidate.prflx',
     relay: 'story.party.status.report.candidate.relay',
@@ -114,8 +116,8 @@ function timeText(value: string | null, t: ConnectionReportTranslate): string {
     return value ?? t('story.party.status.diag.unknown');
 }
 
-function candidateList(counts: Record<CandidateType, number>, t: ConnectionReportTranslate): string {
-    const present = (Object.keys(CANDIDATE_KEY) as CandidateType[]).filter(type => counts[type] > 0);
+function candidateList(counts: Partial<Record<AppliedCandidateType, number>>, t: ConnectionReportTranslate): string {
+    const present = (Object.keys(CANDIDATE_KEY) as AppliedCandidateType[]).filter(type => (counts[type] ?? 0) > 0);
     if (present.length === 0) return t('story.party.status.diag.candidates-none');
     return present.map(type => `${t(CANDIDATE_KEY[type])} ${counts[type]}`).join(', ');
 }
@@ -141,6 +143,7 @@ function connectionView(connection: IssueReportAttemptConnection, t: ConnectionR
         connection.remoteCandidates
             ? t('story.party.status.diag.conn-remote', { list: candidateList(connection.remoteCandidates, t) })
             : t('story.party.status.diag.conn-remote-unknown', { stats }),
+        t('story.party.status.diag.conn-remote-applied', { list: candidateList(connection.remoteAppliedCandidates, t) }),
         connection.selected
             ? t('story.party.status.diag.conn-selected', {
                   local: candidateName(connection.selected.local, t),

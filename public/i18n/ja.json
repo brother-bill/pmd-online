@@ -2932,10 +2932,12 @@
                     "conn-local": "あつめた こちらの候補：{{list}}",
                     "conn-remote": "あいての候補：{{list}}",
                     "conn-remote-unknown": "あいての候補：ふめい（とうけい {{stats}}）",
+                    "conn-remote-applied": "うけとった あいての候補：{{list}}",
                     "conn-selected": "えらばれた ペア：{{local}} → {{remote}}（{{route}}）",
                     "conn-selected-unknown": "えらばれた ペア：ふめい（とうけい {{stats}}）",
                     "conn-updated": "さいごの へんか：{{value}}",
                     "candidates-none": "まだ なし",
+                    "candidate-mdns": "mDNSホスト",
                     "stats": {
                         "not-requested": "たのんでいない",
                         "pending": "まだ まっている",

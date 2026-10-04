@@ -114,6 +114,7 @@ function observed(patch: Partial<ObservedConnectionDiagnostics> = {}): ObservedC
         transitions: [{ at: T0 + 200, kind: 'gathering', state: 'complete' }],
         local: { host: 2, srflx: 1, prflx: 0, relay: 0 },
         remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+        remoteApplied: { host: 0, mdns: 0, srflx: 0, prflx: 0, relay: 0 },
         stats: 'not-requested',
         link: { ...UNKNOWN_LINK },
         ...patch,

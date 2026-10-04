@@ -126,13 +126,15 @@ export interface AttemptReadout {
     sockets: string[] | null;
     connectedPeers: number;
     failure: string | null;
-    /** Connections that never left `new`: Trystero's pooled offers, mostly. */
+    /** Connections never answered that never left `new`: Trystero's pooled offers, mostly. */
     idle: number;
     pairing: {
         ice: string;
         connection: string;
         local: Record<string, number>;
         remote: Record<string, number>;
+        /** Remote candidates applied (`addIceCandidate`), mDNS hosts as `mdns`; needs no stats read. */
+        remoteApplied: Record<string, number>;
         link: { route: string; localCandidate: string | null; remoteCandidate: string | null; relayProtocol: string | null };
         transitions: { t: number; kind: string; state: string }[];
     }[];
@@ -169,6 +171,7 @@ export async function readParty(page: Page): Promise<PartyReadout> {
                         connection: c.connection,
                         local: c.local,
                         remote: c.remote,
+                        remoteApplied: c.remoteApplied,
                         link: pick(c.link),
                         transitions: c.transitions
                             .filter((t: any) => t.kind !== 'signalling')
