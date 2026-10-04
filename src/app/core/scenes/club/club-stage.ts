@@ -300,7 +300,7 @@ export function floorTileColour(ring: readonly number[], tile: FloorTile, step: 
  * breathing while the music is parked behind an autoplay policy.
  *
  * Deliberately a DECAY and not a square wave. The amplitude a caller applies
- * is a few percent of alpha (`CLUB_PULSE.amplitude`), the rate is 1.39 Hz,
+ * is a few percent of alpha (`CLUB_PULSE.amplitude`), the rate is 2.08 Hz,
  * and neither the shape nor the size of this is a flash under 2.3.1 — see
  * `CLUB_PULSE`.
  */

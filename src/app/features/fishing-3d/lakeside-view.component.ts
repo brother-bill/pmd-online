@@ -47,6 +47,7 @@ import {
     lakeActionFor,
     lakeActionIdle,
     type LakePhase,
+    type TacklePose,
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
@@ -572,8 +573,15 @@ export class LakesideViewComponent {
             ? (phase as LakePhase)
             : 'idle';
     });
-    protected readonly action = computed(() => lakeActionFor(this.phase()));
-    protected readonly actionIdle = computed(() => lakeActionIdle(this.phase()));
+    /**
+     * The line and bobber as the scene draws them. After a catch or a miss
+     * they reel in before Cast is offered again (owner report 2026-10-05:
+     * the bobber was left in the water under the Cast button). With no scene
+     * there is nothing drawn to wait for, so this stays stowed.
+     */
+    private readonly tacklePose = signal<TacklePose>('stowed');
+    protected readonly action = computed(() => lakeActionFor(this.phase(), this.tacklePose()));
+    protected readonly actionIdle = computed(() => lakeActionIdle(this.phase(), this.tacklePose()));
     protected readonly result = computed(() => RESULTS[this.phase()] ?? null);
     protected readonly tierKeys = TIER_KEYS;
     /** The bite's assertive line: set on the edge, cleared when it passes. */
@@ -705,6 +713,7 @@ export class LakesideViewComponent {
                     reducedMotion: this.uiSettings.reduceMotion(),
                     camera: { step: dt => this.frame(dt) },
                     onContextLost: () => this.interrupt(),
+                    onTacklePose: pose => this.tacklePose.set(pose),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 });
             } catch (error) {
@@ -768,6 +777,11 @@ export class LakesideViewComponent {
      * has nothing to press for.
      */
     protected act(): void {
+        // A press can arrive in the same task as the phase change it
+        // follows (the strike that landed the catch, echoed), before the
+        // edge effect has run: take the edge now, so a reel-in that has just
+        // begun already holds Cast back.
+        this.syncPhase();
         switch (this.action()) {
             case 'strike':
                 this.fishing.press();
@@ -925,9 +939,7 @@ export class LakesideViewComponent {
     private bindReel(): void {
         effect(() => {
             const phase = this.phase();
-            if (phase === this.lastPhase) return;
-            this.lastPhase = phase;
-            untracked(() => this.onPhaseEdge(phase));
+            untracked(() => this.syncPhase(phase));
         });
 
         effect(() => {
@@ -946,6 +958,13 @@ export class LakesideViewComponent {
         const key = LAKE_PHASE_SCENE_KEYS[phase];
         const params = phase === 'landed' ? { catch: this.fishing.lastCatch()?.label ?? '' } : undefined;
         return key ? this.t(key, params) : null;
+    }
+
+    /** Take the phase edge once, from whichever hears of it first: the effect or a press. */
+    private syncPhase(phase: LakePhase = this.phase()): void {
+        if (phase === this.lastPhase) return;
+        this.lastPhase = phase;
+        this.onPhaseEdge(phase);
     }
 
     private onPhaseEdge(phase: LakePhase): void {
@@ -1116,6 +1135,7 @@ export class LakesideViewComponent {
         const probe = {
             bench: (ms = 5_000) => this.scene?.bench(ms) ?? Promise.resolve(null),
             phase: () => this.phase(),
+            tacklePose: () => this.tacklePose(),
             description: () => this.description(),
         };
         api['lakeside'] = probe;

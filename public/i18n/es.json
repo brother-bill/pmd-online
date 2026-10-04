@@ -190,7 +190,8 @@
                 "affects": "Entran con Nv {{level}}: {{names}}",
                 "member": "{{species}} (Nv {{level}})",
                 "affects_none": "Nadie de tu equipo lo supera.",
-                "terms": "Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece."
+                "terms": "Se conservan los movimientos y la EXP sigue contando para el nivel real de cada Pokémon. Supérala una vez y el límite desaparece.",
+                "party_host": "Diriges esta expedición y aún no has superado esta mazmorra, así que todo el equipo entra limitado a Nv {{level}}, incluso quien ya la haya superado."
             },
             "raid_rule": {
                 "claim": "Si ganáis, un compañero que no lo haya reclamado esta semana se lleva a {{boss}}.",
@@ -2496,6 +2497,7 @@
                     "action": {
                         "cast": "Lanzar",
                         "waiting": "Esperando una picada…",
+                        "reeling": "Recogiendo el sedal…",
                         "strike": "¡Pescar!"
                     },
                     "pull": {
@@ -2854,6 +2856,93 @@
                     "unavailable": "sin ping",
                     "stale": "{{ms}} ms?",
                     "disconnected": "fuera"
+                },
+                "diag": {
+                    "open": "Diagnóstico de conexión",
+                    "back": "Volver al equipo",
+                    "heading": "Diagnóstico de conexión",
+                    "intro": "Lo que este dispositivo vio al abrir la conexión del equipo. Un valor que el navegador no informó aparece como desconocido; nunca se muestra como cero ni como un éxito.",
+                    "refresh": "Actualizar diagnóstico",
+                    "refreshing": "Actualizando…",
+                    "status-refreshing": "Recopilando el diagnóstico de conexión…",
+                    "status-refreshed": "Diagnóstico actualizado.",
+                    "status-failed": "No se pudo actualizar el diagnóstico. Se sigue mostrando la instantánea tomada a las {{value}}.",
+                    "status-failed-empty": "No se pudo recopilar el diagnóstico de conexión. Inténtalo de nuevo.",
+                    "copy": "Copiar diagnóstico",
+                    "copied": "Diagnóstico copiado, sin el identificador de la sala.",
+                    "copy-fallback": "No se pudo acceder al portapapeles. Selecciona el texto del diagnóstico de abajo y cópialo manualmente.",
+                    "copy-label": "Texto del diagnóstico (sin identificador de sala)",
+                    "select": "Seleccionar el texto del diagnóstico",
+                    "empty": "No se ha registrado ningún intento de conexión de equipo desde que empezó el juego.",
+                    "snapshot-current": "Instantánea actual: hay un intento de conexión en curso.",
+                    "snapshot-historical": "Instantánea histórica: no hay ningún intento en curso. Estos son los últimos intentos registrados.",
+                    "measured-at": "Instantánea tomada: {{value}}",
+                    "room-label": "Identificador de la sala (contiene el código privado de tu equipo)",
+                    "room-note": "Solo se muestra en este dispositivo. Queda fuera del diagnóstico copiado y de los informes enviados.",
+                    "room-none": "No se ha abierto ninguna sala de equipo desde que empezó el juego.",
+                    "members-heading": "Miembros del equipo conectados",
+                    "members-none": "Ahora mismo no hay ningún miembro del equipo conectado.",
+                    "member-name": "{{name}} ({{species}})",
+                    "member-unnamed": "Compañero (aún no se ha recibido su presencia)",
+                    "member-selected-unknown": "Par seleccionado: desconocido (el navegador no informó de ninguno)",
+                    "attempt-heading": "Intento {{ordinal}} · {{intent}} · {{state}}",
+                    "intent": {
+                        "create": "creaste un equipo",
+                        "join": "te uniste con un código",
+                        "unknown": "se desconoce cómo empezó"
+                    },
+                    "state": {
+                        "current": "en curso",
+                        "ended": "terminado"
+                    },
+                    "started-at": "Inicio: {{value}}",
+                    "ended-at": "Fin: {{value}}",
+                    "ended-pending": "Fin: todavía no",
+                    "updated-at": "Última actualización: {{value}}",
+                    "sockets": "Sockets de señalización: {{list}}",
+                    "sockets-none": "Sockets de señalización: ninguno",
+                    "sockets-unknown": "Sockets de señalización: desconocido (no se leyeron durante este intento)",
+                    "turn": "Credenciales TURN: {{value}}",
+                    "turn-value": {
+                        "ok": "recibidas",
+                        "unconfigured": "no configuradas en esta versión",
+                        "signed-out": "no solicitadas (sesión no iniciada)",
+                        "timeout": "se agotó el tiempo",
+                        "error": "la solicitud falló",
+                        "unknown": "desconocido (ninguna solicitud había terminado)"
+                    },
+                    "connected-peers": "Jugadores conectados durante este intento: {{count}}",
+                    "failure": "Fallo informado: {{value}}",
+                    "failure-none": "No se informó de ningún fallo",
+                    "failure-value": {
+                        "password": "se rechazó la contraseña de la sala",
+                        "pairing": "una conexión con un par no se pudo emparejar",
+                        "join-error": "la sala informó de un error al unirse",
+                        "unavailable": "la red de señalización no estaba disponible"
+                    },
+                    "observed": "Conexiones con pares observadas: {{count}}",
+                    "observer-unavailable": "En este navegador no se pudieron observar las conexiones con pares, así que no aparece ninguna.",
+                    "member-connections-heading": "Conexiones de miembros",
+                    "attempts-heading": "Intentos de conexión (aún sin miembro)",
+                    "pooled-heading": "Ofertas en reserva (preparadas, nunca emparejadas)",
+                    "none": "No se observó ninguna.",
+                    "conn-label": "Conexión {{label}}",
+                    "conn-label-peer": "Conexión {{label}} · compañero {{peer}}",
+                    "conn-states": "Señalización {{signalling}} · recopilación {{gathering}} · ICE {{ice}} · conexión {{connection}}",
+                    "conn-local": "Candidatos locales recopilados: {{list}}",
+                    "conn-remote": "Candidatos remotos: {{list}}",
+                    "conn-remote-unknown": "Candidatos remotos: desconocido (estadísticas {{stats}})",
+                    "conn-selected": "Par seleccionado: {{local}} → {{remote}} ({{route}})",
+                    "conn-selected-unknown": "Par seleccionado: desconocido (estadísticas {{stats}})",
+                    "conn-updated": "Último cambio: {{value}}",
+                    "candidates-none": "ninguno todavía",
+                    "stats": {
+                        "not-requested": "no solicitadas",
+                        "pending": "aún pendientes",
+                        "available": "leídas",
+                        "unavailable": "no disponibles"
+                    },
+                    "unknown": "desconocido"
                 }
             },
             "follow": {
@@ -2861,6 +2950,10 @@
                 "body": "¿Los sigues o te quedas aquí? Si los sigues, dejarás lo que estás haciendo ahora.",
                 "follow": "Seguir",
                 "stay": "Quedarse"
+            },
+            "join": {
+                "waiting": "La sala del equipo {{code}} está abierta. Esperando a que se conecte otro jugador…",
+                "connected": "Conectado al equipo {{code}}: otro jugador está enlazado."
             }
         },
         "settings": {
@@ -2893,7 +2986,7 @@
             "title": "Enviar un informe",
             "messageLabel": "¿Qué ha pasado? (opcional)",
             "count": "{{count}} / {{max}} caracteres",
-            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
+            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización), tus intentos recientes de conexión de equipo (estados de conexión y tipos de candidato, nunca el código del equipo) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
             "send": "Enviar informe",
             "retry": "Reintentar",
             "sending": "Enviando…",
@@ -3511,7 +3604,9 @@
                     "great": "Genial",
                     "good": "Bien",
                     "miss": "Fallo"
-                }
+                },
+                "tapToPlay": "Pulsa una tecla o toca para empezar la música.",
+                "syncTooLate": "Esta canción casi ha terminado: ¡únete a la próxima!"
             },
             "lane": {
                 "left": "Flecha izquierda",
@@ -4737,7 +4832,8 @@
                 "homeEditor": "Editor de casa",
                 "plot": "Parcela de casa",
                 "dialogs": "Menús y diálogos",
-                "fishing": "Pesca"
+                "fishing": "Pesca",
+                "global": "En todas partes"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -4760,7 +4856,8 @@
                 "dialogDetailPrimary": "Objeto: acción rápida",
                 "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
-                "fishingLeave": "Salir del lago"
+                "fishingLeave": "Salir del lago",
+                "issueReport": "Enviar un informe"
             },
             "key": {
                 "arrowUp": "Flecha arriba",

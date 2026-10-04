@@ -1,0 +1,214 @@
+# World map artwork (doc 41 W2), October 4
+
+This is the art for the Dungeon Gate's world-map overlay: one 640×360
+painting, the 240×40 node-frame strip and twelve 32×32 emblems. They sit
+under `feature/world-map/` at exactly the CDN keys `world-map.config.ts`
+already asks for. Nothing in `src/` changed. The overlay and
+`WorldMapArtService` already swap each placeholder for its file once that
+file decodes, and they keep the CSS placeholder for any file that 404s.
+
+**Status: committed and verified here. STAGED ONLY — NOT PUBLISHED.** None
+of these files is on `assets.tahatime.com` yet, so the live game still
+draws the W1 placeholders. Publication is the owner's upload (§Publication).
+
+## Provenance
+
+The brief chose generation (imagegen, then `pixelize.py` with the
+Object-only palette). The box this job ran on had **neither**:
+
+- no image-generation skill, service or API key;
+- no `~/pokemon-assets`, so no `pixelize.py`, `crop-decor.py`,
+  `serve-staging.sh` or `custom/PROMPTS.md`;
+- no Python imaging library.
+
+Buying a service or creating credentials was out of scope. So instead of
+stopping with nothing, the package was **authored procedurally**. A seeded
+Node painter (`pipeline/paint-backdrop.mjs` + `dress-backdrop.mjs`) draws
+the continent at native 640×360. It uses a heightmap rendered in the game's
+3/4 oblique view, so south faces show as cliffs. Hand-built pixel routines
+(`paint-markers.mjs`) draw the frames and emblems. Every colour is chosen
+from the PMDO Object palette. **No historical game artwork was copied or
+collaged.** The district paintings were looked at as style references only
+and are not in this folder.
+
+`pipeline/finish.mjs` stands in for `pixelize.py`'s palette pass. It hard-
+thresholds alpha at 128, clears the RGB of every transparent pixel, snaps
+each colour to its nearest Object-palette entry (CIE76) and drops the
+least-used colours down to the cap. The painter already authors in palette,
+so on these sources it changes **0 pixels**: it is the guarantee, not a
+repair. Because the real `pixelize.py` was never run, the host's exact
+treatment of these files (its outline rule, its palette build) is **not
+verified**. If the owner wants that run, the command is in §Processing,
+and these PNGs are valid inputs.
+
+The prompts these files answer, the references and the revision log are in
+[`PROMPTS.md`](PROMPTS.md).
+
+## Runtime files (the upload)
+
+| Key under the CDN root | Size | Colours | Alpha | Bytes |
+|---|---|---|---|---|
+| `feature/world-map/backdrop.png` | 640×360 | 58 (cap 64) | opaque | 59,207 |
+| `feature/world-map/node-frame.png` | 240×40 | 14 (cap 32) | binary | 1,056 |
+| `feature/world-map/emblem/the-hometown-wilds.png` | 32×32 | 9 | binary | 283 |
+| `feature/world-map/emblem/the-sealed-coast.png` | 32×32 | 9 | binary | 301 |
+| `feature/world-map/emblem/the-spine-of-the-sky.png` | 32×32 | 8 | binary | 265 |
+| `feature/world-map/emblem/the-riven-hours.png` | 32×32 | 6 | binary | 291 |
+| `feature/world-map/emblem/the-northern-reach.png` | 32×32 | 8 | binary | 255 |
+| `feature/world-map/emblem/the-lantern-marches.png` | 32×32 | 10 | binary | 277 |
+| `feature/world-map/emblem/the-riftfall-isles.png` | 32×32 | 14 | binary | 322 |
+| `feature/world-map/emblem/the-sunless-span.png` | 32×32 | 8 | binary | 233 |
+| `feature/world-map/emblem/the-hollow-crown.png` | 32×32 | 7 | binary | 357 |
+| `feature/world-map/emblem/the-worlds-edge.png` | 32×32 | 7 | binary | 227 |
+| `feature/world-map/emblem/pit.png` | 32×32 | 6 | binary | 251 |
+| `feature/world-map/emblem/raid.png` | 32×32 | 7 | binary | 217 |
+
+That is 14 files and 63,542 bytes, against doc 41 §4.6's ~106 KB budget for
+these three rows. `node-frame.png` frames run left to right: `locked-a`,
+`locked-b`, `open-a`, `open-b`, `cleared-a`, `cleared-b`. That matches the
+overlay's `--frame-row × -240px` with a 120 px idle step.
+
+Optional `sea.png`, `sky.png` and `marker-party.png` are **deliberately not
+made**. The backdrop paints its own sea and sky, the overlay mounts a strip
+only once it loads, and the brief excludes motion.
+
+## Verification
+
+`pipeline/verify.mjs` writes `pipeline/verify-report.json`. All **92 checks
+pass**:
+
+- **Dimensions** are exact for all fourteen files.
+- **Colours:** the backdrop uses ≤ 64 and every sheet ≤ 32. Every colour is
+  in the Object palette (0 off-palette pixels).
+- **Alpha:** every value is 0 or 255, every transparent pixel has RGB 0
+  (no matte), and the backdrop is fully opaque.
+- **Edges:** 100% of the edge pixels on every emblem and on the frame strip
+  are the `#635A63` outline.
+- **Emblem stems** equal `WORLD_MAP_EMBLEM_KEYS`, imported live.
+- **Frames:** each a/b pair has an identical alpha mask, so the idle is
+  aligned. The locked, open and cleared masks all differ: cairn vs ring vs
+  ring with the star above its arc.
+
+The build is deterministic: two runs produce byte-identical `source/` and
+`feature/` PNGs.
+
+## Previews (`previews/`)
+
+| File | What it shows |
+|---|---|
+| `backdrop-native.png` | the shipped backdrop, 1:1 |
+| `backdrop-x3.png` | nearest-neighbour ×3, the size it is shown at |
+| `backdrop-greyscale-x3.png` | the terrain without colour (SC 1.4.1) |
+| `composition-native.png`, `composition-x3.png` | backdrop + frames + emblems as the overlay stacks them, on a sample save: Hometown and the Sealed Coast cleared, the Spine and the Riven Hours open, the rest shut, the Pit and the Raid open |
+| `composition-greyscale-x3.png` | the same, greyscale: terrain and the three marker silhouettes |
+| `annotated-x3.png` | the runtime chrome over the art: derived roads (gold pips arrived, grey half-length shut), spurs and pips, the square's house and compass, every 120 px hit box (cyan), node centre (red), 330×48 label budget (magenta) with the English short label plate, and the card at `cardRect` 1500,810 400×200 |
+| `markers-x4.png`, `markers-greyscale-x4.png` | every emblem × all six frames (locked rows through the overlay's `brightness(0) invert(0.45)`), on a crop of the painting |
+
+What the annotated preview shows: each motif sits on its node. The south-
+east sea under the card holds nothing a player needs. The label plates fall
+on terrain that is not the motif. One pairing is the config's, not the
+art's: the Raid's label (`above`) and Hometown's (`below`) plates sit side
+by side near (300, 905).
+
+## Processing
+
+From `apps/pmd-online/docs/reference/world-map-art/`:
+
+```bash
+node pipeline/build.mjs
+```
+
+This needs Node 22 and ImageMagick's `convert` with a DejaVu TTF, which
+`previews.mjs` uses only for the annotation text. It runs, in order:
+
+```bash
+node pipeline/paint-backdrop.mjs --seed 4107 --out source/backdrop-source.png
+node pipeline/paint-markers.mjs --out source
+node pipeline/finish.mjs source/backdrop-source.png feature/world-map/backdrop.png --max 64 --opaque
+node pipeline/finish.mjs source/node-frame-source.png feature/world-map/node-frame.png --max 32
+node pipeline/finish.mjs source/emblem/<key>-source.png feature/world-map/emblem/<key>.png --max 32   # x12
+node --experimental-transform-types --no-warnings --import ../../../scripts/ts-extension-resolver.mjs pipeline/previews.mjs
+node --experimental-transform-types --no-warnings --import ../../../scripts/ts-extension-resolver.mjs pipeline/verify.mjs
+```
+
+The pipeline files:
+
+| File | What it holds |
+|---|---|
+| `ramps.mjs` | the shipped palette, as named ramps |
+| `object-palette.json` | the 614-colour Object family it is drawn from |
+| `raster.mjs` | seeded noise and canvas primitives |
+| `png.mjs` | dependency-free PNG I/O on Node's zlib |
+
+To regenerate the Object palette from the CDN:
+
+```bash
+curl -sO https://assets.tahatime.com/objects/manifest.json
+# take sheets[0..88] (Assembly.Flip.png … Updraft.None.png), download each from objects/,
+# count every pixel with alpha >= 50%:
+convert <sheet> -channel A -threshold 50% +channel txt:- | …   # → [hex, count] rows
+```
+
+On the owner's host, running the real palette pass over these files would
+be:
+
+```bash
+cd ~/pokemon-assets
+scripts/sheet/pixelize.py <package>/feature/world-map/backdrop.png --palette <Object-only palette.json>
+```
+
+Judge its output with `previews.mjs`. Because the files are already
+in-palette at final size, it should be a no-op apart from whatever outline
+rule pixelize adds. Do not let it add an outline to the backdrop: doc 41
+§4.2 says the painting has none.
+
+## Staging (judge in the game at ×3)
+
+`?assets=` replaces the **whole** asset base (`AssetService.getAssetUrl`),
+so stage these files inside the full staging tree that `serve-staging.sh`
+serves, never on their own. Sprites and maps would 404 otherwise.
+
+```bash
+# on the owner's host
+cp -r <repo>/apps/pmd-online/docs/reference/world-map-art/feature/world-map \
+      ~/pokemon-assets/staging/feature/
+cd ~/pokemon-assets && pipeline/bin/serve-staging.sh     # http://localhost:8788, CORS *
+# app (dev build or ?debug): ng serve --port 4201, then
+#   http://localhost:4201/?assets=http://localhost:8788&debug
+# walk to the Dungeon Gate in the square (881, 318) and open it
+```
+
+Check three things at ×3:
+
+- every motif sits under its node at 1920×1080 and at a portrait phone;
+- the locked silhouettes read on the cairns;
+- the card's corner covers sea.
+
+Clear the override afterwards with `?assets=` or the F3 menu's
+"clear & reload". The override persists in localStorage.
+
+## Publication (the owner's step — NOT done here)
+
+`feature/` is the hand-managed prefix: no ingest category, no manifest and
+no `validate:content` row. The keys are unversioned (no `?v=`), so do not
+mark them immutable. A later re-cut of the same key needs a Cloudflare purge
+of that URL. Bucket and profile are as in `scripts/title-capture/README.md`.
+From this folder:
+
+```bash
+CC="public, max-age=86400"
+aws s3 cp feature/world-map s3://pmd-online-images/feature/world-map \
+    --recursive --exclude "*" --include "*.png" \
+    --profile r2-prod --content-type image/png --cache-control "$CC"
+# then confirm all 14 keys answer 200:
+for k in backdrop node-frame $(ls feature/world-map/emblem | sed 's/\.png$//;s/^/emblem\//'); do
+  curl -s -o /dev/null -w "%{http_code} feature/world-map/$k.png\n" "https://assets.tahatime.com/feature/world-map/$k.png"
+done
+```
+
+Each key currently returns 404. Cloudflare may have cached those misses,
+so if a key still 404s after the upload, purge
+`https://assets.tahatime.com/feature/world-map/*`.
+
+No app deploy is needed: the next time a player opens the map, each probe
+succeeds and the placeholder steps aside.

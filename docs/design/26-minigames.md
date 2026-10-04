@@ -748,13 +748,13 @@ the chart id and nothing else names it.
   "track": "custom/stadium-rave",
   "title": "Stadium Rave",
   "titleKey": "story.rhythm.chart.stadiumRave",
-  "bpm": 83.35, "beatSec": 0.71982, "offsetSec": 0.5573,
-  "durationSec": 154.36,
+  "bpm": 125.0268, "beatSec": 0.479897, "offsetSec": 0.337,
   "lanes": ["down", "left", "right", "up"],
   "durationSec": 154.36, "playableSec": 60,
-  "noteCount": 245,
-  "generator": "scripts/beatmap.py (spectral flux + autocorrelation tempo)",
-  "notes": [{ "t": 0.5573, "lane": "down", "strength": 0.3413 }]
+  "noteCount": 323,
+  "generator": "scripts/beatmap.py (spectral flux, measured continuous beat grid)",
+  "analysis": { "sourceSha256": "…", "params": { … }, "grid": { … }, "residuals": { … } },
+  "notes": [{ "t": 0.337, "lane": "down", "strength": 0.3841 }]
 }
 ```
 
@@ -778,9 +778,12 @@ a file somebody can regenerate, and half a chart beats a crash.
 
 **Regenerating a chart must stay a data change.** If the generator ever needs
 the game to learn a new field, the field is wrong. `scripts/beatmap.py`
-produces this file from the mp3; see `scripts/README-beatmap.md` for the two
-things to know before re-tuning it (the tempo estimate is the sub-harmonic;
-the lane spread is musical, not uniform).
+produces this file from the mp3 on a beat grid it measures (tempo and phase
+fitted in continuous time over the whole song, with per-section residuals as
+the evidence that one grid fits); see `scripts/README-beatmap.md` for the
+measured numbers, the explicit grid override, and the click-over-audio
+audition. (Until 2026-10-04 it charted a 3:2 alias of the song at 83 BPM,
+~21 ms early; the song is 125.03 BPM.)
 
 ---
 
@@ -807,10 +810,11 @@ player drumming between notes is enjoying themselves, not failing.
 perfect/great/good — plus a flat 150 for dropping nothing, capped at 2,000. A
 multiplier on money is how a rhythm station out-earns a dungeon floor; a flat
 full-combo bonus cannot be farmed by joining for the last bar. A flawless
-one-minute run of Stadium Rave's 98 notes pays **444**, which sits between a
+one-minute run of Stadium Rave's 135 notes pays **555**, which sits between a
 pearl (140) and a big pearl (700) — `rhythm-scoring.spec.ts` asserts that
 number, so moving it is a decision rather than an accident. (It was 885 over
-245 notes before the run was capped at a minute; the RATE did not move.)
+245 notes before the run was capped at a minute, and 444 over 98 before the
+chart was regenerated on the measured 125 BPM grid; the RATE did not move.)
 
 ---
 
@@ -847,7 +851,7 @@ So the fix is LENGTH, and it is deliberately **data**, not logic:
   note regardless (`--playable-seconds` only sets the metadata), so no
   regeneration — and no mp3 — is needed to raise it.
 
-A run is therefore: 2.6 s count-in + the first 98 notes (0.56 s … 59.95 s) +
+A run is therefore: 2.6 s count-in + the first 135 notes (0.34 s … 59.84 s) +
 the miss window + a 1.5 s tail ≈ **64 s of wall clock**, and the overlay now
 carries a progress bar and a seconds-left readout so a player can see it.
 
@@ -1038,7 +1042,8 @@ wherever it reached, and no number of presses can build a backlog. It is also
 frame-rate independent, which this room *needs* — it renders at ~12 fps under
 a software rasteriser, and a zoom five times slower there would be a different
 feature. At 14 Hz the camera covers ~90% of the distance in 165 ms, so a
-tap-and-release fits inside one 720 ms beat twice over.
+tap-and-release fits inside one 480 ms beat: each half gets 240 ms and
+covers ~97% of the way.
 
 **Three deliberate refusals**, each of which is the alternative to letting it
 half-work:
@@ -1295,7 +1300,7 @@ for a browser that will not report a position. `positionMs()` returns `null`
 rather than `0` for "no clock" precisely so those two cases are separable.
 
 The run opens with a **2.6 s count-in** — it must exceed the 1.8 s note
-approach, or Stadium Rave's first note (at 0.557 s) would start already past
+approach, or Stadium Rave's first note (at 0.337 s) would start already past
 the top of the highway. `rhythm-scoring.spec.ts` asserts that ordering.
 
 ---
@@ -1416,12 +1421,12 @@ None of that touches scoring. That is the whole point of the split.
   game, so this is asserted rather than asserted-by-comment
   (`club-stage.spec.ts`). It never flashes, it *rotates*: one step of a 64-step
   hue ring at a time, ~2.7 steps inside the third of a second the rule
-  measures, over a near-black floor at 0.34 alpha. The beat swell is 1.39 Hz
+  measures, over a near-black floor at 0.34 alpha. The beat swell is 2.08 Hz
   and a few percent of alpha. Nothing on the overlay blinks either — the
   receptor's acknowledge is a 90 ms fade on an element a fraction of a percent
   of the screen, and the combo tier breathes on a 1.2 s cycle.
 - **4.1.3 Status Messages.** The live region announces the **phase changes and
-  the final result only**, never per-note. At 1.6 notes a second, a per-note
+  the final result only**, never per-note. At 2.2 notes a second, a per-note
   announcement is a denial-of-service on a screen reader and buries the one
   message that matters. The per-note readout is visual and `aria-hidden`.
 - **2.1.2 No keyboard trap.** Escape leaves in every phase, including mid-song,

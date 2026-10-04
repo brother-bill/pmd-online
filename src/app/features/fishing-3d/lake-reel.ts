@@ -4,6 +4,8 @@
  * and the tackle share one answer.
  */
 
+import { BALANCE } from '../../shared/config/balance.config';
+
 /** A world-space point, three-free. */
 export interface Vec3 {
     x: number;
@@ -29,13 +31,70 @@ export function arcPoint(from: Vec3, to: Vec3, t: number, height: number): Vec3 
 }
 
 /**
+ * Where the line and bobber are, as drawn: hanging from the rod tip, out on
+ * the water, or coming back to the rod after a catch or a miss.
+ *
+ * The service's phase alone cannot say this: it goes straight from `wait` /
+ * `bite` to `landed` / `missed` and stays there until the next cast, so a
+ * tackle drawn from the phase alone left the bobber floating in the water
+ * under the result card and the Cast button (owner report, 2026-10-05).
+ */
+export type TacklePose = 'stowed' | 'out' | 'reeling';
+
+export interface TackleState {
+    readonly pose: TacklePose;
+    /** When this pose began, on the presentation clock (ms). */
+    readonly sinceMs: number;
+}
+
+/** A lake that has just opened: the bobber hangs from the rod. */
+export const TACKLE_AT_REST: TackleState = { pose: 'stowed', sinceMs: 0 };
+
+/**
+ * The service's phase moved to `phase` (an edge). A cast from rest starts on
+ * the rod, a line in the water is out, and a result reels the line in —
+ * at once under reduced motion. Anything that ends the session (the pond
+ * closing, a failed cast) stows the tackle where it is, so nothing is ever
+ * left in the water for the next cast or the next visit.
+ */
+export function tackleOnPhase(state: TackleState, phase: LakePhase, nowMs: number, reducedMotion: boolean): TackleState {
+    switch (phase) {
+        case 'idle':
+        case 'starting':
+            return state.pose === 'stowed' ? state : { pose: 'stowed', sinceMs: nowMs };
+        case 'wait':
+        case 'bite':
+            return state.pose === 'out' ? state : { pose: 'out', sinceMs: nowMs };
+        case 'landed':
+        case 'missed':
+            if (state.pose !== 'out') return state;
+            return { pose: reducedMotion ? 'stowed' : 'reeling', sinceMs: nowMs };
+    }
+}
+
+/** The tackle at `nowMs`: a reel-in that has run its course is stowed. */
+export function tackleAt(state: TackleState, nowMs: number, reducedMotion: boolean): TackleState {
+    if (state.pose !== 'reeling') return state;
+    if (!reducedMotion && nowMs - state.sinceMs < BALANCE.fish3dReelInMs) return state;
+    return { pose: 'stowed', sinceMs: nowMs };
+}
+
+/** How far the reel-in has come, 0 at the water to 1 at the rod tip. */
+export function reelInProgress(state: TackleState, nowMs: number): number {
+    if (state.pose !== 'reeling') return state.pose === 'stowed' ? 1 : 0;
+    return Math.min(1, Math.max(0, (nowMs - state.sinceMs) / BALANCE.fish3dReelInMs));
+}
+
+/**
  * The lake's one button, by phase. The player casts (owner playtest
  * 2026-09-27: nothing casts on its own), waits while the line is out, and
- * strikes on the bite; after a catch or a miss the lake is back at Cast.
+ * strikes on the bite; after a catch or a miss the lake is back at Cast once
+ * the line has been reeled in — never while the bobber is still on its way
+ * back, so the next cast always leaves from the rod.
  */
-export type LakeAction = 'cast' | 'waiting' | 'strike';
+export type LakeAction = 'cast' | 'waiting' | 'reeling' | 'strike';
 
-export function lakeActionFor(phase: LakePhase): LakeAction {
+export function lakeActionFor(phase: LakePhase, tackle: TacklePose = 'stowed'): LakeAction {
     switch (phase) {
         case 'bite':
             return 'strike';
@@ -43,19 +102,21 @@ export function lakeActionFor(phase: LakePhase): LakeAction {
         case 'wait':
             return 'waiting';
         default:
-            return 'cast';
+            return tackle === 'reeling' ? 'reeling' : 'cast';
     }
 }
 
-/** Only the line in the water has nothing to press for. */
-export function lakeActionIdle(phase: LakePhase): boolean {
-    return lakeActionFor(phase) === 'waiting';
+/** A line in the water, or one on its way back, has nothing to press for. */
+export function lakeActionIdle(phase: LakePhase, tackle: TacklePose = 'stowed'): boolean {
+    const action = lakeActionFor(phase, tackle);
+    return action === 'waiting' || action === 'reeling';
 }
 
 /** Explicit, so every key is greppable (validate:story-keys). */
 export const LAKE_ACTION_KEYS: Readonly<Record<LakeAction, string>> = {
     cast: 'story.fishing.ui.lake.action.cast',
     waiting: 'story.fishing.ui.lake.action.waiting',
+    reeling: 'story.fishing.ui.lake.action.reeling',
     strike: 'story.fishing.ui.lake.action.strike',
 };
 

@@ -16,10 +16,10 @@
  *   "track": "custom/stadium-rave",
  *   "title": "Stadium Rave",
  *   "titleKey": "story.rhythm.chart.stadiumRave",
- *   "bpm": 83.35, "beatSec": 0.71982, "offsetSec": 0.5573,
+ *   "bpm": 125.0268, "beatSec": 0.479897, "offsetSec": 0.337,
  *   "durationSec": 154.36, "playableSec": 60,
  *   "lanes": ["down", "left", "right", "up"],
- *   "notes": [{ "t": 0.5573, "lane": "down", "strength": 0.3413 }]
+ *   "notes": [{ "t": 0.337, "lane": "down", "strength": 0.3841 }]
  * }
  * ```
  *
@@ -28,7 +28,8 @@
  * from the first note) and `lane`.
  *
  * **Optional and purely informational:** `version`, `id`, `title`, `titleKey`,
- * `bpm`, `beatSec`, `offsetSec`, `lanes`, `noteCount`, `generator`. The game
+ * `bpm`, `beatSec`, `offsetSec`, `lanes`, `noteCount`, `generator`, and the
+ * generator's `analysis` block (source digest, parameters, grid residuals). The game
  * plays correctly with every one of them absent — they exist so a human
  * reading the file, or a future editor, knows what it is looking at.
  *

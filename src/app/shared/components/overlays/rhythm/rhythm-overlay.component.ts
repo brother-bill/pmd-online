@@ -7,6 +7,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
@@ -135,7 +136,7 @@ interface JudgementFlash {
  *   club's spotlight sweep and its RGB floor) goes still under
  *   `prefers-reduced-motion`.
  * - **4.1.3 Status Messages.** The live region announces the phase changes
- *   and the final result, NOT every judgement. At 1.6 notes a second a
+ *   and the final result, NOT every judgement. At ~2.2 notes a second a
  *   per-note announcement would be a denial-of-service on a screen reader,
  *   and it would bury the one message that matters. The per-note readout is
  *   `aria-hidden` and visual.
@@ -167,7 +168,7 @@ interface JudgementFlash {
  *   It sits in the topbar rather than near the floor of the highway because
  *   the bottom of the highway is where the four lanes are tapped, and a quit
  *   button within a thumb of the receptors is a quit button you hit by
- *   accident at 1.6 notes a second.
+ *   accident at ~2.2 notes a second.
  *
  * ## The results panel takes the pad (owner playtest 2026-09-22)
  *
@@ -231,13 +232,30 @@ interface JudgementFlash {
                 <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 
                 @if (rhythm.phase() === 'loading') {
-                    <p class="notice">{{ t('story.rhythm.ui.loading') }}</p>
+                    @if (rhythm.syncStatus().kind === 'blocked') {
+                        <!-- The browser refused the music: only a local gesture
+                             may start it, and this button (or any key) is one. -->
+                        <div class="panel">
+                            <p class="notice flat">{{ t('story.rhythm.ui.tapToPlay') }}</p>
+                            <div class="controls">
+                                <button
+                                    type="button"
+                                    class="pmd-button pmd-button--primary action"
+                                    (click)="rhythm.retryAudio()"
+                                >
+                                    {{ t('story.rhythm.ui.go') }}
+                                </button>
+                            </div>
+                        </div>
+                    } @else {
+                        <p class="notice">{{ t('story.rhythm.ui.loading') }}</p>
+                    }
                 }
 
                 @if (rhythm.phase() === 'error') {
                     <div class="panel">
                         <h2 class="title">{{ t('story.rhythm.ui.title') }}</h2>
-                        <p class="notice flat">{{ t('story.rhythm.ui.chartFailed') }}</p>
+                        <p class="notice flat">{{ rhythm.message() || t('story.rhythm.ui.chartFailed') }}</p>
                         <div class="controls">
                             <button type="button" class="pmd-button action" (click)="rhythm.close()">
                                 {{ t('story.rhythm.ui.leave') }}
@@ -1416,7 +1434,9 @@ export class RhythmOverlayComponent {
             const run = this.rhythm.result();
             if (phase === 'leadIn') this._announcement.set(this.t('story.rhythm.ui.getReady'));
             else if (phase === 'playing') this._announcement.set(this.t('story.rhythm.ui.go'));
-            else if (phase === 'error') this._announcement.set(this.t('story.rhythm.ui.chartFailed'));
+            else if (phase === 'error') {
+                this._announcement.set(untracked(this.rhythm.message) || this.t('story.rhythm.ui.chartFailed'));
+            }
             else if (phase === 'results' && run) {
                 this._announcement.set(
                     this.t('story.rhythm.ui.summary', {
@@ -1613,6 +1633,11 @@ export class RhythmOverlayComponent {
             // it simply closes. 2.1.2 either way: Escape always leaves.
             if (this.rhythm.running()) void this.rhythm.quit();
             else this.rhythm.close();
+            return;
+        }
+        // A refused start waits for a gesture, and a key press is one.
+        if (this.rhythm.syncStatus().kind === 'blocked' && !event.repeat) {
+            this.rhythm.retryAudio();
             return;
         }
         if (!this.rhythm.running()) return;

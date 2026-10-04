@@ -82,6 +82,14 @@ function pointer(type: string, init: { id?: number; x?: number; y?: number; kind
 
 const action = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button.lake-action')!;
 
+/** Space / Enter on a focused button, with the browser's own click for Enter unless the keydown was cancelled. */
+function pressKeyOn(target: HTMLElement, key: string): void {
+    target.focus();
+    const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(down);
+    if (!down.defaultPrevented) target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+}
+
 function strikePad(pressed: boolean): Gamepad {
     return {
         buttons: [{ pressed, value: pressed ? 1 : 0, touched: pressed } as GamepadButton],
@@ -187,6 +195,72 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    /**
+     * Owner report (2026-10-05): after a catch the line and bobber stayed in
+     * the water while the button already said Cast. The scene reports the
+     * tackle's pose (`onTacklePose`); while it reels in, Cast is not offered
+     * and no press casts.
+     */
+    for (const result of ['landed', 'missed'] as const) {
+        it(`holds Cast back while the line reels in after ${result === 'landed' ? 'a catch' : 'a miss'}`, () => {
+            const { fixture, el } = render();
+            const lake = fixture.componentInstance as unknown as {
+                interrupted: { set(v: boolean): void };
+                tacklePose: { set(pose: 'stowed' | 'out' | 'reeling'): void };
+            };
+            lake.interrupted.set(false);
+            fishing.phase.set('bite');
+            lake.tacklePose.set('out');
+            fixture.detectChanges();
+            fishing.phase.set(result);
+            lake.tacklePose.set('reeling');
+            fixture.detectChanges();
+            expect(el.querySelector('.result')?.textContent).toContain(`story.fishing.ui.phase.${result}`);
+            expect(action(el).textContent).toContain('story.fishing.ui.lake.action.reeling');
+            expect(action(el).getAttribute('aria-disabled')).toBe('true');
+            action(el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+            pressKeyOn(action(el), 'Enter');
+            expect(fishing.cast).not.toHaveBeenCalled();
+
+            // Back on the rod: now the button is Cast, and it casts.
+            lake.tacklePose.set('stowed');
+            fixture.detectChanges();
+            expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
+            expect(action(el).getAttribute('aria-disabled')).toBeNull();
+            action(el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+            expect(fishing.cast).toHaveBeenCalledOnce();
+        });
+    }
+
+    it('a press in the same task as the landing takes the edge first, so the reel-in already holds Cast', () => {
+        const { fixture, el } = render();
+        const lake = fixture.componentInstance as unknown as {
+            interrupted: { set(v: boolean): void };
+            tacklePose: { set(pose: 'stowed' | 'out' | 'reeling'): void };
+            scene: unknown;
+        };
+        lake.interrupted.set(false);
+        // A scene stand-in that reports the pose the way LakesideScene does:
+        // synchronously, inside setReelPhase.
+        const setReelPhase = vi.fn((phase: string) =>
+            lake.tacklePose.set(phase === 'landed' || phase === 'missed' ? 'reeling' : phase === 'bite' ? 'out' : 'stowed'),
+        );
+        lake.scene = { setReelPhase, showCatch: vi.fn(async () => true), dispose: vi.fn() };
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        expect(setReelPhase).toHaveBeenLastCalledWith('bite');
+        // No change detection between the landing and the press.
+        fishing.phase.set('landed');
+        action(el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+        expect(setReelPhase).toHaveBeenLastCalledWith('landed');
+        expect(fishing.cast).not.toHaveBeenCalled();
+        fixture.detectChanges();
+        // The edge effect does not take it a second time.
+        expect(setReelPhase).toHaveBeenCalledTimes(2);
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.reeling');
+        lake.scene = null;
     });
 
     it('the miss card drops the Patient fishing tip once it is on', () => {

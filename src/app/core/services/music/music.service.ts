@@ -5,6 +5,7 @@ import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { isAutoplayBlocked } from '../../boot/boot-sequence';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
  * Streaming background-music player for the R2 CDN soundtrack
@@ -48,6 +49,16 @@ export class MusicService {
     /** Track blocked by the autoplay policy, replayed on first gesture. */
     private pendingGestureTrack: { track: string; opts: PlayOptions } | null = null;
     private gestureHooked = false;
+    /**
+     * Generation of synchronized operations (the Stadium). Every synced call
+     * takes a new one, and so do `play()` and `stop()`: an operation that
+     * wakes up from an await to find the number moved has been superseded and
+     * touches nothing — that is how a seek scheduled for a run the player has
+     * since left cannot land on the next scene's music.
+     */
+    private syncOp = 0;
+    /** The track a synced operation last took over, while it still holds it. */
+    private syncedTrack: string | null = null;
 
     /** Baseline BGM level before the user's master/music gains apply. */
     private static readonly BASE_VOLUME = MUSIC_BASE_VOLUME;
@@ -130,6 +141,7 @@ export class MusicService {
         if (this.currentTrack === track && this.audio && !this.audio.paused) {
             return Promise.resolve('playing');
         }
+        this.supersedeSynced();
         this.currentTrack = track;
 
         const previous = this.audio;
@@ -173,6 +185,7 @@ export class MusicService {
 
     /** Fade the current track out and stop. Resolves when silent. */
     stop(fadeOutMs = 0): Promise<void> {
+        this.supersedeSynced();
         this.currentTrack = null;
         this.pendingGestureTrack = null;
         const el = this.audio;
@@ -209,6 +222,177 @@ export class MusicService {
         const el = this.audio;
         if (!el || el.paused || !Number.isFinite(el.currentTime)) return null;
         return el.currentTime * 1000;
+    }
+
+    // ─── synchronized playback (the Stadium, doc 26 §10.6) ───
+    //
+    // Ordinary BGM is fire-and-forget; a synchronized run is not. It has to
+    // start the song at a position computed AFTER the file is ready (never the
+    // one that was true when it was asked for), know whether the browser
+    // refused, and be cancellable — the run can end, or the scene can change,
+    // while any of this is awaiting. None of it changes `play()`.
+
+    /**
+     * Warm `track` for a synchronized start without playing it. A track that
+     * is already the current element (the club's ambience IS the chart) is
+     * ready as soon as it has metadata. Bounded by
+     * `BALANCE.stadiumSync.audioPrepareTimeoutMs`.
+     */
+    async prepareSynced(track: string): Promise<SyncedPrepareResult> {
+        const op = this.syncOp;
+        const el = this.currentTrack === track && this.audio ? this.audio : null;
+        if (!el) {
+            const [ready] = this.preload([track]);
+            await withTimeout(ready, BALANCE.stadiumSync.audioPrepareTimeoutMs);
+        }
+        const target = el ?? this.preloaded.get(track)?.el ?? (this.currentTrack === track ? this.audio : null);
+        if (!target) return op === this.syncOp ? 'failed' : 'superseded';
+        const meta = await this.whenMetadata(target);
+        if (op !== this.syncOp) return 'superseded';
+        return meta ? 'ready' : 'failed';
+    }
+
+    /**
+     * Start `track` at the shared position, as one operation.
+     *
+     * `positionMs` is CALLED, after the element has metadata and immediately
+     * before the seek — a position read when the run asked would be stale by
+     * however long the file took. The element is reused when `track` is
+     * already current (the ambience, mid-loop), adopted from `preload()` when
+     * warm, and created otherwise; whichever it is stops looping. Levels go
+     * through `AudioGraphService` as always.
+     *
+     * Never parks for the gesture retry: the caller owns that gesture (a
+     * `'blocked'` result is a retryable status on screen, and the retry seeks
+     * again to wherever the song has got to by then).
+     */
+    async startSynced(track: string, positionMs: () => number): Promise<SyncedPlayResult> {
+        const op = ++this.syncOp;
+        this.pendingGestureTrack = null;
+        let el = this.currentTrack === track ? this.audio : null;
+        if (!el) {
+            const previous = this.audio;
+            if (previous) {
+                this.levelOf(previous).cancel();
+                this.silence(previous);
+            }
+            const warmed = this.preloaded.get(track);
+            if (warmed) this.preloaded.delete(track);
+            el = warmed?.el ?? this.element(track);
+            this.currentTrack = track;
+            this.audio = el;
+        }
+        this.syncedTrack = track;
+        el.loop = false;
+        el.playbackRate = 1;
+        const level = this.levelOf(el);
+        level.cancel();
+        level.set(this.volume);
+        return this.seekAndPlay(el, op, positionMs);
+    }
+
+    /**
+     * Re-seek the synchronized track to `positionMs()` (read after metadata,
+     * like `startSynced`) and make sure it is playing — the stall recovery and
+     * the retry after a refusal. `'failed'` when no synced track is current.
+     */
+    async seekSynced(positionMs: () => number): Promise<SyncedPlayResult> {
+        const op = ++this.syncOp;
+        const el = this.syncedElement();
+        if (!el) return 'failed';
+        return this.seekAndPlay(el, op, positionMs);
+    }
+
+    /**
+     * Nudge the synced track's playback rate (drift correction). Ignored when
+     * nothing synchronized is playing, so a late call cannot speed up the next
+     * scene's BGM.
+     */
+    setSyncedRate(rate: number): void {
+        const el = this.syncedElement();
+        if (el && el.playbackRate !== rate) el.playbackRate = rate;
+    }
+
+    /**
+     * What the synchronized track's element is doing, or null when no synced
+     * track holds the element. `buffering` covers a seek in flight and an
+     * element that has run out of data — both are "the audio is not
+     * advancing", which the Stadium must not judge through.
+     */
+    syncedHealth(): SyncedHealth | null {
+        const el = this.syncedElement();
+        if (!el) return null;
+        if (el.ended) return 'ended';
+        if (el.paused) return 'paused';
+        if (el.seeking || el.readyState < HAVE_FUTURE_DATA) return 'buffering';
+        return 'playing';
+    }
+
+    /**
+     * Cancel every synchronized operation still awaiting and let go of the
+     * element: rate back to 1. The track itself is left as it is — the caller
+     * decides whether it fades (`stop`) or carries on.
+     */
+    releaseSynced(): void {
+        this.syncOp++;
+        const el = this.syncedElement();
+        if (el) el.playbackRate = 1;
+        this.syncedTrack = null;
+    }
+
+    private syncedElement(): HTMLAudioElement | null {
+        return this.syncedTrack !== null && this.currentTrack === this.syncedTrack ? this.audio : null;
+    }
+
+    /** `play()` and `stop()` take the element away from any synced operation. */
+    private supersedeSynced(): void {
+        this.syncOp++;
+        const el = this.syncedElement();
+        if (el) el.playbackRate = 1;
+        this.syncedTrack = null;
+    }
+
+    private async seekAndPlay(
+        el: HTMLAudioElement,
+        op: number,
+        positionMs: () => number,
+    ): Promise<SyncedPlayResult> {
+        const meta = await this.whenMetadata(el);
+        if (op !== this.syncOp || this.audio !== el) return 'superseded';
+        if (!meta) return 'failed';
+        const duration = Number.isFinite(el.duration) ? el.duration : Number.POSITIVE_INFINITY;
+        el.currentTime = Math.max(0, Math.min(duration, positionMs() / 1000));
+        if (!el.paused) return 'playing';
+        try {
+            await el.play();
+        } catch (error: unknown) {
+            if (op !== this.syncOp) return 'superseded';
+            return isAutoplayBlocked(error) ? 'blocked' : 'failed';
+        }
+        return op === this.syncOp && this.audio === el ? 'playing' : 'superseded';
+    }
+
+    /**
+     * Resolves true once `el` knows its duration (a seek before that is
+     * ignored or throws), false on an error or after
+     * `BALANCE.stadiumSync.audioMetadataTimeoutMs`.
+     */
+    private whenMetadata(el: HTMLAudioElement): Promise<boolean> {
+        if (el.error) return Promise.resolve(false);
+        if (el.readyState >= HAVE_METADATA) return Promise.resolve(true);
+        return new Promise<boolean>(resolve => {
+            const done = (ok: boolean) => {
+                clearTimeout(timer);
+                el.removeEventListener('loadedmetadata', onMeta);
+                el.removeEventListener('error', onError);
+                resolve(ok);
+            };
+            const onMeta = () => done(true);
+            const onError = () => done(false);
+            const timer = setTimeout(() => done(el.readyState >= HAVE_METADATA), BALANCE.stadiumSync.audioMetadataTimeoutMs);
+            el.addEventListener('loadedmetadata', onMeta);
+            el.addEventListener('error', onError);
+        });
     }
 
     /** Convenience: fade out the current track, then start the next one. */
@@ -288,6 +472,33 @@ export interface PlayOptions {
 
 /** What the browser did with a `play()` — see `MusicService.play`. */
 export type MusicPlayResult = 'playing' | 'blocked' | 'failed';
+
+/** `prepareSynced` — the file is ready to seek, or why not. */
+export type SyncedPrepareResult = 'ready' | 'failed' | 'superseded';
+
+/**
+ * `startSynced` / `seekSynced`: `'blocked'` is the autoplay policy (retry from
+ * a gesture), `'failed'` anything else, and `'superseded'` means a newer
+ * operation, `play()` or `stop()` took the element while this one awaited.
+ */
+export type SyncedPlayResult = MusicPlayResult | 'superseded';
+
+export type SyncedHealth = 'playing' | 'buffering' | 'paused' | 'ended';
+
+/** `HTMLMediaElement.HAVE_METADATA` / `HAVE_FUTURE_DATA`, spelled without the global. */
+const HAVE_METADATA = 1;
+const HAVE_FUTURE_DATA = 3;
+
+/** `promise`, or give up waiting for it after `ms` (it keeps running; nobody listens). */
+function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
+    return new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, ms);
+        void promise.then(() => {
+            clearTimeout(timer);
+            resolve();
+        });
+    });
+}
 
 /** A track warmed by `preload()`, with the promise that says it is ready. */
 interface WarmedTrack {

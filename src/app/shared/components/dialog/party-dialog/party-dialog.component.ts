@@ -1,6 +1,6 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TranslationService } from '@singularity/ngx-utils';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import {
     PartySessionService,
@@ -98,6 +98,13 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
             <button type="button" class="pmd-button" (click)="leave()">Leave party</button>
             } @else {
             <button type="button" class="pmd-button" (click)="create()">Create a party</button>
+            @if (session.connectionAttemptsRecorded() > 0) {
+            <!-- After a join that failed or ended, the attempt is still on
+                 record; Party Status opens straight onto it. -->
+            <button type="button" class="pmd-button diagnostics" (click)="openDiagnostics()">
+                {{ trans.instant('story.party.status.diag.open') }}
+            </button>
+            }
             <div class="join-row">
                 <label>
                     <span class="join-label">Join with code</span>
@@ -116,6 +123,11 @@ import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
             <!-- The session has already left: this replaces the join notice
                  rather than contradicting it. -->
             <p class="notice" role="alert">{{ fullNotice(code) }}</p>
+            } @else if (joinNotice(); as text) {
+            <!-- One element whose words follow the session: it says
+                 "waiting" until a teammate's link is live, then "connected"
+                 once — a single announcement, not one per transport step. -->
+            <p class="notice join-notice" role="status">{{ text }}</p>
             } @else if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
@@ -261,6 +273,23 @@ export class PartyDialogComponent {
 
     protected readonly joinCode = signal('');
     protected readonly notice = signal('');
+    /** The code `joinParty` opened a room for; the notice below reads the session for the rest. */
+    protected readonly joinedCode = signal<string | null>(null);
+    /**
+     * `joinParty` resolving true means the ROOM opened, not that anybody is
+     * in it — a Trystero room nobody else is in opens just the same. Whether
+     * a teammate connected is the session's live-link state.
+     */
+    protected readonly joinNotice = computed(() => {
+        const code = this.joinedCode();
+        if (code === null || this.session.shareCode() !== code) return null;
+        return String(
+            this.trans.instant(
+                this.session.hasLivePeers() ? 'story.party.join.connected' : 'story.party.join.waiting',
+                { code },
+            ),
+        );
+    });
     protected readonly tab = signal<'party' | 'spar'>('party');
     protected readonly tabs = [
         { key: 'party' as const, label: 'Party' },
@@ -280,6 +309,7 @@ export class PartyDialogComponent {
     }
 
     protected async create(): Promise<void> {
+        this.joinedCode.set(null);
         const code = await this.session.createParty();
         this.notice.set(code ? `Party created! Code: ${code}` : 'Could not reach the signaling network.');
     }
@@ -290,12 +320,18 @@ export class PartyDialogComponent {
             this.notice.set('Codes are 6 letters/numbers, e.g. QK7PW3.');
             return;
         }
+        this.joinedCode.set(null);
         const joined = await this.session.joinParty(code);
-        this.notice.set(joined ? `Joined party ${code}!` : 'Could not reach the signaling network.');
+        this.joinedCode.set(joined ? code : null);
+        this.notice.set(joined ? '' : 'Could not reach the signaling network.');
     }
 
     protected openStatus(): void {
         openPartyStatus(this.dialogService);
+    }
+
+    protected openDiagnostics(): void {
+        openPartyStatus(this.dialogService, { view: 'diagnostics' });
     }
 
     protected openRoster(): void {
@@ -303,6 +339,7 @@ export class PartyDialogComponent {
     }
 
     protected async leave(): Promise<void> {
+        this.joinedCode.set(null);
         await this.session.leaveParty();
         this.notice.set('Left the party.');
     }
