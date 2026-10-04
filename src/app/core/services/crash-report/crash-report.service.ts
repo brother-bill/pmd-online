@@ -4,10 +4,10 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 
-export type ConnectivityBreadcrumb = {
+export interface ConnectivityBreadcrumb {
     event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
     attempt: number;
-};
+}
 
 interface ConnectivitySentryBreadcrumb {
     category: 'connectivity';
