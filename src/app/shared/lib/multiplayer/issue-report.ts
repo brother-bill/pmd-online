@@ -13,7 +13,9 @@
 import { BALANCE } from '../../config/balance.config';
 import { PRESENCE_LOCATIONS, type PresenceLocation } from '../../config/scene-registry';
 import {
+    APPLIED_CANDIDATE_TYPES,
     CANDIDATE_TYPES,
+    type AppliedCandidateType,
     type CandidateType,
     type IceRoute,
     type JoinAttemptDiagnostics,
@@ -146,6 +148,12 @@ export interface IssueReportAttemptConnection {
     localCandidates: Record<CandidateType, number>;
     /** Null until a statistics read succeeded: unknown is not zero. */
     remoteCandidates: Record<CandidateType, number> | null;
+    /**
+     * Remote candidates this device applied, mDNS hosts apart. Counted as
+     * they were added, so zero is a real zero: the peer's candidates never
+     * arrived, rather than arrived and never checked.
+     */
+    remoteAppliedCandidates: Record<AppliedCandidateType, number>;
     stats: StatsState;
     /** The selected candidate pair; null unless `stats` is `available`. */
     selected: {
@@ -256,6 +264,14 @@ const candidateCounts = (value: unknown): Record<CandidateType, number> => {
     >;
 };
 
+const appliedCounts = (value: unknown): Record<AppliedCandidateType, number> => {
+    const counts = (value ?? {}) as Partial<Record<AppliedCandidateType, unknown>>;
+    return Object.fromEntries(APPLIED_CANDIDATE_TYPES.map(type => [type, count(counts[type])])) as Record<
+        AppliedCandidateType,
+        number
+    >;
+};
+
 /** A connection as handed over: typed, but read as if it might not be. */
 type LooseConnection = Partial<ObservedConnectionDiagnostics> | undefined;
 
@@ -290,6 +306,7 @@ function exportConnection(
             }),
         localCandidates: candidateCounts(connection?.local),
         remoteCandidates: stats === 'available' ? candidateCounts(connection?.remote) : null,
+        remoteAppliedCandidates: appliedCounts(connection?.remoteApplied),
         stats,
         selected:
             stats === 'available'
