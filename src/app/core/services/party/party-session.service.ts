@@ -1,3 +1,5 @@
+import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
+import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
@@ -162,6 +164,7 @@ import {
     parsePartyInviteReply,
     parsePresence,
     parseRunStart,
+    parseRhythmMessage,
     parseStairsVote,
     parseTableBye,
     parseTableEvent,
@@ -899,6 +902,13 @@ export class PartySessionService {
      *  so it can refuse one that did not come from the host (F3). */
     onTableSnapshot?: (snapshot: TableSnapshot, fromPeerId: string) => void;
 
+    /** Stadium messages carry the transport sender, never a payload player id. */
+    onRhythmMessage?: (message: RhythmMessage, fromPeerId: string) => void;
+    onRhythmPeerJoin?: (peerId: string) => void;
+    onRhythmPeerLeave?: (peerId: string) => void;
+    onRhythmSessionLeave?: () => void;
+    private sendRhythmAction?: (message: RhythmMessage, target?: string) => void;
+
     // ─── the café (doc 45 §3.3) ───
     /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
     onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
@@ -1297,6 +1307,17 @@ export class PartySessionService {
             };
         }
         this.sendKitchenAction = (message, to) => kitchenSenders.get(message.a)?.(message.p, to);
+        const rhythm = makeAction(RHYTHM_ACTIONS.message);
+        this.sendRhythmAction = (message, target) => {
+            if (!isCurrentRoom()) return;
+            if (target === undefined) void rhythm.send(message as never);
+            else void rhythm.send(message as never, { target } as never);
+        };
+        rhythm.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseRhythmMessage(payload);
+            if (message) this.onRhythmMessage?.(message, context.peerId);
+        };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -1378,6 +1399,7 @@ export class PartySessionService {
             // A newcomer needs our state immediately, not on the next beat
             this.broadcastPresence();
             this.onKitchenPeerJoin?.(peerId);
+            this.onRhythmPeerJoin?.(peerId);
             this.onSparLobbyPeer?.(peerId, true);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
@@ -1395,6 +1417,7 @@ export class PartySessionService {
             this.onSparDisconnect?.(peerId);
             this.onSparLobbyPeer?.(peerId, false);
             this.onKitchenPeerLeave?.(peerId);
+            this.onRhythmPeerLeave?.(peerId);
             this.onCutscenePeerLeave?.(peerId);
             const next = new Map(this._peers());
             const departed = next.get(peerId);
@@ -1503,6 +1526,8 @@ export class PartySessionService {
         this.sendTableSnapReqAction = undefined;
         this.sendTableSnapAction = undefined;
         this.sendKitchenAction = undefined;
+        this.sendRhythmAction = undefined;
+        if (room) this.onRhythmSessionLeave?.();
         this.sendHomeSnapAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
@@ -2242,6 +2267,11 @@ export class PartySessionService {
     /** Table host → one requester: the authoritative table state. */
     sendTableSnapshot(snapshot: TableSnapshot, toPeerId: string): void {
         this.sendTableSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Stadium broadcast, or a targeted discovery/clock reply. */
+    sendRhythm(message: RhythmMessage, target?: string): void {
+        this.sendRhythmAction?.(message, target);
     }
 
     /** One `ck*` message (doc 45 §3.3): broadcast, or targeted when `toPeerId` is given. */
