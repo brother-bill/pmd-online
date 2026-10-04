@@ -55,7 +55,9 @@ function applyTint(sprite: LightingSprite, base: CornerTints, tint: number, mode
 }
 /** Same animation frame and transforms; the source remains in its original display list. */
 export function syncLightingDraw(source: LightingSprite, draw: Phaser.GameObjects.Image): void {
-    draw.setFrame(source.frame.name);
+    // Texture.get(0) selects firstFrame, which is the whole baked atlas.
+    // Animation frame zero must remain a named slice, just like frames 1–11.
+    draw.setFrame(String(source.frame.name));
     draw.setPosition(source.x, source.y).setOrigin(source.originX, source.originY)
         .setScale(source.scaleX, source.scaleY).setRotation(source.rotation)
         .setFlip(source.flipX, source.flipY).setScrollFactor(source.scrollFactorX, source.scrollFactorY)

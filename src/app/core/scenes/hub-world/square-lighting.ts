@@ -3,20 +3,44 @@ import type { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscen
 import type { LightingProfile, LightingRegistration, LightingSprite, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
 
-/** Measured on square.json's 944×704 composition of feature/hub-world/5327.png,
- * inspected 2026-10-03. These are WORLD pixels, not station or tileset anchors.
- * Only the dark apertures, never the surrounding wall, roof or counter. */
+/** Pixel-selection palette from town-r3/core.js windowBlobs/litCanvas. This is
+ * source-art metadata: two dim rings catch the light without painting bright walls. */
+const SQUARE_WINDOW_PALETTE = {
+    darkLuminance: 0.2,
+    rims: [
+        { luminance: 0.42, colour: 0xd9853c, alpha: 0.78 },
+        { luminance: 0.3, colour: 0xb8642a, alpha: 0.4 },
+    ],
+} as const;
+
+/** All BUILDINGS openings from the title film, in world/painting pixels.
+ * Three seeds resolve to a nearby dark pixel in the film's radius-four search;
+ * keep those resolved points explicitly rather than searching unrelated art at runtime.
+ * Bounds include both rim rings and stop at the film's building boundary. */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = [
-    { x: 359, y: 219, opening: { x: 353, y: 212, width: 15, height: 17 } }, // blue roof, west window
-    { x: 416, y: 219, opening: { x: 410, y: 212, width: 15, height: 17 } },
-    { x: 387, y: 237, opening: { x: 380, y: 233, width: 16, height: 9 } }, // door transom
-    { x: 624, y: 203, opening: { x: 618, y: 196, width: 15, height: 17 } }, // green roof
-    { x: 681, y: 202, opening: { x: 674, y: 195, width: 15, height: 17 } },
-    { x: 651, y: 222, opening: { x: 644, y: 218, width: 16, height: 9 } },
-    { x: 805, y: 236, opening: { x: 798, y: 232, width: 16, height: 9 } }, // northeast door
-    { x: 320, y: 396, opening: { x: 313, y: 389, width: 24, height: 18 } }, // storage's divided window
-    { x: 322, y: 465, opening: { x: 299, y: 455, width: 51, height: 33 } }, // storage entrance
-    { x: 748, y: 453, opening: { x: 741, y: 450, width: 16, height: 9 } }, // southeast door
+    { x: 361, y: 217, opening: { x: 356, y: 211, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // teal: film seed [361, 217]
+    { x: 416, y: 217, opening: { x: 410, y: 211, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // teal: film seed [416, 217]
+    { x: 388, y: 238, opening: { x: 381, y: 233, width: 16, height: 10 }, ...SQUARE_WINDOW_PALETTE }, // teal: film seed [388, 238]
+    { x: 320, y: 395, opening: { x: 315, y: 388, width: 11, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // storage: film seed [320, 395]
+    { x: 330, y: 395, opening: { x: 324, y: 388, width: 11, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // storage: film seed [330, 395]
+    { x: 320, y: 402, opening: { x: 314, y: 398, width: 12, height: 9 }, ...SQUARE_WINDOW_PALETTE }, // storage: film seed [320, 402]
+    { x: 330, y: 402, opening: { x: 324, y: 398, width: 12, height: 9 }, ...SQUARE_WINDOW_PALETTE }, // storage: film seed [330, 402]
+    { x: 325, y: 462, opening: { x: 297, y: 449, width: 56, height: 42 }, ...SQUARE_WINDOW_PALETTE }, // storage: film seed [325, 462]
+    { x: 632, y: 388, opening: { x: 624, y: 374, width: 15, height: 24 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [632, 388]
+    { x: 640, y: 391, opening: { x: 636, y: 379, width: 18, height: 20 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [640, 391]
+    { x: 650, y: 389, opening: { x: 636, y: 379, width: 19, height: 20 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [652, 391]
+    { x: 664, y: 391, opening: { x: 652, y: 379, width: 18, height: 20 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [664, 391]
+    { x: 675, y: 390, opening: { x: 667, y: 374, width: 15, height: 24 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [676, 391]
+    { x: 652, y: 432, opening: { x: 644, y: 423, width: 18, height: 23 }, ...SQUARE_WINDOW_PALETTE }, // dome: film seed [652, 432]
+    { x: 625, y: 200, opening: { x: 619, y: 194, width: 13, height: 13 }, ...SQUARE_WINDOW_PALETTE }, // green: film seed [625, 200]
+    { x: 680, y: 200, opening: { x: 674, y: 194, width: 13, height: 13 }, ...SQUARE_WINDOW_PALETTE }, // green: film seed [680, 200]
+    { x: 652, y: 222, opening: { x: 645, y: 217, width: 16, height: 10 }, ...SQUARE_WINDOW_PALETTE }, // green: film seed [652, 222]
+    { x: 721, y: 408, opening: { x: 716, y: 403, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeSE: film seed [721, 408]
+    { x: 779, y: 406, opening: { x: 770, y: 403, width: 14, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeSE: film seed [781, 408]
+    { x: 748, y: 455, opening: { x: 741, y: 449, width: 16, height: 10 }, ...SQUARE_WINDOW_PALETTE }, // orangeSE: film seed [748, 455]
+    { x: 778, y: 192, opening: { x: 772, y: 187, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeNE: film seed [778, 192]
+    { x: 832, y: 192, opening: { x: 826, y: 187, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeNE: film seed [832, 192]
+    { x: 805, y: 238, opening: { x: 797, y: 233, width: 16, height: 10 }, ...SQUARE_WINDOW_PALETTE }, // orangeNE: film seed [805, 238]
 ];
 
 /** Pools sit on the painted doorsteps. Footprints trace the base of the buildings,

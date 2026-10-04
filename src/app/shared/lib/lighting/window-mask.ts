@@ -19,8 +19,12 @@ export function windowMask(
         const right = Math.min(width, r.x + r.width), bottom = Math.min(height, r.y + r.height);
         const inside = (x: number, y: number): boolean => x >= left && x < right && y >= top && y < bottom;
         if (!inside(seed.x, seed.y)) continue;
+        const luminance = (index: number): number => BALANCE.lighting.grade.luma.reduce(
+            (sum, weight, channel) => sum + weight * source[index * 4 + channel], 0) / 255;
         const dark = (index: number): boolean => source[index * 4 + 3] >= config.minAlpha
-            && Math.max(source[index * 4], source[index * 4 + 1], source[index * 4 + 2]) <= config.darkThreshold;
+            && (seed.darkLuminance === undefined
+                ? Math.max(source[index * 4], source[index * 4 + 1], source[index * 4 + 2]) <= config.darkThreshold
+                : luminance(index) < seed.darkLuminance);
         const first = seed.y * width + seed.x;
         if (!dark(first)) continue;
         const limit = Math.min(config.maxFillPixels, seed.maxPixels ?? config.maxFillPixels);
@@ -35,6 +39,32 @@ export function windowMask(
             }
         }
         if (filled.size > limit) continue;
+        if (seed.rims) {
+            const put = (index: number, colour: number, strength: number): void => {
+                const alpha = Math.round(source[index * 4 + 3] * strength);
+                if (alpha > (painted.get(index)?.[1] ?? 0)) painted.set(index, [colour, alpha]);
+            };
+            for (const index of filled) put(index, mixTint(config.topColour, config.bottomColour,
+                (Math.floor(index / width) - r.y) / Math.max(1, r.height - 1)), 1);
+            const taken = new Set(filled);
+            let edge = filled;
+            for (const ring of seed.rims) {
+                const nextEdge = new Set<number>();
+                for (const index of edge) {
+                    const x = index % width, y = Math.floor(index / width);
+                    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx, ny = y + dy, next = ny * width + nx;
+                        if (!inside(nx, ny) || taken.has(next) || source[next * 4 + 3] < config.minAlpha
+                            || luminance(next) >= ring.luminance) continue;
+                        nextEdge.add(next);
+                        put(next, ring.colour, ring.alpha);
+                    }
+                }
+                for (const index of nextEdge) taken.add(index);
+                edge = nextEdge;
+            }
+            continue;
+        }
         const rim = Math.max(1, Math.min(2, seed.rimPixels ?? config.rimPixels));
         for (const index of filled) {
             const x = index % width, y = Math.floor(index / width);
