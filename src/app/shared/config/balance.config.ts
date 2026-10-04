@@ -515,6 +515,14 @@ export const BALANCE = {
          */
         fadeToWhiteMs: 700,
         titleFadeInMs: 900,
+        /**
+         * How long the boot's "press anything" waits before it shows. The
+         * gesture handlers are live from the start; this only stops the words
+         * flashing up for a frame where autoplay is allowed and playback
+         * starts at once (desktop). Short enough that a phone, which always
+         * needs the tap, barely notices.
+         */
+        gatePromptDelayMs: 350,
         /** Prompt blink period; steady at full alpha under reduced motion. */
         blinkMs: 800,
         blinkMinAlpha: 0.25,

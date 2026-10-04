@@ -343,22 +343,31 @@ export class PreloaderScene extends Scene {
      * because "Press START" on a phone is a dead end.
      */
     private askForGesture(onGesture: () => void): void {
-        this.status?.setText(String(this.trans.instant('title.boot.ready')));
-        this.gatePrompt = addWorldText(this, 1, CENTER_X, GATE_Y, this.gateText(), 48, {
+        // The handlers go up at once (an early tap still counts), but the
+        // words wait a moment: where autoplay is allowed (desktop) playback
+        // starts within a frame or two and the prompt is cleared before it
+        // would ever have been seen, instead of flashing "press anything".
+        const prompt = addWorldText(this, 1, CENTER_X, GATE_Y, this.gateText(), 48, {
             color: '#ffffff',
             align: 'center',
-        }).setOrigin(0.5);
-
-        if (!prefersReducedMotion()) {
+        })
+            .setOrigin(0.5)
+            .setAlpha(0);
+        this.gatePrompt = prompt;
+        this.time.delayedCall(BALANCE.titleSequence.gatePromptDelayMs, () => {
+            if (this.gatePrompt !== prompt) return;
+            this.status?.setText(String(this.trans.instant('title.boot.ready')));
+            prompt.setAlpha(1);
+            if (prefersReducedMotion()) return;
             this.tweens.add({
-                targets: this.gatePrompt,
+                targets: prompt,
                 alpha: { from: 1, to: BALANCE.titleSequence.blinkMinAlpha },
                 duration: BALANCE.titleSequence.blinkMs / 2,
                 yoyo: true,
                 repeat: -1,
                 ease: 'Sine.easeInOut',
             });
-        }
+        });
 
         const fire = () => {
             if (!this.awaitingGesture) return;
