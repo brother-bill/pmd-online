@@ -4828,7 +4828,8 @@
                 "homeEditor": "Editor de casa",
                 "plot": "Parcela de casa",
                 "dialogs": "Menús y diálogos",
-                "fishing": "Pesca"
+                "fishing": "Pesca",
+                "global": "En todas partes"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -4851,7 +4852,8 @@
                 "dialogDetailPrimary": "Objeto: acción rápida",
                 "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
-                "fishingLeave": "Salir del lago"
+                "fishingLeave": "Salir del lago",
+                "issueReport": "Enviar un informe"
             },
             "key": {
                 "arrowUp": "Flecha arriba",

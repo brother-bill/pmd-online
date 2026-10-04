@@ -749,6 +749,18 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
+    it('declares when its SELECT toggle is live, for the report shortcut that shares it', async () => {
+        const ui = await setup();
+        expect(ui.chat.selectToggleLive()).toBe(true);
+        ui.modalOpen.set(true);
+        ui.detect();
+        expect(ui.chat.selectToggleLive()).toBe(false);
+        ui.modalOpen.set(false);
+        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.detect();
+        expect(ui.chat.selectToggleLive()).toBe(false);
+    });
+
     it('falls back to the named panel when Team Talk is disabled', async () => {
         const ui = await setup();
         await ui.chat.setTeamTalkOn(false);

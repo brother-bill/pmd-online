@@ -74,6 +74,12 @@ export const INPUT_ACTIONS = {
     FISHING_STRIKE: 'fishing.strike',
     /** Fishing: leave the lake view, from any phase. */
     FISHING_LEAVE: 'fishing.leave',
+    /**
+     * Anywhere: open "Send a report" (`IssueReportShortcutComponent`, mounted
+     * once in the game shell). Live beside every surface, so it is checked
+     * against every group — see `GLOBAL_ACTIONS`.
+     */
+    ISSUE_REPORT: 'issue.report',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -142,6 +148,12 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: { keys: ['r'], buttons: [LibGamepadButton.X] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
+    // F8 is bound by nothing else in the game or by the browser, and it is
+    // not a key anyone types. SELECT is shared on purpose: chat's toggle,
+    // home-editor undo and the rhythm game's exit keep it while they are
+    // live, and the game shell tells the shortcut so (`padClaimed`). A
+    // finger reports through the deck's own Report button instead.
+    [INPUT_ACTIONS.ISSUE_REPORT]: { keys: ['F8'], buttons: [LibGamepadButton.SELECT] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -203,7 +215,14 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_LEAVE,
 ];
 
-export type InputActionGroupId = 'homeEditor' | 'plot' | 'dialogs' | 'fishing';
+/**
+ * Actions live on EVERY surface at once. Each is listed in its own Controls
+ * section, and a remap is checked against every group, both ways: neither
+ * a global action nor a surface's action may take a route the other holds.
+ */
+export const GLOBAL_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.ISSUE_REPORT];
+
+export type InputActionGroupId = 'homeEditor' | 'plot' | 'dialogs' | 'fishing' | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -219,6 +238,7 @@ export interface InputActionGroup {
  *
  * An action may sit in more than one group (the four directions are the
  * editor's AND the plot's); it is checked against every group it is in.
+ * `global` is the exception: its actions are live alongside all the others.
  */
 export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     { id: 'homeEditor', actions: HOME_EDITOR_ACTIONS },
@@ -228,6 +248,7 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
     },
     { id: 'fishing', actions: FISHING_ACTIONS },
+    { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 
 /** One route a remap would add: a key token or a pad button. */
@@ -258,14 +279,19 @@ export function findBindingConflict(
     action: InputAction,
     route: InputRoute,
 ): InputBindingConflict | null {
+    const global = GLOBAL_ACTIONS.includes(action);
     for (const group of INPUT_ACTION_GROUPS) {
-        if (!group.actions.includes(action)) continue;
-        for (const other of group.actions) {
+        if (!global && !group.actions.includes(action)) continue;
+        // A global action is live beside this group's, so they compete.
+        const live = [...group.actions, ...GLOBAL_ACTIONS.filter(a => !group.actions.includes(a))];
+        for (const other of live) {
             if (other === action || !routeIn(map[other], route)) continue;
             const shipped =
                 routeIn(DEFAULT_INPUT_BINDINGS[other], route) &&
                 routeIn(DEFAULT_INPUT_BINDINGS[action], route);
-            if (!shipped) return { action: other, group: group.id };
+            if (shipped) continue;
+            const owner = group.actions.includes(other) ? group.id : 'global';
+            return { action: other, group: owner };
         }
     }
     return null;

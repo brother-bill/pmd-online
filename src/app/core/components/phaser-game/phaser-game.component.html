@@ -59,3 +59,13 @@
 @if (cafe3d.isOpen()) {
     <app-cafe-3d-overlay></app-cafe-3d-overlay>
 }
+<!-- "Send a report" from the keyboard or a pad (F8 / SELECT by default,
+     remappable in Controls). Mounted once, here, because the shortcut
+     outlives every scene; it renders nothing. Behind the overlay gate so
+     the dialog it opens has its font and translations. -->
+@if (uiOverlayReady$ | async) {
+    <app-issue-report-shortcut
+        [binding]="reportBinding()"
+        [blocked]="false"
+        [padClaimed]="reportPadClaimed()"></app-issue-report-shortcut>
+}
