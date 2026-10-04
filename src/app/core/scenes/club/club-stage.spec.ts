@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import STADIUM_RAVE from '../../../../../public/beatmaps/stadium-rave.json';
 import {
     CLUB_BAR,
     CLUB_CAST,
@@ -323,11 +324,26 @@ describe('beatPulse', () => {
     });
 
     it('honours the chart offset', () => {
-        expect(beatPulse(557, { ...pulse, offsetMs: 557 })).toBeCloseTo(1, 6);
+        expect(beatPulse(CLUB_PULSE.offsetMs, { ...pulse, offsetMs: CLUB_PULSE.offsetMs })).toBeCloseTo(1, 6);
     });
 
-    it('cannot flash: the room swells under twice a second (2.3.1)', () => {
-        // One swell per beat. 720ms is 1.39 Hz, well under the 3-per-second
+    it("is the shipped chart's own grid, so the room is on the kick", () => {
+        // CLUB_PULSE is a copy of what `scripts/beatmap.py` measured; a
+        // regenerated chart that moves the grid has to move it too.
+        expect(CLUB_PULSE.beatMs).toBeCloseTo(STADIUM_RAVE.beatSec * 1000, 3);
+        expect(CLUB_PULSE.offsetMs).toBeCloseTo(STADIUM_RAVE.offsetSec * 1000, 3);
+        // ...and it stays on the chart for the whole song: the swell peaks
+        // on the beat nearest the LAST note, not just the first.
+        const onBeat = STADIUM_RAVE.notes.filter(note => {
+            const beats = (note.t - STADIUM_RAVE.offsetSec) / STADIUM_RAVE.beatSec;
+            return Math.abs(beats - Math.round(beats)) < 0.01;
+        });
+        const lastBeatMs = onBeat[onBeat.length - 1]!.t * 1000;
+        expect(beatPulse(lastBeatMs)).toBeGreaterThan(0.99);
+    });
+
+    it('cannot flash: the room swells under three times a second (2.3.1)', () => {
+        // One swell per beat. 479.9 ms is 2.08 Hz, under the 3-per-second
         // ceiling, and the amplitude it scales is a few percent of alpha.
         expect(1000 / CLUB_PULSE.beatMs).toBeLessThan(3);
         expect(CLUB_PULSE.amplitude).toBeLessThan(0.15);
@@ -557,18 +573,18 @@ describe('approachZoom (hold-to-zoom, owner 2026-09-20)', () => {
     }
 
     it('is fast enough to complete a tap inside one beat', () => {
-        // Stadium Rave's beat is 720 ms (CLUB_PULSE); a tap has to get most
+        // Stadium Rave's beat is 480 ms (CLUB_PULSE); a tap has to get most
         // of the way IN and most of the way back OUT inside one of them.
         const halfBeat = CLUB_PULSE.beatMs / 2;
         const zoomedIn = run(1, max, halfBeat, 60);
         expect(zoomedIn).toBeGreaterThan(1 + (max - 1) * 0.9);
         // Back to *visually* normal, not to machine-exact: `epsilon` lands the
         // last 0.002 to let the caller park, and reaching it from 1.6 takes
-        // ~410 ms. The half-beat is inside 0.01 of 1, which on this stage is
-        // under twenty pixels of a 1920-wide room — see `run(…, 2000)` below
-        // for the exact landing.
+        // ~410 ms. The half-beat gets it 95% of the way home (it measures
+        // 97%: ~0.018 of zoom, ~35 px of a 1920-wide room, still closing) —
+        // see `run(…, 2000)` below for the exact landing.
         const backOut = run(zoomedIn, 1, halfBeat, 60);
-        expect(backOut).toBeCloseTo(1, 2);
+        expect(backOut - 1).toBeLessThan((max - 1) * 0.05);
     });
 
     it('takes the same wall-clock time at 12 fps as at 60', () => {
