@@ -4,6 +4,18 @@ import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 
+export type ConnectivityBreadcrumb = {
+    event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
+    attempt: number;
+};
+
+interface ConnectivitySentryBreadcrumb {
+    category: 'connectivity';
+    message: ConnectivityBreadcrumb['event'];
+    timestamp: number;
+    data: { attempt: number };
+}
+
 /** What a report is filed under: searchable tags plus free-form context. */
 export interface CrashReportContext {
     /** Short, searchable facts (`save_db.code: DM4`). Values are strings. */
@@ -63,6 +75,7 @@ interface SentryClientLike {
  * checked 2026-09-30).
  */
 interface SentryLike {
+    addBreadcrumb?(breadcrumb: ConnectivitySentryBreadcrumb): void;
     captureException(error: unknown, context?: object): unknown;
     captureMessage(message: string, context?: object): unknown;
     captureFeedback?(
@@ -180,6 +193,36 @@ export class CrashReportService {
     private readonly document = inject(DOCUMENT);
     private readonly build = inject(BuildVersionService);
     private loading: Pending[] | null = null;
+    private readonly breadcrumbs: ConnectivitySentryBreadcrumb[] = [];
+
+    /** Allow-listed facts only. Recording never fetches the lazy SDK. */
+    connectivityBreadcrumb(value: ConnectivityBreadcrumb): void {
+        if (!['attempt-start', 'attempt-end', 'socket-change', 'pairing-failed', 'peer-connected'].includes(value.event)
+            || !Number.isSafeInteger(value.attempt) || value.attempt < 1) return;
+        this.breadcrumbs.push({ category: 'connectivity', message: value.event,
+            timestamp: Date.now() / 1000, data: { attempt: value.attempt } });
+        if (this.breadcrumbs.length > BALANCE.mpConnectivityBreadcrumbCap) this.breadcrumbs.shift();
+        const sentry = (this.document.defaultView as SentryWindow | null)?.Sentry;
+        if (environment.sentryLoaderUrl && sentry) this.replayBreadcrumbs(sentry);
+    }
+
+    private replayBreadcrumbs(sentry: SentryLike): void {
+        if (!sentry.addBreadcrumb) return;
+        for (const crumb of this.breadcrumbs.splice(0)) sentry.addBreadcrumb(crumb);
+    }
+
+    private sendWithBreadcrumbs(sentry: SentryLike, pending: Pending): void {
+        let sent = false;
+        const send = (): void => {
+            if (sent) return;
+            sent = true;
+            const loaded = (this.document.defaultView as SentryWindow | null)?.Sentry ?? sentry;
+            this.replayBreadcrumbs(loaded);
+            pending.send(loaded);
+        };
+        if (this.breadcrumbs.length > 0 && !sentry.addBreadcrumb && sentry.onLoad) sentry.onLoad(send);
+        else send();
+    }
     /** `where|message` of every failure already sent by the deduplicated paths. */
     private readonly sent = new Set<string>();
 
@@ -318,7 +361,7 @@ export class CrashReportService {
         if (!url) return;
         const view = this.document.defaultView as SentryWindow | null;
         if (view?.Sentry) {
-            pending.send(view.Sentry);
+            this.sendWithBreadcrumbs(view.Sentry, pending);
             return;
         }
         if (this.loading) {
@@ -344,7 +387,7 @@ export class CrashReportService {
             this.loading = null;
             const sentry = view?.Sentry;
             for (const waiting of queue) {
-                if (sentry) waiting.send(sentry);
+                if (sentry) this.sendWithBreadcrumbs(sentry, waiting);
                 else waiting.blocked?.();
             }
         };

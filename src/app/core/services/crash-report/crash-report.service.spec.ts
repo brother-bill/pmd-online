@@ -29,6 +29,48 @@ describe('CrashReportService', () => {
         TestBed.resetTestingModule();
     });
 
+    it('buffers bounded allow-listed breadcrumbs without loading and replays once before delayed capture', () => {
+        environment.sentryLoaderUrl = 'https://js.sentry-cdn.com/test.min.js';
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const reports = TestBed.inject(CrashReportService);
+        const before = document.head.querySelectorAll('script').length;
+        for (let i = 1; i <= BALANCE.mpConnectivityBreadcrumbCap + 3; i++) {
+            reports.connectivityBreadcrumb({ event: 'attempt-start', attempt: i, roomId: 'SECRET', error: 'private' } as never);
+        }
+        reports.connectivityBreadcrumb({ event: 'SECRET', attempt: 1 } as never);
+        expect(document.head.querySelectorAll('script').length).toBe(before);
+        reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+        const script = [...document.head.querySelectorAll('script')].find(s => s.src === environment.sentryLoaderUrl)!;
+        script.setAttribute('data-test-sentry', '');
+        let loaded!: () => void;
+        const stub = { onLoad: (callback: () => void) => { loaded = callback; }, captureMessage: vi.fn() };
+        (window as LoaderWindow).Sentry = stub;
+        script.onload?.(new Event('load'));
+        expect(stub.captureMessage).not.toHaveBeenCalled();
+        const events: string[] = [];
+        const sdk = {
+            addBreadcrumb: vi.fn((crumb: unknown) => { events.push(JSON.stringify(crumb)); }),
+            captureMessage: vi.fn(() => { events.push('capture'); }),
+        };
+        (window as LoaderWindow).Sentry = sdk;
+        loaded();
+        loaded();
+        expect(sdk.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
+        expect(sdk.captureMessage).toHaveBeenCalledTimes(1);
+        expect(events.at(-1)).toBe('capture');
+        expect(events.join()).not.toContain('SECRET');
+        expect(events.join()).not.toContain('private');
+        reports.captureDegradation('party/connectivity', 'Party connection failed: password');
+        expect(sdk.addBreadcrumb).toHaveBeenCalledTimes(BALANCE.mpConnectivityBreadcrumbCap);
+    });
+
+    it('records breadcrumbs with no loader configured without fetching a script', () => {
+        environment.sentryLoaderUrl = '';
+        const before = document.head.querySelectorAll('script').length;
+        TestBed.inject(CrashReportService).connectivityBreadcrumb({ event: 'attempt-start', attempt: 1 });
+        expect(document.head.querySelectorAll('script').length).toBe(before);
+    });
+
     it('with no tracker configured, logs the tags and fetches nothing', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = TestBed.inject(CrashReportService);

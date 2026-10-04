@@ -1,3 +1,4 @@
+import { joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
@@ -589,6 +590,7 @@ export class PartySessionService {
     private readonly save = inject(SaveService);
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
+    private diagnosticRoomId: string | null = null;
     private readonly joinRoom = inject(JOIN_ROOM);
     private readonly relaySockets = inject(RELAY_SOCKETS);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
@@ -965,12 +967,15 @@ export class PartySessionService {
         // Asked for first, so the request overlaps the goodbye below. It
         // answers within `turnCredentialsTimeoutMs` and never rejects: no
         // credentials is a STUN-only room, exactly as before TURN existed.
-        const credentials = this.turnCredentials.current();
+        // Fetch after the diagnostic attempt starts below.
         // Trystero retains a room in its namespace cache until `leave()` has
         // finished (currently at least 99 ms). Rejoining the same code before
         // that resolves returns the room that is already shutting down.
         const leaving = this.leaveParty();
         const joiningEpoch = this.roomEpoch;
+        this.eventLog.beginAttempt(joinedBy);
+        this.diagnosticRoomId = `party-${code}`;
+        const credentials = this.turnCredentials.current();
         const [turn] = await Promise.all([credentials, leaving]);
         // Another join/leave won while the asynchronous Trystero goodbye (or
         // the credential request) was pending. It owns the next room; this
@@ -993,8 +998,15 @@ export class PartySessionService {
         };
         let room: Room;
         try {
-            room = this.joinRoom(config, `party-${code}`);
+            room = this.joinRoom(config, `party-${code}`, {
+                onJoinError: details => {
+                    if (this.roomEpoch !== joiningEpoch) return;
+                    this.eventLog.pairingFailure(joinFailureCategory(details.error));
+                },
+            });
         } catch {
+            this.eventLog.pairingFailure('unavailable');
+            this.eventLog.endAttempt();
             this._unavailable.set(true);
             return false;
         }
@@ -1010,6 +1022,7 @@ export class PartySessionService {
         this.eventLog.system('party', 'join', { detail: joinedBy });
         this.eventLog.noteTurn(turn !== null);
         this.eventLog.relaySockets(this.relaySockets);
+        this.eventLog.watchRelaySockets(this.relaySockets);
         const isCurrentRoom = (): boolean => this.room === room;
         // Every channel goes through this, so a refused peer (`MAX_PEERS`)
         // reaches no handler — including a channel added after this line.
@@ -1472,6 +1485,7 @@ export class PartySessionService {
      * it first and then re-remembers, so a join never loses its own code.
      */
     async leaveParty(): Promise<void> {
+        this.eventLog.endAttempt();
         forgetParty();
         const room = this.room;
         this.room = null;
@@ -2470,17 +2484,26 @@ export class PartySessionService {
             return;
         }
         if (connection) this.eventLog.bindPeerConnection(peerId, connection);
+        this.eventLog.noteConnectedPeerCount(Object.keys(this.room?.getPeers() ?? {}).length);
     }
 
     async connectionDiagnostics(): Promise<PartyConnectionDiagnostics> {
         const room = this.room;
         const joinedAt = this.joinedAt;
+        const epoch = this.roomEpoch;
         const connections = this._peerConnections();
         const peers: PeerDiagnostics[] = [];
         for (const [peerId, connection] of Object.entries(room?.getPeers() ?? {})) {
             let link = UNKNOWN_LINK;
             try {
-                link = summarizeLinkStats(await connection.getStats());
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                try {
+                    const stats = await Promise.race([
+                        connection.getStats(),
+                        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), BALANCE.mpDiagnosticStatsTimeoutMs); }),
+                    ]);
+                    if (stats) link = summarizeLinkStats(stats);
+                } finally { clearTimeout(timer); }
             } catch {
                 // Kept as unknown (see above).
             }
@@ -2496,6 +2519,8 @@ export class PartySessionService {
                         : null,
             });
         }
+        if (epoch !== this.roomEpoch) return this.connectionDiagnostics();
+        this.eventLog.noteConnectedPeerCount(Object.keys(room?.getPeers() ?? {}).length);
         const connectedAfterJoin = peers
             .map(peer => peer.connectedAfterJoinMs)
             .filter((ms): ms is number => ms !== null);
@@ -2506,6 +2531,8 @@ export class PartySessionService {
             // Diagnostics must not throw because a relay map could not be read.
         }
         return {
+            roomId: this.diagnosticRoomId,
+            attempts: this.eventLog.attemptSnapshots(),
             measuredAt: new Date().toISOString(),
             joinedBy: this.joinedBy,
             firstPeerAfterJoinMs: connectedAfterJoin.length ? Math.min(...connectedAfterJoin) : null,
