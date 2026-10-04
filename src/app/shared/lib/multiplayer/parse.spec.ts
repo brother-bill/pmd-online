@@ -770,6 +770,46 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    describe('hostFirstClear (owner, 2026-10-05: the host\'s first clear caps the party)', () => {
+        const start = { dungeonId: 'tiny-woods', runSeed: 9, floor: 2 };
+
+        it('passes the host\'s first clear through', () => {
+            const payload = { ...start, hostFirstClear: true };
+            expect(parseRunStart(JSON.parse(JSON.stringify(payload)))).toEqual(payload);
+        });
+
+        it('reads an explicit false as no field at all', () => {
+            expect(parseRunStart({ ...start, hostFirstClear: false })).toEqual(start);
+        });
+
+        it('refuses anything but a real boolean, rather than guessing a cap', () => {
+            for (const hostFirstClear of ['true', 1, 0, null, {}, []]) {
+                expect(parseRunStart({ ...start, hostFirstClear }), String(hostFirstClear)).toBeNull();
+            }
+        });
+
+        it('a host on an older build (no field) parses exactly as before', () => {
+            const parsed = parseRunStart(start);
+            expect(parsed).toEqual(start);
+            expect(parsed).not.toHaveProperty('hostFirstClear');
+        });
+
+        it('is purely additive: every field an older peer reads is unchanged beside it', () => {
+            // An older follower reads the fields it knows and drops the rest,
+            // so the run it builds from this payload is the run it always built.
+            const { hostFirstClear, ...rest } = parseRunStart({ ...start, hostFirstClear: true })!;
+            expect(hostFirstClear).toBe(true);
+            expect(rest).toEqual(parseRunStart(start));
+        });
+
+        it('rides a whereabouts answer the same way', () => {
+            const run = { ...start, hostFirstClear: true };
+            expect(parseWhereabouts({ location: 'dungeon', run })).toEqual({ location: 'dungeon', run });
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, hostFirstClear: 'yes' } }))
+                .toBeNull();
+        });
+    });
+
     it('never throws, and refuses a run start with no dungeon or seed', () => {
         for (const raw of HOSTILE) {
             expect(() => parseRunStart(raw)).not.toThrow();

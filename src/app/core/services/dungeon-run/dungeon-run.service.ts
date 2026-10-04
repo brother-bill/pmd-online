@@ -358,6 +358,7 @@ export class DungeonRunService {
     startRun(def: DungeonDef, runSeed?: number): void {
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._hostFirstClear = false;
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._pitFloor.set(0);
@@ -389,6 +390,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(bout.id);
         this._sparring.set(null);
         this._dojoUnrestricted.set(unrestricted);
+        this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
         return true;
@@ -473,6 +475,7 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
+        this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
         return true;
@@ -499,6 +502,8 @@ export class DungeonRunService {
      *
      * The mission plan is retained: a late joiner needs the same physical
      * objectives before the floor snapshot tells it which are already done.
+     * So is the host's first-clear word: whoever answers, a rejoiner enters
+     * under the same cap as the party it is rejoining.
      */
     describeForParty(floor: number): RunStartPayload | null {
         if (this.isDojo()) return null;
@@ -510,6 +515,7 @@ export class DungeonRunService {
         if (floor > 1) payload.floor = floor;
         const weekKey = this._raidWeekKey();
         if (weekKey !== null) payload.raidWeekKey = weekKey;
+        if (this.hostFirstClear()) payload.hostFirstClear = true;
         return payload;
     }
 
@@ -521,6 +527,7 @@ export class DungeonRunService {
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
+        this._hostFirstClear = false;
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
     }
@@ -563,6 +570,7 @@ export class DungeonRunService {
         this._joiningInProgress = false;
         this._missionPlan = null;
         this._sharedMissions = null;
+        this._hostFirstClear = false;
     }
 
     /** Arm a quicksave resume before changing to the dungeon scene. */
@@ -633,6 +641,24 @@ export class DungeonRunService {
 
     missionPlan(): DungeonMissionPlan | null {
         return this._missionPlan;
+    }
+
+    /**
+     * The run's host has not cleared this dungeon (`RunStartPayload.
+     * hostFirstClear`, owner 2026-10-05): the whole party enters under the
+     * first-clear cap. The starter sets it from its own record as it
+     * broadcasts; a follower from the payload it obeyed. Every run start
+     * clears it, so it can only ever describe the run it was set for.
+     */
+    private _hostFirstClear = false;
+
+    setHostFirstClear(firstClear: boolean): void {
+        this._hostFirstClear = firstClear;
+    }
+
+    /** Only an expedition carries it — the pit and a raid have their own entry rule. */
+    hostFirstClear(): boolean {
+        return this._hostFirstClear && this.capRunKind() === 'expedition';
     }
 
     /** Mixed-build bridge; new party runs carry owner-aware missionPlan. */

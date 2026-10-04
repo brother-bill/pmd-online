@@ -262,6 +262,10 @@ export const FISHING_3D = {
         /** The cast: the bobber's flight from the rod tip, and the throw's hold. */
         castMs: 700,
         castArcHeight: 2.2,
+        /** The bobber hangs this far under the rod tip, before a cast and once reeled in. */
+        bobberHang: 0.55,
+        /** The reel-in's little hop back from the water to the rod tip (its time is BALANCE's). */
+        reelArcHeight: 0.6,
         /** The bite yanks the bobber this far under. */
         biteDepth: 0.28,
         /** Fake nibbles while waiting: a dip this deep, once per period (cosmetic, unseeded). */

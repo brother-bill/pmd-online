@@ -192,7 +192,8 @@
                 "affects": "Entering at Lv {{level}}: {{names}}",
                 "member": "{{species}} (Lv {{level}})",
                 "affects_none": "Nobody in your party is above it.",
-                "terms": "Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts."
+                "terms": "Moves are kept, and EXP still counts toward each Pokémon's real level. Clear it once and the cap lifts.",
+                "party_host": "You lead this run and have not cleared it yet, so everyone entering with you is capped to Lv {{level}}, even teammates who have cleared it."
             },
             "raid_rule": {
                 "claim": "Win, and one teammate who has not claimed this week takes {{boss}} home.",
@@ -3381,6 +3382,7 @@
                     "action": {
                         "cast": "Cast",
                         "waiting": "Waiting for a bite…",
+                        "reeling": "Reeling in…",
                         "strike": "Catch it!"
                     },
                     "pull": {
