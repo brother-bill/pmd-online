@@ -3,7 +3,7 @@ import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
-import { generateDailyBoard, utcDayKey } from '@singularity/pmd-contracts';
+import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
@@ -82,6 +82,7 @@ import { EmoteService } from '../emote/emote.service';
 import { HubChatterService } from '../story/hub-chatter.service';
 import { findQuickChatGroup, quickChatKey } from '../../../shared/config/quick-chat.config';
 import { DailyCycleService } from '../daily/daily-cycle.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { FeatureGateService } from '../town/feature-gate.service';
 import { AssetGalleryService } from '../gallery/asset-gallery.service';
@@ -284,6 +285,7 @@ export class TestApiService {
     private readonly emotes = inject(EmoteService);
     private readonly chatter = inject(HubChatterService);
     private readonly dailyCycle = inject(DailyCycleService);
+    private readonly serverClock = inject(ServerClock);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly gallery = inject(AssetGalleryService);
@@ -1281,7 +1283,8 @@ export class TestApiService {
              * the state machine applies (false = refused).
              */
             completeMission: (id: string) => this.save.completeMission(id, {}),
-            todaysBoard: () => generateDailyBoard(utcDayKey(new Date())),
+            /** The board for today's game day on `ServerClock`. */
+            todaysBoard: () => generateDailyBoard(this.serverClock.gameDay()),
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;
@@ -1486,6 +1489,7 @@ export class TestApiService {
                 }
 
                 this.bindings.reset();
+                this.serverClock.unpin();
                 this.chat.resetSession();
                 this.session.unstageWorld();
                 await this.emotes.refresh();
@@ -1617,6 +1621,21 @@ export class TestApiService {
              * the local computation — instead of guessing from the sprite.
              */
             dailyCycle: async () => this.dailyCycle.resolve(),
+            /**
+             * Pin `ServerClock`: `offsetMs` from this device's clock and/or
+             * the `trusted` flag (an omitted field keeps its value). Network
+             * syncs are ignored while pinned; `resetGame` releases the pin.
+             * Returns `serverClockState()`.
+             *
+             *   __pmdTestApi.serverClock({ trusted: true })
+             *   __pmdTestApi.serverClock({ offsetMs: 3_600_000 })
+             */
+            serverClock: (opts: { offsetMs?: number; trusted?: boolean } = {}) => {
+                this.serverClock.pin(opts);
+                return this.serverClock.state();
+            },
+            /** `now`, `offsetMs`, `trusted`, `gameDay`, `gameWeek`, … */
+            serverClockState: () => this.serverClock.state(),
             /**
              * Whether today's Daily Dig has already been played, per the
              * record that survives a reload, plus what it scored and paid.

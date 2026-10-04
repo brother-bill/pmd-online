@@ -1,25 +1,25 @@
-import { Injectable, signal } from '@angular/core';
-import {
-    RAID_SCHEDULE,
-    RaidResponseSchema,
-    raidForWeek,
-    raidWeekKey,
-} from '@singularity/pmd-contracts';
+import { Injectable, inject, signal } from '@angular/core';
+import { RAID_SCHEDULE, RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
+import { DAILY } from '../../../shared/config/balance.config';
+import { ServerClock } from '../clock/server-clock.service';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
     weekKey: string;
     raid: RaidWeek;
-    /** 'server' = api-time's clock; 'local' = this device's clock (offline). */
+    /**
+     * 'server' = api-time's answer, or the game week on its clock
+     * (`ServerClock.trusted`); 'local' = this device's clock (offline).
+     */
     source: 'server' | 'local';
 }
 
 /**
  * Which weekly raid is live.
  *
- * `raidForWeek` is a pure function of the clock, and a client clock is
+ * The raid is a pure function of the clock, and a client clock is
  * neither trustworthy nor necessarily correct — a device that is a day fast,
  * or two players either side of a Monday 00:00 UTC boundary, would resolve
  * DIFFERENT legendaries and then start the same seeded run against different
@@ -34,9 +34,22 @@ export interface ResolvedRaidWeek {
  *
  * Cached for the process lifetime of a week key: the schedule changes at most
  * once a week, so re-asking on every hub entry is pure noise.
+ *
+ * ## The week is the game week, 2026-10-04 (#1453)
+ *
+ * The week rolls with the game day, on Monday at 02:00 New York time, read
+ * off `ServerClock` (`gameWeekKey(clock.now())`). `GET /pmd/raid`'s answer
+ * is taken when its `weekKey` is that week. When it is not and the clock is
+ * trusted, the server is an api-time still on the UTC week (it runs six or
+ * seven hours ahead of the game week every Monday), so its key is advisory
+ * like the daily's and the week is computed here, with the same
+ * `raidForWeekKey`. With an untrusted clock the server's week still wins: it
+ * is the better clock of the two.
  */
 @Injectable({ providedIn: 'root' })
 export class RaidScheduleService {
+    private readonly clock = inject(ServerClock);
+
     /** Last resolution, exposed so UI can show the boss without re-fetching. */
     readonly current = signal<ResolvedRaidWeek | null>(null);
 
@@ -46,9 +59,19 @@ export class RaidScheduleService {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }
 
-    /** The local-clock answer. Always available, never authoritative. */
-    localWeek(now: Date = new Date()): ResolvedRaidWeek {
-        return { weekKey: raidWeekKey(now), raid: raidForWeek(now), source: 'local' };
+    /**
+     * The game week on this clock, computed here. Always available.
+     * `gameWeekKey` only produces well-formed keys, so `raidForWeekKey`
+     * cannot refuse one. `source` is what the clock's trust says, as the
+     * daily cycle's is.
+     */
+    localWeek(now: Date = this.clock.now()): ResolvedRaidWeek {
+        const weekKey = gameWeekKey(now);
+        return {
+            weekKey,
+            raid: raidForWeekKey(weekKey)!,
+            source: this.clock.trusted() ? 'server' : 'local',
+        };
     }
 
     /**
@@ -57,16 +80,19 @@ export class RaidScheduleService {
      */
     async resolve(opts: { timeoutMs?: number } = {}): Promise<ResolvedRaidWeek> {
         const cached = this.current();
-        if (cached && cached.source === 'server' && cached.weekKey === raidWeekKey(new Date())) {
+        if (cached && cached.source === 'server' && cached.weekKey === this.clock.gameWeek()) {
             return cached;
         }
-        this.inFlight ??= this.fetchWeek(opts.timeoutMs ?? 4000).finally(() => {
+        this.inFlight ??= this.fetchWeek(opts.timeoutMs ?? DAILY.dayRequestTimeoutMs).finally(() => {
             this.inFlight = null;
         });
         return this.inFlight;
     }
 
     private async fetchWeek(timeoutMs: number): Promise<ResolvedRaidWeek> {
+        // The week is read off the clock, so the clock goes first (coalesced
+        // with the daily cycle's sync when both resolve on hub entry).
+        await this.clock.ensureSynced(timeoutMs);
         const fallback = this.localWeek();
         try {
             // A raid must never be what makes the hub feel broken: if api-time
@@ -94,14 +120,17 @@ export class RaidScheduleService {
                 this.current.set(fallback);
                 return fallback;
             }
-            const resolved: ResolvedRaidWeek = {
+            const server: ResolvedRaidWeek = {
                 weekKey: parsed.data.weekKey,
                 raid: parsed.data.raid,
                 source: 'server',
             };
-            if (resolved.weekKey !== fallback.weekKey) {
+            let resolved = server;
+            if (server.weekKey !== fallback.weekKey) {
+                const trusted = this.clock.trusted();
+                if (trusted) resolved = fallback;
                 console.info(
-                    `[Raid] clock skew: this device says ${fallback.weekKey}, server says ${resolved.weekKey} — using the server`,
+                    `[Raid] server says ${server.weekKey}, game week is ${fallback.weekKey} — using ${trusted ? 'the game week' : 'the server'}`,
                 );
             }
             this.current.set(resolved);
