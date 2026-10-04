@@ -206,6 +206,30 @@ describe('PMDAnimationDriver shadow masks', () => {
         expect(sprite.frame.name).toBe('Attack-Anim_000_000.png');
     });
 
+    it('repairs a standing sprite after repeated atlas losses without another play call', async () => {
+        const { fake, manager, driver, sprite } = await setup(['Idle']);
+        driver.setIdle('down');
+        const upgrade = vi.spyOn(manager, 'loadAnimations');
+        fake.deferLoads(true);
+        for (let visit = 0; visit < 2; visit++) {
+            const previous = sprite.frame;
+            fake.scene.textures.remove(manager._getAnimAtlasKey('Idle'));
+            for (const frame of fake.scene.anims.get(manager.getAnimationKey('Idle', 'down'))!.frames) {
+                frame.frame!.destroy();
+            }
+            driver.setIdle('down');
+            expect(sprite.anims.isPlaying).toBe(false);
+            fake.flush();
+            await Promise.all(upgrade.mock.results.map(result => result.value));
+            expect(sprite.anims.isPlaying).toBe(true);
+            expect(sprite.frame).not.toBe(previous);
+            expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
+            expect(sprite.frame.source).toBeTruthy();
+        }
+        expect(upgrade).toHaveBeenCalledTimes(2);
+        manager.destroy();
+    });
+
     it('preserves a caller-hidden shadow when changing a valid animation', async () => {
         const { driver, shadow } = await setup();
         driver.setIdle('down');
