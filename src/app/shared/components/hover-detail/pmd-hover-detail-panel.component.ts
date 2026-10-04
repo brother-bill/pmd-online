@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ItemIconComponent } from '../item-icon/item-icon.component';
 
 /**
  * One thing a player can DO to the item a card describes — Withdraw, Deposit,
@@ -47,6 +48,12 @@ export interface PmdHoverDetail {
     body?: string;
     /** Artwork, if the cell has any; the popout draws nothing when it fails. */
     iconUrl?: string;
+    /**
+     * An ITEM's icon, drawn through `ItemIconComponent` so the card shows
+     * the same picture the cell does (a furniture piece's own art, frame 0
+     * of a strip). Wins over `iconUrl`; a card names one or the other.
+     */
+    iconItemId?: string;
     /**
      * The item's moves, drawn as real buttons along the card's foot. Omit
      * for a card that only describes (the card is then exactly what it was
@@ -99,6 +106,7 @@ export interface PmdHoverDetail {
 @Component({
     selector: 'app-pmd-hover-detail-panel',
     standalone: true,
+    imports: [ItemIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         // No aria-hidden HERE any more: the description inside is hidden,
@@ -109,7 +117,9 @@ export interface PmdHoverDetail {
         @if (detail(); as item) {
         <div class="info" aria-hidden="true">
             <div class="head">
-                @if (item.iconUrl) {
+                @if (item.iconItemId) {
+                <app-item-icon class="art" [itemId]="item.iconItemId" />
+                } @else if (item.iconUrl) {
                 <img class="art" [src]="item.iconUrl" alt="" />
                 }
                 <div class="lines">

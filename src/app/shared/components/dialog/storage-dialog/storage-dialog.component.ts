@@ -13,7 +13,6 @@ import {
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -34,6 +33,8 @@ import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.ser
 import { ITEM_CONFIGS, ItemCategory } from '../../../types/dungeon-item-types';
 import { describeItem } from '../../../config/item-registry';
 import { slotsForQty } from '../../../lib/items/item-stacking';
+import { hasItemIcon } from '../../../lib/items/item-icon';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import {
     bagRoomFor,
     clampQty,
@@ -160,6 +161,7 @@ interface StorageCell {
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
         TravellingPokemonPaneComponent,
+        ItemIconComponent,
     ],
     template: `
         <app-pmd-dialog-frame label="Kangaskhan Storage" size="full" scroll="none">
@@ -267,11 +269,10 @@ interface StorageCell {
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(item, slot.index)">
                                 @if (hasIcon(item.itemId)) {
-                                <img
+                                <app-item-icon
                                     class="art"
-                                    [src]="iconUrl(item.itemId)"
-                                    alt=""
-                                    (error)="iconFailed(item.itemId)" />
+                                    [itemId]="item.itemId"
+                                    (failed)="iconFailed(item.itemId)" />
                                 } @else {
                                 <span class="art placeholder" aria-hidden="true">?</span>
                                 }
@@ -320,11 +321,10 @@ interface StorageCell {
                     <div class="panel-head">
                         <span class="thumb large" aria-hidden="true">
                             @if (hasIcon(cell.itemId)) {
-                            <img
+                            <app-item-icon
                                 class="art"
-                                [src]="iconUrl(cell.itemId)"
-                                alt=""
-                                (error)="iconFailed(cell.itemId)" />
+                                [itemId]="cell.itemId"
+                                (failed)="iconFailed(cell.itemId)" />
                             } @else { ? }
                         </span>
                         <div class="panel-lines">
@@ -861,7 +861,6 @@ export class StorageDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
-    private readonly assets = inject(AssetService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
@@ -1071,7 +1070,7 @@ export class StorageDialogComponent {
             title: cell.name,
             subtitle: this.cellDetail(cell),
             body: describeItem(cell.itemId),
-            iconUrl: this.hasIcon(cell.itemId) ? this.iconUrl(cell.itemId) : undefined,
+            iconItemId: this.hasIcon(cell.itemId) ? cell.itemId : undefined,
             actions: this.cardActions(cell),
         };
     });
@@ -1128,24 +1127,18 @@ export class StorageDialogComponent {
         );
     }
 
-    /** `item/<texture>.png` on the CDN — the path the board and floor use. */
-    protected iconUrl(itemId: string): string {
-        const texture = ITEM_CONFIGS[itemId]?.texture ?? '';
-        return this.assets.getAssetUrl(`item/${texture}.png`);
-    }
-
     /**
      * Item ids that have no art, so the cell draws a "?" instead of the
      * browser's broken-image glyph. Two ways in, because there are two ways
      * to have no art: an id the registry does not know (a save from a build
-     * that had it, a debug grant) has no texture to ask for at all, and a
-     * texture the CDN 404s fails later, in the `<img>`. A grid is where this
+     * that had it, a debug grant) has no icon to ask for at all, and an icon
+     * whose every link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this
      * shows: a row said the NAME and an icon says nothing.
      */
     private readonly brokenIcons = signal(new Set<string>());
 
     protected hasIcon(itemId: string): boolean {
-        return !!ITEM_CONFIGS[itemId]?.texture && !this.brokenIcons().has(itemId);
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
     }
 
     protected iconFailed(itemId: string): void {
