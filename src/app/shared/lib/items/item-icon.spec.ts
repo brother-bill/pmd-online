@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
+import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
@@ -93,7 +94,9 @@ describe('itemIconChain', () => {
                 expect(sheet.frame_width, id).toBe(sheet.frame_height);
                 expect(sheet.frames_per_row, id).toBeGreaterThan(1);
             } else {
-                expect(sheet.rows * sheet.frames_per_row, id).toBe(1);
+                // `realFramesPerRow`: a 2:1 still the manifest slices in two
+                // (objects-manifest-stills.ts) is still one picture here.
+                expect(sheet.rows * realFramesPerRow(sheet), id).toBe(1);
             }
         }
         expect(checked).toBeGreaterThan(50);

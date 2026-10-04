@@ -33,15 +33,23 @@ function at(furnitureId: string, x: number, y: number, rot: 0 | 1 | 2 | 3 = 0): 
 }
 
 describe('artSize (doc 31 §2.3)', () => {
+    // `rug_long` got real art on 2026-10-04, so the 3×1 row with no `art`
+    // these two need is built from it: a non-square footprint is what makes
+    // the rotated case say anything.
+    const artless = (): FurnitureDef => ({ ...getFurnitureDef('rug_long')!, art: undefined });
+
     it('defaults to the footprint, so every pre-D2 row draws exactly as it did', () => {
-        const rug = getFurnitureDef('rug_long')!; // 3×1, no art declared
+        const rug = artless(); // 3×1, no art declared
         expect(rug.art).toBeUndefined();
         expect(artSize(rug, 0)).toEqual({ w: 3 * CELL_PX, h: 1 * CELL_PX });
+        // …and the one real row still drawing as a labelled primitive.
+        const tiles = getFurnitureDef('floor_tiles')!;
+        expect(tiles.art).toBeUndefined();
+        expect(artSize(tiles, 0)).toEqual({ w: 2 * CELL_PX, h: 2 * CELL_PX });
     });
 
     it('follows the ROTATED footprint when it is defaulting', () => {
-        const rug = getFurnitureDef('rug_long')!;
-        expect(artSize(rug, 1)).toEqual({ w: 1 * CELL_PX, h: 3 * CELL_PX });
+        expect(artSize(artless(), 1)).toEqual({ w: 1 * CELL_PX, h: 3 * CELL_PX });
     });
 
     it('uses a declared art size as is — the statues are 32² on one cell', () => {
