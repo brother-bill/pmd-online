@@ -1,0 +1,298 @@
+{
+ "_doc": "Second batch, live on the CDN 2026-10-04. Same rules as new-furniture-2026-10-04.json. Doll_* are PMD-style Pokemon dolls (a classic PMD collectible). The Crafted_* pieces (doc 53 \u00a710, crafting chain) are listed separately for the crafting content ticket.",
+ "pieces": [
+  {
+   "asset": "Doll_Bulbasaur.None",
+   "proposedId": "doll_bulbasaur",
+   "set": "Doll",
+   "description": "cute Bulbasaur plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Doll_Charmander.None",
+   "proposedId": "doll_charmander",
+   "set": "Doll",
+   "description": "cute Charmander plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Doll_Squirtle.None",
+   "proposedId": "doll_squirtle",
+   "set": "Doll",
+   "description": "cute Squirtle plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Doll_Eevee.None",
+   "proposedId": "doll_eevee",
+   "set": "Doll",
+   "description": "cute Eevee plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Doll_Jigglypuff.None",
+   "proposedId": "doll_jigglypuff",
+   "set": "Doll",
+   "description": "cute Jigglypuff plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Doll_Togepi.None",
+   "proposedId": "doll_togepi",
+   "set": "Doll",
+   "description": "cute Togepi plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Doll_Psyduck.None",
+   "proposedId": "doll_psyduck",
+   "set": "Doll",
+   "description": "cute Psyduck plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Doll_Mudkip.None",
+   "proposedId": "doll_mudkip",
+   "set": "Doll",
+   "description": "cute Mudkip plush doll",
+   "sourcePx": {
+    "w": 24,
+    "h": 27
+   },
+   "art": {
+    "w": 16,
+    "h": 18
+   }
+  },
+  {
+   "asset": "Bath_Sink.None",
+   "proposedId": "bath_sink",
+   "set": "Bath",
+   "description": "small bathroom sink with a mirror",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Bath_Towel_Rack.None",
+   "proposedId": "bath_towel_rack",
+   "set": "Bath",
+   "description": "towel rack with a fluffy towel",
+   "sourcePx": {
+    "w": 24,
+    "h": 18
+   },
+   "art": {
+    "w": 16,
+    "h": 12
+   }
+  },
+  {
+   "asset": "Bath_Rubber_Duck.None",
+   "proposedId": "bath_rubber_duck",
+   "set": "Bath",
+   "description": "big yellow rubber duck toy",
+   "sourcePx": {
+    "w": 24,
+    "h": 24
+   },
+   "art": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  {
+   "asset": "Bath_Toilet.None",
+   "proposedId": "bath_toilet",
+   "set": "Bath",
+   "description": "white toilet",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Kitchen_Stove_Small.None",
+   "proposedId": "kitchen_stove_small",
+   "set": "Kitchen",
+   "description": "small iron kitchen stove",
+   "sourcePx": {
+    "w": 24,
+    "h": 33
+   },
+   "art": {
+    "w": 16,
+    "h": 22
+   }
+  },
+  {
+   "asset": "Kitchen_Microwave.None",
+   "proposedId": "kitchen_microwave",
+   "set": "Kitchen",
+   "description": "microwave on a little cabinet",
+   "sourcePx": {
+    "w": 24,
+    "h": 30
+   },
+   "art": {
+    "w": 16,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Kitchen_Fridge.None",
+   "proposedId": "kitchen_fridge",
+   "set": "Kitchen",
+   "description": "tall white refrigerator",
+   "sourcePx": {
+    "w": 24,
+    "h": 36
+   },
+   "art": {
+    "w": 16,
+    "h": 24
+   }
+  },
+  {
+   "asset": "Snorlax_Beanbag.None",
+   "proposedId": "snorlax_beanbag",
+   "set": "Snorlax",
+   "description": "huge round beanbag shaped like Snorlax",
+   "sourcePx": {
+    "w": 48,
+    "h": 45
+   },
+   "art": {
+    "w": 32,
+    "h": 30
+   }
+  },
+  {
+   "asset": "Pool_Table.None",
+   "proposedId": "pool_table",
+   "set": "Pool",
+   "description": "small green pool table",
+   "sourcePx": {
+    "w": 48,
+    "h": 30
+   },
+   "art": {
+    "w": 32,
+    "h": 20
+   }
+  },
+  {
+   "asset": "Bed_Canopy.None",
+   "proposedId": "bed_canopy",
+   "set": "Bed",
+   "description": "canopy bed with pink curtains",
+   "sourcePx": {
+    "w": 48,
+    "h": 48
+   },
+   "art": {
+    "w": 32,
+    "h": 32
+   }
+  }
+ ],
+ "craftedForDoc53": {
+  "Crafted_Clay_Planter.None": {
+   "sourcePx": "24x27"
+  },
+  "Crafted_Clay_Vase.None": {
+   "sourcePx": "24x30"
+  },
+  "Crafted_Cloth_Banner.None": {
+   "sourcePx": "24x27"
+  },
+  "Crafted_Fiber_Mat.None": {
+   "sourcePx": "24x15"
+  },
+  "Crafted_Glass_Lamp.None": {
+   "sourcePx": "24x30"
+  },
+  "Crafted_Iron_Lantern.None": {
+   "sourcePx": "24x36"
+  },
+  "Crafted_Patchwork_Bed.None": {
+   "sourcePx": "48x33"
+  },
+  "Crafted_Plank_Shelf.None": {
+   "sourcePx": "24x21"
+  },
+  "Crafted_Plank_Table.None": {
+   "sourcePx": "48x39"
+  },
+  "Crafted_Rustic_Stool.None": {
+   "sourcePx": "24x27"
+  },
+  "Crafted_Twig_Wreath.None": {
+   "sourcePx": "24x24"
+  },
+  "Crafted_Woven_Basket.None": {
+   "sourcePx": "24x24"
+  },
+  "Crafted_Yarn_Cushion.None": {
+   "sourcePx": "24x21"
+  }
+ }
+}
