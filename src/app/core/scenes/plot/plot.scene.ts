@@ -639,9 +639,10 @@ export class PlotScene extends DistrictScene {
             if (!def) continue;
             const texture = propKey(def);
             if (!this.textures.exists(texture)) continue;
-            this.add
+            const sprite = this.add
                 .image(at.x + piece.dx, at.y + piece.dy, texture)
                 .setDepth(DISTRICT_DEPTHS.prop);
+            this.registerLightingArt({ sprite, kind: 'surface' });
         }
 
         try {
