@@ -75,7 +75,7 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
         manager.show('self', 'hello');
         manager.updatePositions(speakerAt);
         expect(manager.count()).toBe(1);
-        // Phaser GameObject.destroy clears visible; Sprite.preDestroy clears texture.
+        // Phaser GameObject.destroy clears visible; an evicted texture may also be absent.
         sprite.visible = false;
         sprite.texture = undefined;
         manager.updatePositions(speakerAt);
