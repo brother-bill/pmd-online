@@ -1,5 +1,6 @@
 // PokemonSpriteManager.ts (updated sections)
 import type { Scene } from 'phaser';
+import { hasLiveAnimationFrames } from './animation-lifetime';
 import { spriteLoadMeter } from './sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../../config/sprite-animation-sets';
 import type { OffsetData } from './accessory-pose';
@@ -123,16 +124,8 @@ export class PokemonSpriteManager {
     private static readonly refCounts = new WeakMap<object, Map<string, number>>();
     /** This manager's registry's holder counts — see `refCounts`. */
     private readonly counts: Map<string, number>;
-    /**
-     * Set by `destroy()`. Phaser's loader is shared by the whole scene and a
-     * file already in flight cannot be pulled back, so a load queued by this
-     * manager can still finish after `destroy()` has already run
-     * `releaseHeld()` and zeroed its keys out of `counts`. The `complete`
-     * callbacks below check this flag and, when set, hand the just-arrived
-     * atlases straight to `releaseKeysDirect` instead of registering them as
-     * new holds — otherwise `createAnimations()` would `hold()` them fresh
-     * with no `destroy()` left to ever call again, pinning them forever.
-     */
+    /** Eviction waits for active loader passes before relinquishing their warm art. */
+    private activeLoads = 0;
     private destroyed = false;
     /** Set when `initialize()` found no manifest — a 404, not "not yet". */
     private manifestMissing = false;
@@ -234,11 +227,11 @@ export class PokemonSpriteManager {
         return !!this.manifest?.variants[v]?.animations[animName];
     }
 
-    /** True once the atlases for `animName` have been queued for the variant. */
-    hasAnimationLoaded(animName: string, variantId?: string): boolean {
-        return (this.queuedAnimations.get(variantId ?? this.currentVariant) ?? new Set()).has(
-            animName,
-        );
+    /** Queuing is not success: failed or evicted atlases must be loadable again. */
+    hasAnimationLoaded(animName: string, variantId = this.currentVariant): boolean {
+        const files = this.manifest?.variants[variantId]?.animations[animName]?.files;
+        return !!files?.Anim && this.scene.textures.exists(this.getAnimKey(animName, variantId)) &&
+            (!files.Shadow || this.scene.textures.exists(this.getShadowKey(animName, variantId)));
     }
 
     preloadManifest(): void {
@@ -357,18 +350,17 @@ export class PokemonSpriteManager {
         variantId: string,
         opts?: { animations?: readonly string[] },
     ): Promise<void> {
-        if (!this.manifest) return;
+        if (this.destroyed || !this.manifest) return;
 
         const variant = this.manifest.variants[variantId];
         if (!variant) return;
 
-        if (this.loadedVariants.has(variantId)) {
+        if (this.loadedVariants.has(variantId) &&
+            this.getRequestedAnimationNames(variantId).every(name => this.hasAnimationLoaded(name, variantId))) {
             this.currentVariant = variantId;
             this.notifyVariantChange();
             return;
         }
-
-        const before = new Set(this.held);
 
         // AnimData.xml
         const animDataKey = this.getAnimDataKey(variantId);
@@ -382,23 +374,12 @@ export class PokemonSpriteManager {
             opts?.animations ??
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
         this.queueAnimationFiles(variantId, this.scopedNames(variantId, animationSet));
-        const batchIds = [...this.held].filter(id => !before.has(id));
-
-        return new Promise(resolve => {
-            this.scene.load.once('complete', () => {
-                if (this.destroyed) {
-                    this.releaseKeysDirect(batchIds);
-                    resolve(undefined);
-                    return;
-                }
-                this.loadedVariants.add(variantId);
-                this.currentVariant = variantId;
-                this.parseAnimationData(variantId);
-                this.createAnimations(variantId);
-                this.notifyVariantChange();
-                resolve(undefined);
-            });
-            this.scene.load.start();
+        return this.runLoad(() => {
+            this.loadedVariants.add(variantId);
+            this.currentVariant = variantId;
+            this.parseAnimationData(variantId);
+            this.createAnimations(variantId);
+            this.notifyVariantChange();
         });
     }
 
@@ -422,7 +403,7 @@ export class PokemonSpriteManager {
         variantId = this.currentVariant,
     ): Promise<void> {
         const variant = this.manifest?.variants[variantId];
-        if (!variant) return;
+        if (this.destroyed || !variant) return;
 
         const waits: Promise<void>[] = [];
         const missing: string[] = [];
@@ -433,7 +414,10 @@ export class PokemonSpriteManager {
                 waits.push(pending);
                 continue;
             }
-            if (this.hasAnimationLoaded(animName, variantId)) continue;
+            if (this.hasAnimationLoaded(animName, variantId)) {
+                this.createAnimations(variantId, [animName]);
+                continue;
+            }
             missing.push(animName);
         }
 
@@ -441,27 +425,49 @@ export class PokemonSpriteManager {
             // Widen the manager's scope so a later variant switch carries
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
-            const before = new Set(this.held);
             this.queueAnimationFiles(variantId, missing);
-            const batchIds = [...this.held].filter(id => !before.has(id));
-            const load = new Promise<void>(resolve => {
-                this.scene.load.once('complete', () => {
-                    for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
-                    if (this.destroyed) {
-                        this.releaseKeysDirect(batchIds);
-                        resolve();
-                        return;
-                    }
-                    this.createAnimations(variantId, missing);
-                    resolve();
-                });
-                this.scene.load.start();
+            const load = this.runLoad(() => {
+                this.parseAnimationData(variantId);
+                this.createAnimations(variantId, missing);
+            }).finally(() => {
+                for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
             });
             for (const n of missing) this.pendingAnimations.set(`${variantId}:${n}`, load);
             waits.push(load);
         }
 
         await Promise.all(waits);
+    }
+
+    /** A scene shutdown aborts a pass; it never emits loader complete afterwards. */
+    private runLoad(complete: () => void): Promise<void> {
+        this.activeLoads++;
+        return new Promise<void>((resolve, reject) => {
+            let settled = false;
+            const finish = (aborted: boolean) => {
+                if (settled) return;
+                settled = true;
+                this.scene.load.off?.('complete', onComplete);
+                this.scene.events?.off('shutdown', onShutdown);
+                try {
+                    if (aborted) reject(new Error(`Sprite load interrupted for ${this.pokemonId}`));
+                    else {
+                        if (!this.destroyed) complete();
+                        resolve();
+                    }
+                } catch (error) {
+                    reject(error);
+                } finally {
+                    this.activeLoads--;
+                    if (this.destroyed && this.activeLoads === 0) this.releaseHeld();
+                }
+            };
+            const onComplete = () => finish(false);
+            const onShutdown = () => finish(true);
+            this.scene.load.once('complete', onComplete);
+            this.scene.events?.on('shutdown', onShutdown);
+            this.scene.load.start();
+        });
     }
 
     /**
@@ -512,7 +518,7 @@ export class PokemonSpriteManager {
 
     /**
      * Queue the Anim/Shadow atlases and offset JSON for each animation and
-     * record it as loaded for the variant. Shared by the initial variant
+     * record the request for the variant. Shared by the initial variant
      * load and `loadAnimations`; the caller owns starting the loader.
      */
     private queueAnimationFiles(variantId: string, animNames: readonly string[]): void {
@@ -529,7 +535,7 @@ export class PokemonSpriteManager {
             if (animData.files.Anim) {
                 const key = this.getAnimKey(animName, variantId);
                 this.hold('tex', key);
-                this.scene.load.atlas(
+                if (!this.scene.textures.exists(key)) this.scene.load.atlas(
                     key,
                     this.url(`${rel}${animData.files.Anim.image}`),
                     this.url(`${rel}${animData.files.Anim.json}`),
@@ -538,7 +544,7 @@ export class PokemonSpriteManager {
             if (animData.files.Shadow) {
                 const key = this.getShadowKey(animName, variantId);
                 this.hold('tex', key);
-                this.scene.load.atlas(
+                if (!this.scene.textures.exists(key)) this.scene.load.atlas(
                     key,
                     this.url(`${rel}${animData.files.Shadow.image}`),
                     this.url(`${rel}${animData.files.Shadow.json}`),
@@ -645,6 +651,8 @@ export class PokemonSpriteManager {
                         suffix: '.png',
                     });
 
+                    if (this.scene.anims.exists(animKey) &&
+                        !hasLiveAnimationFrames(this.scene.anims.get(animKey))) this.scene.anims.remove(animKey);
                     if (!this.scene.anims.exists(animKey)) {
                         this.scene.anims.create({
                             key: animKey,
@@ -673,6 +681,8 @@ export class PokemonSpriteManager {
                         suffix: '.png',
                     });
 
+                    if (this.scene.anims.exists(shadowKey) &&
+                        !hasLiveAnimationFrames(this.scene.anims.get(shadowKey))) this.scene.anims.remove(shadowKey);
                     if (!this.scene.anims.exists(shadowKey)) {
                         this.scene.anims.create({
                             key: shadowKey,
@@ -696,7 +706,8 @@ export class PokemonSpriteManager {
             console.error(`Variant ${variantId} does not exist`);
             return;
         }
-        if (variantId === this.currentVariant) {
+        if (variantId === this.currentVariant &&
+            this.getRequestedAnimationNames(variantId).every(name => this.hasAnimationLoaded(name, variantId))) {
             return;
         }
         await this.loadVariant(variantId);
@@ -796,7 +807,7 @@ export class PokemonSpriteManager {
         this.queuedAnimations.clear();
         this.pendingAnimations.clear();
         this.animationData = {};
-        this.releaseHeld();
+        if (this.activeLoads === 0) this.releaseHeld();
     }
 
     private releaseHeld(): void {
@@ -811,22 +822,6 @@ export class PokemonSpriteManager {
             this.removeResource(id);
         }
         this.held.clear();
-    }
-
-    /**
-     * Remove atlases/json/xml that a pending load handed to Phaser's caches
-     * AFTER this manager was already destroyed and had relinquished them in
-     * `releaseHeld()`. `counts` is the source of truth for who, if anyone,
-     * claimed the key in the meantime: a key another live manager queued in
-     * the gap already has a fresh entry there and must be left alone; a key
-     * nobody re-queued has none, which is exactly the unowned-atlas case
-     * this exists to close.
-     */
-    private releaseKeysDirect(ids: readonly string[]): void {
-        for (const id of ids) {
-            if (this.counts.has(id)) continue;
-            this.removeResource(id);
-        }
     }
 
     private removeResource(id: string): void {

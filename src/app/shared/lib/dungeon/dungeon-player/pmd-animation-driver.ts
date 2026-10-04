@@ -388,7 +388,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         // Check if at least the preferred direction or any fallback has a registered animation
         const d = this.resolvePlayableDirection(manager, animName, preferredDirection);
         const ak = manager.getAnimationKey(animName, d);
-        return this.scene.anims.exists(ak);
+        return hasLiveAnimationFrames(this.scene.anims.get(ak));
     }
 
     playAttack(direction: Direction8): void {
@@ -803,7 +803,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (request.length > 0) {
             void manager
                 .loadAnimations(request)
-                .then(() => this.showWhenBlank(direction))
+                .then(() => {
+                    if (request.every(name => manager.hasAnimationLoaded(name))) {
+                        this.upgradesRequested.delete(animName);
+                    }
+                    this.showWhenBlank(direction);
+                })
                 .catch(() => undefined);
         } else if (!playing && manager.isReady()) {
             this.degrade('no-playable-animation');
@@ -834,9 +839,9 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      */
     private showWhenBlank(direction: Direction8): void {
         if (!this.spritesAlive()) return;
-        if (this.sprite.anims.currentAnim) return;
+        if (hasLiveAnimationFrames(this.sprite.anims.currentAnim)) return;
         this.setIdle(direction);
-        if (this.sprite.anims.currentAnim) return;
+        if (hasLiveAnimationFrames(this.sprite.anims.currentAnim)) return;
         const manager = this.live();
         if (manager?.isReady() && manager.getAnimationNames().length === 0) {
             this.degrade('no-playable-animation');
@@ -858,7 +863,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             if (!this.hasFrame(this.scene, atlas, fname)) return false;
             // Also verify the animation was actually registered
             const ak = manager.getAnimationKey(animName, d);
-            return this.scene.anims.exists(ak);
+            return hasLiveAnimationFrames(this.scene.anims.get(ak));
         };
 
         // First check if requested direction exists
