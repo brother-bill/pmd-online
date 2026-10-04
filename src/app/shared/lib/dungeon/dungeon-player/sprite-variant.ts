@@ -21,6 +21,15 @@ export interface SpriteVariant {
     shiny?: boolean;
     /** Dex forme suffix — `MegaForme.forme`: 'Mega', 'Mega-X', 'Mega-Y'. */
     mega?: string;
+    /**
+     * An explicit manifest variant id ('0001' — the purple TM Kecleon,
+     * square-stations.ts `npcVariant`), for an NPC whose coat is a fixed
+     * manifest entry rather than a shiny/mega trait. It wins over the traits
+     * when the manifest has it, and it is part of `spriteVariantKey`, so the
+     * NPC gets a manager of its own — a manager's variant is shared by every
+     * sprite drawn through it.
+     */
+    variantId?: string;
 }
 
 /**
@@ -102,7 +111,7 @@ function spriteVariant(shiny: boolean, mega: string | undefined): SpriteVariant 
  * signature a changed coat rebuilds on.
  */
 export function spriteVariantKey(variant: SpriteVariant | undefined): string {
-    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}`;
+    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}`;
 }
 
 /** What a manifest variant IS, read off its name (see `variantTraits`). */
@@ -155,6 +164,10 @@ export function pickSpriteVariant(
     variants: readonly PokemonVariant[],
     want: SpriteVariant | undefined,
 ): PokemonVariant | undefined {
+    if (want?.variantId) {
+        const exact = variants.find(variant => variant.id === want.variantId);
+        if (exact) return exact;
+    }
     if (!want?.shiny && !want?.mega) return undefined;
     const plain = variants
         .map(variant => ({ variant, traits: variantTraits(variant) }))

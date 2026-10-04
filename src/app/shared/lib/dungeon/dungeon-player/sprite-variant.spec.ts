@@ -93,6 +93,16 @@ describe('pickSpriteVariant', () => {
         expect(pick(MEWTWO, { shiny: true, mega: 'Mega-Y' })).toBe('0002/0001');
     });
 
+    it('an explicit manifest variant id wins (the purple TM Kecleon is 0001)', () => {
+        expect(pick(CHARIZARD, { variantId: '0001' })).toBe('0001');
+        expect(pick(CHARIZARD, { variantId: '0000/0001' })).toBe('0000/0001');
+    });
+
+    it('an explicit id the manifest lacks falls back to the coat rules', () => {
+        expect(pick(CHARIZARD, { variantId: '0099' })).toBeUndefined();
+        expect(pick(CHARIZARD, { variantId: '0099', shiny: true })).toBe('0000/0001');
+    });
+
     it('a mega letter the CDN lacks takes the mega it has', () => {
         expect(pick(CHARIZARD, { mega: 'Mega-Y' })).toBe('0001');
         expect(pick(CHARIZARD, { shiny: true, mega: 'Mega-Y' })).toBe('0001/0001');
@@ -156,6 +166,8 @@ describe('spriteVariantKey', () => {
             spriteVariantKey({ mega: 'Mega-X' }),
             spriteVariantKey({ shiny: true, mega: 'Mega-X' }),
             spriteVariantKey({ mega: 'Mega-Y' }),
+            // a fixed NPC coat must never share a manager with the base coat
+            spriteVariantKey({ variantId: '0001' }),
         ];
         expect(keys[0]).toBe('');
         expect(new Set(keys).size).toBe(keys.length);
