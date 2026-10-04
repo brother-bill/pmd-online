@@ -2300,8 +2300,16 @@ export const BALANCE = {
     wallpaperPrice: 300,
     /** Swatches sell back for a fraction of their price (registry ratio). */
     swatchSellPrice: 60,
-    /** Kecleon Wares daily rotation: 4 entries, +1 per 2 rank tiers, cap 10. */
-    wareStockSize: { min: 4, max: 10, perRankTiers: 2 },
+    /**
+     * Kecleon Wares daily rotation: 6 entries, +1 per 2 rank tiers, cap 12.
+     *
+     * Was 4 / cap 10 while the catalogue held ~98 rows. The 2026-10-04
+     * collection more than doubled it (~220), so at the old size a given
+     * piece came round less than half as often; two more a day keeps the
+     * counter feeling stocked without showing the whole catalogue in a week.
+     * The counter is a paged grid, so the extra entries need no layout.
+     */
+    wareStockSize: { min: 6, max: 12, perRankTiers: 2 },
     /**
      * Furniture price bands by piece size (doc 22 §9). Sell-back is the
      * registry's usual ~1/4 ratio, applied in the furniture registry.

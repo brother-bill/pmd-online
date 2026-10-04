@@ -19,6 +19,7 @@ import {
 import type { SwatchDef } from './swatch-registry';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { WARES_ART_CATEGORIES, waresCategory } from './shop.config';
+import NEW_FURNITURE from '../../../../docs/art/new-furniture-2026-10-04.json';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -108,10 +109,12 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // every one of them real art on the CDN.
         // Doc 42's café batch adds eight more: seven stills (September 25)
         // and the animated `stove` strip. On 2026-10-04 thirty placeholders
-        // (weeds among them) got PixelLab art, leaving rug_long and
-        // floor_tiles as the only labelled primitives.
+        // (weeds among them) got PixelLab art, and later that day rug_long
+        // did too, with the 122-piece collection beside it — leaving
+        // floor_tiles as the only labelled primitive.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(96);
+        expect(real.length).toBe(219);
+        expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual(['floor_tiles']);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',
@@ -202,6 +205,38 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         for (const carpet of carpets) {
             expect(carpet.animated, carpet.id).toBe(true);
             expect(carpet.category, carpet.id).toBe('rugs');
+        }
+    });
+
+    it('lands every 2026-10-04 piece on the art the JSON says is on the CDN', () => {
+        // docs/art/new-furniture-2026-10-04.json is the list the art came
+        // with: the asset key, and the exact draw size (source px × 2/3).
+        // Stations with an `ownedBy` belong to the crafting ticket, and the
+        // JSON's `tent` was already the original six's, hence `tent_camping`.
+        const rowId = (proposed: string) => (proposed === 'tent' ? 'tent_camping' : proposed);
+        const ours = NEW_FURNITURE.pieces.filter(piece => !('ownedBy' in piece));
+        expect(ours.length).toBe(123);
+        for (const piece of ours) {
+            const def = getFurnitureDef(rowId(piece.proposedId));
+            expect(def, piece.proposedId).toBeDefined();
+            expect(def!.baseTexture, def!.id).toBe(piece.asset);
+            expect(def!.art, def!.id).toEqual(piece.art);
+            expect(def!.source, def!.id).toBe('wares');
+            expect(def!.shopWeight, def!.id).toBeGreaterThan(0);
+            // The sheet's width IS the footprint's: 24px a cell, drawn at 16.
+            expect(def!.footprint.w * 24, def!.id).toBe(piece.sourcePx.w);
+        }
+        for (const piece of NEW_FURNITURE.pieces.filter(piece => 'ownedBy' in piece)) {
+            expect(getFurnitureDef(piece.proposedId), piece.proposedId).toBeUndefined();
+        }
+    });
+
+    it('never offers a wall piece for the yard, and lets you walk on every rug', () => {
+        // A wall piece outdoors places nowhere (`indoors-only`), and a
+        // `surface` row outdoors would need a host the yard cannot give it.
+        for (const def of all) {
+            if (def.layer === 'wall') expect(def.outdoors, def.id).toBeUndefined();
+            if (def.layer === 'rug') expect(def.walkable, def.id).toBe(true);
         }
     });
 

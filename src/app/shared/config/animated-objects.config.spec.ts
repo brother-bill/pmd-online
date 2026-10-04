@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../testing/fixtures/objects-manifest.json';
+import {
+    STILLS_READ_AS_STRIPS,
+    realFrameSize,
+    realFramesPerRow,
+} from '../../../testing/objects-manifest-stills';
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
 import { artSize } from '../lib/home/furniture-draw';
@@ -121,7 +126,19 @@ describe('animated furniture rows resolve to a real strip', () => {
             if (!def.baseTexture) continue;
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture} is not a manifest key`).toBeDefined();
-            expect(!!def.animated, `${def.id}`).toBe(sheet!.frames_per_row > 1);
+            expect(!!def.animated, `${def.id}`).toBe(realFramesPerRow(sheet!) > 1);
+        }
+    });
+
+    it('names only stills the manifest really does misread as strips', () => {
+        // The exception list exists for the pipeline's square-frame slicing
+        // (`objects-manifest-stills.ts`). Once a key is re-cut as a still,
+        // or stops being a still prop, it has to leave the list.
+        for (const key of STILLS_READ_AS_STRIPS) {
+            const sheet = SHEETS.get(key);
+            expect(sheet, key).toBeDefined();
+            expect(sheet!.frames_per_row, `${key} is a still in the manifest now`).toBeGreaterThan(1);
+            expect(all.some(def => def.baseTexture === key && !def.animated), key).toBe(true);
         }
     });
 
@@ -169,6 +186,36 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'punching_bag', 'rug_round',
         'trophy_shelf', 'card_table', 'chess_table', 'driftwood_table', 'gummi_table', 'vase', 'weeds',
         'well', 'window',
+        // The 2026-10-04 collection (docs/art/new-furniture-2026-10-04.json),
+        // rug_long's real art among it: every row drawn at exactly 2/3.
+        'arcade_cabinet', 'bathtub', 'beach_ball', 'beach_lifebuoy', 'beach_sandcastle',
+        'beach_shell_lamp', 'beach_surfboard', 'beach_tiki_torch', 'bed_double', 'bookcase_wide',
+        'bunk_bed', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack',
+        'cafe_herb_pot', 'cafe_menu_board', 'campfire_set', 'cottage_acorn_lamp',
+        'cottage_birdhouse', 'cottage_fern', 'cottage_honey_pot', 'cottage_log_stool',
+        'cottage_mushroom_stool', 'craft_barrel_of_wood', 'crystal_cluster', 'crystal_geode',
+        'crystal_glow_shroom', 'crystal_lamp', 'crystal_stool', 'crystal_vase', 'desk_study',
+        'dining_table', 'dresser', 'explorer_bag', 'explorer_compass', 'explorer_globe',
+        'explorer_map', 'explorer_poster', 'explorer_scrolls', 'extra_armchair_leather',
+        'extra_bookcase_tall', 'extra_crates', 'extra_desk_writing', 'extra_dresser_small',
+        'extra_fireplace_small', 'extra_fireplace_tools', 'extra_globe_blue',
+        'extra_grandfather_clock', 'extra_grandfather_clock_2', 'extra_mirror_gold',
+        'extra_rug_rolled', 'extra_side_table_lamp', 'extra_succulent', 'extra_teapot',
+        'extra_wardrobe_small', 'festival_daruma', 'festival_drum', 'festival_fan',
+        'festival_koi_flag', 'festival_lantern_stand', 'festival_wind_chime', 'fireplace',
+        'fountain_stone', 'garden_beehive', 'garden_bird_bath', 'garden_lantern_post',
+        'garden_scarecrow', 'garden_sunflower', 'garden_wheelbarrow', 'hammock', 'hot_spring',
+        'kitchen_counter', 'kotatsu', 'market_stall', 'music_drum', 'music_gramophone',
+        'music_guitar', 'music_harp', 'music_stand', 'music_violin', 'piano_upright',
+        'picnic_blanket', 'pokeball_bin', 'pokeball_clock', 'pokeball_cushion', 'pokeball_lamp',
+        'pokeball_shelf', 'pokeball_stool', 'rug_long', 'sofa_cozy', 'spooky_candelabra',
+        'spooky_cauldron', 'spooky_crystal_ball', 'spooky_ghost_lamp', 'spooky_gravestone',
+        'spooky_pumpkin', 'tech_console', 'tech_lava_lamp', 'tech_pc', 'tech_radio', 'tech_speaker',
+        'tech_tv', 'tent_camping', 'toys_ball_pit', 'toys_blocks', 'toys_kite', 'toys_plush',
+        'toys_rocking_horse', 'toys_train', 'wall_calendar', 'wall_guild_tapestry', 'wall_mirror',
+        'wall_plant_shelf', 'wall_star_chart', 'wall_wreath', 'wardrobe_closet',
+        'winter_candy_cane', 'winter_cocoa', 'winter_pine', 'winter_present', 'winter_snowman',
+        'winter_stocking',
     ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
@@ -209,12 +256,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             const def = FURNITURE_REGISTRY[id];
             const sheet = SHEETS.get(def.baseTexture)!;
             expect(sheet, id).toBeDefined();
-            expect(sheet.frames_per_row, id).toBe(1);
+            expect(realFramesPerRow(sheet), id).toBe(1);
             expect(sheet.rows, id).toBe(1);
-            expect(artSize(def, 0), id).toEqual({
-                w: sheet.frame_width * 2 / 3,
-                h: sheet.frame_height * 2 / 3,
-            });
+            const frame = realFrameSize(sheet);
+            expect(artSize(def, 0), id).toEqual({ w: frame.w * 2 / 3, h: frame.h * 2 / 3 });
         }
     });
 
