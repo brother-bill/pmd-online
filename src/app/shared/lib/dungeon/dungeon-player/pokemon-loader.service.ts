@@ -86,7 +86,7 @@ export class PokemonLoaderService {
         opts?: SpriteVariant & { animations?: readonly string[] },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
-        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega };
+        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`
