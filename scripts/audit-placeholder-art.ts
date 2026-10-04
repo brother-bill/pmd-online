@@ -134,7 +134,10 @@ function scanFurniture(source: string): FurnitureLedgerInput[] {
             placeholder: true,
         });
     }
-    if (rows.length < 30) stale(`only ${rows.length} placeholder rows found`);
+    // The guard is the builder, not a count: rows shrink as art lands (thirty
+    // went at once on 2026-10-04), and zero is the goal. What would make this
+    // scan silently empty is the builder being renamed.
+    if (!/\bfunction placeholder\(/.test(source)) stale(`no placeholder() builder in ${FURNITURE_SRC}`);
     return rows;
 }
 

@@ -211,7 +211,7 @@ describe('the yard draws its placed pieces on the outdoor map (doc 31 §2.3)', (
 
     it('falls back to a labelled primitive for a row with no art yet', () => {
         // Placeholders are a first-class state (doc 22 §8) outdoors too.
-        const { added } = build(yard([at('well', 1, 1)]));
+        const { added } = build(yard([at('floor_tiles', 1, 1)]));
         const box = added.find(a => a.kind === 'rectangle');
         expect(box, 'no placeholder box').toBeDefined();
         // A diagram of where a piece goes: the FOOTPRINT, centred, no shadow.
@@ -298,7 +298,7 @@ describe('placed yard artwork participates in outdoor lighting', () => {
     it.each([false, true])('lights still art while excluding labels, placeholders and shadows (blob: %s)', blob => {
         const { added, visit, draw, events } = lightingYard();
         const lighting = visit();
-        const set = draw(yard([at('statue_guild', 0, 0), at('well', 2, 2)]), {
+        const set = draw(yard([at('statue_guild', 0, 0), at('floor_tiles', 2, 2)]), {
             shadow: blob ? { texture: 'shadow-blob', frame: '__BASE' } : null,
         });
         events.emit('postupdate');
@@ -500,15 +500,15 @@ describe('yardPropDepth — ground is under the walker, standing props sort by r
  */
 describe('a placeholder on the plot is a diagram with the piece NAME on it', () => {
     it('writes the name, never a bare art label', () => {
-        const { added } = build(yard([at('well', 1, 1)]));
+        const { added } = build(yard([at('floor_tiles', 1, 1)]));
         const labels = added.filter(a => a.kind === 'text');
         expect(labels).toHaveLength(1); // the caption; PLACEHOLDER is ?debug
-        expect(labels[0].args[0]).toBe(getFurnitureDef('well')!.label);
+        expect(labels[0].args[0]).toBe(getFurnitureDef('floor_tiles')!.label);
         expect(String(labels[0].args[0]).toLowerCase()).not.toBe('art');
     });
 
     it('wraps the name to the footprint instead of spilling across neighbours', () => {
-        const { added } = build(yard([at('well', 1, 1)]));
+        const { added } = build(yard([at('floor_tiles', 1, 1)]));
         const style = added.find(a => a.kind === 'text')!.args[2] as {
             wordWrap?: { width: number };
         };
@@ -517,7 +517,7 @@ describe('a placeholder on the plot is a diagram with the piece NAME on it', () 
 
     it('draws a second, inset outline — the thing no real prop has', () => {
         // One box is a squashed sprite; two concentric boxes are a diagram.
-        const boxes = build(yard([at('well', 1, 1)])).added.filter(a => a.kind === 'rectangle');
+        const boxes = build(yard([at('floor_tiles', 1, 1)])).added.filter(a => a.kind === 'rectangle');
         expect(boxes).toHaveLength(2);
         expect(boxes[0].x).toBe(boxes[1].x);
         expect(boxes[0].y).toBe(boxes[1].y);

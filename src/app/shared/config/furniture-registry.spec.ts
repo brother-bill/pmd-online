@@ -105,13 +105,13 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
     it('unlocks the dump stills and the three statues as real art (doc 31 D1)', () => {
         // 50 at D1 (6 originals + 10 flower strips + 34 unlocked), the three
         // D3 carpets, and D4's five Wild flower variants (doc 31 §2.1) —
-        // every one of them real art on the CDN. D4's `weeds` is NOT in this
-        // count: it is the one new row with no art drawn for it yet, and a
-        // labelled placeholder is what doc 22 §8 says to ship until there is.
+        // every one of them real art on the CDN.
         // Doc 42's café batch adds eight more: seven stills (September 25)
-        // and the animated `stove` strip.
+        // and the animated `stove` strip. On 2026-10-04 thirty placeholders
+        // (weeds among them) got PixelLab art, leaving rug_long and
+        // floor_tiles as the only labelled primitives.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(66);
+        expect(real.length).toBe(96);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
             'stump_chair', 'stump_chair_indoors', 'stump_table', 'stump_table_indoors',
