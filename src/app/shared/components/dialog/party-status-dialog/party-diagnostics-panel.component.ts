@@ -200,19 +200,14 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
                 border: 1px solid rgba(255, 255, 255, 0.5);
                 font: inherit;
                 line-height: 1.35;
-                padding: 4px 6px;
+                /* Clears the dialogs' one inset focus ring (styles.scss). */
+                padding: 6px 8px;
             }
 
             .fallback textarea {
                 max-height: calc(26vh * var(--ui-dialog-zoom-inv));
                 min-height: 120px;
                 resize: vertical;
-            }
-
-            .room-id:focus-visible,
-            .fallback textarea:focus-visible {
-                outline: 2px solid var(--pmd-gold-bright);
-                outline-offset: 1px;
             }
 
             .attempt {
