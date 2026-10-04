@@ -16,6 +16,8 @@ interface FakeRoom {
     onPeerLeave?: (peerId: string) => void;
     makeAction: (name: string) => Action;
     leave: ReturnType<typeof vi.fn>;
+    /** Trystero's live peer map; the session counts connected peers from it on leave. */
+    getPeers: () => Record<string, unknown>;
 }
 
 /** Injection-scoped bus: stale callbacks deliberately remain callable after leave. */
@@ -24,6 +26,7 @@ function partyBus(): FakeRoom[] {
     const fake = (() => {
         const room: FakeRoom = {
             peerId: `peer-${rooms.length}`, actions: new Map(), leave: vi.fn(),
+            getPeers: () => Object.fromEntries(rooms.filter(other => other !== room).map(other => [other.peerId, {}])),
             makeAction: (name: string) => {
                 const action: Action = {
                     send: vi.fn((payload: unknown, options?: { target: string }) => {
