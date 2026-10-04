@@ -1,4 +1,14 @@
-import { SHOP_PRICING, dailyShopStock, swatchShelf } from './shop.config';
+import {
+    SHOP_PRICING,
+    dailyShopStock,
+    swatchShelf,
+    wardrobeShelf,
+    wardrobeWareAccessory,
+    wardrobeWareId,
+    waresCategory,
+} from './shop.config';
+import { ACCESSORIES, waresAccessories } from './accessories.config';
+import { getEmoteDef } from './emote-registry';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { ITEM_REGISTRY } from './item-registry';
 import { BALANCE } from './balance.config';
@@ -118,5 +128,74 @@ describe('swatchShelf (doc 22 §5.3)', () => {
     it('is stably ordered for the same clears', () => {
         const cleared = new Set(DUNGEON_REGISTRY.slice(0, 5).map(d => d.id));
         expect(swatchShelf(cleared)).toEqual(swatchShelf(cleared));
+    });
+});
+
+describe('wardrobeShelf — the Wardrobe shelf at Kecleon Wares (2026-10-04)', () => {
+    const none = new Set<string>();
+    const ids = (day: string, owned = none, refresh = 0) =>
+        wardrobeShelf(day, owned, refresh).map(entry => entry.itemKey);
+
+    it('rolls the same shelf for everyone on a day, BALANCE.wardrobeShelf pieces per slot', () => {
+        expect(wardrobeShelf('2026-10-04', none)).toEqual(wardrobeShelf('2026-10-04', none));
+        for (const day of ['2026-01-01', '2026-10-04', '2026-12-31']) {
+            const pieces = wardrobeShelf(day, none).map(entry => wardrobeWareAccessory(entry.itemKey)!);
+            expect(new Set(pieces.map(def => def.id)).size).toBe(pieces.length);
+            for (const slot of ['hat', 'face', 'neck'] as const) {
+                expect(pieces.filter(def => def.slot === slot)).toHaveLength(BALANCE.wardrobeShelf[slot]);
+            }
+        }
+    });
+
+    it('rotates between days and on a paid refresh', () => {
+        const week = ['2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07'].map(day => ids(day).join());
+        expect(new Set(week).size).toBe(week.length);
+        expect(ids('2026-10-04', none, 1)).not.toEqual(ids('2026-10-04'));
+    });
+
+    it('rotates through every piece: any 17 days hold a whole cycle of each slot', () => {
+        // The longest cycle is the hats' ceil(25 / 3) = 9 days, so any run of
+        // 2 x 9 - 1 days contains one whole cycle — and with it every piece.
+        for (const start of [Date.UTC(2026, 10, 1), Date.UTC(2027, 1, 13)]) {
+            const seen = new Set<string>();
+            for (let day = 0; day < 17; day++) {
+                const key = new Date(start + day * 86_400_000).toISOString().slice(0, 10);
+                for (const id of ids(key)) seen.add(id);
+            }
+            expect(seen.size).toBe(waresAccessories().length);
+        }
+    });
+
+    it('takes owned pieces off without changing what anyone else is offered', () => {
+        const today = ids('2026-10-04');
+        const owned = new Set([wardrobeWareAccessory(today[0])!.id]);
+        expect(ids('2026-10-04', owned)).toEqual(today.slice(1));
+    });
+
+    it('prices from BALANCE.wardrobePrice by tier, sells nothing back, and is one of a kind', () => {
+        for (let day = 1; day <= 9; day++) {
+            for (const entry of wardrobeShelf(`2026-10-0${day}`, none)) {
+                const def = wardrobeWareAccessory(entry.itemKey)!;
+                expect(entry.buyPrice).toBe(BALANCE.wardrobePrice[def.waresTier!]);
+                expect(entry.sellPrice).toBe(0);
+                expect(entry.unique).toBe(true);
+                expect(entry.qty).toBe(1);
+            }
+        }
+        expect(BALANCE.wardrobePrice.fancy).toBeGreaterThan(BALANCE.wardrobePrice.plain);
+    });
+
+    it('files its rows on the Wardrobe tab under ids no other shelf can answer for', () => {
+        for (const def of waresAccessories()) {
+            const key = wardrobeWareId(def.id);
+            expect(waresCategory(key)).toBe('wardrobe');
+            expect(SHOP_PRICING[key]).toBeUndefined();
+            expect(getEmoteDef(key)).toBeUndefined();
+        }
+        // A free or café piece is not for sale, and a bare id is not a row.
+        for (const id of ['straw-hat', 'golden-toque']) {
+            expect(wardrobeWareAccessory(wardrobeWareId(id))).toBeUndefined();
+        }
+        expect(wardrobeWareAccessory(ACCESSORIES.at(-1)!.id)).toBeUndefined();
     });
 });

@@ -40,8 +40,14 @@ export interface AccessoryDefinition {
      * piece is drawn whatever the viewer owns.
      */
     unlock?: 'free' | 'earned';
-    /** For an earned piece: the milestone that grants it — its hint is `story.wardrobe.earn.<earnedBy>`. */
+    /**
+     * For an earned piece: what grants it — a café milestone, or `'wares'`
+     * (`WARDROBE_WARES`) for a piece bought off Kecleon Wares' Wardrobe shelf.
+     * Its locked hint is `story.wardrobe.earn.<earnedBy>`.
+     */
     earnedBy?: string;
+    /** For a Wares piece: its price band, `BALANCE.wardrobePrice[waresTier]`. */
+    waresTier?: 'plain' | 'fancy';
     placement: AccessoryPlacement;
     directions?: Partial<Record<Direction8, Partial<AccessoryPlacement>>>;
     /** Applied in order after the direction override. */
