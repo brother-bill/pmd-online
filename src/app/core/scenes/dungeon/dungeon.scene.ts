@@ -9382,10 +9382,9 @@ export class DungeonScene extends BaseScene {
      * Cutscene: the WHOLE party falls in behind the walk-in target — the
      * local player's allies as live entities, and each party peer as a
      * display-only stand-in (their leader species) that walks in from the
-     * spawn tile. Peers walk to their own formation slot — the tile their
-     * real player is standing on when the scene ends — so the hand-off to
-     * the fight has nobody popping across the room. Allies (solo only, party
-     * runs are leader-only) keep the fan of four-per-row behind the leader.
+     * spawn tile. Presentation flanks stay behind this client's hero; combat
+     * slots are independent and take over only under the final whiteout.
+     * Allies (solo only, party runs are leader-only) use the same flanks.
      */
     private async walkAlliesToFlank(center: GridPosition): Promise<void> {
         const allies = (this.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
@@ -9393,7 +9392,6 @@ export class DungeonScene extends BaseScene {
             ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber())
             : [];
         const flanks = this.flankPositions(center, allies.length + peers.length);
-        const formation = this.bossFormation();
 
         const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
             if (typeof ally.cinematicWalkTo !== 'function') return;
@@ -9410,7 +9408,7 @@ export class DungeonScene extends BaseScene {
                 ? this.mpSpawnAssignments(entrance.x, entrance.y)
                 : new Map<string, GridPosition>();
         const standInWalks = peers.map(async (peer, index) => {
-            const slot = formation.get(peer.peerId) ?? flanks[allies.length + index];
+            const slot = flanks[allies.length + index];
             const from = arrivals.get(peer.peerId) ?? entrance;
             if (!slot || !from) return;
             const actor = await this.spawnCutsceneActor(
@@ -9526,6 +9524,7 @@ export class DungeonScene extends BaseScene {
      * on this floor finish. Disconnects disappear from presence naturally.
      */
     private waitForBossReaders(): Promise<void> {
+        if (!this.bossReadersActive()) return Promise.resolve();
         return new Promise(resolve => {
             const finish = () => {
                 this.events.off('update', check);
