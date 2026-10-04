@@ -35,8 +35,14 @@ import {
     gardenShelf,
     groundShelf,
     swatchShelf,
+    wardrobeShelf,
+    wardrobeWareAccessory,
     waresCategory,
 } from '../../../config/shop.config';
+import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
+import { wardrobeKey } from '../../../config/accessories.config';
+import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
+import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { BALANCE } from '../../../config/balance.config';
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainPickerData } from '../terrain-picker-dialog/terrain-picker-dialog.component';
@@ -298,6 +304,18 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                     class="art"
                                     [itemId]="item.key"
                                     (failed)="iconFailed(item.key)" />
+                                } @else if (previewFor(item.key); as preview) {
+                                <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
+                                     the viewBox's 2px margin keeps an 11px hat off
+                                     the cell's border. -->
+                                <svg class="art accessory" aria-hidden="true" focusable="false"
+                                    shape-rendering="crispEdges"
+                                    [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
+                                    @for (run of preview.runs; track $index) {
+                                    <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
+                                        [attr.fill]="run.fill" />
+                                    }
+                                </svg>
                                 } @else {
                                 <span class="art glyph" aria-hidden="true">{{
                                     glyphFor(item.key)
@@ -800,6 +818,7 @@ export class KecleonShopDialogComponent {
     private readonly progress = inject(ProgressService);
     private readonly records = inject(TownRecordsService);
     private readonly emotes = inject(EmoteService);
+    private readonly wardrobe = inject(WardrobeOwnershipService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslateService);
@@ -859,6 +878,8 @@ export class KecleonShopDialogComponent {
      * the time the purchase lands.
      */
     private day = '';
+    /** `day`, as a signal, for the one shelf that is rolled in a computed. */
+    private readonly shelfDay = signal('');
     /**
      * False until the first roll lands. The day can take a round trip to
      * api-time, and an empty shelf meanwhile must not say "sold out".
@@ -917,6 +938,18 @@ export class KecleonShopDialogComponent {
         this.kind === 'wares' ? emoteShelf(this.emotes.owned()) : [],
     );
 
+    /**
+     * The Wardrobe shelf (2026-10-04): the day's roll of accessories, less
+     * what this player already owns. Off the ownership service's `owned`
+     * signal, so a purchase takes its own row off with no refresh, and off
+     * the refresh count, so a paid refresh re-rolls it with the furniture.
+     */
+    protected readonly wardrobeRows = computed(() =>
+        this.kind === 'wares' && this.shelfDay()
+            ? wardrobeShelf(this.shelfDay(), this.wardrobe.owned(), this.refreshCount())
+            : [],
+    );
+
     /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
     private readonly hagglerDiscount = signal(0);
     /** Stock with the Haggler buy discount applied (what buy() charges). */
@@ -959,6 +992,7 @@ export class KecleonShopDialogComponent {
         ...this.pricedStock(),
         ...this.swatches(),
         ...this.garden(),
+        ...this.wardrobeRows(),
         ...this.emoteRows(),
         ...this.ground(),
     ]);
@@ -983,12 +1017,17 @@ export class KecleonShopDialogComponent {
         const buyable = this.buyable().filter(
             entry => tab === 'buy' || waresCategory(entry.itemKey) === tab,
         );
-        return buyable.map(entry => ({
+        return buyable.map(entry => this.buyRow(entry));
+    });
+
+    private buyRow(entry: ShopStockEntry): ShopRow {
+        // An emote's (or a Wardrobe piece's) cell carries its id; its NAME is
+        // an i18n key, and the shelf is built by a pure config function that
+        // cannot translate. This is the one place that can.
+        const name = this.rowName(entry.itemKey);
+        return {
             key: entry.itemKey,
-            // An emote's cell carries its id; its NAME is an i18n key, and
-            // the shelf is built by a pure config function that cannot
-            // translate. This is the one place that can.
-            name: this.rowName(entry.itemKey),
+            name,
             qty: entry.qty,
             // A swatch is one-of-a-kind; "×1" on every cell is noise. The
             // ENTRY says so, not the tab: the Floor shelf mixes floor
@@ -999,9 +1038,9 @@ export class KecleonShopDialogComponent {
             noArt: isPlaceholderFurniture(entry.itemKey),
             disabled: entry.qty === 0,
             action: 'Buy',
-            actionAria: `Buy ${entry.name} for ${entry.buyPrice}`,
-        }));
-    });
+            actionAria: `Buy ${name} for ${entry.buyPrice}`,
+        };
+    }
 
     /** The tab's own label, for the two places that name the list out loud. */
     private readonly tabLabel = computed(
@@ -1045,6 +1084,9 @@ export class KecleonShopDialogComponent {
         if (tab === 'emotes') {
             return 'Kecleon: “You’ve bought every emote I stock! Try the dojo, the pond or your garden for the rest.”';
         }
+        // A roll, but a roll you can own your way through: empty means every
+        // piece on today's shelf is already yours.
+        if (tab === 'wardrobe') return this.t('story.shop.wardrobe.empty');
         if (this.kind === 'wares') {
             return `Kecleon: “No ${this.tabLabel().toLowerCase()} on that shelf today — come back tomorrow!”`;
         }
@@ -1136,6 +1178,7 @@ export class KecleonShopDialogComponent {
         }
         const count = this.shopRefresh.getRefreshCountToday(refreshRec, this.kind, dayKey);
         this.day = dayKey;
+        this.shelfDay.set(dayKey);
         this.refreshCount.set(count);
         this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
         this.stock.set(
@@ -1174,6 +1217,12 @@ export class KecleonShopDialogComponent {
      * means "land". Everything else falls through to "?" — and says what it
      * is in the label, the info line and the menu.
      */
+    /** A Wardrobe row draws its piece's own pixels; nothing else has a preview. */
+    protected previewFor(key: string): AccessoryPreview | null {
+        const def = wardrobeWareAccessory(key);
+        return def ? accessoryPreview(def) : null;
+    }
+
     protected glyphFor(key: string): string {
         if (key === TERRAIN_WARE_ID) return '⛰';
         return getEmoteDef(key)?.glyph ?? '?';
@@ -1251,6 +1300,10 @@ export class KecleonShopDialogComponent {
     protected describe(key: string): string {
         const emote = getEmoteDef(key);
         if (emote) return this.t(`story.emote.kind.${emote.kind}`);
+        const piece = wardrobeWareAccessory(key);
+        if (piece) {
+            return this.t('story.shop.wardrobe.info', { slot: this.t(wardrobeKey(piece.slot)) });
+        }
         if (key === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.info', {
                 ground: this.t(this.terrains.def().nameKey),
@@ -1379,6 +1432,12 @@ export class KecleonShopDialogComponent {
             await this.buyEmote(entry);
             return;
         }
+        // Nor is a Wardrobe piece: it is worn, not carried, so it is owned
+        // on the town records (`WardrobeOwnershipService`), never bagged.
+        if (wardrobeWareAccessory(entry.itemKey)) {
+            await this.buyAccessory(entry);
+            return;
+        }
         // Neither is the ground under your house (doc 33 §3, W5a). Handled
         // before the bag-cap dance below for the same reason: there is no
         // slot to make room in, and `canAddToBag` would refuse a row that
@@ -1464,6 +1523,24 @@ export class KecleonShopDialogComponent {
     }
 
     /**
+     * Buy a Wardrobe piece: money first, then the grant, as `buyEmote` does —
+     * a player who is short is never granted. The grant takes the row off
+     * the shelf through `owned`; the notice says where to wear it.
+     */
+    private async buyAccessory(entry: ShopStockEntry): Promise<void> {
+        const def = wardrobeWareAccessory(entry.itemKey);
+        if (!def || this.wardrobe.owned().has(def.id)) return;
+        const paid = await this.save.spendMoney(entry.buyPrice);
+        if (!paid) {
+            this.notice.set("Kecleon: “You're a little short on Poké, friend!”");
+            return;
+        }
+        await this.wardrobe.grant([def.id]);
+        this.notice.set(this.t('story.shop.wardrobe.bought', { name: this.rowName(entry.itemKey) }));
+        await this.refresh();
+    }
+
+    /**
      * Move the base onto another camp (doc 33 §3, W5a).
      *
      * The PICKER charges, not this: the price has to be paid for the terrain
@@ -1542,11 +1619,13 @@ export class KecleonShopDialogComponent {
         this.notice.set(this.t('story.shop.refresh.done'));
     }
 
-    /** Emote cells carry an id; everything else already carries a name. */
+    /** Emote and Wardrobe cells carry an id; everything else already carries a name. */
     private rowName(itemKey: string): string {
         if (itemKey === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.name');
         }
+        const piece = wardrobeWareAccessory(itemKey);
+        if (piece) return this.t(wardrobeKey(piece.id));
         const emote = getEmoteDef(itemKey);
         return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }
@@ -1615,6 +1694,10 @@ export class KecleonShopDialogComponent {
                 })),
         );
         if (this.kind !== 'wares') return;
+        // What the Wardrobe shelf leaves off. Read here rather than once at
+        // open, so a piece granted elsewhere (a café milestone in another
+        // tab, a cloud restore) is current after any trade.
+        await this.wardrobe.load();
         // Owning the can is what takes it off the shelf, so this is read from
         // the bag AND the storeroom — a can put away in Kangaskhan's box is
         // still a can you own (doc 31 §2.1's "one-time buy").

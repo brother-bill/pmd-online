@@ -7,6 +7,7 @@ import { AppearanceService } from '../../../../core/services/appearance/appearan
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
+import { ACCESSORIES } from '../../../config/accessories.config';
 import { WardrobeDialogComponent } from './wardrobe-dialog.component';
 
 async function settle(): Promise<void> {
@@ -24,7 +25,8 @@ function key(element: HTMLElement, value: string): void {
 }
 /** The row for `id`, walking the cursor down until the list's window shows it. */
 async function reveal(id: string): Promise<HTMLButtonElement> {
-    for (let i = 0; i < 20; i++) {
+    // Every row is reachable: three "none" rows plus the whole catalogue.
+    for (let i = 0; i < ACCESSORIES.length + 3; i++) {
         const found = choices().find(button => button.textContent?.includes(`story.wardrobe.${id}`));
         if (found) return found;
         key(document.activeElement as HTMLElement, 'ArrowDown');
@@ -38,6 +40,8 @@ describe('wardrobe input and saving', () => {
     let set: ReturnType<typeof vi.fn>;
     let markDirty: ReturnType<typeof vi.fn>;
     let restoreVisibility: () => void;
+    /** What the ownership service reports — set before `beforeEach` opens the dialog. */
+    let owned = new Set<string>();
 
     beforeEach(async () => {
         pad = new Subject();
@@ -48,7 +52,7 @@ describe('wardrobe input and saving', () => {
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         TestBed.configureTestingModule({ providers: [
             { provide: AppearanceService, useValue: { get: async () => ['straw-hat'], set } },
-            { provide: WardrobeOwnershipService, useValue: { load: async () => new Set<string>() } },
+            { provide: WardrobeOwnershipService, useValue: { load: async () => owned } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: TranslationService, useValue: { instant: (value: string) => value } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
@@ -63,6 +67,7 @@ describe('wardrobe input and saving', () => {
         restoreVisibility();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         TestBed.resetTestingModule();
+        owned = new Set();
     });
 
     it('exposes a named dialog, pressed state, and one tab stop for the choices', () => {
@@ -143,5 +148,64 @@ describe('wardrobe input and saving', () => {
         const monocle = await reveal('monocle');
         expect(monocle.textContent).toContain('story.wardrobe.face');
         expect(monocle.hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('lists every piece in the catalogue, a Wares piece locked with where to buy it', async () => {
+        choices()[0].focus();
+        const seen = new Set<string>();
+        for (let i = 0; i < ACCESSORIES.length + 3; i++) {
+            for (const button of choices()) {
+                const id = /story\.wardrobe\.([a-z0-9-]+)$/m.exec(button.querySelector('.label')?.textContent ?? '')?.[1];
+                if (id) seen.add(id);
+            }
+            key(document.activeElement as HTMLElement, 'ArrowDown');
+            await settle();
+        }
+        expect(ACCESSORIES.filter(def => !seen.has(def.id)).map(def => def.id)).toEqual([]);
+        key(document.activeElement as HTMLElement, 'Home');
+        await settle();
+        const crown = await reveal('crown');
+        expect(crown.getAttribute('aria-disabled')).toBe('true');
+        expect(crown.querySelector('svg.swatch rect')).not.toBeNull();
+        crown.click();
+        await settle();
+        expect(document.querySelector('.actions [role="status"]')?.textContent).toContain('story.wardrobe.locked');
+    });
+});
+
+describe('wardrobe — a bought Wares piece', () => {
+    afterEach(() => {
+        TestBed.inject(DialogService).closeAll();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    it('is worn like any other once owned', async () => {
+        const set = vi.fn(async (_id: string, ids: string[]) => ids);
+        const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
+        Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
+        try {
+            TestBed.configureTestingModule({ providers: [
+                { provide: AppearanceService, useValue: { get: async () => [], set } },
+                { provide: WardrobeOwnershipService, useValue: { load: async () => new Set(['feather-pin']) } },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: TranslationService, useValue: { instant: (value: string) => value } },
+                { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() } },
+            ] });
+            TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Pikachu' } });
+            TestBed.inject(ApplicationRef).tick();
+            await settle();
+            choices()[0].focus();
+            const pin = await reveal('feather-pin');
+            expect(pin.hasAttribute('aria-disabled')).toBe(false);
+            pin.click();
+            await settle();
+            expect(pin.getAttribute('aria-pressed')).toBe('true');
+            document.querySelector<HTMLButtonElement>('.actions button')!.click();
+            await settle();
+            expect(set).toHaveBeenCalledExactlyOnceWith('member-a', ['feather-pin']);
+        } finally {
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        }
     });
 });
