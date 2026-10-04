@@ -3643,6 +3643,39 @@
                 "drinkBroke": "No te llega el Poké para eso.",
                 "drinkNoRoom": "Tu mochila está demasiado llena.",
                 "leaveHint": "Ve a la puerta para salir · [Esc]"
+            },
+            "party": {
+                "title": "Pista de baile",
+                "you": "Tú",
+                "unnamed": "Alguien del grupo",
+                "status": {
+                    "ready": "Entrando",
+                    "playing": "Bailando",
+                    "finished": "Terminó",
+                    "failed": "Se cayó",
+                    "left": "Se fue"
+                },
+                "stats": "{{score}} · combo {{combo}}",
+                "statsLate": "{{score}} · combo {{combo}} · entró en {{time}}",
+                "row": "{{name}}, {{status}}, puntuación {{score}}, combo {{combo}}",
+                "rowLate": "{{name}}, {{status}}, puntuación {{score}}, combo {{combo}}, entró en el {{time}} de la canción",
+                "joined": "{{name}} se unió al baile.",
+                "joinedMany": "{{count}} bailarines se unieron al baile.",
+                "left": "{{name}} dejó el baile.",
+                "leftMany": "{{count}} bailarines dejaron el baile."
+            },
+            "sync": {
+                "discovering": "Buscando el baile de tu grupo…",
+                "clock": "Sincronizando el ritmo con tu grupo…",
+                "loading": "Preparando la pista al compás de tu grupo…",
+                "startMusic": "Iniciar la música",
+                "stalled": "La música se detuvo. Volviendo al ritmo de tu grupo…",
+                "recovered": "De nuevo al ritmo de tu grupo.",
+                "alone": "Se perdió la conexión con tu grupo. Termina la canción por tu cuenta.",
+                "incompatible": "Tu grupo baila otra versión de esta canción, así que este baile es solo tuyo.",
+                "clockRefused": "No se pudo sincronizar el ritmo con tu grupo, así que este baile es solo tuyo.",
+                "failed": "La música se detuvo demasiado tiempo, así que tu baile se puntuó hasta donde llegó.",
+                "settled": "Ya bailaste esta canción con tu grupo. Así te fue."
             }
         },
         "relearner": {
