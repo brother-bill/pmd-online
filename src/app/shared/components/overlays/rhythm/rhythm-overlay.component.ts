@@ -43,6 +43,7 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
 
 import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
+import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
@@ -346,7 +347,7 @@ function rowGone(status: RhythmRowStatus): boolean {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AutoScrollOverflowDirective, RhythmPartyPanelComponent],
+    imports: [AutoScrollOverflowDirective, RhythmPartyPanelComponent, RhythmResultTallyComponent],
     template: `
         @if (rhythm.active()) {
             <div
@@ -648,17 +649,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                             </div>
                         </div>
 
-                        <dl class="tally">
-                            @for (row of tallyRows(run.tally); track row.key) {
-                                <div [attr.data-row]="row.key">
-                                    <dt>
-                                        <span class="pip" aria-hidden="true">{{ row.pip }}</span>
-                                        {{ t(row.label) }}
-                                    </dt>
-                                    <dd>{{ row.value }}</dd>
-                                </div>
-                            }
-                        </dl>
+                        <app-rhythm-result-tally [run]="run" />
 
                         @if (run.fullCombo) {
                             <p class="full-combo">{{ t('story.rhythm.ui.fullCombo') }}</p>
@@ -1380,45 +1371,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
-            .tally {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 4px 18px;
-                margin: 4px 0 10px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                text-align: left;
-            }
-            .tally div {
-                display: flex;
-                justify-content: space-between;
-                gap: 14px;
-                padding: 3px 8px;
-                border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
-            }
-            .tally dt,
-            .tally dd {
-                margin: 0;
-            }
-            .tally dd {
-                font-variant-numeric: tabular-nums;
-            }
-            .pip {
-                margin-right: 7px;
-            }
-            .tally div[data-row='perfect'] .pip {
-                color: #ffe9a8;
-            }
-            .tally div[data-row='great'] .pip {
-                color: #9dffb0;
-            }
-            .tally div[data-row='good'] .pip {
-                color: #7fe0ff;
-            }
-            .tally div[data-row='miss'] .pip {
-                color: #ff8f8f;
-            }
+            /* The tally's styles are RhythmResultTallyComponent's. */
             .full-combo {
                 margin: 0 0 10px;
                 padding: 5px 0;
@@ -1497,7 +1450,8 @@ function rowGone(status: RhythmRowStatus): boolean {
 
                 /* …and the results panel has to fit the same strip. Every
                    line here removes HEIGHT: a 6-row tally becomes two rows
-                   of three, the ring loses 20px, and "Notes hit 0/98" goes
+                   of three (RhythmResultTallyComponent's half of this
+                   query), the ring loses 20px, and "Notes hit 0/98" goes
                    because the tally under it says the same thing row by
                    row. Nothing is cut: probed on a 390x844 phone, the
                    panel's content and its box both measure 375 design px
@@ -1512,19 +1466,6 @@ function rowGone(status: RhythmRowStatus): boolean {
                 .verdict {
                     gap: 12px;
                     margin-bottom: 8px;
-                }
-                .tally {
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 3px 8px;
-                    margin: 0 0 6px;
-                    /* Small enough that "Best combo" stays on ONE line: a
-                       wrapped row costs another ~43px, which is what put the
-                       Again/Leave buttons under the fold when this was 12px. */
-                    font-size: calc(10px * var(--ui-font-scale, 1));
-                }
-                .tally div {
-                    padding: 2px 6px;
-                    gap: 8px;
                 }
                 .payout {
                     padding: 4px 8px;
@@ -2041,33 +1982,6 @@ export class RhythmOverlayComponent {
     /** Seconds left in the count-in, as a whole number the player can read. */
     protected countdown(): number {
         return Math.max(0, Math.ceil(-this.rhythm.songMs() / 1000));
-    }
-
-    /** The results tally, as rows — label, glyph and value in one place. */
-    protected tallyRows(tally: {
-        perfect: number;
-        great: number;
-        good: number;
-        miss: number;
-    }): { key: string; label: string; pip: string; value: number }[] {
-        return [
-            { key: 'perfect', label: 'story.rhythm.ui.judge.perfect', pip: '★', value: tally.perfect },
-            { key: 'great', label: 'story.rhythm.ui.judge.great', pip: '◆', value: tally.great },
-            { key: 'good', label: 'story.rhythm.ui.judge.good', pip: '●', value: tally.good },
-            { key: 'miss', label: 'story.rhythm.ui.judge.miss', pip: '✕', value: tally.miss },
-            {
-                key: 'maxCombo',
-                label: 'story.rhythm.ui.maxCombo',
-                pip: '⧉',
-                value: this.result()?.maxCombo ?? 0,
-            },
-            {
-                key: 'score',
-                label: 'story.rhythm.ui.finalScore',
-                pip: '⌁',
-                value: this.result()?.score ?? 0,
-            },
-        ];
     }
 
     protected async again(): Promise<void> {
