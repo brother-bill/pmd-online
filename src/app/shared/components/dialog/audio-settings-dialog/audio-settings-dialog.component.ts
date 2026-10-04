@@ -141,6 +141,28 @@ import {
                 {{ t('story.settings.interface.motionHint') }}
             </p>
 
+            <div class="row chat-row">
+                <label for="always-daytime-toggle">
+                    {{ t('story.settings.interface.daytimeLabel') }}
+                </label>
+                <input
+                    id="always-daytime-toggle"
+                    type="checkbox"
+                    aria-describedby="always-daytime-hint"
+                    [checked]="uiSettings.alwaysDaytime()"
+                    (change)="onAlwaysDaytimeToggle($event)" />
+                <span class="pct" aria-hidden="true">
+                    {{
+                        uiSettings.alwaysDaytime()
+                            ? t('story.settings.interface.daytimeOn')
+                            : t('story.settings.interface.daytimeOff')
+                    }}
+                </span>
+            </div>
+            <p id="always-daytime-hint" class="chat-hint">
+                {{ t('story.settings.interface.daytimeHint') }}
+            </p>
+
             @if (chat.chatEnabled()) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
                 <div class="row chat-row">
@@ -492,6 +514,11 @@ export class AudioSettingsDialogComponent {
 
     protected onReduceMotionToggle(event: Event): void {
         this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onAlwaysDaytimeToggle(event: Event): void {
+        this.uiSettings.setAlwaysDaytime((event.target as HTMLInputElement).checked);
         this.blip();
     }
 
