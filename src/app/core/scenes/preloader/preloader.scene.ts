@@ -374,6 +374,11 @@ export class PreloaderScene extends Scene {
     }
 
     private gateText(): string {
+        // Before the first tap the input service still defaults to keyboard.
+        // A phone must already say "Tap", not ask for a key it does not have.
+        if (this.inputDevice.device() === 'keyboard' && window.matchMedia?.('(pointer: coarse)').matches) {
+            return String(this.trans.instant('title.gate.touch'));
+        }
         return this.inputDevice.choose(
             String(this.trans.instant('title.gate.keyboard')),
             String(this.trans.instant('title.gate.gamepad')),
