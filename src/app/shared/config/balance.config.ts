@@ -2504,6 +2504,26 @@ export const BALANCE = {
         reaction: 300,
         performance: 600,
     },
+
+    // ─── The Wardrobe shelf at Kecleon Wares (2026-10-04) ───
+    /**
+     * What a Wares accessory costs, by its `waresTier`. Anchored on the other
+     * cosmetic rows: a plain piece (a beanie, a scarf) sits between a
+     * wallpaper (300) and a performance emote (600); a fancy one (a crown,
+     * a halo, a cape) is a save-up purchase, under half a medium furniture
+     * piece's 850 twice over. Nothing sells back — a worn piece is not stock.
+     */
+    wardrobePrice: {
+        plain: 450,
+        fancy: 1200,
+    },
+    /**
+     * How many of each slot's pieces the Wardrobe shelf rolls a day (and per
+     * paid refresh). Per slot, not one pool, so the 25 hats do not crowd the
+     * 10 face pieces off the shelf: at 3/2/2 every hat comes round in about
+     * nine days and every face or neck piece in five to seven.
+     */
+    wardrobeShelf: { hat: 3, face: 2, neck: 2 },
     /**
      * How long an `anim` emote holds before the sprite returns to idle.
      * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this

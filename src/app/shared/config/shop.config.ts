@@ -6,6 +6,9 @@ import { getSwatchDef, unlockedSwatches } from './swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from './emote-registry';
 import { getFurnitureDef } from './furniture-registry';
 import type { FurnitureCategory } from './furniture-registry';
+import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from './accessories.config';
+import type { AccessoryDefinition } from '../lib/dungeon/dungeon-player/accessory-pose';
+import { ACCESSORY_SLOTS } from '../lib/dungeon/dungeon-player/accessory-pose';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
@@ -49,7 +52,7 @@ export interface ShopStockEntry {
  * the swatch registry's, which is why this union is wider than
  * `FurnitureCategory` rather than the same type reused.
  */
-export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground';
+export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground' | 'wardrobe';
 
 /**
  * The Wares row that moves your whole base (design doc 33 §3, W5a).
@@ -98,26 +101,28 @@ export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] 
     // The ground itself (doc 33 §3, W5a) — after the surfaces you cover,
     // because it is the surface under all of them.
     { key: 'ground', label: 'Ground' },
-    // Last, because it is the one shelf that is not a THING for the house
-    // (doc 23 §11.4) — an emote goes on you, not in a room.
+    // Last, the two shelves that are not a THING for the house (doc 23
+    // §11.4) — a hat and an emote go on you, not in a room.
+    { key: 'wardrobe', label: 'Wardrobe' },
     { key: 'emotes', label: 'Emotes' },
 ] as const;
 
 /**
- * The shelves that hold ART — every tab except Emotes.
+ * The shelves that hold ART — every tab except Emotes, Ground and Wardrobe.
  *
  * The distinction earns its keep in exactly one place: the placeholder-art
  * ledger (doc 31 §7) groups by shop shelf so "what is missing from Seating"
  * carries between the two surfaces, and it can only do that for shelves
  * whose rows are pieces someone has to draw. An emote's art is a
- * SpriteCollab animation, a CDN portrait or a text glyph — there is no
+ * SpriteCollab animation, a CDN portrait or a text glyph, and an
+ * accessory is pixel rows in `accessories.config.ts` — there is no
  * placeholder to track and no row for the audit to file.
  *
  * Derived, not re-listed, so a new art shelf lands in both by default and
  * only a deliberate non-art tab has to be named here.
  */
 export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string }[] =
-    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes' && tab.key !== 'ground');
+    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes' && tab.key !== 'ground' && tab.key !== 'wardrobe');
 
 /**
  * Which shelf an id belongs on, or undefined for anything that is not sold at
@@ -129,6 +134,7 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // The ground row is not furniture, not a swatch and not an item — it is
     // the camp under all three (doc 33 §3, W5a).
     if (itemKey === TERRAIN_WARE_ID) return 'ground';
+    if (wardrobeWareAccessory(itemKey)) return 'wardrobe';
     const swatch = getSwatchDef(itemKey);
     if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
     // An emote is not in ITEM_REGISTRY at all (doc 23 §11.4) — it takes no
@@ -349,4 +355,64 @@ export function gardenShelf(options: {
         });
     }
     return entries.sort((a, b) => a.itemKey.localeCompare(b.itemKey));
+}
+
+/**
+ * A Wardrobe shelf row's id: the accessory id behind a prefix, because the
+ * accessory catalogue and the item registry are separate namespaces and a
+ * `crown` or a `medal` is one rename away from meaning both.
+ */
+const WARDROBE_WARE_PREFIX = 'wardrobe:';
+
+export function wardrobeWareId(accessoryId: string): string {
+    return `${WARDROBE_WARE_PREFIX}${accessoryId}`;
+}
+
+/** The Wares accessory a shelf row sells, or undefined for any other row. */
+export function wardrobeWareAccessory(itemKey: string): AccessoryDefinition | undefined {
+    if (!itemKey.startsWith(WARDROBE_WARE_PREFIX)) return undefined;
+    const id = itemKey.slice(WARDROBE_WARE_PREFIX.length);
+    return ACCESSORIES.find(def => def.id === id && isEarnedAccessory(def) && def.earnedBy === WARDROBE_WARES);
+}
+
+/** What a Wares accessory costs — its tier's `BALANCE.wardrobePrice`. */
+export function wardrobePrice(def: AccessoryDefinition): number {
+    return BALANCE.wardrobePrice[def.waresTier ?? 'plain'];
+}
+
+/**
+ * The Wardrobe shelf at the Wares counter (2026-10-04): a daily ROLL, unlike
+ * the emote shelf, because 48 pieces at once is a catalogue nobody browses
+ * and a few new ones a day is a reason to come back. `BALANCE.wardrobeShelf`
+ * pieces per slot, seeded by hash(day + refresh) so every player sees the
+ * same shelf and a paid refresh rolls this one too.
+ *
+ * The roll is over the WHOLE catalogue and owned pieces are dropped after it,
+ * so what you own never changes what anyone else is offered — it only takes
+ * your copy's row off. Bought pieces are not ledgered as sales: owning one is
+ * what takes it off the shelf, as with an emote.
+ */
+export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refreshCount = 0): ShopStockEntry[] {
+    const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
+    const rng = mulberry32(hashString(`${dateUtc}shop-wardrobe${seedSuffix}`));
+    const catalogue = waresAccessories();
+    return ACCESSORY_SLOTS.flatMap(slot => {
+        const pool = catalogue.filter(def => def.slot === slot);
+        const count = Math.min(BALANCE.wardrobeShelf[slot], pool.length);
+        // A partial Fisher–Yates: the first `count` of a seeded shuffle.
+        for (let i = 0; i < count; i++) {
+            const j = i + Math.floor(rng() * (pool.length - i));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        return pool.slice(0, count);
+    })
+        .filter(def => !owned.has(def.id))
+        .map(def => ({
+            itemKey: wardrobeWareId(def.id),
+            name: def.id,
+            qty: 1,
+            buyPrice: wardrobePrice(def),
+            sellPrice: 0,
+            unique: true,
+        }));
 }
