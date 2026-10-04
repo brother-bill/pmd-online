@@ -3739,6 +3739,93 @@
                     "unavailable": "no ping",
                     "stale": "{{ms}}ms?",
                     "disconnected": "offline"
+                },
+                "diag": {
+                    "open": "Connection diagnostics",
+                    "back": "Back to party",
+                    "heading": "Connection diagnostics",
+                    "intro": "What this device saw while opening the party connection. A value the browser did not report says unknown; it is never shown as zero or as a success.",
+                    "refresh": "Refresh diagnostics",
+                    "refreshing": "Refreshing…",
+                    "status-refreshing": "Collecting connection diagnostics…",
+                    "status-refreshed": "Diagnostics refreshed.",
+                    "status-failed": "Could not refresh the diagnostics. The snapshot taken at {{value}} is still shown.",
+                    "status-failed-empty": "Could not collect the connection diagnostics. Try again.",
+                    "copy": "Copy diagnostics",
+                    "copied": "Diagnostics copied, without the room identifier.",
+                    "copy-fallback": "Clipboard access failed. Select the diagnostics text below and copy it manually.",
+                    "copy-label": "Diagnostics text (no room identifier)",
+                    "select": "Select diagnostics text",
+                    "empty": "No party connection attempt has been recorded since the game started.",
+                    "snapshot-current": "Current snapshot: a connection attempt is in progress.",
+                    "snapshot-historical": "Historical snapshot: no attempt is in progress. These are the last recorded attempts.",
+                    "measured-at": "Snapshot taken: {{value}}",
+                    "room-label": "Room identifier (contains your private party code)",
+                    "room-note": "Shown on this device only. It is left out of copied diagnostics and sent reports.",
+                    "room-none": "No party room has been opened since the game started.",
+                    "members-heading": "Connected party members",
+                    "members-none": "No party member is connected right now.",
+                    "member-name": "{{name}} ({{species}})",
+                    "member-unnamed": "Teammate (no presence received yet)",
+                    "member-selected-unknown": "Selected pair: unknown (the browser did not report one)",
+                    "attempt-heading": "Attempt {{ordinal}} · {{intent}} · {{state}}",
+                    "intent": {
+                        "create": "created a party",
+                        "join": "joined with a code",
+                        "unknown": "how it started is unknown"
+                    },
+                    "state": {
+                        "current": "in progress",
+                        "ended": "ended"
+                    },
+                    "started-at": "Started: {{value}}",
+                    "ended-at": "Ended: {{value}}",
+                    "ended-pending": "Ended: not yet",
+                    "updated-at": "Last updated: {{value}}",
+                    "sockets": "Signaling sockets: {{list}}",
+                    "sockets-none": "Signaling sockets: none",
+                    "sockets-unknown": "Signaling sockets: unknown (not read during this attempt)",
+                    "turn": "TURN credentials: {{value}}",
+                    "turn-value": {
+                        "ok": "received",
+                        "unconfigured": "not configured in this build",
+                        "signed-out": "not requested (signed out)",
+                        "timeout": "timed out",
+                        "error": "request failed",
+                        "unknown": "unknown (no request had finished)"
+                    },
+                    "connected-peers": "Players connected during this attempt: {{count}}",
+                    "failure": "Failure reported: {{value}}",
+                    "failure-none": "No failure reported",
+                    "failure-value": {
+                        "password": "the room password was rejected",
+                        "pairing": "a peer connection failed to pair",
+                        "join-error": "the room reported a join error",
+                        "unavailable": "the signaling network was unavailable"
+                    },
+                    "observed": "Peer connections observed: {{count}}",
+                    "observer-unavailable": "Peer connections could not be observed in this browser, so none are listed.",
+                    "member-connections-heading": "Member connections",
+                    "attempts-heading": "Connection attempts (no member yet)",
+                    "pooled-heading": "Pooled offers (prepared, never paired)",
+                    "none": "None observed.",
+                    "conn-label": "Connection {{label}}",
+                    "conn-label-peer": "Connection {{label}} · teammate {{peer}}",
+                    "conn-states": "Signaling {{signalling}} · gathering {{gathering}} · ICE {{ice}} · connection {{connection}}",
+                    "conn-local": "Local candidates gathered: {{list}}",
+                    "conn-remote": "Remote candidates: {{list}}",
+                    "conn-remote-unknown": "Remote candidates: unknown (statistics {{stats}})",
+                    "conn-selected": "Selected pair: {{local}} → {{remote}} ({{route}})",
+                    "conn-selected-unknown": "Selected pair: unknown (statistics {{stats}})",
+                    "conn-updated": "Last change: {{value}}",
+                    "candidates-none": "none yet",
+                    "stats": {
+                        "not-requested": "not requested",
+                        "pending": "still pending",
+                        "available": "read",
+                        "unavailable": "unavailable"
+                    },
+                    "unknown": "unknown"
                 }
             },
             "follow": {
@@ -3746,6 +3833,10 @@
                 "body": "Follow them in, or stay here? Following leaves whatever you are doing now.",
                 "follow": "Follow",
                 "stay": "Stay"
+            },
+            "join": {
+                "waiting": "Party room {{code}} is open. Waiting for another player to connect…",
+                "connected": "Connected to party {{code}}: another player is linked."
             }
         },
         "settings": {
@@ -3778,7 +3869,7 @@
             "title": "Send a report",
             "messageLabel": "What happened? (optional)",
             "count": "{{count}} / {{max}} characters",
-            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems) and the recent multiplayer log. No names, no chat and no account details.",
+            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems), your recent party connection attempts (connection states and candidate types, never the party code) and the recent multiplayer log. No names, no chat and no account details.",
             "send": "Send report",
             "retry": "Try again",
             "sending": "Sending…",

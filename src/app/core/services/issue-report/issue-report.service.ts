@@ -7,7 +7,10 @@ import {
     issueReportTags,
     type IssueReportSummary,
 } from '../../../shared/lib/multiplayer/issue-report';
-import type { PartyConnectionDiagnostics } from '../../../shared/lib/multiplayer/connection-diagnostics';
+import type {
+    JoinAttemptDiagnostics,
+    PartyConnectionDiagnostics,
+} from '../../../shared/lib/multiplayer/connection-diagnostics';
 import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { CrashReportService, type FeedbackOutcome } from '../crash-report/crash-report.service';
@@ -40,17 +43,20 @@ export class IssueReportService {
     private readonly build = inject(BuildVersionService);
     private readonly crashReports = inject(CrashReportService);
 
-    /** The report as it stands now. The ICE routes are read from the party's links, so this awaits. */
+    /**
+     * The report as it stands now. The ICE routes are read from the party's
+     * links, so this awaits. The connection attempts are read in or out of a
+     * party: a join that failed or ended is the report most worth having.
+     */
     async prepare(message: string): Promise<IssueReport> {
         const inParty = this.session.isActive();
         let diagnostics: PartyConnectionDiagnostics | null = null;
-        if (inParty) {
-            try {
-                diagnostics = await this.session.connectionDiagnostics();
-            } catch {
-                // The routes are one field of many: report without them.
-            }
+        try {
+            diagnostics = await this.session.connectionDiagnostics();
+        } catch {
+            // The routes are one field of many: report without them.
         }
+        const attempts = diagnostics?.attempts ?? this.storedAttempts();
         const { location, floor } = this.session.localWhereabouts();
         const summary = buildIssueReportSummary({
             build: this.build.version(),
@@ -62,12 +68,22 @@ export class IssueReportService {
             log: this.eventLog.summary(),
             diagnostics,
             alias: peerId => this.eventLog.alias(peerId),
+            attempts,
         });
         return {
             message: message.trim().slice(0, BALANCE.issueReportMaxChars),
             summary,
             log: this.eventLog.snapshot(),
         };
+    }
+
+    /** The event log's own copy, when the live read failed. */
+    private storedAttempts(): JoinAttemptDiagnostics[] {
+        try {
+            return this.eventLog.attemptSnapshots();
+        } catch {
+            return [];
+        }
     }
 
     send(report: IssueReport): Promise<FeedbackOutcome> {
