@@ -218,6 +218,11 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         'wall_plant_shelf', 'wall_star_chart', 'wall_wreath', 'wardrobe_closet',
         'winter_candy_cane', 'winter_cocoa', 'winter_pine', 'winter_present', 'winter_snowman',
         'winter_stocking',
+        // …and its second batch (docs/art/new-furniture-2026-10-04-b.json).
+        'bath_rubber_duck', 'bath_sink', 'bath_toilet', 'bath_towel_rack', 'bed_canopy',
+        'doll_bulbasaur', 'doll_charmander', 'doll_eevee', 'doll_jigglypuff', 'doll_mudkip',
+        'doll_psyduck', 'doll_squirtle', 'doll_togepi', 'kitchen_fridge', 'kitchen_microwave',
+        'kitchen_stove_small', 'pool_table', 'snorlax_beanbag',
     ]);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
