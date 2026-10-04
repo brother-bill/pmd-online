@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { SparArenaEntryService } from '../../services/party/spar-arena-entry.service';
 import { PartyInviteService } from '../../services/party/party-invite.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
@@ -6,6 +7,7 @@ import type { AfterViewInit, ElementRef, OnDestroy, OnInit } from '@angular/core
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     effect,
     inject,
     isDevMode,
@@ -44,6 +46,14 @@ import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device
 import { TitleVideoService } from '../../services/title-video/title-video.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-player/sprite-fallback';
+import { IssueReportShortcutComponent } from '../../../shared/components/overlays/issue-report-shortcut/issue-report-shortcut.component';
+import { InputBindingsService } from '../../services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { ChatService } from '../../services/chat/chat.service';
+import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
+import { HomeEditorStore } from '../../services/home/home-editor.store';
+import { RhythmService } from '../../services/rhythm/rhythm.service';
+import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
 
 @Component({
     selector: 'app-phaser-game',
@@ -61,6 +71,7 @@ import { provideSpriteFallback } from '../../../shared/lib/dungeon/dungeon-playe
         TransferNoticeBannerComponent,
         PondOverlayComponent,
         Cafe3dOverlayComponent,
+        IssueReportShortcutComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -76,6 +87,38 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly inputBindings = inject(InputBindingsService);
+    private readonly chat = inject(ChatService);
+    private readonly hubMenu = inject(HubMenuService);
+    private readonly homeEditor = inject(HomeEditorStore);
+    private readonly rhythm = inject(RhythmService);
+    private readonly dungeon = inject(DungeonTurnStore);
+
+    /** The report shortcut's routes — the Controls screen's, remaps included. */
+    protected readonly reportBinding = computed(() =>
+        this.inputBindings.bindings()[INPUT_ACTIONS.ISSUE_REPORT],
+    );
+
+    /**
+     * Whether a surface that is live right now owns the report's pad button.
+     * The home editor (undo is SELECT), the rhythm game (SELECT leaves it,
+     * and every other button is a lane) and the menus each take the whole
+     * pad while open. Chat takes only SELECT, and only while its toggle
+     * would act, which it declares itself (`selectToggleLive`), so a report
+     * remapped off SELECT still works beside the chat pill. Dialogs need no
+     * entry: `IssueReportInputService` already refuses over one.
+     */
+    protected readonly reportPadClaimed = computed(
+        () =>
+            this.homeEditor.open() ||
+            this.rhythm.active() ||
+            this.hubMenu.open() ||
+            this.dungeon.groundMenuOpen() ||
+            this.dungeon.moveWheelOpen() ||
+            this.chat.emoteWheelOpen() ||
+            (this.chat.selectToggleLive() &&
+                this.reportBinding().buttons.includes(LibGamepadButton.SELECT)),
+    );
 
     /** The intro film's layer (doc 40 §3) — above the canvas, below nothing. */
     protected readonly introLayer = viewChild<ElementRef<HTMLDivElement>>('introLayer');

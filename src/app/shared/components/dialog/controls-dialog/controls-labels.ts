@@ -35,6 +35,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: 'story.controls.action.dialogDetailActions',
     [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
     [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
+    [INPUT_ACTIONS.ISSUE_REPORT]: 'story.controls.action.issueReport',
 };
 
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
@@ -42,6 +43,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
     fishing: 'story.controls.group.fishing',
+    global: 'story.controls.group.global',
 };
 
 /** Keys whose `keyToken` is not already readable as written. */

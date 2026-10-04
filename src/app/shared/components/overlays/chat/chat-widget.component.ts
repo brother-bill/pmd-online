@@ -1581,8 +1581,13 @@ export class ChatWidgetComponent {
             });
         });
 
+        // The exact gate the SELECT handler above applies, mirrored for the
+        // report shortcut, which shares the button (ChatService).
+        effect(() => this.chat.selectToggleLive.set(this.visible() && !this.pickerBlocked()));
+
         this.destroyRef.onDestroy(() => {
             clearTimeout(this.idleTimer);
+            this.chat.selectToggleLive.set(false);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
