@@ -75,6 +75,7 @@ interface TargetState {
     bloom?: Phaser.GameObjects.Image;
     shadow?: Phaser.GameObjects.Graphics;
     dead: boolean;
+    surfacePrepared?: boolean;
 }
 /**
  * Scene-owned, service-free renderer. Register only unparented world art; camera/UI never enter it.
@@ -156,7 +157,6 @@ export class TownLighting implements LightingRenderer {
         sprite.once(Phaser.GameObjects.Events.DESTROY, destroy);
         state.release.push(() => sprite.off(Phaser.GameObjects.Events.DESTROY, destroy));
         if (target.projectedShadow) state.shadow = this.scene.add.graphics();
-        if (target.kind === 'surface' && !this.profile.alwaysDaytime) this.prepareSurface(state);
         if (target.emissive && target.lightDepth !== undefined) {
             this.use(state, acquireGlowTexture(this.scene.textures), resource => {
                 state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
@@ -194,6 +194,9 @@ export class TownLighting implements LightingRenderer {
         });
     }
     private prepareSurface(state: TargetState): void {
+        // One attempt per target, including failed/budget-refused allocations.
+        // Keep leases across toggles; removal/shutdown remains their sole owner.
+        state.surfacePrepared = true;
         if (this.crossfadeMode !== null) this.use(state, acquireDuskTexture(this.scene.textures, state.texture), resource => {
             state.dusk = this.scene.add.image(0, 0, resource.texture.key, '__BASE').setAlpha(0)
                 .setBlendMode(this.crossfadeMode ?? Phaser.BlendModes.NORMAL);
@@ -234,6 +237,8 @@ export class TownLighting implements LightingRenderer {
     private renderTarget(state: TargetState): void {
         const { sprite } = state.target;
         if (state.dead || this.sleeping) return;
+        if (state.target.kind === 'surface' && !state.surfacePrepared && !this.profile.alwaysDaytime
+            && sprite.texture === state.texture) this.prepareSurface(state);
         const frame = this.frame;
         const grade = mixTint(0xffffff, config.grade.actorTint, frame.duskMix);
         const tint = composeLightingTint(frame.tint, grade);

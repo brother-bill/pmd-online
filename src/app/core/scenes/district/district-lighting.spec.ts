@@ -18,13 +18,16 @@ afterEach(() => vi.restoreAllMocks());
 function clock() {
     let date = new Date(2026, 9, 3, 21);
     let motion = false;
+    let daytime = false;
     const listeners = new Set<() => void>();
     return {
         now: () => date,
-        profile: (profile: object) => ({ ...profile, get reducedMotion() { return motion; } }),
+        profile: (profile: object) => ({ ...profile, get reducedMotion() { return motion; },
+            get alwaysDaytime() { return daytime; } }),
         subscribe: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); },
         set: (hour: number) => { date = new Date(2026, 9, 4, hour); },
         motion: () => { motion = true; for (const listener of listeners) listener(); },
+        daytime: (value: boolean) => { daytime = value; for (const listener of listeners) listener(); },
         listeners,
     };
 }
@@ -61,6 +64,25 @@ function cloneFactory(scene: Phaser.Scene) {
         addTilesetImage: () => ({ tileOffset: { copy: vi.fn() } }), createBlankLayer: create, destroy,
     }) } });
     return { clones, create, destroy };
+}
+
+/** Canvas seams only: the real raster, mask, cache and tile adapter still run. */
+function windowArt(scene: Phaser.Scene) {
+    const fixture = canvasFixture();
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+        if (tag !== 'canvas') return create(tag, options);
+        const canvas = fixture.make(8, 8);
+        Object.assign(canvas.getContext('2d')!, { save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(),
+            translate: vi.fn(), rotate: vi.fn(), scale: vi.fn() });
+        return canvas;
+    });
+    const addCanvas = vi.fn((key: string, canvas: HTMLCanvasElement) => scene.textures.create(key, [canvas]));
+    Object.assign(scene.textures, { addCanvas });
+    const art = tileLayer();
+    art.set.image.getSourceImage = () => ({} as HTMLImageElement);
+    const seeds = [{ x: 102, y: 202, opening: { x: 101, y: 201, width: 3, height: 3 } }];
+    return { ...art, seeds, addCanvas };
 }
 
 describe('district lighting integration', () => {
@@ -203,4 +225,93 @@ describe('district lighting integration', () => {
         expect(next.sprite.tintTopLeft).toBe(0xffffff);
         expect(time.listeners.size).toBe(0);
     });
+    it('restores tile dusk and windows after entering in daytime, without reallocating on toggles', async () => {
+        const { scene, draws, events } = sceneFixture(), time = clock();
+        const art = windowArt(scene), factory = cloneFactory(scene), cache = lightingCache(scene.textures);
+        const acquire = vi.spyOn(cache, 'acquire');
+        time.daytime(true);
+        const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        lighting.mount({ tileLayers: [art.layer] });
+        lighting.tileWindows([art.layer], art.seeds);
+        await lighting.ready();
+        expect(acquire).not.toHaveBeenCalled(); expect(factory.clones).toHaveLength(0);
+        expect(art.tile.tint).toBe(0xaabbcc);
+        time.daytime(false);
+        time.daytime(true); // Toggle while bakes are pending; completion reads the current frame.
+        await lighting.ready();
+        expect(factory.clones).toHaveLength(1); expect(draws).toHaveLength(1);
+        expect(factory.clones[0].alpha).toBe(0); expect(draws[0].alpha).toBe(0);
+        expect(art.tile.tint).toBe(0xaabbcc);
+        const bytes = cache.bytes;
+        expect(bytes).toBeGreaterThan(0); expect(bytes).toBeLessThanOrEqual(cache.budget);
+        time.motion();
+        for (let i = 0; i < 5; i++) {
+            time.daytime(false);
+            expect(factory.clones[0].alpha).toBe(1);
+            expect(draws[0].alpha).toBe(1); // Reduced motion suppresses modulation, not windows.
+            time.daytime(true);
+            expect(factory.clones[0].alpha).toBe(0); expect(draws[0].alpha).toBe(0);
+        }
+        expect(acquire).toHaveBeenCalledTimes(3); // Tileset, bounded raster, window mask.
+        expect(art.addCanvas).toHaveBeenCalledOnce(); expect(cache.bytes).toBe(bytes);
+        time.set(10); time.daytime(false);
+        expect(art.tile.tint).toBe(0xaabbcc); expect(draws[0].alpha).toBe(0);
+        time.set(21); events.emit('postupdate');
+        expect(draws[0].alpha).toBe(1);
+        const blocked = cache.acquire({}, cache.budget, () => { throw new Error('live resources cannot be evicted'); });
+        expect(await blocked.ready).toBeNull(); blocked.release();
+        lighting.destroy(); lighting.destroy();
+        expect(art.tile.tint).toBe(0xaabbcc);
+        expect(factory.clones[0].destroy).toHaveBeenCalledOnce(); expect(draws[0].destroy).toHaveBeenCalledOnce();
+        const all = cache.acquire({}, cache.budget, () => ({ bytes: cache.budget, destroy: vi.fn() }));
+        expect(await all.ready).not.toBeNull();
+        expect(scene.textures.remove).toHaveBeenCalledTimes(3);
+        all.release(); cache.destroy();
+    });
+
+    it.each(['before bake', 'after raster'] as const)('cancels lazy tile work %s and isolates re-entry', async stage => {
+        const { scene, draws, events } = sceneFixture(), time = clock();
+        const art = windowArt(scene), factory = cloneFactory(scene), cache = lightingCache(scene.textures);
+        time.daytime(true);
+        const old = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        old.mount({ tileLayers: [art.layer] }); old.tileWindows([art.layer], art.seeds);
+        time.daytime(false);
+        if (stage === 'after raster') {
+            await Promise.resolve();
+            expect(art.addCanvas).toHaveBeenCalledOnce();
+        }
+        events.emit('shutdown');
+        expect(time.listeners.size).toBe(0);
+        const next = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        next.mount({ tileLayers: [art.layer] }); next.tileWindows([art.layer], art.seeds);
+        await next.ready(); await old.ready();
+        expect(factory.clones).toHaveLength(1); expect(draws).toHaveLength(1);
+        expect(draws[0].alpha).toBeGreaterThan(0);
+        old.destroy();
+        expect(draws[0].destroy).not.toHaveBeenCalled();
+        expect(time.listeners.size).toBe(1);
+        next.destroy();
+        const all = cache.acquire({}, cache.budget, () => ({ bytes: cache.budget, destroy: vi.fn() }));
+        expect(await all.ready).not.toBeNull(); all.release(); cache.destroy();
+        expect(cache.bytes).toBe(0);
+    });
+
+    it('keeps pending tile preparations invisible during sleep and resumes the current frame', async () => {
+        const { scene, draws, events } = sceneFixture(), time = clock();
+        const art = windowArt(scene), factory = cloneFactory(scene);
+        time.daytime(true);
+        const lighting = DistrictLighting.create(scene, { lighting: {} }, time as unknown as TownLightingService)!;
+        lighting.mount({ tileLayers: [art.layer] }); lighting.tileWindows([art.layer], art.seeds);
+        time.daytime(false); events.emit('sleep');
+        await lighting.ready();
+        expect(factory.clones).toHaveLength(1); expect(factory.clones[0].alpha).toBe(0);
+        expect(draws).toHaveLength(1); expect(draws[0].alpha).toBe(0);
+        expect(art.tile.tint).toBe(0xaabbcc);
+        time.set(10); events.emit('wake');
+        expect(factory.clones[0].alpha).toBe(0); expect(draws[0].alpha).toBe(0);
+        time.set(21); time.motion();
+        expect(factory.clones[0].alpha).toBe(1); expect(draws[0].alpha).toBe(1);
+        lighting.destroy(); lightingCache(scene.textures).destroy();
+    });
+
 });
