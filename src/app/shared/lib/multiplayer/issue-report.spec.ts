@@ -114,6 +114,8 @@ describe('issue report', () => {
             recoveries: 1,
             // Nothing known: the log was handed no connectivity line.
             connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
+            // No attempts handed over: an empty list, not a guess.
+            attempts: [],
             log: {
                 entries: 3,
                 dropped: 0,
