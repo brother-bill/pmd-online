@@ -231,6 +231,23 @@ describe('public/beatmaps/stadium-rave.json', () => {
         }
     });
 
+    it("sits on its own measured grid: every note a beat or a half-beat", () => {
+        // The generator emits `offsetSec + n * beatSec` (or that plus half a
+        // beat for an accent), never an onset's frame time — which is what
+        // keeps the last note as tight to the kick as the first.
+        const beatMs = STADIUM_RAVE.beatSec * 1000;
+        const offsetMs = STADIUM_RAVE.offsetSec * 1000;
+        let onBeat = 0;
+        for (const note of chart.notes) {
+            const halves = ((note.timeMs - offsetMs) / beatMs) * 2;
+            // Within the parser's own 1 ms rounding of the 0.1 ms written.
+            expect(Math.abs(halves - Math.round(halves)) * (beatMs / 2)).toBeLessThanOrEqual(1);
+            if (Math.round(halves) % 2 === 0) onBeat++;
+        }
+        // Mostly beats: the half-beat notes are accents, not a second grid.
+        expect(onBeat / chart.notes.length).toBeGreaterThan(0.85);
+    });
+
     it('is dense enough to be a song and sparse enough to be a game', () => {
         const perSecond = chart.notes.length / (chart.durationMs / 1000);
         expect(perSecond).toBeGreaterThan(0.8);
@@ -264,11 +281,14 @@ describe('public/beatmaps/stadium-rave.json', () => {
         });
 
         it('pays a flawless minute between a pearl and a big pearl', () => {
+            // 135 notes in the minute since the 2026-10-04 regeneration on
+            // the measured 125 BPM grid (98 on the old 83 BPM alias).
+            expect(run.notes).toHaveLength(135);
             const money = payout({ ...emptyTally(), perfect: run.notes.length });
             expect(money).toBeGreaterThan(140);
             expect(money).toBeLessThan(700);
             // The number `rhythm-scoring.spec.ts` asserts the arithmetic for.
-            expect(money).toBe(444);
+            expect(money).toBe(555);
         });
     });
 });
