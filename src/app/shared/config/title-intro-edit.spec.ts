@@ -2,43 +2,50 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INTRO_BGM } from './music-registry';
-import { TITLE_INTRO_SECONDS, titleIntroSongPath } from './title-registry';
+import { TITLE_FILM_CUT, TITLE_INTRO_SECONDS, TITLE_SCREEN_FILM_CUT, titleIntroSongPath } from './title-registry';
+import { TITLE_BGM, musicTrackPath } from './music-registry';
 
 /**
- * The intro film's edit list against the app's own contract for it.
+ * The intro film's cut against the app's own contract for it.
  *
- * `scripts/title-capture/edit.json` cuts the film; `title-registry.ts` and
- * `INTRO_BGM` say what the film IS. On 2026-09-23 the edit list swapped the
- * song and stretched the film from 19 s to 44.5 s while the registry kept
- * its word, and nothing noticed — two sources of truth, no check between
- * them. This reads the real file, parsed the way `stitch-plan.mjs` parses
- * it (plain JSON; its `$comment` is an ordinary array), so the next drift
+ * `scripts/title-film/film.json` cuts the film (`cuts[TITLE_FILM_CUT]`);
+ * `title-registry.ts` and `INTRO_BGM` say what the film IS. On 2026-09-23
+ * the edit list swapped the song and stretched the film from 19 s to 44.5 s
+ * while the registry kept its word, and nothing noticed — two sources of
+ * truth, no check between them. This reads the real file, so the next drift
  * goes red in `pnpm run test` instead of on the title screen.
  */
 
-const EDIT_JSON = ['scripts/title-capture/edit.json', 'apps/pmd-online/scripts/title-capture/edit.json']
+const FILM_JSON = ['scripts/title-film/film.json', 'apps/pmd-online/scripts/title-film/film.json']
     .map(p => join(process.cwd(), p))
     .find(existsSync)!;
 
-interface EditList {
+interface Cut {
     duration: number;
-    ending: { color: string };
+    ending?: { color: string };
     song: { url: string };
 }
 
-function editList(): EditList {
-    return JSON.parse(readFileSync(EDIT_JSON, 'utf-8')) as EditList;
+function editList(): Cut {
+    const film = JSON.parse(readFileSync(FILM_JSON, 'utf-8')) as { cuts: Record<string, Cut> };
+    return film.cuts[TITLE_FILM_CUT];
 }
 
-describe('scripts/title-capture/edit.json keeps the title-intro contract', () => {
+function titleLoop(): Cut {
+    const film = JSON.parse(readFileSync(FILM_JSON, 'utf-8')) as { cuts: Record<string, Cut> };
+    return film.cuts[TITLE_SCREEN_FILM_CUT];
+}
+
+describe('scripts/title-film/film.json keeps the title-intro contract', () => {
     it('is found from the app root', () => {
-        expect(EDIT_JSON, 'scripts/title-capture/edit.json not found from the app root').toBeTruthy();
+        expect(FILM_JSON, 'scripts/title-film/film.json not found from the app root').toBeTruthy();
+        expect(editList(), `film.json has no cut "${TITLE_FILM_CUT}" (TITLE_FILM_CUT)`).toBeTruthy();
     });
 
     it('runs exactly TITLE_INTRO_SECONDS', () => {
         expect(
             editList().duration,
-            `edit.json "duration" must equal TITLE_INTRO_SECONDS (${TITLE_INTRO_SECONDS}) in title-registry.ts — ` +
+            `film.json cuts.${TITLE_FILM_CUT}.duration must equal TITLE_INTRO_SECONDS (${TITLE_INTRO_SECONDS}) in title-registry.ts — ` +
                 'changing the film length is a deliberate edit to both files',
         ).toBe(TITLE_INTRO_SECONDS);
     });
@@ -47,14 +54,22 @@ describe('scripts/title-capture/edit.json keeps the title-intro contract', () =>
         const song = titleIntroSongPath();
         expect(
             editList().song.url.endsWith(`/${song}`),
-            `edit.json "song.url" must end with /${song} (INTRO_BGM = '${INTRO_BGM}' in music-registry.ts) — ` +
+            `film.json cuts.${TITLE_FILM_CUT}.song.url must end with /${song} (INTRO_BGM = '${INTRO_BGM}' in music-registry.ts) — ` +
                 'changing the intro song is a deliberate edit to both files',
         ).toBe(true);
     });
 
     it('ends in white, which TitleScene fades in from', () => {
-        expect(editList().ending.color, 'edit.json "ending.color" must be white — the title screen fades in from white').toBe(
+        expect(editList().ending?.color, `film.json cuts.${TITLE_FILM_CUT}.ending.color must be white — the title screen fades in from white`).toBe(
             'white',
         );
+    });
+
+    it("loops the title screen to TITLE_BGM's track", () => {
+        // The title loop ships without sound (MusicService plays TITLE_BGM),
+        // but it is cut to that song's length, so it must be that song.
+        const loop = titleLoop();
+        expect(loop, `film.json has no cut "${TITLE_SCREEN_FILM_CUT}"`).toBeTruthy();
+        expect(loop.song.url.endsWith(`/${musicTrackPath(TITLE_BGM)}`), `cuts.${TITLE_SCREEN_FILM_CUT}.song.url must be TITLE_BGM's track`).toBe(true);
     });
 });

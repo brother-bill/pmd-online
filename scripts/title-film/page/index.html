@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PMD Online — title film</title>
+<style>
+@font-face { font-family: 'Display'; src: url('/cache/fonts/BricolageGrotesque.ttf') format('truetype'); font-weight: 200 800; font-stretch: 75% 100%; }
+@font-face { font-family: 'Pixel'; src: url('/cache/fonts/PKMN-Mystery-Dungeon.ttf') format('truetype'); }
+@font-face { font-family: 'Fraunces'; src: url('/cache/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: 'Fraunces'; src: url('/cache/fonts/Fraunces-Italic.ttf') format('truetype'); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: 'Instrument Serif'; src: url('/cache/fonts/InstrumentSerif-Regular.ttf') format('truetype'); font-style: normal; }
+@font-face { font-family: 'Instrument Serif'; src: url('/cache/fonts/InstrumentSerif-Italic.ttf') format('truetype'); font-style: italic; }
+
+:root {
+    --ink: #0b0920;
+    --night: #15103d;
+    --violet: #3a2a8c;
+    --gold: #ffd54f;
+    --amber: #f59e2a;
+    --cream: #fff5de;
+    --coral: #ff5f57;
+    --teal: #2fd6c6;
+    --sky: #8fd3ff;
+    --rose: #ff8fc8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+#stage {
+    position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--ink); transform-origin: 50% 50%;
+}
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.layer { position: absolute; inset: 0; }
+.abs { position: absolute; left: 0; top: 0; }
+.center { position: absolute; left: 50%; top: 50%; }
+
+.sprite { position: absolute; left: 0; top: 0; will-change: transform; }
+.sprite-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; background-repeat: no-repeat; }
+img, canvas { image-rendering: pixelated; }
+img.smooth, canvas.smooth { image-rendering: auto; }
+
+.display {
+    font-family: 'Display', sans-serif; font-weight: 800; font-stretch: 75%;
+    font-variation-settings: 'opsz' 96; letter-spacing: -0.01em; line-height: 0.9; text-transform: uppercase;
+    white-space: nowrap;
+}
+.pixel { font-family: 'Pixel', monospace; -webkit-font-smoothing: none; font-smooth: never; white-space: nowrap; }
+.ch, .wd { display: inline-block; transform-origin: 50% 80%; }
+
+/* The game's own dialog frame (ui/menu-border/MenuBorder-0.png, an 8px nine-patch) at 4x. */
+.pmd-frame {
+    border: 32px solid transparent;
+    border-image: url('/cache/cdn/ui/menu-border/MenuBorder-0.png') 8 fill / 32px / 0 stretch;
+    image-rendering: pixelated; background: #12103a; background-clip: padding-box;
+}
+.chip {
+    position: absolute; padding: 0 6px; color: var(--cream);
+    border: 20px solid transparent;
+    border-image: url('/cache/cdn/ui/menu-border/MenuBorder-0.png') 8 fill / 20px / 0 stretch;
+    image-rendering: pixelated; font-size: 48px; line-height: 48px;
+    background: #12103a; background-clip: padding-box; letter-spacing: 0.04em;
+}
+.gold-text {
+    background: linear-gradient(180deg, #fff8dc 0%, #ffe38a 35%, #f5b33a 70%, #d9822b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.outline-text { color: transparent; -webkit-text-stroke: 3px rgba(255, 245, 222, 0.85); }
+.panel {
+    position: absolute; overflow: hidden; background: #000;
+    box-shadow: 0 40px 80px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(255, 245, 222, 0.92), 0 0 0 12px rgba(11, 9, 32, 0.85);
+    border-radius: 6px;
+}
+.panel canvas, .panel img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.portrait {
+    position: absolute; image-rendering: pixelated; background: #000;
+    box-shadow: 0 0 0 4px var(--cream), 0 0 0 8px var(--ink);
+}
+.tile { position: absolute; }
+#vignette {
+    position: absolute; inset: 0; pointer-events: none; z-index: 9000;
+    background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.38) 100%);
+}
+#flash { position: absolute; inset: 0; z-index: 9500; background: #fff; opacity: 0; }
+#white { position: absolute; inset: 0; z-index: 9800; background: #fff; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+<div id="white"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
