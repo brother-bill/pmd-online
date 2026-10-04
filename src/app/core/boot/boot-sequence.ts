@@ -192,6 +192,36 @@ export class AudioUnlockGate {
 }
 
 /**
+ * Keep a visible way forward while either browser media promise is pending.
+ * resume() may never settle before a gesture on iOS, and play() may wait for
+ * data. Neither is evidence of a broken file. A newer gesture supersedes an
+ * older attempt so a late autoplay result cannot move the scene twice.
+ */
+export function playWithGestureGate(options: {
+    unlock: () => Promise<boolean>;
+    attempt: () => Promise<unknown>;
+    showPrompt: (retry: () => void) => void;
+}): Promise<'playing' | 'failed'> {
+    return new Promise(resolve => {
+        let generation = 0;
+        let finished = false;
+        const attempt = () => {
+            if (finished) return;
+            const current = ++generation;
+            // Both calls run inside the gesture, without an await between them.
+            void options.unlock();
+            void new AudioUnlockGate(options.attempt).attemptPlayback().then(state => {
+                if (finished || current !== generation || state === 'blocked' || state === 'idle') return;
+                finished = true;
+                resolve(state);
+            });
+        };
+        options.showPrompt(attempt);
+        attempt();
+    });
+}
+
+/**
  * A latch: the first caller wins and every later one is a no-op.
  *
  * The intro can end three ways at once — the video fires `ended` while the

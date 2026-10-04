@@ -98,8 +98,9 @@ export class AudioGraphService implements OnDestroy {
     /**
      * Get the graph running, and upgrade everything waiting on it.
      *
-     * Safe to call at any time and resolves either way — `false` just means
-     * "not yet". Call it from INSIDE a user gesture where you can: iOS
+     * Safe to call at any time; a settled `false` just means
+     * "not yet". On iOS, resume() can remain pending until a gesture, so
+     * never await this to decide whether to show the boot prompt. Call it from INSIDE a user gesture where you can: iOS
      * grants `resume()` only under transient activation, so the further
      * this drifts from the tap, the likelier it stays suspended. The boot
      * gate (doc 40 §2) is the app's designed-for-this moment and calls it

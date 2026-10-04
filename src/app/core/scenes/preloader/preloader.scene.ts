@@ -24,7 +24,7 @@ import {
 } from '../../../shared/config/title-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
-    AudioUnlockGate,
+    playWithGestureGate,
     BootSequence,
     bootDestination,
     settleWithin,
@@ -290,28 +290,9 @@ export class PreloaderScene extends Scene {
             return;
         }
 
-        // Permission has two halves and this gate owns both: the browser
-        // letting an element `play()`, and the WebAudio graph every level
-        // in the app is written to being `running` rather than `suspended`
-        // (AudioGraphService — an element routed into a suspended context
-        // plays into nothing). A reload by a player who has already clicked
-        // may have the activation for it; if not, the retries below do.
-        await this.audioGraph.unlock();
-
         if (this.video.isReady()) {
-            const state = await new AudioUnlockGate(() => this.video.play()).attemptPlayback();
+            const state = await this.playOrAsk(() => this.video.play());
             if (state === 'playing') return this.enter(true);
-            if (state === 'blocked') {
-                return this.askForGesture(async () => {
-                    // Called straight from the DOM event so the browser's
-                    // transient activation still covers it — which is also
-                    // why `unlock()` is fired and NOT awaited: an await here
-                    // would put `play()` outside the gesture that pays for it.
-                    void this.audioGraph.unlock();
-                    await this.video.play().catch(() => undefined);
-                    this.enter(true);
-                });
-            }
             // 'failed' — a broken or absent file. A gesture cannot fix that,
             // so fall through to the title screen's own music.
             console.info('[Boot] intro video unplayable — going straight to the title');
@@ -334,15 +315,26 @@ export class PreloaderScene extends Scene {
             }
         };
 
-        const state = await new AudioUnlockGate(startTitleMusic).attemptPlayback();
-        if (state === 'blocked') {
-            return this.askForGesture(async () => {
-                void this.audioGraph.unlock(); // fired, not awaited — see above
-                await startTitleMusic().catch(() => undefined);
-                this.enter(false);
-            });
-        }
+        await this.playOrAsk(startTitleMusic);
         this.enter(false);
+    }
+
+    private async playOrAsk(attempt: () => Promise<unknown>): Promise<'playing' | 'failed'> {
+        const state = await playWithGestureGate({
+            unlock: () => this.audioGraph.unlock(),
+            attempt,
+            showPrompt: retry => this.askForGesture(retry),
+        });
+        this.clearGesturePrompt();
+        return state;
+    }
+
+    private clearGesturePrompt(): void {
+        this.awaitingGesture = null;
+        this.input.keyboard?.removeAllListeners('keydown');
+        this.input.off('pointerdown');
+        this.gatePrompt?.destroy();
+        this.gatePrompt = undefined;
     }
 
     /**
@@ -370,11 +362,8 @@ export class PreloaderScene extends Scene {
 
         const fire = () => {
             if (!this.awaitingGesture) return;
-            this.awaitingGesture = null;
-            this.input.keyboard?.removeAllListeners('keydown');
-            this.input.off('pointerdown');
-            this.gatePrompt?.destroy();
-            this.gatePrompt = undefined;
+            // Keep the prompt and handlers until playback actually settles:
+            // a refused or still-buffering retry must not leave a blank gate.
             onGesture();
         };
         this.awaitingGesture = fire;
