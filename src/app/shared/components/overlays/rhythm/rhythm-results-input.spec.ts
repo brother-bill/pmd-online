@@ -72,6 +72,8 @@ function fakeRhythm() {
         songMs: signal(0),
         snapshot: signal(null),
         message: signal(''),
+        syncStatus: signal({ kind: 'off' }),
+        retryAudio: vi.fn(),
         active: computed(() => phase() !== 'idle'),
         running: computed(() => phase() === 'leadIn' || phase() === 'playing'),
         start: vi.fn(async () => phase.set('leadIn')),

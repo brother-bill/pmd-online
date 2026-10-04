@@ -1,0 +1,1043 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+
+import { BALANCE } from '../../../shared/config/balance.config';
+import { electHost } from '../../../shared/lib/multiplayer/host-election';
+import {
+    RHYTHM_VERSION,
+    type RhythmAuthority,
+    type RhythmEndReason,
+    type RhythmMessage,
+    type RhythmRejection,
+    type RhythmRunIdentity,
+} from '../../../shared/lib/multiplayer/rhythm-protocol';
+import {
+    anchorAt,
+    authorityVerdict,
+    clockSample,
+    countInTimeline,
+    endIsBinding,
+    estimateClock,
+    isNextSequence,
+    resolveProposals,
+    runIncompatibility,
+    songPositionAt,
+    timelineFromAnchor,
+    type ClockSample,
+    type RhythmAnchor,
+    type RhythmChartIdentity,
+    type RhythmTimeline,
+} from '../../../shared/lib/minigames/rhythm/rhythm-sync';
+import { RHYTHM_CLOCK, RHYTHM_TRANSPORT, type RhythmTransport } from './rhythm-transport';
+
+/**
+ * This client's place in the run: coordinating it, following it, `alone` once
+ * the room is gone or the run has ended (ours finishes on its own clock), or
+ * `left` (we walked out; the run may still be going for the others).
+ */
+export type RhythmRole = 'coordinator' | 'participant' | 'alone' | 'left';
+
+/** Readonly metadata of the run this client is in (or just left), for the overlay. */
+export interface RhythmActiveRun {
+    runId: string;
+    chartId: string;
+    durationMs: number;
+    coordinatorId: string;
+    generation: number;
+    role: RhythmRole;
+    /** Song position we joined at; null until the join completes locally. */
+    joinPositionMs: number | null;
+    /** The run is over for everyone (an `end`, or every peer gone). */
+    ended: boolean;
+}
+
+export type RhythmRowStatus = 'ready' | 'playing' | 'finished' | 'failed' | 'left';
+
+/**
+ * One scoreboard row. COSMETIC: bound to the transport sender and the party's
+ * own name for it, and read by nothing that pays. Our own row is built from
+ * our own machine, never from the wire.
+ */
+export interface RhythmParticipantRow {
+    peerId: string;
+    self: boolean;
+    name: string | null;
+    status: RhythmRowStatus;
+    score: number;
+    combo: number;
+    maxCombo: number;
+    judged: number;
+    accountable: number;
+    joinPositionMs: number;
+}
+
+/** What the session is doing on the wire right now. */
+export type RhythmSessionStatus =
+    | 'closed'
+    | 'idle'
+    | 'discovering'
+    | 'proposing'
+    | 'clock'
+    | 'coordinating'
+    | 'participating'
+    | 'alone';
+
+export type RhythmEnterResult =
+    | { kind: 'solo' }
+    | { kind: 'cancelled' }
+    | { kind: 'settled'; runId: string }
+    | { kind: 'refused'; reason: RhythmRejection | 'clock' }
+    | { kind: 'joined'; run: RhythmRunIdentity; role: 'coordinator' | 'participant' };
+
+/** The score fields a participant update carries — a `RhythmSnapshot`'s scalars. */
+export interface RhythmProgress {
+    score: number;
+    combo: number;
+    maxCombo: number;
+    judged: number;
+    accountable: number;
+}
+
+interface KnownRun {
+    run: RhythmRunIdentity;
+    authority: RhythmAuthority;
+    anchor: RhythmAnchor;
+    heardAtMs: number;
+}
+
+interface Participation {
+    run: RhythmRunIdentity;
+    authority: RhythmAuthority;
+    /** Null until the first clock estimate (a participant mid-join). */
+    timeline: RhythmTimeline | null;
+    coordinator: boolean;
+    /** The coordinator's latest anchor, in ITS clock (unused while we coordinate). */
+    anchor: RhythmAnchor | null;
+    heardAtMs: number;
+    samples: ClockSample[];
+    offsetMs: number | null;
+    pendingClock: Map<string, number>;
+    seq: number;
+    status: 'ready' | 'playing' | 'finished' | 'failed';
+    joinPositionMs: number | null;
+    progress: RhythmProgress;
+    lastSentAtMs: number;
+    dirty: boolean;
+    left: boolean;
+    ended: boolean;
+}
+
+interface Row extends RhythmParticipantRow {
+    seq: number;
+    gone: boolean;
+}
+
+interface Waiter {
+    test(): boolean;
+    resolve(ok: boolean): void;
+    timer: unknown;
+}
+
+const EMPTY_PROGRESS: RhythmProgress = { score: 0, combo: 0, maxCombo: 0, judged: 0, accountable: 0 };
+/** Ended run ids remembered, so a delayed state cannot revive one. */
+const ENDED_KEPT = 32;
+
+/**
+ * The Stadium's live session over the party room (doc 26 §10.6): discovery,
+ * the coordinator election, the shared timeline, clock sampling and the
+ * cosmetic scoreboard.
+ *
+ * ## What it is NOT
+ *
+ * It does not load charts, play audio or pay anybody. `RhythmService` asks it
+ * where the shared song is (`songPositionMs`) and tells it how the local run
+ * is going (`report`, `finish`); this file never imports `SaveService` or
+ * `MusicService`, so a peer has no path from the wire to a Poké.
+ *
+ * ## The rules, briefly
+ *
+ * - The club opens discovery (`openDiscovery`); leaving the room closes it.
+ * - `enter()` joins an advertised compatible run, or proposes one after a
+ *   bounded wait. Simultaneous proposals resolve by `electHost` over the
+ *   proposers — the peers explicitly taking part — before any count-in is
+ *   committed. An ESTABLISHED run answers a proposal with its state, so a
+ *   newcomer joins it instead of restarting it, whatever their id.
+ * - The coordinator publishes `(its time, song position)` anchors; everybody
+ *   else projects them through an NTP-style offset onto their own clock.
+ * - A departed coordinator is replaced by `electHost` over the remaining
+ *   active participants, with the same run id, the same timeline and a new
+ *   generation. Nobody's machine restarts.
+ * - Every inbound message is held to its sender (`fromPeerId`), its run and
+ *   its sequence; anything stale, duplicated, reordered or forged is dropped.
+ */
+@Injectable({ providedIn: 'root' })
+export class RhythmSessionService {
+    private readonly transport: RhythmTransport = inject(RHYTHM_TRANSPORT);
+    private readonly clock = inject(RHYTHM_CLOCK);
+    private readonly cfg = BALANCE.stadiumSync;
+
+    private detach: (() => void) | null = null;
+    private p: Participation | null = null;
+    /** The run we last took part in, kept after leaving so start() can show its results. */
+    private lastRun: RhythmRunIdentity | null = null;
+    private readonly runs = new Map<string, KnownRun>();
+    private readonly ended: string[] = [];
+    private readonly proposals = new Map<string, { run: RhythmRunIdentity; heardAtMs: number }>();
+    /** Peers that have said hello since we opened — the ones we owe nothing more. */
+    private readonly greeted = new Set<string>();
+    private readonly rows = new Map<string, Row>();
+    private rowsRunId: string | null = null;
+    private readonly waiters = new Set<Waiter>();
+    private enterToken = 0;
+    private ownProposal: RhythmRunIdentity | null = null;
+    private heartbeat: unknown = null;
+    private watchdog: unknown = null;
+    private resample: unknown = null;
+    private progressTimer: unknown = null;
+    private readonly clockTimers = new Set<unknown>();
+
+    private readonly _status = signal<RhythmSessionStatus>('closed');
+    private readonly _activeRun = signal<RhythmActiveRun | null>(null);
+    private readonly _rows = signal<readonly RhythmParticipantRow[]>([]);
+
+    /** What the session is doing on the wire. */
+    readonly status = this._status.asReadonly();
+    /** The run we are in, or just left; null when there is none. */
+    readonly activeRun = this._activeRun.asReadonly();
+    /** Scoreboard rows for the current run — kept until the next run or room teardown. */
+    readonly participants = this._rows.asReadonly();
+    readonly inRun = computed(() => {
+        const run = this._activeRun();
+        return run !== null && run.role !== 'left';
+    });
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.closeDiscovery());
+    }
+
+    // ───────────────────────────────────────────── lifecycle
+
+    /** The club is on screen: listen for runs. Idempotent. */
+    openDiscovery(): void {
+        if (this.detach) return;
+        this.detach = this.transport.attach({
+            message: (message, from) => this.onMessage(message, from),
+            peerJoin: peerId => this.onPeerJoin(peerId),
+            peerLeave: peerId => this.onPeerLeave(peerId),
+            sessionLeave: () => this.onSessionLeave(),
+        });
+        this._status.set('idle');
+        this.scheduleWatchdog();
+        if (this.transport.active()) this.transport.send({ version: RHYTHM_VERSION, kind: 'hello' });
+    }
+
+    /** The club is gone: leave any run, forget every run, clear the board. */
+    closeDiscovery(): void {
+        this.leaveRun();
+        this.cancelEnter();
+        this.detach?.();
+        this.detach = null;
+        this.clearTimer(this.watchdog);
+        this.watchdog = null;
+        this.runs.clear();
+        this.proposals.clear();
+        this.greeted.clear();
+        this.p = null;
+        this.lastRun = null;
+        this.clearRows(null);
+        this._status.set('closed');
+        this.publish();
+    }
+
+    /** True when a run started now would be shared (discovery open, party up). */
+    available(): boolean {
+        return this.detach !== null && this.transport.active();
+    }
+
+    /** Abandon an `enter()` still in flight; it resolves `cancelled`. */
+    cancelEnter(): void {
+        this.enterToken++;
+        this.ownProposal = null;
+        for (const waiter of [...this.waiters]) this.finishWaiter(waiter, false);
+        if (!this.p && this.detach) this._status.set('idle');
+    }
+
+    // ───────────────────────────────────────────── entering a run
+
+    /**
+     * Join an advertised compatible run, or propose one. Bounded throughout:
+     * discovery, the proposal window, the wait for a winner's state and the
+     * clock samples each have their own `BALANCE.stadiumSync` limit.
+     *
+     * `settledRunIds` are runs this client has already been paid for: finding
+     * one of those still going returns `settled` instead of a second entry.
+     */
+    async enter(
+        local: RhythmChartIdentity,
+        opts: { settledRunIds?: ReadonlySet<string> } = {},
+    ): Promise<RhythmEnterResult> {
+        if (!this.available()) return { kind: 'solo' };
+        this.cancelEnter();
+        this.leaveRun();
+        const token = this.enterToken;
+        const settled = opts.settledRunIds ?? new Set<string>();
+
+        let found = this.selectRun();
+        if (!found && this.transport.peers().length > 0) {
+            this._status.set('discovering');
+            this.transport.send({ version: RHYTHM_VERSION, kind: 'hello' });
+            await this.waitFor(() => this.selectRun() !== null, this.cfg.discoveryMs);
+            if (token !== this.enterToken) return { kind: 'cancelled' };
+            found = this.selectRun();
+        }
+        if (found) return this.joinKnown(found, local, settled, token);
+        if (!this.available()) return { kind: 'solo' };
+
+        // Nobody is playing: propose, and let simultaneous proposals settle.
+        this._status.set('proposing');
+        const run: RhythmRunIdentity = { runId: this.clock.id(), ...local };
+        // Nobody to hear a proposal: the run is ours, and advertised for late joiners.
+        if (this.transport.peers().length === 0) return this.coordinate(run);
+        const openedAt = this.clock.now();
+        this.ownProposal = run;
+        this.transport.send({ version: RHYTHM_VERSION, kind: 'proposal', run });
+        const resend = this.clock.setTimeout(() => {
+            if (this.ownProposal === run) this.transport.send({ version: RHYTHM_VERSION, kind: 'proposal', run });
+        }, this.cfg.proposalResendMs);
+        await this.waitFor(() => this.selectRun() !== null, this.cfg.proposalSettleMs);
+        this.clock.clearTimeout(resend);
+        if (token !== this.enterToken) return { kind: 'cancelled' };
+        this.ownProposal = null;
+        found = this.selectRun();
+        if (found) return this.joinKnown(found, local, settled, token);
+        if (!this.available()) return { kind: 'solo' };
+
+        const rivals = [...this.proposals.entries()]
+            .filter(([, entry]) => entry.heardAtMs >= openedAt - this.cfg.proposalSettleMs)
+            .filter(([, entry]) => runIncompatibility(local, entry.run) === null)
+            .map(([peerId, entry]) => ({ peerId, run: entry.run }));
+        const winner = resolveProposals([{ peerId: this.transport.selfId, run }, ...rivals]);
+        if (!winner || winner.peerId === this.transport.selfId) return this.coordinate(run);
+
+        // Someone else's proposal won: wait (bounded) for its first state.
+        this._status.set('discovering');
+        const won = winner.run.runId;
+        await this.waitFor(() => this.runs.has(won) || this.selectRun() !== null, this.cfg.stateTimeoutMs);
+        if (token !== this.enterToken) return { kind: 'cancelled' };
+        found = this.runs.get(won) ?? this.selectRun();
+        if (found) return this.joinKnown(found, local, settled, token);
+        // The winner never spoke. Our own proposal is still a valid run.
+        return this.available() ? this.coordinate(run) : { kind: 'solo' };
+    }
+
+    /** The advertised run to join: fresh, not ended, coordinator by `electHost` when several. */
+    private selectRun(): KnownRun | null {
+        const now = this.clock.now();
+        const live = [...this.runs.values()].filter(
+            known => now - known.heardAtMs <= this.cfg.runStaleMs && !this.ended.includes(known.run.runId),
+        );
+        const coordinator = electHost(live.map(known => known.authority.coordinatorId));
+        return live.find(known => known.authority.coordinatorId === coordinator) ?? null;
+    }
+
+    private async joinKnown(
+        known: KnownRun,
+        local: RhythmChartIdentity,
+        settled: ReadonlySet<string>,
+        token: number,
+    ): Promise<RhythmEnterResult> {
+        if (settled.has(known.run.runId)) {
+            this._status.set('idle');
+            return { kind: 'settled', runId: known.run.runId };
+        }
+        const reason = runIncompatibility(local, known.run);
+        if (reason) {
+            this.transport.send(
+                { version: RHYTHM_VERSION, kind: 'reject', runId: known.run.runId, reason },
+                known.authority.coordinatorId,
+            );
+            this._status.set('idle');
+            return { kind: 'refused', reason };
+        }
+
+        const p = this.participate(known.run, known.authority, null, false);
+        p.anchor = known.anchor;
+        p.heardAtMs = known.heardAtMs;
+        this._status.set('clock');
+        this.sampleClock(this.cfg.clockSamples);
+        const ready = await this.waitFor(
+            () => this.p !== p || this.usableSamples(p) >= this.cfg.clockMinSamples,
+            this.cfg.clockTimeoutMs,
+        );
+        if (token !== this.enterToken || this.p !== p) {
+            if (this.p === p) this.leaveRun();
+            return { kind: 'cancelled' };
+        }
+        void ready;
+        this.refreshTimeline(p);
+        if (!p.timeline) {
+            this.leaveRun();
+            return { kind: 'refused', reason: 'clock' };
+        }
+        this._status.set('participating');
+        this.scheduleResample();
+        this.sendProgress(true);
+        this.publish();
+        return { kind: 'joined', run: known.run, role: 'participant' };
+    }
+
+    /** Become the coordinator of `run`, with a count-in anchored in the future. */
+    private coordinate(run: RhythmRunIdentity): RhythmEnterResult {
+        const authority: RhythmAuthority = { coordinatorId: this.transport.selfId, generation: 0, stateSeq: 0 };
+        const p = this.participate(run, authority, countInTimeline(this.clock.now(), this.cfg.countInMs), true);
+        this._status.set('coordinating');
+        this.broadcastState();
+        this.scheduleHeartbeat();
+        this.sendProgress(true);
+        this.publish();
+        return { kind: 'joined', run: p.run, role: 'coordinator' };
+    }
+
+    private participate(
+        run: RhythmRunIdentity,
+        authority: RhythmAuthority,
+        timeline: RhythmTimeline | null,
+        coordinator: boolean,
+    ): Participation {
+        // A new run: the last one's scoreboard goes now, not before.
+        if (this.rowsRunId !== run.runId) this.clearRows(run.runId);
+        this.p = {
+            run,
+            authority,
+            timeline,
+            coordinator,
+            anchor: null,
+            heardAtMs: this.clock.now(),
+            samples: [],
+            offsetMs: coordinator ? 0 : null,
+            pendingClock: new Map(),
+            seq: 0,
+            status: 'ready',
+            joinPositionMs: null,
+            progress: EMPTY_PROGRESS,
+            lastSentAtMs: Number.NEGATIVE_INFINITY,
+            dirty: false,
+            left: false,
+            ended: false,
+        };
+        this.lastRun = run;
+        return this.p;
+    }
+
+    // ───────────────────────────────────────────── the local run reports in
+
+    /** The shared song position on OUR clock, or null when we are not in a run (or not yet synced). */
+    songPositionMs(): number | null {
+        const p = this.p;
+        return p?.timeline ? songPositionAt(p.timeline, this.clock.now()) : null;
+    }
+
+    /** The local machine exists: announce where we joined. */
+    joined(joinPositionMs: number, playing: boolean): void {
+        const p = this.p;
+        if (!p || p.left) return;
+        p.joinPositionMs = joinPositionMs;
+        p.status = playing ? 'playing' : 'ready';
+        this.sendProgress(true);
+        this.publish();
+    }
+
+    /** Our machine's latest scalars. Broadcast at most every `scoreIntervalMs`. */
+    report(progress: RhythmProgress): void {
+        const p = this.p;
+        if (!p || p.left || p.status === 'finished' || p.status === 'failed') return;
+        if (sameProgress(p.progress, progress)) return;
+        p.progress = { ...progress };
+        p.dirty = true;
+        this.publish();
+        this.flushProgressSoon();
+    }
+
+    /** Our run is over: one final, terminal update. */
+    finish(status: 'finished' | 'failed', progress: RhythmProgress): void {
+        const p = this.p;
+        if (!p || p.left || p.status === 'finished' || p.status === 'failed') return;
+        p.progress = { ...progress };
+        p.status = status;
+        this.sendProgress(true);
+        this.publish();
+    }
+
+    /**
+     * Leave the run we are in. A coordinator with company hands over (the
+     * survivors elect); a coordinator alone ends the run, which is what
+     * takes it out of everybody's discovery. Idempotent.
+     */
+    leaveRun(): void {
+        const p = this.p;
+        if (!p || p.left) return;
+        // An update still waiting on the throttle goes out before the leave.
+        if (p.dirty) this.sendProgress(false);
+        p.left = true;
+        this.stopRunTimers();
+        if (!p.ended && this.transport.active()) {
+            p.seq++;
+            this.transport.send({ version: RHYTHM_VERSION, kind: 'leave', runId: p.run.runId, seq: p.seq });
+            if (p.coordinator && this.activePeers(null).length === 0) this.sendEnd(p, 'cancelled');
+        }
+        if (p.coordinator) this.runs.delete(p.run.runId);
+        this.p = null;
+        if (this.detach) this._status.set('idle');
+        this.publish();
+    }
+
+    // ───────────────────────────────────────────── inbound
+
+    private onMessage(message: RhythmMessage, from: string): void {
+        if (from === this.transport.selfId) return;
+        switch (message.kind) {
+            case 'hello':
+                this.onHello(from, message.runId);
+                break;
+            case 'proposal':
+                this.onProposal(message.run, from);
+                break;
+            case 'state':
+                this.onState(message, from);
+                break;
+            case 'reject':
+                // A peer that cannot play our run simply is not in it.
+                break;
+            case 'clock-request':
+                this.onClockRequest(message.runId, message.requestId, from);
+                break;
+            case 'clock-reply':
+                this.onClockReply(message, from);
+                break;
+            case 'participant':
+                this.onParticipant(message, from);
+                break;
+            case 'leave':
+                this.onLeave(message.runId, message.seq, from);
+                break;
+            case 'end':
+                this.onEnd(message.runId, message.authority, from);
+                break;
+        }
+        this.checkWaiters();
+    }
+
+    private onHello(from: string, runId: string | undefined): void {
+        const first = !this.greeted.has(from);
+        this.greeted.add(from);
+        const p = this.p;
+        if (p?.coordinator && !p.ended && !p.left) {
+            this.broadcastState(from);
+            return;
+        }
+        // Answer a newcomer once, so it knows we are here; never answer an answer.
+        if (first && runId === undefined) {
+            this.transport.send(
+                p && !p.left ? { version: RHYTHM_VERSION, kind: 'hello', runId: p.run.runId } : { version: RHYTHM_VERSION, kind: 'hello' },
+                from,
+            );
+        }
+    }
+
+    private onProposal(run: RhythmRunIdentity, from: string): void {
+        this.proposals.set(from, { run, heardAtMs: this.clock.now() });
+        const p = this.p;
+        // An established run answers with itself: the proposer joins it
+        // rather than restarting the song, whatever its id.
+        if (p?.coordinator && !p.ended && !p.left) this.broadcastState(from);
+    }
+
+    private onState(message: Extract<RhythmMessage, { kind: 'state' }>, from: string): void {
+        const { run, authority } = message;
+        if (this.ended.includes(run.runId)) return;
+        const known = this.runs.get(run.runId);
+        if (known && !sameRun(known.run, run)) return;
+        const p = this.p && this.p.run.runId === run.runId && !this.p.left ? this.p : null;
+        if (p && !sameRun(p.run, run)) return;
+        const current = p?.authority ?? known?.authority ?? null;
+        if (authorityVerdict(current, authority, from) !== 'newer') return;
+
+        const anchor: RhythmAnchor = {
+            coordinatorTimeMs: message.coordinatorTimeMs,
+            songPositionMs: message.songPositionMs,
+        };
+        const now = this.clock.now();
+        this.runs.set(run.runId, { run, authority, anchor, heardAtMs: now });
+        if (!p) return;
+
+        const coordinatorChanged = p.authority.coordinatorId !== authority.coordinatorId;
+        p.authority = authority;
+        p.anchor = anchor;
+        p.heardAtMs = now;
+        if (p.coordinator) {
+            // Out-elected (a split generation, or a newer one): step down.
+            // The timeline we were publishing stays ours until the new
+            // coordinator's clock is sampled — nobody's song jumps.
+            p.coordinator = false;
+            this.clearTimer(this.heartbeat);
+            this.heartbeat = null;
+            this._status.set('participating');
+        }
+        if (coordinatorChanged) {
+            p.samples = [];
+            p.offsetMs = null;
+            p.pendingClock.clear();
+            this.sampleClock(this.cfg.clockSamples);
+            this.scheduleResample();
+        } else {
+            this.refreshTimeline(p);
+        }
+        this.publish();
+    }
+
+    private onClockRequest(runId: string, requestId: string, from: string): void {
+        const p = this.p;
+        if (!p || !p.coordinator || p.left || p.ended || p.run.runId !== runId) return;
+        const received = this.clock.now();
+        this.transport.send(
+            {
+                version: RHYTHM_VERSION,
+                kind: 'clock-reply',
+                runId,
+                requestId,
+                coordinatorReceiveMs: received,
+                coordinatorSendMs: this.clock.now(),
+            },
+            from,
+        );
+    }
+
+    private onClockReply(message: Extract<RhythmMessage, { kind: 'clock-reply' }>, from: string): void {
+        const p = this.p;
+        if (!p || p.run.runId !== message.runId || from !== p.authority.coordinatorId) return;
+        const sentAt = p.pendingClock.get(message.requestId);
+        // Unknown id: a duplicate, a reply to a previous coordinator, or forged.
+        if (sentAt === undefined) return;
+        p.pendingClock.delete(message.requestId);
+        const now = this.clock.now();
+        const sample = clockSample(sentAt, message.coordinatorReceiveMs, message.coordinatorSendMs, now);
+        if (!sample || sample.rttMs > this.cfg.clockMaxRttMs) return;
+        p.samples.push(sample);
+        if (p.samples.length > this.cfg.clockKeepSamples) p.samples.shift();
+        // Mid-join the timeline is set once the join has enough samples.
+        if (p.timeline || this.usableSamples(p) >= this.cfg.clockMinSamples) this.refreshTimeline(p);
+    }
+
+    private onParticipant(message: Extract<RhythmMessage, { kind: 'participant' }>, from: string): void {
+        if (message.runId !== this.rowsRunId) return;
+        const row = this.rows.get(from);
+        if (row && !isNextSequence(row.seq, message.seq)) return;
+        // Finished and failed are final score states.
+        if (row && (row.status === 'finished' || row.status === 'failed')) return;
+        // Somebody we had no row for: they may have no row for us either
+        // (they joined after our last update), and a handoff elects from rows.
+        if (!row && this.p && !this.p.left && this.p.run.runId === message.runId) this.sendProgress(true, from);
+        this.rows.set(from, {
+            peerId: from,
+            self: false,
+            name: this.transport.displayName(from),
+            status: message.status,
+            score: message.score,
+            combo: message.combo,
+            maxCombo: message.maxCombo,
+            judged: message.judged,
+            accountable: message.accountable,
+            joinPositionMs: message.joinPositionMs,
+            seq: message.seq,
+            gone: false,
+        });
+        this.publishRows();
+    }
+
+    private onLeave(runId: string, seq: number, from: string): void {
+        if (runId === this.rowsRunId) {
+            const row = this.rows.get(from);
+            if (row && !isNextSequence(row.seq, seq)) return;
+            if (row) {
+                row.seq = seq;
+                row.gone = true;
+                if (row.status === 'ready' || row.status === 'playing') row.status = 'left';
+                this.publishRows();
+            }
+        }
+        const p = this.p;
+        if (p && p.run.runId === runId && !p.left && p.authority.coordinatorId === from) this.handOff(from);
+        else if (!p || p.run.runId !== runId) {
+            const known = this.runs.get(runId);
+            if (known?.authority.coordinatorId === from) this.runs.delete(runId);
+        }
+    }
+
+    private onEnd(runId: string, authority: RhythmAuthority, from: string): void {
+        if (this.ended.includes(runId)) return;
+        const p = this.p && this.p.run.runId === runId ? this.p : null;
+        const current = p?.authority ?? this.runs.get(runId)?.authority ?? null;
+        if (!current) return;
+        if (!endIsBinding(current, authority, from)) return;
+        this.markEnded(runId);
+        if (p) {
+            // The run is over for the room; ours finishes on its own clock.
+            p.ended = true;
+            this.stopRunTimers();
+            this._status.set('alone');
+        }
+        this.publish();
+    }
+
+    private onPeerJoin(peerId: string): void {
+        const p = this.p;
+        if (p?.coordinator && !p.left && !p.ended) this.broadcastState(peerId);
+        else this.transport.send({ version: RHYTHM_VERSION, kind: 'hello' }, peerId);
+    }
+
+    private onPeerLeave(peerId: string): void {
+        this.greeted.delete(peerId);
+        this.proposals.delete(peerId);
+        const row = this.rows.get(peerId);
+        if (row && !row.gone) {
+            row.gone = true;
+            if (row.status === 'ready' || row.status === 'playing') row.status = 'left';
+            this.publishRows();
+        }
+        const p = this.p;
+        if (p && !p.left && !p.ended && p.authority.coordinatorId === peerId) this.handOff(peerId);
+        for (const [runId, known] of this.runs) {
+            if (known.authority.coordinatorId === peerId && runId !== p?.run.runId) this.runs.delete(runId);
+        }
+        this.checkWaiters();
+    }
+
+    /** The party room is gone: whatever we are playing finishes alone, on its own clock. */
+    private onSessionLeave(): void {
+        this.cancelEnter();
+        const p = this.p;
+        if (p && !p.left) {
+            p.ended = true;
+            this.stopRunTimers();
+            this._status.set('alone');
+        }
+        this.runs.clear();
+        this.proposals.clear();
+        this.greeted.clear();
+        this.clearRows(p && !p.left ? p.run.runId : null);
+        this.publish();
+    }
+
+    // ───────────────────────────────────────────── coordinator duties
+
+    private broadcastState(target?: string): void {
+        const p = this.p;
+        if (!p || !p.coordinator || !p.timeline || p.ended || !this.transport.active()) return;
+        const anchor = anchorAt(p.timeline, this.clock.now());
+        // Past the song's end there is nothing to join; the heartbeat ends it.
+        if (anchor.songPositionMs > p.run.durationMs) return;
+        p.authority = { ...p.authority, stateSeq: p.authority.stateSeq + 1 };
+        this.transport.send(
+            {
+                version: RHYTHM_VERSION,
+                kind: 'state',
+                run: p.run,
+                authority: p.authority,
+                phase: anchor.songPositionMs < 0 ? 'count-in' : 'playing',
+                coordinatorTimeMs: anchor.coordinatorTimeMs,
+                songPositionMs: anchor.songPositionMs,
+            },
+            target,
+        );
+    }
+
+    private scheduleHeartbeat(): void {
+        this.clearTimer(this.heartbeat);
+        this.heartbeat = this.clock.setTimeout(() => {
+            this.heartbeat = null;
+            const p = this.p;
+            if (!p || !p.coordinator || p.left || p.ended || !p.timeline) return;
+            const position = songPositionAt(p.timeline, this.clock.now());
+            if (position >= p.run.durationMs + this.cfg.runEndGraceMs) {
+                this.sendEnd(p, 'completed');
+                p.ended = true;
+                this.stopRunTimers();
+                this.publish();
+                return;
+            }
+            this.broadcastState();
+            this.scheduleHeartbeat();
+        }, this.cfg.stateIntervalMs);
+    }
+
+    private sendEnd(p: Participation, reason: RhythmEndReason): void {
+        if (this.transport.active()) {
+            this.transport.send({ version: RHYTHM_VERSION, kind: 'end', runId: p.run.runId, authority: p.authority, reason });
+        }
+        this.markEnded(p.run.runId);
+    }
+
+    /**
+     * The coordinator is gone. The survivors elect among the participants
+     * still here; the winner keeps the run id and the timeline and publishes
+     * the next generation. Everybody else keeps playing on the timeline they
+     * already hold until the new coordinator's anchor arrives.
+     */
+    private handOff(departed: string): void {
+        const p = this.p;
+        if (!p || p.left || p.ended) return;
+        const next = electHost([this.transport.selfId, ...this.activePeers(departed)]);
+        p.heardAtMs = this.clock.now();
+        if (next !== this.transport.selfId) return;
+        if (!p.timeline) {
+            // Mid-join with no clock yet: there is no timeline to carry on.
+            this.leaveRun();
+            return;
+        }
+        p.coordinator = true;
+        p.authority = { coordinatorId: this.transport.selfId, generation: p.authority.generation + 1, stateSeq: 0 };
+        p.anchor = null;
+        p.pendingClock.clear();
+        this.clearTimer(this.resample);
+        this.resample = null;
+        this._status.set('coordinating');
+        this.broadcastState();
+        this.scheduleHeartbeat();
+        this.publish();
+    }
+
+    /** Peers with a live row in our run, still connected, other than `except`. */
+    private activePeers(except: string | null): string[] {
+        const connected = new Set(this.transport.peers());
+        return [...this.rows.values()]
+            .filter(row => !row.gone && row.peerId !== except && connected.has(row.peerId))
+            .map(row => row.peerId);
+    }
+
+    // ───────────────────────────────────────────── clock sampling
+
+    private sampleClock(count: number): void {
+        for (let i = 0; i < count; i++) {
+            const timer = this.clock.setTimeout(() => {
+                this.clockTimers.delete(timer);
+                const p = this.p;
+                if (!p || p.coordinator || p.left || p.ended) return;
+                const requestId = this.clock.id();
+                p.pendingClock.set(requestId, this.clock.now());
+                this.transport.send(
+                    { version: RHYTHM_VERSION, kind: 'clock-request', runId: p.run.runId, requestId },
+                    p.authority.coordinatorId,
+                );
+            }, i * this.cfg.clockSampleSpacingMs);
+            this.clockTimers.add(timer);
+        }
+    }
+
+    private scheduleResample(): void {
+        this.clearTimer(this.resample);
+        this.resample = this.clock.setTimeout(() => {
+            this.resample = null;
+            const p = this.p;
+            if (!p || p.coordinator || p.left || p.ended) return;
+            // Requests nobody answered are not coming back.
+            p.pendingClock.clear();
+            this.sampleClock(1);
+            this.scheduleResample();
+        }, this.cfg.clockResampleMs);
+    }
+
+    private usableSamples(p: Participation): number {
+        return (
+            estimateClock(p.samples, {
+                nowMs: this.clock.now(),
+                maxRttMs: this.cfg.clockMaxRttMs,
+                maxAgeMs: this.cfg.clockSampleMaxAgeMs,
+                bestFraction: 1,
+            })?.samples ?? 0
+        );
+    }
+
+    /** Re-project the coordinator's anchor through the current offset estimate. */
+    private refreshTimeline(p: Participation): void {
+        if (p.coordinator || !p.anchor) return;
+        const estimate = estimateClock(p.samples, {
+            nowMs: this.clock.now(),
+            maxRttMs: this.cfg.clockMaxRttMs,
+            maxAgeMs: this.cfg.clockSampleMaxAgeMs,
+            bestFraction: this.cfg.clockBestFraction,
+        });
+        if (!estimate) return;
+        p.offsetMs = estimate.offsetMs;
+        p.timeline = timelineFromAnchor(p.anchor, estimate.offsetMs);
+    }
+
+    // ───────────────────────────────────────────── scoreboard out
+
+    private flushProgressSoon(): void {
+        if (this.progressTimer !== null) return;
+        const p = this.p;
+        if (!p) return;
+        const wait = Math.max(0, p.lastSentAtMs + this.cfg.scoreIntervalMs - this.clock.now());
+        this.progressTimer = this.clock.setTimeout(() => {
+            this.progressTimer = null;
+            if (this.p?.dirty) this.sendProgress(false);
+        }, wait);
+    }
+
+    private sendProgress(force: boolean, target?: string): void {
+        const p = this.p;
+        if (!p || p.left) return;
+        if (!force && !p.dirty) return;
+        if (target === undefined) {
+            p.dirty = false;
+            p.lastSentAtMs = this.clock.now();
+        }
+        if (!this.transport.active() || p.ended) return;
+        p.seq++;
+        this.transport.send({
+            version: RHYTHM_VERSION,
+            kind: 'participant',
+            runId: p.run.runId,
+            seq: p.seq,
+            joinPositionMs: clampJoin(p.joinPositionMs ?? this.songPositionMs() ?? 0, p.run.durationMs),
+            status: p.status,
+            ...p.progress,
+        }, target);
+    }
+
+    // ───────────────────────────────────────────── bookkeeping
+
+    private scheduleWatchdog(): void {
+        this.clearTimer(this.watchdog);
+        this.watchdog = this.clock.setTimeout(() => {
+            this.watchdog = null;
+            if (!this.detach) return;
+            const now = this.clock.now();
+            for (const [runId, known] of this.runs) {
+                if (now - known.heardAtMs > this.cfg.runStaleMs && runId !== this.p?.run.runId) this.runs.delete(runId);
+            }
+            for (const [peerId, entry] of this.proposals) {
+                if (now - entry.heardAtMs > this.cfg.runStaleMs) this.proposals.delete(peerId);
+            }
+            const p = this.p;
+            // A coordinator that went silent without leaving (a frozen tab)
+            // is treated as gone; if it wakes it will find a newer generation.
+            if (p && !p.coordinator && !p.left && !p.ended && now - p.heardAtMs > this.cfg.runStaleMs) {
+                this.handOff(p.authority.coordinatorId);
+            }
+            this.scheduleWatchdog();
+        }, this.cfg.stateIntervalMs);
+    }
+
+    private stopRunTimers(): void {
+        this.clearTimer(this.heartbeat);
+        this.heartbeat = null;
+        this.clearTimer(this.resample);
+        this.resample = null;
+        this.clearTimer(this.progressTimer);
+        this.progressTimer = null;
+        for (const timer of this.clockTimers) this.clock.clearTimeout(timer);
+        this.clockTimers.clear();
+    }
+
+    private clearTimer(handle: unknown): void {
+        if (handle !== null) this.clock.clearTimeout(handle);
+    }
+
+    private markEnded(runId: string): void {
+        if (!this.ended.includes(runId)) this.ended.push(runId);
+        if (this.ended.length > ENDED_KEPT) this.ended.shift();
+        this.runs.delete(runId);
+    }
+
+    private waitFor(test: () => boolean, ms: number): Promise<boolean> {
+        if (test()) return Promise.resolve(true);
+        return new Promise<boolean>(resolve => {
+            const waiter: Waiter = { test, resolve, timer: null };
+            waiter.timer = this.clock.setTimeout(() => this.finishWaiter(waiter, test()), ms);
+            this.waiters.add(waiter);
+        });
+    }
+
+    private checkWaiters(): void {
+        for (const waiter of [...this.waiters]) if (waiter.test()) this.finishWaiter(waiter, true);
+    }
+
+    private finishWaiter(waiter: Waiter, ok: boolean): void {
+        if (!this.waiters.delete(waiter)) return;
+        this.clock.clearTimeout(waiter.timer);
+        waiter.resolve(ok);
+    }
+
+    private clearRows(runId: string | null): void {
+        this.rows.clear();
+        this.rowsRunId = runId;
+        this.publishRows();
+    }
+
+    private publish(): void {
+        const p = this.p;
+        const run = p?.run ?? this.lastRun;
+        if (!run || (!p && run.runId !== this.rowsRunId)) {
+            this._activeRun.set(null);
+        } else {
+            const known = this.runs.get(run.runId);
+            const authority = p?.authority ?? known?.authority ?? null;
+            this._activeRun.set({
+                runId: run.runId,
+                chartId: run.chartId,
+                durationMs: run.durationMs,
+                coordinatorId: authority?.coordinatorId ?? '',
+                generation: authority?.generation ?? 0,
+                role: !p ? 'left' : p.ended ? 'alone' : p.coordinator ? 'coordinator' : 'participant',
+                joinPositionMs: p?.joinPositionMs ?? null,
+                ended: p ? p.ended : this.ended.includes(run.runId),
+            });
+        }
+        this.publishRows();
+    }
+
+    private publishRows(): void {
+        const out: RhythmParticipantRow[] = [];
+        const p = this.p;
+        if (p && p.run.runId === this.rowsRunId) {
+            out.push({
+                peerId: this.transport.selfId,
+                self: true,
+                name: null,
+                status: p.status,
+                ...p.progress,
+                joinPositionMs: p.joinPositionMs ?? 0,
+            });
+        }
+        for (const row of this.rows.values()) {
+            const { seq: _seq, gone: _gone, ...visible } = row;
+            out.push(visible);
+        }
+        this._rows.set(out);
+    }
+}
+
+function sameRun(a: RhythmRunIdentity, b: RhythmRunIdentity): boolean {
+    return (
+        a.runId === b.runId &&
+        a.chartId === b.chartId &&
+        a.gameplayFingerprint === b.gameplayFingerprint &&
+        a.rulesVersion === b.rulesVersion &&
+        a.durationMs === b.durationMs
+    );
+}
+
+function sameProgress(a: RhythmProgress, b: RhythmProgress): boolean {
+    return (
+        a.score === b.score &&
+        a.combo === b.combo &&
+        a.maxCombo === b.maxCombo &&
+        a.judged === b.judged &&
+        a.accountable === b.accountable
+    );
+}
+
+/** The wire bounds a join position to [-count-in, duration]; ours always fits. */
+function clampJoin(positionMs: number, durationMs: number): number {
+    return Math.max(-BALANCE.stadiumSync.countInMs, Math.min(durationMs, Math.round(positionMs)));
+}

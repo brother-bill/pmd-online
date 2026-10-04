@@ -3602,7 +3602,9 @@
                     "great": "Genial",
                     "good": "Bien",
                     "miss": "Fallo"
-                }
+                },
+                "tapToPlay": "Pulsa una tecla o toca para empezar la música.",
+                "syncTooLate": "Esta canción casi ha terminado: ¡únete a la próxima!"
             },
             "lane": {
                 "left": "Flecha izquierda",
