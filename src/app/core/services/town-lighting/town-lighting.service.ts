@@ -50,13 +50,19 @@ export class TownLightingService {
             clear: () => { this.hour = undefined; this.refresh(); },
         };
         const restore = installLightingDebug(window as Window & { __pmdLighting?: TownLightingDebug }, this.debugAllowed, hook);
-        effect(() => { this.settings.reduceMotion(); this.refresh(); });
+        effect(() => {
+            this.settings.reduceMotion();
+            this.settings.alwaysDaytime();
+            this.refresh();
+        });
         inject(DestroyRef).onDestroy(() => { this.disposed = true; restore(); this.hour = undefined; this.listeners.clear(); });
     }
 
     profile(authored: LightingProfile): LightingProfile {
         const settings = this.settings;
-        return { ...authored, alwaysDaytime: authored.alwaysDaytime ?? false,
+        return { ...authored,
+            // A live profile overrides even a debug clock without discarding it.
+            get alwaysDaytime() { return settings.alwaysDaytime() || authored.alwaysDaytime === true; },
             get reducedMotion() { return settings.reduceMotion() || authored.reducedMotion === true; } };
     }
 
