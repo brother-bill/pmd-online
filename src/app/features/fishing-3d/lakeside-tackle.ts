@@ -1,7 +1,17 @@
 import * as THREE from 'three';
 import { BALANCE } from '../../shared/config/balance.config';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
-import { arcPoint, type LakePhase, type Vec3 } from './lake-reel';
+import {
+    TACKLE_AT_REST,
+    arcPoint,
+    reelInProgress,
+    tackleAt,
+    tackleOnPhase,
+    type LakePhase,
+    type TacklePose,
+    type TackleState,
+    type Vec3,
+} from './lake-reel';
 import { waveHeight } from './lakeside-shaders';
 
 /**
@@ -14,9 +24,13 @@ import { waveHeight } from './lakeside-shaders';
  * service published and of this file's own clock, so a dropped frame or a
  * reduced-motion player sees a different picture of the SAME cast.
  *
- * Reduced motion (§3.1): the cast and the leap do not fly (the bobber and
- * the catch appear where they land), the escaping wake fades where it is
- * instead of travelling, and the fake nibbles stop. Splash rings still draw —
+ * After a catch or a miss the line reels in and the bobber comes back to
+ * the rod tip (`TacklePose`, lake-reel.ts); the view offers Cast again only
+ * once it is stowed, so every cast leaves from the rod.
+ *
+ * Reduced motion (§3.1): the cast, the reel-in and the leap do not fly (the
+ * bobber and the catch appear where they land), the escaping wake fades
+ * where it is instead of travelling, and the fake nibbles stop. Splash rings still draw —
  * they are feedback, not motion. The camera is never moved from here.
  */
 
@@ -48,6 +62,9 @@ export class LakesideTackle {
 
     private phase: LakePhase = 'idle';
     private phaseAtMs = 0;
+    private tackle: TackleState = TACKLE_AT_REST;
+    /** The line's sag when the reel-in began: slack after a miss. */
+    private reelFromSag: number = R.lineSag;
     private reducedMotion: boolean;
     private fishAlpha = 0;
     private emoteUntilMs = 0;
@@ -138,12 +155,19 @@ export class LakesideTackle {
         this.reducedMotion = on;
     }
 
+    /** Where the line and bobber are: on the rod, on the water, or coming back. */
+    get pose(): TacklePose {
+        return this.tackle.pose;
+    }
+
     /** The machine moved to `phase` (an edge, not every frame). */
     setPhase(phase: LakePhase, nowMs: number): void {
         if (phase === this.phase) return;
         const was = this.phase;
         this.phase = phase;
         this.phaseAtMs = nowMs;
+        this.tackle = tackleOnPhase(this.tackle, phase, nowMs, this.reducedMotion);
+        this.reelFromSag = phase === 'missed' ? R.slackSag : R.lineSag;
         if (phase === 'starting' || phase === 'idle') this.clearCatch();
         if (phase === 'bite') {
             this.emoteUntilMs = nowMs + R.emoteMs;
@@ -198,17 +222,17 @@ export class LakesideTackle {
         this.fish.visible = this.wake.visible = fishShown;
         if (fishShown) this.drawFish(nowMs, waveAmp);
 
-        // ── bobber: where it is for the phase ──
+        // ── bobber: where it is for the phase, or on its way back to the rod ──
+        this.tackle = tackleAt(this.tackle, nowMs, this.reducedMotion);
         const bobber = this.bobberPoint(nowMs, time, waveAmp);
         if (!this.castSplashed && (this.reducedMotion || nowMs - this.phaseAtMs >= R.castMs || this.phase !== 'wait')) {
             this.castSplashed = true;
             this.ring(this.restPoint(nowMs), nowMs, 0.7);
         }
         this.bobber.position.set(bobber.x, bobber.y, bobber.z);
-        this.bobber.visible = this.phase !== 'landed' || nowMs - this.phaseAtMs < 250;
 
-        // ── line: tip → bobber ──
-        this.drawLine(this.tip, bobber, this.phase === 'missed' ? R.slackSag : R.lineSag);
+        // ── line: tip → bobber, taking up its slack as it reels in ──
+        this.drawLine(this.tip, bobber, this.lineSag(nowMs));
 
         // ── "!" over the leader on the bite ──
         this.emote.visible = nowMs < this.emoteUntilMs;
@@ -250,11 +274,15 @@ export class LakesideTackle {
         const [x, z] = R.bobberRest;
         const surface = waveHeight(x, z, time, waveAmp);
         const since = nowMs - this.phaseAtMs;
+        // Hanging from the rod tip: waiting to be cast, or reeled back in.
+        const hanging = { x: this.tip.x, y: this.tip.y - R.bobberHang, z: this.tip.z };
+        if (this.tackle.pose === 'stowed') return hanging;
+        if (this.tackle.pose === 'reeling') {
+            // Eased out: quick off the water, settling under the tip.
+            const k = 1 - (1 - reelInProgress(this.tackle, nowMs)) ** 3;
+            return arcPoint({ x, y: surface, z }, hanging, k, R.reelArcHeight);
+        }
         switch (this.phase) {
-            case 'idle':
-            case 'starting':
-                // Hanging from the rod tip, waiting to be cast.
-                return { x: this.tip.x, y: this.tip.y - 0.55, z: this.tip.z };
             case 'wait': {
                 if (this.reducedMotion) return { x, y: surface, z };
                 // The cast's flight out from the rod tip.
@@ -276,6 +304,14 @@ export class LakesideTackle {
             default:
                 return { x, y: surface, z };
         }
+    }
+
+    /** The line's sag this frame: the phase's, taken up as the reel-in runs. */
+    private lineSag(nowMs: number): number {
+        if (this.tackle.pose === 'reeling') {
+            return this.reelFromSag * (1 - reelInProgress(this.tackle, nowMs));
+        }
+        return this.phase === 'missed' && this.tackle.pose === 'out' ? R.slackSag : R.lineSag;
     }
 
     private drawFish(nowMs: number, waveAmp: number): void {

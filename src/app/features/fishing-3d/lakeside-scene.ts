@@ -7,7 +7,7 @@ import {
     FISHING_CATCH_ANIMATIONS,
     LAKE_FLYER_ANIMATIONS,
 } from '../../shared/config/sprite-animation-sets';
-import type { LakePhase } from './lake-reel';
+import type { LakePhase, TacklePose } from './lake-reel';
 import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
@@ -75,6 +75,12 @@ export interface LakesideSceneOptions {
     readonly camera?: { step(dtSec: number): Readonly<OrbitPose> };
     /** Fired once when the browser takes the GL context away. */
     readonly onContextLost?: () => void;
+    /**
+     * Fired when the line and bobber change pose — on the phase edge itself
+     * (synchronously, inside `setReelPhase`) and when a reel-in finishes on
+     * a frame — so the view can hold Cast back until the tackle is stowed.
+     */
+    readonly onTacklePose?: (pose: TacklePose) => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
 }
@@ -244,6 +250,8 @@ export class LakesideScene {
     private readonly flyerAnchor = new THREE.Vector3();
     private readonly spriteView: BillboardView;
     private readonly tackle: LakesideTackle;
+    private reportedTacklePose: TacklePose;
+    private readonly onTacklePose: ((pose: TacklePose) => void) | undefined;
     private readonly hand = new THREE.Vector3();
     /** The leader's role right now, and when a one-shot (the throw) gives way to Idle. */
     private leaderRole = 'Idle';
@@ -370,6 +378,8 @@ export class LakesideScene {
         this.buildScenery();
         this.buildFarBank();
         this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
+        this.reportedTacklePose = this.tackle.pose;
+        this.onTacklePose = options.onTacklePose;
         this.scene.add(this.tackle.group);
 
         this.applyPalette();
@@ -431,6 +441,7 @@ export class LakesideScene {
         if (this.disposed) return;
         const now = this.clock();
         this.tackle.setPhase(phase, now);
+        this.reportTacklePose();
         if (phase === 'starting' || phase === 'idle') this.clearCatch();
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
         else this.playLeader('Idle', now);
@@ -646,6 +657,7 @@ export class LakesideScene {
             this.leader?.handWorld(this.camera, this.hand) ??
             this.hand.set(...F.leaderAnchor).add(HAND_FALLBACK);
         this.tackle.update(clock, hand, this.waterUniforms.uWaveAmp.value);
+        this.reportTacklePose();
         this.catchBillboard?.update(clock, this.spriteView);
         this.skyUniforms.uTime.value = clock / 1000;
         this.renderer.render(this.scene, this.camera);
@@ -666,6 +678,13 @@ export class LakesideScene {
         } catch (error) {
             if (!this.disposed) console.error('[Lakeside] background sprite did not load', error);
         }
+    }
+
+    private reportTacklePose(): void {
+        const pose = this.tackle.pose;
+        if (pose === this.reportedTacklePose) return;
+        this.reportedTacklePose = pose;
+        this.onTacklePose?.(pose);
     }
 
     /** The scene's clock: the billboards', the tackle's and the water's (ms). */

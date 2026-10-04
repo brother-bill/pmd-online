@@ -2496,6 +2496,7 @@
                     "action": {
                         "cast": "Lanzar",
                         "waiting": "Esperando una picada…",
+                        "reeling": "Recogiendo el sedal…",
                         "strike": "¡Pescar!"
                     },
                     "pull": {

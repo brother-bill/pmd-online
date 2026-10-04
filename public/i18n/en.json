@@ -3381,6 +3381,7 @@
                     "action": {
                         "cast": "Cast",
                         "waiting": "Waiting for a bite…",
+                        "reeling": "Reeling in…",
                         "strike": "Catch it!"
                     },
                     "pull": {

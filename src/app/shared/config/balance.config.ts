@@ -2185,6 +2185,11 @@ export const BALANCE = {
     /** The catch's leap from the bobber to the jetty (ms). */
     fish3dLeapMs: 800,
     /**
+     * The line reeling in after a catch or a miss: the bobber comes back to
+     * the rod tip before Cast is offered again (instant under reduced motion).
+     */
+    fish3dReelInMs: 600,
+    /**
      * Roster storage cap enforced by the pond: a catch is refused (with a
      * logged line, never silently lost) once storage holds this many. The
      * roster is otherwise unbounded today; this is fishing-only until a
