@@ -186,7 +186,7 @@ import type {
     SharedCutsceneSignal,
     SharedCutsceneState,
 } from '../../../shared/lib/multiplayer/cutscene-barrier';
-
+import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -1150,11 +1150,24 @@ export class PartySessionService {
             if (event) this.onFloorEvent?.(event, context.peerId);
         };
 
-        // Older builds may still publish the retired presentation channels.
-        // Discard them without applying state; combat protocol stays unchanged.
-        for (const channel of ['cutState', 'cutReq', 'cutSignal']) {
-            makeAction(channel).onMessage = () => undefined;
-        }
+        // Retired presentation channels: no incoming state touches this
+        // client's scene. Older builds still need a reply to avoid waiting
+        // forever: an old guest hosts its own script, an old host drops us.
+        const cutsceneStates = makeAction('cutState');
+        const cutsceneSignals = makeAction('cutSignal');
+        const cutsceneRequests = makeAction('cutReq');
+        cutsceneStates.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const leave = leaveLegacyCutscene(payload, context.peerId, this.selfId);
+            if (leave) void cutsceneSignals.send(leave as never, { target: context.peerId } as never);
+        };
+        cutsceneRequests.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const local = localCutsceneForLegacyPeer(payload, context.peerId);
+            if (local) void cutsceneStates.send(local as never, { target: context.peerId } as never);
+        };
+        // Unknown/retired dismissals are ignored, never applied to gameplay.
+        cutsceneSignals.onMessage = () => undefined;
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
         const stairsVote = makeAction<StairsVotePayload>('stairsVote');
