@@ -4396,7 +4396,9 @@
                     "great": "Great",
                     "good": "Good",
                     "miss": "Miss"
-                }
+                },
+                "tapToPlay": "Press any key or tap to start the music.",
+                "syncTooLate": "This song is nearly over — catch the next one!"
             },
             "lane": {
                 "left": "Left arrow",

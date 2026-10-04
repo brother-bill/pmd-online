@@ -3051,6 +3051,68 @@ export const BALANCE = {
         /** "Survive day 5" — the bow tie's milestone (§16.4). */
         surviveDayForBowTie: 5,
     },
+    /**
+     * Stadium synchronization over the party room (doc 26 §10.6). Every
+     * number here is a cadence, a bound or a correction gain for the live
+     * session (`RhythmSessionService`, `RhythmService`'s timeline mode); the
+     * judgement windows, payout table and run cap stay in `RHYTHM`.
+     */
+    stadiumSync: {
+        /** How long `start()` listens for an advertised run before proposing one. */
+        discoveryMs: 600,
+        /** Window in which simultaneous proposals are collected and resolved. */
+        proposalSettleMs: 400,
+        /** A proposal is broadcast twice inside its window, this far apart. */
+        proposalResendMs: 150,
+        /** Waiting for the winning proposer's first state before running our own. */
+        stateTimeoutMs: 2_500,
+        /** A new run's count-in: chart, audio and clocks all settle inside it. */
+        countInMs: 4_000,
+        /** The coordinator re-advertises the run's anchor this often. */
+        stateIntervalMs: 1_000,
+        /** A run nobody has advertised for this long is forgotten. */
+        runStaleMs: 5_000,
+        /** Clock samples taken on join, and how far apart. */
+        clockSamples: 5,
+        clockSampleSpacingMs: 80,
+        /** Samples a join waits for; one usable sample is accepted at the timeout. */
+        clockMinSamples: 3,
+        clockTimeoutMs: 2_000,
+        /** A reply slower than this round trip is discarded as an outlier. */
+        clockMaxRttMs: 800,
+        /** Samples older than this stop voting. */
+        clockSampleMaxAgeMs: 30_000,
+        /** Share of the lowest-RTT samples whose median offset is used. */
+        clockBestFraction: 0.5,
+        /** Most samples kept per coordinator. */
+        clockKeepSamples: 12,
+        /** One more sample this often while playing, to follow drift. */
+        clockResampleMs: 4_000,
+        /** Own score updates are broadcast at most this often. */
+        scoreIntervalMs: 500,
+        /** Bound on a chart's audio becoming playable before a run gives up on it. */
+        audioPrepareTimeoutMs: 8_000,
+        /** Bound on an element reporting metadata before a seek is attempted. */
+        audioMetadataTimeoutMs: 8_000,
+        /** Audio within this much of the shared timeline is left alone. */
+        driftDeadbandMs: 30,
+        /** Playback-rate nudge per ms of drift outside the deadband. */
+        driftRateGainPerMs: 0.0004,
+        /** The nudge never moves the rate further than this from 1. */
+        driftMaxRateDelta: 0.05,
+        /** Beyond this drift the audio is re-seeked instead of nudged… */
+        driftSeekThresholdMs: 750,
+        /** …at most once per this long. */
+        driftSeekCooldownMs: 2_000,
+        /** Audio that has not advanced for this long is stalled; judging pauses. */
+        stallDetectMs: 350,
+        /** A stall (or a mid-run refusal) this long settles the run locally and leaves. */
+        stallGiveUpMs: 8_000,
+        /** After the song's duration the coordinator waits this long, then ends the run. */
+        runEndGraceMs: 2_000,
+        /** Run ids this client remembers having been paid for. */
+        settledRunsKept: 8,
+    },
 } as const;
 
 /**

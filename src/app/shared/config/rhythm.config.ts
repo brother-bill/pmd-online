@@ -150,6 +150,15 @@ export const RHYTHM: RhythmConfig = {
     runCapMs: 60_000,
 };
 
+/**
+ * The judging rules a synchronized run is played under, as a wire number
+ * (`RhythmRunIdentity.rulesVersion`). Two Stadium clients only share a run
+ * when they agree on it, so bump it whenever a change to `RHYTHM` would make
+ * the same presses score differently — windows, approach, lead-in, the run
+ * cap. Payout-only changes do not need it: nobody's money crosses the wire.
+ */
+export const RHYTHM_RULES_VERSION = 1;
+
 /** `story.rhythm.grade.<grade>` — spelled once. */
 export function gradeKey(grade: RhythmGrade): string {
     return `story.rhythm.grade.${grade}`;

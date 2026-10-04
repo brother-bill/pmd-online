@@ -1,9 +1,12 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { canonicalHash } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { BALANCE } from '../../../shared/config/balance.config';
 import {
     DEFAULT_CHART_ID,
     RHYTHM,
+    RHYTHM_RULES_VERSION,
     type RhythmLane,
 } from '../../../shared/config/rhythm.config';
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
@@ -27,11 +30,72 @@ import {
     type RhythmSnapshot,
 } from '../../../shared/lib/minigames/rhythm/rhythm-machine';
 import type { RhythmResult } from '../../../shared/lib/minigames/rhythm/rhythm-scoring';
+import {
+    driftCorrection,
+    gameplayFingerprintInput,
+    hasPlayableNotes,
+    type RhythmChartIdentity,
+} from '../../../shared/lib/minigames/rhythm/rhythm-sync';
+import type { RhythmRejection } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { MusicService } from '../music/music.service';
 import { SaveService } from '../save/save.service';
+import {
+    RhythmSessionService,
+    type RhythmActiveRun,
+    type RhythmParticipantRow,
+} from './rhythm-session.service';
+import { RHYTHM_CLOCK } from './rhythm-transport';
 
 /** Overlay-facing phase. `leadIn` is the count-in before the music starts. */
 export type RhythmPhase = 'idle' | 'loading' | 'leadIn' | 'playing' | 'results' | 'error';
+
+/** Why a synchronized run would not have us. */
+export type RhythmRefusal = RhythmRejection | 'clock' | 'too-late';
+
+/**
+ * Where a run stands with the party (doc 26 §10.6), for the overlay.
+ *
+ * - `off`: no synchronized run — idle, or an ordinary solo run outside a party.
+ * - `discovering` / `clock` / `loading`: entering a shared run.
+ * - `synced`: playing on the shared timeline; `driftMs` is audio − shared.
+ * - `blocked`: the browser refused to play. RETRYABLE, and only from a local
+ *   gesture (`retryAudio`, which a lane press or the overlay's button calls).
+ * - `stalled`: the audio stopped advancing; judging is paused until it resumes.
+ * - `refused`: the run could not be joined; ours plays unsynchronized (or, for
+ *   `too-late`, not at all).
+ * - `failed`: a prolonged stall — settled locally, left the run.
+ * - `settled`: we were already paid for the run that is still going; its
+ *   results stand until it ends.
+ */
+export type RhythmSyncStatus =
+    | { kind: 'off' }
+    | { kind: 'discovering' }
+    | { kind: 'clock' }
+    | { kind: 'loading' }
+    | { kind: 'synced'; role: 'coordinator' | 'participant' | 'alone'; driftMs: number }
+    | { kind: 'blocked' }
+    | { kind: 'stalled' }
+    | { kind: 'refused'; reason: RhythmRefusal }
+    | { kind: 'failed' }
+    | { kind: 'settled'; runId: string };
+
+/** The synchronized run's own state, between `start` and `close`. */
+interface SyncedRun {
+    runId: string;
+    /** True once the local audio has played on the shared timeline. */
+    audioStarted: boolean;
+    /** An audio start/seek is in flight — no second one until it answers. */
+    audioBusy: boolean;
+    blocked: boolean;
+    /** Audio position last frame, and the local time it last moved. */
+    lastAudioMs: number;
+    lastAdvanceAt: number;
+    /** When the current stall began, or null while the audio is healthy. */
+    stallSince: number | null;
+    lastSeekAt: number;
+    /** The machine has not judged a note against audio yet (see `beginAudio`). */
+    joinPending: boolean;
+}
 
 /**
  * A Stadium run, orchestrated (doc 26 §10.4).
@@ -63,6 +127,9 @@ export class RhythmService {
     private readonly music = inject(MusicService);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly session = inject(RhythmSessionService);
+    private readonly clock = inject(RHYTHM_CLOCK);
+    private readonly sync = BALANCE.stadiumSync;
 
     private machine: RhythmMachine | null = null;
     private frame: number | null = null;
@@ -75,6 +142,16 @@ export class RhythmService {
     private padQuitDown = false;
     private readonly charts = new Map<string, Beatmap>();
     private settling = false;
+    /**
+     * Bumped by every `start()` and `close()`. An await that wakes to a
+     * different number belongs to a run that is gone, and must not touch the
+     * overlay, the session or the music — the scene may have changed.
+     */
+    private runToken = 0;
+    /** Non-null while this run is on the shared timeline. */
+    private synced: SyncedRun | null = null;
+    /** Runs already paid for, by id, with their results — the per-run payout guard. */
+    private readonly settledRuns = new Map<string, RhythmResult>();
 
     private readonly _phase = signal<RhythmPhase>('idle');
     private readonly _chart = signal<Beatmap | null>(null);
@@ -83,6 +160,7 @@ export class RhythmService {
     private readonly _notes = signal<readonly ActiveNote[]>([]);
     private readonly _result = signal<RhythmResult | null>(null);
     private readonly _message = signal('');
+    private readonly _syncStatus = signal<RhythmSyncStatus>({ kind: 'off' });
 
     readonly phase = this._phase.asReadonly();
     readonly chart = this._chart.asReadonly();
@@ -101,9 +179,34 @@ export class RhythmService {
         const phase = this._phase();
         return phase === 'leadIn' || phase === 'playing';
     });
+    /** Where the run stands with the party — see `RhythmSyncStatus`. */
+    readonly syncStatus = this._syncStatus.asReadonly();
+    /** The shared run's metadata (`RhythmSessionService.activeRun`). */
+    readonly activeRun: () => RhythmActiveRun | null = this.session.activeRun;
+    /** The shared run's cosmetic scoreboard (`RhythmSessionService.participants`). */
+    readonly participants: () => readonly RhythmParticipantRow[] = this.session.participants;
+    /**
+     * A synchronized run holds the music: the club must not restart its
+     * ambience over a synced start or a recovery seek.
+     */
+    readonly holdsMusic = computed(() => {
+        const phase = this._phase();
+        const status = this._syncStatus().kind;
+        return (phase === 'loading' || this.running()) && status !== 'off' && status !== 'refused';
+    });
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stopLoop());
+    }
+
+    /** The club is on screen: let the party's runs be discovered (no run starts). */
+    openDiscovery(): void {
+        this.session.openDiscovery();
+    }
+
+    /** The club is gone: leave and forget every shared run. */
+    closeDiscovery(): void {
+        this.session.closeDiscovery();
     }
 
     /**
@@ -113,9 +216,14 @@ export class RhythmService {
      */
     async start(chartId: string = DEFAULT_CHART_ID): Promise<void> {
         if (this._phase() !== 'idle' && this._phase() !== 'results') return;
+        const token = ++this.runToken;
+        this.machine = null;
+        this.synced = null;
+        this.stopLoop();
         this._phase.set('loading');
         this._result.set(null);
         this._message.set('');
+        this._syncStatus.set({ kind: 'off' });
 
         let chart: Beatmap;
         try {
@@ -125,13 +233,24 @@ export class RhythmService {
             // `clipBeatmap`.
             chart = clipBeatmap(await this.loadChart(chartId), RHYTHM.runCapMs);
         } catch {
+            if (token !== this.runToken) return;
             // A chart that will not load is a station that is closed today,
             // not a crash: the club keeps dancing and says so.
             this._phase.set('error');
             this._message.set(this.trans.instant('story.rhythm.ui.chartFailed'));
             return;
         }
+        if (token !== this.runToken) return;
 
+        if (this.session.available()) {
+            await this.startSynced(chart, token);
+            return;
+        }
+        this.startSolo(chart);
+    }
+
+    /** An ordinary run: our own count-in, our own clock, nobody else's song. */
+    private startSolo(chart: Beatmap): void {
         this._chart.set(chart);
         this.machine = new RhythmMachine(chart, RHYTHM);
         this.padState = NO_LANES_HELD;
@@ -154,8 +273,27 @@ export class RhythmService {
      * own polling — see `rhythm-input.ts` for why the two differ.
      */
     press(lane: RhythmLane): void {
+        // A refused start is waiting for exactly this: a local gesture.
+        if (this.synced?.blocked) {
+            this.retryAudio();
+            return;
+        }
         if (!this.machine || !this.running()) return;
+        // Judging is paused while the shared audio is stalled or re-seeking.
+        if (this.synced && !this.judgingLive()) return;
         this.judge(this.machine.press(lane, this._songMs()));
+    }
+
+    /**
+     * Try the music again after the browser refused it — call from a local
+     * gesture (that is what the browser wants). Seeks to wherever the shared
+     * song has got to NOW, not to where it was refused.
+     */
+    retryAudio(): void {
+        const run = this.synced;
+        if (!run || !run.blocked || run.audioBusy) return;
+        run.blocked = false;
+        void this.beginAudio(this.runToken);
     }
 
     /**
@@ -204,9 +342,21 @@ export class RhythmService {
 
     /** Dismiss the results panel and return to the club floor. */
     close(): void {
+        this.runToken++;
         this.stopLoop();
+        this.session.cancelEnter();
+        // Dismissing a run is leaving it (idempotent; a no-op outside a party).
+        this.session.leaveRun();
+        if (this.synced && !this.settling) {
+            // Not yet settled (cancelled while loading): nothing to pay, but
+            // the music we were holding goes back to the room.
+            this.music.releaseSynced();
+            if (this.synced.audioStarted || this.synced.audioBusy) void this.music.stop(400);
+        }
+        this.synced = null;
         this.machine = null;
         this.settling = false;
+        this._syncStatus.set({ kind: 'off' });
         this._phase.set('idle');
         this._notes.set([]);
         this._snapshot.set(null);
@@ -264,12 +414,14 @@ export class RhythmService {
             return;
         }
 
-        const songMs = this.readClock(chart);
+        const songMs = this.synced ? this.readSharedClock(chart) : this.readClock(chart);
+        if (songMs === null) return;
         this._songMs.set(songMs);
 
         // The count-in ends when the clock reaches zero; that is also when the
         // music starts, so the first note's approach is already on screen.
-        if (this._phase() === 'leadIn' && songMs >= 0) {
+        // (A synced run switches when its audio actually starts — `beginAudio`.)
+        if (this._phase() === 'leadIn' && songMs >= 0 && !this.synced) {
             this._phase.set('playing');
             this._message.set(this.trans.instant('story.rhythm.ui.go'));
         }
@@ -283,7 +435,9 @@ export class RhythmService {
         this.padState = pad;
 
         this._notes.set(machine.activeNotes(songMs));
-        this._snapshot.set(machine.snapshot());
+        const snapshot = machine.snapshot();
+        this._snapshot.set(snapshot);
+        if (this.synced) this.session.report(snapshot);
 
         if (machine.finished(songMs)) void this.settle();
     }
@@ -314,7 +468,308 @@ export class RhythmService {
     }
 
     private now(): number {
-        return typeof performance !== 'undefined' ? performance.now() : Date.now();
+        return this.clock.now();
+    }
+
+    // ------------------------------------------------------- the shared run
+
+    /**
+     * A run in a party (doc 26 §10.6): join the room's run or start one, on
+     * the shared timeline. Chart and audio are prepared while the session
+     * looks for a run, and the join position is computed only AFTER both are
+     * ready — a position read on arrival is stale by however long they took.
+     */
+    private async startSynced(chart: Beatmap, token: number): Promise<void> {
+        this._chart.set(chart);
+        this._syncStatus.set({ kind: 'discovering' });
+        const identity = await chartIdentity(chart);
+        if (token !== this.runToken) return;
+
+        const prepared = this.music.prepareSynced(chart.track);
+        const entry = await this.session.enter(identity, { settledRunIds: new Set(this.settledRuns.keys()) });
+        if (token !== this.runToken) return;
+
+        switch (entry.kind) {
+            case 'cancelled':
+                return;
+            case 'solo':
+                this.startSolo(chart);
+                return;
+            case 'refused':
+                // Not this run: ours plays on its own, unsynchronized.
+                this.startSolo(chart);
+                this._syncStatus.set({ kind: 'refused', reason: entry.reason });
+                return;
+            case 'settled': {
+                // Already paid for a run still going: its results, not a re-entry.
+                const result = this.settledRuns.get(entry.runId) ?? null;
+                this._result.set(result);
+                this._phase.set(result ? 'results' : 'idle');
+                this._syncStatus.set({ kind: 'settled', runId: entry.runId });
+                return;
+            }
+            case 'joined':
+                break;
+        }
+
+        this.synced = {
+            runId: entry.run.runId,
+            audioStarted: false,
+            audioBusy: false,
+            blocked: false,
+            lastAudioMs: 0,
+            lastAdvanceAt: this.clock.now(),
+            stallSince: null,
+            lastSeekAt: Number.NEGATIVE_INFINITY,
+            joinPending: true,
+        };
+        this._syncStatus.set({ kind: 'loading' });
+        const ready = await prepared;
+        if (token !== this.runToken) return;
+        if (ready === 'failed') {
+            this.refuseEntry('story.rhythm.ui.chartFailed');
+            return;
+        }
+
+        // Recomputed now, after the load — never the position on arrival.
+        const position = this.session.songPositionMs();
+        if (position === null || !hasPlayableNotes(chart, position, RHYTHM.windows.miss)) {
+            this.refuseEntry('story.rhythm.ui.syncTooLate', 'too-late');
+            return;
+        }
+
+        this.padState = NO_LANES_HELD;
+        this.padQuitDown = quitHeldOnPad(activeGamepad());
+        this.settling = false;
+        this._result.set(null);
+        if (position < 0) {
+            // In the count-in: nothing has been played, nothing is skipped.
+            this.machine = new RhythmMachine(chart, RHYTHM, 0);
+            this.session.joined(0, false);
+            this._songMs.set(position);
+            this._snapshot.set(this.machine.snapshot());
+            this._notes.set([]);
+            this._phase.set('leadIn');
+            this._message.set(this.trans.instant('story.rhythm.ui.getReady'));
+            this.syncedStatus(0);
+            this.startLoop();
+            return;
+        }
+        // Mid-song: the machine is built once the audio is really playing.
+        await this.beginAudio(token);
+    }
+
+    /**
+     * Start (or restart, after a refusal) the local audio at the shared
+     * position. On the FIRST success the join is completed: the machine is
+     * built at the audio's actual position, which is the only time notes are
+     * ever `skipped`. Every later start is a recovery and keeps the tally.
+     */
+    private async beginAudio(token: number): Promise<void> {
+        const run = this.synced;
+        const chart = this._chart();
+        if (!run || !chart || run.audioBusy) return;
+        run.audioBusy = true;
+        if (!run.audioStarted) this._syncStatus.set({ kind: 'loading' });
+        const result = run.audioStarted
+            ? await this.music.seekSynced(() => this.sharedPosition())
+            : await this.music.startSynced(chart.track, () => this.sharedPosition());
+        if (token !== this.runToken || this.synced !== run) return;
+        run.audioBusy = false;
+        const now = this.clock.now();
+
+        if (result === 'superseded') return;
+        if (result === 'blocked') {
+            run.blocked = true;
+            run.stallSince ??= now;
+            this._syncStatus.set({ kind: 'blocked' });
+            if (!this.machine) this._message.set(this.trans.instant('story.rhythm.ui.tapToPlay'));
+            return;
+        }
+        if (result === 'failed') {
+            if (this.machine && !run.joinPending) {
+                void this.settle(true);
+            } else {
+                this.refuseEntry('story.rhythm.ui.chartFailed');
+            }
+            return;
+        }
+
+        const audioMs = this.music.positionMs() ?? this.sharedPosition();
+        run.audioStarted = true;
+        run.lastAudioMs = audioMs;
+        run.lastAdvanceAt = now;
+        run.stallSince = null;
+        run.lastSeekAt = now;
+
+        if (run.joinPending) {
+            run.joinPending = false;
+            if (!hasPlayableNotes(chart, audioMs, RHYTHM.windows.miss)) {
+                this.refuseEntry('story.rhythm.ui.syncTooLate', 'too-late');
+                return;
+            }
+            // THE initial join: earlier notes are skipped, here and only here.
+            // A count-in machine that has judged nothing is the same join
+            // completing late (the start at 0 was refused), so it is rebuilt.
+            const fresh = this.machine === null || this.machine.snapshot().judged === 0;
+            if (fresh) {
+                this.machine = new RhythmMachine(chart, RHYTHM, Math.max(0, audioMs));
+                this.padState = NO_LANES_HELD;
+                this.padQuitDown = quitHeldOnPad(activeGamepad());
+                this._snapshot.set(this.machine.snapshot());
+            }
+            this.session.joined(Math.max(0, audioMs), true);
+        }
+        this._songMs.set(audioMs);
+        if (this._phase() !== 'playing') {
+            this._phase.set('playing');
+            this._message.set(this.trans.instant('story.rhythm.ui.go'));
+        }
+        this.syncedStatus(audioMs - this.sharedPosition());
+        if (this.frame === null) this.startLoop();
+    }
+
+    /**
+     * The judgement clock of a synchronized run, or null for "do not judge
+     * this frame".
+     *
+     * During the count-in it is the shared timeline. Once the music is up it
+     * is the LOCAL AUDIO, steered toward the timeline by a bounded rate nudge
+     * (`driftCorrection`) and re-seeked only past a threshold. When the audio
+     * stops advancing — buffering, paused by the browser, refused — judging
+     * pauses rather than scoring against a wall clock nobody can hear.
+     */
+    private readSharedClock(chart: Beatmap): number | null {
+        const run = this.synced!;
+        const shared = this.sharedPosition();
+        const now = this.clock.now();
+
+        if (!run.audioStarted) {
+            if (shared < 0) return shared;
+            if (!run.audioBusy && !run.blocked) void this.beginAudio(this.runToken);
+            this.checkGiveUp(run, now, chart);
+            return null;
+        }
+
+        const health = this.music.syncedHealth();
+        const position = this.music.positionMs();
+        if (health === 'ended') return Math.max(run.lastAudioMs, shared);
+
+        if (health === 'playing' && position !== null) {
+            const advanced = position > run.lastAudioMs + 1;
+            if (advanced) {
+                const wasStalled = run.stallSince !== null;
+                run.lastAudioMs = position;
+                run.lastAdvanceAt = now;
+                if (wasStalled && !run.audioBusy) {
+                    // Recovered: back to the shared position, then judging
+                    // resumes — the elapsed notes retire once, as misses.
+                    void this.beginAudio(this.runToken);
+                    return null;
+                }
+            }
+        }
+
+        const stalled =
+            run.blocked ||
+            run.audioBusy ||
+            health !== 'playing' ||
+            position === null ||
+            now - run.lastAdvanceAt > this.sync.stallDetectMs;
+        if (stalled) {
+            if (run.stallSince === null) {
+                run.stallSince = now;
+                if (!run.blocked) this._syncStatus.set({ kind: 'stalled' });
+            }
+            // An element the browser PAUSED will not come back by itself.
+            if (health === 'paused' && !run.audioBusy && !run.blocked) void this.beginAudio(this.runToken);
+            this.checkGiveUp(run, now, chart);
+            return null;
+        }
+
+        const drift = position - shared;
+        const correction = driftCorrection(drift, {
+            deadbandMs: this.sync.driftDeadbandMs,
+            rateGainPerMs: this.sync.driftRateGainPerMs,
+            maxRateDelta: this.sync.driftMaxRateDelta,
+            seekThresholdMs: this.sync.driftSeekThresholdMs,
+        });
+        if (correction.kind === 'seek') {
+            if (now - run.lastSeekAt >= this.sync.driftSeekCooldownMs) {
+                run.stallSince = now;
+                void this.beginAudio(this.runToken);
+                return null;
+            }
+            this.music.setSyncedRate(1);
+        } else {
+            this.music.setSyncedRate(correction.rate);
+        }
+        this.syncedStatus(drift);
+        return position;
+    }
+
+    /**
+     * A stall or refusal that will not clear. Mid-run it settles what was
+     * earned, once, and leaves; before the join completed there is nothing to
+     * pay, and the entry is refused once the song has nothing left to play.
+     */
+    private checkGiveUp(run: SyncedRun, now: number, chart: Beatmap): void {
+        if (run.joinPending) {
+            const shared = this.sharedPosition();
+            if (!run.audioBusy && !hasPlayableNotes(chart, shared, RHYTHM.windows.miss)) {
+                this.refuseEntry('story.rhythm.ui.syncTooLate', 'too-late');
+            }
+            return;
+        }
+        if (run.stallSince !== null && now - run.stallSince > this.sync.stallGiveUpMs) {
+            void this.settle(true);
+        }
+    }
+
+    /** True when a press may be judged right now (not stalled, not re-seeking). */
+    private judgingLive(): boolean {
+        const run = this.synced;
+        if (!run) return true;
+        if (!run.audioStarted) return this._songMs() < 0;
+        return run.stallSince === null && !run.audioBusy && !run.blocked;
+    }
+
+    /** Where the shared song is on our clock; our own last value if the session has none. */
+    private sharedPosition(): number {
+        return this.session.songPositionMs() ?? this._songMs();
+    }
+
+    private syncedStatus(driftMs: number): void {
+        const run = this.session.activeRun();
+        const role = run?.role === 'coordinator' || run?.role === 'participant' ? run.role : 'alone';
+        const current = this._syncStatus();
+        const rounded = Math.round(driftMs);
+        if (current.kind === 'synced' && current.role === role && current.driftMs === rounded) return;
+        this._syncStatus.set({ kind: 'synced', role, driftMs: rounded });
+    }
+
+    /** Leave a run we could not enter, saying why. Nothing was played, nothing is paid. */
+    private refuseEntry(messageKey: string, reason?: RhythmRefusal): void {
+        this.stopLoop();
+        this.music.releaseSynced();
+        if (this.synced?.audioStarted) void this.music.stop(400);
+        this.session.leaveRun();
+        this.synced = null;
+        this.machine = null;
+        this._notes.set([]);
+        this._phase.set('error');
+        this._message.set(this.trans.instant(messageKey));
+        this._syncStatus.set(reason ? { kind: 'refused', reason } : { kind: 'off' });
+    }
+
+    private rememberSettled(runId: string, result: RhythmResult): void {
+        if (this.settledRuns.has(runId)) return;
+        this.settledRuns.set(runId, result);
+        while (this.settledRuns.size > this.sync.settledRunsKept) {
+            const oldest = this.settledRuns.keys().next().value;
+            if (oldest === undefined) break;
+            this.settledRuns.delete(oldest);
+        }
     }
 
     // ------------------------------------------------------------- results
@@ -331,13 +786,33 @@ export class RhythmService {
     }
 
     /** End the run, pay it out, and show the results. Idempotent. */
-    private async settle(): Promise<void> {
+    private async settle(failed = false): Promise<void> {
         const machine = this.machine;
         if (!machine || this.settling) return;
         this.settling = true;
         this.stopLoop();
 
         const result = machine.result();
+        const synced = this.synced;
+        let pay = true;
+        if (synced) {
+            // The per-run guard: whatever path got here, a run id is paid once.
+            pay = !this.settledRuns.has(synced.runId);
+            this.rememberSettled(synced.runId, result);
+            const snapshot = machine.snapshot();
+            if (failed || machine.finished(this._songMs())) {
+                this.session.finish(failed ? 'failed' : 'finished', snapshot);
+            } else {
+                // Walked out: the last score, then the leave.
+                this.session.report(snapshot);
+            }
+            // Finished runs stay in the room (their row, the results guard);
+            // anything else leaves now, so a coordinator hands over.
+            if (failed || !machine.finished(this._songMs())) this.session.leaveRun();
+            this.music.releaseSynced();
+            if (failed) this._syncStatus.set({ kind: 'failed' });
+        }
+
         this._result.set(result);
         this._snapshot.set(machine.snapshot());
         this._notes.set([]);
@@ -349,6 +824,16 @@ export class RhythmService {
         // ambience rather than leaving a non-looping track dead in the air.
         void this.music.stop(400);
 
-        if (result.money > 0) await this.save.earnMoney(result.money);
+        if (pay && result.money > 0) await this.save.earnMoney(result.money);
     }
+}
+
+/** The run identity a chart is shared under: id, rules, clipped duration, gameplay hash. */
+async function chartIdentity(chart: Beatmap): Promise<RhythmChartIdentity> {
+    return {
+        chartId: chart.id,
+        gameplayFingerprint: await canonicalHash(gameplayFingerprintInput(chart)),
+        rulesVersion: RHYTHM_RULES_VERSION,
+        durationMs: chart.durationMs,
+    };
 }
