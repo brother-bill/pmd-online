@@ -25,13 +25,19 @@ interface LoadedPokemon {
     error?: string;
 }
 
+interface PokemonLoad extends LoadedPokemon {
+    scene: Phaser.Scene;
+    pending: Promise<PokemonSpriteManager | undefined>;
+    cancel: () => void;
+}
+
 @Injectable({
     providedIn: 'root',
 })
 export class PokemonLoaderService {
     private assetService = inject(AssetService);
 
-    private loadedPokemon = new Map<string, LoadedPokemon>();
+    private loadedPokemon = new Map<string, PokemonLoad>();
     private loadingState$ = new BehaviorSubject<Map<string, LoadedPokemon>>(new Map());
 
     /**
@@ -57,7 +63,10 @@ export class PokemonLoaderService {
     }
 
     /**
-     * Load Pokemon on demand.
+     * Load Pokemon on demand. Requests for the same key share a promise only
+     * within one scene: managers retain that scene's loader. A new scene
+     * replaces the old entry; eviction and scene teardown resolve cancelled
+     * requests with undefined and prevent late work from publishing state.
      *
      * `opts.shiny` / `opts.mega` (a `SpriteVariant` — for anything the
      * player owns, `spriteVariantFor(entry)`, never an ad-hoc flag) return a
@@ -79,7 +88,7 @@ export class PokemonLoaderService {
      * it rather than asking here for a bigger set, which would hand back a
      * second manager and leave the sprites bound to the first.
      */
-    async loadPokemon(
+    loadPokemon(
         scene: Phaser.Scene,
         pokemonId: string,
         pokemonName: string,
@@ -92,44 +101,87 @@ export class PokemonLoaderService {
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`
             : variantKey;
 
-        // Check if already loaded
         const existing = this.loadedPokemon.get(cacheKey);
-        if (existing?.loadState === 'loaded' && existing.manager) {
-            return existing.manager;
+        if (existing?.scene === scene && existing.loadState !== 'error') {
+            return existing.pending;
         }
+        existing?.cancel();
 
-        // Mark as loading
-        this.updateLoadState(cacheKey, pokemonName, 'loading');
+        const manager = new PokemonSpriteManager(scene, paddedId, {
+            resolveUrl: rel => this.assetService.getAssetUrl(rel),
+            animations: opts?.animations,
+        });
+        const cancellation = new AbortController();
+        let settle!: (manager: PokemonSpriteManager | undefined) => void;
+        const pending = new Promise<PokemonSpriteManager | undefined>(resolve => { settle = resolve; });
+        const entry: PokemonLoad = {
+            id: cacheKey,
+            name: pokemonName,
+            scene,
+            manager,
+            loadState: 'loading',
+            pending,
+            cancel: () => {
+                if (cancellation.signal.aborted) return;
+                cancellation.abort();
+                scene.events?.off('shutdown', entry.cancel);
+                scene.events?.off('destroy', entry.cancel);
+                manager.destroy();
+                if (this.loadedPokemon.get(cacheKey) === entry) {
+                    this.loadedPokemon.delete(cacheKey);
+                    this.loadingState$.next(new Map(this.loadedPokemon));
+                }
+                settle(undefined);
+            },
+        };
+        this.loadedPokemon.set(cacheKey, entry);
+        scene.events?.once('shutdown', entry.cancel);
+        scene.events?.once('destroy', entry.cancel);
+        this.loadingState$.next(new Map(this.loadedPokemon));
 
-        try {
-            // Create manager
-            const manager = new PokemonSpriteManager(scene, paddedId, {
-                resolveUrl: rel => this.assetService.getAssetUrl(rel),
-                animations: opts?.animations,
-            });
-
-            // Preload manifest
-            manager.preloadManifest();
-
-            // Wait for load
-            await new Promise<void>((resolve, reject) => {
-                scene.load.once('complete', resolve);
-                scene.load.once('loaderror', reject);
-                scene.load.start();
-            });
-
-            // Initialize manager straight onto the wanted coat
-            await manager.initialize(variant);
-
-            // Mark as loaded
-            this.updateLoadState(cacheKey, pokemonName, 'loaded', manager);
-
-            return manager;
-        } catch (error) {
-            console.error(`Failed to load Pokemon ${cacheKey}:`, error);
-            this.updateLoadState(cacheKey, pokemonName, 'error', undefined, String(error));
-            return undefined;
-        }
+        // Install the entry before starting work: synchronous subscribers and
+        // concurrent callers must join the same request, including its cancellation.
+        void (async () => {
+            try {
+                if (cancellation.signal.aborted) return;
+                manager.preloadManifest();
+                await new Promise<void>((resolve, reject) => {
+                    const cleanup = () => {
+                        scene.load.off('complete', complete);
+                        scene.load.off('loaderror', fail);
+                        cancellation.signal.removeEventListener('abort', abort);
+                    };
+                    const complete = () => { cleanup(); resolve(); };
+                    const fail = (error: unknown) => { cleanup(); reject(error); };
+                    const abort = () => { cleanup(); resolve(); };
+                    scene.load.once('complete', complete);
+                    scene.load.once('loaderror', fail);
+                    cancellation.signal.addEventListener('abort', abort, { once: true });
+                    try {
+                        scene.load.start();
+                    } catch (error) {
+                        fail(error);
+                    }
+                });
+                if (cancellation.signal.aborted) return;
+                await manager.initialize(variant);
+                if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
+                entry.loadState = 'loaded';
+                this.loadingState$.next(new Map(this.loadedPokemon));
+                settle(manager);
+            } catch (error) {
+                if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
+                console.error(`Failed to load Pokemon ${cacheKey}:`, error);
+                manager.destroy();
+                scene.events?.off('shutdown', entry.cancel);
+                scene.events?.off('destroy', entry.cancel);
+                entry.loadState = 'error';
+                entry.error = String(error);
+                this.loadingState$.next(new Map(this.loadedPokemon));
+                settle(undefined);
+            }
+        })();
+        return pending;
     }
 
     /**
@@ -164,8 +216,7 @@ export class PokemonLoaderService {
         const paddedId = pokemonId.padStart(4, '0');
         for (const [key, pokemon] of this.loadedPokemon.entries()) {
             if (baseSpeciesOf(key) !== paddedId) continue;
-            pokemon.manager?.destroy();
-            this.loadedPokemon.delete(key);
+            pokemon.cancel();
         }
         this.loadingState$.next(new Map(this.loadedPokemon));
     }
@@ -191,29 +242,10 @@ export class PokemonLoaderService {
             // ':shiny', ':mega:…' and ':anims:…' entries survive with their
             // base species, and are evicted with it.
             if (keepSet.has(baseSpeciesOf(key))) continue;
-            pokemon.manager?.destroy();
-            this.loadedPokemon.delete(key);
+            pokemon.cancel();
         }
 
         this.loadingState$.next(new Map(this.loadedPokemon));
     }
 
-    private updateLoadState(
-        pokemonId: string,
-        name: string,
-        state: LoadedPokemon['loadState'],
-        manager?: PokemonSpriteManager,
-        error?: string,
-    ): void {
-        const pokemon: LoadedPokemon = {
-            id: pokemonId,
-            name: name,
-            loadState: state,
-            manager,
-            error,
-        };
-
-        this.loadedPokemon.set(pokemonId, pokemon);
-        this.loadingState$.next(new Map(this.loadedPokemon));
-    }
 }
