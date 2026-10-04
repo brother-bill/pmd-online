@@ -1277,7 +1277,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 border: 0;
             }
             .result-note {
-                color: var(--pmd-warn, #ffcc80);
+                color: var(--pmd-warn);
             }
 
             /* --------------------------------------------- music trouble */
@@ -1345,7 +1345,7 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             .party-note {
                 margin: 0;
-                color: var(--pmd-warn, #ffcc80);
+                color: var(--pmd-warn);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
@@ -1395,16 +1395,16 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             .party-state {
                 flex: 0 0 auto;
-                color: var(--pmd-info, #80d8ff);
+                color: var(--pmd-info);
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
             .party-row[data-status='playing'] .party-state,
             .party-row[data-status='finished'] .party-state {
-                color: var(--pmd-ok, #a5d6a7);
+                color: var(--pmd-ok);
             }
             .party-row[data-status='left'] .party-state,
             .party-row[data-status='failed'] .party-state {
-                color: var(--pmd-warn, #ffcc80);
+                color: var(--pmd-warn);
             }
             /* A row that left keeps its place and its last score (so nobody
                else's row jumps), and loses only its emphasis. */
