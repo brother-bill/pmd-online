@@ -4,22 +4,18 @@ import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { titleIntroVideoPath } from '../../../shared/config/title-registry';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { MUSIC_BASE_VOLUME } from '../music/music.service';
 
 /**
- * What the film plays at, from the player's sliders (doc 40 §3).
- *
- * The film is the one sound in the app that had no `BASE_VOLUME` under it:
- * at gain 1 it was about 13× the title theme that follows it. It is capped,
- * and under the cap it follows the same master×music product every BGM
- * follows — the cap is calibrated so the DEFAULT sliders sit exactly on it,
- * a player who turned music down hears the film down by the same fraction,
- * and one who turned it up hears the cap rather than a shout.
+ * The film's level under the player's sliders: exactly the music service's
+ * (`MUSIC_BASE_VOLUME` × master × music). The film and the BGM files are
+ * mastered to the same loudness (−16 LUFS), so this makes the intro and the
+ * title theme that follows it equally loud at every slider. It used to be a
+ * cap of 0.3 calibrated to the default sliders, which left the film ~12 dB
+ * over the title music (0.3 against 0.35 × 0.21) — owner, 2026-10-02.
  */
 export function filmGain(musicGain: number): number {
-    const { filmGainCap, filmGainReference } = BALANCE.titleSequence;
-    const weighted = (filmGainCap * musicGain) / filmGainReference;
-    return Math.min(filmGainCap, Math.max(0, weighted));
+    return MUSIC_BASE_VOLUME * Math.max(0, musicGain);
 }
 
 /**

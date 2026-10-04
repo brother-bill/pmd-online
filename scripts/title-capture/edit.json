@@ -209,36 +209,81 @@
             "catchSeconds": 2.4
         },
         "home": {
-            "seconds": 3.2,
+            "seconds": 3.6,
             "swatches": [
-                "swatch_wall_skytower",
-                "swatch_floor_skytower"
+                "swatch_wall_tinywoods",
+                "swatch_floor_tinymeadow"
             ],
             "pieces": [
                 {
-                    "id": "stump_table_indoors",
-                    "x": 4,
-                    "y": 2
-                },
-                {
-                    "id": "stump_chair_indoors",
-                    "x": 7,
-                    "y": 2
-                },
-                {
-                    "id": "stump_chair_indoors",
-                    "x": 2,
-                    "y": 3
-                },
-                {
-                    "id": "flowerpot_pink",
+                    "id": "flowers_town_1",
                     "x": 1,
                     "y": 1
                 },
                 {
-                    "id": "flowerpot_white",
+                    "id": "flowers_town_2",
+                    "x": 3,
+                    "y": 1
+                },
+                {
+                    "id": "flowerpot_pink",
+                    "x": 5,
+                    "y": 1
+                },
+                {
+                    "id": "flowers_town_3",
+                    "x": 7,
+                    "y": 1
+                },
+                {
+                    "id": "flowers_town_4",
                     "x": 9,
                     "y": 1
+                },
+                {
+                    "id": "flowerpot_white",
+                    "x": 10,
+                    "y": 1
+                },
+                {
+                    "id": "table",
+                    "x": 5,
+                    "y": 3
+                },
+                {
+                    "id": "teaset",
+                    "x": 6,
+                    "y": 3
+                },
+                {
+                    "id": "chair_wood",
+                    "x": 4,
+                    "y": 3
+                },
+                {
+                    "id": "chair_wood",
+                    "x": 8,
+                    "y": 3
+                },
+                {
+                    "id": "bench",
+                    "x": 2,
+                    "y": 4
+                },
+                {
+                    "id": "flowers_tropical_1",
+                    "x": 1,
+                    "y": 3
+                },
+                {
+                    "id": "flowers_tropical_2",
+                    "x": 10,
+                    "y": 3
+                },
+                {
+                    "id": "flowers_tropical_3",
+                    "x": 10,
+                    "y": 4
                 },
                 {
                     "id": "berry_basket_red",
@@ -246,22 +291,13 @@
                     "y": 4
                 },
                 {
-                    "id": "berry_basket_blue",
-                    "x": 8,
-                    "y": 1
-                },
-                {
-                    "id": "chest",
-                    "x": 10,
-                    "y": 1
-                },
-                {
-                    "id": "logs_stacked",
+                    "id": "flowers_town_5",
                     "x": 1,
                     "y": 4
                 }
             ],
-            "settleMs": 4000
+            "settleMs": 4000,
+            "$comment": "Round 3 (2026-10-02): the owner asked for a higher-quality home 'with flowers, so we can see a lovely setup'. A garden room: Tiny Woods grass and trees on the floor and walls, flower beds along the back wall, a tea table in the middle, pots and tropical beds in the corners."
         },
         "bosses": {
             "lineBefore": "YOU WILL PAY",
@@ -283,6 +319,15 @@
                     "dungeon": "western-cave",
                     "lineBefore": "who called you",
                     "zoom": 3.5
+                },
+                {
+                    "dungeon": "tiny-woods",
+                    "lineBefore": "do not wish to harm",
+                    "roarSeconds": 2.8,
+                    "afterSeconds": 0.1,
+                    "zoom": 4,
+                    "$comment": "Round 3 final (2026-10-03): the real arena and story box for 'You have come here to destroy me!' (story.guardian.snap.1). Filming starts on the line before it; the first click types it.",
+                    "skip": 3
                 }
             ]
         },

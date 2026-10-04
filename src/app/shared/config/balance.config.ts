@@ -483,11 +483,15 @@ export const BALANCE = {
     titleSequence: {
         /**
          * How long the intro `<video>` gets to reach `canplay` before the
-         * loading screen gives up and goes to the title instead. The file is
-         * ~19s of 16:9 video, so a cold fetch on a poor connection genuinely
-         * can miss this — which is the outcome the fallback is FOR.
+         * loading screen gives up and goes to the title instead. It streams
+         * (faststart mp4, ~4.7 MB for 19 s), so `canplay` needs its first
+         * second or so, not the file; on a link that cannot manage that in
+         * 5 s the film would stutter anyway. Was 8 s; a slow connection paid
+         * all of it on every load (owner, 2026-10-03). Data-saver and 2G
+         * links skip the film before waiting at all
+         * (`shouldSkipIntroForNetwork`).
          */
-        videoReadyCapMs: 8000,
+        videoReadyCapMs: 5000,
         /** Bound on the font + translations waits — both are normally instant. */
         assetReadyCapMs: 8000,
         /**
@@ -511,22 +515,6 @@ export const BALANCE = {
          */
         fadeToWhiteMs: 700,
         titleFadeInMs: 900,
-        /**
-         * The film's own loudness, as a fraction of full gain. Never above
-         * this: the film is mastered at the same integrated loudness as the
-         * BGM files but plays through no `BASE_VOLUME`, so at gain 1 it was
-         * roughly 13× the title theme that follows it. Below the cap it
-         * FOLLOWS the player's sliders — `filmGainReference` is the
-         * master×music product the cap is calibrated to (the defaults,
-         * 0.3×0.7), so a player who halved their music hears the film at
-         * half the cap, and one who maxed it hears the cap.
-         */
-        filmGainCap: 0.3,
-        filmGainReference: 0.21,
-        /** Title art: the logo's bob period and the shine sweep's interval; the painting's slow drift. */
-        logoBobMs: 2600,
-        logoShineEveryMs: 4200,
-        backgroundDriftMs: 22000,
         /** Prompt blink period; steady at full alpha under reduced motion. */
         blinkMs: 800,
         blinkMinAlpha: 0.25,

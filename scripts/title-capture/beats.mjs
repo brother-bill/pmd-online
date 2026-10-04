@@ -331,7 +331,9 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         const { page } = await boot(browser, url);
         await equipFarsight(page);
         const clips = [];
-        for (const b of shot.list) {
+        // BOSSES_ONLY=tiny-woods,… films a subset (one arena is ~1 min).
+        const only = process.env.BOSSES_ONLY?.split(',');
+        for (const b of shot.list.filter(x => !only || only.includes(x.dungeon))) {
             await enterFloor(page, b.dungeon);
             await setHudHidden(page, true);
             await sleep(1000);
@@ -339,6 +341,12 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
             await until(page, () => window.__pmdTestApi.runState().onBossFloor, { label: `${b.dungeon} arena`, timeout: 90_000 });
             await readStoryUntil(page, t => t.includes(b.lineBefore ?? shot.lineBefore));
             await sleep(1500); // the line finishes typing
+            // `skip`: lines to click past (on the real clock) before filming —
+            // the guardian's three "……" before he snaps (boss-cutscene.ts).
+            for (let i = 0; i < (b.skip ?? 0); i++) {
+                await page.locator('.story-box').first().click();
+                await sleep(1200);
+            }
             // The guardian stands a few tiles north of the leader, which the
             // follow camera leaves half off the top: lift the frame onto both.
             await page.evaluate(([z, lift]) => {
@@ -349,9 +357,9 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
             const film = await startFilm(page, { fps: FPS });
             await film.frames(3);
             await page.locator('.story-box').first().click();
-            await film.seconds(shot.roarSeconds);
+            await film.seconds(b.roarSeconds ?? shot.roarSeconds);
             await page.locator('.story-box').first().click();
-            await film.seconds(shot.afterSeconds);
+            await film.seconds(b.afterSeconds ?? shot.afterSeconds);
             const name = `boss-${b.dungeon}`;
             await endClip(film, name, { dungeon: b.dungeon });
             clips.push(name);
@@ -416,8 +424,13 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         // Opening the pond starts its only fishing view and automatically
         // casts. The film clock steps through the wait to the bite.
         await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
-        if (!(await film.settle(() => window.__pmdTestApi.fishingState().phase === 'bite', { maxFrames: 20 * FPS }))) {
-            throw new Error('no bite in 20s of game time');
+        // The 3D lake (2026-09-27) opens at rest: it no longer casts on its
+        // own, so cast once the view is up, then step to the bite.
+        await film.seconds(1.2);
+        await page.evaluate(() => window.__pmdTestApi.castFishing());
+        if (!(await film.settle(() => window.__pmdTestApi.fishingState().phase === 'bite', { maxFrames: 40 * FPS }))) {
+            const st = await page.evaluate(() => window.__pmdTestApi.fishingState());
+            throw new Error(`no bite in 40s of game time (state ${JSON.stringify(st)})`);
         }
         await film.seconds(0.5);
         await page.evaluate(() => window.__pmdTestApi.fishingPress());

@@ -217,6 +217,26 @@ title screen's music, and the player sees loading → title (from black).
 
 ## §4 The title screen
 
+> **2026-10-03 — the title film's final cuts ship.** The intro is
+> `scripts/title-film` cut `v-town-final` (19.0 s, Blue Rescue Team intro,
+> ends in white; `title-intro-edit.spec.ts` holds `film.json` to
+> `TITLE_INTRO_SECONDS` / `INTRO_BGM`). The title screen's picture is now
+> the cut `v-town-final-title`: a **seamless 1859-frame loop** (30.983 s, the
+> title song's length) of the Square at night, the wordmark baked in, with
+> **no audio track** — `TITLE_BGM` still plays through MusicService. The
+> preloader loads its **poster** (the loop's first frame); `TitleScene`
+> draws the poster at once and fades a Phaser video over it on `VIDEO_PLAY`,
+> so the screen never waits on the stream, and reduced motion keeps the
+> poster. The byline, the device-aware prompt and the footer are drawn in
+> code, not baked into the picture. Both files are H.264 CRF 29 (~4.7 and
+> ~4.2 MB). The film's sound now follows the music service's own level
+> (`filmGain` = `MUSIC_BASE_VOLUME` × master × music) instead of a 0.3 cap
+> that left it ~12 dB over the title theme; the loading screen's film wait
+> is 5 s (was 8), and data-saver / 2G links skip the film
+> (`shouldSkipIntroForNetwork`). The painting and the drawn logo below
+> describe the screen before this change.
+
+
 `TitleScene` (`Scenes.Title`). Its **own** painting — one of the six, never
 the one the menu will show next (`pickTitleBackground`, preloaded alongside
 the menu's), drifting very slowly over its spare cover and darkened 50 % so

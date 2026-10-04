@@ -16,10 +16,11 @@ import { InputDeviceService } from '../../services/input/input-device.service';
 import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
 import {
     MENU_BACKGROUND_KEY,
-    TITLE_BACKGROUND_KEY,
+    TITLE_SCREEN_POSTER_KEY,
     capturePaintingPath,
     pickMenuBackground,
-    pickTitleBackground,
+    shouldSkipIntroForNetwork,
+    titleScreenPosterPath,
 } from '../../../shared/config/title-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -124,10 +125,9 @@ export class PreloaderScene extends Scene {
         // screen's own image was loaded too late as well.
         const menuPainting = capturePaintingPath('menu') ?? pickMenuBackground();
         this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(menuPainting));
-        // And a different one for the title screen, so the two screens are
-        // two pictures rather than one picture shown twice.
-        const titlePainting = capturePaintingPath('title') ?? pickTitleBackground(menuPainting);
-        this.load.image(TITLE_BACKGROUND_KEY, this.assetService.getAssetUrl(titlePainting));
+        // The title screen's poster: the first frame of its looping video,
+        // drawn at once while the video streams in over it (TitleScene).
+        this.load.image(TITLE_SCREEN_POSTER_KEY, this.assetService.getAssetUrl(titleScreenPosterPath()));
     }
 
     create() {
@@ -224,9 +224,11 @@ export class PreloaderScene extends Scene {
                     ),
             },
         ];
-        // Under the bypass there is no film to wait for, and an 8-second cap
-        // on every e2e spec's first navigation is not a trade worth making.
-        if (this.showTitle) {
+        // Under the bypass there is no film to wait for, and a capped wait on
+        // every e2e spec's first navigation is not a trade worth making. A
+        // data-saver or 2G link skips the film too: its wait would buy a
+        // stuttering film or none (shouldSkipIntroForNetwork).
+        if (this.showTitle && !shouldSkipIntroForNetwork()) {
             steps.push({
                 key: 'title.boot.video',
                 run: () =>

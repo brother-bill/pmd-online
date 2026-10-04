@@ -1,0 +1,442 @@
+{
+    "$comment": [
+        "The title film: one motion-graphics composition (page/), rendered as two cuts.",
+        "intro: the film the title screen plays on every load. Its length and song are the app's contract (TITLE_INTRO_SECONDS, INTRO_BGM in title-registry.ts / music-registry.ts); title-intro-edit.spec.ts fails when this file drifts from them. It ends in white, which TitleScene fades in from.",
+        "trailer: the long cut, for marketing. Not played by the app.",
+        "song.segments: [from, to] stretches of the track in seconds, joined end to end with an equal-power crossfade of `crossfade` s. The trailer's join drops one 8-bar repeat (47.55 -> 62.32, 32 beats at 130 bpm), found by self-similarity; both ends are downbeats.",
+        "song.loudness: integrated LUFS target, reached with one flat gain (audio.mjs).",
+        "beats: the song's grid in FILM seconds, which the scenes are timed to (page/cuts.js reads them).",
+        "v-town-r3*: round 3 (2026-10-02). Intro and title are mastered to the SAME loudness (-16 LUFS, the title song's own level, which the game plays unaltered); round 2's titles were -18, so the intro sounded 2 dB louder. v-town-r3-title is a seamless loop: exactly 1859 frames (30.983 s) of the 30.99 s title song with no fade, the length the game loops that song at.",
+        "v-town-final / v-town-final-title (2026-10-03): the owner's final pass on round 3 — town (morning) → 100+ DUNGEONS → Bidoof → Rayquaza → Groudon → seven features on a carousel → the town at evening, night, the lamp-dot. The title is the round-3 loop with a collision-checked crowd, fliers and legendaries, and no baked text.",
+        "v-town-final renders with blur 10: the feature carousel slides ~40 px a frame, and 4 samples strobed its labels into doubles.",
+        "v-town-final(+-title) encode (2026-10-03, owner approved after review): x264 veryslow CRF 29, AAC 96k — 8.7→4.7 MB and 11.3→4.6 MB, SSIM 0.946/0.968 against the near-lossless masters, indistinguishable from CRF 20 at 1:1 crops; VP9 CRF 47 (constant quality, -b:v 0) 4.6/4.0 MB. 30 fps was rejected: the whole-pixel pans judder."
+    ],
+    "fps": 60,
+    "width": 1920,
+    "height": 1080,
+    "cuts": {
+        "intro": {
+            "output": "title-intro",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            }
+        },
+        "trailer": {
+            "output": "trailer",
+            "duration": 65.2,
+            "poster": 50.5,
+            "crf": 18,
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "song": {
+                "file": "explorers_of_sky/1-1-pokemon-exploration-team-theme.mp3",
+                "url": "https://assets.tahatime.com/sound/explorers_of_sky/1-1-pokemon-exploration-team-theme.mp3",
+                "segments": [
+                    [
+                        0,
+                        47.55
+                    ],
+                    [
+                        62.32,
+                        79.97
+                    ]
+                ],
+                "crossfade": 0.03,
+                "fadeOut": 1.2,
+                "loudness": -16
+            }
+        },
+        "v-storybook": {
+            "output": "variant-storybook",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-storybook-title": {
+            "output": "variant-storybook-title",
+            "duration": 12.0,
+            "poster": 6.0,
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        12.0
+                    ]
+                ],
+                "fadeOut": 1.0,
+                "loudness": -18
+            }
+        },
+        "v-town-diorama": {
+            "output": "variant-town-diorama",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-town-diorama-title": {
+            "output": "variant-town-diorama-title",
+            "duration": 12.0,
+            "poster": 6.0,
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        12.0
+                    ]
+                ],
+                "fadeOut": 1.0,
+                "loudness": -18
+            }
+        },
+        "v-descent": {
+            "output": "variant-descent",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-descent-title": {
+            "output": "variant-descent-title",
+            "duration": 12.0,
+            "poster": 6.0,
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        12.0
+                    ]
+                ],
+                "fadeOut": 1.0,
+                "loudness": -18
+            }
+        },
+        "v-editorial": {
+            "output": "variant-editorial",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-editorial-title": {
+            "output": "variant-editorial-title",
+            "duration": 12.0,
+            "poster": 6.0,
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        12.0
+                    ]
+                ],
+                "fadeOut": 1.0,
+                "loudness": -18
+            }
+        },
+        "v-town-r3": {
+            "output": "variant-town-r3",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-town-r3-cards": {
+            "output": "variant-town-r3-cards",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-town-r3-descent": {
+            "output": "variant-town-r3-descent",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-town-r3-full": {
+            "output": "variant-town-r3-full",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 4,
+            "shutter": 0.5
+        },
+        "v-town-r3-title": {
+            "output": "variant-town-r3-title",
+            "duration": 30.98333,
+            "poster": 6.0,
+            "crf": 20,
+            "maxrate": "4M",
+            "bufsize": "8M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        30.98333
+                    ]
+                ],
+                "fadeOut": 0.002,
+                "loudness": -16
+            }
+        },
+        "v-town-final": {
+            "output": "title-intro-final",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 29,
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 10,
+            "shutter": 0.5,
+            "preset": "veryslow",
+            "audioBitrate": "96k",
+            "webmBitrate": "0",
+            "webmCrf": 47
+        },
+        "v-town-final-title": {
+            "output": "title-screen-final",
+            "duration": 30.98333,
+            "poster": 6.0,
+            "crf": 29,
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "blur": 2,
+            "shutter": 0.5,
+            "song": {
+                "file": "blue_rescue_team/1-2-title-screen.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-2-title-screen.mp3",
+                "segments": [
+                    [
+                        0,
+                        30.98333
+                    ]
+                ],
+                "fadeOut": 0.002,
+                "loudness": -16
+            },
+            "preset": "veryslow",
+            "audioBitrate": "96k",
+            "webmBitrate": "0",
+            "webmCrf": 47
+        }
+    }
+}
