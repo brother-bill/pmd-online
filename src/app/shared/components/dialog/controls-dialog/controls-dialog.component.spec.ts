@@ -155,7 +155,7 @@ describe('ControlsDialogComponent', () => {
         expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
         expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
-        expect(headings).toEqual(['Home editor', 'Home plot', 'Menus and dialogs', 'Fishing']);
+        expect(headings).toEqual(['Home editor', 'Home plot', 'Menus and dialogs', 'Fishing', 'Everywhere']);
         const rotate = h.row('Rotate').textContent ?? '';
         expect(rotate).toContain('Keyboard: R');
         expect(rotate).toContain('Controller: X button');
@@ -329,6 +329,31 @@ describe('ControlsDialogComponent', () => {
         ).toEqual({ action: INPUT_ACTIONS.DIALOG_TAB_NEXT, group: 'dialogs' });
     });
 
+    it('checks the report shortcut against every surface, both ways', () => {
+        h = render();
+        const report = h.row('Send a report').textContent ?? '';
+        expect(report).toContain('Keyboard: F8');
+        expect(report).toContain('Controller: Select');
+
+        const map = { ...DEFAULT_INPUT_BINDINGS };
+        // A global action collides with any surface's route…
+        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { key: 'E' })).toEqual({
+            action: INPUT_ACTIONS.HOME_INTERACT,
+            group: 'plot',
+        });
+        // …and a surface's action with the global one, named as such.
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: 'F8' })).toEqual({
+            action: INPUT_ACTIONS.ISSUE_REPORT,
+            group: 'global',
+        });
+        // SELECT is shared with home-editor undo by design (the shell's
+        // ownership guard decides who acts), so it can always be put back.
+        const select = { button: LibGamepadButton.SELECT };
+        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, select)).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_UNDO, select)).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.L3 })).toBeNull();
+    });
+
     it('"Reset" restores one action and hands focus back to its row', () => {
         h = render();
         expect(h.reset('Rotate').disabled).toBe(true);
@@ -383,7 +408,7 @@ describe('ControlsDialogComponent', () => {
         startCapture(h, 'Rotate');
         h.press('k');
         startCapture(h, 'Leave the lake');
-        h.pad(LibGamepadButton.SELECT);
+        h.pad(LibGamepadButton.L3);
         h.fixture.destroy();
         (h.fixture.nativeElement as HTMLElement).remove();
         h = undefined;
@@ -393,7 +418,7 @@ describe('ControlsDialogComponent', () => {
         const reloaded = TestBed.inject(InputBindingsService);
         const expected: Partial<Record<InputAction, unknown>> = {
             [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['k'], buttons: [LibGamepadButton.X] },
-            [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['escape'], buttons: [LibGamepadButton.SELECT] },
+            [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['escape'], buttons: [LibGamepadButton.L3] },
         };
         for (const [action, binding] of Object.entries(expected)) {
             expect(reloaded.binding(action as InputAction)).toEqual(binding);

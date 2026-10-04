@@ -207,6 +207,13 @@ export class ChatService {
      * wheel is open". `EmoteService.wheelOpen` IS this signal.
      */
     readonly emoteWheelOpen = signal(false);
+    /**
+     * True while the widget's SELECT toggle would act (widget-mirrored, from
+     * its own `visible() && !pickerBlocked()`). The report shortcut shares
+     * SELECT and reads this to leave the press to chat, so the two never
+     * disagree about who owns it.
+     */
+    readonly selectToggleLive = signal(false);
 
     /**
      * Free-text Team Talk, on unless the player turned it off in the audio

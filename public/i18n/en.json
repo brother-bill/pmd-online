@@ -5714,7 +5714,8 @@
                 "homeEditor": "Home editor",
                 "plot": "Home plot",
                 "dialogs": "Menus and dialogs",
-                "fishing": "Fishing"
+                "fishing": "Fishing",
+                "global": "Everywhere"
             },
             "action": {
                 "homeUp": "Move up",
@@ -5737,7 +5738,8 @@
                 "dialogDetailPrimary": "Item: quick action",
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
-                "fishingLeave": "Leave the lake"
+                "fishingLeave": "Leave the lake",
+                "issueReport": "Send a report"
             },
             "key": {
                 "arrowUp": "Up Arrow",
