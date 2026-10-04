@@ -95,3 +95,65 @@ describe('UiSettingsService', () => {
         expect(localStorage.getItem('pmd:audio-settings')).toBeNull();
     });
 });
+
+describe('Always daytime persistence', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('defaults off for absent, old and malformed blobs or non-boolean values', () => {
+        expect(freshService().alwaysDaytime()).toBe(false);
+        for (const raw of ['{"v":1,"scale":1.5}', 'null', 'broken json', ...[
+            null, 'true', 'false', 1, 0, [], {},
+        ].map(alwaysDaytime => JSON.stringify({ v: 1, scale: 1.5, alwaysDaytime }))]) {
+            localStorage.setItem(STORAGE_KEY, raw);
+            expect(freshService().alwaysDaytime(), raw).toBe(false);
+        }
+    });
+
+    it('reloads either choice and preserves scale and an explicit motion choice', () => {
+        const service = freshService();
+        service.setScale(1.5);
+        service.setReduceMotion(true);
+        service.setAlwaysDaytime(true);
+        const reloaded = freshService();
+        expect(reloaded.alwaysDaytime()).toBe(true);
+        expect(reloaded.scale()).toBe(1.5);
+        expect(reloaded.reduceMotion()).toBe(true);
+        reloaded.setScale(1.25);
+        reloaded.setReduceMotion(false);
+        expect(freshService().alwaysDaytime()).toBe(true);
+        reloaded.setAlwaysDaytime(false);
+        const off = freshService();
+        expect(off.alwaysDaytime()).toBe(false);
+        expect(off.scale()).toBe(1.25);
+        expect(off.reduceMotion()).toBe(false);
+    });
+
+    it('does not freeze the OS motion preference when only daytime is chosen', () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+        const service = freshService();
+        expect(service.reduceMotion()).toBe(true);
+        service.setAlwaysDaytime(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('reduceMotion');
+        vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+        expect(freshService().reduceMotion()).toBe(false);
+        expect(freshService().alwaysDaytime()).toBe(true);
+    });
+
+    it('keeps a usable session preference when storage reads and writes throw', () => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        expect(service.alwaysDaytime()).toBe(false);
+        service.setAlwaysDaytime(true);
+        service.setScale(1.5);
+        service.setReduceMotion(true);
+        expect(service.alwaysDaytime()).toBe(true);
+        expect(service.scale()).toBe(1.5);
+        expect(service.reduceMotion()).toBe(true);
+        service.setAlwaysDaytime(false);
+        expect(service.alwaysDaytime()).toBe(false);
+    });
+});

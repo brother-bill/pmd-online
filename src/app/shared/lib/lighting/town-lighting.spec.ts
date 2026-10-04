@@ -3,6 +3,7 @@ import { canvasFixture, LightingSpriteFixture, sceneFixture } from './lighting-t
 import { lightingAtMinute } from './lighting-clock';
 import { composeLightingTint, lightingCrossfadeMode, registerOutdoorPokemon, TownLighting } from './town-lighting';
 import { lightingCache } from './lighting-textures';
+import { BALANCE } from '../../config/balance.config';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock({
     Scenes: { Events: { POST_UPDATE: 'postupdate', SLEEP: 'sleep', PAUSE: 'pause', WAKE: 'wake', RESUME: 'resume', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } },
@@ -153,4 +154,88 @@ describe('scene-owned outdoor lighting', () => {
         expect(draws).toHaveLength(0); expect(sprite.tintTopLeft).not.toBe(0xffffff); expect(sprite.alpha).toBe(1);
         controller.destroy(); expect(sprite.tintTopLeft).toBe(0xffffff);
     });
+    it('lazily prepares surfaces once, uses the latest toggle and retains bounded leases until removal', async () => {
+        const canvas = fakeCanvas(), { scene, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const profile = { alwaysDaytime: true, reducedMotion: false };
+        const controller = new TownLighting(scene, profile);
+        const cache = lightingCache(scene.textures);
+        const acquire = vi.spyOn(cache, 'acquire');
+        const registration = controller.register({ kind: 'surface', sprite: sprite.asSprite(), emissionDepth: 6,
+            windows: [{ x: 2, y: 2, opening: { x: 1, y: 1, width: 3, height: 3 } }] });
+        await settled();
+        expect(acquire).not.toHaveBeenCalled(); expect(draws).toHaveLength(0);
+        profile.alwaysDaytime = false;
+        controller.update(lightingAtMinute(1260));
+        // Toggle back while both bakes are pending: completion must stay neutral.
+        profile.alwaysDaytime = true;
+        controller.update(lightingAtMinute(1260));
+        await settled();
+        expect(draws).toHaveLength(2); expect(draws.every(draw => draw.alpha === 0)).toBe(true);
+        expect(sprite.tintTopLeft).toBe(0xffffff);
+        const bytes = cache.bytes;
+        expect(bytes).toBeGreaterThan(0); expect(bytes).toBeLessThanOrEqual(cache.budget);
+        for (let i = 0; i < 5; i++) {
+            profile.alwaysDaytime = false;
+            profile.reducedMotion = true;
+            controller.update({ ...lightingAtMinute(1260), lightModulation: 0.5 });
+            expect(draws.map(draw => draw.alpha)).toEqual([1, 1]);
+            profile.reducedMotion = false;
+            controller.update({ ...lightingAtMinute(1260), lightModulation: 0.5 });
+            expect(draws.find(draw => draw.depth === 6)?.alpha).toBe(0.5);
+            profile.alwaysDaytime = true;
+            controller.update(lightingAtMinute(1260));
+            expect(draws.every(draw => draw.alpha === 0)).toBe(true);
+        }
+        expect(acquire).toHaveBeenCalledTimes(2); expect(canvas.read).toHaveBeenCalledTimes(2);
+        expect(cache.bytes).toBe(bytes);
+        // A full-budget reservation cannot evict live targets, but can after removal.
+        const blocked = cache.acquire({}, cache.budget, () => { throw new Error('must not bake'); });
+        expect(await blocked.ready).toBeNull(); blocked.release();
+        registration.destroy();
+        const reclaimed = cache.acquire({}, cache.budget, () => ({ bytes: cache.budget, destroy: vi.fn() }));
+        expect(await reclaimed.ready).not.toBeNull();
+        expect(scene.textures.remove).toHaveBeenCalledTimes(2);
+        expect(draws.every(draw => draw.destroy.mock.calls.length === 1)).toBe(true);
+        reclaimed.release(); controller.destroy(); cache.destroy();
+        expect(cache.bytes).toBe(0);
+    });
+
+    it.each(['shutdown', 'sleep'] as const)('guards lazy surface completion across %s and scene reuse', async event => {
+        fakeCanvas();
+        const { scene, events, draws } = sceneFixture(), sprite = new LightingSpriteFixture();
+        const profile = { alwaysDaytime: true };
+        const controller = new TownLighting(scene, profile, () => new Date(2026, 9, 3, 21));
+        const target = { kind: 'surface' as const, sprite: sprite.asSprite(), emissionDepth: 6,
+            windows: [{ x: 2, y: 2, opening: { x: 1, y: 1, width: 3, height: 3 } }] };
+        controller.register(target);
+        profile.alwaysDaytime = false;
+        events.emit('postupdate');
+        events.emit(event);
+        if (event === 'shutdown') {
+            // Reuse the same scene and texture manager before the old promises settle.
+            const next = new TownLighting(scene, profile, () => new Date(2026, 9, 3, 21));
+            next.register(target);
+            await settled();
+            expect(draws).toHaveLength(2);
+            expect(draws.every(draw => draw.alpha > 0)).toBe(true);
+            controller.destroy();
+            expect(draws.every(draw => draw.destroy.mock.calls.length === 0)).toBe(true);
+            next.destroy();
+        } else {
+            await settled();
+            expect(draws).toHaveLength(2);
+            expect(draws.every(draw => draw.alpha === 0)).toBe(true);
+            expect(sprite.tintTopLeft).toBe(0xffffff);
+            events.emit('wake');
+            expect(draws.every(draw => draw.alpha > 0)).toBe(true);
+            controller.destroy();
+        }
+        expect(draws.every(draw => draw.destroy.mock.calls.length === 1)).toBe(true);
+        // Every lease is released, even when the old visit lost an async race.
+        const cache = lightingCache(scene.textures);
+        const all = cache.acquire({}, BALANCE.lighting.derivedBudgetBytes,
+            () => ({ bytes: cache.budget, destroy: vi.fn() }));
+        expect(await all.ready).not.toBeNull(); all.release(); cache.destroy();
+    });
+
 });

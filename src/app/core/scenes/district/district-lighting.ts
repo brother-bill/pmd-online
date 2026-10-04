@@ -39,8 +39,16 @@ export class DistrictLightingVisit {
 
 interface TilePair {
     source: Phaser.Tilemaps.TilemapLayer;
+    prepared?: boolean;
     dusk?: Phaser.Tilemaps.TilemapLayer;
     tiles: { source: Phaser.Tilemaps.Tile; dusk?: Phaser.Tilemaps.Tile; tint: number }[];
+}
+
+interface TileWindows {
+    layers: readonly Phaser.Tilemaps.TilemapLayer[];
+    seeds: readonly WindowSeed[];
+    depth: number;
+    prepared?: boolean;
 }
 
 /** Clone into an independent map: source tile data/colliders are never reparented. */
@@ -112,10 +120,13 @@ export class DistrictLighting {
     private readonly releases: (() => void)[] = [];
     private readonly pending: Promise<unknown>[] = [];
     private readonly pairs: TilePair[] = [];
+    private readonly windows: TileWindows[] = [];
     private readonly emissions: Phaser.GameObjects.Image[] = [];
     private dead = false;
     private suspended = false;
     private readonly tick = (): void => {
+        if (this.dead || this.suspended) return;
+        this.prepareDeferredArt();
         const frame = lightingAtTime(this.clock.now(), this.profile);
         this.renderer.update(frame);
         this.renderTiles(frame);
@@ -155,7 +166,11 @@ export class DistrictLighting {
     mount(art: DistrictWorldArt): void {
         if (art.below) this.register({ sprite: art.below, kind: 'surface' });
         if (art.above) this.register({ sprite: art.above, kind: 'surface' });
-        for (const layer of art.tileLayers) this.pending.push(this.prepareTiles(layer));
+        if (this.dead) return;
+        for (const source of art.tileLayers) this.pairs.push({ source,
+            tiles: source.layer.data.flat().filter(tile => tile && tile.index >= 0)
+                .map(tile => ({ source: tile, tint: tile.tint })) });
+        this.tick();
     }
 
     /** A world-art anchor can opt into a bloom without registering its label. */
@@ -169,11 +184,25 @@ export class DistrictLighting {
         return lease.ready;
     }
 
-    private async prepareTiles(source: Phaser.Tilemaps.TilemapLayer): Promise<void> {
-        const pair: TilePair = { source, tiles: source.layer.data.flat().filter(tile => tile && tile.index >= 0)
-            .map(tile => ({ source: tile, tint: tile.tint })) };
-        this.pairs.push(pair);
+    /** Remember authored work during daytime; start it once when lighting is enabled.
+     * Pending and ready leases survive toggles, and are released with this visit. */
+    private prepareDeferredArt(): void {
         if (this.profile.alwaysDaytime) return;
+        for (const pair of this.pairs) {
+            if (pair.prepared) continue;
+            pair.prepared = true;
+            this.pending.push(this.prepareTiles(pair));
+        }
+        for (const windows of this.windows) {
+            if (windows.prepared) continue;
+            windows.prepared = true;
+            this.pending.push(this.prepareWindows(windows.layers, windows.seeds, windows.depth)
+                .catch(() => { /* Optional emission allocation failed. */ }));
+        }
+    }
+
+    private async prepareTiles(pair: TilePair): Promise<void> {
+        const source = pair.source;
         const mode = lightingCrossfadeMode(this.scene);
         if (mode === null) return;
         const resources = await Promise.all(source.tileset.map(set => set.image
@@ -189,8 +218,9 @@ export class DistrictLighting {
 
     /** Explicit owning layers: readable sign layers must never be included. */
     tileWindows(layers: readonly Phaser.Tilemaps.TilemapLayer[], seeds: readonly WindowSeed[], depth = DISTRICT_LIGHTING_DEPTHS.windows): void {
-        if (!seeds.length || this.dead || this.profile.alwaysDaytime) return;
-        this.pending.push(this.prepareWindows(layers, seeds, depth).catch(() => { /* Optional emission allocation failed. */ }));
+        if (!seeds.length || this.dead) return;
+        this.windows.push({ layers, seeds, depth });
+        this.tick();
     }
 
     private async prepareWindows(layers: readonly Phaser.Tilemaps.TilemapLayer[], seeds: readonly WindowSeed[], depth: number): Promise<void> {
