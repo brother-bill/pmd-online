@@ -511,6 +511,10 @@ export class ClubScene extends BaseScene {
         // see `syncPresence`.
         this.announceArrival();
 
+        // Stadium runs in the party become discoverable — listening only. A
+        // run starts on the dance action, never on entry (doc 26 §10.6).
+        this.rhythm.openDiscovery();
+
         this.music.play(CLUB_BGM, { loop: true, fadeInMs: 600 });
 
         // Keyboard. The overlay owns the arrows while a run is up, and the
@@ -572,9 +576,13 @@ export class ClubScene extends BaseScene {
             // A run stops the music to play the chart from the top. Hand the
             // room its own ambience back the moment the run stops being
             // JUDGED — the results panel used to sit over a silent club.
+            // Never while a synchronized run holds the track: the ambience IS
+            // the chart's file, and restarting it would undo a shared start
+            // or a recovery seek.
             const wasRunning = this.lastPhase === 'leadIn' || this.lastPhase === 'playing';
             const nowRunning = phase === 'leadIn' || phase === 'playing';
-            if ((wasRunning && !nowRunning) || (this.lastPhase !== 'idle' && phase === 'idle')) {
+            const handBack = (wasRunning && !nowRunning) || (this.lastPhase !== 'idle' && phase === 'idle');
+            if (handBack && !this.rhythm.holdsMusic()) {
                 this.music.play(CLUB_BGM, { loop: true, fadeInMs: 400 });
             }
             this.lastPhase = phase;
@@ -597,6 +605,10 @@ export class ClubScene extends BaseScene {
         // panel standing, and over a scene change that panel would float on
         // the next map.
         if (this.rhythm.active()) void this.rhythm.abandon();
+        // After the abandon: its settle has already said goodbye to the run.
+        // Closing discovery cancels whatever is still in flight — an entry,
+        // clock samples, the heartbeat — so nothing lands on the next scene.
+        this.rhythm.closeDiscovery();
         this.releaseHubMenuGate?.();
         this.releaseHubMenuGate = undefined;
         this.releaseRunStart?.();
