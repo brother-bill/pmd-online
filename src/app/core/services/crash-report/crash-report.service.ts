@@ -133,6 +133,8 @@ export interface SentryInitOptions {
 export const SENTRY_DROPPED_INTEGRATIONS: readonly string[] = [
     'GlobalHandlers',
     'BrowserApiErrors',
+    // Automatic console/network/DOM breadcrumbs can carry names and URLs.
+    'Breadcrumbs',
 ];
 
 /**

@@ -118,6 +118,7 @@ export function observePeerConnections(
     return class ObservedPeerConnection extends base {
         private observedScope: object | null | undefined;
         private detachObserver: (() => void) | undefined;
+        private remoteApplied = false;
 
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
@@ -127,7 +128,8 @@ export function observePeerConnections(
         // A pooled offer can be checked out by a later room. Adopt it only
         // when Trystero applies that room's remote description, not on close.
         override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
-            if (this.observedScope !== sink.scope?.()) this.attachObserver();
+            if (!this.remoteApplied && this.observedScope !== sink.scope?.()) this.attachObserver();
+            this.remoteApplied = true;
             return super.setRemoteDescription(description);
         }
 

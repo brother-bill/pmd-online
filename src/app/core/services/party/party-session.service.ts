@@ -1,6 +1,6 @@
 import { joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
@@ -659,6 +659,10 @@ export class PartySessionService {
     };
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => {
+            this.roomEpoch += 1;
+            this.eventLog.endAttempt();
+        });
         // Evolution mutates the leader in place, so no party-slot change can
         // otherwise tell presence that its identity is stale. Read the save
         // again after the committed row and push immediately. A nonleader's
@@ -1415,6 +1419,7 @@ export class PartySessionService {
 
         room.onPeerLeave = peerId => {
             if (!isCurrentRoom()) return;
+            this.eventLog.noteConnectedPeerCount(Object.keys(room.getPeers()).filter(id => id !== peerId).length);
             // A refused peer was never admitted, so there is nothing to undo.
             if (this.refusedPeers.delete(peerId)) return;
             this.eventLog.system('party', 'peerLeave', { peer: peerId });

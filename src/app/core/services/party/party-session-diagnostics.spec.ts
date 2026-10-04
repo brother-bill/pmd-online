@@ -1,3 +1,4 @@
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService, RELAY_SOCKETS } from './party-session.service';
@@ -14,11 +15,13 @@ type Handler = (payload: unknown, context: { peerId: string }) => void;
  */
 function fakeTransport() {
     const configs: unknown[] = [];
+    const callbacks: NonNullable<Parameters<typeof joinRoom>[2]>[] = [];
     const handlers = new Map<string, Handler>();
     const probes: { payload: { id: number }; target?: string }[] = [];
     const peers: Record<string, { getStats: () => Promise<unknown> }> = {};
     let onPeerJoin: ((peerId: string) => void) | undefined;
-    const fake = ((config: unknown) => {
+    const fake = ((config: unknown, _room: string, callback: NonNullable<Parameters<typeof joinRoom>[2]>) => {
+        callbacks.push(callback);
         configs.push(config);
         return {
             makeAction: (name: string) => ({
@@ -49,6 +52,7 @@ function fakeTransport() {
     TestBed.overrideProvider(RELAY_SOCKETS, { useValue: () => sockets });
     return {
         configs,
+        callbacks,
         /** A peer's data channel opens, with this stats report behind it. */
         connect(peerId: string, getStats: () => Promise<unknown>) {
             peers[peerId] = { getStats };
@@ -106,6 +110,26 @@ describe('party session — signaling relays and connection diagnostics', () => 
         sessions.push(session);
         return session;
     }
+
+    it('categorizes join errors without exporting identifiers and ignores callbacks from replaced rooms', async () => {
+        const transport = fakeTransport();
+        const failure = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        const session = newSession();
+        await session.joinParty('ABCDEF');
+        const details = { roomId: 'party-ABCDEF', peerId: 'secret-peer', appId: 'secret-app', error: 'could not connect to peer secret-peer after exchanging SDP; private-url' };
+        transport.callbacks[0].onJoinError?.(details);
+        const first = await session.connectionDiagnostics();
+        expect(first.roomId).toBe('party-ABCDEF');
+        expect(first.attempts?.[0]).toMatchObject({ failure: 'pairing', connectedPeers: 0 });
+        expect(JSON.stringify([first.attempts, failure.mock.calls])).not.toMatch(/ABCDEF|secret-peer|secret-app|private-url/);
+        await session.joinParty('GHJKLM');
+        transport.callbacks[0].onJoinError?.({ ...details, error: 'incorrect room password when decrypting offer' });
+        expect((await session.connectionDiagnostics()).attempts?.[1].failure).toBeNull();
+        expect(failure).toHaveBeenCalledTimes(1);
+        await session.leaveParty();
+        transport.callbacks[1].onJoinError?.(details);
+        expect(failure).toHaveBeenCalledTimes(1);
+    });
 
     it('signals on the pinned relay list, not on Trystero’s app-id-derived default', async () => {
         const transport = fakeTransport();

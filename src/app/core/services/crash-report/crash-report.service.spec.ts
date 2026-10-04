@@ -318,7 +318,7 @@ describe('CrashReportService', () => {
                 sentryInitOptions('dev')
                     .integrations(defaults)
                     .map(i => i.name),
-            ).toEqual(['InboundFilters', 'Breadcrumbs', 'Dedupe']);
+            ).toEqual(['InboundFilters', 'Dedupe']);
         });
     });
 
