@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getItemDef } from '../../../../shared/config/item-registry';
-import { dishIcon, getDish } from '../../../../shared/config/recipes.config';
+import { dishTexture, getDish } from '../../../../shared/config/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
@@ -460,7 +459,7 @@ export class CustomerLayer implements KitchenLayer {
 /** A dish's icon as an item texture key — the ticket's icon (§2.5). */
 function iconTextureOf(dishId: string): string | undefined {
     const dish = getDish(dishId);
-    return dish ? getItemDef(dishIcon(dish))?.texture : undefined;
+    return dish ? dishTexture(dish) : undefined;
 }
 
 /**

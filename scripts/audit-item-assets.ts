@@ -4,7 +4,8 @@
  * that is not there.
  *
  * Covers `item/<texture>.png` for every ItemDef — consumables, held items,
- * TMs, and the furniture/swatch bag icons — plus `objects/<texture>.png` for
+ * TMs (both disc tables), and the furniture/swatch bag icons — every café
+ * dish's own icon, every rank badge image, plus `objects/<texture>.png` for
  * every furniture piece that HAS art. Rows whose `baseTexture` is empty are
  * the labelled placeholders (doc 22 §8): a first-class state, and correctly
  * nothing to check.
@@ -27,6 +28,8 @@
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1 to skip.
  */
 import { readFileSync } from 'node:fs';
+// No imports of its own, so it loads under strip-types (unlike item-registry).
+import { RECIPES, dishTexture } from '../src/app/shared/config/recipes.config.ts';
 
 const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
 
@@ -49,8 +52,41 @@ const itemTextures = [
         ...[...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
+        ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
+    ...rankBadgeImages(),
+    ...RECIPES.map(dishTexture),
 ];
+
+/** Every `artBadge(glyph, image)` row in the rank ladder — an `item/` image each. */
+function rankBadgeImages(): string[] {
+    const images = [
+        ...read('rank.config.ts').matchAll(/\bartBadge\(\s*'[^']*',\s*'([A-Za-z0-9_.]+)'\s*\)/g),
+    ].map(m => m[1]);
+    if (images.length < 6) {
+        console.error(`✗ only ${images.length} rank badge images found — the scanner is stale`);
+        process.exit(1);
+    }
+    return images;
+}
+
+/**
+ * A TM's disc is picked from two maps (`TM_DISC_BY_TYPE`, then `TM_DISC` for
+ * a type with no disc yet) rather than written on a `texture:` field, so the
+ * field scan above never sees them. Read both blocks by NAME, same lesson as
+ * the swatch table below.
+ */
+function tmDiscTextures(): string {
+    const source = read('item-registry.ts');
+    const blocks = ['TM_DISC_BY_TYPE', 'TM_DISC'].map(
+        name => source.match(new RegExp(`const ${name}\\b[^=]*=\\s*{([^}]*)}`))?.[1],
+    );
+    if (blocks.some(block => !block)) {
+        console.error('✗ TM_DISC / TM_DISC_BY_TYPE not found in item-registry.ts — the scanner is stale');
+        process.exit(1);
+    }
+    return blocks.join('\n');
+}
 
 /**
  * A swatch's two bag icons, read out of `SECTION_TEXTURE` and nowhere else.

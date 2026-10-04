@@ -4,10 +4,11 @@
  *
  * Doc 04's asset plan is a fork — "reuse the PMD rank badge sprites from the
  * CDN if present … else commission a 10-icon set" — and this script is what
- * answers it. Run 2026-09-21 it said NO, which is why every tier in
- * `rank.config.ts` is `sheet: null` and the UI draws an emoji. Re-run it when
- * a dump is re-cut or a set is commissioned; the answer, not a memory of the
- * answer, is what should decide whether that table changes.
+ * answers it. Run 2026-09-21 it said NO, and every tier drew an emoji. On
+ * 2026-10-04 the commissioned set landed as flat `item/Rank_Badge_<Tier>.None`
+ * images for six tiers (`rank.config.ts`'s `artBadge` rows, which
+ * `audit:items` now HEAD-checks); this script still answers "is there MORE
+ * art" for the four tiers on a glyph.
  *
  * Two passes, because the CDN has two kinds of category:
  *
@@ -19,8 +20,8 @@
  *    miss here is weaker evidence than a miss above, and the report says so.
  *
  * This is a REPORT, not a gate: it exits 0 whatever it finds. Nothing is
- * broken by art being absent — `rank-badge.spec.ts` is the gate, and it
- * checks the opposite direction (that a key the config names really exists).
+ * broken by art being absent — `audit:items` is the gate, and it checks the
+ * opposite direction (that an image the config names really exists).
  *
  * Run: pnpm run audit:rank-badges
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1.
@@ -104,9 +105,18 @@ const MANIFESTED = ['icon', 'objects', 'bg', 'beam', 'particle'] as const;
  * suggestive rather than exhaustive — see the header.
  */
 const FLAT_PROBES = [
-    ...['Badge', 'Badge_Bronze', 'Rank_Bronze', 'Medal', 'Medal_Gold', 'Crest', 'Emblem'].map(
-        name => `item/${name}.None.png`,
-    ),
+    ...[
+        'Badge',
+        'Badge_Bronze',
+        'Rank_Bronze',
+        ...['Normal', 'Bronze', 'Silver', 'Gold', 'Diamond', 'Super', 'Ultra', 'Hyper', 'Master', 'Guildmaster'].map(
+            tier => `Rank_Badge_${tier}`,
+        ),
+        'Medal',
+        'Medal_Gold',
+        'Crest',
+        'Emblem',
+    ].map(name => `item/${name}.None.png`),
     ...['badge', 'rank', 'rank/1', 'rank-badge/1', 'badges/bronze'].map(name => `ui/${name}.png`),
 ];
 
@@ -141,13 +151,13 @@ if (hits.length > 0) {
     for (const hit of hits) console.log(`  ✓ ${hit}`);
     console.log('');
     console.log(
-        'Doc 04 §Badges takes the REUSE branch: put these keys into RANK_TIERS[].badge\n' +
-            'as { sheet, frame } and rank-badge.spec.ts will hold them to the manifest.',
+        'Doc 04 §Badges takes the REUSE branch: name these as artBadge(glyph, image) rows\n' +
+            'in RANK_TIERS (an item/ key) and audit:items will HEAD-check them.',
     );
 } else {
     console.log('No rank badge art on the CDN.');
     console.log(
-        'Doc 04 §Badges takes the COMMISSION branch: RANK_TIERS[].badge keeps sheet: null\n' +
+        'Doc 04 §Badges takes the COMMISSION branch: RANK_TIERS[].badge keeps image: null\n' +
             'and every surface draws the glyph. The plumbing is already there — art is the\n' +
             'only missing input.',
     );

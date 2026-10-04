@@ -1,43 +1,32 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import MANIFEST from '../../../../testing/fixtures/icon-manifest.json';
 import { AssetService } from '../../../core/services/asset.service';
 import { RANK_TIERS, rankBadgeView } from '../../config/rank.config';
 import type { RankBadgeView } from '../../config/rank.config';
 import { RankBadgeComponent } from './rank-badge.component';
 
 /**
- * The rank ladder's badges, held against the shipped `icon/` manifest — the
- * same arrangement `status-badge-icons.spec.ts` uses for status indicators,
- * and for the same reason: `SheetLoaderService` and a plain `<img>` are both
- * 404-tolerant, so a badge that names art which is not there draws NOTHING
- * and no other spec notices. The manifest (frozen by
- * `pnpm run emit:icon-manifest`) is the art's own list of what exists.
- *
- * Today no tier names a sheet at all — the CDN audit that opened this work
- * found no rank badge art anywhere on assets.tahatime.com (see `RankBadge`),
- * so every tier is an emoji. That is deliberately NOT what this spec pins:
- * pinning "no art" would go red on the day the art lands, which is the one
- * day nobody wants a red build. It pins the INVARIANT instead — a tier
- * either names a strip that exists and is shaped the way the component
- * crops it, or it names none and has a glyph — so filling `sheet`/`frame`
- * into `rank.config.ts` is checked the moment it happens.
+ * The rank ladder's badges. Each tier either names its own `item/` image or
+ * none and draws its glyph — both states are first-class, so this pins the
+ * INVARIANT rather than which tiers have art today: a tier that gains art
+ * goes green the moment it names the right key. The image key is held to
+ * the tier's NAME here (a Gold badge on the Silver row is the mistake a
+ * reorder makes); whether the file is really on the CDN is
+ * `pnpm run audit:items`, which HEAD-checks every key this table names.
  */
 
-const SHEETS = new Map(MANIFEST.sheets.map(sheet => [sheet.key, sheet]));
-
-describe('rank badge metadata against the shipped icon/ manifest (doc 04 §Badges)', () => {
-    it('gives every tier art that exists, or a glyph and no art', () => {
+describe('rank badge metadata (doc 04 §Badges)', () => {
+    it('gives every tier its own image, or a glyph and no image', () => {
         for (const tier of RANK_TIERS) {
-            const { sheet, glyph } = tier.badge;
-            if (sheet === null) {
+            const { image, glyph } = tier.badge;
+            if (image === null) {
                 expect(glyph, tier.name).not.toBe('');
                 continue;
             }
-            expect(SHEETS.has(sheet), `${tier.name} → ${sheet}`).toBe(true);
+            expect(image, tier.name).toBe(`Rank_Badge_${tier.name}.None`);
         }
     });
 
@@ -55,24 +44,6 @@ describe('rank badge metadata against the shipped icon/ manifest (doc 04 §Badge
         // duplicate would silently mis-rank a teammate.
         const glyphs = RANK_TIERS.map(tier => tier.badge.glyph);
         expect(new Set(glyphs).size).toBe(glyphs.length);
-    });
-
-    it('draws only one-row, square-framed strips, and only frames that exist', () => {
-        for (const tier of RANK_TIERS) {
-            const key = tier.badge.sheet;
-            if (key === null) continue;
-            const sheet = SHEETS.get(key)!;
-            // One row + square frames: the component scales the strip to the
-            // box height and slides it left by whole boxes, so anything else
-            // puts part of two badges in the window.
-            expect(sheet.rows, key).toBe(1);
-            expect(sheet.frame_width, key).toBe(sheet.frame_height);
-            expect(tier.badge.frame, key).toBeLessThan(sheet.frames_per_row);
-            expect(tier.badge.frame, key).toBeGreaterThanOrEqual(0);
-            // Scaled DOWN onto the badge box, never up — an icon smaller
-            // than the box shows its own pixel grid.
-            expect(sheet.frame_height, key).toBeGreaterThanOrEqual(16);
-        }
     });
 
     it('covers the whole ladder, tier by tier', () => {
@@ -105,7 +76,7 @@ describe('rankBadgeView', () => {
         // A tier this build does not ship, or a peer sending junk: showing
         // the mark is harmless, claiming a rank for them is not.
         const view = rankBadgeView(99, '🛸');
-        expect(view?.badge).toEqual({ glyph: '🛸', sheet: null, frame: 0 });
+        expect(view?.badge).toEqual({ glyph: '🛸', image: null });
         expect(view?.label).toBe('');
         expect(view?.tier).toBe(0);
     });
@@ -145,12 +116,13 @@ describe('RankBadgeComponent', () => {
     }
 
     it('announces the tier by name, which the glyph never did', async () => {
-        const el = await render(rankBadgeView(1));
+        // Super has no art, so this is the glyph branch: 🌟 reads as
+        // "glowing star". The badge reads as "Super Rank".
+        const el = await render(rankBadgeView(6));
         const badge = el.querySelector('.rank-badge')!;
-        // ⚪ reads as "white circle". This reads as "Normal Rank".
         expect(badge.getAttribute('role')).toBe('img');
-        expect(badge.getAttribute('aria-label')).toBe('Normal Rank');
-        expect(badge.textContent?.trim()).toBe('⚪');
+        expect(badge.getAttribute('aria-label')).toBe('Super Rank');
+        expect(badge.textContent?.trim()).toBe('🌟');
     });
 
     it('goes silent where the tier is already written out beside it', async () => {
@@ -173,22 +145,22 @@ describe('RankBadgeComponent', () => {
         expect(el.querySelector('.rank-badge')).toBeNull();
     });
 
-    it('crops the named frame out of the strip once there IS art', async () => {
-        // No shipped tier has art yet, so the art path is exercised with a
-        // hand-built view — the same shape `rank.config.ts` will hold the
-        // day a set is commissioned. Frame 3 of a one-row square strip sits
-        // three box-widths in, hence -300%.
-        const el = await render({
-            tier: 4,
-            name: 'Gold',
-            badge: { glyph: '🥇', sheet: 'Rank_Gold.None', frame: 3 },
-            label: 'Gold Rank',
-        });
-        const img = el.querySelector('.art img') as HTMLImageElement;
-        expect(img.getAttribute('src')).toBe('https://cdn.test/icon/Rank_Gold.None.png');
-        expect(img.style.left).toBe('-300%');
-        // The emoji is not ALSO drawn — one badge, not two.
+    it("draws the tier's own image where there is art, and not the glyph too", async () => {
+        const el = await render(rankBadgeView(4));
+        const img = el.querySelector('img.art') as HTMLImageElement;
+        expect(img.getAttribute('src')).toBe('https://cdn.test/item/Rank_Badge_Gold.None.png');
+        // The image is decoration inside the named badge — the name is on the span.
+        expect(img.getAttribute('alt')).toBe('');
         expect(el.querySelector('.glyph')).toBeNull();
+        expect(el.querySelector('.rank-badge')!.getAttribute('aria-label')).toBe('Gold Rank');
+    });
+
+    it('falls back to the glyph when the image does not load', async () => {
+        const el = await render(rankBadgeView(4));
+        el.querySelector('img.art')!.dispatchEvent(new Event('error'));
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(el.querySelector('img.art')).toBeNull();
+        expect(el.querySelector('.glyph')?.textContent?.trim()).toBe('🥇');
         expect(el.querySelector('.rank-badge')!.getAttribute('aria-label')).toBe('Gold Rank');
     });
 });
