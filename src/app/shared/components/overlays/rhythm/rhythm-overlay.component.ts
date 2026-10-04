@@ -136,7 +136,7 @@ interface JudgementFlash {
  *   club's spotlight sweep and its RGB floor) goes still under
  *   `prefers-reduced-motion`.
  * - **4.1.3 Status Messages.** The live region announces the phase changes
- *   and the final result, NOT every judgement. At 1.6 notes a second a
+ *   and the final result, NOT every judgement. At ~2.2 notes a second a
  *   per-note announcement would be a denial-of-service on a screen reader,
  *   and it would bury the one message that matters. The per-note readout is
  *   `aria-hidden` and visual.
@@ -168,7 +168,7 @@ interface JudgementFlash {
  *   It sits in the topbar rather than near the floor of the highway because
  *   the bottom of the highway is where the four lanes are tapped, and a quit
  *   button within a thumb of the receptors is a quit button you hit by
- *   accident at 1.6 notes a second.
+ *   accident at ~2.2 notes a second.
  *
  * ## The results panel takes the pad (owner playtest 2026-09-22)
  *

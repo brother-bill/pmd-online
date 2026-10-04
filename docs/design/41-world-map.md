@@ -8,6 +8,18 @@ art decision and needs no code.** The art keys of §9 are wired
 behind a per-asset load check, so W2 is an upload, not a code change. Audited
 against `main` @ `38110cd`.
 
+**W2 art package: committed, staged, NOT published (fleet job #2070,
+2026-10-04).** The fourteen runtime PNGs — `backdrop.png`, `node-frame.png`
+and the twelve emblems — are in the repo at
+[`docs/reference/world-map-art/`](../reference/world-map-art/README.md), under
+`feature/world-map/`, at exactly the keys `world-map.config.ts` names. They
+pass the package's 92 checks (sizes, ≤64/≤32 Object-palette colours, binary
+alpha, no matte, aligned idle pairs, three distinct silhouettes, stems ==
+`WORLD_MAP_EMBLEM_KEYS`). **The CDN still has none of them**, so the shipped
+game still draws the W1 placeholders until the owner runs the upload in that
+README's §Publication. No runtime code changed. How the art was made — and
+why it was not the generator route §11 Q2 recommended — is in §9 W2.
+
 What W1 shipped, and where: `shared/config/world-map.config.ts` (+ spec, all
 eight §2.4 items), `WorldMapOverlayComponent` in `.overlay-wrapper`,
 `WorldMapService` (the scene's side), `WorldMapArtService` (the load check),
@@ -433,7 +445,9 @@ Contents, top to bottom:
   at the source coordinates of §3.3. The south and south-east are open water;
   the north-west corner past the World's Edge fades to unpainted void (a flat
   `#0b0d1a`), which is the one place the art gets to say something the words
-  cannot.
+  cannot. *(As delivered, W2: `#181818`, the nearest Object-palette colour —
+  the brief kept the painting Object-only — and the CSS placeholder keeps
+  `#0b0d1a`.)*
 
 Rules, from doc 31 §3's sheet spec, adapted for a painting:
 
@@ -876,6 +890,35 @@ whole chain was testable while `title-intro.mp4` did not exist.
   coordinates are the contract the painter works to, so a motif that does not
   land under its node is an art fix, not a config fix.
 
+**State, 2026-10-04 (fleet job #2070): the package is committed and staged;
+publication is outstanding.**
+
+- *Pipeline chosen.* The brief settled §11 Q2 as "generate, then
+  `pixelize.py --palette <Object-only>`". The execution box had no
+  image-generation capability, no `~/pokemon-assets` (so no `pixelize.py`)
+  and no credentials, and buying or creating either was out of scope. The
+  art was therefore **authored procedurally** in-repo: a seeded Node painter
+  renders one heightmap in the game's 3/4 oblique view and dresses it with
+  outlined props, and pixel routines draw the frames and emblems. Every
+  colour is from the 614-colour Object palette rebuilt from the CDN's 89
+  dump sheets. `finish.mjs` re-implements pixelize's palette and hard-alpha
+  pass; it changes 0 px because the sources are authored in palette. The
+  real `pixelize.py` has **not** been run over these files.
+- *Where.* `docs/reference/world-map-art/`: `feature/world-map/` (the 14
+  runtime PNGs), `source/` (pre-finish renders plus revision snapshots),
+  `pipeline/` (scripts, palette, `verify-report.json`), `previews/`
+  (native, ×3, greyscale, annotated over live config geometry, marker
+  sheets), `PROMPTS.md` (doc 42-format briefs with landing coordinates,
+  references, revisions). One command, `node pipeline/build.mjs`, rebuilds
+  everything byte-identically.
+- *Not made, on purpose.* `sea.png`, `sky.png` and `marker-party.png` — the
+  backdrop paints sea and sky, and motion is W3.
+- *Still open.* (1) Judge at ×3 in the running game through the staging
+  override. (2) The owner's upload to `feature/world-map/` — the exact
+  `aws s3 cp` and the 200-check are in the package README. (3) Optionally,
+  a generator pass over the same briefs, if the owner wants that look
+  instead; the previews and `verify.mjs` work unchanged on its output.
+
 ### W3 — motion and polish
 
 - `sea.png` and `sky.png` strips (§4.4).
@@ -911,6 +954,9 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
 puts them in the running game at ×3, which is the only size the judgement
 means anything at.
+
+*Rows 1–14 now exist as a committed package — see W2 above; rows 15–17
+remain unmade (W3).*
 
 **These seventeen files are a list, not yet a work order.** Doc 42 (written
 the same day, independently) is what a work order looks like once the design
@@ -964,7 +1010,10 @@ a coordinate edit and a repaint of one corner, not a rewrite. But the repaint
 is the bit that gets expensive after W2, so if a fork is wanted it is cheapest
 to decide now.
 
-**Q2 — where does `backdrop.png` come from?**
+**Q2 — where does `backdrop.png` come from?** *Decided 2026-10-04 by the W2
+brief: route (a), one coherent painting finished onto the Object-only
+palette — never a collage of dump terrain. Executed procedurally rather than
+with a generator, because none was available to the job (§9 W2).*
 It is one 640×360 painting of a whole continent, and it is unlike anything the
 pipeline has made: every image under `feature/district/` is a lift from the
 PMDO dump (`crop-decor.py`, `rsground-to-tiled.py`), and the dump has no world

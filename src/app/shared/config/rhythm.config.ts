@@ -139,10 +139,12 @@ export const RHYTHM: RhythmConfig = {
         { grade: 'c', minAccuracy: 0.65 },
         { grade: 'd', minAccuracy: 0 },
     ],
-    // The shipped one-minute cut of Stadium Rave is 98 notes: a flawless run
-    // pays 98*3 + 150 = 444, between a pearl (140) and a big pearl (700) for
-    // a minute of play. (It was 885 over 245 notes and 2.5 minutes, which is
-    // the same rate — shortening the song moved the total, not the economy.)
+    // The shipped one-minute cut of Stadium Rave is 135 notes: a flawless run
+    // pays 135*3 + 150 = 555, between a pearl (140) and a big pearl (700) for
+    // a minute of play. (It was 98 notes and 444 before the chart was
+    // regenerated on the song's measured 125 BPM grid — the old one charted a
+    // 3:2 alias at 83 BPM, so a note every 1.5 beats — and 885 over 245 notes
+    // before the one-minute cap. The rate has never moved, only the count.)
     payout: { perfect: 3, great: 2, good: 1, fullComboBonus: 150, max: 2000 },
     approachMs: 1800,
     tailMs: 1500,
@@ -345,18 +347,24 @@ export const CLUB_FLOOR: ClubFloorDef = {
 /**
  * The beat the room moves to.
  *
- * Stadium Rave's own grid, from the chart's `beatSec`/`offsetSec`. The room
- * pulses on it whenever the track is playing — and the club's ambience IS
- * that track, so the pulse is on the beat on the floor as well as in a run.
- * When the audio has no clock to give (muted tab, autoplay parked) the scene
- * clock stands in and the room pulses at the same rate, just not in phase.
+ * Stadium Rave's own grid: the chart's `beatSec`/`offsetSec` in ms, as
+ * `scripts/beatmap.py` measured them (125.027 BPM, first beat 0.337 s — see
+ * `scripts/README-beatmap.md`). `club-stage.spec.ts` fails when the chart is
+ * regenerated and these are not. The room pulses on it whenever the track is
+ * playing — and the club's ambience IS that track, so the pulse is on the
+ * beat on the floor as well as in a run. When the audio has no clock to give
+ * (muted tab, autoplay parked) the scene clock stands in and the room pulses
+ * at the same rate, just not in phase.
  *
- * 720 ms is 1.39 pulses a second — under the three-a-second ceiling — and the
- * pulse is an alpha swell of a few percent, not a flash.
+ * The beat is kept to the microsecond on purpose: rounded to 480 it would
+ * slide 33 ms off the kick by the end of the song.
+ *
+ * 479.9 ms is 2.08 pulses a second — under the three-a-second ceiling — and
+ * the pulse is an alpha swell of a few percent, not a flash.
  */
 export const CLUB_PULSE = {
-    beatMs: 720,
-    offsetMs: 557,
+    beatMs: 479.897,
+    offsetMs: 337,
     /** Peak extra alpha added to the rig and the floor on the beat. */
     amplitude: 0.09,
 };

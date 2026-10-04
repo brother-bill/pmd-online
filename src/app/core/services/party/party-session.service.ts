@@ -726,6 +726,11 @@ export class PartySessionService {
     });
     /** Signaling infra unreachable → MP degrades gracefully (doc 10 §4). */
     readonly unavailable = this._unavailable.asReadonly();
+    /**
+     * Join attempts begun this session (`MpEventLogService`), kept after the
+     * party ends, so Play Together can offer the diagnostics of one that failed.
+     */
+    readonly connectionAttemptsRecorded = computed(() => this.eventLog.attemptsRecorded());
     readonly peers = computed(() => [...this._peers().values()]);
     /** Recently departed peers (see `_departedPeers`) — the status screen's only reader. */
     readonly departedPeers = computed(() =>

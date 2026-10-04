@@ -634,12 +634,17 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
             });
             button.dispatchEvent(tab);
             expect(tab.defaultPrevented).toBe(false);
-            ui.press('Escape');
-            expect(ui.chat.panelOpen()).toBe(false);
-            expect(gameKey).not.toHaveBeenCalled();
-            expect(ui.chat.inputCaptured(), 'closing key has a grace period').toBe(true);
-            const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 201);
+            // The grace is 200 ms of Date.now(): freeze the clock across the
+            // closing key so a busy box (2026-10-05, load ~58) cannot spend
+            // the grace between the key and the check, then step past it.
+            const at = Date.now();
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
             try {
+                ui.press('Escape');
+                expect(ui.chat.panelOpen()).toBe(false);
+                expect(gameKey).not.toHaveBeenCalled();
+                expect(ui.chat.inputCaptured(), 'closing key has a grace period').toBe(true);
+                clock.mockReturnValue(at + 201);
                 expect(ui.chat.inputCaptured(), 'gameplay resumes after the closing key').toBe(
                     false,
                 );
@@ -742,6 +747,18 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         ui.modalOpen.set(true);
         pad.events.next({ type: 'down', action: 'chatToggle' });
         expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('declares when its SELECT toggle is live, for the report shortcut that shares it', async () => {
+        const ui = await setup();
+        expect(ui.chat.selectToggleLive()).toBe(true);
+        ui.modalOpen.set(true);
+        ui.detect();
+        expect(ui.chat.selectToggleLive()).toBe(false);
+        ui.modalOpen.set(false);
+        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.detect();
+        expect(ui.chat.selectToggleLive()).toBe(false);
     });
 
     it('falls back to the named panel when Team Talk is disabled', async () => {

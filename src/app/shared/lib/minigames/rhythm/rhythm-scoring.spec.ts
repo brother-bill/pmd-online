@@ -133,9 +133,14 @@ describe('payout', () => {
         // a big pearl (700) for a minute of play, which is the band this
         // assertion exists to hold.
         //
-        // 98 is the shipped chart's own number, and `beatmap.spec.ts` is
+        //
+        // CHANGED 2026-10-04: the chart was regenerated on the song's measured
+        // 125 BPM grid (it had charted a 3:2 alias at 83 BPM), so the minute
+        // holds 135 notes and pays 135*3 + 150 = 555. Same rate again.
+        //
+        // 135 is the shipped chart's own number, and `beatmap.spec.ts` is
         // where it is checked against the file. This is the arithmetic.
-        expect(payout(tally({ perfect: 98 }))).toBe(444);
+        expect(payout(tally({ perfect: 135 }))).toBe(555);
     });
 });
 

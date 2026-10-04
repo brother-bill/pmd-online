@@ -52,6 +52,7 @@ const REPORT: IssueReport = {
         desyncs: 1,
         recoveries: 0,
         connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
+        attempts: [],
         log: { entries: 0, dropped: 0, sessionMs: 0, traffic: { party: { send: 0, recv: 0 }, world: { send: 0, recv: 0 } } },
     },
     log: [],

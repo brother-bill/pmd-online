@@ -2854,6 +2854,93 @@
                     "unavailable": "Pingなし",
                     "stale": "{{ms}} ms?",
                     "disconnected": "せつだん"
+                },
+                "diag": {
+                    "open": "せつぞくの しんだん",
+                    "back": "パーティに もどる",
+                    "heading": "せつぞくの しんだん",
+                    "intro": "パーティの せつぞくを ひらいたときに この たんまつが みたことです。ブラウザーが おしえなかった あたいは「ふめい」と ひょうじし、0や せいこうとしては ひょうじしません。",
+                    "refresh": "しんだんを こうしん",
+                    "refreshing": "こうしんちゅう…",
+                    "status-refreshing": "せつぞくの しんだんを あつめています…",
+                    "status-refreshed": "しんだんを こうしんしました。",
+                    "status-failed": "しんだんを こうしんできませんでした。{{value}} の スナップショットを ひょうじしたままです。",
+                    "status-failed-empty": "せつぞくの しんだんを あつめられませんでした。もういちど ためしてください。",
+                    "copy": "しんだんを コピー",
+                    "copied": "しんだんを コピーしました（ルームIDは ふくみません）。",
+                    "copy-fallback": "クリップボードを つかえません。したの しんだんテキストを せんたくして コピーしてください。",
+                    "copy-label": "しんだんテキスト（ルームIDなし）",
+                    "select": "しんだんテキストを せんたく",
+                    "empty": "ゲームを はじめてから パーティの せつぞくは まだ ためされていません。",
+                    "snapshot-current": "いまの スナップショット：せつぞくを ためしている さいちゅうです。",
+                    "snapshot-historical": "かこの スナップショット：いまは なにも ためしていません。さいごに きろくした せつぞくです。",
+                    "measured-at": "スナップショットの じこく：{{value}}",
+                    "room-label": "ルームID（パーティの ひみつの コードを ふくみます）",
+                    "room-note": "この たんまつにだけ ひょうじします。コピーした しんだんや おくった レポートには ふくまれません。",
+                    "room-none": "ゲームを はじめてから パーティの ルームは ひらかれていません。",
+                    "members-heading": "せつぞくちゅうの パーティメンバー",
+                    "members-none": "いまは せつぞくしている メンバーは いません。",
+                    "member-name": "{{name}}（{{species}}）",
+                    "member-unnamed": "なかま（まだ じょうほうが とどいていません）",
+                    "member-selected-unknown": "えらばれた ペア：ふめい（ブラウザーから じょうほうが ありません）",
+                    "attempt-heading": "せつぞく {{ordinal}} · {{intent}} · {{state}}",
+                    "intent": {
+                        "create": "パーティを つくった",
+                        "join": "コードで さんかした",
+                        "unknown": "はじまりかたは ふめい"
+                    },
+                    "state": {
+                        "current": "ためしているところ",
+                        "ended": "おわった"
+                    },
+                    "started-at": "はじまり：{{value}}",
+                    "ended-at": "おわり：{{value}}",
+                    "ended-pending": "おわり：まだ",
+                    "updated-at": "さいごの こうしん：{{value}}",
+                    "sockets": "シグナリング ソケット：{{list}}",
+                    "sockets-none": "シグナリング ソケット：なし",
+                    "sockets-unknown": "シグナリング ソケット：ふめい（この せつぞくの あいだに よめませんでした）",
+                    "turn": "TURN の しかくじょうほう：{{value}}",
+                    "turn-value": {
+                        "ok": "うけとりました",
+                        "unconfigured": "この バージョンでは せっていされていません",
+                        "signed-out": "たのんでいません（サインアウトちゅう）",
+                        "timeout": "じかんぎれ",
+                        "error": "たのむのに しっぱい",
+                        "unknown": "ふめい（おわった リクエストが ありません）"
+                    },
+                    "connected-peers": "この せつぞくで つながった プレイヤー：{{count}}",
+                    "failure": "しっぱいの ほうこく：{{value}}",
+                    "failure-none": "しっぱいの ほうこくは ありません",
+                    "failure-value": {
+                        "password": "ルームの パスワードが ことわられました",
+                        "pairing": "あいてとの せつぞくが ペアに なれませんでした",
+                        "join-error": "ルームが さんかの エラーを ほうこくしました",
+                        "unavailable": "シグナリング ネットワークに つながりませんでした"
+                    },
+                    "observed": "かんさつした せつぞく：{{count}}",
+                    "observer-unavailable": "この ブラウザーでは せつぞくを かんさつできないため、ひとつも ひょうじしません。",
+                    "member-connections-heading": "メンバーとの せつぞく",
+                    "attempts-heading": "せつぞくの こころみ（まだ メンバーなし）",
+                    "pooled-heading": "よびの オファー（じゅんびだけで ペアに なっていない）",
+                    "none": "みつかりませんでした。",
+                    "conn-label": "せつぞく {{label}}",
+                    "conn-label-peer": "せつぞく {{label}} · なかま {{peer}}",
+                    "conn-states": "シグナリング {{signalling}} · あつめ {{gathering}} · ICE {{ice}} · せつぞく {{connection}}",
+                    "conn-local": "あつめた こちらの候補：{{list}}",
+                    "conn-remote": "あいての候補：{{list}}",
+                    "conn-remote-unknown": "あいての候補：ふめい（とうけい {{stats}}）",
+                    "conn-selected": "えらばれた ペア：{{local}} → {{remote}}（{{route}}）",
+                    "conn-selected-unknown": "えらばれた ペア：ふめい（とうけい {{stats}}）",
+                    "conn-updated": "さいごの へんか：{{value}}",
+                    "candidates-none": "まだ なし",
+                    "stats": {
+                        "not-requested": "たのんでいない",
+                        "pending": "まだ まっている",
+                        "available": "よみとりずみ",
+                        "unavailable": "よめない"
+                    },
+                    "unknown": "ふめい"
                 }
             },
             "follow": {
@@ -2861,6 +2948,10 @@
                 "body": "ついていく？ ここに のこる？ ついていくと いま していることは おわります。",
                 "follow": "ついていく",
                 "stay": "のこる"
+            },
+            "join": {
+                "waiting": "パーティ {{code}} の ルームを ひらきました。ほかの プレイヤーの せつぞくを まっています…",
+                "connected": "パーティ {{code}} に つながりました。ほかの プレイヤーと せつぞくしています。"
             }
         },
         "settings": {
@@ -2893,7 +2984,7 @@
             "title": "報告を送る",
             "messageLabel": "何が起きましたか？（任意）",
             "count": "{{count}} / {{max}} 文字",
-            "whatIsSent": "メッセージと一緒に送られるもの：ゲームのバージョン、接続の匿名の概要（パーティの人数、現在地、階層、ホストかどうか、仲間ごとのピングと接続経路、同期の問題）、最近のマルチプレイのログ。名前、チャット、アカウント情報は送られません。",
+            "whatIsSent": "メッセージと一緒に送られるもの：ゲームのバージョン、接続の匿名の概要（パーティの人数、現在地、階層、ホストかどうか、仲間ごとのピングと接続経路、同期の問題）、最近のパーティ接続の試み（接続の状態と候補の種類。パーティのコードは含みません）、最近のマルチプレイのログ。名前、チャット、アカウント情報は送られません。",
             "send": "報告を送る",
             "retry": "もう一度送る",
             "sending": "送信中…",
@@ -4739,7 +4830,8 @@
                 "homeEditor": "ハウスエディター",
                 "plot": "ハウスの敷地",
                 "dialogs": "メニューとダイアログ",
-                "fishing": "つり"
+                "fishing": "つり",
+                "global": "どこでも"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -4762,7 +4854,8 @@
                 "dialogDetailPrimary": "アイテム：クイックアクション",
                 "dialogDetailActions": "アイテム：プレビューのアクションへ",
                 "fishingStrike": "あわせる",
-                "fishingLeave": "湖から出る"
+                "fishingLeave": "湖から出る",
+                "issueReport": "報告を送る"
             },
             "key": {
                 "arrowUp": "上矢印",
