@@ -40,6 +40,7 @@ import {
     waresCategory,
 } from '../../../config/shop.config';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
+import { wardrobeKey } from '../../../config/accessories.config';
 import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { BALANCE } from '../../../config/balance.config';
@@ -1306,7 +1307,7 @@ export class KecleonShopDialogComponent {
         if (emote) return this.t(`story.emote.kind.${emote.kind}`);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
-            return this.t('story.shop.wardrobe.info', { slot: this.t(`story.wardrobe.${piece.slot}`) });
+            return this.t('story.shop.wardrobe.info', { slot: this.t(wardrobeKey(piece.slot)) });
         }
         if (key === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.info', {
@@ -1629,7 +1630,7 @@ export class KecleonShopDialogComponent {
             return this.t('story.home.terrain.ware.name');
         }
         const piece = wardrobeWareAccessory(itemKey);
-        if (piece) return this.t(`story.wardrobe.${piece.id}`);
+        if (piece) return this.t(wardrobeKey(piece.id));
         const emote = getEmoteDef(itemKey);
         return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
     }

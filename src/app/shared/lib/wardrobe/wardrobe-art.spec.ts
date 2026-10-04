@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { ACCESSORIES, ACCESSORY_ART_BOX, ACCESSORY_PALETTE } from '../../config/accessories.config';
+import { ACCESSORIES, ACCESSORY_ART_BOX, ACCESSORY_PALETTE, wardrobeKey } from '../../config/accessories.config';
 import {
     areaDownscale,
     convertWardrobeArt,
@@ -215,6 +215,18 @@ describe('wardrobe source art → ACCESSORIES', () => {
             expect(def!.pixels, `${piece.id}: re-run pnpm run convert:wardrobe-art ${piece.source}`).toEqual(
                 convertWardrobeArt(art, { ...quantise, maxWidth: box.width, maxHeight: box.height, crop: piece.crop }),
             );
+        }
+    });
+
+    it('names every piece, and the Wares hint, in all three language packs', () => {
+        for (const lang of ['en', 'es', 'ja']) {
+            const pack = JSON.parse(readFileSync(join(APP, `public/i18n/${lang}.json`), 'utf8')) as Record<string, unknown>;
+            const lookup = (key: string) => key.split('.').reduce<unknown>(
+                (node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+            const missing = [...ACCESSORIES.map(def => wardrobeKey(def.id)), 'story.wardrobe.earn.wares',
+                'story.shop.wardrobe.empty', 'story.shop.wardrobe.info', 'story.shop.wardrobe.bought']
+                .filter(key => typeof lookup(key) !== 'string' || !lookup(key));
+            expect(missing, lang).toEqual([]);
         }
     });
 });

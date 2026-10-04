@@ -844,6 +844,15 @@ export function accessoriesEarnedBy(milestone: string): string[] {
     return ACCESSORIES.filter(def => isEarnedAccessory(def) && def.earnedBy === milestone).map(def => def.id);
 }
 
+/**
+ * The i18n key for a piece's name, or a slot's (`hat` / `face` / `neck`) —
+ * `story.wardrobe.<id>`, the rows the wardrobe dialog reads through its own
+ * scoped `t()`. Built here, once, for any other surface that names a piece.
+ */
+export function wardrobeKey(idOrSlot: string): string {
+    return `story.wardrobe.${idOrSlot}`;
+}
+
 /** The pieces Kecleon Wares sells, in catalogue order. */
 export function waresAccessories(): AccessoryDefinition[] {
     return ACCESSORIES.filter(def => isEarnedAccessory(def) && def.earnedBy === WARDROBE_WARES);
