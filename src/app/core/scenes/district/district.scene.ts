@@ -974,14 +974,14 @@ export abstract class DistrictScene extends BaseScene {
                 this,
                 station.npcId,
                 station.npcName ?? station.key,
-                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny },
+                // A fixed coat (the purple TM Kecleon) is its own manager:
+                // managers are cached per species+coat, and switching a shared
+                // one to draw a second coat raced the brother at the next
+                // counter — one of the two Kecleons came up wrong or blank
+                // whenever their loads overlapped (owner report 2026-10-04).
+                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny, variantId: station.npcVariant },
             );
             if (!manager || !currentVisit() || !this.scene.isActive()) return;
-            // The manager is cached per SPECIES, so a variant switch is
-            // global — but an already-playing idle keeps its own animation
-            // key. Switch, start the idle, switch back.
-            if (station.npcVariant) await manager.switchVariant(station.npcVariant);
-            if (!currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(point.x, point.y);
             driver.ensureAnimations();
@@ -999,7 +999,6 @@ export abstract class DistrictScene extends BaseScene {
             // A keeper standing on ground the player walks over trades places
             // with them rather than being walked through (`keeper-swap.ts`).
             if (station.swappable) this.swappableKeepers.add(station.key);
-            if (station.npcVariant) await manager.switchVariant('0000');
         } catch {
             /* the keeper's sprite is flavor — the station still works */
         }
