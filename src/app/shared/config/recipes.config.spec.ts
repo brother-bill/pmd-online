@@ -11,7 +11,7 @@ import {
     vesselFits,
 } from '../lib/kitchen/kitchen-recipes';
 import { getItemDef } from './item-registry';
-import { RECIPES, dishIcon, dishIngredients, getDish, isCookedStep } from './recipes.config';
+import { RECIPES, dishIngredients, dishTexture, getDish, isCookedStep } from './recipes.config';
 import { BLUEPRINTS } from './restaurant/blueprints';
 
 /**
@@ -33,11 +33,20 @@ describe('recipes.config', () => {
         }
     });
 
-    it('names only ingredients (and icons) the item registry already has', () => {
+    it('names only ingredients the item registry already has', () => {
         for (const dish of RECIPES) {
             for (const step of dishIngredients(dish)) expect(getItemDef(step.item), `${dish.id}: ${step.item}`).toBeDefined();
-            expect(getItemDef(dishIcon(dish)), `${dish.id} icon`).toBeDefined();
         }
+    });
+
+    it("gives every dish its own icon, never an ingredient's", () => {
+        // The CDN names them by the dish id in Pascal_Snake; `audit:items`
+        // HEAD-checks each one.
+        expect(dishTexture(getDish('apple_slices')!)).toBe('Dish_Apple_Slices.None');
+        expect(dishTexture(getDish('wonder_parfait')!)).toBe('Dish_Wonder_Parfait.None');
+        const textures = RECIPES.map(dishTexture);
+        expect(new Set(textures).size).toBe(RECIPES.length);
+        for (const texture of textures) expect(texture).toMatch(/^Dish_[A-Z][a-z]+(_[A-Z][a-z]+)*\.None$/);
     });
 
     it('serves press dishes in a bottle and everything else on a plate', () => {

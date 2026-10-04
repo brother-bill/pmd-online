@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { AssetService } from '../../../core/services/asset.service';
 import type { RankBadgeView } from '../../config/rank.config';
 
@@ -28,15 +28,12 @@ import type { RankBadgeView } from '../../config/rank.config';
  * (WCAG 1.1.1's decorative case). Everywhere the badge stands alone it is
  * named, which is every multiplayer surface.
  *
- * ## Drawing a frame, when there is art to draw
+ * ## Art, where the tier has it
  *
- * There is none today (see `RankBadge` — the CDN has no rank badge art), so
- * every tier takes the glyph branch. The art branch is the same crop the HUD
- * status chip uses (`dungeon-status-panel.component.ts`): an `icon/` strip
- * is ONE row of SQUARE frames, so scaling it to the box's height makes each
- * frame exactly one box wide, and shifting it left by `frame` boxes puts
- * frame N in the window. No manifest geometry is needed at runtime, and
- * `rank-badge.spec.ts` is what holds the sheet to that shape.
+ * Six tiers have a 16x16 `item/` badge (see `RankBadge`); the rest take the
+ * glyph branch. The image is drawn at the text's size with nearest-neighbour
+ * scaling, and the glyph is NOT drawn beside it — one badge, not two. An
+ * image that fails to load falls back to the glyph rather than a broken box.
  *
  * Sizes are in `em` throughout, so one component is correct in DESIGN space
  * (the HUD overlay, which has already had `--ui-magnification` applied by
@@ -56,9 +53,7 @@ import type { RankBadgeView } from '../../config/rank.config';
             [attr.aria-label]="announced() ? view.label : null"
             [attr.aria-hidden]="announced() ? null : 'true'">
             @if (artUrl(); as url) {
-            <span class="art"
-                ><img [src]="url" alt="" [style.left.%]="view.badge.frame * -100"
-            /></span>
+            <img class="art" [src]="url" alt="" (error)="failedUrl.set(url)" />
             } @else {
             <span class="glyph">{{ view.badge.glyph }}</span>
             }
@@ -76,28 +71,12 @@ import type { RankBadgeView } from '../../config/rank.config';
                 align-items: center;
             }
 
-            /* The window: one frame wide, one frame tall, at text size. */
+            /* One square badge at text size, pixels kept crisp. */
             .art {
-                position: relative;
                 display: block;
                 flex: none;
                 width: 1.15em;
                 height: 1.15em;
-                overflow: hidden;
-            }
-
-            /*
-             * The strip, scaled to the window's height and slid left by whole
-             * windows. The left offset is a percentage of the WINDOW (the
-             * positioned ancestor), not of the strip, which is what makes
-             * -100% mean "one frame" for a sheet of any length.
-             */
-            .art img {
-                position: absolute;
-                top: 0;
-                height: 100%;
-                width: auto;
-                max-width: none;
                 image-rendering: pixelated;
             }
 
@@ -129,8 +108,12 @@ export class RankBadgeComponent {
         () => !this.decorative() && !!this.rank()?.label,
     );
 
+    /** The last art URL that failed to load; that badge draws its glyph instead. */
+    protected readonly failedUrl = signal<string | null>(null);
+
     protected readonly artUrl = computed(() => {
-        const sheet = this.rank()?.badge.sheet;
-        return sheet ? this.assets.getAssetUrl(`icon/${sheet}.png`) : null;
+        const image = this.rank()?.badge.image;
+        const url = image ? this.assets.getAssetUrl(`item/${image}.png`) : null;
+        return url === this.failedUrl() ? null : url;
     });
 }

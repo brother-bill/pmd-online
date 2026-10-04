@@ -25,27 +25,14 @@ const REGISTRY = join(__dirname, '../src/app/shared/config/item-registry.ts');
 const stoneId = (name: string) =>
     name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-/** Stone texture tinted by the mega's primary type (all confirmed on CDN). */
-const TEXTURE: Record<string, string> = {
-    Fire: 'Stone_Red.None',
-    Water: 'Stone_Blue.None',
-    Grass: 'Stone_Green.None',
-    Electric: 'Stone_Yellow.None',
-    Psychic: 'Stone_Purple.None',
-    Ghost: 'Stone_Purple.None',
-    Poison: 'Stone_Purple.None',
-    Dragon: 'Stone_Purple.None',
-    Fighting: 'Stone_Orange.None',
-    Ground: 'Stone_Brown.None',
-    Rock: 'Stone_Brown.None',
-    Dark: 'Stone_Black.None',
-    Ice: 'Stone_White.None',
-    Steel: 'Stone_White.None',
-    Fairy: 'Stone_White.None',
-    Normal: 'Stone_White.None',
-    Bug: 'Stone_Green.None',
-    Flying: 'Stone_Blue.None',
-};
+/**
+ * Every stone has its own icon on the CDN (2026-10-04): `item/Mega_<Name>.None.png`,
+ * the stone's display name with spaces as underscores (`Charizardite X` →
+ * `Mega_Charizardite_X`). Before that, 47 stones shared nine `Stone_*`
+ * colours picked by the mega's primary type. `pnpm run audit:items`
+ * HEAD-checks every one.
+ */
+const textureOf = (stoneName: string) => `Mega_${stoneName.replace(/ /g, '_')}.None`;
 
 const gen = Dex.forGen(9);
 const lines: string[] = [];
@@ -63,7 +50,7 @@ for (const sp of gen.species.all()) {
     const id = stoneId(stoneName);
     if (seen.has(id)) continue;
     seen.add(id);
-    const texture = TEXTURE[sp.types[0]] ?? 'Stone_Red.None';
+    const texture = textureOf(stoneName);
     lines.push(
         `        def({ id: '${id}', name: '${stoneName.replace(/'/g, "\\'")}', ` +
             `category: 'held', texture: '${texture}', buyPrice: 3000, sellPrice: 800, ` +
