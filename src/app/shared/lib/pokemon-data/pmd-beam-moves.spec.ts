@@ -103,9 +103,21 @@ describe('A5 — the Electric fallback (extends G7s type table)', () => {
 
     it('covers Electric moves nobody authored, straight off the type', () => {
         // No override row for these at all — the type table is the floor.
-        expect(PMD_MOVE_OVERRIDES['thunderpunch']).toBeUndefined();
-        expect(getPMDMove('Thunder Punch').beamFallbackKey).toBe('Lightning');
+        expect(PMD_MOVE_OVERRIDES['wildcharge']).toBeUndefined();
         expect(getPMDMove('Wild Charge').beamFallbackKey).toBe('Lightning');
+        // An authored row that names no beam fallback still inherits it.
+        expect(PMD_MOVE_OVERRIDES['thunderpunch']?.beamFallbackKey).toBeUndefined();
+        expect(getPMDMove('Thunder Punch').beamFallbackKey).toBe('Lightning');
+    });
+
+    it('an Electric move given a sheet keeps its bolt as `beamKey`', () => {
+        // `beamFallbackKey` only fires when the move's own key misses, so a
+        // sheet authored without this would have switched Zap Cannon's
+        // Lightning shot off (doc 30 §1.7, the 2026-10-04 fallback pass).
+        const zap = getPMDMove('Zap Cannon');
+        expect(zap.particleKey).toBe('Shock_Wave');
+        expect(zap.beamKey).toBe('Lightning');
+        expect(zap.beamShape).toBeUndefined();
     });
 
     it('leaves the type BURST in place — a named Spark still resolves it', () => {
@@ -125,7 +137,7 @@ describe('A5 — the Electric fallback (extends G7s type table)', () => {
     });
 
     it('paralysis-flavoured moves carry the GBA bolt on the victim', () => {
-        for (const moveName of ['Thunder Wave', 'Spark', 'Charge', 'Nuzzle']) {
+        for (const moveName of ['Thunder Wave', 'Spark', 'Charge', 'Nuzzle', 'Thunder Punch']) {
             const move = getPMDMove(moveName);
             expect(move.beamKey).toBe('Lightning_RSE');
             // `Lightning_RSE` has no Head and no Tail — just a 32² Body — so
