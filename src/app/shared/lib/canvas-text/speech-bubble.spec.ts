@@ -44,6 +44,7 @@ function stubScene(
     const graphics = {
         clear: () => void draws.splice(0, draws.length),
         fillStyle: record('fillStyle'),
+        fillRect: record('fillRect'),
         lineStyle: record('lineStyle'),
         fillRoundedRect: record('fillRoundedRect'),
         strokeRoundedRect: record('strokeRoundedRect'),
@@ -226,18 +227,70 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
         // Even, so the centred box's own left edge is whole too.
         expect(boxW % 2).toBe(0);
 
-        // The fill and the tail sit on integers; the STROKE path is the one
-        // deliberate half — a 1px line is centred on its path, so a path on
-        // the integer would straddle two world pixels.
-        const stroke = draws.find(d => d.op === 'strokeRoundedRect')!;
-        expect(stroke.args.slice(0, 2).every(v => Math.abs(v % 1) === 0.5)).toBe(true);
-        const nonStroke = draws.filter(
-            d => d.op !== 'strokeRoundedRect' && d.op !== 'fillStyle' && d.op !== 'lineStyle',
-        );
-        expect(nonStroke.flatMap(d => d.args).every(Number.isInteger)).toBe(true);
-        // The inset stroke covers exactly the box: 0.5 in on each side.
-        expect(stroke.args[2]).toBe(boxW - 1);
-        expect(stroke.args[3]).toBe(boxH - 1);
+        const rectangles = draws.filter(d => d.op === 'fillRect');
+        expect(rectangles.length).toBeGreaterThan(0);
+        expect(rectangles.flatMap(d => d.args).every(Number.isInteger)).toBe(true);
+    });
+
+    it('rasterises enclosed light corners and an open body-to-tail join', () => {
+        for (const zoom of [3, 4, 5]) {
+            for (const lines of [1, 3]) {
+                const { scene, draws } = stubScene({ textHeight: () => 19 * lines });
+                const bubble = createSpeechBubble(scene, 'hello', {
+                    zoom, textSizeWorldPx: 8, reducedMotion: true,
+                });
+                const { boxW, boxH } = bubble.metrics();
+                const pixels = new Map<string, number>();
+                let colour = 0;
+                // Rasterise the actual Graphics commands into world pixels.
+                // Unsupported drawing fails rather than silently omitting a
+                // new stroke or curve from the image under test.
+                for (const { op, args } of draws) {
+                    if (op === 'fillStyle') colour = args[0];
+                    else if (op === 'fillRect') {
+                        const [left, top, width, height] = args;
+                        for (let y = top; y < top + height; y++) {
+                            for (let x = left; x < left + width; x++) pixels.set(`${x},${y}`, colour);
+                        }
+                    } else expect(op).toBe('lineStyle');
+                }
+                const at = (x: number, y: number) => pixels.get(`${x},${y}`);
+                const ink = 0x1d1f3e;
+                const fill = 0xfffbef;
+                // Every light pixel has four opaque neighbours: no pale
+                // fringe can escape the outline, including all four corners.
+                for (const [key, value] of pixels) {
+                    if (value !== fill) continue;
+                    const [x, y] = key.split(',').map(Number);
+                    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                        expect(at(x + dx, y + dy), `exposed fill at ${key}`).toBeDefined();
+                    }
+                }
+                for (const side of [-1, 1]) {
+                    for (const bottom of [false, true]) {
+                        const x = side === -1 ? -boxW / 2 : boxW / 2 - 1;
+                        const y = bottom ? -5 : -4 - boxH;
+                        const dy = bottom ? -1 : 1;
+                        expect(at(x, y)).toBeUndefined();
+                        expect(at(x - side, y)).toBeUndefined();
+                        expect(at(x - 2 * side, y)).toBe(ink);
+                        expect(at(x - side, y + dy)).toBe(ink);
+                        expect(at(x, y + 2 * dy)).toBe(ink);
+                        expect(at(x - 2 * side, y + 2 * dy)).toBe(fill);
+                    }
+                }
+                // Both sides of the old horizontal seam are fill, while
+                // the bottom border resumes to either side of the opening.
+                for (const y of [-6, -5, -4, -3]) {
+                    expect(at(-1, y)).toBe(fill);
+                    expect(at(0, y)).toBe(fill);
+                }
+                expect(at(-4, -5)).toBe(ink);
+                expect(at(3, -5)).toBe(ink);
+                expect(at(-1, -1)).toBe(ink);
+                expect(at(0, -1)).toBe(ink);
+            }
+        }
     });
 
     it('takes the anchor as it is, where the renderer draws the sprite it follows', () => {
@@ -266,8 +319,8 @@ describe('createSpeechBubble — crisp by construction (doc 23 §3)', () => {
                 reducedMotion: true,
             });
             bubble.setPosition(200, 120);
-            const box = stub.draws.find(d => d.op === 'fillRoundedRect')!.args;
-            return { box: { top: box[1], bottom: box[1] + box[3] }, stub, bubble };
+            const { boxH } = bubble.metrics();
+            return { box: { top: -4 - boxH, bottom: -4 }, stub, bubble };
         };
         const one = bubbleFor('hi');
         const three = bubbleFor('one\ntwo\nthree');
@@ -430,7 +483,7 @@ describe('createSpeechBubble — glued to its sprite on whole screen pixels', ()
         expect(text.setWordWrapWidth).toHaveBeenLastCalledWith(110 / (2 / 3));
         // The frame was re-measured and redrawn on the whole-pixel grid
         expect(Number.isInteger(metrics.boxW) && metrics.boxW % 2 === 0).toBe(true);
-        expect(draws.filter(d => d.op === 'fillRoundedRect')).toHaveLength(1);
+        expect(draws.some(d => d.op === 'fillRect')).toBe(true);
 
         // An unchanged zoom does not re-render the text canvas
         text.setResolution.mockClear();
@@ -456,7 +509,7 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
             frame: { key: 'ui-menu-border', corner: 8 },
         });
         expect(nineSlices).toHaveLength(0);
-        expect(draws.some(d => d.op === 'fillRoundedRect')).toBe(true);
+        expect(draws.some(d => d.op === 'fillRect')).toBe(true);
         expect(bubble.metrics().nineSlice).toBe(false);
     });
 

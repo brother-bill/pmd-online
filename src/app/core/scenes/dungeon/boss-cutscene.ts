@@ -99,8 +99,10 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
     music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
 
     // The team walks into the empty boss room and stops in the middle
-    void ctx.walkAlliesTo(ctx.walkInTarget);
-    await player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72);
+    await Promise.all([
+        ctx.walkAlliesTo(ctx.walkInTarget),
+        player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
+    ]);
     await director.wait(250);
 
     // One white flash — the music dies as it hits

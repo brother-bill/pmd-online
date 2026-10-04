@@ -187,12 +187,7 @@ import type {
     SharedCutsceneSignal,
     SharedCutsceneState,
 } from '../../../shared/lib/multiplayer/cutscene-barrier';
-import {
-    parseSharedCutsceneRequest,
-    parseSharedCutsceneSignal,
-    parseSharedCutsceneState,
-} from '../../../shared/lib/multiplayer/cutscene-barrier';
-
+import { leaveLegacyCutscene, localCutsceneForLegacyPeer } from '../../../shared/lib/multiplayer/cutscene-barrier';
 
 /**
  * Where a peer's x/y live: 'dungeon' positions are grid tiles on `floor`,
@@ -1172,33 +1167,24 @@ export class PartySessionService {
             if (event) this.onFloorEvent?.(event, context.peerId);
         };
 
-        // Blocking cutscenes use their own tiny state channel rather than
-        // floor events: dialogue dismissal is presentation ordering, not a
-        // combat mutation. State is replayable and signals are targeted to
-        // the current authority; all payloads are parsed at this boundary.
+        // Retired presentation channels: no incoming state touches this
+        // client's scene. Older builds still need a reply to avoid waiting
+        // forever: an old guest hosts its own script, an old host drops us.
         const cutsceneStates = makeAction('cutState');
-        const cutsceneRequests = makeAction('cutReq');
         const cutsceneSignals = makeAction('cutSignal');
-        this.sendCutsceneStateAction = (payload, to) =>
-            void cutsceneStates.send(payload as never, to ? { target: to } as never : undefined);
-        this.sendCutsceneRequestAction = payload => void cutsceneRequests.send(payload as never);
-        this.sendCutsceneSignalAction = (payload, to) =>
-            void cutsceneSignals.send(payload as never, { target: to } as never);
+        const cutsceneRequests = makeAction('cutReq');
         cutsceneStates.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
-            const state = parseSharedCutsceneState(payload);
-            if (state) this.onCutsceneState?.(state, context.peerId);
+            const leave = leaveLegacyCutscene(payload, context.peerId, this.selfId);
+            if (leave) void cutsceneSignals.send(leave as never, { target: context.peerId } as never);
         };
         cutsceneRequests.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
-            const request = parseSharedCutsceneRequest(payload);
-            if (request) this.onCutsceneRequest?.(request, context.peerId);
+            const local = localCutsceneForLegacyPeer(payload, context.peerId);
+            if (local) void cutsceneStates.send(local as never, { target: context.peerId } as never);
         };
-        cutsceneSignals.onMessage = (payload, context) => {
-            if (!isCurrentRoom()) return;
-            const signal = parseSharedCutsceneSignal(payload);
-            if (signal) this.onCutsceneSignal?.(signal, context.peerId);
-        };
+        // Unknown/retired dismissals are ignored, never applied to gameplay.
+        cutsceneSignals.onMessage = () => undefined;
 
         // Stair vote (doc 10 §3): stepping stairs opens a wait-for-party window
         const stairsVote = makeAction<StairsVotePayload>('stairsVote');
