@@ -1,3 +1,4 @@
+/* global Buffer -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // Minimal dependency-free PNG I/O for the world-map art pipeline.
 //
 // Writes 8-bit RGBA, non-interlaced. Reads the same, plus 8-bit RGB, grey,

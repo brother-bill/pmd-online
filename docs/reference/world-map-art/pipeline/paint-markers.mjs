@@ -1,3 +1,4 @@
+/* global process, console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // The node marker art (doc 41 §4.3): `node-frame.png` and the twelve emblems.
 //
 //   node pipeline/paint-markers.mjs [--out source]
@@ -171,7 +172,7 @@ const EMBLEMS = {
     'the-sealed-coast': c => {
         // A sealed stone door, half-buried in shingle.
         c.poly([[9, 26], [9, 11], [12, 7], [19, 7], [22, 11], [22, 26]], R.rock[2]);
-        c.poly([[11, 26], [11, 12], [13, 9], [18, 9], [20, 12], [20, 26]], (x, y) => (x < 15 ? R.cliffGrey[2] : R.cliffGrey[1]));
+        c.poly([[11, 26], [11, 12], [13, 9], [18, 9], [20, 12], [20, 26]], x => (x < 15 ? R.cliffGrey[2] : R.cliffGrey[1]));
         c.line(15, 10, 15, 25, R.cliffGrey[0]);
         c.line(10, 8, 12, 7, R.rock[3]);
         // The seal: a round gold boss across the seam.
@@ -257,7 +258,7 @@ const EMBLEMS = {
             x < 15 ? (y < 17 ? R.earth[3] : R.earth[2]) : y < 17 ? R.earth[2] : R.earth[1]);
         c.ellipse(15.5, 11, 12, 3.5, (x, y, nx, ny) => (-nx - ny > 0.5 ? R.grass[4] : y < 11 ? R.grass[3] : R.grass[2]));
         pineAt(c, 11, 2, 7);
-        c.ellipse(20, 7, 2.5, 2.2, (x, y) => (x < 20 ? R.grass[3] : R.grass[1]));
+        c.ellipse(20, 7, 2.5, 2.2, x => (x < 20 ? R.grass[3] : R.grass[1]));
         c.set(20, 10, R.wood[1]);
         // Two wisps of falling water — and below them, nothing.
         c.line(18, 21, 18, 27, R.sea[4]);

@@ -1,3 +1,4 @@
+/* global process -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // One command for the whole package, from docs/reference/world-map-art:
 //
 //   node pipeline/build.mjs

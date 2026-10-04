@@ -1,3 +1,4 @@
+/* global process, console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // The world-map continent, painted at native 640x360 (doc 41 §4.2).
 //
 //   node pipeline/paint-backdrop.mjs [--seed 4107] [--out source/backdrop-v1.png]
@@ -293,7 +294,6 @@ function rampPick(ramp, value, x, y) {
 function surfaceColour(x, y, sx, sy) {
     const i = idx(x, y);
     const b = biome[i];
-    const h = height[i];
     // A slope that falls away toward the top-left faces the light.
     const slope =
         (hAt(x + 2, y + 2) - hAt(x - 2, y - 2)) * 0.55 + (hAt(x + 2, y) - hAt(x - 2, y)) * 0.3 + (hAt(x, y + 2) - hAt(x, y - 2)) * 0.2;

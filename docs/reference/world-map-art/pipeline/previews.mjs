@@ -1,3 +1,4 @@
+/* global console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // Review previews for the delivered runtime PNGs (README §Previews).
 //
 //   node --experimental-transform-types --no-warnings \
@@ -249,7 +250,8 @@ writePng(resolve(out, 'composition-greyscale-x3.png'), scale(grey(composed), 3))
         const draws = text.flatMap(([fill, size, x, y, s]) => [
             '-fill', fill, '-pointsize', String(size), '-annotate', `+${Math.round(x)}+${Math.round(y)}`, s,
         ]);
-        execFileSync('convert', [raw, '-font', FONT, ...draws, raw]);
+        // -strip and no date chunks: the same inputs give the same bytes.
+        execFileSync('convert', [raw, '-font', FONT, ...draws, '-strip', '-define', 'png:exclude-chunks=date,time', raw]);
     } else {
         console.warn('previews: no DejaVu TTF found — annotated-x3.png has boxes but no text');
     }

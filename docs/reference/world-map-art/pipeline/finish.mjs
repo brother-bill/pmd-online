@@ -1,3 +1,4 @@
+/* global process, console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // The finishing pass — this package's stand-in for the host's
 // `~/pokemon-assets/scripts/sheet/pixelize.py --palette <Object-only>`,
 // which was not present on the box that made these files (README §Provenance).

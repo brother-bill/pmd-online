@@ -1,3 +1,4 @@
+/* global process, console -- a Node CLI script; docs/reference gets no Node globals from the lint config */
 // Checks every runtime PNG against doc 41 §4 and the brief's acceptance list,
 // and writes the result to `pipeline/verify-report.json`. Exits non-zero on
 // any failure. Run with the same flags as previews.mjs (it imports the live
