@@ -190,8 +190,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // same rule, kept next to their existing particle lines.
     aurorabeam: { animationType: 'beam', beamKey: 'Beam' },
     signalbeam: { particleKey: 'Signal_Beam', animationType: 'beam', beamKey: 'Beam' },
-    // Pink is the psychic/fairy variant of the same sheet.
-    psybeam: { animationType: 'beam', beamKey: 'Beam_Pink' },
+    // Pink is the psychic/fairy variant of the same sheet; the small pink
+    // ring is the impact it carries (it had none, so the type wave played).
+    psybeam: { particleKey: 'Circle_Small_Pink_Out', animationType: 'beam', beamKey: 'Beam_Pink' },
     flashcannon: { particleKey: 'Flash_Cannon', animationType: 'beam', beamKey: 'Beam' },
     dragonpulse: { particleKey: 'Dragon_Pulse_Ball', animationType: 'beam', beamKey: 'Beam' },
     waterpulse: { particleKey: 'Bubbles_Blue', animationType: 'beam', beamKey: 'Beam' },
@@ -207,8 +208,17 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // Thunderbolt (authored to `Spark` above) keeps its puff and Discharge
     // keeps `Discharge.None`: the beam is the floor, not an override.
     thundershock: { beamFallbackKey: 'Lightning' },
-    volttackle: { beamFallbackKey: 'Lightning' },
-    zapcannon: { beamFallbackKey: 'Lightning' },
+    // Volt Tackle is a 2-tile TACKLE, not a cast — a bolt laid along one
+    // tile of floor read as nothing. `Discharge_Hit` is the crackle
+    // collapsing onto the body it hit; the bolt stays as its fallback.
+    volttackle: { particleKey: 'Discharge_Hit', beamFallbackKey: 'Lightning' },
+    // A ball of electricity fired down the line: `Shock_Wave`'s sparking
+    // orb on impact, and the same `Lightning` shot it always had, now as
+    // `beamKey` so authoring the sheet does not switch the bolt off.
+    zapcannon: { particleKey: 'Shock_Wave', beamKey: 'Lightning' },
+    // A punch that may paralyse: the fist flurry every punch here uses,
+    // with the GBA paralysis zap (below) on the victim, as Spark has.
+    thunderpunch: { particleKey: 'Bullet_Punch', beamKey: 'Lightning_RSE', beamShape: 'column' },
     chargebeam: {
         particleKey: 'Charge_Beam_Shot',
         animationType: 'beam',
@@ -277,12 +287,12 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     //
     // What is NOT here is as deliberate: a guess that reads as the wrong
     // move is worse than an honest type burst, so moves with no candidate
-    // (Bide, Camouflage, Conversion, Mimic's neighbours in the "does
-    // something abstract" pile) keep the burst, and the four Electric ones
-    // keep the `Lightning` BEAM the type table gives them (A5, §3.3) —
-    // authoring a particle for Thunder Punch or Zap Cannon would switch
-    // that bolt off, since `beamFallbackKey` only fires when the move's own
-    // key resolves to nothing.
+    // (Camouflage, Facade, Secret Power, Flail — see the last block) keep
+    // the burst, and Thunder Shock keeps the `Lightning` BEAM the type
+    // table gives it (A5, §3.3). An Electric move that DOES get a sheet
+    // has to carry its bolt as `beamKey`, since `beamFallbackKey` only
+    // fires when the move's own key resolves to nothing (Zap Cannon,
+    // Thunder Punch in the Electric block above).
     //
     // Keys with a `.Suffix` are FULL manifest keys, chosen where the bare
     // name would prefix-match extra layers (`Curse` would drag in
@@ -456,4 +466,46 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     irontail: { particleKey: 'Iron_Head' }, // the steel impact
     rockthrow: { particleKey: 'Stone_Edge_Rock' }, // the rock, as Rock Blast
     rollout: { particleKey: 'Rock_Smash' }, // the collision
+
+    // ═══ The last 33 (2026-10-04) ═══
+    //
+    // The audit's remaining fallback list, each one looked at against the
+    // sheets themselves (F3 asset gallery). Same rules as above: the art
+    // that IS the move's family first, then the art whose motion is the
+    // move's. Four stay on the type burst because nothing in the dump reads
+    // as them better than `Hit_Neutral` does — Camouflage (blend into the
+    // terrain), Facade (a status-powered hit), Secret Power (a
+    // terrain-dependent effect) and Flail (its family is Reversal, whose
+    // only sheets are 8px dots) — plus Thunder Shock, whose real render is
+    // already the `Lightning` beam, not a burst (Electric block above).
+
+    // ─── Normal ───
+    batonpass: { particleKey: 'Guard_Swap' }, // the swap orb — places change hands
+    bide: { particleKey: 'Metal_Burst_Charge' }, // the storing half of Counter's burst
+    conversion: { particleKey: 'Tri_Attack.None' }, // three type colours turning, not its hit
+    conversion2: { particleKey: 'Tri_Attack.None' }, // the same type shift
+    endeavor: { particleKey: 'Crush_Grip_Hit' }, // the HP-scaled crush family
+    frustration: { particleKey: 'Taunt_Veins' }, // the anger mark
+    return: { particleKey: 'Giga_Impact_Front' }, // a full-power Normal hit, in pink
+    naturepower: { particleKey: 'Natural_Gift' }, // nature's gift, both layers
+    rapidspin: { particleKey: 'Gyro_Ball_Hit' }, // a spinning ring, not a punch
+    recycle: { particleKey: 'Materialize' }, // the used item made whole again
+    slam: { particleKey: 'Punishment_Whip' }, // a tail/vine arc, not elemental green
+    spitup: { particleKey: 'Swallow_Red' }, // Stockpile's store let loose
+    splash: { particleKey: 'Water_Sport' }, // a splash, and nothing else
+    stomp: { particleKey: 'Rock_Climb_Hit' }, // the dust a heavy foot throws up
+
+    // ─── Psychic: four on the one pink wave ───
+    confusion: { particleKey: 'Psycho_Shift_Hit' }, // a psychic impact, not Psychic's ring
+    extrasensory: { particleKey: 'Miracle_Eye_Glow' }, // the odd sense, as rays
+    psywave: { particleKey: 'Wave_Circle_Purple' }, // the wave — purple, so not Psychic's
+
+    // ─── The tail: one or two per type ───
+    dragonbreath: { particleKey: 'Dragon_Pulse_Charge' }, // dragon energy, not the grey ball
+    dragonrage: { particleKey: 'Draco_Meteor_Explosion' }, // the dragon family's blast
+    bounce: { particleKey: 'Hammer_Arm_Smoke' }, // the landing's dust
+    doomdesire: { particleKey: 'Light_Ball_White' }, // the burst of light, as Luster Purge
+    mudsport: { particleKey: 'Mud_Bomb_Hit' }, // mud flung everywhere — `Mud.None` is a 2-frame speck
+    nightshade: { particleKey: 'Spite' }, // the frightening mirage
+    silverwind: { particleKey: 'Gust.None' }, // the white whirlwind, one layer
 };
