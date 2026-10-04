@@ -612,7 +612,7 @@ export class DungeonScene extends BaseScene {
     private pitResumeParty: RunResume['pitParty'] | null = null;
     /**
      * The first-clear level cap (doc 02 §3.1), latched once per scene entry
-     * from THIS client's clear record; null = none. Latched rather than read
+     * from THIS client's clear record and the party host's; null = none. Latched rather than read
      * live because the clear is recorded while the capped run is closing.
      * Every party body over it enters as `firstClearEntrant`'s copy.
      */
@@ -8461,23 +8461,30 @@ export class DungeonScene extends BaseScene {
 
     /**
      * This run's first-clear cap (doc 02 §3.1), from THIS client's own clear
-     * record — in a party every client caps its own team, so a veteran
-     * helping a newcomer plays uncapped and the newcomer does not. The host
-     * sees the capped body through presence like any other stat.
+     * record and, in a party, the host's (owner, 2026-10-05). A host on a
+     * first clear caps everyone — a veteran following a newcomer host enters
+     * capped too, as the run start's `hostFirstClear` said. A host who HAS
+     * cleared it leaves each member to their own record, so a veteran host
+     * helping a newcomer plays uncapped and the newcomer does not. The floor
+     * host sees a capped body through presence like any other stat.
      */
     private async resolveFirstClearCap(): Promise<number | null> {
         const def = this.run.dungeon();
         if (!def) return null;
+        let cleared: boolean;
         try {
             await this.progress.whenLoaded();
+            cleared = this.progress.isCleared(def.id);
         } catch {
             // No record to read is no record of a clear — but refusing to
-            // enter over it would be worse than an uncapped run.
-            return null;
+            // enter over it would be worse than an uncapped run, so it reads
+            // as cleared. The host's word does not need our record.
+            cleared = true;
         }
         return firstClearLevelCap(def, {
             kind: this.run.capRunKind(),
-            cleared: this.progress.isCleared(def.id),
+            cleared,
+            hostFirstClear: this.run.hostFirstClear(),
         });
     }
 

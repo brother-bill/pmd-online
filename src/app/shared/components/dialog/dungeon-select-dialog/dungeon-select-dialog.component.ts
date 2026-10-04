@@ -62,6 +62,7 @@ import {
     recommendedLevelFor,
     teamTopLevel,
     firstClearCapPreview,
+    partyFirstClearCapPreview,
     type FirstClearCapPreview,
 } from './dungeon-entry-info';
 import { availableStoryQuests } from '../../../config/story-quests';
@@ -476,14 +477,21 @@ interface EntryInfo {
                     <li class="row">
                         <span>
                             {{ entrant.species }}
-                            <!-- Only YOUR level is capped by your clear record;
-                                 a teammate's cap is their own record's call. -->
-                            <small>{{
-                                entrant.id === 'self' ? memberLevelLabel(entrant.level) : levelLabel(entrant.level)
-                            }}</small>
+                            <!-- Entering from here makes you the host. Your
+                                 first clear caps EVERY entrant (owner,
+                                 2026-10-05); once you have cleared it the
+                                 cap is null here and each teammate's own
+                                 record, which this client cannot read,
+                                 decides theirs. -->
+                            <small>{{ memberLevelLabel(entrant.level) }}</small>
                             @if (entrant.name) { <small>· {{ entrant.name }}</small> }
                         </span>
                         <span class="slot">{{ entrant.slot }}</span>
+                    </li>
+                    }
+                    @if (entry.levelCap !== null) {
+                    <li class="row note">
+                        {{ t('dungeon_select.info.first_clear.party_host', { level: entry.levelCap }) }}
                     </li>
                     }
                     <li class="row note">{{ t('dungeon_select.info.party_online_note') }}</li>
@@ -1719,14 +1727,15 @@ export class DungeonSelectDialogComponent {
     }
 
     /**
-     * Whose levels the first-clear cap reads here: your party, or online just
-     * your leader (partners stay home, and every teammate is capped by their
-     * own clear record, not ours).
+     * What the first-clear cap does here: to your party, or online to every
+     * entrant — partners stay home, and your first clear as the run's host
+     * caps everyone who follows you in (`partyFirstClearCapPreview`).
      */
-    private readonly cappableParty = computed(() => {
-        const party = this.party();
-        return this.onlineParty() ? party.filter(member => member.partySlot === 0) : party;
-    });
+    private firstClearPreview(row: DungeonRow): FirstClearCapPreview | null {
+        return this.onlineParty()
+            ? partyFirstClearCapPreview(row.def, row.cleared, this.onlineEntrants())
+            : firstClearCapPreview(row.def, row.cleared, this.party());
+    }
 
     /** The pane's first-clear lines (doc 02 §3.1): the cap, who it touches, the terms. */
     private firstClearRules(cap: FirstClearCapPreview): string[] {
@@ -1773,7 +1782,7 @@ export class DungeonSelectDialogComponent {
 
     private dungeonInfo(row: DungeonRow): EntryInfo {
         const recommended = recommendedLevelFor(row.def);
-        const cap = firstClearCapPreview(row.def, row.cleared, this.cappableParty());
+        const cap = this.firstClearPreview(row);
         const boss = row.def.boss;
         const bossValue = !row.cleared
             ? this.t('dungeon_select.info.value.boss_hidden', { level: row.bossLv })
