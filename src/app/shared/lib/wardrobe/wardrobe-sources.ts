@@ -1,0 +1,45 @@
+import type { AccessorySlot } from '../dungeon/dungeon-player/accessory-pose';
+import type { CropRect } from './wardrobe-art';
+
+/**
+ * The 48 PixelLab pieces in `docs/art/wardrobe-src/` (2026-10-04) and what
+ * each one became: `Wear_<source>.None.png` → the `ACCESSORIES` row `id`, in
+ * `slot`. Read by `scripts/convert-wardrobe-art.ts`, which prints each row's
+ * `pixels`, and by `wardrobe-art.spec.ts`, which re-runs that conversion and
+ * fails when a committed row no longer matches its source PNG.
+ *
+ * `crop` keeps part of the trimmed icon, for a face piece whose strap or
+ * tube would otherwise shrink the lenses to fit the slot.
+ */
+export interface WardrobeSource {
+    source: string;
+    id: string;
+    slot: AccessorySlot;
+    crop?: CropRect;
+}
+
+const piece = (slot: AccessorySlot) => (source: string, crop?: CropRect): WardrobeSource =>
+    ({ source, id: kebab(source), slot, ...(crop ? { crop } : {}) });
+const hat = piece('hat');
+const face = piece('face');
+const neck = piece('neck');
+
+/** `Flower_Crown` → `flower-crown`, `3D_Glasses` → `3d-glasses`. */
+export function kebab(source: string): string {
+    return source.toLowerCase().replace(/_/g, '-');
+}
+
+export const WARDROBE_SOURCES: readonly WardrobeSource[] = [
+    hat('Flower_Crown'), hat('Wizard_Hat'), hat('Pirate_Hat'), hat('Cowboy_Hat'), hat('Beanie'),
+    hat('Cap'), hat('Witch_Hat'), hat('Crown'), hat('Tiara'), hat('Viking_Helm'),
+    hat('Santa_Hat'), hat('Bunny_Ears'), hat('Sailor_Hat'), hat('Pith_Helmet'), hat('Grad_Cap'),
+    hat('Headphones'), hat('Bandana_Head'), hat('Visor'), hat('Propeller_Cap'), hat('Knight_Helm'),
+    hat('Mushroom_Hat'), hat('Halo'), hat('Cat_Ears'), hat('Leaf_Hat'), hat('Sprout'),
+
+    face('Round_Glasses'), face('Star_Glasses'), face('Heart_Glasses'), face('Goggles', { x: 0, y: 0, width: 16, height: 8 }), face('Eyepatch'),
+    face('3D_Glasses'), face('Nerd_Glasses'), face('Masquerade'), face('Ski_Goggles'), face('Snorkel', { x: 0, y: 4, width: 14, height: 8 }),
+
+    neck('Scarf_Red'), neck('Scarf_Striped'), neck('Neck_Bandana'), neck('Pearl_Necklace'), neck('Bell_Collar'),
+    neck('Flower_Lei'), neck('Cape'), neck('Medal'), neck('Necktie'), neck('Choker'),
+    neck('Bowtie_Polka'), neck('Clover_Pin'), neck('Feather_Pin'),
+];

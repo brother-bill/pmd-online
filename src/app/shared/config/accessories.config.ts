@@ -1,4 +1,4 @@
-import type { AccessoryDefinition, AccessoryFrameRule } from '../lib/dungeon/dungeon-player/accessory-pose';
+import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/dungeon/dungeon-player/accessory-pose';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
 export const ACCESSORY_PALETTE = {
@@ -6,6 +6,18 @@ export const ACCESSORY_PALETTE = {
     '4': '#8b3449', '5': '#dd6470', '6': '#397cad', '7': '#83d6ea',
     '8': '#ffffff', '9': '#000000', A: '#635a63', B: '#f6d788',
     C: '#37694a', D: '#80aa65', E: '#735485', F: '#bea1cb',
+};
+
+/**
+ * The most art a slot draws, in art pixels — the size its café pieces settled
+ * on (a hat the top hat's, a face piece the sunglasses' width and the
+ * monocle's height, a neck piece the pendant's width with room to hang). `scripts/convert-wardrobe-art.ts` fits a source PNG inside
+ * it, and the pose spec holds every converted piece to it.
+ */
+export const ACCESSORY_ART_BOX: Readonly<Record<AccessorySlot, { width: number; height: number }>> = {
+    hat: { width: 11, height: 9 },
+    face: { width: 11, height: 6 },
+    neck: { width: 9, height: 9 },
 };
 
 const HIDE_PRONE: readonly AccessoryFrameRule[] = ['Sleep', 'Faint', 'Tumble'].map(animation => ({
@@ -44,11 +56,584 @@ const TOQUE_DIRECTIONS: AccessoryDefinition['directions'] = {
     'down-left': { rotation: -4, ...cafeHatOffset(1) },
 };
 
-/** No roll: behind on the back facings, back off the snout in profile. */
-const CAFE_HAT_DIRECTIONS: AccessoryDefinition['directions'] = {
-    'down-right': cafeHatOffset(-1), right: cafeHatOffset(-2), left: cafeHatOffset(2), 'down-left': cafeHatOffset(1),
-    'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' },
+/** No roll: behind on the back facings, back off the snout in profile — at brim height `y`. */
+function hatDirections(y: number): AccessoryDefinition['directions'] {
+    const at = (x: number) => ({ offset: { x, y } });
+    return {
+        'down-right': at(-1), right: at(-2), left: at(2), 'down-left': at(1),
+        'up-right': { layer: 'behind' }, up: { layer: 'behind' }, 'up-left': { layer: 'behind' },
+    };
+}
+const CAFE_HAT_DIRECTIONS = hatDirections(CAFE_HAT_Y);
+
+/** Across both eyes: slid off the snout in profile, gone from the back. */
+const GLASSES_DIRECTIONS: AccessoryDefinition['directions'] = {
+    'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -4, y: CAFE_FACE_Y } },
+    'down-left': { offset: { x: 2, y: CAFE_FACE_Y } }, left: { offset: { x: 4, y: CAFE_FACE_Y } },
+    'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
 };
+
+/** On the right eye: gone whenever that eye faces away. */
+const RIGHT_EYE_DIRECTIONS: AccessoryDefinition['directions'] = {
+    'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -3, y: CAFE_FACE_Y } },
+    left: { hidden: true }, 'up-left': { hidden: true }, up: { hidden: true }, 'up-right': { hidden: true },
+};
+
+/** Hung from the BODY dot: swung toward the facing in profile, hidden from behind. */
+const NECK_DIRECTIONS: AccessoryDefinition['directions'] = {
+    right: { offset: { x: 3, y: 0 }, rotation: -15 },
+    left: { offset: { x: -3, y: 0 }, rotation: 15 },
+    'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
+};
+
+// ── Kecleon Wares' Wardrobe shelf (2026-10-04): 48 pieces converted from
+// docs/art/wardrobe-src by `pnpm run convert:wardrobe-art` — re-run it rather
+// than hand-editing a row; `wardrobe-art.spec.ts` fails on drift. Each one is
+// posed like its nearest café sibling: a hat like the top hat, glasses like
+// the sunglasses, the eyepatch like the monocle, a neck piece like the bow tie.
+
+/** What grants a Wares piece (`earnedBy`), and the shelf `wardrobeShelf` rolls from. */
+export const WARDROBE_WARES = 'wares';
+
+interface WaresOptions {
+    tier?: 'plain' | 'fancy';
+    /** Brim height above the head dot; a halo floats, headphones sit low. */
+    y?: number;
+}
+
+function waresPiece(
+    id: string, slot: AccessoryDefinition['slot'], pixels: readonly string[], tier: WaresOptions['tier'],
+    pose: Pick<AccessoryDefinition, 'anchor' | 'pivot' | 'placement' | 'directions'>,
+): AccessoryDefinition {
+    return {
+        id, slot, unlock: 'earned', earnedBy: WARDROBE_WARES, waresTier: tier ?? 'plain',
+        frameRules: HIDE_PRONE, pixels, ...pose,
+    };
+}
+
+/** Brim on the bottom row, centred — the top hat's pose. */
+function waresHat(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
+    const y = options.y ?? CAFE_HAT_Y;
+    return waresPiece(id, 'hat', pixels, options.tier, {
+        anchor: 'head', pivot: { x: pixels[0].length / 2, y: pixels.length - 1 },
+        placement: { offset: { x: 0, y }, rotation: 0, layer: 'front', hidden: false },
+        directions: y === CAFE_HAT_Y ? CAFE_HAT_DIRECTIONS : hatDirections(y),
+    });
+}
+
+/** Lens line through the middle row, centred — the sunglasses' pose. */
+function waresFace(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
+    return waresPiece(id, 'face', pixels, options.tier, {
+        anchor: 'head', pivot: { x: pixels[0].length / 2, y: Math.floor(pixels.length / 2) },
+        placement: { offset: { x: 0, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: GLASSES_DIRECTIONS,
+    });
+}
+
+/** The patch on the right eye, the strap running up off it — the monocle's pose. */
+function waresEyepatch(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
+    return waresPiece(id, 'face', pixels, options.tier, {
+        anchor: 'head', pivot: { x: pixels[0].length - 3, y: pixels.length - 2 },
+        placement: { offset: { x: 2, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: RIGHT_EYE_DIRECTIONS,
+    });
+}
+
+/** Hung by its top row from the body dot — the bow tie's pose. */
+function waresNeck(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
+    return waresPiece(id, 'neck', pixels, options.tier, {
+        anchor: 'body', pivot: { x: pixels[0].length / 2, y: 0 },
+        placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
+        directions: NECK_DIRECTIONS,
+    });
+}
+
+/**
+ * A cape hangs down the BACK: behind the body while the wearer faces the
+ * camera or side-on, over it on the three back facings — the reverse of
+ * every other neck piece, which is why it is the one that is never hidden.
+ */
+function waresCape(id: string, pixels: readonly string[], options: WaresOptions = {}): AccessoryDefinition {
+    return waresPiece(id, 'neck', pixels, options.tier, {
+        anchor: 'body', pivot: { x: pixels[0].length / 2, y: 0 },
+        placement: { offset: { x: 0, y: -1 }, rotation: 0, layer: 'behind', hidden: false },
+        directions: {
+            right: { offset: { x: -2, y: -1 } }, left: { offset: { x: 2, y: -1 } },
+            'up-right': { layer: 'front' }, up: { layer: 'front' }, 'up-left': { layer: 'front' },
+        },
+    });
+}
+
+const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
+    waresHat('flower-crown', [
+        '...000A0...',
+        '..B200A150.',
+        '.200...055.',
+        '0220.0.00B0',
+        '.0550B0.01.',
+        '..0032100..',
+        '.....0.....',
+    ]),
+    waresHat('wizard-hat', [
+        '....00....',
+        '....00....',
+        '....2C0...',
+        '...0660...',
+        '...6CC6...',
+        '..0DC660..',
+        '.06EE6CE0.',
+        '066D6E66E0',
+        '..000000..',
+    ]),
+    waresHat('pirate-hat', [
+        '....0.0....',
+        '...02020...',
+        '..0011000..',
+        '.000000000.',
+        '01000600000',
+        '.000000000.',
+        '...00000...',
+    ]),
+    waresHat('cowboy-hat', [
+        '....0.0....',
+        '...01110...',
+        '.0011111.0.',
+        '01011110010',
+        '0111F110110',
+        '.114140110.',
+        '..1111100..',
+        '...000.....',
+    ]),
+    waresHat('beanie', [
+        '...00...',
+        '...88...',
+        '..0400..',
+        '.055550.',
+        '.555555.',
+        '05555550',
+        '05555550',
+        '05555550',
+        '..0000..',
+    ]),
+    waresHat('cap', [
+        '.....00....',
+        '...0EE6000.',
+        '..06E666E0.',
+        '..667666E60',
+        '..666666E60',
+        '.0EEEE66EE0',
+        '0066666E60.',
+        '00..6660...',
+        '.....0.....',
+    ]),
+    waresHat('witch-hat', [
+        '.....0....',
+        '....000...',
+        '...00000..',
+        '...00000..',
+        '...0000...',
+        '.00E04000.',
+        '000EEE0000',
+        '.00000000.',
+        '...00000..',
+    ]),
+    waresHat('crown', [
+        '.....0.....',
+        '.....0.....',
+        '00220302200',
+        '.002120200.',
+        '.021212020.',
+        '.012252210.',
+        '..0221220..',
+        '..002220...',
+        '....000....',
+    ], { tier: 'fancy' }),
+    waresHat('tiara', [
+        '.....A.....',
+        '....670....',
+        '...67670...',
+        '..0076700..',
+        '.8AFA8A0F8.',
+        '0A000000F00',
+        '00.......00',
+    ], { tier: 'fancy' }),
+    waresHat('viking-helm', [
+        '.0.......0.',
+        '00...0...00',
+        '030.070.030',
+        '03B11711B30',
+        '.0210811A0.',
+        '.0A11A11F0.',
+        '..FADFF08..',
+        '...00000...',
+    ], { tier: 'fancy' }),
+    waresHat('santa-hat', [
+        '....00.....',
+        '...5555....',
+        '..555555...',
+        '.055554500.',
+        '.0555554A80',
+        '080000F808.',
+        '088888880..',
+        '08FFFFF8...',
+        '.000000....',
+    ]),
+    waresHat('bunny-ears', [
+        '00.....00',
+        '0F.....F0',
+        '05F...550',
+        '0550.05F0',
+        '.F50.05F.',
+        '.0550F50.',
+        '..00..0..',
+        '.0.....0.',
+        '.0.....0.',
+    ]),
+    waresHat('sailor-hat', [
+        '...00000...',
+        '00088888000',
+        '0A088888AA0',
+        '.08AAAAF80.',
+        '.088808880.',
+        '.000000000.',
+        '...00000...',
+    ]),
+    waresHat('pith-helmet', [
+        '.....0.....',
+        '....22B....',
+        '..0BBBBB0..',
+        '..2BB2B21..',
+        '.0222B2220.',
+        '0B22212BB20',
+        '.0111112B0.',
+        '...00000...',
+    ]),
+    waresHat('grad-cap', [
+        '....000....',
+        '.000000000.',
+        '00000022000',
+        '..00000000.',
+        '..00000000.',
+        '..000000A0.',
+        '...0000002.',
+        '.........0.',
+    ]),
+    waresHat('headphones', [
+        '....000....',
+        '..0055500..',
+        '.00.....00.',
+        '.00.....00.',
+        '.000...000.',
+        '0540...0050',
+        '0500...0050',
+        '0540...0450',
+        '.00.....00.',
+    ], { y: CAFE_HAT_Y + 3 }),
+    waresHat('bandana-head', [
+        '...000.....',
+        '.0066660...',
+        '.06666EE000',
+        '0E066EEEEE0',
+        '066666EE00.',
+        '000000000E0',
+        '........0E0',
+        '.........00',
+    ]),
+    waresHat('visor', [
+        '...0000....',
+        '..02222220.',
+        '.0222222200',
+        '0B2222222..',
+        '00.00000...',
+    ]),
+    waresHat('propeller-cap', [
+        '..00.0.00F.',
+        'AF110100...',
+        '.8.02214...',
+        '..0222110..',
+        '.002222140.',
+        '06602221550',
+        '0E0DDDDD050',
+        '0ADD000DD10',
+        '.000...000.',
+    ]),
+    waresHat('knight-helm', [
+        '...0...',
+        '..050..',
+        '.0FFF0.',
+        '.7F88F.',
+        '0FAFFF0',
+        '0A07AA0',
+        '.0FFA0.',
+        '.0FFF0.',
+        '...0...',
+    ], { tier: 'fancy' }),
+    waresHat('mushroom-hat', [
+        '....000....',
+        '..0855580..',
+        '.0855558F0.',
+        '.555888555.',
+        '085588F5580',
+        '05540000550',
+        '.002211200.',
+        '..0B1B2B0..',
+        '...00000...',
+    ]),
+    waresHat('halo', [
+        '..2111122..',
+        '.222222222.',
+        '122.....222',
+        '12222222222',
+        '.222222222.',
+        '...00000...',
+    ], { tier: 'fancy', y: CAFE_HAT_Y - 3 }),
+    waresHat('cat-ears', [
+        '000.....000',
+        '0E00...00E0',
+        '0E4000000.0',
+        '000.....000',
+        '.0.......0.',
+        '.0.......0.',
+        '.0.......0.',
+    ]),
+    waresHat('leaf-hat', [
+        '........00.',
+        '....00000D0',
+        '...DDDDDD0.',
+        '.0DDDDDDDD0',
+        '.0DDDDDDDD0',
+        '.0DDDDD0DD.',
+        '.0DDDD0.00.',
+        '0DDDDDD....',
+        '0000000....',
+    ]),
+    waresHat('sprout', [
+        '......00.',
+        '.000.DDD.',
+        '.0DDDDD0.',
+        '..00000..',
+        '...000...',
+        '..DDDDD..',
+        '.000000D.',
+        '00.....00',
+        '00......0',
+    ]),
+    waresFace('round-glasses', [
+        '.......0...',
+        '..0.....0..',
+        '.0880.0870.',
+        '07878088770',
+        '07770.07770',
+        '.000...000.',
+    ]),
+    waresFace('star-glasses', [
+        '..0.....0..',
+        '.02.....20.',
+        '02000000020',
+        '.222202222.',
+        '.0220.0220.',
+        '.0.00.00.0.',
+    ]),
+    waresFace('heart-glasses', [
+        '..0.....0..',
+        '.0E.....A0.',
+        '..E54.0FF5.',
+        '05FFF05FF50',
+        '.0550.5F50.',
+        '..00...00..',
+    ]),
+    waresFace('goggles', [
+        '..0000000..',
+        '.011111110.',
+        '01102020000',
+        '0A6720B6FA0',
+        '0A6A1016A10',
+        '01110001110',
+    ]),
+    waresEyepatch('eyepatch', [
+        '00........',
+        '.0........',
+        '..00......',
+        '....0022..',
+        '.....11100',
+        '......000.',
+    ]),
+    waresFace('3d-glasses', [
+        '..00...00..',
+        '.080...080.',
+        '00000000000',
+        '07678885FF0',
+        '06668885550',
+        '.0000.0000.',
+    ]),
+    waresFace('nerd-glasses', [
+        '.00.....00.',
+        '0080....000',
+        '00000.00000',
+        '08880008880',
+        '08880008880',
+        '.0000.0000.',
+    ]),
+    waresFace('masquerade', [
+        '00.....00',
+        '0EE0.00E0',
+        '0E0EEF0E0',
+        '..00.0000',
+        '....0..00',
+        '........0',
+    ], { tier: 'fancy' }),
+    waresFace('ski-goggles', [
+        '.000000000.',
+        '0F112115220',
+        '05121122110',
+        '05221112110',
+        '012118A1120',
+        '.0000.0000.',
+    ]),
+    waresFace('snorkel', [
+        '.0000000EE0',
+        '02DDDDDD060',
+        '0D7D66662D0',
+        '0D7662C6200',
+        '02D2002D060',
+        '.0000000060',
+    ]),
+    waresNeck('scarf-red', [
+        '..000..',
+        '.55555.',
+        '0555550',
+        '.55555.',
+        '.50005.',
+        '050.050',
+        '054.050',
+        '.00.05.',
+        '....0..',
+    ]),
+    waresNeck('scarf-striped', [
+        '..000..',
+        '.E7E6E0',
+        '0000060',
+        '0776860',
+        '0000000',
+        '060.060',
+        '060.070',
+        '000.060',
+        '....00.',
+    ]),
+    waresNeck('neck-bandana', [
+        '.000000.',
+        '..0222..',
+        '.000020.',
+        '020..020',
+        '02200220',
+        '.222222.',
+        '.022220.',
+        '..0220..',
+        '...00...',
+    ]),
+    waresNeck('pearl-necklace', [
+        '....0....',
+        '.00.0.A0.',
+        '.A.....8.',
+        '00.....00',
+        '00.....80',
+        '.00...0F.',
+        '.0080000.',
+        '....0....',
+    ], { tier: 'fancy' }),
+    waresNeck('bell-collar', [
+        '..00000..',
+        '055000550',
+        '050...050',
+        '055000550',
+        '.0000000.',
+        '....0....',
+        '...020...',
+        '....0....',
+    ]),
+    waresNeck('flower-lei', [
+        '.000000.',
+        '.0D..D0.',
+        '..0..0..',
+        '00.....0',
+        '00....00',
+        '..0..0E.',
+        '.0500DC.',
+        '..0..0..',
+        '...00...',
+    ]),
+    waresCape('cape', [
+        '..0..00..',
+        '.0505550.',
+        '.0505050.',
+        '.5044405.',
+        '.5045405.',
+        '.0445440.',
+        '004454400',
+        '000050000',
+        '.0.....0.',
+    ], { tier: 'fancy' }),
+    waresNeck('medal', [
+        '.00000.',
+        '0100010',
+        '.A0.0A.',
+        '..00A..',
+        '..000..',
+        '..222..',
+        '.02220.',
+        '..222..',
+        '...0...',
+    ], { tier: 'fancy' }),
+    waresNeck('necktie', [
+        '0000',
+        '066.',
+        '.00.',
+        '.E6.',
+        '0660',
+        '0660',
+        '0660',
+        '0660',
+        '.00.',
+    ]),
+    waresNeck('choker', [
+        '..00000..',
+        '.0000000.',
+        '000...000',
+        '000000000',
+        '..00000..',
+        '....0....',
+        '...00....',
+    ]),
+    waresNeck('bowtie-polka', [
+        '000...000',
+        '055500550',
+        '085050550',
+        '055500550',
+        '000...000',
+    ]),
+    waresNeck('clover-pin', [
+        '.00000.',
+        '0DDDDD0',
+        '0DDCDD0',
+        '00DCDD0',
+        '0DD0DD0',
+        '0DD0DD0',
+        '..0D00.',
+        '.0D0...',
+        '..0....',
+    ]),
+    waresNeck('feather-pin', [
+        '.....00',
+        '...0660',
+        '..07660',
+        '.06660.',
+        '.6660..',
+        '0666...',
+        '000....',
+        '0......',
+        '0......',
+    ]),
+];
 
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
 export const ACCESSORIES: readonly AccessoryDefinition[] = [
@@ -96,11 +681,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'gold-pendant', slot: 'neck', anchor: 'body', pivot: { x: 4.5, y: 0 },
         placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
-        directions: {
-            right: { offset: { x: 3, y: 0 }, rotation: -15 },
-            left: { offset: { x: -3, y: 0 }, rotation: 15 },
-            'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
-        },
+        directions: NECK_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '02.....20',
@@ -206,13 +787,10 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         ],
     },
     {
-        // On the right eye: gone whenever that eye faces away.
+        // On the right eye.
         id: 'monocle', slot: 'face', anchor: 'head', pivot: { x: 2, y: 2 },
         placement: { offset: { x: 2, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
-        directions: {
-            'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -3, y: CAFE_FACE_Y } },
-            left: { hidden: true }, 'up-left': { hidden: true }, up: { hidden: true }, 'up-right': { hidden: true },
-        },
+        directions: RIGHT_EYE_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '.222.',
@@ -226,11 +804,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
         id: 'sunglasses', slot: 'face', anchor: 'head', pivot: { x: 5.5, y: 1 },
         placement: { offset: { x: 0, y: CAFE_FACE_Y }, rotation: 0, layer: 'front', hidden: false },
-        directions: {
-            'down-right': { offset: { x: -2, y: CAFE_FACE_Y } }, right: { offset: { x: -4, y: CAFE_FACE_Y } },
-            'down-left': { offset: { x: 2, y: CAFE_FACE_Y } }, left: { offset: { x: 4, y: CAFE_FACE_Y } },
-            'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
-        },
+        directions: GLASSES_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '.000...000.',
@@ -242,11 +816,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
         id: 'bow-tie', slot: 'neck', anchor: 'body', pivot: { x: 4.5, y: 0 },
         unlock: 'earned', earnedBy: 'cafe-day-5',
         placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
-        directions: {
-            right: { offset: { x: 3, y: 0 }, rotation: -15 },
-            left: { offset: { x: -3, y: 0 }, rotation: 15 },
-            'up-right': { hidden: true }, up: { hidden: true }, 'up-left': { hidden: true },
-        },
+        directions: NECK_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
             '00.....00',
@@ -255,9 +825,10 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
             '00.....00',
         ],
     },
+    ...WARES_ACCESSORIES,
 ];
 
-/** Earned pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */
+/** Earned (or bought) pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */
 export function isEarnedAccessory(def: AccessoryDefinition): boolean {
     return def.unlock === 'earned';
 }
@@ -267,9 +838,24 @@ export function canWearAccessory(def: AccessoryDefinition, owned: ReadonlySet<st
     return !isEarnedAccessory(def) || owned.has(def.id);
 }
 
-/** Every earned piece a milestone grants — one call per milestone, whoever reached it. */
+/** Every earned piece a milestone grants — one call per milestone, whoever reached it. Never `WARDROBE_WARES`: those are bought one at a time. */
 export function accessoriesEarnedBy(milestone: string): string[] {
+    if (milestone === WARDROBE_WARES) return [];
     return ACCESSORIES.filter(def => isEarnedAccessory(def) && def.earnedBy === milestone).map(def => def.id);
+}
+
+/**
+ * The i18n key for a piece's name, or a slot's (`hat` / `face` / `neck`) —
+ * `story.wardrobe.<id>`, the rows the wardrobe dialog reads through its own
+ * scoped `t()`. Built here, once, for any other surface that names a piece.
+ */
+export function wardrobeKey(idOrSlot: string): string {
+    return `story.wardrobe.${idOrSlot}`;
+}
+
+/** The pieces Kecleon Wares sells, in catalogue order. */
+export function waresAccessories(): AccessoryDefinition[] {
+    return ACCESSORIES.filter(def => isEarnedAccessory(def) && def.earnedBy === WARDROBE_WARES);
 }
 
 /** Ignore unknown ids, dedupe, and allow only one accessory in each slot. */
