@@ -4829,7 +4829,8 @@
                 "homeEditor": "ハウスエディター",
                 "plot": "ハウスの敷地",
                 "dialogs": "メニューとダイアログ",
-                "fishing": "つり"
+                "fishing": "つり",
+                "global": "どこでも"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -4852,7 +4853,8 @@
                 "dialogDetailPrimary": "アイテム：クイックアクション",
                 "dialogDetailActions": "アイテム：プレビューのアクションへ",
                 "fishingStrike": "あわせる",
-                "fishingLeave": "湖から出る"
+                "fishingLeave": "湖から出る",
+                "issueReport": "報告を送る"
             },
             "key": {
                 "arrowUp": "上矢印",
