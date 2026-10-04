@@ -35,8 +35,8 @@ import type { RenderScale } from './device-pixel-canvas';
  *    half. `antialias: false` means those edges are not blended, they are
  *    snapped, so the border came out 1px on one side and 2px on the other.
  *    Every length below is a whole world pixel, the box width is forced even,
- *    and the stroke path is inset the half pixel that makes a 1px line cover
- *    exactly one world pixel.
+ *    and the silhouette is drawn in integer pixel rows, with a one-pixel
+ *    ink boundary enclosing its fill (body and tail together).
  * 3. *Fractional anchors.* `setPosition` takes whatever the followed sprite's
  *    tweened position is, so it has to be snapped — and snapped the way the
  *    RENDERER snaps that sprite, or the two part company. See (4).
@@ -214,10 +214,45 @@ export interface SpeechBubble {
 /** All whole world pixels — see (2) in the header. */
 const PADDING_X = 4;
 const PADDING_Y = 3;
-const CORNER_RADIUS = 3;
 const TAIL_HEIGHT = 4;
 const TAIL_HALF_WIDTH = 3;
 const DEFAULT_MAX_WIDTH_PX = 110;
+
+/**
+ * One pixel silhouette, including the tail. Its four-neighbour interior is
+ * the fill; everything else is ink. Integer rectangles avoid anti-aliased
+ * curves and independently rounded fill/stroke paths leaking pale corners.
+ */
+function drawBubbleSilhouette(
+    graphics: Phaser.GameObjects.Graphics,
+    width: number,
+    height: number,
+    top: number,
+): void {
+    const rows: { left: number; right: number }[] = [];
+    for (let y = 0; y < height; y++) {
+        const edge = Math.min(y, height - 1 - y);
+        const inset = Math.max(0, 2 - edge);
+        rows.push({ left: -width / 2 + inset, right: width / 2 - inset });
+    }
+    for (let y = 0; y < TAIL_HEIGHT; y++) {
+        const half = Math.max(1, TAIL_HALF_WIDTH - y);
+        rows.push({ left: -half, right: half });
+    }
+    for (const [y, row] of rows.entries()) {
+        graphics.fillStyle(0x1d1f3e, 1);
+        graphics.fillRect(row.left, top + y, row.right - row.left, 1);
+        const above = rows[y - 1];
+        const below = rows[y + 1];
+        if (!above || !below) continue;
+        const left = Math.max(row.left + 1, above.left, below.left);
+        const right = Math.min(row.right - 1, above.right, below.right);
+        if (right > left) {
+            graphics.fillStyle(0xfffbef, 1);
+            graphics.fillRect(left, top + y, right - left, 1);
+        }
+    }
+}
 
 /** Next even integer at or above `value` — keeps `-boxW / 2` whole. */
 function evenCeil(value: number): number {
@@ -295,22 +330,15 @@ export function createSpeechBubble(
             frameObject = sizeNineSliceFrame(scene, frameObject, options.frame!, boxW, boxH, boxTop);
         }
         if (!frameObject) {
-            graphics.fillRoundedRect(-boxW / 2, boxTop, boxW, boxH, CORNER_RADIUS);
-            // Inset by half a pixel: a 1px stroke is centred on its path, so a
-            // path on the integer lands half in the box and half outside it.
-            graphics.strokeRoundedRect(
-                -boxW / 2 + 0.5,
-                boxTop + 0.5,
-                boxW - 1,
-                boxH - 1,
-                CORNER_RADIUS,
-            );
+            drawBubbleSilhouette(graphics, boxW, boxH, boxTop);
+        } else {
+            // The optional art frame has no tail. Cover its bottom stroke at
+            // the opening before drawing the two exposed tail edges.
+            graphics.fillRect(-TAIL_HALF_WIDTH + 1, -TAIL_HEIGHT - 1, TAIL_HALF_WIDTH * 2 - 2, 2);
+            graphics.fillTriangle(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
+            graphics.lineBetween(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
+            graphics.lineBetween(TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
         }
-        // The tail is drawn either way — a nine-patch frame has no tail.
-        graphics.fillTriangle(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
-        // Tail outline: the two slanted edges only (the base sits inside the box)
-        graphics.lineBetween(-TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
-        graphics.lineBetween(TAIL_HALF_WIDTH, -TAIL_HEIGHT, 0, 0);
     };
 
     /**

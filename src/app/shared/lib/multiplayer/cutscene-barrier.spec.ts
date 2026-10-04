@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     SharedCutsceneBarrier,
+    leaveLegacyCutscene,
+    localCutsceneForLegacyPeer,
     parseSharedCutsceneRequest,
     parseSharedCutsceneSignal,
     parseSharedCutsceneState,
@@ -203,5 +205,45 @@ describe('shared cutscene wire parsing', () => {
         expect(parseSharedCutsceneState({ ...state, participants: ['a-host', 'a-host'] })).toBeNull();
         expect(parseSharedCutsceneRequest({ ...request, floor: -1 })).toBeNull();
         expect(parseSharedCutsceneSignal({ ...signal, final: true, leave: true })).toBeNull();
+    });
+});
+
+
+describe('retired cutscene channel compatibility', () => {
+    it('lets an older guest watch every line locally when the floor host uses the new build', async () => {
+        const { peers } = network(['b-guest']);
+        const guest = peers.get('b-guest')!;
+        guest.open(OPEN);
+        const reply = localCutsceneForLegacyPeer(OPEN, 'b-guest');
+        expect(reply).not.toBeNull();
+        guest.receiveState(reply!, 'a-host');
+        for (let step = 0; step < 3; step++) {
+            await expect(guest.waitForStep(step)).resolves.toBe(true);
+            await guest.dismiss(step);
+        }
+        await guest.finish(3);
+        expect(guest.snapshot()?.phase).toBe('complete');
+    });
+
+    it('withdraws from an older host without waiting on or changing the new client', async () => {
+        const { peers } = network(['a-host']);
+        const host = peers.get('a-host')!;
+        host.open(OPEN);
+        const leave = leaveLegacyCutscene(host.snapshot(), 'a-host', 'b-guest');
+        expect(leave).not.toBeNull();
+        host.receiveSignal(leave!, 'b-guest');
+        await expect(host.waitForStep(0)).resolves.toBe(true);
+        await host.dismiss(0);
+        await host.finish(1);
+        expect(host.snapshot()?.phase).toBe('complete');
+    });
+
+    it('ignores malformed, unknown and spoofed legacy state', () => {
+        expect(localCutsceneForLegacyPeer({ type: 'future' }, 'peer')).toBeNull();
+        expect(leaveLegacyCutscene({ type: 'future' }, 'host', 'peer')).toBeNull();
+        const { peers } = network(['a-host']);
+        const host = peers.get('a-host')!;
+        host.open(OPEN);
+        expect(leaveLegacyCutscene(host.snapshot(), 'intruder', 'b-guest')).toBeNull();
     });
 });
