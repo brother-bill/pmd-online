@@ -1,3 +1,4 @@
+import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
@@ -129,6 +130,23 @@ describe('party session — signaling relays and connection diagnostics', () => 
         await session.leaveParty();
         transport.callbacks[1].onJoinError?.(details);
         expect(failure).toHaveBeenCalledTimes(1);
+    });
+
+    it('bounds an unreadable stats request and discards results from a replaced room', async () => {
+        const transport = fakeTransport();
+        const session = newSession();
+        await session.joinParty('ABCDEF');
+        let resolve!: (value: unknown) => void;
+        transport.connect('old-peer', () => new Promise(done => { resolve = done; }));
+        const pending = session.connectionDiagnostics();
+        await session.leaveParty();
+        resolve(await directReport());
+        expect((await pending).peers).toEqual([]);
+        await session.joinParty('GHJKLM');
+        transport.connect('old-peer', () => new Promise(() => undefined));
+        const unreadable = session.connectionDiagnostics();
+        await vi.advanceTimersByTimeAsync(BALANCE.mpDiagnosticStatsTimeoutMs);
+        expect((await unreadable).peers[0].route).toBe('unknown');
     });
 
     it('signals on the pinned relay list, not on Trystero’s app-id-derived default', async () => {

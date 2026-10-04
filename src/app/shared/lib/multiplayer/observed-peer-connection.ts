@@ -163,7 +163,7 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): (
         signalling: pc.signalingState ?? 'unavailable', gathering: pc.iceGatheringState,
         ice: pc.iceConnectionState, connection: pc.connectionState,
         transitions: [], local: emptyCandidateCounts(), remote: emptyCandidateCounts(),
-        stats: typeof pc.getStats === 'function' ? 'pending' : 'unavailable', link: { ...UNKNOWN_LINK },
+        stats: typeof pc.getStats === 'function' ? 'not-requested' : 'unavailable', link: { ...UNKNOWN_LINK },
     };
     const changed = (): void => {
         if (!active) return;
@@ -196,6 +196,8 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): (
     };
 
     const readStats = async (withRoute: boolean): Promise<void> => {
+        snapshot.stats = 'pending';
+        changed();
         let stats: RTCStatsReport;
         const revision = ++statsRevision;
         const timer = setTimeout(() => {
@@ -222,6 +224,8 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): (
         if (!active || revision !== statsRevision) return;
         snapshot.stats = 'available';
         snapshot.remote = countStatsCandidates(stats, 'remote-candidate');
+        const localStats = countStatsCandidates(stats, 'local-candidate');
+        if (Object.values(localStats).some(count => count > 0)) local = localStats;
         snapshot.link = summarizeLinkStats(stats);
         changed();
         report('ice-remote', formatCandidateCounts(countStatsCandidates(stats, 'remote-candidate')));

@@ -223,7 +223,7 @@ export interface ObservedConnectionDiagnostics {
     transitions: { at: number; kind: 'signalling' | 'gathering' | 'ice' | 'connection'; state: string }[];
     local: Record<CandidateType, number>;
     remote: Record<CandidateType, number>;
-    stats: 'pending' | 'available' | 'unavailable';
+    stats: 'not-requested' | 'pending' | 'available' | 'unavailable';
     link: PeerLinkStats;
 }
 

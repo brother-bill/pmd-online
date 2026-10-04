@@ -134,6 +134,9 @@ export class MpEventLogService {
         this.socketListeners.clear();
         if (this.currentAttempt) {
             this.currentAttempt.endedAt = Date.now();
+            for (const { snapshot } of this.watched.values()) {
+                if (snapshot.stats === 'pending') snapshot.stats = 'unavailable';
+            }
             this.endedAttempt = this.attemptSnapshots().find(a => a.ordinal === this.currentAttempt?.ordinal) ?? null;
             this.crashReports.connectivityBreadcrumb({ event: 'attempt-end', attempt: this.currentAttempt.ordinal });
         }
@@ -157,7 +160,7 @@ export class MpEventLogService {
 
     pairingFailure(category: JoinFailureCategory): void {
         const attempt = this.currentAttempt;
-        if (!attempt || attempt.failure === category) return;
+        if (!attempt || attempt.failure === category || !['password', 'pairing', 'join-error', 'unavailable'].includes(category)) return;
         attempt.failure = category;
         this.crashReports.connectivityBreadcrumb({ event: 'pairing-failed', attempt: attempt.ordinal });
         this.crashReports.captureDegradation('party/connectivity', `Party connection failed: ${category}`);
@@ -165,6 +168,8 @@ export class MpEventLogService {
 
     watchRelaySockets(read: () => Record<string, { readyState: number }> | null): void {
         clearInterval(this.socketTimer);
+        for (const remove of this.socketListeners.values()) remove();
+        this.socketListeners.clear();
         const attempt = this.currentAttempt;
         const sample = (): void => {
             if (!attempt || this.currentAttempt !== attempt) return;
@@ -401,7 +406,8 @@ export class MpEventLogService {
 
     /** One TURN credential fetch ended (`TurnCredentialsService`). */
     turnCredentials(outcome: MpTurnFetchOutcome): void {
-        this.lastTurn = outcome.startsWith('ok ttl=') ? 'ok' : outcome as Exclude<JoinAttemptDiagnostics['turn'], 'ok'>;
+        this.lastTurn = /^ok ttl=\d+$/.test(outcome) ? 'ok'
+            : outcome === 'unconfigured' || outcome === 'signed-out' || outcome === 'timeout' || outcome === 'error' ? outcome : null;
         if (this.currentAttempt) this.currentAttempt.turn = this.lastTurn;
         this.push({ room: 'party', dir: 'sys', kind: 'turn-creds', detail: outcome });
     }
