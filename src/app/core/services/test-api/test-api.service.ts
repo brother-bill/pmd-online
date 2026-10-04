@@ -2604,6 +2604,35 @@ export class TestApiService {
             }),
 
             /**
+             * The party room's connectivity as an exported report carries it
+             * (#1406, `e2e/probes/party-connectivity.spec.ts`): the join
+             * attempts (`MpEventLogService.attemptSnapshots`, the ticket-1
+             * observer's enums, counts and timestamps), the log's
+             * connectivity line, relay sockets by state, and per CONNECTED
+             * peer only its route, candidate types and measured ping. No
+             * room id, peer id or relay URL: `connectionDiagnostics` has all
+             * three, and they stay behind.
+             */
+            partyConnectivity: async () => {
+                const diagnostics = await this.session.connectionDiagnostics();
+                return {
+                    joinedBy: diagnostics.joinedBy,
+                    firstPeerAfterJoinMs: diagnostics.firstPeerAfterJoinMs,
+                    relays: diagnostics.relays.map(relay => relay.state),
+                    peers: diagnostics.peers.map(peer => ({
+                        route: peer.route,
+                        localCandidate: peer.localCandidate,
+                        remoteCandidate: peer.remoteCandidate,
+                        relayProtocol: peer.relayProtocol,
+                        pingRttMs: peer.pingRttMs,
+                        connectedAfterJoinMs: peer.connectedAfterJoinMs,
+                    })),
+                    attempts: diagnostics.attempts ?? [],
+                    connectivity: this.mpEventLog.summary().connectivity,
+                };
+            },
+
+            /**
              * Point this client at a local Zosma relay (doc 50), and ask it
              * for tickets with no account session — the suite's
              * `POST /api/pmd/world/ticket` stub mints them. The two-player
