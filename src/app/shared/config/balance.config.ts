@@ -315,6 +315,11 @@ export const BALANCE = {
      * is left.
      */
     mpEventLogCap: 512,
+    mpDiagnosticConnectionCap: 64,
+    mpDiagnosticTransitionCap: 24,
+    mpDiagnosticSocketPollMs: 1000,
+    mpDiagnosticStatsTimeoutMs: 2000,
+    mpConnectivityBreadcrumbCap: 64,
     /**
      * The presence heartbeat: how often we re-broadcast our location and HP
      * to the party. `partyPresenceStaleMs` is three of these missed.
