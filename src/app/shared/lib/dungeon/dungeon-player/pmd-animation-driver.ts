@@ -388,7 +388,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         // Check if at least the preferred direction or any fallback has a registered animation
         const d = this.resolvePlayableDirection(manager, animName, preferredDirection);
         const ak = manager.getAnimationKey(animName, d);
-        return this.scene.anims.exists(ak);
+        return hasLiveAnimationFrames(this.scene.anims.get(ak));
     }
 
     playAttack(direction: Direction8): void {
@@ -800,10 +800,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             : playing
               ? []
               : FALLBACK_ANIMS.filter(name => manager.hasAnimationInManifest(name));
+        // Stop stale playback before replacing its frames. Otherwise a repaired
+        // animation with the same key looks already playing and never restarts.
+        if (!playing && (manager.isReady() || request.length > 0)) this.showPlaceholder();
         if (request.length > 0) {
             void manager
                 .loadAnimations(request)
-                .then(() => this.showWhenBlank(direction))
+                .then(() => {
+                    if (request.every(name => this.hasPlayableAnimation(manager, name, direction))) {
+                        this.upgradesRequested.delete(animName);
+                    }
+                    this.showWhenBlank(direction);
+                })
                 .catch(() => undefined);
         } else if (!playing && manager.isReady()) {
             this.degrade('no-playable-animation');
@@ -834,11 +842,15 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      */
     private showWhenBlank(direction: Direction8): void {
         if (!this.spritesAlive()) return;
-        if (this.sprite.anims.currentAnim) return;
+        if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim &&
+            hasLiveAnimationFrames(this.scene.anims.get(this.sprite.anims.currentAnim.key))) return;
         this.setIdle(direction);
-        if (this.sprite.anims.currentAnim) return;
+        if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim &&
+            hasLiveAnimationFrames(this.scene.anims.get(this.sprite.anims.currentAnim.key))) return;
         const manager = this.live();
-        if (manager?.isReady() && manager.getAnimationNames().length === 0) {
+        if (manager?.isReady() && !manager.getAnimationNames().some(
+            name => this.hasPlayableAnimation(manager, name, direction),
+        )) {
             this.degrade('no-playable-animation');
         }
     }

@@ -1,4 +1,6 @@
 import { vi } from 'vitest';
+import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
+import { hasLiveAnimationFrames } from './animation-lifetime';
 import type { Scene } from 'phaser';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import type { PokemonManifest } from './pokemon-sprite-manager';
@@ -366,5 +368,98 @@ describe('PokemonSpriteManager destroy vs. in-flight loads', () => {
         // completion callback must not repopulate it for a manager that no
         // longer owns anything.
         expect(manager.getRequestedAnimationNames('0001')).toEqual([]);
+    });
+});
+
+
+describe('PokemonSpriteManager room re-entry', () => {
+    it('keeps both Kecleon coats warm until a late load hands them to the next room', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk'], {
+            id: '0352', variants: ['0000', '0001'],
+        }));
+        const departing = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        await departing.initialize();
+        await departing.switchVariant('0001');
+        fake.deferLoads(true);
+        const late = departing.loadAnimations(['Walk']);
+        departing.destroy(); // next scene's unloadAllExcept sweep
+
+        // Re-entry can claim the completed coats without fetching them again,
+        // even though the old scene's Walk has not finished yet.
+        expect(fake.liveTextureKeys()).toContain('Idle_Anim_0352_0000');
+        expect(fake.liveTextureKeys()).toContain('Idle_Anim_0352_0001');
+        const before = fake.loads.length;
+        const green = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        const purple = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        const entering = [green.initialize(), purple.initialize(), purple.loadVariant('0001')];
+        fake.flush();
+        await Promise.all([late, ...entering]);
+        expect(fake.loads.slice(before).filter(call => call.kind === 'atlas')).toEqual([]);
+        for (const manager of [green, purple]) {
+            expect(manager.hasAnimationLoaded('Idle')).toBe(true);
+            expect(hasLiveAnimationFrames(fake.scene.anims.get(manager.getAnimationKey('Idle', 'down')))).toBe(true);
+        }
+        green.destroy();
+        expect(purple.hasAnimationLoaded('Idle')).toBe(true);
+        purple.destroy();
+        expect(fake.liveTextureKeys()).toEqual([]);
+    });
+
+    it('retries an evicted atlas and replaces animations pointing at freed frames', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0352' }));
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        await manager.initialize();
+        const key = manager.getAnimationKey('Idle', 'down');
+        const stale = fake.scene.anims.get(key);
+        const frame = stale!.frames[0].frame as unknown as { data: object | null; source: object | null };
+        frame.data = null;
+        frame.source = null;
+        fake.scene.textures.remove(manager._getAnimAtlasKey('Idle'));
+        expect(manager.hasAnimationLoaded('Idle')).toBe(false);
+        await manager.loadAnimations(['Idle']);
+        expect(manager.hasAnimationLoaded('Idle')).toBe(true);
+        expect(fake.scene.anims.get(key)).not.toBe(stale);
+        expect(hasLiveAnimationFrames(fake.scene.anims.get(key))).toBe(true);
+        manager.destroy();
+    });
+
+    it('settles an evicted load on scene shutdown without waiting for complete', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk'], { id: '0352' }));
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        await manager.initialize();
+        fake.deferLoads(true);
+        const pending = manager.loadAnimations(['Walk']);
+        manager.destroy();
+        fake.fireSceneEvent('shutdown');
+        await pending;
+        expect(fake.liveTextureKeys()).toEqual([]);
+        expect(fake.liveAnimKeys()).toEqual([]);
+        expect(manager.isReady()).toBe(false);
+    });
+
+    it('rejects an interrupted live manager instead of reporting it ready', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0352' }));
+        fake.deferLoads(true);
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        const pending = manager.initialize();
+        const rejected = expect(pending).rejects.toThrow('Sprite load interrupted');
+        fake.fireSceneEvent('shutdown');
+        await rejected;
+        expect(manager.isReady()).toBe(false);
+        manager.destroy();
+        expect(fake.liveCacheKeys()).toEqual([]);
+    });
+
+    it('does not cache a failed atlas as loaded', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle'], { id: '0352' }));
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        const key = manager._getAnimAtlasKey('Idle');
+        fake.failLoads(key);
+        await manager.initialize();
+        expect(manager.hasAnimationLoaded('Idle')).toBe(false);
+        const before = fake.loads.length;
+        await manager.loadAnimations(['Idle']);
+        expect(fake.loads.slice(before).some(call => call.key === key)).toBe(true);
+        manager.destroy();
     });
 });
