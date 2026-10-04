@@ -411,7 +411,7 @@ describe('PokemonSpriteManager room re-entry', () => {
         await manager.initialize();
         const key = manager.getAnimationKey('Idle', 'down');
         const stale = fake.scene.anims.get(key);
-        const frame = stale.frames[0].frame as unknown as { data: object | null; source: object | null };
+        const frame = stale!.frames[0].frame as unknown as { data: object | null; source: object | null };
         frame.data = null;
         frame.source = null;
         fake.scene.textures.remove(manager._getAnimAtlasKey('Idle'));
@@ -421,6 +421,21 @@ describe('PokemonSpriteManager room re-entry', () => {
         expect(fake.scene.anims.get(key)).not.toBe(stale);
         expect(hasLiveAnimationFrames(fake.scene.anims.get(key))).toBe(true);
         manager.destroy();
+    });
+
+    it('settles an evicted load on scene shutdown without waiting for complete', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk'], { id: '0352' }));
+        const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
+        await manager.initialize();
+        fake.deferLoads(true);
+        const pending = manager.loadAnimations(['Walk']);
+        manager.destroy();
+        const rejected = expect(pending).rejects.toThrow('Sprite load interrupted');
+        fake.fireSceneEvent('shutdown');
+        await rejected;
+        expect(fake.liveTextureKeys()).toEqual([]);
+        expect(fake.liveAnimKeys()).toEqual([]);
+        expect(manager.isReady()).toBe(false);
     });
 
     it('does not cache a failed atlas as loaded', async () => {

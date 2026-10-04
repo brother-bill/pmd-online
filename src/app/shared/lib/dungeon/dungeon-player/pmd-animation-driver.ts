@@ -273,7 +273,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const timeScale = fast ? 2.5 : 1;
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             // Don't restart if already playing the same walk direction
-            if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying) {
+            if (this.sprite.anims.currentAnim?.key !== ak || !this.sprite.anims.isPlaying ||
+                !hasLiveAnimationFrames(this.sprite.anims.currentAnim)) {
                 this.sprite.play({ key: ak, repeat: -1 }, true);
             }
             this.sprite.anims.timeScale = timeScale;
@@ -303,7 +304,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
         if (hasLiveAnimationFrames(this.scene.anims.get(ak))) {
             const current = this.sprite.anims.currentAnim;
-            const alreadyPlaying = current?.key === ak && this.sprite.anims.isPlaying;
+            const alreadyPlaying = current?.key === ak && this.sprite.anims.isPlaying &&
+                hasLiveAnimationFrames(current);
             if (!alreadyPlaying) {
                 this.sprite.anims.stop();
                 if (hasIdle) {
