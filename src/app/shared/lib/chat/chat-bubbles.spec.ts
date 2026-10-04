@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ChatBubbleManager } from './chat-bubbles';
+import { chatBubbleAnchor, type BubbleAnchorSprite } from './bubble-anchor';
+import { ChatBubbleManager, resolveBubbleAnchor } from './chat-bubbles';
 import type { BubbleLike, BubbleTimerScene } from './chat-bubbles';
 
 /** Minimal Phaser scene stub (graypatch-room.spec pattern): timers are
@@ -62,6 +63,46 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
         expect(created[0].bubble.setPosition).toHaveBeenCalledWith(10, 20);
         expect(manager.count()).toBe(1);
         expect(created[1].bubble.destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a destroyed sprite through the hub/dungeon/district visibility guard', () => {
+        const { manager, created } = makeManager();
+        const sprite: BubbleAnchorSprite & { visible: boolean } = {
+            x: 20, y: 80, height: 32, displayOriginY: 16, scaleY: 1,
+            visible: true, texture: undefined,
+        };
+        const speakerAt = () => sprite.visible ? chatBubbleAnchor(sprite) : null;
+        manager.show('self', 'hello');
+        manager.updatePositions(speakerAt);
+        expect(manager.count()).toBe(1);
+        // Phaser GameObject.destroy clears visible; an evicted texture may also be absent.
+        sprite.visible = false;
+        sprite.texture = undefined;
+        manager.updatePositions(speakerAt);
+        manager.updatePositions(speakerAt);
+        expect(manager.count()).toBe(0);
+        expect(created[0].bubble.destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a broken speaker lookup and still follows the remaining speakers', () => {
+        const { manager, created } = makeManager();
+        manager.show('gone', 'bye');
+        manager.show('self', 'here');
+        const lookup = vi.fn((key: string) => {
+            if (key === 'gone') throw new TypeError('sprite destroyed');
+            return { x: 10, y: 20 };
+        });
+        manager.updatePositions(lookup);
+        manager.updatePositions(lookup);
+        expect(manager.count()).toBe(1);
+        expect(created[0].bubble.destroy).toHaveBeenCalledTimes(1);
+        expect(created[1].bubble.setPosition).toHaveBeenCalledWith(10, 20);
+        expect(lookup.mock.calls.filter(([key]) => key === 'gone')).toHaveLength(1);
+    });
+
+    it('treats throwing or invalid initial chatter anchors as absent', () => {
+        expect(resolveBubbleAnchor(() => { throw new TypeError('sprite missing'); })).toBeNull();
+        expect(resolveBubbleAnchor(() => ({ x: NaN, y: 20 }))).toBeNull();
     });
 
     it('bubble count returns to zero on shutdown across repeated scene visits', () => {

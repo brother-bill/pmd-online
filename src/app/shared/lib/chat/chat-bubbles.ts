@@ -24,6 +24,18 @@ export interface BubbleTimerScene {
     time: { delayedCall(ms: number, cb: () => void): unknown };
 }
 
+/** A stale speaker lookup must not break the scene's per-frame follow hook. */
+export function resolveBubbleAnchor(
+    getAnchor: () => { x: number; y: number } | null,
+): { x: number; y: number } | null {
+    try {
+        const anchor = getAnchor();
+        return anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y) ? anchor : null;
+    } catch {
+        return null;
+    }
+}
+
 export class ChatBubbleManager {
     private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack }>();
 
@@ -71,15 +83,16 @@ export class ChatBubbleManager {
     updatePositions(getAnchor: (key: string) => { x: number; y: number } | null): void {
         for (const [key, entry] of this.bubbles) {
             const { bubble, token } = entry;
-            const anchor = getAnchor(key);
-            if (anchor) {
+            const at = resolveBubbleAnchor(() => {
+                const anchor = getAnchor(key);
+                if (!anchor) return null;
                 const stack = this.stackFor?.(key) ?? undefined;
                 if (entry.stack !== stack) entry.stack?.remove(token);
                 entry.stack = stack;
                 stack?.show(token, bubble.extent?.().height ?? 0);
-                const at = stack?.position(token) ?? anchor;
-                bubble.setPosition(at.x, at.y);
-            }
+                return stack?.position(token) ?? anchor;
+            });
+            if (at) bubble.setPosition(at.x, at.y);
             else this.destroyOne(key);
         }
     }
