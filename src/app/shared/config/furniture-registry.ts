@@ -540,7 +540,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // (doc 22 §8) until D6 draws one. A brown-green box captioned "Weeds" is
     // an honest picture of a dead flowerbed, which is more than most
     // placeholders manage.
-    placeholder('weeds', {
+    prop('weeds', 'Weeds_Patch.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'floor',
         rotations: 1,
@@ -1160,7 +1161,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // ─── core catalogue: art pending (doc 22 §8, ~24 pieces) ───
     // doc 31 §2.3's Beds tab folds into `seating` until there is more than
     // one bed: a tab with a single row in it is a tab nobody presses twice.
-    placeholder('bed', {
+    prop('bed', 'Bed_Wood.None', {
+        art: { w: 32, h: 36 },
         footprint: { w: 2, h: 3 },
         layer: 'object',
         rotations: 4,
@@ -1197,7 +1199,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9d7040,
         itemTexture: 'Stick_White.None',
     }),
-    placeholder('chair_soft', {
+    prop('chair_soft', 'Chair_Soft.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 4,
@@ -1209,7 +1212,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6f6bb0,
         itemTexture: 'Band_Pink.None',
     }),
-    placeholder('bookshelf', {
+    prop('bookshelf', 'Bookshelf_Small.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1221,7 +1225,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x7c5230,
         itemTexture: 'Disc_Blue.None',
     }),
-    placeholder('rug_round', {
+    prop('rug_round', 'Rug_Round.None', {
+        art: { w: 32, h: 23 },
         footprint: { w: 2, h: 2 },
         layer: 'rug',
         rotations: 1,
@@ -1247,7 +1252,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     // Likewise §2.3's Lighting tab, folded into `tables` — a lamp and a
     // candle are what stands on one, and `candle` is already a surface row.
-    placeholder('lamp', {
+    prop('lamp', 'Lamp_Table.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1258,7 +1264,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xffd76a,
         itemTexture: 'Orb_Yellow.None',
     }),
-    placeholder('plant_leafy', {
+    prop('plant_leafy', 'Plant_Leafy.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1270,7 +1277,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x4f9d4f,
         itemTexture: 'Seed_Green.None',
     }),
-    placeholder('plant_tall', {
+    prop('plant_tall', 'Plant_Tall.None', {
+        art: { w: 16, h: 21 },
         footprint: { w: 1, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -1310,7 +1318,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8c6236,
         itemTexture: 'Bottle_Gray.None',
     }),
-    placeholder('cushion', {
+    prop('cushion', 'Cushion_Floor.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'rug',
         rotations: 1,
@@ -1324,7 +1333,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd08fc0,
         itemTexture: 'Band_Pink.None',
     }),
-    placeholder('clock', {
+    prop('clock', 'Clock_Wall.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1335,7 +1345,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xdad2c0,
         itemTexture: 'Orb_White.None',
     }),
-    placeholder('painting_small', {
+    prop('painting_small', 'Painting_Small.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1346,7 +1357,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9a6ad0,
         itemTexture: 'Specs_DarkBlue.None',
     }),
-    placeholder('painting_large', {
+    prop('painting_large', 'Painting_Large.None', {
+        art: { w: 32, h: 22 },
         footprint: { w: 2, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1357,7 +1369,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x7a4ab0,
         itemTexture: 'Specs_DarkBlue.None',
     }),
-    placeholder('window', {
+    prop('window', 'Window_Wide.None', {
+        art: { w: 32, h: 24 },
         footprint: { w: 2, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1368,7 +1381,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8fc7e0,
         itemTexture: 'Orb_Blue.None',
     }),
-    placeholder('banner', {
+    prop('banner', 'Banner_Red.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1406,7 +1420,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x92794f,
         itemTexture: 'Stick_White.None',
     }),
-    placeholder('mailbox', {
+    prop('mailbox', 'Mailbox_Wood.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1418,7 +1433,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x4f7fb0,
         itemTexture: 'Orb_Blue.None',
     }),
-    placeholder('well', {
+    prop('well', 'Well_Stone.None', {
+        art: { w: 32, h: 31 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 1,
@@ -1430,7 +1446,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x76767e,
         itemTexture: 'Rock_Purple.None',
     }),
-    placeholder('vase', {
+    prop('vase', 'Vase_Flowers.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
@@ -1452,7 +1469,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe0d0b0,
         itemTexture: 'Medicine_Green.None',
     }),
-    placeholder('candle', {
+    prop('candle', 'Candle_Brass.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
@@ -1477,7 +1495,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb9b2a4,
         itemTexture: 'Stone_White.None',
     }),
-    placeholder('flowerbed', {
+    prop('flowerbed', 'Flowerbed.None', {
+        art: { w: 32, h: 21 },
         footprint: { w: 2, h: 1 },
         layer: 'floor',
         rotations: 2,
@@ -1494,7 +1513,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // ─── feature prizes: exclusive, untradeable-by-source (doc 22 §5.2) ───
     // Their prize walls (doc 25/26/27) are later tickets; the rows exist so
     // the catalogue shape, the layers and the editor are already right.
-    placeholder('punching_bag', {
+    prop('punching_bag', 'Punching_Bag.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1505,7 +1525,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb04a3a,
         itemTexture: 'Band_Tan.None',
     }),
-    placeholder('trophy_shelf', {
+    prop('trophy_shelf', 'Shelf_Trophy.None', {
+        art: { w: 32, h: 19 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1517,7 +1538,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xc9a227,
         itemTexture: 'Gummi_Gold.None',
     }),
-    placeholder('chess_table', {
+    prop('chess_table', 'Table_Chess.None', {
+        art: { w: 32, h: 27 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 1,
@@ -1529,7 +1551,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x504a44,
         itemTexture: 'Stone_Black.None',
     }),
-    placeholder('card_table', {
+    prop('card_table', 'Table_Cards.None', {
+        art: { w: 32, h: 25 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 1,
@@ -1542,7 +1565,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3f6b4f,
         itemTexture: 'Disc_Blue.None',
     }),
-    placeholder('gummi_table', {
+    prop('gummi_table', 'Table_Gummi.None', {
+        art: { w: 32, h: 25 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 1,
@@ -1554,7 +1578,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8a5fb8,
         itemTexture: 'Gummi_Gold.None',
     }),
-    placeholder('aquarium', {
+    prop('aquarium', 'Aquarium.None', {
+        art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 2,
@@ -1565,7 +1590,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3f8fc0,
         itemTexture: 'Orb_Blue.None',
     }),
-    placeholder('fish_mount', {
+    prop('fish_mount', 'Fish_Mount.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
@@ -1576,7 +1602,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x6fa8c8,
         itemTexture: 'Orb_Green.None',
     }),
-    placeholder('driftwood_table', {
+    prop('driftwood_table', 'Table_Driftwood.None', {
+        art: { w: 32, h: 25 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
         rotations: 2,
@@ -1601,7 +1628,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xd8b64a,
         itemTexture: 'Gummi_Gold_2.None',
     }),
-    placeholder('lantern_paper', {
+    prop('lantern_paper', 'Lantern_Paper.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1613,7 +1641,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe8a35a,
         itemTexture: 'Orb_Red.None',
     }),
-    placeholder('lantern_stone', {
+    prop('lantern_stone', 'Lantern_Stone.None', {
+        art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 1,
@@ -1625,7 +1654,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9a9a92,
         itemTexture: 'Rock_Purple.None',
     }),
-    placeholder('bidoof_plaque', {
+    prop('bidoof_plaque', 'Bidoof_Plaque.None', {
+        art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'wall',
         rotations: 1,
