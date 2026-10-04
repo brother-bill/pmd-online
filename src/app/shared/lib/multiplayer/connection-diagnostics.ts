@@ -198,6 +198,9 @@ export interface PeerDiagnostics extends PeerLinkStats {
 }
 
 export interface PartyConnectionDiagnostics {
+    /** Local view only; never included in exportable attempt snapshots. */
+    roomId?: string | null;
+    attempts?: JoinAttemptDiagnostics[];
     measuredAt: string;
     /** `create`: we opened the room, so there was nobody to connect to. */
     joinedBy: 'create' | 'join' | null;
@@ -205,4 +208,44 @@ export interface PartyConnectionDiagnostics {
     firstPeerAfterJoinMs: number | null;
     relays: { url: string; state: RelaySocketState }[];
     peers: PeerDiagnostics[];
+}
+
+/** Exportable diagnostics: deliberately no room id, peer id or relay URL. */
+export interface ObservedConnectionDiagnostics {
+    pc: string;
+    peer?: string;
+    pairing: boolean;
+    measuredAt: number;
+    signalling: RTCSignalingState | 'unavailable';
+    gathering: RTCIceGatheringState;
+    ice: RTCIceConnectionState;
+    connection: RTCPeerConnectionState;
+    transitions: { at: number; kind: 'signalling' | 'gathering' | 'ice' | 'connection'; state: string }[];
+    local: Record<CandidateType, number>;
+    remote: Record<CandidateType, number>;
+    stats: 'not-requested' | 'pending' | 'available' | 'unavailable';
+    link: PeerLinkStats;
+}
+
+export type JoinFailureCategory = 'password' | 'pairing' | 'join-error' | 'unavailable';
+
+export function joinFailureCategory(error: unknown): JoinFailureCategory {
+    if (typeof error !== 'string') return 'join-error';
+    if (error.startsWith('incorrect room password')) return 'password';
+    if (error.startsWith('could not connect to peer ')) return 'pairing';
+    return 'join-error';
+}
+
+export interface JoinAttemptDiagnostics {
+    ordinal: number;
+    startedAt: number;
+    endedAt: number | null;
+    measuredAt: number;
+    intent: 'create' | 'join';
+    sockets: RelaySocketState[] | null;
+    turn: 'ok' | 'unconfigured' | 'signed-out' | 'timeout' | 'error' | null;
+    connectedPeers: number;
+    failure: JoinFailureCategory | null;
+    observerAvailable: boolean;
+    connections: ObservedConnectionDiagnostics[];
 }

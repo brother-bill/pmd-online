@@ -39,12 +39,16 @@
 
 import {
     CANDIDATE_TYPES,
+    UNKNOWN_LINK,
+    type ObservedConnectionDiagnostics,
     asCandidateType,
     summarizeLinkStats,
     type CandidateType,
     type IceRoute,
     type PeerLinkStats,
 } from './connection-diagnostics';
+
+import { BALANCE } from '../../config/balance.config';
 
 export type CandidateCounts = Record<CandidateType, number>;
 
@@ -59,6 +63,10 @@ export interface PeerConnectionReport {
 }
 
 export interface PeerConnectionSink {
+    scope?(): object | null;
+    observing?(pc: RTCPeerConnection): boolean;
+    watch?(pc: RTCPeerConnection, snapshot: ObservedConnectionDiagnostics, detach: () => void): void;
+    changed?(pc: RTCPeerConnection, snapshot: ObservedConnectionDiagnostics): void;
     /** Every connection's local candidates once gathering completes, paired or pooled. */
     gathered(counts: CandidateCounts): void;
     /** One entry for a connection that has started pairing. */
@@ -109,14 +117,68 @@ export function observePeerConnections(
     sink: PeerConnectionSink,
 ): typeof RTCPeerConnection {
     return class ObservedPeerConnection extends base {
+        private observedScope: object | null | undefined;
+        private detachObserver: (() => void) | undefined;
+        private remoteApplied = false;
+
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
-            watchPeerConnection(this, sink);
+            this.attachObserver();
+        }
+
+        // A pooled offer can be checked out by a later room. Adopt it only
+        // when Trystero applies that room's remote description, not on close.
+        override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
+            if (!this.remoteApplied && (this.observedScope !== sink.scope?.() || sink.observing?.(this) === false)) {
+                this.attachObserver();
+            }
+            this.remoteApplied = true;
+            return super.setRemoteDescription(description);
+        }
+
+        private attachObserver(): void {
+            this.detachObserver?.();
+            this.observedScope = sink.scope?.();
+            if (sink.scope && !this.observedScope) return;
+            this.detachObserver = watchPeerConnection(this, sink);
         }
     };
 }
 
-function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): void {
+function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): () => void {
+    let active = true;
+    let statsRevision = 0;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const listeners: (() => void)[] = [];
+    const detach = (): void => {
+        active = false;
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
+        for (const remove of listeners) remove();
+        listeners.length = 0;
+    };
+    const listen = (kind: string, handler: EventListener): void => {
+        pc.addEventListener(kind, handler);
+        listeners.push(() => pc.removeEventListener(kind, handler));
+    };
+    const snapshot: ObservedConnectionDiagnostics = {
+        pc: '', pairing: false, measuredAt: Date.now(),
+        signalling: pc.signalingState ?? 'unavailable', gathering: pc.iceGatheringState,
+        ice: pc.iceConnectionState, connection: pc.connectionState,
+        transitions: [], local: emptyCandidateCounts(), remote: emptyCandidateCounts(),
+        stats: typeof pc.getStats === 'function' ? 'not-requested' : 'unavailable', link: { ...UNKNOWN_LINK },
+    };
+    const changed = (): void => {
+        if (!active) return;
+        snapshot.measuredAt = Date.now();
+        snapshot.local = { ...local };
+        sink.changed?.(pc, snapshot);
+    };
+    const transition = (kind: 'signalling' | 'gathering' | 'ice' | 'connection', state: string): void => {
+        snapshot.transitions.push({ at: Date.now(), kind, state });
+        snapshot.transitions = snapshot.transitions.slice(-BALANCE.mpDiagnosticTransitionCap);
+        changed();
+    };
     let local = emptyCandidateCounts();
     let iceState = pc.iceConnectionState;
     let pcState = pc.connectionState;
@@ -126,38 +188,66 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): v
     let readConnected = false;
 
     const report = (kind: PeerConnectionReportKind, detail: string, route?: IceRoute): void =>
-        sink.report(pc, route ? { kind, detail, route } : { kind, detail });
+        { if (active) sink.report(pc, route ? { kind, detail, route } : { kind, detail }); };
 
     const startPairing = (): void => {
         if (pairing) return;
         pairing = true;
+        snapshot.pairing = true;
         if (heldGather !== null) report('ice-gather', heldGather);
         heldGather = null;
     };
 
     const readStats = async (withRoute: boolean): Promise<void> => {
+        snapshot.stats = 'pending';
+        changed();
         let stats: RTCStatsReport;
+        const revision = ++statsRevision;
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            if (!active || revision !== statsRevision) return;
+            statsRevision += 1;
+            snapshot.stats = 'unavailable';
+            changed();
+        }, BALANCE.mpDiagnosticStatsTimeoutMs);
+        timers.add(timer);
         try {
             stats = await pc.getStats();
         } catch {
             // A connection closing under us: say so rather than nothing.
+            if (!active || revision !== statsRevision) return;
+            snapshot.stats = 'unavailable';
+            changed();
             report('ice-remote', 'unreadable');
             return;
+        } finally {
+            clearTimeout(timer);
+            timers.delete(timer);
         }
+        if (!active || revision !== statsRevision) return;
+        snapshot.stats = 'available';
+        snapshot.remote = countStatsCandidates(stats, 'remote-candidate');
+        const localStats = countStatsCandidates(stats, 'local-candidate');
+        if (Object.values(localStats).some(count => count > 0)) local = localStats;
+        snapshot.link = summarizeLinkStats(stats);
+        changed();
         report('ice-remote', formatCandidateCounts(countStatsCandidates(stats, 'remote-candidate')));
         if (!withRoute) return;
         const link = summarizeLinkStats(stats);
         report('ice-route', formatRoute(link), link.route);
     };
 
-    pc.addEventListener('icecandidate', event => {
+    listen('icecandidate', event => {
         const type = asCandidateType((event as RTCPeerConnectionIceEvent).candidate?.type);
         if (type) local[type] += 1;
+        changed();
     });
 
-    pc.addEventListener('icegatheringstatechange', () => {
-        // An ICE restart gathers afresh; its entry counts only its own candidates.
+    listen('icegatheringstatechange', () => {
         if (pc.iceGatheringState === 'gathering') local = emptyCandidateCounts();
+        snapshot.gathering = pc.iceGatheringState;
+        transition('gathering', snapshot.gathering);
+        // An ICE restart gathers afresh; its entry counts only its own candidates.
         if (pc.iceGatheringState !== 'complete') return;
         sink.gathered({ ...local });
         const detail = formatCandidateCounts(local);
@@ -165,12 +255,15 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): v
         else heldGather = detail;
     });
 
-    pc.addEventListener('iceconnectionstatechange', () => {
+    listen('iceconnectionstatechange', () => {
         const next = pc.iceConnectionState;
         if (next === iceState) return;
         const prev = iceState;
         iceState = next;
-        startPairing();
+        if (next !== 'closed') startPairing();
+        snapshot.ice = next;
+        transition('ice', next);
+        if (!pairing) return;
         report('ice-state', `${prev}→${next}`);
         if (next === 'failed') {
             void readStats(false);
@@ -180,12 +273,22 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): v
         }
     });
 
-    pc.addEventListener('connectionstatechange', () => {
+    listen('connectionstatechange', () => {
         const next = pc.connectionState;
         if (next === pcState) return;
         const prev = pcState;
         pcState = next;
-        startPairing();
+        if (next !== 'closed') startPairing();
+        snapshot.connection = next;
+        transition('connection', next);
+        if (!pairing) return;
+        if (next === 'failed') void readStats(false);
         report('pc-state', `${prev}→${next}`);
     });
+    listen('signalingstatechange', () => {
+        snapshot.signalling = pc.signalingState ?? 'unavailable';
+        transition('signalling', snapshot.signalling);
+    });
+    sink.watch?.(pc, snapshot, detach);
+    return detach;
 }
