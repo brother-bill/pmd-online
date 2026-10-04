@@ -235,7 +235,12 @@ if (COTURN) {
         writeFileSync(TURN_LOG, Buffer.concat(log));
     });
     await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('coturn did not start within 10s')), 10_000);
+        // A coturn that never came up is killed here, or it outlives the probe.
+        const timer = setTimeout(() => {
+            coturn.kill('SIGKILL');
+            rmSync(TURN_LOG, { force: true });
+            reject(new Error('coturn did not start within 10s'));
+        }, 10_000);
         const check = () => {
             if (/turn server id=\d+ created/.test(Buffer.concat(log).toString())) {
                 clearTimeout(timer);
