@@ -7,6 +7,12 @@ export interface WindowSeed extends Point {
     readonly opening: OpeningRegion;
     readonly maxPixels?: number;
     readonly rimPixels?: 1 | 2;
+    /** Optional source-art luminance palette; otherwise use the shared channel threshold. */
+    readonly darkLuminance?: number;
+    readonly rims?: readonly [
+        { readonly luminance: number; readonly colour: number; readonly alpha: number },
+        { readonly luminance: number; readonly colour: number; readonly alpha: number },
+    ];
 }
 export interface GroundPool extends Point {
     readonly depth: number;

@@ -123,7 +123,9 @@ describe('Landing lighting', () => {
                 const time = h.tick(hour);
                 const dusk = pair(h.draws, sea.sprite as Phaser.GameObjects.Sprite);
                 expect(dusk).toBeDefined();
-                expect(dusk.frame.name).toBe(frame);
+                // A NAMED frame, '0' included: setFrame(0) is falsy in
+                // Phaser and selects the whole sheet (the square's river ghosts).
+                expect(dusk.frame.name).toBe(String(frame));
                 expect(dusk.texture.get(String(frame))).toMatchObject({ cutY: frame * 144, cutWidth: 504, cutHeight: 144 });
                 expect(dusk.alpha).toBe(time.duskMix);
                 expect(dusk.tintTopLeft).toBe(time.tint);

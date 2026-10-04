@@ -6,7 +6,6 @@ import type { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscen
 import { lightingAtMinute } from '../../../shared/lib/lighting/lighting-clock';
 import { LightingSpriteFixture, canvasFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
-import { windowMask } from '../../../shared/lib/lighting/window-mask';
 import type { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import { DistrictLighting } from '../district/district-lighting';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame } from '../district/district-plumbing';
@@ -16,22 +15,6 @@ import { HubWorldScene } from './hub-world.scene';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
-
-/** Aperture fixtures read from the actual composed source PNG on 2026-10-03.
- * One hex bit row per source row: 1 = opaque dark pixel (<=85), 0 = wall/rim.
- * Retains the source silhouettes without depending on a CDN request in tests. */
-const APERTURES = [
-    { x: 353, y: 212, width: 15, height: 17, rows: '700,7c0,ff0,1fe8,3fe0,3fe2,4fe2,43e2,40e2,1012,3c08,3f80,3f60,3e00,1000,20,7c0' },
-    { x: 410, y: 212, width: 15, height: 17, rows: '70,1f0,7f8,bfc,3fe,23fe,23f9,23e1,2381,2404,81e,fe,37e,3e,4,200,1f0' },
-    { x: 380, y: 233, width: 16, height: 9, rows: '2,1,780,1fe0,3ff0,7ff8,7ff8,3ff8,0' },
-    { x: 618, y: 196, width: 15, height: 17, rows: '4380,3e0,7f8,ff4,1ff0,1ff1,27f1,21f1,2071,809,1e04,1fc0,1fb0,1f00,800,10,3e0' },
-    { x: 674, y: 195, width: 15, height: 17, rows: '1,70,1f0,7f8,bfc,3fe,23fe,23f9,23e1,2381,2404,81e,fe,37e,3e,4,200' },
-    { x: 644, y: 218, width: 16, height: 9, rows: '1,780,1fe0,3ff0,7ff8,7ff8,3ff8,0,0' },
-    { x: 798, y: 232, width: 16, height: 9, rows: '0,4000,8000,1e0,7f8,ffc,1ffe,1ffe,ffe' },
-    { x: 313, y: 389, width: 24, height: 18, rows: '0,1ffff8,202404,406402,4fe7f2,4fe7f2,4fe7f2,5fe7fa,dfe7fb,c00403,c00003,5fe7fa,5fe7fa,9fe7f9,1fe7f8,5fe7fa,203c04,0' },
-    { x: 299, y: 455, width: 51, height: 33, rows: '1ff07fffe0ff8,1f01fffff80f8,100fffffff008,10fffffffff08,1fffffffffff8,1fffffffffff8,1fffffffffff8,1fffffffffff8,1fffffffffff8,1fffffffffff8,1fffffffffff9,1fffffffffff9,1fffffffffff9,1fffffffffff9,1fffffffffff9,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ffffffffffff,7ff8000001fff,7fc00000003ff,7f800000001ff,7f800000001ff,7f000000000ff,7f000000000ff,7f000000000ff,7e0000000007f,7e0000000007e' },
-    { x: 741, y: 450, width: 16, height: 9, rows: '0,3c0,ff0,1ff8,3ffc,3ffc,1ffc,0,0' },
-] as const;
 
 function harness(minute = 1260) {
     const fixture = sceneFixture();
@@ -83,28 +66,10 @@ describe('square lighting art fixtures', () => {
         }
     });
 
-    it('floods actual dark opening pixels and never escapes their authored wall boundaries', () => {
-        expect(SQUARE_WINDOW_SEEDS).toHaveLength(APERTURES.length);
-        APERTURES.forEach((fixture, index) => {
-            const seed = SQUARE_WINDOW_SEEDS[index];
-            expect(seed.opening).toEqual({ x: fixture.x, y: fixture.y, width: fixture.width, height: fixture.height });
-            const pixels = new Uint8ClampedArray(fixture.width * fixture.height * 4);
-            fixture.rows.split(',').forEach((row, y) => {
-                for (let x = 0; x < fixture.width; x++) {
-                    const dark = (BigInt(`0x${row}`) & (1n << BigInt(x))) !== 0n;
-                    pixels.set(dark ? [32, 32, 32, 255] : [248, 248, 232, 255], (y * fixture.width + x) * 4);
-                }
-            });
-            const x = seed.x - fixture.x, y = seed.y - fixture.y;
-            expect(pixels[(y * fixture.width + x) * 4]).toBe(32);
-            const mask = windowMask(pixels, fixture.width, fixture.height,
-                [{ ...seed, x, y, opening: { x: 0, y: 0, width: fixture.width, height: fixture.height } }]);
-            expect(mask).not.toBeNull();
-            expect(mask!.x).toBeGreaterThanOrEqual(0); expect(mask!.y).toBeGreaterThanOrEqual(0);
-            expect(mask!.x + mask!.width).toBeLessThanOrEqual(fixture.width);
-            expect(mask!.y + mask!.height).toBeLessThanOrEqual(fixture.height);
-        });
-    });
+    // The per-opening flood checks (every pane lit, both dim rings, nothing on
+    // a bright wall pixel) live in shared/lib/lighting/square-night.spec.ts,
+    // against the title film's 23 openings measured from 5327.png; the ten
+    // hand-measured apertures this file used to pin were replaced by them.
 
     it('keeps foreground tiles above actors and pre-cuts bridge frames before baking, without changing firstFrame', () => {
         const layers = ['Below Player', 'World (Collide)', 'Above Player'].map(name =>
