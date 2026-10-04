@@ -392,7 +392,7 @@ export class CustomerLayer implements KitchenLayer {
             return { x: at.x, y: at.y - 5 };
         }
         const lead = this.bodies.get(memberKey(group.id, 0));
-        if (!lead) return null;
+        if (!lead || !lead.actor.sprite.visible) return null;
         const at = chatBubbleAnchor(lead.actor.sprite);
         return { x: at.x, y: at.y + 4 };
     }
