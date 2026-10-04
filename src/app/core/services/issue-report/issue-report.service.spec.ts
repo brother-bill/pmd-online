@@ -43,6 +43,7 @@ function failedAttempt(ordinal = 1): JoinAttemptDiagnostics {
                 transitions: [],
                 local: { host: 1, srflx: 1, prflx: 0, relay: 0 },
                 remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+                remoteApplied: { host: 0, mdns: 0, srflx: 0, prflx: 0, relay: 0 },
                 stats: 'unavailable',
                 link: { ...UNKNOWN_LINK },
             },

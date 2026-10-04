@@ -2932,10 +2932,12 @@
                     "conn-local": "Candidatos locales recopilados: {{list}}",
                     "conn-remote": "Candidatos remotos: {{list}}",
                     "conn-remote-unknown": "Candidatos remotos: desconocido (estadísticas {{stats}})",
+                    "conn-remote-applied": "Candidatos remotos aplicados: {{list}}",
                     "conn-selected": "Par seleccionado: {{local}} → {{remote}} ({{route}})",
                     "conn-selected-unknown": "Par seleccionado: desconocido (estadísticas {{stats}})",
                     "conn-updated": "Último cambio: {{value}}",
                     "candidates-none": "ninguno todavía",
+                    "candidate-mdns": "host mDNS",
                     "stats": {
                         "not-requested": "no solicitadas",
                         "pending": "aún pendientes",

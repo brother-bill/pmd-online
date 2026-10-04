@@ -18,28 +18,36 @@
  *    `connectionstatechange`, as `checking→failed`;
  *  - `ice-remote`: the remote candidates by type the checks saw (`getStats`
  *    `remote-candidate`), on `failed` and once after `connected`;
+ *  - (snapshot only) `remoteApplied`: every remote candidate
+ *    `addIceCandidate` accepted, by the type its candidate line declares,
+ *    with an mDNS (`.local`) host counted as `mdns`. The stats above list
+ *    only the candidates the checks got to, so a Safari peer whose mDNS
+ *    hosts arrived but could not be resolved read as "sent nothing" there;
  *  - `ice-route`: the selected pair's route and relay protocol, once after
  *    `connected` (`summarizeLinkStats`, the diagnostics dialog's reducer).
  *
  * Trystero keeps a pool of 20 pre-built offers, each its own connection that
  * gathers and then usually waits, unanswered, until it expires. Reporting
  * those would bury a join under twenty identical `ice-gather` entries. So a
- * connection says nothing until it starts PAIRING (its ICE or connection
- * state leaves `new`), and its gather entry, if gathering finished first, is
+ * connection says nothing until it starts PAIRING (a remote description is
+ * applied, i.e. the offer was answered, or its ICE or connection state
+ * leaves `new`), and its gather entry, if gathering finished first, is
  * reported at that moment. Every connection's local types still reach
  * `gathered`, which is what the summary's "types gathered" reads: a pool
  * that produced no relay candidate is the answer to "did TURN work?" even
  * when nobody answered an offer.
  *
- * Privacy (doc 49 §3): only enums and counts leave this file. A candidate's
- * `type` and a stats entry's `type`/`candidateType` are the only fields
- * read, never its `candidate` string, `address`, `port`, `url` or
- * `usernameFragment`.
+ * Privacy (doc 49 §3): only enums and counts leave this file. A local
+ * candidate's `type` and a stats entry's `type`/`candidateType` are the only
+ * fields read, never `address`, `port`, `url` or `usernameFragment`. A
+ * remote candidate's line is read for two facts, its `typ` token and whether
+ * its address ends in `.local` (`appliedCandidateType`), and is never kept.
  */
 
 import {
     CANDIDATE_TYPES,
     UNKNOWN_LINK,
+    type AppliedCandidateType,
     type ObservedConnectionDiagnostics,
     asCandidateType,
     summarizeLinkStats,
@@ -74,6 +82,27 @@ export interface PeerConnectionSink {
 }
 
 export const emptyCandidateCounts = (): CandidateCounts => ({ host: 0, srflx: 0, prflx: 0, relay: 0 });
+
+export type AppliedCandidateCounts = Record<AppliedCandidateType, number>;
+
+export const emptyAppliedCounts = (): AppliedCandidateCounts => ({ host: 0, mdns: 0, srflx: 0, prflx: 0, relay: 0 });
+
+/**
+ * The type of a remote candidate as `addIceCandidate` is handed it: the token
+ * after `typ` in its line, and `mdns` for a host whose address (the fifth
+ * field) is a `.local` name. Null for an end-of-candidates marker or a line
+ * that names no known type. Nothing else in the line is looked at, and the
+ * line itself goes no further than this function.
+ */
+export function appliedCandidateType(candidate: RTCIceCandidateInit | null | undefined): AppliedCandidateType | null {
+    const line = candidate?.candidate;
+    if (typeof line !== 'string') return null;
+    const fields = line.trim().split(/\s+/);
+    const typ = fields.indexOf('typ');
+    const type = typ >= 0 ? asCandidateType(fields[typ + 1]) : null;
+    if (type === 'host' && fields[4]?.toLowerCase().endsWith('.local')) return 'mdns';
+    return type;
+}
 
 /**
  * `host:2 srflx:1 relay:2`. Host, srflx and relay are always written, so a
@@ -118,8 +147,8 @@ export function observePeerConnections(
 ): typeof RTCPeerConnection {
     return class ObservedPeerConnection extends base {
         private observedScope: object | null | undefined;
-        private detachObserver: (() => void) | undefined;
-        private remoteApplied = false;
+        private observer: ConnectionWatch | undefined;
+        private remoteDescriptionSet = false;
 
         constructor(configuration?: RTCConfiguration) {
             super(configuration);
@@ -129,23 +158,44 @@ export function observePeerConnections(
         // A pooled offer can be checked out by a later room. Adopt it only
         // when Trystero applies that room's remote description, not on close.
         override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
-            if (!this.remoteApplied && (this.observedScope !== sink.scope?.() || sink.observing?.(this) === false)) {
+            if (!this.remoteDescriptionSet && (this.observedScope !== sink.scope?.() || sink.observing?.(this) === false)) {
                 this.attachObserver();
             }
-            this.remoteApplied = true;
-            return super.setRemoteDescription(description);
+            this.remoteDescriptionSet = true;
+            const applied = super.setRemoteDescription(description);
+            // Answered is pairing, even if ICE never leaves `new` after it.
+            const observer = this.observer;
+            applied.then(() => observer?.remoteDescriptionApplied(), () => undefined);
+            return applied;
+        }
+
+        // Trystero passes only the candidate. Read its type now, so the line
+        // itself is never held while the browser applies it.
+        override addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+            const type = appliedCandidateType(candidate);
+            const applied = super.addIceCandidate(candidate);
+            const observer = this.observer;
+            if (type) applied.then(() => observer?.remoteCandidateApplied(type), () => undefined);
+            return applied;
         }
 
         private attachObserver(): void {
-            this.detachObserver?.();
+            this.observer?.detach();
+            this.observer = undefined;
             this.observedScope = sink.scope?.();
             if (sink.scope && !this.observedScope) return;
-            this.detachObserver = watchPeerConnection(this, sink);
+            this.observer = watchPeerConnection(this, sink);
         }
     };
 }
 
-function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): () => void {
+interface ConnectionWatch {
+    detach(): void;
+    remoteDescriptionApplied(): void;
+    remoteCandidateApplied(type: AppliedCandidateType): void;
+}
+
+function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): ConnectionWatch {
     let active = true;
     let statsRevision = 0;
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -165,7 +215,7 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): (
         pc: '', pairing: false, measuredAt: Date.now(),
         signalling: pc.signalingState ?? 'unavailable', gathering: pc.iceGatheringState,
         ice: pc.iceConnectionState, connection: pc.connectionState,
-        transitions: [], local: emptyCandidateCounts(), remote: emptyCandidateCounts(),
+        transitions: [], local: emptyCandidateCounts(), remote: emptyCandidateCounts(), remoteApplied: emptyAppliedCounts(),
         stats: typeof pc.getStats === 'function' ? 'not-requested' : 'unavailable', link: { ...UNKNOWN_LINK },
     };
     const changed = (): void => {
@@ -290,5 +340,17 @@ function watchPeerConnection(pc: RTCPeerConnection, sink: PeerConnectionSink): (
         transition('signalling', snapshot.signalling);
     });
     sink.watch?.(pc, snapshot, detach);
-    return detach;
+    return {
+        detach,
+        remoteDescriptionApplied: () => {
+            if (!active || pairing) return;
+            startPairing();
+            changed();
+        },
+        remoteCandidateApplied: type => {
+            if (!active) return;
+            snapshot.remoteApplied = { ...snapshot.remoteApplied, [type]: snapshot.remoteApplied[type] + 1 };
+            changed();
+        },
+    };
 }

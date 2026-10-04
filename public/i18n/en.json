@@ -3817,10 +3817,12 @@
                     "conn-local": "Local candidates gathered: {{list}}",
                     "conn-remote": "Remote candidates: {{list}}",
                     "conn-remote-unknown": "Remote candidates: unknown (statistics {{stats}})",
+                    "conn-remote-applied": "Remote candidates applied: {{list}}",
                     "conn-selected": "Selected pair: {{local}} → {{remote}} ({{route}})",
                     "conn-selected-unknown": "Selected pair: unknown (statistics {{stats}})",
                     "conn-updated": "Last change: {{value}}",
                     "candidates-none": "none yet",
+                    "candidate-mdns": "mDNS host",
                     "stats": {
                         "not-requested": "not requested",
                         "pending": "still pending",

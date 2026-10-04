@@ -410,6 +410,7 @@ function observed(patch: Partial<ObservedConnectionDiagnostics> = {}): ObservedC
         transitions: [],
         local: { host: 2, srflx: 1, prflx: 0, relay: 0 },
         remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+        remoteApplied: { host: 0, mdns: 0, srflx: 0, prflx: 0, relay: 0 },
         stats: 'not-requested',
         link: { ...UNKNOWN_LINK },
         ...patch,
@@ -600,6 +601,23 @@ describe('party status dialog — connection diagnostics', () => {
         const pooled = root.querySelector<HTMLElement>('ul[data-role="pooled"]')!.textContent ?? '';
         expect(pooled).toContain('Selected pair: unknown (statistics not requested)');
         expect(pooled).toContain('Local candidates gathered: host 2, server-reflexive 1');
+    });
+
+    it('shows the remote candidates a peer sent and we applied, mDNS hosts apart, even when the statistics saw none', async () => {
+        const session = new FakeSession();
+        const attempt = failedAttempt();
+        attempt.connections[1] = {
+            ...attempt.connections[1],
+            stats: 'available',
+            remoteApplied: { host: 0, mdns: 2, srflx: 4, prflx: 0, relay: 0 },
+        };
+        session.connectionDiagnostics.mockResolvedValue(snapshot([attempt]));
+        const { root } = await openDiagnostics(session);
+        const text = root.querySelector<HTMLElement>('ul[data-role="attempt"]')!.textContent ?? '';
+        expect(text).toContain('Remote candidates: none yet');
+        expect(text).toContain('Remote candidates applied: mDNS host 2, server-reflexive 4');
+        const pooled = root.querySelector<HTMLElement>('ul[data-role="pooled"]')!.textContent ?? '';
+        expect(pooled).toContain('Remote candidates applied: none yet');
     });
 
     it('opens straight onto the diagnostics when asked to', async () => {

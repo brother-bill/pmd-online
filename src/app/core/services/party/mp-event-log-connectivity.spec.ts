@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
-import { buildIssueReportSummary } from '../../../shared/lib/multiplayer/issue-report';
+import { buildIssueReportSummary, exportJoinAttempts } from '../../../shared/lib/multiplayer/issue-report';
 import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 
@@ -62,7 +62,14 @@ class FakePeerConnection extends EventTarget {
     iceGatheringState: RTCIceGatheringState = 'new';
     stats = new Map<string, unknown>();
     signalingState: RTCSignalingState = 'stable';
+    /** What `addIceCandidate` was handed, and whether the browser accepts the next one. */
+    added: (RTCIceCandidateInit | null | undefined)[] = [];
+    rejectCandidates = false;
     setRemoteDescription(): Promise<void> { return Promise.resolve(); }
+    addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+        this.added.push(candidate);
+        return this.rejectCandidates ? Promise.reject(new Error('OperationError')) : Promise.resolve();
+    }
 
     constructor(readonly configuration?: RTCConfiguration) {
         super();
@@ -499,6 +506,117 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
         ]);
         expect(log.summary().connectivity).toMatchObject({ turn: true, rejoin: 'follow blocked:sos' });
         expect(JSON.stringify(log.snapshot())).not.toContain('wss://');
+    });
+
+    describe('remote candidates as they are applied', () => {
+        /** Remote candidate lines as WebKit sends them (doc 1406's probe): addresses, an mDNS name, a ufrag. */
+        const MDNS = '6f1c2a4e-5b3d-4c1e-9a7f-SNTLmdns.local';
+        const remoteLine = (address: string, type: string): RTCIceCandidateInit => ({
+            candidate: `candidate:842163049 1 udp 2122260223 ${address} 54321 typ ${type} raddr 198.51.100.9 rport 3478 generation 0 ufrag SNTLufrag`,
+            sdpMid: '0',
+            sdpMLineIndex: 0,
+            usernameFragment: 'SNTLufrag',
+        });
+        const LINE_SENTINELS = [...SENTINELS, 'SNTLmdns', '.local', 'typ ', 'candidate:', 'raddr'];
+
+        it('counts them by type with mDNS hosts apart, when the stats read none, and never keeps a line', async () => {
+            log.beginAttempt('join');
+            const pc = build();
+            pc.gather(['host', 'srflx']);
+            await pc.setRemoteDescription();
+            const lines = [
+                remoteLine(MDNS, 'host'), remoteLine(MDNS.replace('6f', '7a'), 'host'),
+                ...['203.0.113.77', '203.0.113.78', '203.0.113.79', '203.0.113.80'].map(address => remoteLine(address, 'srflx')),
+                remoteLine('198.51.100.9', 'host'),
+            ];
+            for (const candidate of lines) await pc.addIceCandidate(candidate);
+            // End of candidates, then a candidate the browser refused: neither was applied.
+            await pc.addIceCandidate({ candidate: '', sdpMid: '0' });
+            await pc.addIceCandidate(null);
+            pc.rejectCandidates = true;
+            await expect(pc.addIceCandidate(remoteLine('203.0.113.81', 'relay'))).rejects.toThrow('OperationError');
+            // A real failure, with stats that list no remote candidate (WebKit's case).
+            pc.ice('checking');
+            pc.ice('failed');
+            await flush();
+
+            // The browser still got every candidate, as it was given.
+            expect(pc.added).toHaveLength(lines.length + 3);
+            expect(pc.added[0]).toBe(lines[0]);
+            const [connection] = log.attemptSnapshots()[0].connections;
+            expect(connection).toMatchObject({
+                stats: 'available',
+                remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+                remoteApplied: { host: 1, mdns: 2, srflx: 4, prflx: 0, relay: 0 },
+            });
+            const [exported] = exportJoinAttempts(log.attemptSnapshots());
+            expect(exported.connections[0].remoteAppliedCandidates).toEqual({ host: 1, mdns: 2, srflx: 4, prflx: 0, relay: 0 });
+
+            const serialized = JSON.stringify({
+                attempts: log.attemptSnapshots(),
+                exported,
+                log: log.snapshot(),
+                summary: log.summary(),
+            });
+            for (const sentinel of LINE_SENTINELS) expect(serialized).not.toContain(sentinel);
+        });
+
+        it('counts none for a connection the attempt no longer watches', async () => {
+            log.beginAttempt('join');
+            const pc = build();
+            await pc.setRemoteDescription();
+            log.beginAttempt('join');
+            const ended = structuredClone(log.attemptSnapshots()[0]);
+            await pc.addIceCandidate(remoteLine(MDNS, 'host'));
+            expect(log.attemptSnapshots()[0]).toEqual(ended);
+            expect(ended.connections[0].remoteApplied.mdns).toBe(0);
+        });
+    });
+
+    it('counts an answered connection whose ICE stays `new` as pairing, and its failure as a pairing failure', async () => {
+        const failure = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        log.beginAttempt('join');
+        for (let i = 0; i < 3; i++) build().gather(['host']);
+        const answered = build();
+        answered.gather(['host', 'srflx']);
+        expect(log.attemptSnapshots()[0].connections.filter(c => c.pairing)).toEqual([]);
+
+        await answered.setRemoteDescription();
+        await flush();
+        expect(log.attemptSnapshots()[0].connections.filter(c => c.pairing)).toEqual([
+            expect.objectContaining({ pc: 'pc4', ice: 'new', connection: 'new' }),
+        ]);
+        // Its held gather is reported the moment it was answered.
+        expect(iceEntries(log.snapshot())).toEqual([{ kind: 'ice-gather', peer: 'pc4', detail: 'host:1 srflx:1 relay:0' }]);
+
+        // The connection fails without ICE ever checking.
+        answered.pc('failed');
+        expect(failure).toHaveBeenCalledTimes(1);
+        expect(failure.mock.calls[0][1]).toBe('Party connection failed: pairing');
+        const attempt = log.attemptSnapshots()[0];
+        expect(attempt.failure).toBe('pairing');
+        expect(exportJoinAttempts([attempt])[0].connections.map(c => c.role)).toEqual(['pooled', 'pooled', 'pooled', 'attempt']);
+    });
+
+    it('reports an answered connection Trystero closes without ICE leaving `new` under its counter', async () => {
+        log.beginAttempt('join');
+        const answered = build();
+        await answered.setRemoteDescription();
+        await flush();
+        // Trystero's post-SDP give-up: its join error, then the close it destroys the peer with.
+        log.pairingFailure('pairing');
+        answered.pc('closed');
+        expect(log.attemptSnapshots()[0]).toMatchObject({ failure: 'pairing', connections: [{ pc: 'pc1', pairing: true, ice: 'new' }] });
+        expect(iceEntries(log.snapshot())).toEqual([{ kind: 'pc-state', peer: 'pc1', detail: 'new→closed' }]);
+    });
+
+    it('does not count a connection as pairing when its remote description is refused', async () => {
+        log.beginAttempt('join');
+        const pc = build();
+        vi.spyOn(FakePeerConnection.prototype, 'setRemoteDescription').mockRejectedValueOnce(new Error('InvalidStateError'));
+        await expect(pc.setRemoteDescription()).rejects.toThrow('InvalidStateError');
+        await flush();
+        expect(log.attemptSnapshots()[0].connections[0].pairing).toBe(false);
     });
 
     it('never lets an address, port, URL or ufrag from a stats report reach the log, the summary or the report', async () => {
