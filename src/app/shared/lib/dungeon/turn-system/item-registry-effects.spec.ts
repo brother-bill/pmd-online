@@ -236,18 +236,21 @@ describe('item registry — data invariants', () => {
      * A TM is a promise: buy it and your Pokémon performs that move. Three
      * ways to break the promise, all caught here — a move the engine
      * withholds (`isMoveImplemented`), an id that no longer matches the
-     * slug saved bags use, and a disc whose colour lies about the damage
-     * class it now encodes (doc 06 §2, catalogue pass).
+     * slug saved bags use, and a disc whose colour lies about the move's
+     * type (2026-10-04; it encoded the damage class before that).
      */
     it('every TM teaches a move the engine performs, keyed and coloured by the dex', () => {
         const gen = pmdGenerations.get(9);
         const tms = ALL_ITEMS.filter(item => item.effect.kind === 'teach-move');
         expect(tms.length).toBeGreaterThan(30);
-        const disc: Record<string, string> = {
+        // Dragon and Steel discs are not on the CDN yet; those TMs keep the
+        // damage-class disc until they are.
+        const fallback: Record<string, string> = {
             Physical: 'Disc_Blue.None',
             Special: 'Disc_Yellow.None',
             Status: 'Disc_Black.None',
         };
+        const pendingTypes = new Set(['Dragon', 'Steel']);
         for (const item of tms) {
             const move = (item.effect as { move: string }).move;
             expect(
@@ -255,8 +258,10 @@ describe('item registry — data invariants', () => {
                 `${item.id}: the engine does not perform ${move} — the TM would be a dud`,
             ).toBe(true);
             expect(item.id, `${move}: id does not match the slug rule`).toBe(tmItemId(move));
-            const category = gen.moves.get(move)?.category ?? '';
-            expect(item.texture, `${item.id}: disc colour vs ${category}`).toBe(disc[category]);
+            const data = gen.moves.get(move);
+            const type = data?.type ?? '';
+            const disc = pendingTypes.has(type) ? fallback[data?.category ?? ''] : `TM_Disc_${type}.None`;
+            expect(item.texture, `${item.id}: disc vs ${type} ${data?.category ?? ''}`).toBe(disc);
         }
         // Every one of the launch ten still resolves — saved bags hold them.
         for (const legacy of ['tm_dig', 'tm_earthquake', 'tm_swords_dance']) {

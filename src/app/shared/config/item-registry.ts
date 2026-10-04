@@ -319,18 +319,18 @@ const GUMMI_DEFS: ItemDef[] = [
  * the disc looks like — and thirty-eight copies of the same object literal is
  * thirty-eight chances to mistype one.
  *
- * **The disc colour carries the move's damage class**, which is the one thing
- * about a TM a player wants to know before opening its Info pane: blue =
- * physical, yellow = special, black = status. All three sprites are in the
- * PMDO dump and CDN-verified; before this pass every TM was the same blue
- * disc, so a bag holding ten of them was ten identical squares.
+ * **The disc colour carries the move's TYPE** (2026-10-04): every type has
+ * its own `TM_Disc_<Type>` icon, so a Fire TM reads as fire before its Info
+ * pane is opened. Before that the colour carried the damage class (blue =
+ * physical, yellow = special, black = status), and `TM_DISC` below is still
+ * that table — the fallback for a type whose disc is not on the CDN.
  *
- * `kind` is stated here rather than looked up from `@pkmn/dex` on purpose:
- * this module is imported by the content-audit scripts under
+ * `kind` and `type` are stated here rather than looked up from `@pkmn/dex`
+ * on purpose: this module is imported by the content-audit scripts under
  * `node --experimental-strip-types`, which must not have to boot the dex to
  * read a texture name. `item-registry-effects.spec.ts` holds the table to the
- * dex's own answer, so a wrong `kind` — or a move the engine cannot perform —
- * fails there rather than shipping.
+ * dex's own answer, so a wrong `kind` or `type` — or a move the engine cannot
+ * perform — fails there rather than shipping.
  */
 type TmKind = 'phys' | 'spec' | 'stat';
 const TM_DISC: Record<TmKind, string> = {
@@ -338,61 +338,87 @@ const TM_DISC: Record<TmKind, string> = {
     spec: 'Disc_Yellow.None',
     stat: 'Disc_Black.None',
 };
-/** `[move, damage class, buy, sell]`. Ids are `tm_` + the slugged move name. */
-const TM_LIST: readonly [string, TmKind, number, number][] = [
+type TmType =
+    | 'Normal' | 'Fire' | 'Water' | 'Grass' | 'Electric' | 'Ice' | 'Fighting' | 'Poison' | 'Ground'
+    | 'Flying' | 'Psychic' | 'Bug' | 'Rock' | 'Ghost' | 'Dark' | 'Fairy' | 'Dragon' | 'Steel';
+/**
+ * The type discs on the CDN. Dragon and Steel are missing on purpose: theirs
+ * are being regenerated, and until they land those TMs keep the `TM_DISC`
+ * damage-class disc.
+ */
+const TM_DISC_BY_TYPE: Partial<Record<TmType, string>> = {
+    Normal: 'TM_Disc_Normal.None',
+    Fire: 'TM_Disc_Fire.None',
+    Water: 'TM_Disc_Water.None',
+    Grass: 'TM_Disc_Grass.None',
+    Electric: 'TM_Disc_Electric.None',
+    Ice: 'TM_Disc_Ice.None',
+    Fighting: 'TM_Disc_Fighting.None',
+    Poison: 'TM_Disc_Poison.None',
+    Ground: 'TM_Disc_Ground.None',
+    Flying: 'TM_Disc_Flying.None',
+    Psychic: 'TM_Disc_Psychic.None',
+    Bug: 'TM_Disc_Bug.None',
+    Rock: 'TM_Disc_Rock.None',
+    Ghost: 'TM_Disc_Ghost.None',
+    Dark: 'TM_Disc_Dark.None',
+    Fairy: 'TM_Disc_Fairy.None',
+};
+/** `[move, damage class, type, buy, sell]`. Ids are `tm_` + the slugged move name. */
+const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
     // The launch ten — ids and prices unchanged, so every saved bag and every
     // mirrored reference price still resolves.
-    ['Dig', 'phys', 1000, 300],
-    ['Thunderbolt', 'spec', 1500, 450],
-    ['Ice Beam', 'spec', 1500, 450],
-    ['Flamethrower', 'spec', 1500, 450],
-    ['Surf', 'spec', 1500, 450],
-    ['Shadow Ball', 'spec', 1500, 450],
-    ['Earthquake', 'phys', 2500, 750],
-    ['Psychic', 'spec', 1500, 450],
-    ['Rock Slide', 'phys', 1200, 350],
-    ['Swords Dance', 'stat', 1200, 350],
+    ['Dig', 'phys', 'Ground', 1000, 300],
+    ['Thunderbolt', 'spec', 'Electric', 1500, 450],
+    ['Ice Beam', 'spec', 'Ice', 1500, 450],
+    ['Flamethrower', 'spec', 'Fire', 1500, 450],
+    ['Surf', 'spec', 'Water', 1500, 450],
+    ['Shadow Ball', 'spec', 'Ghost', 1500, 450],
+    ['Earthquake', 'phys', 'Ground', 2500, 750],
+    ['Psychic', 'spec', 'Psychic', 1500, 450],
+    ['Rock Slide', 'phys', 'Rock', 1200, 350],
+    ['Swords Dance', 'stat', 'Normal', 1200, 350],
     // The catalogue pass. Priced by what they do: a status disc 1,200, a
     // workhorse attack 1,500, and the 100+ base-power finishers 2,500.
-    ['Aerial Ace', 'phys', 1500, 450],
-    ['Brick Break', 'phys', 1500, 450],
-    ['Poison Jab', 'phys', 1500, 450],
-    ['Shadow Claw', 'phys', 1500, 450],
-    ['X-Scissor', 'phys', 1500, 450],
-    ['Dragon Claw', 'phys', 1500, 450],
-    ['Drain Punch', 'phys', 1500, 450],
-    ['Iron Tail', 'phys', 2500, 750],
-    ['Stone Edge', 'phys', 2500, 750],
-    ['Energy Ball', 'spec', 1500, 450],
-    ['Sludge Bomb', 'spec', 1500, 450],
-    ['Dark Pulse', 'spec', 1500, 450],
-    ['Dazzling Gleam', 'spec', 1500, 450],
-    ['Flash Cannon', 'spec', 1500, 450],
-    ['Air Slash', 'spec', 1500, 450],
-    ['Bug Buzz', 'spec', 1500, 450],
-    ['Blizzard', 'spec', 2500, 750],
-    ['Fire Blast', 'spec', 2500, 750],
-    ['Solar Beam', 'spec', 2500, 750],
-    ['Calm Mind', 'stat', 1200, 350],
-    ['Bulk Up', 'stat', 1200, 350],
-    ['Agility', 'stat', 1200, 350],
-    ['Toxic', 'stat', 1200, 350],
-    ['Thunder Wave', 'stat', 1200, 350],
-    ['Will-O-Wisp', 'stat', 1200, 350],
-    ['Protect', 'stat', 1200, 350],
-    ['Light Screen', 'stat', 1200, 350],
-    ['Reflect', 'stat', 1200, 350],
+    ['Aerial Ace', 'phys', 'Flying', 1500, 450],
+    ['Brick Break', 'phys', 'Fighting', 1500, 450],
+    ['Poison Jab', 'phys', 'Poison', 1500, 450],
+    ['Shadow Claw', 'phys', 'Ghost', 1500, 450],
+    ['X-Scissor', 'phys', 'Bug', 1500, 450],
+    ['Dragon Claw', 'phys', 'Dragon', 1500, 450],
+    ['Drain Punch', 'phys', 'Fighting', 1500, 450],
+    ['Iron Tail', 'phys', 'Steel', 2500, 750],
+    ['Stone Edge', 'phys', 'Rock', 2500, 750],
+    ['Energy Ball', 'spec', 'Grass', 1500, 450],
+    ['Sludge Bomb', 'spec', 'Poison', 1500, 450],
+    ['Dark Pulse', 'spec', 'Dark', 1500, 450],
+    ['Dazzling Gleam', 'spec', 'Fairy', 1500, 450],
+    ['Flash Cannon', 'spec', 'Steel', 1500, 450],
+    ['Air Slash', 'spec', 'Flying', 1500, 450],
+    ['Bug Buzz', 'spec', 'Bug', 1500, 450],
+    ['Blizzard', 'spec', 'Ice', 2500, 750],
+    ['Fire Blast', 'spec', 'Fire', 2500, 750],
+    ['Solar Beam', 'spec', 'Grass', 2500, 750],
+    ['Calm Mind', 'stat', 'Psychic', 1200, 350],
+    ['Bulk Up', 'stat', 'Fighting', 1200, 350],
+    ['Agility', 'stat', 'Psychic', 1200, 350],
+    ['Toxic', 'stat', 'Poison', 1200, 350],
+    ['Thunder Wave', 'stat', 'Electric', 1200, 350],
+    ['Will-O-Wisp', 'stat', 'Fire', 1200, 350],
+    ['Protect', 'stat', 'Normal', 1200, 350],
+    ['Light Screen', 'stat', 'Psychic', 1200, 350],
+    ['Reflect', 'stat', 'Psychic', 1200, 350],
 ];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
     return `tm_${move.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
 }
-const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, buyPrice, sellPrice]) =>
+const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice]) =>
     def({
         id: tmItemId(move),
         name: `TM ${move}`,
         category: 'tm',
-        texture: TM_DISC[kind],
+        texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
         buyPrice,
         sellPrice,
         effect: { kind: 'teach-move', move },
@@ -405,36 +431,38 @@ const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, buyPrice, sellPrice]) =>
 // ─── evolution items (doc 16) ───
 // The specific EoS evolution items (stones, Link Cable, Ribbons…) — used at the
 // Luminous Spring for item-gated evolutions. Ids match pmd-evolution.generated
-// (PMD_ITEM_EVOLUTION). Textures reuse CDN-verified Stone/Bow/Rock/Scarf/Band art.
+// (PMD_ITEM_EVOLUTION). Each has its own `Evo_*` icon (2026-10-04); before
+// that they shared the Stone/Bow/Rock/Scarf/Band art. King's Rock is the one
+// still on a shared texture — no `Evo_` icon was drawn for it.
 const EVO_ITEM: Record<string, { name: string; texture: string }> = {
-    fire_stone: { name: 'Fire Stone', texture: 'Stone_Red.None' },
-    water_stone: { name: 'Water Stone', texture: 'Stone_Blue.None' },
-    leaf_stone: { name: 'Leaf Stone', texture: 'Stone_Green.None' },
-    thunderstone: { name: 'Thunderstone', texture: 'Stone_Yellow.None' },
-    moon_stone: { name: 'Moon Stone', texture: 'Stone_White.None' },
-    sun_stone: { name: 'Sun Stone', texture: 'Stone_Orange.None' },
-    shiny_stone: { name: 'Shiny Stone', texture: 'Stone_White.None' },
-    dusk_stone: { name: 'Dusk Stone', texture: 'Stone_Black.None' },
-    dawn_stone: { name: 'Dawn Stone', texture: 'Stone_Purple.None' },
-    oval_stone: { name: 'Oval Stone', texture: 'Stone_White.None' },
-    sun_ribbon: { name: 'Sun Ribbon', texture: 'Bow_Pink.None' },
-    lunar_ribbon: { name: 'Lunar Ribbon', texture: 'Bow_Silver.None' },
-    link_cable: { name: 'Link Cable', texture: 'Stone_Purple.None' },
+    fire_stone: { name: 'Fire Stone', texture: 'Evo_Fire_Stone.None' },
+    water_stone: { name: 'Water Stone', texture: 'Evo_Water_Stone.None' },
+    leaf_stone: { name: 'Leaf Stone', texture: 'Evo_Leaf_Stone.None' },
+    thunderstone: { name: 'Thunderstone', texture: 'Evo_Thunderstone.None' },
+    moon_stone: { name: 'Moon Stone', texture: 'Evo_Moon_Stone.None' },
+    sun_stone: { name: 'Sun Stone', texture: 'Evo_Sun_Stone.None' },
+    shiny_stone: { name: 'Shiny Stone', texture: 'Evo_Shiny_Stone.None' },
+    dusk_stone: { name: 'Dusk Stone', texture: 'Evo_Dusk_Stone.None' },
+    dawn_stone: { name: 'Dawn Stone', texture: 'Evo_Dawn_Stone.None' },
+    oval_stone: { name: 'Oval Stone', texture: 'Evo_Oval_Stone.None' },
+    sun_ribbon: { name: 'Sun Ribbon', texture: 'Evo_Sun_Ribbon.None' },
+    lunar_ribbon: { name: 'Lunar Ribbon', texture: 'Evo_Lunar_Ribbon.None' },
+    link_cable: { name: 'Link Cable', texture: 'Evo_Link_Cable.None' },
     kings_rock: { name: "King's Rock", texture: 'Rock_Brown.None' },
-    metal_coat: { name: 'Metal Coat', texture: 'Stone_Brown.None' },
-    deepseatooth: { name: 'DeepSeaTooth', texture: 'Stone_Blue.None' },
-    deepseascale: { name: 'DeepSeaScale', texture: 'Stone_Blue.None' },
-    electrizer: { name: 'Electirizer', texture: 'Stone_Yellow.None' },
-    magmarizer: { name: 'Magmarizer', texture: 'Stone_Red.None' },
-    protector: { name: 'Protector', texture: 'Rock_Brown.None' },
-    razor_claw: { name: 'Razor Claw', texture: 'Band_Gray.None' },
-    razor_fang: { name: 'Razor Fang', texture: 'Band_Gray.None' },
-    reaper_cloth: { name: 'Reaper Cloth', texture: 'Scarf_Green.None' },
-    beauty_scarf: { name: 'Beauty Scarf', texture: 'Scarf_Pink.None' },
-    dragon_scale: { name: 'Dragon Scale', texture: 'Scarf_Green.None' },
-    coronet_rock: { name: 'Coronet Rock', texture: 'Rock_Brown.None' },
-    mossy_rock: { name: 'Mossy Rock', texture: 'Rock_Purple.None' },
-    frozen_rock: { name: 'Frozen Rock', texture: 'Rock_Purple.None' },
+    metal_coat: { name: 'Metal Coat', texture: 'Evo_Metal_Coat.None' },
+    deepseatooth: { name: 'DeepSeaTooth', texture: 'Evo_DeepSeaTooth.None' },
+    deepseascale: { name: 'DeepSeaScale', texture: 'Evo_DeepSeaScale.None' },
+    electrizer: { name: 'Electirizer', texture: 'Evo_Electirizer.None' },
+    magmarizer: { name: 'Magmarizer', texture: 'Evo_Magmarizer.None' },
+    protector: { name: 'Protector', texture: 'Evo_Protector.None' },
+    razor_claw: { name: 'Razor Claw', texture: 'Evo_Razor_Claw.None' },
+    razor_fang: { name: 'Razor Fang', texture: 'Evo_Razor_Fang.None' },
+    reaper_cloth: { name: 'Reaper Cloth', texture: 'Evo_Reaper_Cloth.None' },
+    beauty_scarf: { name: 'Beauty Scarf', texture: 'Evo_Beauty_Scarf.None' },
+    dragon_scale: { name: 'Dragon Scale', texture: 'Evo_Dragon_Scale.None' },
+    coronet_rock: { name: 'Coronet Rock', texture: 'Evo_Coronet_Rock.None' },
+    mossy_rock: { name: 'Mossy Rock', texture: 'Evo_Mossy_Rock.None' },
+    frozen_rock: { name: 'Frozen Rock', texture: 'Evo_Frozen_Rock.None' },
 };
 const EVO_DEFS: ItemDef[] = Object.entries(EVO_ITEM).map(([id, { name, texture }]) =>
     def({
@@ -846,53 +874,53 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // --experimental-strip-types, which can't resolve a local value
         // import. Regenerate: pnpm --filter @singularity/pmd-online generate:mega-stones
         // <<< MEGA_STONES_START
-        def({ id: 'abomasite', name: 'Abomasite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'absolite', name: 'Absolite', category: 'held', texture: 'Stone_Black.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'aerodactylite', name: 'Aerodactylite', category: 'held', texture: 'Stone_Brown.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'aggronite', name: 'Aggronite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'alakazite', name: 'Alakazite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'altarianite', name: 'Altarianite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'ampharosite', name: 'Ampharosite', category: 'held', texture: 'Stone_Yellow.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'audinite', name: 'Audinite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'banettite', name: 'Banettite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'beedrillite', name: 'Beedrillite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'blastoisinite', name: 'Blastoisinite', category: 'held', texture: 'Stone_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'blazikenite', name: 'Blazikenite', category: 'held', texture: 'Stone_Red.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'cameruptite', name: 'Cameruptite', category: 'held', texture: 'Stone_Red.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'charizardite_x', name: 'Charizardite X', category: 'held', texture: 'Stone_Red.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'charizardite_y', name: 'Charizardite Y', category: 'held', texture: 'Stone_Red.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'diancite', name: 'Diancite', category: 'held', texture: 'Stone_Brown.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'galladite', name: 'Galladite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'garchompite', name: 'Garchompite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gardevoirite', name: 'Gardevoirite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gengarite', name: 'Gengarite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'glalitite', name: 'Glalitite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'gyaradosite', name: 'Gyaradosite', category: 'held', texture: 'Stone_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'heracronite', name: 'Heracronite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'houndoominite', name: 'Houndoominite', category: 'held', texture: 'Stone_Black.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'kangaskhanite', name: 'Kangaskhanite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'latiasite', name: 'Latiasite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'latiosite', name: 'Latiosite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'lopunnite', name: 'Lopunnite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'lucarionite', name: 'Lucarionite', category: 'held', texture: 'Stone_Orange.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'manectite', name: 'Manectite', category: 'held', texture: 'Stone_Yellow.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mawilite', name: 'Mawilite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'medichamite', name: 'Medichamite', category: 'held', texture: 'Stone_Orange.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'metagrossite', name: 'Metagrossite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mewtwonite_x', name: 'Mewtwonite X', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'mewtwonite_y', name: 'Mewtwonite Y', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'pidgeotite', name: 'Pidgeotite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'pinsirite', name: 'Pinsirite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sablenite', name: 'Sablenite', category: 'held', texture: 'Stone_Black.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'salamencite', name: 'Salamencite', category: 'held', texture: 'Stone_Purple.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sceptilite', name: 'Sceptilite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'scizorite', name: 'Scizorite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'sharpedonite', name: 'Sharpedonite', category: 'held', texture: 'Stone_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'slowbronite', name: 'Slowbronite', category: 'held', texture: 'Stone_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'steelixite', name: 'Steelixite', category: 'held', texture: 'Stone_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'swampertite', name: 'Swampertite', category: 'held', texture: 'Stone_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'tyranitarite', name: 'Tyranitarite', category: 'held', texture: 'Stone_Brown.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
-        def({ id: 'venusaurite', name: 'Venusaurite', category: 'held', texture: 'Stone_Green.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'abomasite', name: 'Abomasite', category: 'held', texture: 'Mega_Abomasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'absolite', name: 'Absolite', category: 'held', texture: 'Mega_Absolite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'aerodactylite', name: 'Aerodactylite', category: 'held', texture: 'Mega_Aerodactylite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'aggronite', name: 'Aggronite', category: 'held', texture: 'Mega_Aggronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'alakazite', name: 'Alakazite', category: 'held', texture: 'Mega_Alakazite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'altarianite', name: 'Altarianite', category: 'held', texture: 'Mega_Altarianite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'ampharosite', name: 'Ampharosite', category: 'held', texture: 'Mega_Ampharosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'audinite', name: 'Audinite', category: 'held', texture: 'Mega_Audinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'banettite', name: 'Banettite', category: 'held', texture: 'Mega_Banettite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'beedrillite', name: 'Beedrillite', category: 'held', texture: 'Mega_Beedrillite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'blastoisinite', name: 'Blastoisinite', category: 'held', texture: 'Mega_Blastoisinite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'blazikenite', name: 'Blazikenite', category: 'held', texture: 'Mega_Blazikenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'cameruptite', name: 'Cameruptite', category: 'held', texture: 'Mega_Cameruptite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'charizardite_x', name: 'Charizardite X', category: 'held', texture: 'Mega_Charizardite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'charizardite_y', name: 'Charizardite Y', category: 'held', texture: 'Mega_Charizardite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'diancite', name: 'Diancite', category: 'held', texture: 'Mega_Diancite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'galladite', name: 'Galladite', category: 'held', texture: 'Mega_Galladite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'garchompite', name: 'Garchompite', category: 'held', texture: 'Mega_Garchompite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'gardevoirite', name: 'Gardevoirite', category: 'held', texture: 'Mega_Gardevoirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'gengarite', name: 'Gengarite', category: 'held', texture: 'Mega_Gengarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'glalitite', name: 'Glalitite', category: 'held', texture: 'Mega_Glalitite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'gyaradosite', name: 'Gyaradosite', category: 'held', texture: 'Mega_Gyaradosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'heracronite', name: 'Heracronite', category: 'held', texture: 'Mega_Heracronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'houndoominite', name: 'Houndoominite', category: 'held', texture: 'Mega_Houndoominite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'kangaskhanite', name: 'Kangaskhanite', category: 'held', texture: 'Mega_Kangaskhanite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'latiasite', name: 'Latiasite', category: 'held', texture: 'Mega_Latiasite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'latiosite', name: 'Latiosite', category: 'held', texture: 'Mega_Latiosite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'lopunnite', name: 'Lopunnite', category: 'held', texture: 'Mega_Lopunnite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'lucarionite', name: 'Lucarionite', category: 'held', texture: 'Mega_Lucarionite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'manectite', name: 'Manectite', category: 'held', texture: 'Mega_Manectite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'mawilite', name: 'Mawilite', category: 'held', texture: 'Mega_Mawilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'medichamite', name: 'Medichamite', category: 'held', texture: 'Mega_Medichamite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'metagrossite', name: 'Metagrossite', category: 'held', texture: 'Mega_Metagrossite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'mewtwonite_x', name: 'Mewtwonite X', category: 'held', texture: 'Mega_Mewtwonite_X.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'mewtwonite_y', name: 'Mewtwonite Y', category: 'held', texture: 'Mega_Mewtwonite_Y.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'pidgeotite', name: 'Pidgeotite', category: 'held', texture: 'Mega_Pidgeotite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'pinsirite', name: 'Pinsirite', category: 'held', texture: 'Mega_Pinsirite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'sablenite', name: 'Sablenite', category: 'held', texture: 'Mega_Sablenite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'salamencite', name: 'Salamencite', category: 'held', texture: 'Mega_Salamencite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'sceptilite', name: 'Sceptilite', category: 'held', texture: 'Mega_Sceptilite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'scizorite', name: 'Scizorite', category: 'held', texture: 'Mega_Scizorite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'sharpedonite', name: 'Sharpedonite', category: 'held', texture: 'Mega_Sharpedonite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'slowbronite', name: 'Slowbronite', category: 'held', texture: 'Mega_Slowbronite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'steelixite', name: 'Steelixite', category: 'held', texture: 'Mega_Steelixite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'swampertite', name: 'Swampertite', category: 'held', texture: 'Mega_Swampertite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'tyranitarite', name: 'Tyranitarite', category: 'held', texture: 'Mega_Tyranitarite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
+        def({ id: 'venusaurite', name: 'Venusaurite', category: 'held', texture: 'Mega_Venusaurite.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'held' }, shopWeight: 1, megaStone: true }),
         // <<< MEGA_STONES_END
     ]
         .map(withVaultEligibility)

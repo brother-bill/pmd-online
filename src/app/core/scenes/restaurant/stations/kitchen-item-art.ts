@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { dishIcon, getDish, isCookedStep } from '../../../../shared/config/recipes.config';
+import { dishTexture, getDish, isCookedStep } from '../../../../shared/config/recipes.config';
 import type { DishDef } from '../../../../shared/config/recipes.config';
 import { menuIngredients } from '../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
@@ -10,9 +10,9 @@ import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/k
  * stands for it, and how the textures get into the registry.
  *
  * A token is not a bag item, but its `itemId` names an `item-registry.ts`
- * row for its art — so an apple on a board is the bag's own apple, a finished
- * Dream Juice is the Dream Juice bottle, and nothing here is new art. The
- * textures load under the item's own `texture` key from `item/<texture>.png`,
+ * row for its art — so an apple on a board is the bag's own apple. A finished
+ * dish draws its own `Dish_*` icon (`dishTexture`). The textures load under
+ * their own key from `item/<texture>.png`,
  * the dungeon's key and path (`DungeonItemManager`), so a texture already in
  * the registry from a dungeon run is simply reused.
  *
@@ -26,14 +26,13 @@ export function itemTexture(itemId: string | undefined): string | null {
 
 /** Every texture a service on this menu can show: its ingredients and each dish's icon. */
 export function kitchenTextures(menu: readonly string[]): string[] {
-    const ids = [...menuIngredients(menu)];
+    const textures = menuIngredients(menu).map(itemTexture);
     for (const id of menu) {
         const dish = getDish(id);
-        if (dish) ids.push(dishIcon(dish));
+        if (dish) textures.push(dishTexture(dish));
     }
     const out: string[] = [];
-    for (const id of ids) {
-        const texture = itemTexture(id);
+    for (const texture of textures) {
         if (texture && !out.includes(texture)) out.push(texture);
     }
     return out;
@@ -79,7 +78,7 @@ export function dishOfVessel(state: KitchenState, item: KitchenItem): DishDef | 
 export function tokenTexture(state: KitchenState, item: KitchenItem): string | null {
     if (item.kind === 'ing') return itemTexture(item.itemId);
     const dish = dishOfVessel(state, item);
-    return dish ? itemTexture(dishIcon(dish)) : null;
+    return dish ? dishTexture(dish) : null;
 }
 
 /** The narrow slice of `AssetService` a load needs. */

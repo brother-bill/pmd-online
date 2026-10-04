@@ -6,7 +6,8 @@
  * through, in order, or a vessel's cooked contents (a pot of stew is ONE
  * component made of three ingredients). Every `item` names an
  * `item-registry.ts` row, for its art and identity only — a service never
- * reads or writes anyone's bag (§7.1).
+ * reads or writes anyone's bag (§7.1). A dish itself is not an item: its
+ * art is its own `Dish_*` texture (`dishTexture`).
  *
  * The step graph a dish implies (crate → board → vessel → plate) is derived,
  * not declared: see `shared/lib/kitchen/kitchen-recipes.ts`.
@@ -47,8 +48,6 @@ export interface DishDef {
     basePay: number;
     /** Café level that unlocks it (§1.5). */
     tier: 0 | 1 | 2 | 3;
-    /** Item texture for the ticket; default: the most distinctive ingredient's. */
-    icon?: string;
 }
 
 export function isCookedStep(component: DishComponent): component is CookedStep {
@@ -77,7 +76,6 @@ export const RECIPES: readonly DishDef[] = [
         ],
         basePay: 45,
         tier: 0,
-        icon: 'oran_berry',
     },
     {
         id: 'sitrus_sizzle',
@@ -96,8 +94,6 @@ export const RECIPES: readonly DishDef[] = [
         ],
         basePay: 30,
         tier: 0,
-        // The Stadium bar's drink (doc 26 §10.4b) — its own Bottle_Purple.
-        icon: 'dream_juice',
     },
     {
         id: 'gummi_salad',
@@ -116,7 +112,6 @@ export const RECIPES: readonly DishDef[] = [
         ],
         basePay: 55,
         tier: 1,
-        icon: 'cheri_berry',
     },
     {
         id: 'blaze_fritter',
@@ -125,7 +120,6 @@ export const RECIPES: readonly DishDef[] = [
         components: [{ vessel: 'pan', of: [chopped('big_apple'), chopped('fire_gummi')] }],
         basePay: 55,
         tier: 1,
-        icon: 'fire_gummi',
     },
     {
         id: 'aspear_sorbet',
@@ -144,8 +138,6 @@ export const RECIPES: readonly DishDef[] = [
         ],
         basePay: 40,
         tier: 2,
-        // The Elixir's Medicine_Green bottle.
-        icon: 'elixir',
     },
     {
         id: 'lum_soup',
@@ -156,7 +148,6 @@ export const RECIPES: readonly DishDef[] = [
         ],
         basePay: 60,
         tier: 2,
-        icon: 'lum_berry',
     },
     {
         id: 'wonder_parfait',
@@ -165,7 +156,6 @@ export const RECIPES: readonly DishDef[] = [
         components: [chopped('pecha_berry'), chopped('rainbow_gummi'), raw('wonder_gummi')],
         basePay: 80,
         tier: 3,
-        icon: 'rainbow_gummi',
     },
 ];
 
@@ -182,7 +172,16 @@ export function dishIngredients(dish: DishDef): IngredientStep[] {
     );
 }
 
-/** The ticket's icon item: the declared one, else the first ingredient. */
-export function dishIcon(dish: DishDef): string {
-    return dish.icon ?? dishIngredients(dish)[0].item;
+/**
+ * The dish's own icon as an `item/` texture key: `oran_stew` →
+ * `Dish_Oran_Stew.None` (2026-10-04). It is a texture, not an item id —
+ * before every dish had art, the ticket borrowed an ingredient's icon, so a
+ * plate of Oran Stew and an Oran Berry were the same square.
+ */
+export function dishTexture(dish: DishDef): string {
+    const pascal = dish.id
+        .split('_')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join('_');
+    return `Dish_${pascal}.None`;
 }

@@ -11,7 +11,7 @@ import {
     cafeCounterArt,
     type CafeObjectArt,
 } from '../../shared/config/restaurant/cafe-furniture';
-import { dishIcon, getDish } from '../../shared/config/recipes.config';
+import { dishTexture, getDish } from '../../shared/config/recipes.config';
 import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { compileKitchenGrid, type KitchenGrid, type StationDef } from '../../shared/lib/kitchen/kitchen-grid';
 import { componentKey, vesselDoneAt, vesselStage } from '../../shared/lib/kitchen/kitchen-machine';
@@ -995,7 +995,7 @@ export class Cafe3dScene {
             tableOrderCount.set(at, index + 1);
             active.add(order.id);
             const dish = getDish(order.dish);
-            const texture = dish ? itemTexture(dishIcon(dish)) : null;
+            const texture = dish ? dishTexture(dish) : null;
             const signature = `${texture ?? ''}:${order.dish}`;
             let visual = this.orders.get(order.id);
             if (!visual || visual.signature !== signature) {
@@ -1107,7 +1107,11 @@ function cafeAsset(art: CafeObjectArt): TokenAsset {
 
 function itemAsset(itemId: string | undefined): TokenAsset | undefined {
     const texture = itemTexture(itemId);
-    return texture ? { relative: `item/${texture}.png`, w: 16, h: 16 } : undefined;
+    return texture ? textureAsset(texture) : undefined;
+}
+
+function textureAsset(texture: string): TokenAsset {
+    return { relative: `item/${texture}.png`, w: 16, h: 16 };
 }
 
 function descriptorForIngredient(itemId: string): TokenDescriptor {
@@ -1126,7 +1130,7 @@ function descriptorForItem(state: KitchenState, item: KitchenItem): TokenDescrip
             const dishId = dishFor(state.menu, 'plate', (item.contents ?? []).map(id => componentKey(state, id)));
             const dish = dishId ? getDish(dishId) : undefined;
             return dish
-                ? { kind: `plate:${dish.id}`, asset: itemAsset(dishIcon(dish)), colour: 0xf7f7f2 }
+                ? { kind: `plate:${dish.id}`, asset: textureAsset(dishTexture(dish)), colour: 0xf7f7f2 }
                 : { kind: 'plate', asset: cafeAsset(CAFE_VESSEL_ART.plateClean), colour: 0xf7f7f2 };
         }
         case 'bottle':
@@ -1134,7 +1138,7 @@ function descriptorForItem(state: KitchenState, item: KitchenItem): TokenDescrip
             const dishId = dishFor(state.menu, 'bottle', [componentKey(state, item.id)]);
             const dish = dishId ? getDish(dishId) : undefined;
             return dish
-                ? { kind: `bottle:${dish.id}`, asset: itemAsset(dishIcon(dish)), colour: 0xa05ac8 }
+                ? { kind: `bottle:${dish.id}`, asset: textureAsset(dishTexture(dish)), colour: 0xa05ac8 }
                 : { kind: item.kind, colour: 0xa05ac8 };
         }
         case 'dirty':
