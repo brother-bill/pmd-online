@@ -112,6 +112,9 @@ export class MpEventLogService {
     private readonly injector = inject(Injector);
     private readonly crashReports = inject(CrashReportService);
     private attemptOrdinal = 0;
+    private readonly _attemptsRecorded = signal(0);
+    /** Join attempts begun this session, so a screen can offer their diagnostics. */
+    readonly attemptsRecorded = this._attemptsRecorded.asReadonly();
     private currentAttempt: JoinAttemptDiagnostics | null = null;
     private endedAttempt: JoinAttemptDiagnostics | null = null;
     private readonly watched = new Map<object, { snapshot: ObservedConnectionDiagnostics; detach: () => void }>();
@@ -121,6 +124,7 @@ export class MpEventLogService {
 
     beginAttempt(intent: 'create' | 'join'): void {
         this.endAttempt();
+        this._attemptsRecorded.set(this.attemptOrdinal + 1);
         this.currentAttempt = { ordinal: ++this.attemptOrdinal, intent, startedAt: Date.now(), endedAt: null,
             measuredAt: Date.now(), sockets: null, turn: this.lastTurn, connectedPeers: 0,
             failure: null, observerAvailable: typeof globalThis.RTCPeerConnection === 'function', connections: [] };

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -16,6 +16,7 @@ import {
     type PeerConnectionView,
 } from '../../../lib/multiplayer/party-status';
 import { formatConnectionReport } from './party-connection-report';
+import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 
 /**
@@ -63,6 +64,12 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
  * the word "Host" (doc 51 §5), read from `FloorSyncService.hostId`. In town
  * nobody does: the town is a full mesh, and crowning whoever created the
  * party would teach a host that does not exist there.
+ * Behind the members list sits the connection diagnostics view
+ * (`PartyDiagnosticsPanelComponent`), reachable from the footer in or out of
+ * a party, because a join that failed or ended is when it is wanted. The
+ * Copy connection report beside it is the teammate-facing one and names the
+ * team; the diagnostics copy and Send a report carry neither names nor the
+ * room identifier.
  * The frame supplies the dialog role, focus trap and scroll owner;
  * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
  * the footer controls.
@@ -71,14 +78,16 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
     selector: 'app-party-status-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent],
+    imports: [PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent, PartyDiagnosticsPanelComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.party.status.aria')"
             [title]="t('story.party.status.title')"
             [subtitle]="subtitle()">
             <div class="content">
-                @if (!session.isActive()) {
+                @if (view() === 'diagnostics') {
+                <app-party-diagnostics-panel />
+                } @else if (!session.isActive()) {
                 <p class="notice">{{ t('story.party.status.solo') }}</p>
                 } @else {
                 <p class="count" role="status">
@@ -160,7 +169,13 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
             </div>
 
             <div class="actions" pmdDialogFooter>
-                @if (session.isActive()) {
+                <!-- Offered in or out of a party: a join that failed or
+                     ended is exactly when the diagnostics are wanted. The
+                     button stays put while its words change, so focus does. -->
+                <button type="button" class="pmd-button diagnostics-toggle" (click)="toggleView()">
+                    {{ t(view() === 'diagnostics' ? 'story.party.status.diag.back' : 'story.party.status.diag.open') }}
+                </button>
+                @if (session.isActive() && view() === 'members') {
                 <button
                     type="button"
                     class="pmd-button copy-report"
@@ -358,6 +373,9 @@ export class PartyStatusDialogComponent {
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly dialogs = inject(DialogService);
+    private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
+    /** The members list, or the connection diagnostics behind it. */
+    protected readonly view = signal<PartyStatusView>(this.data?.view ?? 'members');
     protected readonly reportText = signal('');
     protected readonly reportStatus = signal<'idle' | 'preparing' | 'copied' | 'fallback' | 'unavailable'>('idle');
     protected readonly reportStatusKey = computed(() => {
@@ -469,6 +487,10 @@ export class PartyStatusDialogComponent {
         }
     }
 
+    protected toggleView(): void {
+        this.view.update(view => (view === 'diagnostics' ? 'members' : 'diagnostics'));
+    }
+
     protected openIssueReport(): void {
         openIssueReport(this.dialogs);
     }
@@ -478,10 +500,19 @@ export class PartyStatusDialogComponent {
     }
 }
 
+export type PartyStatusView = 'members' | 'diagnostics';
+
+export interface PartyStatusData {
+    /** Which view opens first; the members list unless asked otherwise. */
+    view?: PartyStatusView;
+}
+
 /**
  * The one way in. Four entry points open this screen — the town Tab menu,
- * the dungeon ground menu, the dungeon party rail and Play Together.
+ * the dungeon ground menu, the dungeon party rail and Play Together (which
+ * opens it on the diagnostics after a join that failed or ended).
  */
-export function openPartyStatus(dialogService: DialogService): void {
-    dialogService.open(PartyStatusDialogComponent);
+export function openPartyStatus(dialogService: DialogService, data?: PartyStatusData): void {
+    if (data) dialogService.open<PartyStatusDialogComponent, PartyStatusData>(PartyStatusDialogComponent, { data });
+    else dialogService.open(PartyStatusDialogComponent);
 }

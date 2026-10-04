@@ -1,7 +1,13 @@
-import type { PeerDiagnostics } from './connection-diagnostics';
+import type {
+    JoinAttemptDiagnostics,
+    ObservedConnectionDiagnostics,
+    PeerDiagnostics,
+} from './connection-diagnostics';
 import { UNKNOWN_LINK, pingSpread } from './connection-diagnostics';
 import {
     buildIssueReportSummary,
+    exportJoinAttempts,
+    formatAttemptExport,
     formatIssueReportText,
     issueReportAttachments,
     issueReportTags,
@@ -92,6 +98,82 @@ function scene() {
     return { aliases, log, input };
 }
 
+const ROOM_ID = `party-${CODE}`;
+const RELAY_URL = 'wss://relay.example.test/?token=RELAY-SENTINEL';
+const T0 = Date.parse('2026-10-04T12:00:00.000Z');
+
+function observed(patch: Partial<ObservedConnectionDiagnostics> = {}): ObservedConnectionDiagnostics {
+    return {
+        pc: 'pc1',
+        pairing: false,
+        measuredAt: T0 + 500,
+        signalling: 'have-local-offer',
+        gathering: 'complete',
+        ice: 'new',
+        connection: 'new',
+        transitions: [{ at: T0 + 200, kind: 'gathering', state: 'complete' }],
+        local: { host: 2, srflx: 1, prflx: 0, relay: 0 },
+        remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+        stats: 'not-requested',
+        link: { ...UNKNOWN_LINK },
+        ...patch,
+    };
+}
+
+/** One ended (failed) join and the one after it, still in progress. */
+function attempts(): JoinAttemptDiagnostics[] {
+    return [
+        {
+            ordinal: 1,
+            intent: 'join',
+            startedAt: T0,
+            endedAt: T0 + 30_000,
+            measuredAt: T0 + 30_000,
+            sockets: ['open', 'closed'],
+            turn: 'timeout',
+            connectedPeers: 0,
+            failure: 'pairing',
+            observerAvailable: true,
+            connections: [
+                observed({ pc: 'pc1' }),
+                observed({
+                    pc: 'pc2',
+                    pairing: true,
+                    ice: 'failed',
+                    connection: 'failed',
+                    stats: 'unavailable',
+                    transitions: [{ at: T0 + 9_000, kind: 'ice', state: 'failed' }],
+                }),
+            ],
+        },
+        {
+            ordinal: 2,
+            intent: 'create',
+            startedAt: T0 + 60_000,
+            endedAt: null,
+            measuredAt: T0 + 61_000,
+            sockets: null,
+            turn: null,
+            connectedPeers: 1,
+            failure: null,
+            observerAvailable: true,
+            connections: [
+                observed({
+                    pc: 'pc3',
+                    peer: 'P1',
+                    pairing: true,
+                    signalling: 'stable',
+                    ice: 'connected',
+                    connection: 'connected',
+                    stats: 'available',
+                    remote: { host: 1, srflx: 1, prflx: 0, relay: 0 },
+                    link: { ...UNKNOWN_LINK, route: 'direct-nat', localCandidate: 'srflx', remoteCandidate: 'host', iceRttMs: 41 },
+                }),
+            ],
+        },
+    ];
+}
+
 describe('issue report', () => {
     it('summarises the session by alias: party, place, host, and each link with its route', () => {
         const { input } = scene();
@@ -114,6 +196,8 @@ describe('issue report', () => {
             recoveries: 1,
             // Nothing known: the log was handed no connectivity line.
             connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
+            // No attempts handed over: an empty list, not a guess.
+            attempts: [],
             log: {
                 entries: 3,
                 dropped: 0,
@@ -242,5 +326,104 @@ describe('issue report', () => {
         const summary = buildIssueReportSummary(input);
         const text = formatIssueReportText('It froze on B4F', summary, log);
         expect(JSON.parse(text)).toEqual({ message: 'It froze on B4F', summary, log });
+    });
+
+    it('carries every attempt it is handed, out of a party too', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({
+            ...input,
+            inParty: false,
+            connectedPeers: 0,
+            diagnostics: null,
+            attempts: attempts(),
+        });
+        expect(summary.attempts.map(a => [a.ordinal, a.intent, a.state, a.failure])).toEqual([
+            [1, 'join', 'ended', 'pairing'],
+            [2, 'create', 'current', null],
+        ]);
+        expect(summary.attempts[0]).toMatchObject({
+            startedAt: '2026-10-04T12:00:00.000Z',
+            endedAt: '2026-10-04T12:00:30.000Z',
+            sockets: ['open', 'closed'],
+            turn: 'timeout',
+            connectedPeers: 0,
+        });
+        expect(summary.attempts[1]).toMatchObject({ endedAt: null, sockets: null, turn: null });
+    });
+
+    it('keeps members, anonymous attempts and pooled offers apart', () => {
+        const [ended, current] = exportJoinAttempts(attempts());
+        expect(ended.connections.map(c => [c.label, c.role, c.peer])).toEqual([
+            ['pc1', 'pooled', null],
+            ['pc2', 'attempt', null],
+        ]);
+        expect(current.connections.map(c => [c.label, c.role, c.peer])).toEqual([['pc3', 'member', 'P1']]);
+        expect(ended.connections[1].transitions).toEqual([{ afterMs: 9_000, kind: 'ice', state: 'failed' }]);
+    });
+
+    it('never passes unread statistics off as zero or as a selected pair', () => {
+        const [ended, current] = exportJoinAttempts(attempts());
+        for (const connection of ended.connections) {
+            // Stats never read: unknown, not "no remote candidates".
+            expect(connection.remoteCandidates).toBeNull();
+            expect(connection.selected).toBeNull();
+        }
+        // Local candidates are counted from our own events, so they stay.
+        expect(ended.connections[0].localCandidates).toEqual({ host: 2, srflx: 1, prflx: 0, relay: 0 });
+        expect(current.connections[0].remoteCandidates).toEqual({ host: 1, srflx: 1, prflx: 0, relay: 0 });
+        expect(current.connections[0].selected).toEqual({
+            route: 'direct-nat',
+            local: 'srflx',
+            remote: 'host',
+            protocol: null,
+            relayProtocol: null,
+            iceRttMs: 41,
+        });
+    });
+
+    it('writes down nothing from an attempt that is not a counter, an alias, an enum or a time', () => {
+        const hostile = attempts();
+        const [first] = hostile;
+        Object.assign(first, { roomId: ROOM_ID, relay: RELAY_URL, intent: CODE, turn: RELAY_URL });
+        Object.assign(first.connections[0], {
+            pc: ROOM_ID,
+            peer: BOB,
+            signalling: RELAY_URL,
+            ice: `${CODE} failed`,
+            transitions: [{ at: T0, kind: 'ice', state: CHAT_SENTINEL }, { at: T0, kind: RELAY_URL, state: 'new' }],
+            local: { host: NAME },
+            name: NAME,
+        });
+        (first.sockets as unknown[]).push(RELAY_URL);
+        const exported = exportJoinAttempts(hostile);
+        const text = JSON.stringify(exported);
+        for (const secret of [ROOM_ID, CODE, RELAY_URL, 'RELAY-SENTINEL', BOB, NAME, CHAT_SENTINEL]) {
+            expect(text).not.toContain(secret);
+        }
+        expect(exported[0]).toMatchObject({ intent: null, turn: null, sockets: ['open', 'closed'] });
+        expect(exported[0].connections[0]).toMatchObject({
+            label: '[pc]',
+            peer: null,
+            signalling: 'unknown',
+            ice: 'unknown',
+            transitions: [{ afterMs: 0, kind: 'ice', state: 'unknown' }],
+            localCandidates: { host: 0, srflx: 0, prflx: 0, relay: 0 },
+        });
+    });
+
+    it('the attachment, the copy fallback and Party Status\'s copy carry the same attempts — and no room id', () => {
+        const { input, log } = scene();
+        const summary = buildIssueReportSummary({ ...input, attempts: attempts() });
+        const [file] = issueReportAttachments(summary, log);
+        const fromFile = JSON.parse(file.data).attempts;
+        const fromText = JSON.parse(formatIssueReportText('', summary, log)).summary.attempts;
+        const fromDiagnostics = JSON.parse(formatAttemptExport(exportJoinAttempts(attempts()))).attempts;
+        expect(fromFile).toEqual(summary.attempts);
+        expect(fromText).toEqual(fromFile);
+        expect(fromDiagnostics).toEqual(fromFile);
+        for (const out of [file.data, formatIssueReportText('', summary, log), JSON.stringify(issueReportTags(summary))]) {
+            expect(out).not.toContain(ROOM_ID);
+            expect(out).not.toContain(CODE);
+        }
     });
 });
