@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { MpLogEntry } from '../../../shared/lib/multiplayer/mp-event-log';
 import { buildIssueReportSummary } from '../../../shared/lib/multiplayer/issue-report';
 import { FloorSyncService } from './floor-sync.service';
@@ -115,6 +115,20 @@ const iceEntries = (entries: MpLogEntry[]) =>
         .filter(entry => connectivityKinds.includes(entry.kind))
         .map(({ kind, peer, detail }) => ({ kind, peer, detail }));
 
+/** Every value each failure tag may take (the tags are enums; anything else is a leak). */
+const TAG_VALUES: Record<string, RegExp> = {
+    turn: /^(ok|unconfigured|signed-out|timeout|error|none)$/,
+    intent: /^(create|join)$/,
+    relay_gathered: /^(yes|no)$/,
+    local_types: /^(none|(host|prflx|relay|srflx)(,(host|prflx|relay|srflx))*)$/,
+    sockets_open: /^(0|1\+)$/,
+};
+
+function expectEnumTags(tags: Record<string, string> | undefined): void {
+    expect(Object.keys(tags ?? {}).sort()).toEqual(Object.keys(TAG_VALUES).sort());
+    for (const [key, value] of Object.entries(tags ?? {})) expect(value).toMatch(TAG_VALUES[key]);
+}
+
 /** Let a `getStats` read land. */
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -162,11 +176,98 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
         expect(attempt.connections.at(-1)).toMatchObject({ stats: 'available', remote: { relay: 1 }, link: { route: 'relayed' } });
         expect(failure).toHaveBeenCalledTimes(1);
         for (const value of SENTINELS) expect(JSON.stringify([attempt, failure.mock.calls])).not.toContain(value);
+        expectEnumTags(failure.mock.calls[0][2]);
         log.endAttempt();
         expect(log.attemptSnapshots()[0].endedAt).not.toBeNull();
         log.beginAttempt('create');
         expect(log.attemptSnapshots()).toHaveLength(2);
         expect(failure).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the pairing failure warning\'s tags', () => {
+        let failure: MockInstance<CrashReportService['captureDegradation']>;
+        const tags = (): Record<string, string> => {
+            expect(failure).toHaveBeenCalledTimes(1);
+            const [where, , sent] = failure.mock.calls[0];
+            expect(where).toBe('party/connectivity');
+            expectEnumTags(sent);
+            return sent!;
+        };
+        /** A pairing that gathers `types` and then fails, which is what raises the warning. */
+        const failPairing = async (types: string[]): Promise<void> => {
+            const pc = build();
+            pc.gather(types);
+            pc.stats = statsReport(['srflx'], null);
+            pc.ice('checking');
+            pc.ice('failed');
+            await flush();
+        };
+        const openSockets = (...states: number[]) =>
+            log.watchRelaySockets(() =>
+                Object.fromEntries(states.map((readyState, i) => [`wss://relay${i}.sentinel.example/party-SHARE7`, { readyState }])));
+
+        beforeEach(() => {
+            failure = vi.spyOn(TestBed.inject(CrashReportService), 'captureDegradation').mockImplementation(() => undefined);
+        });
+
+        it('a signed-out create that gathered no relay', async () => {
+            log.turnCredentials('signed-out');
+            log.beginAttempt('create');
+            openSockets(0, 3);
+            await failPairing(['srflx', 'host', 'host']);
+            expect(tags()).toEqual({
+                turn: 'signed-out', intent: 'create', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '0',
+            });
+        });
+
+        it('a join with TURN credentials that DID gather a relay candidate', async () => {
+            log.beginAttempt('join');
+            log.turnCredentials('ok ttl=3600');
+            openSockets(1, 0, 1);
+            for (let i = 0; i < 3; i++) build().gather(['host', 'relay']);
+            await failPairing(['host', 'srflx', 'relay']);
+            expect(tags()).toEqual({
+                turn: 'ok', intent: 'join', relay_gathered: 'yes', local_types: 'host,relay,srflx', sockets_open: '1+',
+            });
+        });
+
+        it('a join with TURN credentials that gathered NO relay candidate', async () => {
+            log.beginAttempt('join');
+            log.turnCredentials('ok ttl=3600');
+            openSockets(1);
+            await failPairing(['host', 'srflx']);
+            expect(tags()).toEqual({
+                turn: 'ok', intent: 'join', relay_gathered: 'no', local_types: 'host,srflx', sockets_open: '1+',
+            });
+        });
+
+        it('a join error before any fetch or gather reads as none, and an earlier attempt\'s relay does not count', async () => {
+            log.beginAttempt('create');
+            build().gather(['relay']);
+            log.endAttempt();
+            log.beginAttempt('join');
+            log.pairingFailure('join-error');
+            expect(tags()).toEqual({
+                turn: 'none', intent: 'join', relay_gathered: 'no', local_types: 'none', sockets_open: '0',
+            });
+        });
+
+        it('carries no URL, address, peer id or share code', async () => {
+            log.beginAttempt('join');
+            log.turnCredentials('ok ttl=3600');
+            openSockets(1);
+            const ok = build();
+            ok.gather(['host', 'relay']);
+            ok.ice('checking');
+            ok.stats = statsReport(['relay'], { local: 'relay', remote: 'relay', relayProtocol: 'tls' });
+            ok.ice('connected');
+            log.bindPeerConnection('peer-bob-Hh3Jk9Lm2Nn4', ok);
+            await failPairing(['host', 'srflx', 'relay']);
+            const serialized = JSON.stringify(tags());
+            for (const value of [...SENTINELS, 'wss:', 'relay0', 'SHARE7', 'peer-bob', 'Hh3Jk9Lm2Nn4', 'P1', 'pc']) {
+                expect(serialized).not.toContain(value);
+            }
+        });
     });
 
     it('binds aliases, records signalling, and bounds connection and transition retention', () => {
