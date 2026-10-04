@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -19,7 +20,15 @@ import {
     InputDeviceService,
     padGlyph,
 } from '../../../../core/services/input/input-device.service';
-import { RhythmService } from '../../../../core/services/rhythm/rhythm.service';
+import type {
+    RhythmParticipantRow,
+    RhythmRowStatus,
+} from '../../../../core/services/rhythm/rhythm-session.service';
+import {
+    RhythmService,
+    type RhythmPhase,
+    type RhythmSyncStatus,
+} from '../../../../core/services/rhythm/rhythm.service';
 import {
     LANE_GLYPH,
     RHYTHM,
@@ -32,6 +41,7 @@ import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
 
 /** One judgement, frozen for the pop animation. A new `id` restarts it. */
 interface JudgementFlash {
@@ -41,6 +51,95 @@ interface JudgementFlash {
     judgement: string;
     /** `early` / `late` key, or '' when the hit was dead on (or a miss). */
     timing: string;
+}
+
+/** One dance-party row, ready to draw: every string already translated. */
+interface PartyRowView {
+    peerId: string;
+    self: boolean;
+    status: RhythmRowStatus;
+    name: string;
+    statusText: string;
+    /** The compact second line: score, combo, and where they came in. */
+    stats: string;
+    /** The whole row as one sentence, for a screen reader. */
+    summary: string;
+}
+
+/** `story.rhythm.party.status.<status>`, spelled out so each key is a literal. */
+const ROW_STATUS_KEY: Readonly<Record<RhythmRowStatus, string>> = {
+    ready: 'story.rhythm.party.status.ready',
+    playing: 'story.rhythm.party.status.playing',
+    finished: 'story.rhythm.party.status.finished',
+    failed: 'story.rhythm.party.status.failed',
+    left: 'story.rhythm.party.status.left',
+};
+
+/**
+ * `RhythmSyncStatus` coarsened to what a player is TOLD: no drift, no run id.
+ * Everything downstream keys off this string, so a drift reading that changes
+ * every frame changes nothing on screen and says nothing in the live region.
+ */
+export type RhythmSyncNotice =
+    | 'off'
+    | 'discovering'
+    | 'clock'
+    | 'loading'
+    | 'synced'
+    | 'alone'
+    | 'blocked'
+    | 'stalled'
+    | 'refused-chart'
+    | 'refused-clock'
+    | 'refused-late'
+    | 'failed'
+    | 'settled';
+
+export function syncNotice(status: RhythmSyncStatus): RhythmSyncNotice {
+    switch (status.kind) {
+        case 'synced':
+            return status.role === 'alone' ? 'alone' : 'synced';
+        case 'refused':
+            if (status.reason === 'clock') return 'refused-clock';
+            if (status.reason === 'too-late') return 'refused-late';
+            // chart, fingerprint, rules, duration: the same song is not the
+            // same CHART here, and the player cannot tell those apart anyway.
+            return 'refused-chart';
+        case 'settled':
+            return 'settled';
+        default:
+            return status.kind;
+    }
+}
+
+/**
+ * The board's order: our own row first, then everybody else by peer id.
+ *
+ * Never by score, and never by name: a row that moves while it is being
+ * read is a row nobody can read, and a name can arrive (from presence) after
+ * the row does. The peer id is the one thing about a row that never changes,
+ * so the order it gives is the same on every frame of the run.
+ */
+export function orderPartyRows(rows: readonly RhythmParticipantRow[]): RhythmParticipantRow[] {
+    return [...rows].sort((a, b) => {
+        if (a.self !== b.self) return a.self ? -1 : 1;
+        return a.peerId < b.peerId ? -1 : a.peerId > b.peerId ? 1 : 0;
+    });
+}
+
+/**
+ * Where a dancer came in, as `m:ss` — or null for anybody who was there from
+ * the top (a count-in join reports 0, and a sub-second one is the same thing).
+ */
+export function lateJoinTime(joinPositionMs: number): string | null {
+    const seconds = Math.floor(joinPositionMs / 1000);
+    if (seconds < 1) return null;
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** A row that will not score any more because its dancer walked or dropped. */
+function rowGone(status: RhythmRowStatus): boolean {
+    return status === 'left' || status === 'failed';
 }
 
 /**
@@ -214,12 +313,52 @@ interface JudgementFlash {
  * path alongside keyboard, pad and the deck — none of which changed — and it
  * is deliberately `pointerdown` rather than `click`, because a rhythm press
  * is judged on the frame it happens.
+ *
+ * ## Dancing with the party (doc 26 §10.6)
+ *
+ * In a party the run is shared (`RhythmSessionService`), and this overlay
+ * only PRESENTS that: the session's rows and `RhythmService.syncStatus`, no
+ * state of its own beyond what it has already announced. Nothing here pays,
+ * persists or sends. Four pieces:
+ *
+ * - **The joining panel.** Finding the party's run, the clock and the track
+ *   can take seconds, so a party start is a panel saying which step it is on,
+ *   with Leave on it. A solo start keeps its one-line notice: it is a chart
+ *   fetch, and a panel that flashes up for a beat is worse than none. When
+ *   the browser refuses the music the panel grows a real "Start the music"
+ *   button (any key still works too) and focuses it, because that is the one
+ *   thing left to do.
+ * - **The board.** A compact list of who is dancing: our row first and
+ *   marked "You", everybody else in peer-id order (`orderPartyRows`), each
+ *   with a status word, score, combo and — for anybody who came in after the
+ *   top — where they came in, which is what makes a smaller score next to a
+ *   bigger one make sense. It never reorders on a score, and a row that left
+ *   keeps its place. On a wide box it is a column in the gutter beside the
+ *   combo tower; on a narrow one it is a strip across the top of the stage
+ *   that takes its height from the highway (the hit line is a percentage of
+ *   the highway for exactly this reason), never from the receptors, the
+ *   topbar's Leave or the results.
+ * - **Music trouble.** A stalled or refused song mid-run puts a note over
+ *   the upper lanes — judging is paused anyway — and a refused one gets the
+ *   same "Start the music" button. That one is NOT focused: mid-song focus
+ *   belongs to the player, and any key or a receptor tap retries.
+ * - **The live region** says what changed, not what is: the joining step,
+ *   music stalling and recovering, losing the room, an incompatible chart, a
+ *   dancer arriving or leaving mid-song (several at once is one line). A
+ *   score or a combo is never announced — the board is not a live region —
+ *   and a dancer joining never moves focus.
+ *
+ * The pad: the joining and error panels CLAIM it the way the results panel
+ * does (below), with `guardConfirm` because they appear under the press that
+ * started the run. The in-song "Start the music" is not claimed — mid-song
+ * every face button is a lane and Ⓑ is a lane too — and a pad press is not a
+ * gesture a browser accepts for audio anyway.
  */
 @Component({
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AutoScrollOverflowDirective],
+    imports: [AutoScrollOverflowDirective, NgTemplateOutlet],
     template: `
         @if (rhythm.active()) {
             <div
@@ -231,33 +370,95 @@ interface JudgementFlash {
                 <!-- Announced: phase changes and the result. Never per-note. -->
                 <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 
+                <!-- The dance party (see "Dancing with the party" in the class
+                     doc). One template, stamped in one of two places — under
+                     the loading panel, or in the stage — and never both,
+                     because the two phases that host it never overlap. NOT a
+                     live region: the scores in it change every few frames. -->
+                <ng-template #partyBoard>
+                    <section class="party" aria-labelledby="rh-party-title">
+                        <h2 class="party-title" id="rh-party-title">
+                            {{ t('story.rhythm.party.title') }}
+                        </h2>
+                        @if (partyNote(); as note) {
+                            <p class="party-note">{{ t(note) }}</p>
+                        }
+                        @if (partyRows().length > 0) {
+                            <ol class="party-list">
+                                @for (row of partyRows(); track row.peerId) {
+                                    <li
+                                        class="party-row"
+                                        [class.self]="row.self"
+                                        [attr.data-status]="row.status"
+                                    >
+                                        <!-- One sentence for a screen reader;
+                                             the compact two lines are for eyes. -->
+                                        <span class="sr-only">{{ row.summary }}</span>
+                                        <span class="party-line" aria-hidden="true">
+                                            <span class="party-name">{{ row.name }}</span>
+                                            <span class="party-state">{{ row.statusText }}</span>
+                                        </span>
+                                        <span class="party-stats" aria-hidden="true">{{
+                                            row.stats
+                                        }}</span>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                </ng-template>
+
                 @if (rhythm.phase() === 'loading') {
-                    @if (rhythm.syncStatus().kind === 'blocked') {
-                        <!-- The browser refused the music: only a local gesture
-                             may start it, and this button (or any key) is one. -->
-                        <div class="panel">
-                            <p class="notice flat">{{ t('story.rhythm.ui.tapToPlay') }}</p>
+                    @if (rhythm.syncStatus().kind === 'off') {
+                        <!-- A solo run's chart fetch: a beat long, and Escape
+                             leaves it. No panel to flash up and away. -->
+                        <p class="notice">{{ t('story.rhythm.ui.loading') }}</p>
+                    } @else {
+                        <!-- Entering the party's run can take seconds (finding
+                             it, the clock, the track), so it says which, and
+                             it has a way out that needs no keyboard. -->
+                        <div class="panel joining" #claimPanel>
+                            <p class="notice flat">{{ t(loadingKey()) }}</p>
                             <div class="controls">
+                                @if (rhythm.syncStatus().kind === 'blocked') {
+                                    <!-- The browser refused the music: only a
+                                         local gesture may start it, and this
+                                         button (or any key) is one. -->
+                                    <button
+                                        type="button"
+                                        class="pmd-button pmd-button--primary action"
+                                        #claimFocus
+                                        (click)="rhythm.retryAudio()"
+                                    >
+                                        {{ t('story.rhythm.sync.startMusic') }}
+                                    </button>
+                                }
                                 <button
                                     type="button"
-                                    class="pmd-button pmd-button--primary action"
-                                    (click)="rhythm.retryAudio()"
+                                    class="pmd-button action"
+                                    (click)="rhythm.close()"
                                 >
-                                    {{ t('story.rhythm.ui.go') }}
+                                    {{ t('story.rhythm.ui.leave') }}
                                 </button>
                             </div>
                         </div>
-                    } @else {
-                        <p class="notice">{{ t('story.rhythm.ui.loading') }}</p>
+                        @if (partyRows().length > 0) {
+                            <ng-container *ngTemplateOutlet="partyBoard" />
+                        }
                     }
                 }
 
                 @if (rhythm.phase() === 'error') {
-                    <div class="panel">
+                    <div class="panel" #claimPanel>
                         <h2 class="title">{{ t('story.rhythm.ui.title') }}</h2>
                         <p class="notice flat">{{ rhythm.message() || t('story.rhythm.ui.chartFailed') }}</p>
                         <div class="controls">
-                            <button type="button" class="pmd-button action" (click)="rhythm.close()">
+                            <button
+                                type="button"
+                                class="pmd-button action"
+                                #claimFocus
+                                (click)="rhythm.close()"
+                            >
                                 {{ t('story.rhythm.ui.leave') }}
                             </button>
                         </div>
@@ -299,92 +500,127 @@ interface JudgementFlash {
                     </header>
 
                     <div class="stage">
-                        <aside
-                            class="side combo-tower"
-                            [attr.data-tier]="comboTier()"
-                            aria-hidden="true"
-                        >
-                            <p class="combo-num">{{ snapshot()?.combo ?? 0 }}</p>
-                            <p class="side-label">{{ t('story.rhythm.ui.comboWord') }}</p>
-                            <p class="mult">
-                                {{ t('story.rhythm.ui.multiplier', { mult: multiplier() }) }}
-                            </p>
-                        </aside>
+                        @if (showPartyInRun()) {
+                            <ng-container *ngTemplateOutlet="partyBoard" />
+                        }
+                        <div class="stage-row">
+                            <aside
+                                class="side combo-tower"
+                                [attr.data-tier]="comboTier()"
+                                aria-hidden="true"
+                            >
+                                <p class="combo-num">{{ snapshot()?.combo ?? 0 }}</p>
+                                <p class="side-label">{{ t('story.rhythm.ui.comboWord') }}</p>
+                                <p class="mult">
+                                    {{ t('story.rhythm.ui.multiplier', { mult: multiplier() }) }}
+                                </p>
+                            </aside>
 
-                        <div class="highway">
-                            <!-- The receptors come FIRST so a note paints over
-                                 them: the ring is a frame the note lands in,
-                                 and a note washed out at the one moment it is
-                                 being judged is the opposite of the point.
-                                 They are also the touch path — see the class
-                                 doc — which is why they are real buttons with
-                                 real names rather than decoration. -->
-                            <!-- No role or label of its own: the four
-                                 buttons inside carry their own names, and a
-                                 second group named "The Stadium" inside the
-                                 one already named that says nothing. -->
-                            <div class="receptors">
+                            <div class="highway">
+                                <!-- The receptors come FIRST so a note paints over
+                                     them: the ring is a frame the note lands in,
+                                     and a note washed out at the one moment it is
+                                     being judged is the opposite of the point.
+                                     They are also the touch path — see the class
+                                     doc — which is why they are real buttons with
+                                     real names rather than decoration. -->
+                                <!-- No role or label of its own: the four
+                                     buttons inside carry their own names, and a
+                                     second group named "The Stadium" inside the
+                                     one already named that says nothing. -->
+                                <div class="receptors">
+                                    @for (lane of lanes; track lane) {
+                                        <button
+                                            type="button"
+                                            class="receptor"
+                                            [attr.data-lane]="lane"
+                                            [class.lit]="isLit(lane)"
+                                            [attr.aria-label]="t(laneName(lane))"
+                                            (pointerdown)="tap($event, lane)"
+                                            (keydown.enter)="tap($event, lane)"
+                                            (keydown.space)="tap($event, lane)"
+                                        >
+                                            <span aria-hidden="true">{{ glyph(lane) }}</span>
+                                        </button>
+                                    }
+                                </div>
+                                <!-- One line across all four lanes: "now" is a
+                                     single horizontal, not four borders. -->
+                                <div class="hitline" aria-hidden="true"></div>
+
                                 @for (lane of lanes; track lane) {
-                                    <button
-                                        type="button"
-                                        class="receptor"
-                                        [attr.data-lane]="lane"
-                                        [class.lit]="isLit(lane)"
-                                        [attr.aria-label]="t(laneName(lane))"
-                                        (pointerdown)="tap($event, lane)"
-                                        (keydown.enter)="tap($event, lane)"
-                                        (keydown.space)="tap($event, lane)"
+                                    <div class="lane" [attr.data-lane]="lane" aria-hidden="true">
+                                        @for (note of notesIn(lane); track note.index) {
+                                            <span
+                                                class="note"
+                                                [style.top.%]="notePercent(note.progress)"
+                                                [style.transform]="noteTransform(note.progress)"
+                                                [style.opacity]="0.6 + 0.4 * note.strength"
+                                                >{{ glyph(lane) }}</span
+                                            >
+                                        }
+                                    </div>
+                                }
+
+                                @for (flash of judgement(); track flash.id) {
+                                    <p
+                                        class="judgement"
+                                        [attr.data-judgement]="flash.judgement"
+                                        aria-hidden="true"
                                     >
-                                        <span aria-hidden="true">{{ glyph(lane) }}</span>
-                                    </button>
+                                        <span class="judgement-word">{{ flash.text }}</span>
+                                        @if (flash.timing) {
+                                            <span class="timing">{{ t(flash.timing) }}</span>
+                                        }
+                                    </p>
+                                }
+
+                                @if (rhythm.phase() === 'leadIn' && !musicTrouble()) {
+                                    <div class="countdown" aria-hidden="true">
+                                        <span class="countdown-num">{{ countdown() }}</span>
+                                        <span class="countdown-word">{{
+                                            t('story.rhythm.ui.getReady')
+                                        }}</span>
+                                    </div>
+                                }
+
+                                <!-- The shared music stopped (stalled) or was never
+                                     allowed to start (blocked). Judging is paused
+                                     either way, so covering the upper lanes costs
+                                     nothing; the receptors stay clear, and tapping
+                                     one is itself a gesture that retries. Not
+                                     focused when it appears: mid-song a keyboard
+                                     player's focus is theirs, and any key retries. -->
+                                @if (musicTrouble(); as trouble) {
+                                    <div class="sync-overlay" [attr.data-trouble]="trouble">
+                                        <p class="sync-text">
+                                            {{
+                                                t(
+                                                    trouble === 'blocked'
+                                                        ? 'story.rhythm.ui.tapToPlay'
+                                                        : 'story.rhythm.sync.stalled'
+                                                )
+                                            }}
+                                        </p>
+                                        @if (trouble === 'blocked') {
+                                            <button
+                                                type="button"
+                                                class="pmd-button pmd-button--primary action"
+                                                (click)="rhythm.retryAudio()"
+                                            >
+                                                {{ t('story.rhythm.sync.startMusic') }}
+                                            </button>
+                                        }
+                                    </div>
                                 }
                             </div>
-                            <!-- One line across all four lanes: "now" is a
-                                 single horizontal, not four borders. -->
-                            <div class="hitline" aria-hidden="true"></div>
 
-                            @for (lane of lanes; track lane) {
-                                <div class="lane" [attr.data-lane]="lane" aria-hidden="true">
-                                    @for (note of notesIn(lane); track note.index) {
-                                        <span
-                                            class="note"
-                                            [style.top.%]="notePercent(note.progress)"
-                                            [style.transform]="noteTransform(note.progress)"
-                                            [style.opacity]="0.6 + 0.4 * note.strength"
-                                            >{{ glyph(lane) }}</span
-                                        >
-                                    }
-                                </div>
-                            }
-
-                            @for (flash of judgement(); track flash.id) {
-                                <p
-                                    class="judgement"
-                                    [attr.data-judgement]="flash.judgement"
-                                    aria-hidden="true"
-                                >
-                                    <span class="judgement-word">{{ flash.text }}</span>
-                                    @if (flash.timing) {
-                                        <span class="timing">{{ t(flash.timing) }}</span>
-                                    }
-                                </p>
-                            }
-
-                            @if (rhythm.phase() === 'leadIn') {
-                                <div class="countdown" aria-hidden="true">
-                                    <span class="countdown-num">{{ countdown() }}</span>
-                                    <span class="countdown-word">{{
-                                        t('story.rhythm.ui.getReady')
-                                    }}</span>
-                                </div>
-                            }
+                            <aside class="side scorebox" aria-hidden="true">
+                                <p class="score-num">{{ snapshot()?.score ?? 0 }}</p>
+                                <p class="side-label">{{ t('story.rhythm.ui.finalScore') }}</p>
+                                <p class="mult">{{ hitCount() }}/{{ accountable() }}</p>
+                            </aside>
                         </div>
-
-                        <aside class="side scorebox" aria-hidden="true">
-                            <p class="score-num">{{ snapshot()?.score ?? 0 }}</p>
-                            <p class="side-label">{{ t('story.rhythm.ui.finalScore') }}</p>
-                            <p class="mult">{{ hitCount() }}/{{ accountable() }}</p>
-                        </aside>
                     </div>
 
                     <!-- The lane legend: the glyph-to-name mapping, drawn
@@ -417,11 +653,15 @@ interface JudgementFlash {
                 }
 
                 @if (rhythm.phase() === 'results' && result(); as run) {
-                    <!-- #resultsPanel is what claims the pad and the arrow
+                    <!-- #claimPanel is what claims the pad and the arrow
                          keys while this is up (see the class doc): the claim
                          is scoped to an ELEMENT, and this is the element. -->
-                    <div class="panel results" #resultsPanel>
+                    <div class="panel results" #claimPanel>
                         <h2 class="title">{{ t('story.rhythm.ui.results') }}</h2>
+
+                        @if (resultNote(); as note) {
+                            <p class="notice flat result-note">{{ t(note) }}</p>
+                        }
 
                         <div class="verdict">
                             <p class="grade" [attr.data-grade]="run.grade">
@@ -477,7 +717,7 @@ interface JudgementFlash {
                             <button
                                 type="button"
                                 class="pmd-button pmd-button--primary action"
-                                #againButton
+                                #claimFocus
                                 (click)="again()"
                             >
                                 {{ t('story.rhythm.ui.again') }}
@@ -530,8 +770,12 @@ interface JudgementFlash {
                 --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 250px), 640px);
                 --rh-side-w: clamp(104px, calc(var(--rh-bw) * 0.09), 172px);
                 /* The hit line as a FRACTION of the highway (132/640), so
-                   notePercent()'s 79% keeps landing on it at any height. */
-                --rh-hit-from-bottom: calc(var(--rh-highway-h) * 0.206);
+                   notePercent()'s 79% keeps landing on it at any height. A
+                   percentage rather than a fraction of --rh-highway-h since
+                   the dance party's strip (below) can take height from the
+                   highway: every use is an offset inside .highway, whose
+                   ACTUAL height this then follows. */
+                --rh-hit-from-bottom: 20.6%;
                 --rh-receptor-h: clamp(56px, calc(var(--rh-highway-h) * 0.104), 66px);
                 /* The results ring, a var so the portrait strip can shrink it. */
                 --rh-ring: clamp(84px, calc(var(--rh-bh) * 0.126), 136px);
@@ -546,6 +790,11 @@ interface JudgementFlash {
 
                 position: absolute;
                 inset: 0;
+                /* The design box as a query container — the home editor's
+                   idiom (its pmd-editor-box): inside the overlay's transform
+                   only a container query can ask how wide the box is. The
+                   dance party reads it to choose a side column or a strip. */
+                container: rh-box / inline-size;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -653,12 +902,26 @@ interface JudgementFlash {
             }
 
             /* ------------------------------------------------- the columns */
+            /* The stage is the highway's height and holds two things: the
+               dance party's strip (narrow boxes only, and only in a party)
+               and the row of towers + highway, which takes whatever height
+               the strip leaves. With no strip the row IS the stage, so a solo
+               run lays out exactly as it did. */
             .stage {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                height: var(--rh-highway-h);
+                max-width: 100%;
+            }
+            .stage-row {
+                flex: 1 1 auto;
+                min-height: 0;
                 display: flex;
                 align-items: stretch;
                 justify-content: center;
                 gap: 18px;
-                max-width: 100%;
             }
             .side {
                 display: flex;
@@ -759,7 +1022,8 @@ interface JudgementFlash {
                 display: flex;
                 gap: 8px;
                 width: var(--rh-highway-w);
-                height: var(--rh-highway-h);
+                /* The row's height (stretched), which is --rh-highway-h less
+                   the party strip when there is one. */
                 padding: 8px;
                 box-sizing: border-box;
                 /* The one surface that takes a second coat over the shared
@@ -1011,6 +1275,181 @@ interface JudgementFlash {
                 padding: 0 0 10px;
                 background: none;
                 border: 0;
+            }
+            .result-note {
+                color: var(--pmd-warn, #ffcc80);
+            }
+
+            /* --------------------------------------------- music trouble */
+            /* Over the upper lanes, never the receptors: those stay tappable
+               (a tap is the gesture a blocked start waits for). */
+            .sync-overlay {
+                position: absolute;
+                left: 8px;
+                right: 8px;
+                top: 10%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 12px;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                text-align: center;
+                pointer-events: none;
+            }
+            .sync-text {
+                margin: 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+            .sync-overlay .action {
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+
+            /* ------------------------------------------- the dance party */
+            /* Narrow by default: a strip across the top of the stage, as
+               wide as the towers + highway under it (width 0 + min-width
+               100% keeps a long row of names from widening the stage), with
+               the dancers side by side. The wide layout is the container
+               query below. Every colour here is trim: a row's status is a
+               WORD, and the player's own row says "You". */
+            .party {
+                box-sizing: border-box;
+                flex: 0 1 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                width: 0;
+                min-width: 100%;
+                /* The highway keeps the larger share, whatever the party
+                   size: past this the list scrolls instead. */
+                max-height: 42%;
+                min-height: 0;
+                padding: 5px 10px;
+                background: var(--rh-panel-bg);
+                border: var(--rh-panel-border);
+                border-radius: var(--rh-radius);
+                text-align: left;
+                pointer-events: auto;
+            }
+            .party-title {
+                margin: 0;
+                color: var(--rh-ink-dim);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-weight: normal;
+                line-height: 1;
+                letter-spacing: 0.04em;
+            }
+            .party-note {
+                margin: 0;
+                color: var(--pmd-warn, #ffcc80);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+            .party-list {
+                display: flex;
+                gap: 6px;
+                min-height: 0;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                overflow: auto;
+                overscroll-behavior: contain;
+            }
+            .party-row {
+                flex: 0 0 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                min-width: 0;
+                max-width: 100%;
+                padding: 3px 8px;
+                border-left: 3px solid transparent;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.07);
+            }
+            .party-row.self {
+                border-left-color: var(--pmd-gold, #ffd76a);
+                background: rgba(255, 215, 106, 0.1);
+            }
+            .party-line {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 10px;
+                min-width: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                white-space: nowrap;
+            }
+            .party-name {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .party-row.self .party-name {
+                color: var(--pmd-gold, #ffd76a);
+            }
+            .party-state {
+                flex: 0 0 auto;
+                color: var(--pmd-info, #80d8ff);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+            .party-row[data-status='playing'] .party-state,
+            .party-row[data-status='finished'] .party-state {
+                color: var(--pmd-ok, #a5d6a7);
+            }
+            .party-row[data-status='left'] .party-state,
+            .party-row[data-status='failed'] .party-state {
+                color: var(--pmd-warn, #ffcc80);
+            }
+            /* A row that left keeps its place and its last score (so nobody
+               else's row jumps), and loses only its emphasis. */
+            .party-row[data-status='left'],
+            .party-row[data-status='failed'] {
+                background: none;
+                border-left-style: dashed;
+            }
+            .party-stats {
+                color: var(--rh-ink-dim);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            /* Under the joining panel there is no stage to fit: the panel's
+               width, and the dancers wrap instead of scrolling. */
+            .rhythm > .party {
+                flex: 0 0 auto;
+                width: min(660px, calc(var(--rh-bw) * 0.92));
+                min-width: 0;
+                max-height: none;
+            }
+            .rhythm > .party .party-list {
+                flex-wrap: wrap;
+            }
+
+            /* Wide boxes: a column in the stage's left gutter, beside the
+               combo tower and clear of it, the highway untouched. 1560 is
+               the box content width (the box less 32px of padding) where
+               that gutter first holds a 2-line row at body size: (box -
+               stage) / 2 - 18px, ~300 design px. The width formula is that
+               gutter — 100% here is the stage, its containing block. */
+            @container rh-box (min-width: 1560px) {
+                .stage > .party {
+                    position: absolute;
+                    top: 0;
+                    right: calc(100% + 18px);
+                    width: min(440px, calc((100cqi - 100%) / 2 - 18px));
+                    min-width: 0;
+                    max-height: 100%;
+                }
+                .stage > .party .party-list {
+                    flex-direction: column;
+                }
             }
 
             /* ------------------------------------------------ the panels */
@@ -1322,14 +1761,19 @@ export class RhythmOverlayComponent {
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
 
-    /** The results panel, while it is on screen — the claim's element. */
-    private readonly resultsPanel = viewChild<ElementRef<HTMLElement>>('resultsPanel');
-    /** Where the walk starts when that panel appears. */
-    private readonly againButton = viewChild<ElementRef<HTMLButtonElement>>('againButton');
-    /** Releases the results panel's hold on the pad and the arrow keys. */
+    /**
+     * The menu-shaped panel on screen, if any — joining, error or results;
+     * the phases that render them never overlap. The claim's element.
+     */
+    private readonly claimPanel = viewChild<ElementRef<HTMLElement>>('claimPanel');
+    /** Where the walk starts when that panel (or its Start-the-music button) appears. */
+    private readonly claimFocus = viewChild<ElementRef<HTMLButtonElement>>('claimFocus');
+    /** Releases the panel's hold on the pad and the arrow keys. */
     private releaseClaim: (() => void) | null = null;
     /** The element the live claim was made for, so it is made exactly once. */
     private claimedPanel: HTMLElement | null = null;
+    /** The control last given focus, so it is given focus exactly once. */
+    private focusedTarget: HTMLElement | null = null;
 
     protected readonly lanes = RHYTHM_LANES;
     protected readonly reducedMotion = prefersReducedMotion();
@@ -1401,6 +1845,71 @@ export class RhythmOverlayComponent {
 
     protected readonly accountable = computed(() => this.snapshot()?.accountable ?? 0);
 
+    /** Where the run stands with the party, as the player is told it. */
+    protected readonly notice = computed(() => syncNotice(this.rhythm.syncStatus()));
+
+    /** The joining panel's line: which step of entering the party's run this is. */
+    protected readonly loadingKey = computed(() => {
+        switch (this.notice()) {
+            case 'blocked':
+                return 'story.rhythm.ui.tapToPlay';
+            case 'discovering':
+                return 'story.rhythm.sync.discovering';
+            case 'clock':
+                return 'story.rhythm.sync.clock';
+            case 'loading':
+                return 'story.rhythm.sync.loading';
+            default:
+                return 'story.rhythm.ui.loading';
+        }
+    });
+
+    /** Shared music that stopped (`stalled`) or was refused (`blocked`) mid-run. */
+    protected readonly musicTrouble = computed<'blocked' | 'stalled' | null>(() => {
+        const notice = this.notice();
+        return notice === 'blocked' || notice === 'stalled' ? notice : null;
+    });
+
+    /** What the party board says for as long as the run lasts, not just once. */
+    protected readonly partyNote = computed(() => {
+        switch (this.notice()) {
+            case 'refused-chart':
+                return 'story.rhythm.sync.incompatible';
+            case 'refused-clock':
+                return 'story.rhythm.sync.clockRefused';
+            case 'alone':
+                return 'story.rhythm.sync.alone';
+            default:
+                return null;
+        }
+    });
+
+    /** Why these results are not the usual ones — a give-up, or a run already paid. */
+    protected readonly resultNote = computed(() => {
+        const notice = this.notice();
+        if (notice === 'failed') return 'story.rhythm.sync.failed';
+        if (notice === 'settled') return 'story.rhythm.sync.settled';
+        return null;
+    });
+
+    /**
+     * The board's rows, in board order. Only the run we are IN: after we
+     * leave one, the session keeps its rows (for the results guard), and the
+     * next start's joining panel must not show the last run's dancers.
+     */
+    private readonly boardRows = computed(() => {
+        const run = this.rhythm.activeRun();
+        if (!run || run.role === 'left') return [];
+        return orderPartyRows(this.rhythm.participants());
+    });
+
+    protected readonly partyRows = computed(() => this.boardRows().map(row => this.rowView(row)));
+
+    /** In the stage: a shared run's dancers, or a note on why this one is not shared. */
+    protected readonly showPartyInRun = computed(
+        () => this.partyRows().length > 0 || this.partyNote() !== null,
+    );
+
     constructor() {
         // The results panel's claim on the pad and the arrow keys, tied to the
         // PANEL rather than to the phase that renders it: a query signal is
@@ -1410,45 +1919,57 @@ export class RhythmOverlayComponent {
         // and re-taking the claim — and from stealing focus back off Leave
         // every time the panel's own change detection runs.
         effect(() => {
-            const panel = this.resultsPanel()?.nativeElement ?? null;
-            if (panel === this.claimedPanel) return;
-            this.releaseClaim?.();
-            this.releaseClaim = null;
-            this.claimedPanel = panel;
-            if (!panel) return;
-            this.releaseClaim = this.dialogs.claimInput({
-                element: panel,
-                // Ⓑ is the Leave button, and Leave on a settled run is
-                // `close()` — see the class doc for why it is not `quit()`.
-                cancel: () => this.rhythm.close(),
-            });
-            this.againButton()?.nativeElement.focus();
+            const panel = this.claimPanel()?.nativeElement ?? null;
+            if (panel !== this.claimedPanel) {
+                this.releaseClaim?.();
+                this.releaseClaim = null;
+                this.claimedPanel = panel;
+                if (panel) {
+                    this.releaseClaim = this.dialogs.claimInput({
+                        element: panel,
+                        // Ⓑ is the Leave button, and Leave off a running song
+                        // is `close()` — see the class doc for why it is not
+                        // `quit()`. None of these panels exists mid-song.
+                        cancel: () => this.rhythm.close(),
+                        // The joining and error panels arrive under whatever
+                        // started the run — an Ⓐ still held from the club's
+                        // prompt must not press Leave on them.
+                        guardConfirm: !panel.classList.contains('results'),
+                    });
+                }
+            }
+            // A control is focused when it APPEARS, never again: a re-render,
+            // a score update or a dancer joining must not pull focus back.
+            const target = this.claimFocus()?.nativeElement ?? null;
+            if (target === this.focusedTarget) return;
+            this.focusedTarget = target;
+            target?.focus();
         });
         // A run does not outlive the club (`abandon()`), but the overlay can
         // be torn down with the panel up — a claim nobody releases is a claim
         // that eats every B press in the app afterwards.
         inject(DestroyRef).onDestroy(() => this.releaseClaim?.());
 
+        // Phase changes and sync changes in ONE effect, because they often
+        // land in the same frame (a refused join starts a solo count-in; a
+        // give-up IS the results) and two writers to one live region would
+        // let the second silently erase the first. `notice` is a coarse
+        // string, so this never runs for a drift reading or a score.
         effect(() => {
             const phase = this.rhythm.phase();
             const run = this.rhythm.result();
-            if (phase === 'leadIn') this._announcement.set(this.t('story.rhythm.ui.getReady'));
-            else if (phase === 'playing') this._announcement.set(this.t('story.rhythm.ui.go'));
-            else if (phase === 'error') {
-                this._announcement.set(untracked(this.rhythm.message) || this.t('story.rhythm.ui.chartFailed'));
-            }
-            else if (phase === 'results' && run) {
-                this._announcement.set(
-                    this.t('story.rhythm.ui.summary', {
-                        grade: this.t(gradeKey(run.grade)),
-                        pct: this.pct(run.accuracy),
-                        money: run.money,
-                    }),
-                );
-            } else if (phase === 'idle') {
-                this._announcement.set('');
-                this._judgement.set([]);
-            }
+            const notice = this.notice();
+            untracked(() => this.announcePhase(phase, run, notice));
+        });
+
+        // Dancers arriving and leaving, mid-song only. Reads the rows (which
+        // change with every score) but SAYS something only when a row appears
+        // or goes — see `announcePeers`.
+        effect(() => {
+            const rows = this.boardRows();
+            const runId = this.rhythm.activeRun()?.runId ?? null;
+            const live = this.rhythm.running();
+            untracked(() => this.announcePeers(rows, runId, live));
         });
 
         // One effect for BOTH answers to a judgement: the receptor flash (a
@@ -1476,6 +1997,151 @@ export class RhythmOverlayComponent {
 
     /** The event both answers above have already been given. */
     private lastSeen: unknown = null;
+
+    /** What `announcePhase` last saw, so it speaks of changes only. */
+    private lastPhase: RhythmPhase | null = null;
+    private lastResult: RhythmResult | null = null;
+    private lastNotice: RhythmSyncNotice = 'off';
+    /** The music stalled or was refused since we last said it was fine. */
+    private musicWasTroubled = false;
+
+    /** The run `peerStatus` describes, and each peer's last-seen status in it. */
+    private peerRunId: string | null = null;
+    private readonly peerStatus = new Map<string, RhythmRowStatus>();
+
+    private announcePhase(phase: RhythmPhase, run: RhythmResult | null, notice: RhythmSyncNotice): void {
+        const phaseChanged = phase !== this.lastPhase || run !== this.lastResult;
+        const noticeChanged = notice !== this.lastNotice;
+        this.lastPhase = phase;
+        this.lastResult = run;
+        this.lastNotice = notice;
+        if (phase === 'idle') {
+            this.musicWasTroubled = false;
+            this._announcement.set('');
+            this._judgement.set([]);
+            return;
+        }
+
+        const parts: string[] = [];
+        if (noticeChanged) {
+            const key = this.noticeLine(notice, phaseChanged);
+            if (key) parts.push(this.t(key));
+        }
+        if (phaseChanged) {
+            if (phase === 'leadIn') parts.push(this.t('story.rhythm.ui.getReady'));
+            else if (phase === 'playing') parts.push(this.t('story.rhythm.ui.go'));
+            else if (phase === 'error') {
+                parts.push(this.rhythm.message() || this.t('story.rhythm.ui.chartFailed'));
+            } else if (phase === 'results' && run) {
+                parts.push(
+                    this.t('story.rhythm.ui.summary', {
+                        grade: this.t(gradeKey(run.grade)),
+                        pct: this.pct(run.accuracy),
+                        money: run.money,
+                    }),
+                );
+            }
+        }
+        if (parts.length > 0) this._announcement.set(parts.join(' '));
+    }
+
+    /**
+     * The live-region line for a sync change, or null for one not worth
+     * saying. Deliberately quiet about the steps a join goes through on its
+     * way to "Go!" (the clock, the load) — those are a second or two each,
+     * and the joining panel shows them to anybody looking.
+     */
+    private noticeLine(notice: RhythmSyncNotice, phaseChanged: boolean): string | null {
+        switch (notice) {
+            case 'discovering':
+                return 'story.rhythm.sync.discovering';
+            case 'blocked':
+                this.musicWasTroubled = true;
+                return 'story.rhythm.ui.tapToPlay';
+            case 'stalled':
+                this.musicWasTroubled = true;
+                return 'story.rhythm.sync.stalled';
+            case 'synced':
+                if (!this.musicWasTroubled) return null;
+                this.musicWasTroubled = false;
+                // A start that was refused and then allowed is not a recovery
+                // to a player who never heard the song: "Go!" says it.
+                return phaseChanged ? null : 'story.rhythm.sync.recovered';
+            case 'alone':
+                return 'story.rhythm.sync.alone';
+            case 'refused-chart':
+                return 'story.rhythm.sync.incompatible';
+            case 'refused-clock':
+                return 'story.rhythm.sync.clockRefused';
+            case 'failed':
+                this.musicWasTroubled = false;
+                return 'story.rhythm.sync.failed';
+            case 'settled':
+                return 'story.rhythm.sync.settled';
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * "Pichu joined the dance." / "Pichu left the dance." — politely, and
+     * only for changes DURING the song. The dancers already there when we
+     * arrive, or who arrive while we are still joining, are on the board,
+     * which is where somebody looking for them will look; announcing each
+     * would be a burst of chatter on top of "Get ready". Several changes in
+     * one update are one line, never one each.
+     */
+    private announcePeers(
+        rows: readonly RhythmParticipantRow[],
+        runId: string | null,
+        live: boolean,
+    ): void {
+        if (runId !== this.peerRunId) {
+            this.peerRunId = runId;
+            this.peerStatus.clear();
+            for (const row of rows) if (!row.self) this.peerStatus.set(row.peerId, row.status);
+            return;
+        }
+        const joined: string[] = [];
+        const left: string[] = [];
+        for (const row of rows) {
+            if (row.self) continue;
+            const before = this.peerStatus.get(row.peerId);
+            this.peerStatus.set(row.peerId, row.status);
+            if (!live) continue;
+            if (before === undefined) {
+                if (!rowGone(row.status)) joined.push(this.peerName(row));
+            } else if (!rowGone(before) && rowGone(row.status)) {
+                left.push(this.peerName(row));
+            }
+        }
+        const parts: string[] = [];
+        if (joined.length === 1) parts.push(this.t('story.rhythm.party.joined', { name: joined[0] }));
+        if (joined.length > 1) parts.push(this.t('story.rhythm.party.joinedMany', { count: joined.length }));
+        if (left.length === 1) parts.push(this.t('story.rhythm.party.left', { name: left[0] }));
+        if (left.length > 1) parts.push(this.t('story.rhythm.party.leftMany', { count: left.length }));
+        if (parts.length > 0) this._announcement.set(parts.join(' '));
+    }
+
+    private peerName(row: RhythmParticipantRow): string {
+        return row.name?.trim() || this.t('story.rhythm.party.unnamed');
+    }
+
+    private rowView(row: RhythmParticipantRow): PartyRowView {
+        const name = row.self ? this.t('story.rhythm.party.you') : this.peerName(row);
+        const statusText = this.t(ROW_STATUS_KEY[row.status]);
+        const time = lateJoinTime(row.joinPositionMs);
+        const params = { name, status: statusText, score: row.score, combo: row.combo, time: time ?? '' };
+        return {
+            peerId: row.peerId,
+            self: row.self,
+            status: row.status,
+            name,
+            statusText,
+            stats: this.t(time ? 'story.rhythm.party.statsLate' : 'story.rhythm.party.stats', params),
+            summary: this.t(time ? 'story.rhythm.party.rowLate' : 'story.rhythm.party.row', params),
+        };
+    }
 
     /**
      * EARLY or LATE — the one thing a player can act on.
@@ -1635,8 +2301,13 @@ export class RhythmOverlayComponent {
             else this.rhythm.close();
             return;
         }
-        // A refused start waits for a gesture, and a key press is one.
+        // A refused start waits for a gesture, and a key press is one —
+        // except the keys that are already doing something else: Tab and a
+        // bare modifier walk or wait, and Enter/Space on a button is that
+        // button's own press (Start the music retries; Leave must not start
+        // the music on its way out).
         if (this.rhythm.syncStatus().kind === 'blocked' && !event.repeat) {
+            if (!retriesAudio(event)) return;
             this.rhythm.retryAudio();
             return;
         }
@@ -1669,4 +2340,11 @@ export class RhythmOverlayComponent {
             }, 90),
         );
     }
+}
+
+/** Keys that are not "any key" for a blocked start — see `onKeyDown`. */
+function retriesAudio(event: KeyboardEvent): boolean {
+    if (['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return false;
+    const onButton = event.target instanceof HTMLButtonElement;
+    return !(onButton && (event.key === 'Enter' || event.key === ' '));
 }

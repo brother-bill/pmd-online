@@ -4526,6 +4526,39 @@
                 "drinkBroke": "Not enough Poké for that one.",
                 "drinkNoRoom": "Your bag is too full to take it.",
                 "leaveHint": "Walk to the doorway to leave · [Esc]"
+            },
+            "party": {
+                "title": "Dance party",
+                "you": "You",
+                "unnamed": "A party dancer",
+                "status": {
+                    "ready": "Joining",
+                    "playing": "Dancing",
+                    "finished": "Finished",
+                    "failed": "Dropped",
+                    "left": "Left"
+                },
+                "stats": "{{score}} · {{combo}} combo",
+                "statsLate": "{{score}} · {{combo}} combo · in at {{time}}",
+                "row": "{{name}}, {{status}}, score {{score}}, {{combo}} combo",
+                "rowLate": "{{name}}, {{status}}, score {{score}}, {{combo}} combo, joined at {{time}} into the song",
+                "joined": "{{name}} joined the dance.",
+                "joinedMany": "{{count}} dancers joined the dance.",
+                "left": "{{name}} left the dance.",
+                "leftMany": "{{count}} dancers left the dance."
+            },
+            "sync": {
+                "discovering": "Looking for your party's dance…",
+                "clock": "Matching the beat with your party…",
+                "loading": "Cueing the track in time with your party…",
+                "startMusic": "Start the music",
+                "stalled": "The music stalled. Catching back up to your party…",
+                "recovered": "Back in time with your party.",
+                "alone": "Lost touch with your party. Finish the song on your own.",
+                "incompatible": "Your party is dancing to a different version of this song, so this dance is yours alone.",
+                "clockRefused": "Couldn't match the beat with your party, so this dance is yours alone.",
+                "failed": "The music stopped for too long, so your dance was scored where it stopped.",
+                "settled": "You already danced to this song with your party. Here is how it went."
             }
         },
         "relearner": {

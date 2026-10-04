@@ -3641,6 +3641,39 @@
                 "drinkBroke": "ポケが足りないようだ。",
                 "drinkNoRoom": "バッグがいっぱいで受け取れない。",
                 "leaveHint": "でぐちまであるいてでる · [Esc]"
+            },
+            "party": {
+                "title": "ダンスパーティー",
+                "you": "あなた",
+                "unnamed": "パーティーのダンサー",
+                "status": {
+                    "ready": "参加中",
+                    "playing": "ダンス中",
+                    "finished": "完走",
+                    "failed": "脱落",
+                    "left": "退出"
+                },
+                "stats": "{{score}} · {{combo}}コンボ",
+                "statsLate": "{{score}} · {{combo}}コンボ · {{time}}から参加",
+                "row": "{{name}}、{{status}}、スコア{{score}}、{{combo}}コンボ",
+                "rowLate": "{{name}}、{{status}}、スコア{{score}}、{{combo}}コンボ、曲の{{time}}から参加",
+                "joined": "{{name}}がダンスに参加しました。",
+                "joinedMany": "{{count}}人がダンスに参加しました。",
+                "left": "{{name}}がダンスを抜けました。",
+                "leftMany": "{{count}}人がダンスを抜けました。"
+            },
+            "sync": {
+                "discovering": "パーティーのダンスを探しています…",
+                "clock": "パーティーとリズムを合わせています…",
+                "loading": "パーティーに合わせて曲を準備しています…",
+                "startMusic": "音楽を再生",
+                "stalled": "音楽が止まりました。パーティーに追いつこうとしています…",
+                "recovered": "パーティーのリズムに戻りました。",
+                "alone": "パーティーとの接続が切れました。ひとりで最後まで踊りましょう。",
+                "incompatible": "パーティーは別バージョンの曲で踊っているため、このダンスはひとりで踊ります。",
+                "clockRefused": "パーティーとリズムを合わせられなかったため、このダンスはひとりで踊ります。",
+                "failed": "音楽が長く止まったため、止まった時点までで採点しました。",
+                "settled": "この曲はもうパーティーと踊りました。結果はこちらです。"
             }
         },
         "relearner": {
