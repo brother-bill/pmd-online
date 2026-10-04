@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    FakeAudioContext,
     installFakeAudioContext,
     stubMediaElementPlayback,
     type FakeAudioHarness,
@@ -9,6 +10,8 @@ import {
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { TitleVideoService, filmGain } from './title-video.service';
+import { BootSequence, playWithGestureGate, settleWithin } from '../../boot/boot-sequence';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { MUSIC_BASE_VOLUME } from '../music/music.service';
 
 /**
@@ -53,6 +56,40 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         if (!el) throw new Error('prepare() built no video element');
         return el;
     }
+
+    it('shows the gate at the video cap even when resume and canplay never settle', async () => {
+        vi.useFakeTimers();
+        const resume = vi.spyOn(FakeAudioContext.prototype, 'resume')
+            .mockImplementation(() => new Promise<void>(() => {}));
+        const play = vi.fn<() => Promise<void>>()
+            .mockRejectedValueOnce({ name: 'NotAllowedError' })
+            .mockResolvedValue(undefined);
+        let tap: (() => void) | undefined;
+        const prompt = vi.fn((retry: () => void) => { tap = retry; });
+        const cap = BALANCE.titleSequence.videoReadyCapMs;
+        const sequence = new BootSequence([{
+            key: 'title.boot.video',
+            run: () => settleWithin(service.prepare({ video: 'intro' }).then(() => undefined), cap, undefined),
+        }], () => {});
+        const boot = sequence.run().then(() => playWithGestureGate({
+            unlock: () => graph.unlock(),
+            // The unbuffered film is skipped; this stands in for title music.
+            attempt: play,
+            showPrompt: prompt,
+        }));
+        await vi.advanceTimersByTimeAsync(cap - 1);
+        expect(prompt).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(service.isReady()).toBe(false);
+        expect(prompt).toHaveBeenCalledOnce();
+        expect(resume).toHaveBeenCalledOnce();
+        tap?.();
+        // The second play is issued synchronously in the tap, even though
+        // BOTH resume calls remain pending forever.
+        expect(play).toHaveBeenCalledTimes(2);
+        await expect(boot).resolves.toBe('playing');
+        resume.mockRestore();
+    });
 
     it('fetches the film CORS-clean so its audio can be tapped', async () => {
         const ready = service.prepare({ video: 'intro' });

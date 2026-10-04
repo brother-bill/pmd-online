@@ -1,5 +1,6 @@
 import {
     AudioUnlockGate,
+    playWithGestureGate,
     BootSequence,
     OneShot,
     bootDestination,
@@ -256,5 +257,51 @@ describe('bootDestination', () => {
     it('bypasses both when ?title=0, whatever the video did', () => {
         expect(bootDestination({ showTitle: false, videoPlaying: true })).toBe('menu');
         expect(bootDestination({ showTitle: false, videoPlaying: false })).toBe('menu');
+    });
+});
+
+describe('playWithGestureGate', () => {
+    it('continues automatic desktop playback without a gesture', async () => {
+        const attempt = vi.fn().mockResolvedValue(undefined);
+        await expect(playWithGestureGate({
+            unlock: async () => true,
+            attempt,
+            showPrompt: () => {},
+        })).resolves.toBe('playing');
+        expect(attempt).toHaveBeenCalledOnce();
+    });
+
+    it('allows a tap while play is pending and ignores its stale failure', async () => {
+        let reject: (error: unknown) => void = () => {};
+        const pending = new Promise<void>((_, fail) => { reject = fail; });
+        const attempt = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+        let tap: (() => void) | undefined;
+        const result = playWithGestureGate({
+            unlock: async () => true,
+            attempt,
+            showPrompt: retry => { tap = retry; },
+        });
+        tap?.();
+        reject(new Error('late failure'));
+        await expect(result).resolves.toBe('playing');
+        tap?.();
+        expect(attempt).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a refused retry available and falls back on a broken file', async () => {
+        const attempt = vi.fn().mockRejectedValueOnce({ name: 'SecurityError' })
+            .mockRejectedValueOnce({ name: 'NotAllowedError' })
+            .mockRejectedValueOnce({ name: 'NotSupportedError' });
+        let tap: (() => void) | undefined;
+        const result = playWithGestureGate({
+            unlock: async () => false,
+            attempt,
+            showPrompt: retry => { tap = retry; },
+        });
+        await Promise.resolve();
+        tap?.();
+        await Promise.resolve();
+        tap?.();
+        await expect(result).resolves.toBe('failed');
     });
 });
